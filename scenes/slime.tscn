@@ -1,14 +1,10 @@
-[gd_scene load_steps=8 format=3 uid="uid://slime_scene"]
+[gd_scene load_steps=4 format=3 uid="uid://slime_scene"]
 
 [ext_resource type="Script" path="res://scripts/slime_controller.gd" id="1_controller"]
+[ext_resource type="ArrayMesh" path="res://assets/models/slime_ball.obj" id="2_mesh"]
+[ext_resource type="Script" path="res://scripts/slime_interaction.gd" id="3_interaction"]
 
-[sub_resource type="SphereMesh" id="SphereMesh_slime"]
-radius = 0.5
-height = 1.0
-radial_segments = 32
-rings = 16
-
-[sub_resource type="StandardMaterial3D" id="Material_slime"]
+[sub_resource type="StandardMaterial3D" id="Mat_slime"]
 transparency = 1
 albedo_color = Color(0.4, 0.85, 0.5, 0.8)
 roughness = 0.15
@@ -19,11 +15,12 @@ collision_mask = 1
 simulation_precision = 5
 total_mass = 1.0
 linear_stiffness = 0.5
-pressure_coefficient = 1.0
+pressure_coefficient = 4.0
 damping_coefficient = 0.05
-drag = 0.0
+drag_coefficient = 0.0
+mesh = ExtResource("2_mesh")
+surface_material_override/0 = SubResource("Mat_slime")
 script = ExtResource("1_controller")
 
-[node name="SlimeMesh" type="MeshInstance3D" parent="."]
-mesh = SubResource("SphereMesh_slime")
-surface_material_override/0 = SubResource("Material_slime")
+[node name="Interaction" type="Node3D" parent="."]
+script = ExtResource("3_interaction")
