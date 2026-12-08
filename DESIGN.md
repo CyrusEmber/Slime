@@ -1,7 +1,7 @@
 # Slime Soft-Body Game — Design Document
 
 > Version: v0.4
-> Status: M1–M3 reached; rolling under evaluation
+> Status: M1–M3 reached
 > Project path: `E:\Slime`
 
 ---
@@ -73,7 +73,7 @@ Order is fixed: **game feel → technical approach → own low-level solver**. D
 TestRoom (Node3D)
 ├── WorldEnvironment      # basic ambient so the body is readable
 ├── DirectionalLight3D
-├── Camera3D              # fixed rig, orthographic or 45° oblique
+├── Camera3D              # third-person follow and mouse orbit
 ├── Ground (StaticBody3D + CollisionShape3D + MeshInstance3D)   # plane
 ├── Slime (SoftBody3D)    # sphere
 └── Box (RigidBody3D)     # 1 m cube for interaction tests
@@ -169,7 +169,7 @@ Findings that shaped the implementation:
 
 ### 4.1 Measured record for game features (2026-12-08)
 
-Input: WASD / arrow keys to move, Space to jump, left mouse button to poke. Control is **velocity-target impulse** (force-driven control is locked by ground static friction, see 3.6).
+Use WASD or the arrow keys to move relative to the camera, Space to jump, mouse movement to orbit, and left-click to poke. Control is **velocity-target impulse** (force-driven control is locked by ground static friction, see 3.6).
 
 | # | Feature | Measured | Verdict |
 | --- | --- | --- | --- |
@@ -204,9 +204,6 @@ The slime should read as a creature without a skeleton, so motion comes from def
 | Crawl / squirm | Shift contact points, shape change carries the body forward | Base movement, done |
 | Bounce | Compress and release stored elastic energy | Done (jump + landing squash) |
 | Absorb | Spread impact over deformation instead of returning it | Done (`landing_restitution`) |
-| Roll | Shift the center of mass and rotate the body, gaining speed downhill | Not implemented; see `docs/plan-spin-roll.md` |
-
-Rolling is the only capability the built-in solver structurally cannot express: `SoftBody3D` has no torque, no angular velocity, and ignores the node transform. Before paying for a custom solver, validate a scripted spin field. The full plan, the playground layout and the fallback criteria live in `docs/plan-spin-roll.md`; the one-line fallback is a custom XPBD solver with shape matching and rotation extraction, entered only under the conditions in section 5.
 
 ---
 
@@ -286,7 +283,6 @@ Split into modules only once real complexity appears (animation, UI, saves, mult
 
 - Final mesh subdivision (decide after measuring frame rate; the generator now takes it as an argument).
 - How `SoftBody3D` and Jolt actually behave together in the current version (must be measured, not assumed).
-- Whether a scripted spin field reads as rolling, or a rigid proxy is required (see `docs/plan-spin-roll.md`).
 - How the camera should handle collisions.
 - Whether per-point pinning (`set_point_pinned`) is usable for crawl anchors in 4.7.
 

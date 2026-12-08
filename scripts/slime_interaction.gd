@@ -13,6 +13,8 @@ func _try_poke(screen_pos: Vector2) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		screen_pos = camera.unproject_position(_soft.body_center())
 	var origin := camera.project_ray_origin(screen_pos)
 	var direction := camera.project_ray_normal(screen_pos)
 	var query := PhysicsRayQueryParameters3D.create(

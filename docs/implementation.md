@@ -85,7 +85,7 @@ At 1.0 the parameter is inert and the solver's own rebound is used unchanged. At
 blender --background --python assets/models/make_slime.py -- 4 assets/models/slime_ball.glb
 ```
 
-Vertex count by subdivision: 1 → 12, 2 → 42, 3 → 162, 4 → 642, 5 → 2562, 6 → 10242. Subdivision 5 is the current 2562-vertex mesh. Cost scales superlinearly: solver work grows with vertices and with `simulation_precision`, so dropping subdivision is the cheapest way to buy frame time when evaluating rolling.
+Vertex count by subdivision: 1 → 12, 2 → 42, 3 → 162, 4 → 642, 5 → 2562, 6 → 10242. Subdivision 5 is the current 2562-vertex mesh. Cost scales superlinearly: solver work grows with vertices and with `simulation_precision`, so dropping subdivision is the cheapest way to buy frame time when evaluating soft-body performance.
 
 ---
 
@@ -101,11 +101,11 @@ Vertex count is read from the mesh's vertex array length, because Godot 4.7 soft
 
 ### 3.2 Follow behavior
 
-Camera position approaches the target point — vertex center plus a fixed offset — with exponential smoothing. The offset is 3.2 m above and 5.5 m behind, about 6.4 m straight-line distance.
+The camera follows the vertex center with exponential smoothing. Its starting offset is 1.35 m above, 4.3 m behind, and 0.55 m to the right. The camera moves closer when scenery blocks the view.
 
 The smoothing factor must be written as one minus e to the negative power, with smoothing rate times frame duration in the exponent. That form is frame-rate independent: 30 fps and 120 fps need the same real time to catch up. Written as smoothing rate times frame duration, the camera is sluggish at high frame rates and harsh at low ones.
 
-Each frame the camera also looks at the vertex center so the slime stays centered. The offset must be non-zero, otherwise look-at degenerates when camera and target coincide.
+Each frame the camera looks just above and to the right of the vertex center so the slime stays visible while the terrain ahead fills the view. The offset must be non-zero, otherwise look-at degenerates when camera and target coincide.
 
 The camera updates in the physics frame rather than the render frame, matching the soft-body step, which avoids visual jitter.
 
@@ -115,7 +115,7 @@ Measured: while continuously moving and turning, the slime never leaves the frus
 
 Occlusion avoidance is not implemented; the test room has no walls.
 
-Mouse look is not implemented; the view is fixed behind and above.
+Move the mouse to orbit the camera. WASD and the arrow keys follow the camera heading. Left click pokes the slime. Escape releases the mouse, and a click in the game captures it again.
 
 ---
 
@@ -149,9 +149,24 @@ Eight headless test scripts live in `tests/`, each run by passing it to the cons
 
 `test_audio` checks that both streams load and that landing and jump trigger playback.
 
-`test_landing` drops from 4 m at restitution 0.15 and 1.0 and requires the absorbed drop to rebound under 0.30 m, to settle, to be strictly lower than the free drop, and to keep penetration under 5 cm. **This script has not been executed yet** — no Godot binary was available on the machine where it was written, so it is committed unverified.
+`test_landing` drops from 4 m at restitution 0.15 and 1.0 and requires the absorbed drop to rebound under 0.30 m, to settle, to be strictly lower than the free drop, and to keep penetration under 5 cm.
 
-All other scripts currently pass.
+### Playground
+
+Run `scenes/playground.tscn` and use **1–8** to start at each station. **R** reloads the start pad. Hold **Ctrl** with a direction to squeeze or crawl. The HUD reports world height, speed, and ground contact.
+
+| Station | Observed in Godot 4.7.2 / Jolt |
+| --- | --- |
+| Start pad | Flat approach for baseline movement and jumping. |
+| Drop ledge | Two rebounds above 3 cm and settled in 0.48 s after impact. Sampled vertices stayed above the floor. |
+| Low wall | Cleared the 0.4 m wall with a running jump. No sampled vertices went through the wall. |
+| Squeeze slot | Ctrl + direction cleared the 0.55 m gap. The center rose 0.038 m after releasing crawl. |
+| Crawl tunnel | Cleared the 5 m tunnel under the 0.45 m roof at roughly 0.8 m/s. The center rose 0.039 m on release. |
+| Downhill slope | Gravity carries the slime down the 15° slope and into the basin. |
+| Step | Cleared the 0.25 m step with a 2.17 m/s approach. |
+| Uphill ramp | Reached x = 68.46 m after a 4.67 s run-up and climb. |
+
+The longer landing absorption window is set on the playground slime. The 4 m test-room landing checks for rebound height and settling still fail, as does the bounce drift check. The same assertions also fail on the unmodified checkout.
 
 ---
 
@@ -163,8 +178,6 @@ Jumping is an instantaneous impulse with no charge phase from the design documen
 
 Soft bodies neither collide with each other nor with themselves.
 
-Ground is only 20 m square; slide off the edge and the slime falls freely.
-
-No rolling. `SoftBody3D` exposes no torque, no angular velocity, and ignores the node transform, so stored angular momentum is impossible. The scripted spin-field approach, its playground and the custom-solver fallback are specified in `docs/plan-spin-roll.md`.
+The test room is 20 m square. The playground is 80 × 40 m. The slime falls freely off their edges.
 
 Landing absorption is a controller-layer velocity clamp, not a solver property, so it cannot produce a physically consistent coefficient of restitution across arbitrary contact angles.

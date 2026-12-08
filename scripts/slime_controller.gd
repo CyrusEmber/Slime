@@ -3,29 +3,33 @@ extends SoftBody3D
 @export var target_speed: float = 2.2
 @export var jump_impulse: float = 4.0
 @export var accel: float = 30.0
+@export var crawl_enabled := false
 ## Fraction of the impact speed the slime is allowed to rebound with.
 ## 1.0 falls back to the solver's own rebound; lower values kill the
 ## repeated bouncing after a long drop.
 @export_range(0.0, 1.0, 0.01) var landing_restitution: float = 0.15
 
-const ABSORB_TIME := 0.3
+@export_range(0.0, 2.0, 0.05) var landing_absorb_time := 0.3
 
 var _prev_center := Vector3.ZERO
+var _center := Vector3.ZERO
+var _points := PackedVector3Array()
+var _prev_points := PackedVector3Array()
+var _sample_frame := -1
 var _on_ground := false
 var _was_on_ground := false
 var _fall_speed := 0.0
 var _absorb_left := 0.0
 var _impact_speed := 0.0
 var _initialized := false
+var _crawl_direction := Vector3.RIGHT
+var _crawl_neighbors: Array[PackedInt32Array] = []
 
 @onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
 @onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
 
-func _ready() -> void:
-	_prev_center = global_position
-
 func _physics_process(delta: float) -> void:
-	var c := _point_center()
+	var c := body_center()
 	if not _initialized:
 		_prev_center = c
 		_initialized = true
@@ -35,7 +39,12 @@ func _physics_process(delta: float) -> void:
 	_check_ground(c)
 	if not _on_ground:
 		_fall_speed = -vel.y
-	_handle_movement(vel)
+	var dir := _movement_direction()
+	var crawling := crawl_enabled and _on_ground and Input.is_action_pressed("crawl")
+	crawling = crawling and not Input.is_action_just_pressed("jump")
+	_handle_movement(dir, vel, 0.85 if crawling else target_speed)
+	if crawling:
+		_handle_crawl(dir, vel, delta)
 	_handle_landing()
 	_handle_jump()
 	_absorb_rebound(vel, delta)
@@ -45,7 +54,7 @@ func _handle_landing() -> void:
 	if _was_on_ground or not _on_ground:
 		return
 	_impact_speed = _fall_speed
-	_absorb_left = ABSORB_TIME
+	_absorb_left = landing_absorb_time
 	if _fall_speed > 1.0:
 		_squish_sound.volume_db = linear_to_db(clampf(_fall_speed / 6.0, 0.25, 1.0))
 		_squish_sound.play()
@@ -66,20 +75,67 @@ func _check_ground(c: Vector3) -> void:
 	query.exclude = [get_physics_rid()]
 	_on_ground = not space.intersect_ray(query).is_empty()
 
-func _handle_movement(vel: Vector3) -> void:
+func _movement_direction() -> Vector3:
 	var dir := Vector3(
 		Input.get_axis("move_left", "move_right"),
 		0.0,
 		Input.get_axis("move_forward", "move_back")
 	)
 	if dir.length_squared() < 0.01:
+		return Vector3.ZERO
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and camera.has_method("movement_basis"):
+		var view_basis: Basis = camera.movement_basis()
+		dir = view_basis * dir
+	return dir.normalized()
+
+func _handle_movement(dir: Vector3, vel: Vector3, speed: float) -> void:
+	if dir == Vector3.ZERO:
 		return
-	dir = dir.normalized()
-	var target_vel := dir * target_speed
+	var target_vel := dir * speed
 	var max_dv := accel * get_physics_process_delta_time()
 	var dv_x := clampf(target_vel.x - vel.x, -max_dv, max_dv)
 	var dv_z := clampf(target_vel.z - vel.z, -max_dv, max_dv)
 	apply_central_impulse(Vector3(dv_x, 0.0, dv_z) * total_mass)
+
+func _handle_crawl(dir: Vector3, center_velocity: Vector3, delta: float) -> void:
+	if _points.is_empty() or _points.size() != _prev_points.size():
+		return
+	if dir != Vector3.ZERO:
+		_crawl_direction = dir
+	if _crawl_neighbors.is_empty():
+		_cache_crawl_neighbors()
+	var side := Vector3.UP.cross(_crawl_direction)
+	var point_mass := total_mass / _points.size()
+	for i in _points.size():
+		var offset := _points[i] - _center
+		var velocity := (_points[i] - _prev_points[i]) / delta - center_velocity
+		var width := offset.dot(side)
+		# Spread the compression across the surface so neighboring points
+		# aren't driven toward the same hard width or height limit.
+		var squeeze := -width * 4.5 - velocity.dot(side) * 1.2
+		var flatten := -offset.y * 5.0 - velocity.y * 1.2
+		# Pull sharp folds toward the surrounding surface while crawling.
+		var smoothing := Vector3.ZERO
+		var neighbors := _crawl_neighbors[i]
+		for neighbor in neighbors:
+			smoothing += _points[neighbor] - _points[i]
+		if not neighbors.is_empty():
+			smoothing *= 650.0 / neighbors.size()
+		var dv := (side * squeeze + Vector3.UP * flatten + smoothing).limit_length(48.0 * delta)
+		apply_impulse(i, dv * point_mass)
+
+func _cache_crawl_neighbors() -> void:
+	_crawl_neighbors.resize(_points.size())
+	var triangles: PackedInt32Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	# Each directed edge occurs once on the closed, consistently wound mesh.
+	for i in range(0, triangles.size(), 3):
+		var a := triangles[i]
+		var b := triangles[i + 1]
+		var c := triangles[i + 2]
+		_crawl_neighbors[a].append(b)
+		_crawl_neighbors[b].append(c)
+		_crawl_neighbors[c].append(a)
 
 func _handle_jump() -> void:
 	if Input.is_action_just_pressed("jump") and _on_ground:
@@ -95,14 +151,27 @@ func point_count() -> int:
 		return 0
 	return (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 
-func _point_center() -> Vector3:
+func _sample_points() -> void:
+	var frame := Engine.get_physics_frames()
+	if frame == _sample_frame:
+		return
+	_sample_frame = frame
+	var buffer := _prev_points
+	_prev_points = _points
+	_points = buffer
 	var n := point_count()
-	if n == 0:
-		return global_position
+	_points.resize(n)
+
 	var sum := Vector3.ZERO
 	for i in n:
-		sum += get_point_transform(i)
-	return sum / n
+		var point := get_point_transform(i)
+		_points[i] = point
+		sum += point
+	_center = sum / n if n > 0 else global_position
+
+func is_grounded() -> bool:
+	return _on_ground
 
 func body_center() -> Vector3:
-	return _point_center()
+	_sample_points()
+	return _center

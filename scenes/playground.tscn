@@ -1,0 +1,636 @@
+[gd_scene load_steps=74 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/slime.tscn" id="1_slime"]
+[ext_resource type="Script" path="res://scripts/camera_follow.gd" id="2_camera"]
+[ext_resource type="Script" path="res://scripts/playground.gd" id="3_playground"]
+[ext_resource type="Script" path="res://scripts/debug_hud.gd" id="4_hud"]
+
+[sub_resource type="Environment" id="Courtyard"]
+background_mode = 1
+background_color = Color(0.12, 0.17, 0.21, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.82, 0.88, 1)
+ambient_light_energy = 0.7
+
+[sub_resource type="PhysicsMaterial" id="CourseFriction"]
+friction = 0.3
+
+[sub_resource type="PhysicsMaterial" id="RampTraction"]
+friction = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_Ground"]
+albedo_color = Color(0.23, 0.31, 0.34, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_Start"]
+albedo_color = Color(0.31, 0.46, 0.4, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_Drop"]
+albedo_color = Color(0.5, 0.42, 0.33, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_Wall"]
+albedo_color = Color(0.55, 0.37, 0.31, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_Slot"]
+albedo_color = Color(0.4, 0.36, 0.55, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_Tunnel"]
+albedo_color = Color(0.32, 0.46, 0.58, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_Ramp"]
+albedo_color = Color(0.27, 0.5, 0.48, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_Basin"]
+albedo_color = Color(0.29, 0.4, 0.46, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_Step"]
+albedo_color = Color(0.5, 0.47, 0.34, 1)
+roughness = 0.88
+
+[sub_resource type="BoxShape3D" id="Shape_Ground"]
+size = Vector3(80, 0.2, 40)
+
+[sub_resource type="BoxMesh" id="Mesh_Ground"]
+material = SubResource("Mat_Ground")
+size = Vector3(80, 0.2, 40)
+
+[sub_resource type="BoxShape3D" id="Shape_StartPad"]
+size = Vector3(6, 0.03, 6)
+
+[sub_resource type="BoxMesh" id="Mesh_StartPad"]
+material = SubResource("Mat_Start")
+size = Vector3(6, 0.03, 6)
+
+[sub_resource type="BoxShape3D" id="Shape_DropPlatform"]
+size = Vector3(3, 3, 3)
+
+[sub_resource type="BoxMesh" id="Mesh_DropPlatform"]
+material = SubResource("Mat_Drop")
+size = Vector3(3, 3, 3)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair01"]
+size = Vector3(2.2, 0.25, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair01"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 0.25, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair02"]
+size = Vector3(2.2, 0.5, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair02"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 0.5, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair03"]
+size = Vector3(2.2, 0.75, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair03"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 0.75, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair04"]
+size = Vector3(2.2, 1, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair04"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 1, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair05"]
+size = Vector3(2.2, 1.25, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair05"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 1.25, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair06"]
+size = Vector3(2.2, 1.5, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair06"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 1.5, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair07"]
+size = Vector3(2.2, 1.75, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair07"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 1.75, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair08"]
+size = Vector3(2.2, 2, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair08"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 2, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair09"]
+size = Vector3(2.2, 2.25, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair09"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 2.25, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair10"]
+size = Vector3(2.2, 2.5, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair10"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 2.5, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair11"]
+size = Vector3(2.2, 2.75, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair11"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 2.75, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_Stair12"]
+size = Vector3(2.2, 3, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_Stair12"]
+material = SubResource("Mat_Drop")
+size = Vector3(2.2, 3, 0.34)
+
+[sub_resource type="BoxShape3D" id="Shape_LowWall"]
+size = Vector3(0.28, 0.4, 4)
+
+[sub_resource type="BoxMesh" id="Mesh_LowWall"]
+material = SubResource("Mat_Wall")
+size = Vector3(0.28, 0.4, 4)
+
+[sub_resource type="BoxShape3D" id="Shape_SlotNorth"]
+size = Vector3(1.45, 0.95, 1.4)
+
+[sub_resource type="BoxMesh" id="Mesh_SlotNorth"]
+material = SubResource("Mat_Slot")
+size = Vector3(1.45, 0.95, 1.4)
+
+[sub_resource type="BoxShape3D" id="Shape_SlotSouth"]
+size = Vector3(1.45, 0.95, 1.4)
+
+[sub_resource type="BoxMesh" id="Mesh_SlotSouth"]
+material = SubResource("Mat_Slot")
+size = Vector3(1.45, 0.95, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="Mat_TunnelRoof"]
+transparency = 1
+albedo_color = Color(0.32, 0.46, 0.58, 0.38)
+
+[sub_resource type="BoxShape3D" id="Shape_TunnelRoof"]
+size = Vector3(5, 0.24, 2.4)
+
+[sub_resource type="BoxMesh" id="Mesh_TunnelRoof"]
+material = SubResource("Mat_TunnelRoof")
+size = Vector3(5, 0.24, 2.4)
+
+[sub_resource type="BoxShape3D" id="Shape_TunnelNorth"]
+size = Vector3(5, 0.45, 0.24)
+
+[sub_resource type="BoxMesh" id="Mesh_TunnelNorth"]
+material = SubResource("Mat_Tunnel")
+size = Vector3(5, 0.45, 0.24)
+
+[sub_resource type="BoxShape3D" id="Shape_TunnelSouth"]
+size = Vector3(5, 0.45, 0.24)
+
+[sub_resource type="BoxMesh" id="Mesh_TunnelSouth"]
+material = SubResource("Mat_Tunnel")
+size = Vector3(5, 0.45, 0.24)
+
+[sub_resource type="BoxShape3D" id="Shape_DownhillSlope"]
+size = Vector3(12, 0.28, 4)
+
+[sub_resource type="BoxMesh" id="Mesh_DownhillSlope"]
+material = SubResource("Mat_Ramp")
+size = Vector3(12, 0.28, 4)
+
+[sub_resource type="BoxShape3D" id="Shape_BasinNorth"]
+size = Vector3(4.6, 0.5, 0.25)
+
+[sub_resource type="BoxMesh" id="Mesh_BasinNorth"]
+material = SubResource("Mat_Ramp")
+size = Vector3(4.6, 0.5, 0.25)
+
+[sub_resource type="BoxShape3D" id="Shape_BasinSouth"]
+size = Vector3(4.6, 0.5, 0.25)
+
+[sub_resource type="BoxMesh" id="Mesh_BasinSouth"]
+material = SubResource("Mat_Ramp")
+size = Vector3(4.6, 0.5, 0.25)
+
+[sub_resource type="BoxShape3D" id="Shape_BasinEnd"]
+size = Vector3(0.75, 0.8, 4.34)
+
+[sub_resource type="BoxMesh" id="Mesh_BasinEnd"]
+material = SubResource("Mat_Ramp")
+size = Vector3(0.75, 0.8, 4.34)
+
+[sub_resource type="BoxShape3D" id="Shape_BasinFloor"]
+size = Vector3(4.6, 0.025, 4)
+
+[sub_resource type="BoxMesh" id="Mesh_BasinFloor"]
+material = SubResource("Mat_Basin")
+size = Vector3(4.6, 0.025, 4)
+
+[sub_resource type="BoxShape3D" id="Shape_Step"]
+size = Vector3(2, 0.25, 4)
+
+[sub_resource type="BoxMesh" id="Mesh_Step"]
+material = SubResource("Mat_Step")
+size = Vector3(2, 0.25, 4)
+
+[sub_resource type="BoxShape3D" id="Shape_UphillRamp"]
+size = Vector3(7, 0.28, 4)
+
+[sub_resource type="BoxMesh" id="Mesh_UphillRamp"]
+material = SubResource("Mat_Ramp")
+size = Vector3(7, 0.28, 4)
+
+[node name="Playground" type="Node3D"]
+script = ExtResource("3_playground")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Courtyard")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.95, -0.5, 0)
+light_energy = 1.25
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, 4, 6)
+fov = 60.0
+script = ExtResource("2_camera")
+target_path = NodePath("../Slime")
+
+[node name="Slime" parent="." instance=ExtResource("1_slime")]
+crawl_enabled = true
+landing_restitution = 0.0
+landing_absorb_time = 1.25
+
+[node name="Course" type="Node3D" parent="."]
+
+[node name="Ground" type="StaticBody3D" parent="Course"]
+position = Vector3(32, -0.1, 0)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Ground"]
+shape = SubResource("Shape_Ground")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Ground"]
+mesh = SubResource("Mesh_Ground")
+
+[node name="StartPad" type="StaticBody3D" parent="Course"]
+position = Vector3(0, 0.015, 0)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/StartPad"]
+shape = SubResource("Shape_StartPad")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/StartPad"]
+mesh = SubResource("Mesh_StartPad")
+
+[node name="DropPlatform" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 1.5, 3.5)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/DropPlatform"]
+shape = SubResource("Shape_DropPlatform")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/DropPlatform"]
+mesh = SubResource("Mesh_DropPlatform")
+
+[node name="Stair01" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 0.125, 8.74)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair01"]
+shape = SubResource("Shape_Stair01")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair01"]
+mesh = SubResource("Mesh_Stair01")
+
+[node name="Stair02" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 0.25, 8.4)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair02"]
+shape = SubResource("Shape_Stair02")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair02"]
+mesh = SubResource("Mesh_Stair02")
+
+[node name="Stair03" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 0.375, 8.06)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair03"]
+shape = SubResource("Shape_Stair03")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair03"]
+mesh = SubResource("Mesh_Stair03")
+
+[node name="Stair04" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 0.5, 7.72)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair04"]
+shape = SubResource("Shape_Stair04")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair04"]
+mesh = SubResource("Mesh_Stair04")
+
+[node name="Stair05" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 0.625, 7.38)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair05"]
+shape = SubResource("Shape_Stair05")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair05"]
+mesh = SubResource("Mesh_Stair05")
+
+[node name="Stair06" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 0.75, 7.04)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair06"]
+shape = SubResource("Shape_Stair06")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair06"]
+mesh = SubResource("Mesh_Stair06")
+
+[node name="Stair07" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 0.875, 6.7)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair07"]
+shape = SubResource("Shape_Stair07")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair07"]
+mesh = SubResource("Mesh_Stair07")
+
+[node name="Stair08" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 1, 6.36)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair08"]
+shape = SubResource("Shape_Stair08")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair08"]
+mesh = SubResource("Mesh_Stair08")
+
+[node name="Stair09" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 1.125, 6.02)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair09"]
+shape = SubResource("Shape_Stair09")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair09"]
+mesh = SubResource("Mesh_Stair09")
+
+[node name="Stair10" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 1.25, 5.68)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair10"]
+shape = SubResource("Shape_Stair10")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair10"]
+mesh = SubResource("Mesh_Stair10")
+
+[node name="Stair11" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 1.375, 5.34)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair11"]
+shape = SubResource("Shape_Stair11")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair11"]
+mesh = SubResource("Mesh_Stair11")
+
+[node name="Stair12" type="StaticBody3D" parent="Course"]
+position = Vector3(8, 1.5, 5)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Stair12"]
+shape = SubResource("Shape_Stair12")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Stair12"]
+mesh = SubResource("Mesh_Stair12")
+
+[node name="LowWall" type="StaticBody3D" parent="Course"]
+position = Vector3(16, 0.2, 0)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/LowWall"]
+shape = SubResource("Shape_LowWall")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/LowWall"]
+mesh = SubResource("Mesh_LowWall")
+
+[node name="SlotNorth" type="StaticBody3D" parent="Course"]
+position = Vector3(24, 0.475, -0.975)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/SlotNorth"]
+shape = SubResource("Shape_SlotNorth")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/SlotNorth"]
+mesh = SubResource("Mesh_SlotNorth")
+
+[node name="SlotSouth" type="StaticBody3D" parent="Course"]
+position = Vector3(24, 0.475, 0.975)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/SlotSouth"]
+shape = SubResource("Shape_SlotSouth")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/SlotSouth"]
+mesh = SubResource("Mesh_SlotSouth")
+
+[node name="TunnelRoof" type="StaticBody3D" parent="Course"]
+position = Vector3(32, 0.57, 0)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/TunnelRoof"]
+shape = SubResource("Shape_TunnelRoof")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/TunnelRoof"]
+mesh = SubResource("Mesh_TunnelRoof")
+
+[node name="TunnelNorth" type="StaticBody3D" parent="Course"]
+position = Vector3(32, 0.225, -1.08)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/TunnelNorth"]
+shape = SubResource("Shape_TunnelNorth")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/TunnelNorth"]
+mesh = SubResource("Mesh_TunnelNorth")
+
+[node name="TunnelSouth" type="StaticBody3D" parent="Course"]
+position = Vector3(32, 0.225, 1.08)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/TunnelSouth"]
+shape = SubResource("Shape_TunnelSouth")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/TunnelSouth"]
+mesh = SubResource("Mesh_TunnelSouth")
+
+[node name="DownhillSlope" type="StaticBody3D" parent="Course"]
+position = Vector3(47.75932, 1.417685, 0)
+rotation = Vector3(0, 0, -0.261799)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/DownhillSlope"]
+shape = SubResource("Shape_DownhillSlope")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/DownhillSlope"]
+mesh = SubResource("Mesh_DownhillSlope")
+
+[node name="BasinNorth" type="StaticBody3D" parent="Course"]
+position = Vector3(55.9, 0.25, -2.04)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/BasinNorth"]
+shape = SubResource("Shape_BasinNorth")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/BasinNorth"]
+mesh = SubResource("Mesh_BasinNorth")
+
+[node name="BasinSouth" type="StaticBody3D" parent="Course"]
+position = Vector3(55.9, 0.25, 2.04)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/BasinSouth"]
+shape = SubResource("Shape_BasinSouth")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/BasinSouth"]
+mesh = SubResource("Mesh_BasinSouth")
+
+[node name="BasinEnd" type="StaticBody3D" parent="Course"]
+position = Vector3(58.1, 0.4, 0)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/BasinEnd"]
+shape = SubResource("Shape_BasinEnd")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/BasinEnd"]
+mesh = SubResource("Mesh_BasinEnd")
+
+[node name="BasinFloor" type="StaticBody3D" parent="Course"]
+position = Vector3(55.9, 0.0125, 0)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/BasinFloor"]
+shape = SubResource("Shape_BasinFloor")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/BasinFloor"]
+mesh = SubResource("Mesh_BasinFloor")
+
+[node name="Step" type="StaticBody3D" parent="Course"]
+position = Vector3(55, 0.125, -6)
+physics_material_override = SubResource("CourseFriction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Step"]
+shape = SubResource("Shape_Step")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/Step"]
+mesh = SubResource("Mesh_Step")
+
+[node name="UphillRamp" type="StaticBody3D" parent="Course"]
+position = Vector3(65.485422, 0.348468, -6)
+rotation = Vector3(0, 0, 0.139626)
+physics_material_override = SubResource("RampTraction")
+
+[node name="Collision" type="CollisionShape3D" parent="Course/UphillRamp"]
+shape = SubResource("Shape_UphillRamp")
+
+[node name="Surface" type="MeshInstance3D" parent="Course/UphillRamp"]
+mesh = SubResource("Mesh_UphillRamp")
+
+[node name="StartSign" type="Label3D" parent="Course"]
+position = Vector3(0, 1.15, -2.5)
+billboard = 1
+pixel_size = 0.012
+font_size = 30
+outline_size = 8
+text = "1  Start pad"
+
+[node name="DropSign" type="Label3D" parent="Course"]
+position = Vector3(8, 3.7, 5.1)
+billboard = 1
+pixel_size = 0.012
+font_size = 30
+outline_size = 8
+text = "2  Drop ledge"
+
+[node name="WallSign" type="Label3D" parent="Course"]
+position = Vector3(16, 1.2, -1.5)
+billboard = 1
+pixel_size = 0.012
+font_size = 30
+outline_size = 8
+text = "3  Low wall"
+
+[node name="SlotSign" type="Label3D" parent="Course"]
+position = Vector3(24, 1.45, -0.85)
+billboard = 1
+pixel_size = 0.012
+font_size = 30
+outline_size = 8
+text = "4  Squeeze slot"
+
+[node name="TunnelSign" type="Label3D" parent="Course"]
+position = Vector3(32, 1.1, -0.8)
+billboard = 1
+pixel_size = 0.012
+font_size = 30
+outline_size = 8
+text = "5  Crawl tunnel"
+
+[node name="SlopeSign" type="Label3D" parent="Course"]
+position = Vector3(42, 4.1, -1.3)
+billboard = 1
+pixel_size = 0.012
+font_size = 30
+outline_size = 8
+text = "6  Downhill slope"
+
+[node name="StepSign" type="Label3D" parent="Course"]
+position = Vector3(54, 1.15, -7)
+billboard = 1
+pixel_size = 0.012
+font_size = 30
+outline_size = 8
+text = "7  Step"
+
+[node name="RampSign" type="Label3D" parent="Course"]
+position = Vector3(62, 1.15, -7)
+billboard = 1
+pixel_size = 0.012
+font_size = 30
+outline_size = 8
+text = "8  Uphill ramp"
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Metrics" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 12.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.04, 0.07, 0.1, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 16
+script = ExtResource("4_hud")
