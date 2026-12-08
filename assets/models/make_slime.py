@@ -1,11 +1,22 @@
 import bpy
 import sys
 
+if len(sys.argv) < 2 or sys.argv[-1] in ("-h", "--help"):
+	print("Usage: blender --background --python make_slime.py -- [subdivisions] output.glb")
+	print("  subdivisions: 1-6, default 5 (2562 verts). 3→642, 4→1082, 5→2562, 6→10242")
+	sys.exit(0)
+
+subdiv = 5
 out = sys.argv[-1]
+if len(sys.argv) >= 3 and sys.argv[-2].isdigit():
+	subdiv = int(sys.argv[-2])
+	if not 1 <= subdiv <= 6:
+		print("subdivisions must be 1-6")
+		sys.exit(1)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=0.5)
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdiv, radius=0.5)
 obj = bpy.context.active_object
 obj.name = "SlimeBall"
 bpy.ops.object.shade_smooth()
