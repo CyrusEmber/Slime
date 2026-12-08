@@ -7,7 +7,7 @@ var _squish: AudioStreamPlayer3D
 var _jump: AudioStreamPlayer3D
 var _squish_played := false
 var _jump_played := false
-var _errors := 0
+var _jump_played_before_release := false
 
 func _initialize() -> void:
 	_room = load("res://scenes/test_room.tscn").instantiate()
@@ -23,11 +23,17 @@ func _physics_process(_delta: float) -> bool:
 	_frames += 1
 	if _squish.playing:
 		_squish_played = true
+	if _frames == 5:
+		Input.action_press("jump")
+	if _frames == 10:
+		Input.action_release("jump")
 	if _frames == 150:
 		Input.action_press("jump")
-	if _frames == 153:
+	if _frames < 180 and _jump.playing:
+		_jump_played_before_release = true
+	if _frames == 180:
 		Input.action_release("jump")
-	if _jump.playing:
+	if _frames > 180 and _jump.playing:
 		_jump_played = true
 	if _frames == 260:
 		print("squish_played_on_landing=%s jump_played_on_jump=%s" % [
@@ -35,6 +41,6 @@ func _physics_process(_delta: float) -> bool:
 		])
 		print("PASS_streams_loaded=%s" % str(_squish.stream != null and _jump.stream != null))
 		print("PASS_squish=%s" % str(_squish_played))
-		print("PASS_jump=%s" % str(_jump_played))
+		print("PASS_jump_on_release=%s" % str(_jump_played and not _jump_played_before_release))
 		return true
 	return _frames > 600

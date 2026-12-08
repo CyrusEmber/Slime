@@ -169,12 +169,12 @@ Findings that shaped the implementation:
 
 ### 4.1 Measured record for game features (2026-12-08)
 
-Use WASD or the arrow keys to move relative to the camera, Space to jump, mouse movement to orbit, and left-click to poke. Control is **velocity-target impulse** (force-driven control is locked by ground static friction, see 3.6).
+Use WASD or the arrow keys to move relative to the camera, hold Space to charge and release it to jump, move the mouse to orbit, and left-click to poke. Movement uses a velocity-target impulse (see 3.6).
 
 | # | Feature | Measured | Verdict |
 | --- | --- | --- | --- |
 | 1 | Movement | 4.13 m in 2 s held, cruise 2.11 m/s, body trails while moving | Pass |
-| 2 | Jump | 0.93 m rise, visible landing compression, no charge phase (simplified) | Pass |
+| 2 | Jump | Holding Space compresses the soft body against the ground. A full charge jumps higher than a tap. | Pass |
 | 3 | Camera | Follows at 5.8 m, slime stays in frame for the whole run, max per-frame camera move 0.072 m, no jitter | Pass |
 | 4 | Local poke | 9.2 cm dent, recovered within 90 frames (2.4 cm error), no explosion | Pass |
 | 5 | Environment interaction | Pushes the 1 kg box 4.96 m, peak 3.03 m/s, box neither launched nor lifted, 3.4 cm penetration | Pass |

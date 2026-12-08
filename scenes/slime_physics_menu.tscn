@@ -1,0 +1,199 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_physics_menu.gd" id="1_menu"]
+
+[sub_resource type="StyleBoxFlat" id="PanelStyle"]
+content_margin_left = 24.0
+content_margin_top = 20.0
+content_margin_right = 24.0
+content_margin_bottom = 20.0
+bg_color = Color(0.09, 0.14, 0.16, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.31, 0.46, 0.4, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_left = 10
+corner_radius_bottom_right = 10
+
+[node name="SlimePhysics" type="CanvasLayer"]
+process_mode = 3
+layer = 2
+script = ExtResource("1_menu")
+
+[node name="Hint" type="Label" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -154.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 42.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.04, 0.07, 0.1, 1)
+theme_override_constants/outline_size = 6
+text = "Tab  Slime Physics"
+horizontal_alignment = 2
+
+[node name="Overlay" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.05, 0.55)
+
+[node name="Center" type="CenterContainer" parent="Overlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Overlay/Center"]
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("PanelStyle")
+
+[node name="Content" type="VBoxContainer" parent="Overlay/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Overlay/Center/Panel/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Overlay/Center/Panel/Content/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "Slime Physics"
+
+[node name="Defaults" type="Button" parent="Overlay/Center/Panel/Content/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Defaults"
+
+[node name="TestPreset" type="Button" parent="Overlay/Center/Panel/Content/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Test Preset"
+
+[node name="ShowJump" type="Button" parent="Overlay/Center/Panel/Content/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Jump"
+
+[node name="Fields" type="GridContainer" parent="Overlay/Center/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="EngineRow" type="HBoxContainer" parent="Overlay/Center/Panel/Content"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="Overlay/Center/Panel/Content/EngineRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+mouse_default_cursor_shape = 16
+tooltip_text = "负责计算碰撞和软体形变的物理后端。\nJolt 的软体模拟通常更稳定，切换引擎需要重启游戏。"
+text = "Physics Engine"
+
+[node name="Engine" type="OptionButton" parent="Overlay/Center/Panel/Content/EngineRow"]
+unique_name_in_owner = true
+layout_mode = 2
+accessibility_name = "Physics Engine"
+
+[node name="Status" type="Label" parent="Overlay/Center/Panel/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.74, 0.53, 1)
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="Overlay/Center/Panel/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="Close" type="Button" parent="Overlay/Center/Panel/Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Close"
+
+[node name="Apply" type="Button" parent="Overlay/Center/Panel/Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Apply & Reset Slime"
+
+[node name="JumpPage" type="PanelContainer" parent="Overlay"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -452.0
+offset_top = 20.0
+offset_right = -20.0
+grow_horizontal = 0
+theme_override_styles/panel = SubResource("PanelStyle")
+
+[node name="Content" type="VBoxContainer" parent="Overlay/JumpPage"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Overlay/JumpPage/Content"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Overlay/JumpPage/Content/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "Charged Jump"
+
+[node name="ShowPhysics" type="Button" parent="Overlay/JumpPage/Content/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Slime Physics"
+
+[node name="TestHint" type="Label" parent="Overlay/JumpPage/Content"]
+layout_mode = 2
+text = "Hold and release Space to test changes."
+
+[node name="JumpFields" type="GridContainer" parent="Overlay/JumpPage/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="JumpStatus" type="Label" parent="Overlay/JumpPage/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="Overlay/JumpPage/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="CloseJump" type="Button" parent="Overlay/JumpPage/Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Close"
+
+[node name="SaveJump" type="Button" parent="Overlay/JumpPage/Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save Jump Settings"

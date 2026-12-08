@@ -7,6 +7,13 @@ var _start_x := 0.0
 var _moved := 0.0
 var _cruise_x := 0.0
 var _cruise_speed := 0.0
+var _rest_y := 0.0
+var _rest_height := 0.0
+var _charged_height := 0.0
+var _lowest_while_charging := INF
+var _hold_peak := 0.0
+var _tap_rest_y := 0.0
+var _tap_peak := 0.0
 var _jump_peak := 0.0
 var _phase := "settle"
 var _phase_frames := 0
@@ -18,10 +25,10 @@ func _initialize() -> void:
 	_slime.position = Vector3(0, 2.0, 0)
 	print("=== TEST: movement + jump ===")
 
-func _physics_process(_delta: float) -> bool:
+func _physics_process(delta: float) -> bool:
 	_frames += 1
 	_phase_frames += 1
-	var c := _center()
+	var c: Vector3 = _slime.body_center()
 
 	match _phase:
 		"settle":
@@ -36,40 +43,74 @@ func _physics_process(_delta: float) -> bool:
 			if _phase_frames == 120:
 				Input.action_release("move_right")
 				_moved = c.x - _start_x
-				_cruise_speed = (c.x - _cruise_x) / (30.0 / 60.0)
+				_cruise_speed = (c.x - _cruise_x) / (30.0 * delta)
 				_phase = "rest"
 				_phase_frames = 0
 		"rest":
 			if _phase_frames >= 60:
-				_phase = "jump"
+				_phase = "tap"
 				_phase_frames = 0
-				_jump_peak = c.y
+				_tap_rest_y = c.y
+				_tap_peak = c.y
 				Input.action_press("jump")
-		"jump":
-			_jump_peak = max(_jump_peak, c.y)
+		"tap":
+			_tap_peak = maxf(_tap_peak, c.y)
 			if _phase_frames == 3:
 				Input.action_release("jump")
 			if _phase_frames >= 150:
-				_finish(c.y)
+				_phase = "charge"
+				_phase_frames = 0
+				_rest_y = c.y
+				_rest_height = _height()
+				_hold_peak = c.y
+				Input.action_press("jump")
+		"charge":
+			_hold_peak = maxf(_hold_peak, c.y)
+			var bounds := _height_bounds()
+			_lowest_while_charging = minf(_lowest_while_charging, bounds.x)
+			if _phase_frames >= Engine.physics_ticks_per_second:
+				_charged_height = bounds.y - bounds.x
+				_jump_peak = c.y
+				_phase = "charged_jump"
+				_phase_frames = 0
+				Input.action_release("jump")
+		"charged_jump":
+			_jump_peak = maxf(_jump_peak, c.y)
+			if _phase_frames >= 150:
+				_finish()
 				return true
 
 	if _frames > 2000:
-		_finish(c.y)
+		_finish()
 		return true
 	return false
 
-func _finish(final_y: float) -> void:
+func _finish() -> void:
+	var tap_rise := _tap_peak - _tap_rest_y
+	var charged_rise := _jump_peak - _rest_y
 	print("moved_dx=%.3f (start_x=%.3f) cruise=%.2fm/s" % [_moved, _start_x, _cruise_speed])
-	print("jump_peak_y=%.3f rest_y=%.3f rise=%.3f" % [
-		_jump_peak, final_y, _jump_peak - final_y
+	print("rest_height=%.3f charged_height=%.3f tap_rise=%.3f charged_rise=%.3f" % [
+		_rest_height, _charged_height, tap_rise, charged_rise
 	])
 	print("PASS_move=%s (dx>0.3)" % str(_moved > 0.3))
 	print("PASS_cruise=%s (1.5-4.0m/s)" % str(_cruise_speed > 1.5 and _cruise_speed < 4.0))
-	print("PASS_jump=%s (rise>0.15)" % str(_jump_peak - final_y > 0.15))
+	print("PASS_charge_squeezes=%s (at least 15%% shorter)" % str(_charged_height < _rest_height * 0.85))
+	print("PASS_hold_stays_down=%s" % str(_hold_peak - _rest_y < 0.06))
+	print("PASS_charge_stays_above_floor=%s (lowest point %.3f m, floor top 0.1 m)" % [
+		str(_lowest_while_charging > 0.05), _lowest_while_charging
+	])
+	print("PASS_tap_jump=%s (rise>0.15)" % str(tap_rise > 0.15))
+	print("PASS_charged_jump=%s (at least 0.35 m higher than tap)" % str(charged_rise > tap_rise + 0.35))
 
-func _center() -> Vector3:
-	var n: int = _slime.point_count()
-	var sum := Vector3.ZERO
-	for i in n:
-		sum += _slime.get_point_transform(i)
-	return sum / n
+func _height() -> float:
+	var bounds := _height_bounds()
+	return bounds.y - bounds.x
+
+func _height_bounds() -> Vector2:
+	var low := INF
+	var high := -INF
+	for i in _slime.point_count():
+		var y := _slime.get_point_transform(i).y
+		low = minf(low, y)
+		high = maxf(high, y)
+	return Vector2(low, high)

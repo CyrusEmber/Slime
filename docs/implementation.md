@@ -43,9 +43,9 @@ Measured: holding a direction for 2 s moves 4.13 m at 2.11 m/s cruise; pushing t
 
 ### 2.3 Jump
 
-Jumping is an instantaneous impulse, not a charge-up. Pressing jump while grounded applies a vertical impulse of 4.0 N·s, which over 1 kg gives a 4 m/s launch and a measured 0.93 m rise. Landing compression comes entirely from the soft body's own deformation; the controller does not intervene.
+Hold Space while grounded to press the soft body into the floor. The downward impulse grows with the charge over 0.65 s, and the solver deforms the contact patch. Walking off a ledge cancels the charge. Releasing Space converts the stored charge into an upward impulse and plays the jump sound. The default target launch speed ranges from 2.0 m/s for a tap to 4.2 m/s at full charge.
 
-The charge-and-release phase described in DESIGN is not implemented; this is the simplified version.
+Open **Tab → Jump** to tune charge time, tap and full launch speeds, squeeze acceleration, the charge curve, and ground detection. Changes apply to the running slime, and Space remains available to test jumps with the panel open. **Save Jump Settings** stores the values in `user://slime_physics.cfg` for future runs. The same properties appear under **Charged Jump** on the `Slime` node in the Godot Inspector.
 
 ### 2.4 Ground detection
 
@@ -135,7 +135,7 @@ Ground friction is 0.3. Higher and the box cannot be pushed; lower and the slime
 
 Eight headless test scripts live in `tests/`, each run by passing it to the console build of Godot. None needs a window.
 
-`test_movement` requires displacement above 0.3 m, cruise speed between 1.5 and 4 m/s, and a jump rise above 0.15 m.
+`test_movement` checks movement and cruise speed, verifies that holding Space compresses the mesh at ground level, and compares the height of a tap jump with a fully charged jump.
 
 `test_camera` requires 0 frames out of frame, per-frame movement below 0.3 m, and follow distance between 4 and 9 m.
 
@@ -147,7 +147,7 @@ Eight headless test scripts live in `tests/`, each run by passing it to the cons
 
 `test_box_interaction` covers slam and push in two phases and requires neither launch nor penetration.
 
-`test_audio` checks that both streams load and that landing and jump trigger playback.
+`test_audio` checks that both streams load, landing plays the squish sound, and the grounded jump plays its sound on release.
 
 `test_landing` drops from 4 m at restitution 0.15 and 1.0 and requires the absorbed drop to rebound under 0.30 m, to settle, to be strictly lower than the free drop, and to keep penetration under 5 cm.
 
@@ -173,8 +173,6 @@ The longer landing absorption window is set on the playground slime. The 4 m tes
 ## 6. Known limitations
 
 Volume retention is weak. Rest height is only 0.66 against an original diameter of 1.0; this is inherent to the Godot soft-body solver and pressure coefficient only mitigates it. Raising precision from 5 to 10 moved box-push penetration only from 0.136 to 0.139, so precision is not the fix for soft-body penetration.
-
-Jumping is an instantaneous impulse with no charge phase from the design document.
 
 Soft bodies neither collide with each other nor with themselves.
 

@@ -12,11 +12,11 @@ const SPAWNS := [
 	Vector3(58.5, 0.62, -6.0),
 ]
 
-static var _next_station := 0
+static var _station := 0
 
 func _enter_tree() -> void:
-	$Slime.position = SPAWNS[_next_station]
-	_next_station = 0
+	$Slime.position = SPAWNS[_station]
+	$SlimePhysics.configure_slime()
 
 func _ready() -> void:
 	get_window().title = "Slime Playground"
@@ -30,8 +30,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_restart(station)
 
 func _restart(station: int) -> void:
-	_next_station = station
+	var previous_station := _station
+	_station = station
 	var result := get_tree().reload_current_scene()
 	if result != OK:
-		_next_station = 0
+		_station = previous_station
 		push_error("Cannot reload playground: %s" % error_string(result))

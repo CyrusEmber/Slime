@@ -1,0 +1,87 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/alpine_lake.gd" id="1_landscape"]
+[ext_resource type="PackedScene" path="res://scenes/slime.tscn" id="2_slime"]
+[ext_resource type="Script" path="res://scripts/camera_follow.gd" id="3_camera"]
+[ext_resource type="Shader" path="res://assets/shaders/alpine_sky.gdshader" id="4_sky"]
+[ext_resource type="Shader" path="res://assets/shaders/alpine_water.gdshader" id="5_water"]
+
+[sub_resource type="ShaderMaterial" id="SkyMaterial"]
+shader = ExtResource("4_sky")
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="Daylight"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.60, 0.72, 0.85, 1)
+ambient_light_sky_contribution = 0.28
+ambient_light_energy = 0.45
+tonemap_mode = 3
+tonemap_white = 5.0
+tonemap_exposure = 0.80
+fog_enabled = true
+fog_light_color = Color(0.64, 0.8, 0.86, 1)
+fog_density = 0.005
+fog_sky_affect = 0.12
+
+[sub_resource type="ShaderMaterial" id="LakeMaterial"]
+shader = ExtResource("5_water")
+
+[sub_resource type="PlaneMesh" id="LakeMesh"]
+material = SubResource("LakeMaterial")
+size = Vector2(64, 64)
+
+[node name="Lakeshore" type="Node3D"]
+script = ExtResource("1_landscape")
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Daylight")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-49, 23, 0)
+light_color = Color(1, 0.92, 0.78, 1)
+light_energy = 1.65
+shadow_bias = 0.055
+shadow_enabled = true
+directional_shadow_max_distance = 45.0
+
+[node name="Lake" type="MeshInstance3D" parent="."]
+layers = 8
+position = Vector3(0, -0.27, 0)
+mesh = SubResource("LakeMesh")
+cast_shadow = 0
+
+[node name="LakeReflection" type="ReflectionProbe" parent="."]
+position = Vector3(-0.6, 0.4, -8.3)
+size = Vector3(32, 4, 21)
+cull_mask = 1
+reflection_mask = 8
+ambient_mode = 0
+max_distance = 75.0
+
+[node name="LocalReflection" type="ReflectionProbe" parent="."]
+position = Vector3(0, 0.6, 0)
+update_mode = 1
+cull_mask = 9
+reflection_mask = 2
+ambient_mode = 0
+size = Vector3(5, 5, 5)
+max_distance = 72.0
+intensity = 1.55
+
+[node name="Slime" parent="." instance=ExtResource("2_slime")]
+position = Vector3(0, 0.7, 0)
+layers = 2
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0.14, 1.04, 2.58)
+fov = 47.0
+current = true
+script = ExtResource("3_camera")
+target_path = NodePath("../Slime")
+offset = Vector3(0, 0.42, 2.58)
+look_height = 0.16
+shoulder_offset = 0.14
