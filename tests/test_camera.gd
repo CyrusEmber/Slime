@@ -1,0 +1,50 @@
+extends SceneTree
+
+var _frames := 0
+var _room: Node
+var _slime: SoftBody3D
+var _cam: Camera3D
+var _out_of_view := 0
+var _max_jump := 0.0
+var _prev_cam := Vector3.ZERO
+
+func _initialize() -> void:
+	_room = load("res://scenes/test_room.tscn").instantiate()
+	root.add_child(_room)
+	_slime = _room.get_node("Slime")
+	_cam = _room.get_node("Camera3D")
+	_slime.position = Vector3(0, 2.0, 0)
+	print("=== TEST: camera follow ===")
+
+func _physics_process(delta: float) -> bool:
+	_frames += 1
+	if _frames == 2:
+		Input.action_press("move_right")
+	if _frames == 200:
+		Input.action_release("move_right")
+		Input.action_press("move_forward")
+	if _frames == 320:
+		Input.action_release("move_forward")
+	if _frames > 30 and _frames < 320:
+		var c: Vector3 = _slime.body_center()
+		if not _cam.is_position_in_frustum(c):
+			_out_of_view += 1
+		var d := _cam.global_position.distance_to(_prev_cam)
+		_max_jump = max(_max_jump, d)
+	_prev_cam = _cam.global_position
+	if _frames == 380:
+		_finish()
+		return true
+	return _frames > 1000
+
+func _finish() -> void:
+	var c: Vector3 = _slime.body_center()
+	print("slime_center=%s cam_pos=%s" % [c, _cam.global_position])
+	print("out_of_view_frames=%d max_cam_step=%.4f (%.1f m/s)" % [
+		_out_of_view, _max_jump, _max_jump * 60.0
+	])
+	print("PASS_in_view=%s" % str(_out_of_view == 0))
+	print("PASS_no_jitter=%s (max step < 0.3m)" % str(_max_jump < 0.3))
+	print("PASS_distance=%s (4.0-9.0m)" % str(
+		_cam.global_position.distance_to(c) > 4.0 and _cam.global_position.distance_to(c) < 9.0
+	))

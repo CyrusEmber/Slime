@@ -1,13 +1,18 @@
-[gd_scene load_steps=4 format=3 uid="uid://slime_scene"]
+[gd_scene load_steps=6 format=3 uid="uid://slime_scene"]
 
 [ext_resource type="Script" path="res://scripts/slime_controller.gd" id="1_controller"]
 [ext_resource type="ArrayMesh" path="res://assets/models/slime_ball.obj" id="2_mesh"]
 [ext_resource type="Script" path="res://scripts/slime_interaction.gd" id="3_interaction"]
+[ext_resource type="AudioStream" path="res://assets/audio/squish.wav" id="4_squish"]
+[ext_resource type="AudioStream" path="res://assets/audio/jump.wav" id="5_jump"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_slime"]
 transparency = 1
 albedo_color = Color(0.4, 0.85, 0.5, 0.8)
 roughness = 0.15
+metallic_specular = 0.6
+subsurf_scatter_enabled = true
+subsurf_scatter_strength = 0.6
 
 [node name="Slime" type="SoftBody3D"]
 collision_layer = 1
@@ -24,3 +29,11 @@ script = ExtResource("1_controller")
 
 [node name="Interaction" type="Node3D" parent="."]
 script = ExtResource("3_interaction")
+
+[node name="SquishSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("4_squish")
+unit_size = 8.0
+
+[node name="JumpSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("5_jump")
+unit_size = 8.0

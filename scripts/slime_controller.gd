@@ -1,33 +1,71 @@
 extends SoftBody3D
 
-@export var move_force: float = 8.0
-@export var jump_impulse: float = 3.0
+@export var target_speed: float = 2.2
+@export var jump_impulse: float = 4.0
+@export var accel: float = 30.0
 
-var _on_ground: bool = false
+var _prev_center := Vector3.ZERO
+var _on_ground := false
+var _was_on_ground := false
+var _fall_speed := 0.0
+var _initialized := false
 
-func _physics_process(_delta: float) -> void:
-	_check_ground()
-	_handle_movement()
+@onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
+@onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
+
+func _ready() -> void:
+	_prev_center = global_position
+
+func _physics_process(delta: float) -> void:
+	var c := _point_center()
+	if not _initialized:
+		_prev_center = c
+		_initialized = true
+		return
+	var vel := (c - _prev_center) / delta
+	_was_on_ground = _on_ground
+	_check_ground(c)
+	if not _on_ground:
+		_fall_speed = -vel.y
+	_handle_movement(vel)
 	_handle_jump()
+	_handle_landing()
+	_prev_center = c
 
-func _check_ground() -> void:
+func _handle_landing() -> void:
+	if _was_on_ground or not _on_ground:
+		return
+	if _fall_speed > 1.0:
+		_squish_sound.volume_db = linear_to_db(clampf(_fall_speed / 6.0, 0.25, 1.0))
+		_squish_sound.play()
+
+func _check_ground(c: Vector3) -> void:
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(
-		global_position, global_position + Vector3.DOWN * 0.65, collision_mask
+		c, c + Vector3.DOWN * 0.65, collision_mask
 	)
 	query.exclude = [get_physics_rid()]
 	_on_ground = not space.intersect_ray(query).is_empty()
 
-func _handle_movement() -> void:
+func _handle_movement(vel: Vector3) -> void:
 	var dir := Vector3(
-		Input.get_axis("ui_left", "ui_right"), 0.0, Input.get_axis("ui_up", "ui_down")
+		Input.get_axis("move_left", "move_right"),
+		0.0,
+		Input.get_axis("move_forward", "move_back")
 	)
-	if dir.length_squared() > 0.0:
-		apply_central_force(dir.normalized() * move_force)
+	if dir.length_squared() < 0.01:
+		return
+	dir = dir.normalized()
+	var target_vel := dir * target_speed
+	var max_dv := accel * get_physics_process_delta_time()
+	var dv_x := clampf(target_vel.x - vel.x, -max_dv, max_dv)
+	var dv_z := clampf(target_vel.z - vel.z, -max_dv, max_dv)
+	apply_central_impulse(Vector3(dv_x, 0.0, dv_z) * total_mass)
 
 func _handle_jump() -> void:
-	if Input.is_action_just_pressed("ui_accept") and _on_ground:
+	if Input.is_action_just_pressed("jump") and _on_ground:
 		apply_central_impulse(Vector3.UP * jump_impulse)
+		_jump_sound.play()
 
 func point_count() -> int:
 	if mesh == null:
@@ -35,5 +73,16 @@ func point_count() -> int:
 	var arrays := mesh.surface_get_arrays(0)
 	if arrays.is_empty():
 		return 0
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	return verts.size()
+	return (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+
+func _point_center() -> Vector3:
+	var n := point_count()
+	if n == 0:
+		return global_position
+	var sum := Vector3.ZERO
+	for i in n:
+		sum += get_point_transform(i)
+	return sum / n
+
+func body_center() -> Vector3:
+	return _point_center()

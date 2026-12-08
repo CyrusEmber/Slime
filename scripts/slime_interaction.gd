@@ -1,7 +1,7 @@
 extends Node3D
 
 @export var poke_radius: float = 0.3
-@export var poke_strength: float = 4.0
+@export var poke_speed: float = 2.0
 
 @onready var _soft: SoftBody3D = get_parent()
 
@@ -25,8 +25,11 @@ func _try_poke(screen_pos: Vector2) -> void:
 
 func _apply_poke(hit_world: Vector3, direction: Vector3) -> void:
 	var count: int = _soft.point_count()
-	var impulse := direction.normalized() * poke_strength
+	if count == 0:
+		return
+	var point_mass := _soft.total_mass / float(count)
+	var impulse := direction.normalized() * poke_speed * point_mass
 	for i in count:
-		var pt := _soft.get_point_transform(i)
+		var pt: Vector3 = _soft.get_point_transform(i)
 		if pt.distance_to(hit_world) < poke_radius:
 			_soft.apply_impulse(i, impulse)
