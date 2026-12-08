@@ -50,7 +50,7 @@ Stability rules:
 | # | Step | File | Done when |
 | --- | --- | --- | --- |
 | 1 | Add `roll` input action, physical keycode 4194325 (Shift), device −1 | `project.godot` | Headless `Input.action_press("roll")` and real Shift both work |
-| 2 | Add exports: `roll_speed` (rad·s⁻¹ → surface m/s, start 6.0), `roll_accel` (start 40.0), `roll_grip` (0–1, start 0.4), `contact_band` (start 0.05) | `scripts/slime_controller.gd` | Inspector shows all four, defaults playable |
+| 2 | Add exports: `roll_speed` (rim surface speed, m/s, start 6.0), `roll_accel` (start 40.0), `roll_grip` (0–1, start 0.4), `contact_band` (start 0.05) | `scripts/slime_controller.gd` | Inspector shows all four, defaults playable |
 | 3 | Cache per-point positions, reuse for `_point_center()` | `scripts/slime_controller.gd` | Existing movement/poke/push tests still pass |
 | 4 | Implement `_handle_roll(delta)`: build axis from `move_dir`, per-point velocity target, clamp, impulse | `scripts/slime_controller.gd` | Pressing roll while moving spins the body and does not launch it |
 | 5 | Blend with ground movement: while rolling, scale `target_speed` by `roll_target_scale` (start 0.3) so friction, not impulse, produces travel | `scripts/slime_controller.gd` | Rolled travel is faster than unrolled travel on slope, similar on flat |
@@ -60,7 +60,7 @@ Stability rules:
 
 ## 6. Playground
 
-New `scenes/playground.tscn`, ground 80 × 40 m, sun, same camera rig. `test_room.tscn` stays untouched because the seven headless tests depend on its exact layout.
+New `scenes/playground.tscn`, ground 80 × 40 m, sun, same camera rig. `test_room.tscn` stays untouched because the eight headless tests depend on its exact layout.
 
 | # | Station | x | Geometry | Experiment |
 | --- | --- | --- | --- | --- |

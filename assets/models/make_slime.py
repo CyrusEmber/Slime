@@ -3,7 +3,7 @@ import sys
 
 if len(sys.argv) < 2 or sys.argv[-1] in ("-h", "--help"):
 	print("Usage: blender --background --python make_slime.py -- [subdivisions] output.glb")
-	print("  subdivisions: 1-6, default 5 (2562 verts). 3→642, 4→1082, 5→2562, 6→10242")
+	print("  subdivisions: 1-6, default 5 (2562 verts). 1->12, 2->42, 3->162, 4->642, 5->2562, 6->10242")
 	sys.exit(0)
 
 subdiv = 5
