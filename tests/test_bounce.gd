@@ -1,0 +1,92 @@
+extends SceneTree
+
+const LAUNCHES := 12
+const LAUNCH_SPEED := 3.5
+const SETTLE_FRAMES := 60
+
+var _frames := 0
+var _room: Node
+var _slime: SoftBody3D
+var _prev_c := Vector3(0, 2.0, 0)
+var _prev_vy := 0.0
+var _apexes: Array[float] = []
+var _last_low := 0.0
+var _worst_pen := 0.0
+var _cooldown := 0
+var _wait_apex := false
+var _done := false
+
+func _initialize() -> void:
+	print("=== TEST 4: 12 consecutive collisions ===")
+	_room = load("res://scenes/test_room.tscn").instantiate()
+	_slime = _room.get_node("Slime")
+	_slime.position = Vector3(0, 2.0, 0)
+	root.add_child(_room)
+
+func _physics_process(delta: float) -> bool:
+	if _done:
+		return true
+	_frames += 1
+	var c := _center()
+	var vy := (c.y - _prev_c.y) / delta
+	var low := _lowest()
+	_worst_pen = max(_worst_pen, 0.1 - low)
+	if _cooldown > 0:
+		_cooldown -= 1
+
+	if _frames > 20:
+		if _wait_apex:
+			if _prev_vy > 0.05 and vy <= 0.05:
+				_apexes.append(_prev_c.y)
+				print("  bounce %2d apex_y=%.3f impact_low=%.3f" % [
+					_apexes.size(), _prev_c.y, _last_low
+				])
+				_wait_apex = false
+				if _apexes.size() >= LAUNCHES:
+					_finish()
+					return true
+		elif low < 0.105 and absf(vy) < 0.15 and _cooldown == 0:
+			_slime.apply_central_impulse(Vector3.UP * LAUNCH_SPEED)
+			_cooldown = 20
+			_wait_apex = true
+			_last_low = low
+
+	_prev_c = c
+	_prev_vy = vy
+	return _frames > 3000
+
+func _finish() -> void:
+	_done = true
+	var lo: float = _apexes.min()
+	var hi: float = _apexes.max()
+	var first := 0.0
+	var last := 0.0
+	for i in 4:
+		first += _apexes[i]
+		last += _apexes[_apexes.size() - 4 + i]
+	first /= 4.0
+	last /= 4.0
+	var drift := last - first
+	print("--- result ---")
+	print("bounces=%d frames=%d (%.1fs)" % [_apexes.size(), _frames, _frames / 60.0])
+	print("apex range=%.3f..%.3f spread=%.3f" % [lo, hi, hi - lo])
+	print("first4_mean=%.3f last4_mean=%.3f drift=%.3f" % [first, last, drift])
+	print("worst_penetration=%.4f" % _worst_pen)
+	print("PASS_10plus_collisions=%s" % str(_apexes.size() >= 10))
+	print("PASS_no_error_accumulation=%s" % str(absf(drift) < 0.15))
+	print("PASS_no_energy_decay=%s" % str(last > first * 0.6))
+	print("PASS_no_explosion=%s" % str(_worst_pen < 0.05))
+
+func _center() -> Vector3:
+	var n: int = _slime.point_count()
+	var sum := Vector3.ZERO
+	for i in n:
+		sum += _slime.get_point_transform(i)
+	return sum / n
+
+func _lowest() -> float:
+	var n: int = _slime.point_count()
+	var m := INF
+	for i in n:
+		m = min(m, _slime.get_point_transform(i).y)
+	return m

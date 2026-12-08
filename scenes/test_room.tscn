@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3 uid="uid://test_room"]
+[gd_scene load_steps=7 format=3 uid="uid://test_room"]
 
 [ext_resource type="PackedScene" path="res://scenes/slime.tscn" id="1_slime"]
 
@@ -9,6 +9,9 @@ ambient_light_energy = 0.5
 
 [sub_resource type="BoxShape3D" id="BoxShape_ground"]
 size = Vector3(20, 0.2, 20)
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMat_ground"]
+friction = 0.3
 
 [sub_resource type="BoxMesh" id="BoxMesh_ground"]
 size = Vector3(20, 0.2, 20)
@@ -34,6 +37,7 @@ transform = Transform3D(1, 0, 0, 0, 0.766044, -0.642788, 0, 0.642788, 0.766044, 
 fov = 60.0
 
 [node name="Ground" type="StaticBody3D" parent="."]
+physics_material_override = SubResource("PhysicsMat_ground")
 
 [node name="GroundCollision" type="CollisionShape3D" parent="Ground"]
 shape = SubResource("BoxShape_ground")
