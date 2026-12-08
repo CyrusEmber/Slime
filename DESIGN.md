@@ -1,224 +1,239 @@
-# 史莱姆软体游戏 — 设计文档
+# Slime Soft-Body Game — Design Document
 
-> 版本：v0.1（立项稿）
-> 状态：待验证
-> 项目路径：`E:\Slime`
-
----
-
-## 0. 一句话目标
-
-做一个**手感好玩**的史莱姆角色游戏：能压、能弹、能被戳出凹陷、能推东西。物理真实感服务于手感，不追求通用软体引擎。
+> Version: v0.4
+> Status: M1–M3 reached; rolling under evaluation
+> Project path: `E:\Slime`
 
 ---
 
-## 1. 核心原则
+## 0. One-line goal
 
-验序固定：**游戏体验 → 技术方案 → 自研底层**。上一级没过，不进下一级。
+Build a **slime character game that feels good**: it squashes, bounces, dents when poked, and pushes objects. Physical realism serves feel; this is not a general-purpose soft-body engine.
 
-| 原则 | 具体做法 |
+---
+
+## 1. Core principles
+
+Order is fixed: **game feel → technical approach → own low-level solver**. Do not advance a level until the previous one passes.
+
+| Principle | Practice |
 | --- | --- |
-| 先做原型 | 不先做完整游戏，只做一个可玩场景 |
-| 优先现成技术 | Godot `SoftBody3D` + Jolt Physics |
-| 不过度设计 | 不提前实现 XPBD、FEM、体积约束 |
-| 物理优先 | 先验证真实软体变形是否成立 |
-| 游戏体验优先 | 先让史莱姆"好玩"，再谈精度 |
-| 小步迭代 | 一次只加一个核心功能，加完就提交 |
-| 保持可替换性 | 物理模拟与角色控制解耦，随时能换实现 |
+| Prototype first | No complete game up front, only a playable scene |
+| Prefer existing tech | Godot `SoftBody3D` + Jolt Physics |
+| No over-engineering | No XPBD, FEM or volume constraints ahead of need |
+| Physics first | Validate that real soft-body deformation holds up |
+| Feel first | Make the slime fun before chasing precision |
+| Small iterations | One core feature at a time, commit when done |
+| Stay replaceable | Decouple simulation from character control so either can be swapped |
 
-**反模式（明确禁止）**：
-- 一开始就设计完美架构、插件化框架、事件总线。
-- 一开始就写自定义软体求解器。
-- 一开始就做最终美术、Shader、音效混音。
-- 为"以后可能用到"预留抽象层。
+**Anti-patterns (explicitly forbidden)**:
+
+- Designing a perfect architecture, plugin framework or event bus up front.
+- Writing a custom soft-body solver up front.
+- Final art, shaders or audio mixing up front.
+- Reserving abstraction layers for "might be useful later".
 
 ---
 
-## 2. 技术栈
+## 2. Tech stack
 
-### 2.1 第一阶段选型
+### 2.1 Phase-one selection
 
-| 项目 | 选择 | 备注 |
+| Item | Choice | Note |
 | --- | --- | --- |
-| 引擎 | Godot 4.6 稳定版 | 以实际安装版本为准，锁定小版本 |
-| 渲染 | Forward+ | 需要软体与高质量材质，不用 Compatibility |
-| 语言 | GDScript | 先不碰 C#、GDExtension |
-| 物理 | Jolt Physics | `physics/3d/physics_engine = "Jolt Physics"` |
-| 软体 | `SoftBody3D` | 内置方案 |
-| 建模 | Blender | 只做球体，细分为主 |
-| 版本管理 | Git | 小步提交 |
-| AI 辅助 | Codex / ChatGPT | 用于查 API、生成样板代码 |
+| Engine | Godot 4.6 stable | Lock to the installed minor version |
+| Renderer | Forward+ | Needs soft body and quality materials; not Compatibility |
+| Language | GDScript | No C# or GDExtension yet |
+| Physics | Jolt Physics | `physics/3d/physics_engine = "Jolt Physics"` |
+| Soft body | `SoftBody3D` | Built-in option |
+| Modeling | Blender | Sphere only, subdivision as the main knob |
+| Version control | Git | Small commits |
+| AI assistance | Codex / ChatGPT | API lookup and boilerplate |
 
-### 2.2 暂时不引入
+### 2.2 Deliberately excluded
 
-- 自定义 XPBD Solver
+- Custom XPBD solver
 - C++ GDExtension
-- ONNX / 强化学习
-- 复杂 Shader（先只做基础半透明）
-- 多人网络
-- 复杂游戏框架（状态机框架、依赖注入、ECS）
+- ONNX / reinforcement learning
+- Complex shaders (basic translucency only)
+- Multiplayer
+- Heavy frameworks (state-machine framework, DI, ECS)
 
-**引入条件**：只有第 5 节的判定表明确指向该技术时才引入，且必须附带"解决哪个已验证的失败现象"。
+**Admission rule**: a technology enters only when the decision table in section 5 points at it, and only with the specific validated failure it solves attached.
 
 ---
 
-## 3. 第二阶段：物理验证（第一优先）
+## 3. Phase two: physics validation (top priority)
 
-### 3.1 场景内容
+### 3.1 Scene contents
 
-`scenes/test_room.tscn`，只放四样东西：
+`scenes/test_room.tscn`, four things only:
 
 ```
 TestRoom (Node3D)
-├── WorldEnvironment      # 基础环境光，保证能看清
+├── WorldEnvironment      # basic ambient so the body is readable
 ├── DirectionalLight3D
-├── Camera3D              # 固定机位，正交或斜 45° 观察
-├── Ground (StaticBody3D + CollisionShape3D + MeshInstance3D)   # 平面
-├── Slime (SoftBody3D)    # 球体
-└── Box (RigidBody3D)     # 1m 立方体，用于交互测试
+├── Camera3D              # fixed rig, orthographic or 45° oblique
+├── Ground (StaticBody3D + CollisionShape3D + MeshInstance3D)   # plane
+├── Slime (SoftBody3D)    # sphere
+└── Box (RigidBody3D)     # 1 m cube for interaction tests
 ```
 
-### 3.2 SoftBody3D 初始配置起点
+### 3.2 Starting point for `SoftBody3D`
 
-球体网格要求：**均匀细分、无内部结构**。Blender 里 UV Sphere 或 Ico Sphere，细分到约 1k–3k 顶点。细分太低无法局部变形，太高直接掉帧。
+Mesh requirement: **even subdivision, no interior structure**. UV Sphere or Ico Sphere in Blender, roughly 1k–3k vertices. Too coarse cannot deform locally; too fine tanks the frame rate.
 
-起点参数（数值为调参起点，不是结论）：
+Starting values (tuning starts, not conclusions):
 
-| 参数 | 起点值 | 作用 |
+| Parameter | Start | Role |
 | --- | --- | --- |
-| `simulation_precision` | 5 | 求解迭代次数，稳定性与开销的主要旋钮 |
-| `total_mass` | 1.0 | 质量 |
-| `linear_stiffness` | 0.5 | 形状恢复强度 |
-| `pressure_coefficient` | 1.0 起调（0–10+） | 体积保持的关键旋钮 |
-| `damping_coefficient` | 0.01–0.1 | 抖动抑制 |
-| `drag` | 0 | 空气阻力，先关 |
-| `collision_layer/mask` | 与地面、方块互撞 | 必须显式设置 |
-| 碰撞边距 | 略大于默认 | 减少穿透 |
+| `simulation_precision` | 5 | Solver iterations; main stability/cost knob |
+| `total_mass` | 1.0 | Mass |
+| `linear_stiffness` | 0.5 | Shape recovery strength |
+| `pressure_coefficient` | start 1.0 (0–10+) | Main volume-retention knob |
+| `damping_coefficient` | 0.01–0.1 | Jitter suppression |
+| `drag` | 0 | Air resistance, off for now |
+| `collision_layer/mask` | Collide with ground and box | Must be set explicitly |
+| Collision margin | Slightly above default | Reduces penetration |
 
-### 3.3 六项测试
+### 3.3 Six tests
 
-| # | 测试 | 做法 | 观察点 |
+| # | Test | Method | Watch for |
 | --- | --- | --- | --- |
-| 1 | 自由落体 | 从 2m 高释放，无初速 | 下落是否稳定，是否自抖 |
-| 2 | 落地压缩 | 落地瞬间逐帧观察 | 是否有可读的压扁，还是硬如石头 |
-| 3 | 弹性恢复 | 压缩后回到静止 | 是否回弹过头、是否永久变形 |
-| 4 | 连续碰撞 | 反复弹跳 10 次以上 | 是否累积误差、能量爆炸或衰减到死 |
-| 5 | 体积保持 | 静止、压缩、拉伸三种状态目测体积 | 是否塌成饼、是否膨胀 |
-| 6 | 与方块交互 | 史莱姆砸/推 RigidBody3D 方块 | 传力是否合理，方块是否被弹飞或纹丝不动 |
+| 1 | Free fall | Drop from 2 m, no initial velocity | Stable fall, no self-jitter |
+| 2 | Landing compression | Frame-by-frame at impact | Readable squash vs. hard as stone |
+| 3 | Elastic recovery | Return to rest after compression | Overshoot, permanent deformation |
+| 4 | Repeated collisions | Bounce 10+ times | Error accumulation, energy explosion or death |
+| 5 | Volume retention | Rest, compressed, stretched | Collapse into a pancake, or swelling |
+| 6 | Box interaction | Slime slams or pushes a `RigidBody3D` box | Force transfer sensible; box not launched, not immovable |
 
-### 3.4 验收标准
+### 3.4 Acceptance
 
-- 变形**肉眼明显**：落地有压扁，弹性恢复可见。
-- 模拟**稳定**：静置 30 秒不自抖、不漂移、不缓慢塌陷。
-- 无明显穿透：不与地面、方块穿插。
-- 无异常塌陷：体积保持在可接受范围内（不要求精确守恒）。
-- 帧率可接受：单只史莱姆 + 简单场景，稳定运行。
+- Deformation **visible to the eye**: squash on landing, visible elastic recovery.
+- Simulation **stable**: 30 s at rest with no jitter, drift or slow collapse.
+- No obvious penetration: no interpenetration with ground or box.
+- No anomalous collapse: volume stays within an acceptable range (exact conservation not required).
+- Frame rate acceptable: one slime + simple scene runs steadily.
 
-**不通过就不做角色控制和美术。** 先在第 5 节判定表里找对应处置，调参不超过两轮；两轮无效再考虑替换方案。
+**No character control and no art until this passes.** If it fails, go to the decision table in section 5; at most two tuning rounds, then consider replacing the approach.
 
-### 3.5 已知风险（提前写明，避免误判为"架构错了"）
+### 3.5 Known risks (stated up front so they are not mistaken for "wrong architecture")
 
-- `SoftBody3D` 基于 X PBD 简化实现，**体积保持天然偏弱**，`pressure_coefficient` 只能缓解不能根治。
-- 软体与软体、软体与自身碰撞支持有限，不要指望史莱姆互撞。
-- 高细分 + 高 `simulation_precision` 是主要性能坑。
-- Jolt 主要改善刚体（RigidBody）的稳定性与速度，对 `SoftBody3D` 求解器的收益有限，不要指望换 Jolt 就解决软体变形问题。
+- `SoftBody3D` is a simplified position-based implementation; **volume retention is inherently weak**, and `pressure_coefficient` only mitigates it.
+- Soft-vs-soft and self-collision support is limited; do not count on slimes colliding with each other.
+- High subdivision + high `simulation_precision` is the main performance trap.
+- Jolt mainly improves rigid-body stability and speed; its benefit for the `SoftBody3D` solver is limited. Do not expect Jolt to fix soft-body deformation.
 
 ---
 
-### 3.6 六项测试实测记录（2026-12-08，Godot 4.7.2 / Jolt / 2562 顶点）
+### 3.6 Measured record for the six tests (2026-12-08, Godot 4.7.2 / Jolt / 2562 vertices)
 
-参数：`simulation_precision=5`、`total_mass=1.0`、`linear_stiffness=0.5`、`pressure_coefficient=4.0`、`damping_coefficient=0.05`、地面摩擦 0.3。
+Parameters: `simulation_precision=5`, `total_mass=1.0`, `linear_stiffness=0.5`, `pressure_coefficient=4.0`, `damping_coefficient=0.05`, ground friction 0.3.
 
-| # | 测试 | 结果 | 判定 |
+| # | Test | Result | Verdict |
 | --- | --- | --- | --- |
-| 1 | 自由落体 | 2m 落地路径连续，无自抖 | 通过 |
-| 2 | 落地压缩 | 高度 1.00 → 0.66（压扁 34%），肉眼可见 | 通过 |
-| 3 | 弹性恢复 | 12s 内收敛到静止，无永久变形（hover 高度稳定） | 通过 |
-| 4 | 连续碰撞 | 12 次冲击，顶点高度 0.875–1.268；前四次均值 1.118、后四次 1.075，漂移 −0.044 | 通过 |
-| 5 | 体积保持 | 静置高度 0.66，无塌陷、无膨胀 | 通过（偏扁属已知限制） |
-| 6 | 与方块交互 | 砸击：方块位移 0.08m、峰值速度 0.50m/s；推行 3.2s：方块移动 3.25m、峰值 0.87m/s、穿透 3.2cm | 通过 |
+| 1 | Free fall | 2 m descent continuous, no self-jitter | Pass |
+| 2 | Landing compression | Height 1.00 → 0.66 (34% squash), clearly visible | Pass |
+| 3 | Elastic recovery | Converges to rest within 12 s, no permanent deformation (hover height stable) | Pass |
+| 4 | Repeated collisions | 12 impacts, vertex height 0.875–1.268; first four mean 1.118, last four 1.075, drift −0.044 | Pass |
+| 5 | Volume retention | Rest height 0.66, no collapse, no swelling | Pass (flattening is a known limit) |
+| 6 | Box interaction | Slam: box moves 0.08 m, peak 0.50 m/s. Push for 3.2 s: box moves 3.25 m, peak 0.87 m/s, penetration 3.2 cm | Pass |
 
-复现命令（仓库根目录）：
+Reproduction commands (repo root):
 
 ```
 Godot_v4.7.2-stable_mono_win64_console.exe --headless --script res://tests/test_bounce.gd
 Godot_v4.7.2-stable_mono_win64_console.exe --headless --script res://tests/test_box_interaction.gd
 ```
 
-实测结论（影响后续实现）：
+Findings that shaped the implementation:
 
-- `pressure_coefficient=1.0` 时静置高度仅 0.363（塌成饼），4.0 为可用起点，6.0 起出现轻微穿透与长时间摆动。
-- 地面弹性（`bounce=0.95`）对软体无实际回弹，冲击全被形变吸收；连续碰撞需要外力驱动才能重复。
-- `simulation_precision` 从 5 提到 10，推方块穿透仅从 0.136 降到 0.139，符合 3.5 的预警：精度不是软体穿透的解。
-- 力驱动移动会被静摩擦锁死（5N 推不动 1kg 方块与自身），推力 6N 时穿透 8cm、8N 时 13.6cm。角色控制应按速度目标施加冲量，而不是持续施加固定力。
+- At `pressure_coefficient=1.0` the rest height is only 0.363 (a pancake); 4.0 is a usable starting point, and from 6.0 slight penetration and long-term oscillation appear.
+- Ground restitution (`bounce=0.95`) produces no real rebound against the soft body; the impact is absorbed by deformation. Repeated collisions need an external driver to repeat.
+- Raising `simulation_precision` from 5 to 10 only moved box-push penetration from 0.136 to 0.139, confirming the 3.5 warning: precision is not the fix for soft-body penetration.
+- Force-driven movement is locked by static friction (5 N cannot move the 1 kg box or the slime itself); at 6 N penetration is 8 cm, at 8 N it is 13.6 cm. Character control must apply impulses toward a velocity target, not a continuous fixed force.
 
-## 4. 第三阶段：游戏功能（按顺序，一次一个）
+## 4. Phase three: game features (in order, one at a time)
 
-| 顺序 | 功能 | 验收标准 | 涉及文件 |
+| # | Feature | Acceptance | Files |
 | --- | --- | --- | --- |
-| 1 | 史莱姆移动 | 能自主前后左右移动，移动时身体有倾斜/拖尾变形 | `slime_controller.gd` |
-| 2 | 跳跃 | 蓄力—弹起—落地，落地有压缩反馈 | `slime_controller.gd` |
-| 3 | 摄像机 | 第三人称平滑跟随，不穿墙不抖 | 摄像机脚本 |
-| 4 | 局部变形 | 鼠标戳击产生局部凹陷并回弹 | `slime_interaction.gd` |
-| 5 | 环境交互 | 能推动 RigidBody 物体 | `slime_interaction.gd` |
-| 6 | 视觉表现 | 可爱、半透明、果冻感（基础材质即可） | `assets/materials/` |
-| 7 | 声音反馈 | 碰撞、弹跳有音效 | `assets/audio/` |
+| 1 | Slime movement | Moves forward/back/left/right, body leans and trails while moving | `slime_controller.gd` |
+| 2 | Jump | Charge → launch → land, with compression feedback on landing | `slime_controller.gd` |
+| 3 | Camera | Smooth third-person follow, no wall clipping, no jitter | camera script |
+| 4 | Local deformation | Mouse poke creates a local dent that springs back | `slime_interaction.gd` |
+| 5 | Environment interaction | Pushes `RigidBody` objects | `slime_interaction.gd` |
+| 6 | Visuals | Cute, translucent, jelly-like (basic material is enough) | `assets/materials/` |
+| 7 | Audio feedback | Collision and bounce sounds | `assets/audio/` |
 
-**控制与物理分离的要求**：`slime_controller.gd` 只负责"想要什么运动"，通过位移/力作用于 `SoftBody3D`，不直接改写顶点。这样将来换物理实现，控制逻辑不用重写。
+**Control/physics separation**: `slime_controller.gd` only expresses *desired motion* and acts on `SoftBody3D` through displacement or forces; it never rewrites vertices. That way, swapping the physics implementation later does not require rewriting control logic.
 
-### 4.1 游戏功能实测记录（2026-12-08）
+### 4.1 Measured record for game features (2026-12-08)
 
-输入：WASD / 方向键移动，空格跳跃，鼠标左键戳击。控制方式为**速度目标冲量**（力驱动会被地面静摩擦锁死，见 3.6）。
+Input: WASD / arrow keys to move, Space to jump, left mouse button to poke. Control is **velocity-target impulse** (force-driven control is locked by ground static friction, see 3.6).
 
-| # | 功能 | 实测 | 判定 |
+| # | Feature | Measured | Verdict |
 | --- | --- | --- | --- |
-| 1 | 移动 | 按住 2s 位移 4.13m，巡航 2.11m/s，身体带拖尾变形 | 通过 |
-| 2 | 跳跃 | 起跳高度 0.93m，落地压缩可见，无需蓄力（简化版） | 通过 |
-| 3 | 摄像机 | 跟随 5.8m 距离，移动全程史莱姆在视野内，相机单帧最大位移 0.072m，无抖动 | 通过 |
-| 4 | 局部戳击 | 凹陷 9.2cm，90 帧内回弹至原状（误差 2.4cm），无爆炸 | 通过 |
-| 5 | 环境交互 | 推动 1kg 方块 4.96m，峰值 3.03m/s，方块不弹飞、不离地，接触穿透 3.4cm | 通过 |
-| 6 | 视觉表现 | 半透明绿色 + 次表面散射，果冻感基础版 | 通过（基础） |
-| 7 | 声音反馈 | Python 生成 squish/jump 两个 WAV；落地按冲击速度调音量，跳跃触发 | 通过 |
+| 1 | Movement | 4.13 m in 2 s held, cruise 2.11 m/s, body trails while moving | Pass |
+| 2 | Jump | 0.93 m rise, visible landing compression, no charge phase (simplified) | Pass |
+| 3 | Camera | Follows at 5.8 m, slime stays in frame for the whole run, max per-frame camera move 0.072 m, no jitter | Pass |
+| 4 | Local poke | 9.2 cm dent, recovered within 90 frames (2.4 cm error), no explosion | Pass |
+| 5 | Environment interaction | Pushes the 1 kg box 4.96 m, peak 3.03 m/s, box neither launched nor lifted, 3.4 cm penetration | Pass |
+| 6 | Visuals | Translucent green plus subsurface scattering, basic jelly look | Pass (basic) |
+| 7 | Audio feedback | Python generates squish/jump WAVs; landing volume scaled by impact speed, jump triggers | Pass |
 
-复现命令（仓库根目录，全部无头）：
+Reproduction command (repo root, all headless):
 
 ```
 for %f in (test_movement test_camera test_poke test_push test_bounce test_box_interaction test_audio) do @(Godot_v4.7.2-stable_mono_win64_console.exe --headless --script res://tests/%f.gd)
 ```
 
-实现要点：
+Implementation notes that cost time:
 
-- 摄像机不能读 `SoftBody3D.global_position`（节点变换恒为 0），必须跟顶点中心，由 `body_center()` 提供。
-- `apply_impulse(point_index, ...)` 的冲量要按顶点质量 `total_mass / point_count` 缩放，否则单点 4 N·s 会把顶点甩到 150m 外。
-- `InputEventKey.device` 必须为 -1，写出 16 会导致真实键盘无法匹配动作（无头测试用 `Input.action_press` 绕过了这个问题）。
+- The camera cannot read `SoftBody3D.global_position` (node transform is always zero); it must follow the vertex center, exposed as `body_center()`.
+- The impulse passed to `apply_impulse(point_index, ...)` must be scaled by per-vertex mass (`total_mass / point_count`); an unscaled 4 N·s per point throws vertices 150 m away.
+- `InputEventKey.device` must be −1. Writing 16 makes real keyboards fail to match the action (headless tests using `Input.action_press` bypass the problem).
 
-**M2 达成**：第 4 节 1–5 项完成，乐点为「压扁弹起 + 戳凹回弹 + 推方块」。**M3 达成**：6–7 项完成。
+**M2 reached**: section 4 items 1–5 done; the fun points are squash-and-pop, poke-and-spring-back, and pushing the box. **M3 reached**: items 6–7 done.
+
+### 4.2 Movement model
+
+The slime should read as a creature without a skeleton, so motion comes from deformation rather than a rigid body's momentum.
+
+| Mode | Physical basis | Status |
+| --- | --- | --- |
+| Crawl / squirm | Shift contact points, shape change carries the body forward | Base movement, done |
+| Bounce | Compress and release stored elastic energy | Done (jump + landing squash) |
+| Absorb | Spread impact over deformation instead of returning it | Done (`landing_restitution`) |
+| Roll | Shift the center of mass and rotate the body, gaining speed downhill | Not implemented; see `docs/plan-spin-roll.md` |
+
+Rolling is the only capability the built-in solver structurally cannot express: `SoftBody3D` has no torque, no angular velocity, and ignores the node transform. Before paying for a custom solver, validate a scripted spin field. The full plan, the playground layout and the fallback criteria live in `docs/plan-spin-roll.md`; the one-line fallback is a custom XPBD solver with shape matching and rotation extraction, entered only under the conditions in section 5.
 
 ---
 
-## 5. 第四阶段：什么时候才自研 XPBD？
+## 5. Phase four: when to write your own XPBD
 
-**默认答案：不自研。** 先按现象定位，按表处置。
+**Default answer: don't.** Locate the symptom, then follow the table.
 
-| 遇到的问题 | 处理顺序 |
+| Symptom | Order of handling |
 | --- | --- |
-| 变形不够明显 | 调 `linear_stiffness`、网格细分、精度 |
-| 身体容易塌陷 | 调 `pressure_coefficient`、精度、网格质量 |
-| 局部戳击效果不好 | 先试自定义局部约束 / 局部施加位移，再考虑自写约束 |
-| 体积无法保持 | 研究 Volume Constraint（可先在 GDScript 层做近似） |
-| 碰撞不稳定 | 优化碰撞形状、边距、求解参数、时间步 |
-| 内置系统存在根本限制 | 此时才评估自研 XPBD |
+| Deformation not obvious enough | Tune `linear_stiffness`, mesh subdivision, precision |
+| Body collapses easily | Tune `pressure_coefficient`, precision, mesh quality |
+| Local poke looks wrong | Try custom local constraints / local displacement first, then custom constraints |
+| Volume cannot be retained | Study a volume constraint (an approximation in GDScript is acceptable first) |
+| Collision unstable | Improve collision shape, margin, solver parameters, timestep |
+| Built-in system hits a fundamental limit | Only then evaluate a custom XPBD |
 
-**自研准入条件（需同时满足）**：
-1. 有明确、可复现的失败案例，且已用尽上表前置处置。
-2. 该失败直接影响第 4 节中已验收的某个玩法。
-3. 能给出自研方案的验收标准（否则无法判断是否值得）。
+**Admission criteria for a custom solver (all must hold)**:
+
+1. A clear, reproducible failure case exists, and every remedy above has been exhausted.
+2. That failure directly affects a feature already accepted in section 4.
+3. Acceptance criteria for the custom approach can be written (otherwise there is no way to judge whether it is worth it).
 
 ---
 
-## 6. 项目管理
+## 6. Project management
 
-### 6.1 第一版目录（只建这些）
+### 6.1 First-version layout (only these)
 
 ```
 SlimeGame/
@@ -236,50 +251,52 @@ SlimeGame/
 └── project.godot
 ```
 
-后续确实出现复杂度（例如动画、UI、存档、多关卡各成一摊）再拆分模块。**没有第二个消费者之前不建公共模块。**
+Split into modules only once real complexity appears (animation, UI, saves, multiple levels each becoming its own thing). **No shared module before there is a second consumer.**
 
-### 6.2 单次开发循环
+### 6.2 Single development loop
 
-1. 明确**一个小目标**（一句话，可验收）。
-2. 实现**最小功能**。
-3. 运行测试。
-4. 检查物理表现（截图/录屏留档）。
-5. `git commit`（一个目标一个提交）。
-6. 开始下一个目标。
+1. State **one small goal** (one sentence, verifiable).
+2. Implement the **minimum feature**.
+3. Run the tests.
+4. Inspect the physical result (keep a screenshot or recording).
+5. `git commit` (one goal, one commit).
+6. Start the next goal.
 
-### 6.3 建议的提交序列
+### 6.3 Suggested commit sequence
 
-| # | 目标 | 提交信息示例 |
+| # | Goal | Example message |
 | --- | --- | --- |
-| 1 | 空项目 + 目录骨架 | `chore: init godot project skeleton` |
-| 2 | 测试房间 + 地面 + 摄像机 | `feat: add test room with ground and camera` |
-| 3 | SoftBody3D 球体落地 | `feat: add softbody slime with basic params` |
-| 4 | 六项物理测试调参 | `tune: slime softbody stability pass` |
-| 5 | 移动 | `feat: slime movement` |
-| 6 | 跳跃 | `feat: slime jump` |
+| 1 | Empty project + directory skeleton | `chore: init godot project skeleton` |
+| 2 | Test room + ground + camera | `feat: add test room with ground and camera` |
+| 3 | SoftBody3D sphere lands | `feat: add softbody slime with basic params` |
+| 4 | Tune the six physics tests | `tune: slime softbody stability pass` |
+| 5 | Movement | `feat: slime movement` |
+| 6 | Jump | `feat: slime jump` |
 | … | … | … |
 
-### 6.4 里程碑判定
+### 6.4 Milestones
 
-- **M1 物理通过**：3.3 六项测试全过。未过 → 回到第 5 节判定表，不推进玩法。
-- **M2 手感成立**：第 4 节 1–5 项完成，史莱姆"好玩"至少有一个可复现的乐点（压扁弹起、戳凹回弹等）。
-- **M3 表现完成**：第 4 节 6–7 项完成。
-
----
-
-## 7. 待定事项
-
-- 网格细分最终取值（需实测帧率后确定）。
-- `SoftBody3D` 与 Jolt 的组合在当前版本的具体表现（需实测，不能假设）。
-- 局部戳击的实现路径（顶点位移 vs 自定义约束，待物理验证后决定）。
-- 摄像机碰撞处理方式。
+- **M1 physics passes**: all six tests in 3.3 pass. Otherwise go back to the section 5 table; do not advance gameplay.
+- **M2 feel works**: section 4 items 1–5 done, with at least one reproducible fun point (squash-and-pop, poke-and-spring-back, and so on).
+- **M3 presentation done**: section 4 items 6–7 done.
 
 ---
 
-## 8. 变更记录
+## 7. Open questions
 
-| 日期 | 版本 | 变更 |
+- Final mesh subdivision (decide after measuring frame rate; the generator now takes it as an argument).
+- How `SoftBody3D` and Jolt actually behave together in the current version (must be measured, not assumed).
+- Whether a scripted spin field reads as rolling, or a rigid proxy is required (see `docs/plan-spin-roll.md`).
+- How the camera should handle collisions.
+- Whether per-point pinning (`set_point_pinned`) is usable for crawl anchors in 4.7.
+
+---
+
+## 8. Change log
+
+| Date | Version | Change |
 | --- | --- | --- |
-| — | v0.1 | 立项稿，确定原则、技术栈、验证顺序 |
-| 2026-12-08 | v0.2 | 骨架、Blender 网格、M1 六项物理测试完成，记录实测参数与结论（3.6） |
-| 2026-12-08 | v0.3 | 第 4 节 1–7 项完成：移动、跳跃、摄像机、戳击、推方块、材质、音效（4.1）；M2、M3 达成 |
+| — | v0.1 | Project kickoff; principles, tech stack, validation order |
+| 2026-12-08 | v0.2 | Skeleton, Blender mesh, M1 six physics tests done; measured parameters and conclusions recorded (3.6) |
+| 2026-12-08 | v0.3 | Section 4 items 1–7 done: movement, jump, camera, poke, box push, material, audio (4.1); M2 and M3 reached |
+| 2026-12-08 | v0.4 | English rewrite. Movement model section (4.2). Landing restitution parameter. Tunable mesh subdivision. Rolling plan and custom-solver criteria documented |
