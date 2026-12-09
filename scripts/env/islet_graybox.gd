@@ -1,0 +1,243 @@
+extends Node3D
+
+const PropsGen = preload("res://scripts/gen/props.gd")
+const IsletAssets = preload("res://scripts/env/islet_assets.gd")
+const ORIGIN := Vector2(-3.2, 2.8)
+const RADII := Vector2(7.3, 5.5)
+const SEGMENTS := 96
+# Radius relative to the waterline, elevation in metres and dry bed colour.
+const RINGS := [
+	[0.0, 1.05, "#73824e"], [0.33, 0.94, "#8c9456"], [0.55, 0.82, "#beab7c"],
+	[0.78, 0.52, "#e0c298"], [0.93, 0.19, "#ebcaa1"],
+	[0.985, 0.045, "#c29275"], [1.0, 0.0, "#b87f68"],
+	[1.10, -0.23, "#b5af91"], [1.33, -0.54, "#859b91"],
+	[2.0, -1.55, "#597e80"], [7.0, -2.0, "#526f76"]
+]
+
+func build_environment(environment: Dictionary, animate_water: bool) -> void:
+	_build_land()
+	_build_water(animate_water)
+	_build_grass(environment["grass_patches"])
+	_build_dune_details(environment)
+	var palms := PropsGen.build_palms(self, {"palm_pos": [environment["palm_xz"]]}, 824, IsletAssets.palm_frond)
+	var palm: Node3D = palms.get_child(0)
+	palm.scale = Vector3.ONE * 0.34
+	palm.get_node("Crown").scale = Vector3(0.82, 0.80, 0.82)
+	var leaf_material := StandardMaterial3D.new()
+	leaf_material.vertex_color_use_as_albedo = true
+	leaf_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for frond in palm.get_node("Crown").get_children():
+		frond.material_override = leaf_material
+		frond.rotation.x *= 0.48
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color("876c51")
+	bark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	palm.get_node("Trunk").material_override = bark
+	add_child(palms)
+	palm.get_node("Trunk").create_convex_collision()
+	_build_wall()
+	_build_reef()
+	add_child(preload("res://scripts/env/islet_seabed.gd").build(self))
+
+func _coast_radius(angle: float) -> float:
+	return 1.0 + 0.10 * cos(3 * angle + 0.5) + 0.055 * sin(5 * angle - 0.2) + 0.025 * cos(8 * angle)
+
+func height_at(x: float, z: float) -> float:
+	var point := (Vector2(x, z) - ORIGIN) / RADII
+	var radius := point.length() / _coast_radius(point.angle())
+	for i in range(1, RINGS.size()):
+		var outer: Array = RINGS[i]
+		if radius <= float(outer[0]):
+			var inner: Array = RINGS[i - 1]
+			return remap(radius, inner[0], outer[0], inner[1], outer[1])
+	return RINGS.back()[1]
+
+func _build_land() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var previous := PackedVector3Array()
+	for i in RINGS.size():
+		var ring: Array = RINGS[i]
+		var points := PackedVector3Array()
+		for j in SEGMENTS:
+			var angle := TAU * j / SEGMENTS
+			var point := ORIGIN + Vector2.from_angle(angle) * RADII * _coast_radius(angle) * float(ring[0])
+			points.append(Vector3(point.x, ring[1], point.y))
+		if i > 0:
+			var lower := Color(RINGS[i-1][2]).srgb_to_linear()
+			var upper := Color(ring[2]).srgb_to_linear()
+			for j in SEGMENTS:
+				var k := (j + 1) % SEGMENTS
+				st.set_color(lower)
+				st.add_vertex(previous[j])
+				st.set_color(upper)
+				st.add_vertex(points[j])
+				st.add_vertex(points[k])
+				if i > 1:
+					st.add_vertex(points[k])
+					st.set_color(lower)
+					st.add_vertex(previous[k])
+					st.add_vertex(previous[j])
+		previous = points
+	st.generate_normals()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	var land := _place_mesh(st.commit(), Vector3.ZERO, material)
+	land.name = "SandPoint"
+	land.create_trimesh_collision()
+
+func _build_water(animate_water: bool) -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(64, 64)
+	plane.subdivide_width = 63
+	plane.subdivide_depth = 63
+	var bed := Image.create_empty(512, 512, false, Image.FORMAT_RF)
+	for row in bed.get_height():
+		var z := ((row + 0.5) / bed.get_height() - 0.5) * plane.size.y
+		for col in bed.get_width():
+			var x := ((col + 0.5) / bed.get_width() - 0.5) * plane.size.x
+			bed.set_pixel(col, row, Color(height_at(x, z), 0, 0))
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/env/islet_water.gdshader")
+	material.set_shader_parameter("bed_height", ImageTexture.create_from_image(bed))
+	material.set_shader_parameter("water_extent", plane.size.x)
+	material.set_shader_parameter("live_water", animate_water)
+	var water := _place_mesh(plane, Vector3.ZERO, material)
+	water.name = "Water"
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _build_grass(patches: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 371
+	var tuft := IsletAssets.grass_tuft(8)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for patch in patches:
+		var center := Vector2(patch[0], patch[1])
+		var radii := Vector2(patch[2], patch[3])
+		var transforms: Array[Transform3D] = []
+		var count := int(300 * radii.x * radii.y)
+		for i in count:
+			var angle := rng.randf() * TAU
+			var radius := sqrt(rng.randf()) * (1 + 0.16 * sin(3 * angle + 0.6) + 0.10 * cos(5 * angle))
+			var point := center + radii * Vector2.from_angle(angle) * radius
+			var y := height_at(point.x, point.y)
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.65, 1.25))
+			transforms.append(Transform3D(basis, Vector3(point.x, y - 0.01, point.y)))
+		_add_grass_batch(tuft, material, transforms)
+
+func _add_grass_batch(tuft: Mesh, material: Material, transforms: Array[Transform3D]) -> void:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = tuft
+	batch.instance_count = transforms.size()
+	for i in transforms.size():
+		batch.set_instance_transform(i, transforms[i])
+	var grass := MultiMeshInstance3D.new()
+	grass.multimesh = batch
+	grass.material_override = material
+	add_child(grass)
+
+func _build_dune_details(environment: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4396
+	var plumes := SurfaceTool.new()
+	plumes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sprouts: Array[Transform3D] = []
+	for group: Array in environment["flower_groups_xz"]:
+		for i in rng.randi_range(2, 5):
+			var point := Vector2(group[0], group[1]) + Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0.08, 0.43)
+			var foot := Vector3(point.x, height_at(point.x, point.y)-0.01, point.y)
+			IsletAssets.dune_plumes(plumes, foot, rng)
+			sprouts.append(Transform3D(Basis(Vector3.UP, rng.randf()*TAU), foot))
+	# Windblown volunteers thin out toward the wet strip.
+	for i in 105:
+		var angle := rng.randf()*TAU
+		var point := ORIGIN + Vector2.from_angle(angle)*RADII*_coast_radius(angle)*rng.randf_range(0.46, 0.94)
+		var size := rng.randf_range(0.50, 0.98)
+		var basis := Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3.ONE*size)
+		sprouts.append(Transform3D(basis, Vector3(point.x, height_at(point.x, point.y)-0.01, point.y)))
+	var foliage := StandardMaterial3D.new()
+	foliage.vertex_color_use_as_albedo = true
+	foliage.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_place_mesh(plumes.commit(), Vector3.ZERO, foliage)
+	_add_grass_batch(IsletAssets.grass_tuft(), foliage, sprouts)
+
+	var rock_material := StandardMaterial3D.new()
+	rock_material.vertex_color_use_as_albedo = true
+	for location: Array in environment["land_stones_xz"]:
+		var size := rng.randf_range(0.42, 0.72)
+		var pos := Vector3(location[0], height_at(location[0], location[1])-0.035, location[1])
+		var rock := _place_mesh(PropsGen.make_shore_stone(rng), pos, rock_material)
+		rock.scale = Vector3(size, size*1.24, size)
+		rock.rotation.y = rng.randf()*TAU
+		rock.create_convex_collision()
+
+	var shells := SurfaceTool.new()
+	shells.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 26:
+		var angle := rng.randf()*TAU
+		var group := ORIGIN + Vector2.from_angle(angle)*RADII*_coast_radius(angle)*rng.randf_range(0.77, 0.95)
+		for j in rng.randi_range(2, 6):
+			var p := group + Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0.03, 0.33)
+			var foot := Vector3(p.x, height_at(p.x,p.y)+0.002, p.y)
+			IsletAssets.add_shell(shells, foot, rng.randf_range(0.027, 0.083), rng.randf()*TAU, rng)
+	_place_mesh(shells.commit(), Vector3.ZERO, foliage)
+
+func _build_wall() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 226
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	for course in 3:
+		var start := -10.70 + course * 0.28
+		var end := -2.32 - course * 0.30
+		while start < end - 0.1:
+			var width := minf(rng.randf_range(0.33, 0.57), end - start)
+			var x := start + width * 0.5
+			var z := 0.45 + 0.3 * sin(x * 0.9)
+			var yaw := -atan(0.27 * cos(x * 0.9)) + rng.randf_range(-0.07, 0.07)
+			var size := Vector3(width + 0.012, rng.randf_range(0.15, 0.18), rng.randf_range(0.31, 0.40))
+			var center := Vector3(x, height_at(x, z) + 0.055 + course * 0.133, z)
+			IsletAssets.add_wall_stone(st, center, yaw, size, rng)
+			start += width
+	var wall := _place_mesh(st.commit(), Vector3.ZERO, material)
+	wall.name = "Wall"
+	wall.create_trimesh_collision()
+
+func _build_reef() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 824
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	for center in [Vector2(3.67, -0.46), Vector2(2.02, -2.52)]:
+		for offset in [Vector2.ZERO, Vector2(0.62, 0.20), Vector2(-0.41, -0.36)]:
+			var point: Vector2 = center + offset
+			var rock := _place_mesh(PropsGen.make_shore_stone(rng), Vector3(point.x, height_at(point.x, point.y), point.y), material)
+			rock.rotation.y = rng.randf() * TAU
+			rock.scale *= rng.randf_range(0.68, 1.05)
+			rock.create_convex_collision()
+	var stacks := SurfaceTool.new()
+	stacks.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# A headland beyond the reef establishes a second depth plane in the beach view.
+	for cluster in [Vector2(-4.65,-4.70), Vector2(-6.32,-5.03)]:
+		for i in 5:
+			var radial := Vector2.from_angle(i*2.40)*sqrt(i)*0.49
+			var point: Vector2 = cluster + radial
+			var pos := Vector3(point.x, height_at(point.x,point.y)-0.08, point.y)
+			var height := -pos.y + maxf(0.06, 0.97 - radial.length()*0.87) * rng.randf_range(0.65,1.24)
+			IsletAssets.add_stack(stacks, pos, Vector2(rng.randf_range(0.43,0.77),rng.randf_range(0.34,0.61)), height, rng)
+	var headland := _place_mesh(stacks.commit(), Vector3.ZERO, material)
+	headland.create_trimesh_collision()
+
+func _place_mesh(mesh: Mesh, pos: Vector3, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.position = pos
+	add_child(node)
+	return node
+

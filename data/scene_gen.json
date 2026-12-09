@@ -1,0 +1,80 @@
+{
+  "seed": 12345,
+  "palette": {
+    "grass_dark":  "#3f631b",
+    "grass_light": "#9ecd4a",
+    "flower_cool": "#a893ff",
+    "flower_warm": "#f0c9e4",
+    "flower_white":"#f8f5ea",
+    "sand":        "#ece0bd",
+    "sand_wet":    "#c2b087"
+  },
+  "camera": {
+    "eye": [0.5, 2.75, -6.5],
+    "target": [-0.4, 0.3, 5.0],
+    "fov": 42
+  },
+  "terrain": {
+    "beach_slope": 0.085,
+    "wet_band_z": 6.0
+  },
+  "terrace": {
+    "grass_top_m": 1.1,
+    "lip_run_m": 0.30,
+    "riser_run_m": 0.35
+  },
+  "grass": {
+    "blade_len_m": 0.34,
+    "patch_scale": 0.09,
+    "scatter_in_sand": 140,
+    "height_jitter": 0.34,
+    "tilt_deg": 7
+  },
+  "flower": {
+    "cluster_count": 3,
+    "cluster_centers": [[-3.6, -1.2], [2.0, -0.6], [6.4, -2.2]],
+    "cluster_radius_m": 1.9,
+    "density_low": 0.15,
+    "density_high": 0.66,
+    "edge_falloff": 1.6,
+    "hue_spread_deg": 28,
+    "stem_len_m": 0.30,
+    "scatter_stems": 30
+  },
+  "props": {
+    "palm_count": 2,
+    "rock_count": 5,
+    "palm_pos": [[7.2, -0.8], [-8.5, -1.6]],
+    "terrace_wall": {
+      "enabled": true,
+      "course_height_m": 0.27,
+      "stone_width_m": [0.26, 0.44],
+      "stone_depth_m": 0.30,
+      "batter_m": 0.05,
+      "protrude_m": 0.06,
+      "sink_m": 0.05,
+      "yaw_jitter_deg": 10
+    }
+  },
+  "light": {
+    "azimuth_deg": 20,
+    "elevation_deg": 17,
+    "color_temp": "warm",
+    "intensity": 2.2,
+    "shadow_blur": 1.1,
+    "volumetric_energy": 0.8
+  },
+  "post": {
+    "bloom_threshold": 1.1,
+    "bloom_intensity": 0.22,
+    "tonemap": "AgX",
+    "tonemap_white": 4.0,
+    "volumetric_density": 0.006,
+    "fog_light_energy": 0.55
+  },
+  "perf": {
+    "grass_budget": 45000,
+    "lod_m": 25,
+    "update_frames": 3
+  }
+}

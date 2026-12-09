@@ -1,0 +1,47 @@
+{
+  "along_shore": {
+    "draw_calls": 81.0,
+    "frame_ms": 1.70225,
+    "primitives": 470805.0
+  },
+  "beach": {
+    "draw_calls": 89.0,
+    "frame_ms": 1.78138333333333,
+    "primitives": 489620.0
+  },
+  "grass_detail": {
+    "draw_calls": 48.0,
+    "frame_ms": 1.84725,
+    "primitives": 229144.0
+  },
+  "hero": {
+    "draw_calls": 72.0,
+    "frame_ms": 1.71506666666667,
+    "primitives": 260176.0
+  },
+  "islet_overview": {
+    "draw_calls": 45.0,
+    "frame_ms": 1.72346666666667,
+    "primitives": 270505.0
+  },
+  "palm_detail": {
+    "draw_calls": 62.0,
+    "frame_ms": 1.63031666666667,
+    "primitives": 192540.0
+  },
+  "reef": {
+    "draw_calls": 40.0,
+    "frame_ms": 1.30141666666667,
+    "primitives": 163298.0
+  },
+  "seabed_detail": {
+    "draw_calls": 28.0,
+    "frame_ms": 1.7579,
+    "primitives": 116294.0
+  },
+  "wall_detail": {
+    "draw_calls": 65.0,
+    "frame_ms": 1.56863333333333,
+    "primitives": 224009.0
+  }
+}

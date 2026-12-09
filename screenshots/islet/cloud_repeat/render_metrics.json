@@ -1,0 +1,17 @@
+{
+  "beach": {
+    "draw_calls": 89.0,
+    "frame_ms": 1.82933333333333,
+    "primitives": 489620.0
+  },
+  "cloud_bank": {
+    "draw_calls": 1.0,
+    "frame_ms": 0.852266666666667,
+    "primitives": 2.0
+  },
+  "reef": {
+    "draw_calls": 40.0,
+    "frame_ms": 1.31181666666667,
+    "primitives": 163298.0
+  }
+}
