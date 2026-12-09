@@ -17,6 +17,6 @@ Relative links inside these files are resolved from `docs/`, so they use `../dio
 | `prompt-scene-gen.md` | `AGENTS.md` |
 | `scene-ref-analysis.md` | `docs/contract.md` |
 
-## Superseded but still active elsewhere
+## Moved elsewhere
 
-`plan-water.md` sits in `docs/` because water work is still open. Move it here when the water spec settles.
+The water plan now lives as an OpenSpec change: `openspec/changes/water-body/` (proposal, design, specs, tasks). `openspec archive water-body` moves its requirements into `openspec/specs/` when it settles.
