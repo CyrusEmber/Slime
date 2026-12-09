@@ -13,7 +13,7 @@ const BODY_PARAMETERS := {
 	"linear_stiffness": ["Linear Stiffness", 0.01, 1.0, 0.01, 0.8,
 		"控制史莱姆抵抗拉伸和压缩的程度。\n调高会更挺、更难拉长，调低会更软。"],
 	"pressure_coefficient": ["Pressure Coefficient", 0.0, 20.0, 0.1, 0.0,
-		"模拟从内部向外撑开的压力，0 表示没有内压。\n调高可减少塌陷，让史莱姆更鼓。"],
+		"模拟从内部向外撑开的压力，0 表示没有内压。\n贴地蠕动时会降低实际内压，让身体摊开。"],
 	"damping_coefficient": ["Damping Coefficient", 0.0, 1.0, 0.01, 0.1,
 		"控制形变和晃动衰减得有多快。\n调高会让震荡更快停下来，手感也会更沉。"],
 	"total_mass": ["Total Mass", 0.05, 20.0, 0.05, 1.0,
@@ -134,7 +134,7 @@ func _input(event: InputEvent) -> void:
 
 func _open() -> void:
 	for property in _body_fields:
-		_body_fields[property].value = _slime.get(property)
+		_body_fields[property].value = _slime.configured_pressure() if property == "pressure_coefficient" else _slime.get(property)
 	_ticks.value = Engine.physics_ticks_per_second
 	_engine.select(ENGINES.find(_active_engine))
 	_status.hide()

@@ -29,6 +29,7 @@ func _apply_poke(hit_world: Vector3, direction: Vector3) -> void:
 	var count: int = _soft.point_count()
 	if count == 0:
 		return
+	_soft.release_crawl_anchors()
 	var point_mass := _soft.total_mass / float(count)
 	var impulse := direction.normalized() * poke_speed * point_mass
 	for i in count:

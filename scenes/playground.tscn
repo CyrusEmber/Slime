@@ -274,6 +274,7 @@ target_path = NodePath("../Slime")
 
 [node name="Slime" parent="." instance=ExtResource("1_slime")]
 crawl_enabled = true
+anchor_crawl_enabled = true
 landing_restitution = 0.0
 landing_absorb_time = 1.25
 

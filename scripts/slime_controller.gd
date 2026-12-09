@@ -1,13 +1,19 @@
 extends SoftBody3D
 
+const AnchorCrawl = preload("res://scripts/slime_anchor_crawl.gd")
 const MIN_IMPACT_SPEED := 0.8
 const LANDING_IMPACT_DAMPING := 0.65
 const CRAWL_BLEND_SPEED := 2.0
 const CRAWL_GROUND_ACCEL := 10.0
+const ANCHOR_GRAB_SPEED := 0.85
+const ANCHOR_BRAKE_ACCEL := 9.0
+const ANCHOR_CRAWL_PRESSURE_LIMIT := 5.5
+const PRESSURE_CHANGE_RATE := 48.0
 
 @export var target_speed: float = 2.2
 @export var accel: float = 30.0
 @export var crawl_enabled := false
+@export var anchor_crawl_enabled := false
 ## Fraction of the impact speed the slime is allowed to rebound with.
 ## 1.0 falls back to the solver's own rebound; lower values kill the
 ## repeated bouncing after a long drop.
@@ -41,6 +47,7 @@ var _fall_speed := 0.0
 var _absorb_left := 0.0
 var _impact_speed := 0.0
 var _initialized := false
+var _anchor_crawl := AnchorCrawl.new()
 var _crawl_direction := Vector3.RIGHT
 var _crawl_blend := 0.0
 var _crawl_vertices := PackedInt32Array()
@@ -48,6 +55,7 @@ var _crawl_neighbors: Array[PackedInt32Array] = []
 
 @onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
 @onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
+@onready var _configured_pressure := pressure_coefficient
 
 func _physics_process(delta: float) -> void:
 	var c := body_center()
@@ -61,16 +69,29 @@ func _physics_process(delta: float) -> void:
 	if not _on_ground:
 		_fall_speed = maxf(-vel.y, 0.0)
 	_handle_landing(vel)
-	var jumping := _handle_jump(vel.y, delta)
 	var dir := _movement_direction()
-	var crawling := crawl_enabled and _on_ground and Input.is_action_pressed("crawl") and not jumping
-	_handle_movement(dir, vel, 0.85 if crawling else target_speed)
-	if jumping or not _on_ground:
+	var rolling := anchor_crawl_enabled and Input.is_action_pressed("roll")
+	var squeezing := crawl_enabled and _on_ground and Input.is_action_pressed("crawl") and not rolling
+	if _anchor_crawl.is_stepping() and (rolling or squeezing or not _on_ground
+			or dir.is_zero_approx() or Input.is_action_just_pressed("jump")):
+		release_crawl_anchors()
+	var jumping := _handle_jump(vel.y, delta)
+	squeezing = squeezing and not jumping
+	if anchor_crawl_enabled:
+		var crawling := _on_ground and not rolling and not squeezing and not jumping and not dir.is_zero_approx()
+		var pressure := minf(_configured_pressure, ANCHOR_CRAWL_PRESSURE_LIMIT) if crawling else _configured_pressure
+		if not is_equal_approx(pressure_coefficient, pressure):
+			pressure_coefficient = move_toward(pressure_coefficient, pressure, PRESSURE_CHANGE_RATE * delta)
+	if not anchor_crawl_enabled or rolling or squeezing or not _on_ground:
+		_handle_movement(dir, vel, 0.85 if squeezing else target_speed)
+	if jumping or not _on_ground or rolling:
 		_crawl_blend = 0.0
 	else:
-		_crawl_blend = move_toward(_crawl_blend, float(crawling), CRAWL_BLEND_SPEED * delta)
+		_crawl_blend = move_toward(_crawl_blend, float(squeezing), CRAWL_BLEND_SPEED * delta)
 	if _crawl_blend > 0.0:
 		_handle_crawl(dir, vel, delta)
+	elif anchor_crawl_enabled and _on_ground and not rolling and not jumping and not dir.is_zero_approx():
+		_handle_anchor_crawl(dir, vel, delta)
 	_absorb_rebound(vel, delta)
 	_prev_center = c
 
@@ -128,6 +149,21 @@ func _handle_movement(dir: Vector3, vel: Vector3, speed: float) -> void:
 	var dv_x := clampf(target_vel.x - vel.x, -max_dv, max_dv)
 	var dv_z := clampf(target_vel.z - vel.z, -max_dv, max_dv)
 	apply_central_impulse(Vector3(dv_x, 0.0, dv_z) * total_mass)
+
+func _handle_anchor_crawl(dir: Vector3, velocity: Vector3, delta: float) -> void:
+	var support := ground_plane()
+	var tangent_velocity := velocity.slide(support.normal)
+	if not _anchor_crawl.is_stepping() and tangent_velocity.length() > ANCHOR_GRAB_SPEED:
+		apply_central_impulse(-tangent_velocity.limit_length(ANCHOR_BRAKE_ACCEL * delta) * total_mass)
+		return
+	_anchor_crawl.advance(self, _points, _prev_points, _center, support, dir, delta)
+
+func release_crawl_anchors() -> void:
+	if _anchor_crawl.is_stepping():
+		_anchor_crawl.stop(self)
+
+func configured_pressure() -> float:
+	return _configured_pressure
 
 func _handle_crawl(dir: Vector3, center_velocity: Vector3, delta: float) -> void:
 	if _points.is_empty() or _points.size() != _prev_points.size():
