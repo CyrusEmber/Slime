@@ -1,0 +1,84 @@
+shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+
+uniform vec2 islet_origin = vec2(-3.2, 2.8);
+uniform vec2 islet_radii = vec2(7.3, 5.5);
+uniform vec4 grass_patches[16];
+uniform int patch_count = 0;
+uniform vec3 stones[8];
+uniform int stone_count = 0;
+uniform vec2 wall_x_range = vec2(-10.7, -2.32);
+uniform float facet : hint_range(0.0, 1.0) = 1.0;
+
+varying vec3 world_pos;
+
+const float BAND_Y[12] = float[](-2.0, -1.55, -0.54, -0.23, -0.02, 0.04, 0.14, 0.30, 0.55, 0.80, 0.94, 1.05);
+const vec3 BAND_C[12] = vec3[](
+	vec3(0.322, 0.435, 0.463), vec3(0.349, 0.494, 0.502), vec3(0.522, 0.608, 0.569),
+	vec3(0.722, 0.682, 0.549), vec3(0.868, 0.742, 0.616), vec3(0.898, 0.780, 0.655),
+	vec3(0.871, 0.690, 0.490), vec3(0.922, 0.757, 0.565), vec3(0.902, 0.745, 0.541),
+	vec3(0.788, 0.678, 0.471), vec3(0.588, 0.596, 0.353), vec3(0.467, 0.529, 0.306));
+
+float hash21(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+float value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f*f*(3.0 - 2.0*f);
+	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), u.x),
+		mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), u.x), u.y);
+}
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+float contact(vec2 xz) {
+	float occlusion = 1.0;
+	for (int i = 0; i < patch_count; i++) {
+		vec4 p = grass_patches[i];
+		float d = length((xz - p.xy) / p.zw);
+		occlusion *= 1.0 - 0.34 * (1.0 - smoothstep(0.55, 1.35, d));
+	}
+	for (int i = 0; i < stone_count; i++) {
+		float d = length(xz - stones[i].xy) / stones[i].z;
+		occlusion *= 1.0 - 0.42 * (1.0 - smoothstep(0.55, 1.6, d));
+	}
+	float wall_z = 0.45 + 0.3 * sin(0.9 * xz.x);
+	float along = smoothstep(wall_x_range.x - 0.3, wall_x_range.x, xz.x)
+		* smoothstep(wall_x_range.y + 0.3, wall_x_range.y, xz.x);
+	occlusion *= 1.0 - 0.40 * along * (1.0 - smoothstep(0.18, 0.62, abs(xz.y - wall_z)));
+	return occlusion;
+}
+
+void fragment() {
+	NORMAL = normalize(mix(NORMAL, normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), facet));
+	vec2 xz = world_pos.xz;
+	float y = world_pos.y + 0.045 * (value_noise(xz * 1.3) - 0.5) + 0.018 * (value_noise(xz * 4.7) - 0.5);
+
+	vec3 col = BAND_C[0];
+	for (int i = 1; i < 12; i++) {
+		col = mix(col, BAND_C[i], smoothstep(BAND_Y[i - 1], BAND_Y[i], y));
+	}
+	col = pow(col, vec3(2.2));
+
+	float shore = length((xz - islet_origin) / islet_radii);
+	float ripple_band = smoothstep(-0.62, -0.30, y) * (1.0 - smoothstep(-0.06, 0.02, y));
+	float ripple = sin(shore * 92.0 + 5.0 * value_noise(xz * 0.9));
+	col *= 1.0 + 0.07 * ripple_band * smoothstep(0.2, 0.9, ripple);
+
+	float grain = value_noise(xz * 17.0) * 0.6 + value_noise(xz * 41.0) * 0.4;
+	col *= 0.955 + 0.09 * grain;
+
+	float occlusion = contact(xz);
+	ALBEDO = col * mix(1.0, occlusion, 0.7);
+	AO = occlusion;
+
+	float wet = 1.0 - smoothstep(0.03, 0.17, y);
+	ROUGHNESS = mix(0.93, 0.24, wet);
+	SPECULAR = mix(0.22, 0.55, wet);
+}
