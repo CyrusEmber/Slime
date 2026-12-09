@@ -15,7 +15,7 @@ const RINGS := [
 ]
 
 func build_environment(environment: Dictionary, animate_water: bool) -> void:
-	_build_land()
+	_build_land(environment)
 	_build_water(animate_water)
 	_build_grass(environment["grass_patches"])
 	_build_dune_details(environment)
@@ -52,36 +52,72 @@ func height_at(x: float, z: float) -> float:
 			return remap(radius, inner[0], outer[0], inner[1], outer[1])
 	return RINGS.back()[1]
 
-func _build_land() -> void:
+func _build_land(environment: Dictionary) -> void:
+	# Sub-rings give the faceted shader planes to light; colour comes from height bands in the shader.
+	var profile: Array[Vector2] = []
+	for i in range(1, RINGS.size()):
+		var inner: Array = RINGS[i - 1]
+		var outer: Array = RINGS[i]
+		var steps := 3 if float(outer[0]) <= 1.33 else 2
+		for s in steps:
+			var t := float(s) / steps
+			profile.append(Vector2(lerpf(inner[0], outer[0], t), lerpf(inner[1], outer[1], t)))
+	profile.append(Vector2(RINGS.back()[0], RINGS.back()[1]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var previous := PackedVector3Array()
-	for i in RINGS.size():
-		var ring: Array = RINGS[i]
+	for i in profile.size():
+		var ring := profile[i]
+		# Jitter never exceeds a third of the tighter neighbouring gap, or rings overtake each other.
+		var gap := INF
+		if i > 0:
+			gap = minf(gap, absf(ring.x - profile[i - 1].x))
+		if i < profile.size() - 1:
+			gap = minf(gap, absf(profile[i + 1].x - ring.x))
+		var sway := minf(0.35 * gap, 0.035)
+		var rise := minf(0.35 * gap * 6.0, 0.022)
 		var points := PackedVector3Array()
 		for j in SEGMENTS:
 			var angle := TAU * j / SEGMENTS
-			var point := ORIGIN + Vector2.from_angle(angle) * RADII * _coast_radius(angle) * float(ring[0])
-			points.append(Vector3(point.x, ring[1], point.y))
+			var point := ORIGIN + Vector2.from_angle(angle) * RADII * _coast_radius(angle) * ring.x
+			var lift := 0.0
+			if i > 0 and ring.x < 6.0:
+				# Smooth angular wobble: per-vertex noise would corrugate the normals into visible spokes.
+				var wobble := sin(3.0 * angle + 0.7 + ring.x * 2.0) + 0.42 * sin(7.0 * angle - 1.1)
+				point += Vector2.from_angle(angle) * sway * wobble
+				lift = rise * (sin(5.0 * angle + 0.4) + 0.5 * sin(9.0 * angle + 2.1))
+			points.append(Vector3(point.x, ring.y + lift, point.y))
 		if i > 0:
-			var lower := Color(RINGS[i-1][2]).srgb_to_linear()
-			var upper := Color(ring[2]).srgb_to_linear()
 			for j in SEGMENTS:
 				var k := (j + 1) % SEGMENTS
-				st.set_color(lower)
 				st.add_vertex(previous[j])
-				st.set_color(upper)
 				st.add_vertex(points[j])
 				st.add_vertex(points[k])
 				if i > 1:
 					st.add_vertex(points[k])
-					st.set_color(lower)
 					st.add_vertex(previous[k])
 					st.add_vertex(previous[j])
 		previous = points
 	st.generate_normals()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/env/islet_sand.gdshader")
+	var patches := PackedVector4Array()
+	patches.resize(16)
+	var patch_list: Array = environment["grass_patches"]
+	for p in mini(patch_list.size(), 16):
+		patches[p] = Vector4(patch_list[p][0], patch_list[p][1], patch_list[p][2], patch_list[p][3])
+	var stones := PackedVector3Array()
+	stones.resize(8)
+	var stone_list: Array = environment["land_stones_xz"]
+	for s in mini(stone_list.size(), 8):
+		stones[s] = Vector3(stone_list[s][0], stone_list[s][1], 0.30)
+	material.set_shader_parameter("grass_patches", patches)
+	material.set_shader_parameter("patch_count", mini(patch_list.size(), 16))
+	material.set_shader_parameter("stones", stones)
+	material.set_shader_parameter("stone_count", mini(stone_list.size(), 8))
+	material.set_shader_parameter("facet", float(environment.get("sand_facet", 1.0)))
 	var land := _place_mesh(st.commit(), Vector3.ZERO, material)
 	land.name = "SandPoint"
 	land.create_trimesh_collision()
@@ -109,10 +145,9 @@ func _build_water(animate_water: bool) -> void:
 func _build_grass(patches: Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 371
-	var tuft := IsletAssets.grass_tuft(8)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var tuft := IsletAssets.grass_tuft(12)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/env/islet_grass.gdshader")
 	for patch in patches:
 		var center := Vector2(patch[0], patch[1])
 		var radii := Vector2(patch[2], patch[3])
@@ -130,10 +165,16 @@ func _build_grass(patches: Array) -> void:
 func _add_grass_batch(tuft: Mesh, material: Material, transforms: Array[Transform3D]) -> void:
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = true
 	batch.mesh = tuft
 	batch.instance_count = transforms.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = transforms.size() * 31 + 7
 	for i in transforms.size():
 		batch.set_instance_transform(i, transforms[i])
+		# Per-instance tint breaks the "one tuft stamped everywhere" read.
+		var warm := rng.randf_range(0.90, 1.08)
+		batch.set_instance_color(i, Color(warm * rng.randf_range(0.94, 1.04), warm * 0.98, warm * rng.randf_range(0.86, 0.98)))
 	var grass := MultiMeshInstance3D.new()
 	grass.multimesh = batch
 	grass.material_override = material

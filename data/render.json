@@ -5,9 +5,16 @@
     "key_color": "#ffb982",
     "key_energy": 2.25,
     "fill_color": "#8ba5c9",
-    "fill_energy": 0.59,
+    "fill_energy": 0.66,
+    "fill_sky_share": 0.6,
     "white_point": 2.4,
-    "exposure": 0.90
+    "exposure": 1.0,
+    "sun_angular_deg": 1.2,
+    "shadow_blur": 2.0,
+    "glow_threshold": 1.15,
+    "glow_intensity": 0.26,
+    "saturation": 1.0,
+    "contrast": 1.06
   },
   "camera": {
     "pitch_deg": 50,

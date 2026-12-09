@@ -37,20 +37,20 @@ static func grass_tuft(blades := 12) -> ArrayMesh:
 		var angle := (blade + rng.randf_range(-0.4, 0.4)) * TAU / blades
 		var axis := Vector3(cos(angle), 0, sin(angle))
 		var side := Vector3(-axis.z, 0, axis.x)
-		var foot := axis * rng.randf_range(0.005, 0.055)
-		var h := rng.randf_range(0.13, 0.27)
-		var lean := axis * rng.randf_range(0.045, 0.17) + Vector3(0.055, 0, -0.015)
-		var w := rng.randf_range(0.008, 0.017)
+		var foot := axis * rng.randf_range(0.005, 0.065)
+		var h := rng.randf_range(0.16, 0.31)
+		var lean := axis * rng.randf_range(0.05, 0.20) + Vector3(0.055, 0, -0.015)
+		var w := rng.randf_range(0.010, 0.021)
 		var spine := PackedVector3Array([foot, foot + Vector3.UP*h*0.54 + lean*0.17,
 			foot + Vector3.UP*h*0.87 + lean*0.56, foot + Vector3.UP*h + lean])
-		var tip := Color("607d40").lerp(Color("b6a870"), pow(rng.randf(), 6)).srgb_to_linear()
-		_leaf(st, spine, side, PackedFloat32Array([w*0.65, w, w*0.52, 0]), Color("263e28").srgb_to_linear(), tip)
+		var tip := Color("688747").lerp(Color("a9a06a"), pow(rng.randf(), 6)).srgb_to_linear()
+		_leaf(st, spine, side, PackedFloat32Array([w*0.65, w, w*0.52, 0]), Color("2b4526").srgb_to_linear(), tip)
 	return st.commit()
 
 static func dune_plumes(st: SurfaceTool, foot: Vector3, rng: RandomNumberGenerator) -> void:
 	var green := Color("4f6b43").srgb_to_linear()
 	var straw := Color("a9a47d").srgb_to_linear()
-	var blush := Color("d6ada7").lerp(Color("f3dfc0"), rng.randf()).srgb_to_linear()
+	var blush := Color("eaa9b8").lerp(Color("fbe3cd"), rng.randf()).srgb_to_linear()
 	for sprig in rng.randi_range(2, 4):
 		var dir := Vector3.RIGHT.rotated(Vector3.UP, rng.randf()*TAU)
 		var side := Vector3(-dir.z, 0, dir.x)
