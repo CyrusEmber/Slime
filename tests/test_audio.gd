@@ -36,5 +36,8 @@ func _physics_process(_delta: float) -> bool:
 		print("PASS_streams_loaded=%s" % str(_squish.stream != null and _jump.stream != null))
 		print("PASS_squish=%s" % str(_squish_played))
 		print("PASS_jump=%s" % str(_jump_played))
+		quit(0)
 		return true
-	return _frames > 600
+	if _frames > 600:
+		quit(1)
+	return false

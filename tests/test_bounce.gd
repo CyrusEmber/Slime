@@ -53,7 +53,9 @@ func _physics_process(delta: float) -> bool:
 
 	_prev_c = c
 	_prev_vy = vy
-	return _frames > 3000
+	if _frames > 3000:
+		quit(1)
+	return false
 
 func _finish() -> void:
 	_done = true
@@ -76,6 +78,7 @@ func _finish() -> void:
 	print("PASS_no_error_accumulation=%s" % str(absf(drift) < 0.15))
 	print("PASS_no_energy_decay=%s" % str(last > first * 0.6))
 	print("PASS_no_explosion=%s" % str(_worst_pen < 0.05))
+	quit(0)
 
 func _center() -> Vector3:
 	var n: int = _slime.point_count()

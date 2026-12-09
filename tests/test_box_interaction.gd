@@ -69,10 +69,13 @@ func _physics_process(delta: float) -> bool:
 		print("B_PASS_box_on_ground=%s" % str(absf(_box.global_position.y - 0.5) < 0.15))
 		print("PASS_no_penetration=%s" % str(_worst_overlap < 0.1))
 		_done = true
+		quit(0)
 		return true
 
 	_prev_c = c
-	return _frames > 3000
+	if _frames > 3000:
+		quit(1)
+	return false
 
 func _center() -> Vector3:
 	var n: int = _slime.point_count()

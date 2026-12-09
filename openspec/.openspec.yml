@@ -1,0 +1,12 @@
+version: "1"
+project: SlimeGame
+lanes:
+  - id: visual
+    label: Islet visual
+    specs_dir: specs/
+    changes_dir: changes/
+  - id: gameplay
+    label: Slime gameplay
+    specs_dir: specs/
+    changes_dir: changes/
+archive_dir: changes/archive/

@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""
+Headless test runner.
+
+Usage:
+    python tests/run.py              # all test_*.gd
+    python tests/run.py bounce movement
+"""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+TESTS = Path(__file__).parent
+ROOT = TESTS.parent
+TIMEOUT_S = 180
+
+
+def godot_bin() -> str:
+    exe = os.environ.get("GODOT", "").strip()
+    if exe:
+        return exe
+    for name in ("godot", "godot4"):
+        if subprocess.run(["where", name], capture_output=True).returncode == 0:
+            return name
+    sys.exit("godot not found: set the GODOT environment variable to the executable path")
+
+
+def run_one(godot: str, name: str) -> tuple[bool, str, str]:
+    stem = name if name.startswith("test_") else f"test_{name}"
+    script = f"res://tests/{stem}.gd"
+    try:
+        proc = subprocess.run(
+            [godot, "--headless", "--path", str(ROOT), "--script", script],
+            capture_output=True, text=True, timeout=TIMEOUT_S, errors="replace",
+        )
+    except subprocess.TimeoutExpired:
+        return False, "", "timeout"
+    except FileNotFoundError:
+        sys.exit(f"cannot execute {godot}")
+
+    text = proc.stdout + proc.stderr
+    failed_checks = [line.strip() for line in text.splitlines() if "=false" in line and line.strip().startswith("PASS_")]
+    ok = proc.returncode == 0 and not failed_checks
+
+    metric = ""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped and stripped[0].isalnum() and "=" in stripped and " " not in stripped.split("=")[0]:
+            metric = stripped
+    detail = " ".join(failed_checks)
+    return ok, metric, detail
+
+
+def main() -> int:
+    names = sys.argv[1:] or sorted(p.stem for p in TESTS.glob("test_*.gd"))
+    if not names:
+        sys.exit("no tests found")
+
+    godot = godot_bin()
+    passed = failed = 0
+
+    for name in names:
+        ok, metric, detail = run_one(godot, name)
+        if ok:
+            passed += 1
+            print(f"PASS {name}{'  ' + metric if metric else ''}")
+        else:
+            failed += 1
+            print(f"FAIL {name}{'  ' + detail if detail else ''}")
+
+    total = passed + failed
+    print(f"\nSUMMARY {passed}/{total}")
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

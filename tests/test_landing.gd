@@ -100,6 +100,7 @@ func _advance() -> bool:
 	print("PASS_settles=%s (settle_frame>0)" % str(drop["settle_frame"] > 0))
 	print("PASS_param_matters=%s (free rebound>%.2f)" % [str(free["rebound_rise"] > drop["rebound_rise"]), drop["rebound_rise"]])
 	print("PASS_no_explosion=%s (pen<0.05)" % str(_worst_pen < 0.05))
+	quit(0)
 	return true
 
 func _center() -> Vector3:
