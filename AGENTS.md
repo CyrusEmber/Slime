@@ -11,6 +11,9 @@ Godot 4.7.2 / Forward+ / Jolt Physics.
 | Full round | `python tools/round.py <label> <baseline> [shots…]` |
 | Promote to review | `python tools/round.py <label> <baseline> [shots…] --promote` |
 | Check doc drift | `python tools/doc_drift.py` |
+| List open changes | `openspec list` |
+| Validate a change | `openspec validate <change> --strict` |
+| Archive a settled change | `openspec archive <change>` |
 | Capture shots only | `godot --path . --script res://tools/shoot.gd -- <label> [shots…]` |
 | Shot presets | `hero beach islet_overview along_shore reef seabed_detail grass_detail palm_detail wall_detail cloud_bank` |
 
@@ -32,6 +35,8 @@ Legacy meadow pipeline (not for islet work): `tests/check_metrics.py`, `tests/sh
 | Slime physics, impulse, jump, poke | `docs/modules/slime.md` |
 | Style contract and metric targets | `docs/contract.md` |
 | Why a direction was chosen or rejected | `docs/decisions/` |
+| Planned mechanism or gameplay work | `openspec/changes/<topic>/` |
+| Adopted behavioural specs | `openspec/specs/` |
 | What changed in past rounds | `docs/diorama-reviews/index.md` |
 | Historical plans | **DO NOT READ** `docs/archive/` |
 
@@ -42,6 +47,8 @@ Legacy meadow pipeline (not for islet work): `tests/check_metrics.py`, `tests/sh
 **Mechanism or gameplay** (new behaviour, shader, interaction): create `scenes/probes/<topic>.tscn` on a worktree branch `probe/<topic>-<variant>`. Budget: ≤300 lines, ≤1 new folder. Deliver a probe card (format below). Probe code never merges. Tag then delete: `probe-archive/<topic>-<variant>`.
 
 **Settling a converged parameter cluster**: write one OpenSpec change in `openspec/changes/<topic>/`, then `openspec archive`.
+
+Open a change only when the delta has a non-empty ADDED / MODIFIED / REMOVED requirement. Empty delta means the work belongs in a round.
 
 ## Probe card format
 
