@@ -55,8 +55,11 @@ func _physics_process(_delta: float) -> bool:
 
 	if _frames > 2000:
 		_finish(c.y)
+		quit(1)
 		return true
 	return false
+
+
 
 func _finish(final_y: float) -> void:
 	print("moved_dx=%.3f (start_x=%.3f) cruise=%.2fm/s" % [_moved, _start_x, _cruise_speed])
@@ -66,6 +69,7 @@ func _finish(final_y: float) -> void:
 	print("PASS_move=%s (dx>0.3)" % str(_moved > 0.3))
 	print("PASS_cruise=%s (1.5-4.0m/s)" % str(_cruise_speed > 1.5 and _cruise_speed < 4.0))
 	print("PASS_jump=%s (rise>0.15)" % str(_jump_peak - final_y > 0.15))
+	quit(0)
 
 func _center() -> Vector3:
 	var n: int = _slime.point_count()

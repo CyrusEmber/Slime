@@ -41,7 +41,7 @@ Order is fixed: **game feel → technical approach → own low-level solver**. D
 
 | Item | Choice | Note |
 | --- | --- | --- |
-| Engine | Godot 4.6 stable | Lock to the installed minor version |
+| Engine | Godot 4.7.2 stable | Lock to the installed minor version |
 | Renderer | Forward+ | Needs soft body and quality materials; not Compatibility |
 | Language | GDScript | No C# or GDExtension yet |
 | Physics | Jolt Physics | `physics/3d/physics_engine = "Jolt Physics"` |
@@ -64,6 +64,8 @@ Order is fixed: **game feel → technical approach → own low-level solver**. D
 ---
 
 ## 3. Phase two: physics validation (top priority)
+
+> Reached. Acceptance values and measured numbers live in `docs/modules/slime.md`. This section records the original plan only.
 
 ### 3.1 Scene contents
 
