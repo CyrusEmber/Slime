@@ -1,0 +1,17 @@
+{
+  "hero": {
+    "draw_calls": 51.0,
+    "frame_ms": 2.03256666666667,
+    "primitives": 335574.0
+  },
+  "reef": {
+    "draw_calls": 26.0,
+    "frame_ms": 1.76761666666667,
+    "primitives": 464562.0
+  },
+  "seabed_detail": {
+    "draw_calls": 22.0,
+    "frame_ms": 2.02261666666667,
+    "primitives": 52406.0
+  }
+}

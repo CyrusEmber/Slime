@@ -1,0 +1,17 @@
+{
+  "along_shore": {
+    "draw_calls": 47.0,
+    "frame_ms": 1.7922,
+    "primitives": 311966.0
+  },
+  "hero": {
+    "draw_calls": 47.0,
+    "frame_ms": 1.997,
+    "primitives": 311966.0
+  },
+  "reef": {
+    "draw_calls": 22.0,
+    "frame_ms": 1.64698333333333,
+    "primitives": 440954.0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "beach": {
+    "draw_calls": 89.0,
+    "frame_ms": 1.75558333333333,
+    "primitives": 489620.0
+  },
+  "hero": {
+    "draw_calls": 72.0,
+    "frame_ms": 1.68203333333333,
+    "primitives": 260176.0
+  },
+  "reef": {
+    "draw_calls": 40.0,
+    "frame_ms": 1.3202,
+    "primitives": 163298.0
+  }
+}

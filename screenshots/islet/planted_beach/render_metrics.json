@@ -1,0 +1,27 @@
+{
+  "along_shore": {
+    "draw_calls": 75.0,
+    "frame_ms": 1.99288333333333,
+    "primitives": 454590.0
+  },
+  "beach": {
+    "draw_calls": 84.0,
+    "frame_ms": 1.90593333333333,
+    "primitives": 474274.0
+  },
+  "hero": {
+    "draw_calls": 67.0,
+    "frame_ms": 2.07506666666667,
+    "primitives": 244830.0
+  },
+  "islet_overview": {
+    "draw_calls": 43.0,
+    "frame_ms": 2.0731,
+    "primitives": 265100.0
+  },
+  "palm_detail": {
+    "draw_calls": 56.0,
+    "frame_ms": 2.01116666666667,
+    "primitives": 172658.0
+  }
+}

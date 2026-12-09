@@ -5,6 +5,7 @@ extends Camera3D
 @export var shoulder_offset := 0.55
 @export var look_height := 0.48
 @export var smooth := 8.0
+@export var critically_damped := false
 
 const COLLISION_MARGIN := 0.18
 const ORBIT_SENSITIVITY := 0.008
@@ -13,6 +14,7 @@ const MAX_ELEVATION := PI * 4.0 / 9.0
 
 var _target: SoftBody3D
 var _follow_center := Vector3.ZERO
+var _follow_velocity := Vector3.ZERO
 var _orbit_yaw := 0.0
 var _orbit_pitch := 0.0
 
@@ -63,7 +65,14 @@ func _physics_process(delta: float) -> void:
 	if _target == null:
 		return
 	var c: Vector3 = _target.body_center()
-	_follow_center = _follow_center.lerp(c, 1.0 - exp(-smooth * delta))
+	var decay := exp(-smooth * delta)
+	if critically_damped:
+		var displacement := _follow_center - c
+		var spring := _follow_velocity + smooth * displacement
+		_follow_center = c + (displacement + spring * delta) * decay
+		_follow_velocity = (_follow_velocity - smooth * spring * delta) * decay
+	else:
+		_follow_center = _follow_center.lerp(c, 1.0 - decay)
 	var elevation := _base_elevation() + _orbit_pitch
 	var basis := movement_basis()
 	var shoulder := basis.x * shoulder_offset
