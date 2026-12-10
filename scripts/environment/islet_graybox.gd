@@ -20,13 +20,13 @@ const RINGS := [
 var _material_library := MaterialLibrary.new()
 
 
-func build_environment(environment: Dictionary, animate_water: bool) -> bool:
+func build_environment(environment: Dictionary, animate_water: bool, rain_rate: float) -> bool:
 	if not _material_library.load_config(MaterialLibrary.CONFIG_PATH, ["islet_sand", "islet_grass"]):
 		return false
 	var sand := _material_library.get_material("islet_sand")
 	var grass := _material_library.get_material("islet_grass")
 	_build_land(environment, sand)
-	_build_water(animate_water, environment)
+	_build_water(animate_water, environment, rain_rate)
 	_build_grass(environment["grass_patches"], grass)
 	var clipped_rock := ShaderMaterial.new()
 	clipped_rock.shader = preload("res://assets/shaders/environment/shore_rock.gdshader")
@@ -138,11 +138,16 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 	material.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
 	land.create_trimesh_collision()
 
-func _build_water(animate_water: bool, environment: Dictionary) -> void:
+func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float) -> void:
+	var wcfg: Dictionary = environment.get("water", {})
+	var ripple: Dictionary = wcfg.get("ripple", {})
+	var ripples_enabled := bool(ripple.get("enabled", false))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(64, 64)
-	plane.subdivide_width = 63
-	plane.subdivide_depth = 63
+	# Sample the entry crest at 0.20 m intervals wherever the slime can enter.
+	var cells := 320 if animate_water and ripples_enabled else 64
+	plane.subdivide_width = cells - 1
+	plane.subdivide_depth = cells - 1
 	var bed := Image.create_empty(512, 512, false, Image.FORMAT_RF)
 	for row in bed.get_height():
 		var z := ((row + 0.5) / bed.get_height() - 0.5) * plane.size.y
@@ -154,7 +159,6 @@ func _build_water(animate_water: bool, environment: Dictionary) -> void:
 	material.set_shader_parameter("bed_height", ImageTexture.create_from_image(bed))
 	material.set_shader_parameter("water_extent", plane.size.x)
 
-	var wcfg: Dictionary = environment.get("water", {})
 	if not wcfg.is_empty():
 		material.set_shader_parameter("water_level", float(wcfg.get("level", 0.0)))
 		material.set_shader_parameter("clarity_m", float(wcfg.get("clarity_m", 6.0)))
@@ -170,10 +174,6 @@ func _build_water(animate_water: bool, environment: Dictionary) -> void:
 		material.set_shader_parameter("tint", tint)
 		var deep_tint := Color(wcfg.get("deep_tint", "#0b2f4a"))
 		material.set_shader_parameter("deep_tint", deep_tint)
-		var ripple: Dictionary = wcfg.get("ripple", {})
-		material.set_shader_parameter("ripple_enabled", bool(ripple.get("enabled", false)) and animate_water)
-		var ext := float(ripple.get("extent_m", 16.0))
-		material.set_shader_parameter("ripple_rect", Vector4(-ext * 0.5, -ext * 0.5, ext, ext))
 		var wave_set: Array = wcfg.get("wave_set", [])
 		var amp_scale := float(wcfg.get("wave_amp_scale", 1.0))
 		var wave_params := [
@@ -196,25 +196,24 @@ func _build_water(animate_water: bool, environment: Dictionary) -> void:
 	var water := _place_mesh(plane, Vector3.ZERO, material)
 	water.name = "Water"
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var ripple: Dictionary = wcfg.get("ripple", {})
-	if bool(ripple.get("enabled", false)) and animate_water:
+	if ripples_enabled and (animate_water or rain_rate > 0.0):
+		water.extra_cull_margin = 0.13
 		var field := preload("res://scripts/environment/water_ripples.gd").new()
 		field.name = "Ripples"
-		field.configure(ripple)
+		var level := float(wcfg["level"])
+		field.configure(
+				ripple,
+				func(at: Vector2) -> bool: return height_at(at.x, at.y) < level,
+				func(at: Vector2) -> float: return level - height_at(at.x, at.y))
 		add_child(field)
-		add_child(_build_ripple_binder(water, field, material))
+		field.bind_surface(material)
+		field.set_rain(rain_rate)
+		if not animate_water:
+			field.set_process(false)
+			field.step(2.6)
 	var anim := preload("res://scripts/environment/water_animate.gd").new()
 	anim.animate = animate_water
 	water.add_child(anim)
-
-func _build_ripple_binder(water: MeshInstance3D, field: Node, material: ShaderMaterial) -> Node:
-	var binder := Node.new()
-	binder.name = "RippleBinder"
-	binder.set_script(preload("res://scripts/environment/ripple_binder.gd"))
-	binder.set("field", field)
-	binder.set("water", water)
-	binder.set("material", material)
-	return binder
 
 func _build_grass(patches: Array, material: Material) -> void:
 	var rng := RandomNumberGenerator.new()

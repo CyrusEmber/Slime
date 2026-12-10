@@ -28,7 +28,7 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - Poke impulse scaled by per-vertex mass (`total_mass / point_count`). Skipping this throws vertices ~153 m.
 - Landing absorption is a controller impulse, not solver damping; squash depth on ordinary landings is unaffected.
 - `get_point_transform(i)` returns **world** space. `body_center()` averages it and falls back to `global_position` only when the mesh has no points.
-- Surface material transparency is `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS`, forced in `_ready()`. The scene file still says `transparency = 1`, which is plain alpha blending; alpha blending puts the slime in the transparent queue, where water refraction and the planar reflection pass cannot read it. Do not remove the `_ready()` override.
+- The slime draws an opaque lit surface at runtime so water can refract its color below the waterline. Subsurface scattering and the specular highlight keep the jelly shading. See the shoreline views from `tools/probe_wake.gd` for the submerged silhouette.
 
 ## 4. Tunables (project physics settings + scene parameters)
 
@@ -52,10 +52,12 @@ Water interaction (`data/environment.json` → `water`):
 | Key | Current value | Role |
 |---|---|---|
 | `level` | 0.0 | Surface height; the slime floats at it |
-| `density` | 0.62 | Slime density relative to water → 62% of the volume submerged at rest |
+| `density` | 0.62 | Default slime density relative to water. Each slime can set its own `relative_density`. A value of zero on the node uses the default. |
 | `buoyancy_gain` | 1.0 | Multiplier on the Archimedes force |
 | `drag` | 1.8 | Linear drag, applied per unit of submerged volume |
 | `pressure` | 4.0 | Forced onto `pressure_coefficient` in `_ready()`; must stay at the scene value or poke/push regress |
+
+Buoyancy uses the density ratio independently of solver mass. At unit gain, a higher ratio gives a lower float height and ratios above 1.0 sink. The headless density check compares independently configured slimes at the same solver mass.
 
 Measured: `submerged_fraction=0.6059`, centre y `−0.109`, residual speed `0.026 m/s` after 5 s. Identical float height at 60 Hz and 120 Hz.
 

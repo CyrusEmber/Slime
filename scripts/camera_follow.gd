@@ -27,6 +27,12 @@ func _ready() -> void:
 	_follow_center = global_position - offset - movement_basis().x * shoulder_offset
 	_capture_mouse.call_deferred()
 
+func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
+	_target = body
+	_follow_center = spawn_center
+	_follow_velocity = Vector3.ZERO
+
+
 func _capture_mouse() -> void:
 	if current and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -48,7 +54,7 @@ func _input(event: InputEvent) -> void:
 			_capture_mouse()
 			get_viewport().set_input_as_handled()
 		return
-	if not event is InputEventMouseMotion:
+	if not is_physics_processing() or not event is InputEventMouseMotion:
 		return
 
 	_orbit_yaw = wrapf(_orbit_yaw - event.relative.x * ORBIT_SENSITIVITY, -PI, PI)

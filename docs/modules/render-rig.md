@@ -3,6 +3,7 @@ owner_files:
   - scripts/render/islet_sunset.gd
   - data/render.json
   - assets/shaders/render/islet_post.gdshader
+  - assets/shaders/render/islet_sky.gdshader
   - tools/measure_islet.py
   - tests/test_measure_islet.py
 ---
@@ -15,16 +16,17 @@ Controls how the frame looks: sunset key light, sky + clouds, Environment settin
 
 ## 2. Entry and interface
 
-- The islet generator passes `data/render.json#sunset` to `scripts/render/islet_sunset.gd`, which assigns a Godot Environment resource to the scene's WorldEnvironment.
-- The capture tool reads the presets in `data/render.json#camera.shots` through the islet scene. Keep preset transforms fixed between rounds in the same review.
+- The generator selects `data/render.json#weather` and passes the chosen profile to `islet_sunset.gd`. `sunset` is the default. `rainy` inherits the sunset profile and overrides the overcast lighting, fog and rain settings.
+- Set `SLIME_WEATHER=rainy` when running a capture to select rain for that run. Each shot records its preset in `shots.json`. Gameplay starts with `data/render.json#weather`. Press T in the island playground to switch presets in place.
 - `tools/measure_islet.py --roi SHOT X0 Y0 X1 Y1` adds mean luma for a rectangle with exclusive right and bottom edges. Hold the rectangle and camera fixed across wetness captures.
+- The capture tool reads the presets in `data/render.json#camera.shots` through the islet scene. Keep preset transforms fixed between rounds in the same review.
 
 ## 3. Invariants
 
 - One directional key light. No second shadow-casting light.
 - The sunset rig uses depth fog.
 - The sunset grade uses one fullscreen post pass. Apply material-specific effects in their respective shaders.
-- Clouds and water phases are frozen during capture (deterministic screenshots).
+- Clouds, rain streaks and water phases are frozen during review captures. Rainy views have a prefilled surface-ripple field.
 
 ## 4. Tunables (data/render.json)
 
@@ -37,6 +39,8 @@ Controls how the frame looks: sunset key light, sky + clouds, Environment settin
 | `data/render.json#sunset.white_point`, `data/render.json#sunset.exposure` | Filmic highlight response and exposure |
 | `data/render.json#sunset.glow_threshold`, `data/render.json#sunset.glow_intensity` | Glow onset and intensity |
 | `data/render.json#sunset.saturation`, `data/render.json#sunset.contrast` | Environment colour adjustment |
+| `data/render.json#rainy.rain_intensity`, `data/render.json#rainy.rain_drops_per_second` | Streak and mist strength, and the surface drop rate at full intensity |
+| `data/environment.json#water.rain.streak_speed` | Vertical streak animation speed in play |
 | `data/render.json#camera.pitch_deg`, `data/render.json#camera.distance_m`, `data/render.json#camera.fov_deg` | Camera pitch, distance and field of view |
 | `data/render.json#camera.follow_rate` | Response speed of the playable follow camera |
 

@@ -81,13 +81,13 @@ Alternatives rejected: AABB volume (ignores deformation); central impulse (canno
 
 A 5 mm ripple does not change displacement measurably, and reading a GPU field back to the CPU would kill determinism. Gerstner owns everything that floats; the ripple field owns sub-centimetre detail only.
 
-### D9 — Driftwood uses probe points, not a single force
+### D9 — Rigid entry uses displaced volume and projected area
 
-A single central buoyancy force cannot produce roll or pitch. Five probes along the local Z axis, each applying `−n A h`, give natural listing without a dedicated physics body type.
+A reusable rigid-body helper samples geometry for distributed buoyancy and uses the horizontal projection of the collider for downward impact drag. The same projection supplies the entry ripple footprint. Broadside contact couples more strongly to the water.
 
-### D10 — Weather is a preset, not a toggle
+### D10 — Weather uses presets
 
-`islet_sunset.gd` already selects `settings["sunset"]`. Rain adds a sibling `settings["weather"]` key. Water palette stays in `environment.json`; only light and grade move, so a rainy capture cannot silently change water colour.
+`data/render.json#weather` selects a preset. The rainy profile inherits sunset settings and overrides lighting, cloud cover, fog and rain. The water material palette stays in environment.json.
 
 ---
 
@@ -139,8 +139,7 @@ Add one block to `data/environment.json`. Nothing else in that file changes.
     "extent_m": 16.0,
     "resolution": 256,
     "speed": 1.35,
-    "damping": 0.985,
-    "max_sources": 16
+    "max_sources": 64
   },
   "rain": { "intensity": 0.0, "streak_speed": 1.0 }
 }
@@ -328,7 +327,7 @@ if (!FRONT_FACING) {
 
 - Replace `TIME` with `water_phase`.
 - Vertex displacement: sum of Gerstner from `wave_*` uniforms, **damped by depth**: `amp *= smoothstep(0.05, 0.45, h)` — keep the existing shoreline damping. Without it the waterline drifts and the foam band and wet sand stop agreeing.
-- Ripple contribution: sample `height_field` at `(sea_xz - ripple_rect.xy) / ripple_rect.zw`, add `0.15 * h_ripple` to the displacement and derive the tiny normal from `dFdx/dFdy` of the height sample.
+- Ripple contribution: sample the height gradients per fragment at the world's XZ to bend normals and reveal fine wave crests. The Gerstner waves still displace the mesh vertices.
 - Amplitude ceiling: total still-water displacement must stay ≤ 0.06 m. Anything larger breaks the diorama scale and the flat silhouette the style contract asks for.
 
 **Foam, caustics**
@@ -458,55 +457,34 @@ At unit buoyancy gain, `V_sub / V = density` at equilibrium. Increasing relative
 
 ### Module: interaction ripples
 
-**Split of responsibility**
+Interactive ripples affect surface shading. The larger Gerstner waves supply the visible mesh displacement.
 
-- **Gerstner** owns everything that floats: buoyancy, driftwood, camera-relative wave shape.
-- **Ripple height field** owns sub-centimetre detail: entry splash, wakes, rain. It never feeds buoyancy.
+The ripple renderer samples a 16 m window at 256×256 from a single SubViewport. It evaluates short-lived profiles at world positions and advances source ages at a fixed 1/60 s. The window follows the slime with a texel-snapped origin. A source stays at its world coordinates when the window moves. When no waves are active the pass sleeps.
 
-**Height field**
-
-- 256×256, 16 m extent, centred on the slime and snapped to whole texels so the field does not swim.
-- Two `SubViewport`s, ping-pong. Each frame runs one wave-equation step at a fixed 1/60 s accumulated from `delta` (drop and re-accumulate, never change the step size — reproducibility).
-- Step: `next = (l + r + u + d) * 0.5 - prev`, then multiply by `damping` (0.985).
-- Injection: `field += gaussian(dist, r0) * amp` at a world XZ, converted to texel space.
-- Output: the RGB channel stores height; the water shader samples it and derives a normal from `dFdx/dFdy`. Amplitude scale is set so a full-strength splash is ~4 mm on a 256-field.
-
-Reference: the wave-equation ping-pong pattern is the standard interactive-water technique; Godot 4 supports both the `SubViewport` and `RenderingDevice` compute variants **[verified]**. Prefer `SubViewport` here: 256² is cheap and the compute variant costs far more setup for no visible gain at this size.
-
-**Source parameters — must scale with object and impact**
-
-Every injection carries `{ x, z, radius_m, speed_mps }`:
-
-| Quantity | Formula | Rationale |
-|---|---|---|
-| `r0` (ring start radius) | `0.6 * radius_m` | object footprint |
-| expansion speed | `speed_mps * 0.5`, clamped to `0.2…3.0` | propagation follows impact energy |
-| wavelength | `clamp(0.25 * radius_m, 0.05, 0.60)` m | dimensional analysis: larger body, longer wave |
-| amplitude | `clamp(0.02 * speed_mps * pow(mass, 1/3), 0.0, 1.0)` | kinetic energy, not just speed |
-| lifetime | `1.2 + 0.4 * radius_m` s | bigger body rings longer |
-| ring count | `1 + clamp(amplitude * 2, 0, 2)` | strong splashes leave 2–3 concentric rings |
-
-Emitters:
-- **Slime entry**: trigger when the centre crosses `level` downward with `|v_y| > 0.8`; `radius_m` = slime radius, `speed_mps` = impact speed, `mass` = `total_mass`.
-- **Driftwood wake**: one weak injection per 0.1 s at the body position while `speed > 0.15 m/s`. Accumulating rings along the path produces a V-shaped wake with no dedicated wake code.
-- **Rain**: Poisson arrival, `intensity` per second over the ripple rect; each drop injects `radius_m = 0.05`, `speed_mps = 1.0`.
+- Slime entry uses the existing downward crossing signal above 0.8 m/s. An equivalent sphere radius derived from the slime's volume sets the initial ring radius, wavelength and lifetime. Speed controls expansion and peak amplitude, which is proportional to the cube root of mass and capped at 9 mm.
+- Fast slime entries add a broken foam rim to the water surface and throw short-lived ballistic droplets. The droplets use one shared mesh. Fast wading and sharp turns in water 0.06–0.45 m deep throw fewer, sideways droplets. These effects stay independent of buoyancy.
+- A moving floating body emits wake samples at 0.1 s intervals above 0.15 m/s by default. They spread sideways from their stored trajectory, fade with age and overlap into two continuous arms.
+- Rain uses a Poisson process over the current field. Each wet drop starts a short ring. Intensity is measured in attempted drops per second, and zero produces no rain sources.
 
 ### Module: driftwood and rain
 
-**Driftwood (`scripts/environment/driftwood.gd`, new)**
+**Rigid bodies and driftwood**
 
-- `RigidBody3D`, low-poly log from `IsletAssets` (new generator function `log_mesh()`), 0.7 m long, 0.09 m radius, mass 0.4 kg, `gravity_scale = 1`.
-- Buoyancy: 5 probe points along the local Z axis, each `apply_force(f, offset)` with the same `-n A h` rule, using a unit-area approximation (probes stand in for surface area). This gives natural roll and pitch.
-- Drag: linear, `-velocity * drag * submerged_fraction`.
-- Spawn rule: one log, generated from JSON (`props.driftwood_xz`), not placed by hand. Gate it behind `playable` so review stills stay reproducible.
+`rigid_water_body.gd` accepts cylinder, box and sphere colliders. Local volume samples approximate the part below the mean waterline. Lift at each wet sample is proportional to its wet fraction, and local velocity drag damps both translation and rotation. A capped quadratic entry force uses projected area and downward speed. A cylinder presents its end disk when upright and its full length by diameter when broadside.
+
+At unit gain the fully submerged lift is `dry_solver_mass × gravity / relative_density`. The ratio represents the object's effective density relative to water. The dry-land solver mass stays independently tunable. At equilibrium the ratio equals the submerged fraction of the rigid body's sampled volume. For the soft body, `relative_density` overrides the configured default and uses the existing float approximation.
+
+The first downward crossing emits a round or elongated ripple through the same field used by slime impacts. The projected long axis sets the footprint length, and the projected area increases ripple amplitude up to the surface height cap.
+
+The 0.7 m log uses a cylinder collider and a density ratio of 0.46. Its placement and wake remain owned by the playable scene generator and driftwood script.
 
 **Rain**
 
 - **Streaks**: add to `islet_post.gdshader` (canvas pass, no depth needed). Two layers of vertical UV-stretched hashed noise, speed ratio 1 : 1.7, alpha `intensity * 0.25`. Vertical, not slanted.
 - **Mist**: `intensity * 0.12` desaturation plus a lift of the fog colour.
 - **Lighting**: a `rainy` block in `data/render.json` lowering `key_energy` to 1.1, raising `fill_sky_share` to 0.85, `saturation` to 0.92, and pulling `white_point` to 2.0. Water palette stays in `environment.json`; only light and grade move.
-- **Ripples**: see the ripple module.
-- Rain is a preset, not a toggle on the sunset rig: `islet_sunset.gd` reads `settings["sunset"]` (`scripts/render/islet_sunset.gd:19`); add a parallel `settings["weather"]` key selection.
+- **Ripples** use `rain_intensity × rain_drops_per_second` attempts per second across the water window. Review captures freeze a prefilled field.
+- The generator selects the weather profile for play. Review captures can override it with `SLIME_WEATHER`.
 
 ## Risks / Trade-offs
 

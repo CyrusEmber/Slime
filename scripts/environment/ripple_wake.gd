@@ -1,53 +1,27 @@
-extends Node
+extends RefCounted
 
-## One weak injection per interval while a floating body moves faster than
-## `min_speed_mps`. Rings accumulate along the path; the interference between
-## them is what reads as a V-shaped wake, so there is no wake geometry here.
-
-var field: Node
-var body: Node3D
-var interval_s := 0.1
-var min_speed_mps := 0.15
-var radius_m := 0.12
-var amplitude := 0.35
-
-var injections := 0
-
-var _previous := Vector2.ZERO
-var _travel := Vector2.ZERO
+## Emits overlapping wake samples from a body moving horizontally in water.
+var _field: Node
+var _interval: float
+var _min_speed: float
+var _radius: float
+var _amplitude: float
 var _elapsed := 0.0
-var _primed := false
 
-func attach(host: Node3D, ripple_field: Node, ripple: Dictionary) -> void:
-	body = host
-	field = ripple_field
-	var wake: Dictionary = ripple.get("wake", {})
-	interval_s = float(wake.get("interval_s", 0.1))
-	min_speed_mps = float(wake.get("min_speed_mps", 0.15))
-	radius_m = float(wake.get("radius_m", 0.12))
-	amplitude = float(wake.get("amplitude", 0.35))
-	_primed = false
-	_elapsed = 0.0
-	_travel = Vector2.ZERO
-	set_process(body != null and field != null)
 
-func step(delta: float) -> void:
-	if field == null or body == null:
+func _init(field: Node, config: Dictionary) -> void:
+	_field = field
+	_interval = maxf(float(config.get("interval_s", 0.1)), 0.01)
+	_min_speed = float(config.get("min_speed_mps", 0.15))
+	_radius = float(config.get("radius_m", 0.12))
+	_amplitude = float(config.get("amplitude", 0.35))
+
+
+func step(delta: float, at: Vector2, velocity: Vector2, afloat: bool) -> void:
+	if not afloat or velocity.length_squared() <= _min_speed * _min_speed:
+		_elapsed = 0.0
 		return
-	var xz := Vector2(body.global_position.x, body.global_position.z)
-	if not _primed:
-		_previous = xz
-		_primed = true
-		return
-	_travel += xz - _previous
-	_previous = xz
 	_elapsed += delta
-	while _elapsed >= interval_s:
-		_elapsed -= interval_s
-		if _travel.length() / interval_s > min_speed_mps:
-			field.call("add_source", _previous, radius_m, amplitude)
-			injections += 1
-		_travel = Vector2.ZERO
-
-func _process(delta: float) -> void:
-	step(delta)
+	while _elapsed + 1e-9 >= _interval:
+		_elapsed = maxf(0.0, _elapsed - _interval)
+		_field.add_wake(at - velocity * _elapsed, velocity, _radius, _amplitude)

@@ -11,6 +11,9 @@ extends SoftBody3D
 
 @export_range(0.0, 2.0, 0.05) var landing_absorb_time := 0.3
 
+## Relative to water. Zero uses the default from environment.json.
+@export_range(0.0, 3.0, 0.01, "or_greater") var relative_density := 0.0
+
 const Gravity := 9.81
 
 var _prev_center := Vector3.ZERO
@@ -34,13 +37,17 @@ var _splash_armed := true
 
 signal entered_water(speed: float)
 
+var last_water_entry_velocity := Vector3.ZERO
+
 @onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
 @onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
 
 func _ready() -> void:
 	var mat := get_surface_override_material(0) as BaseMaterial3D
 	if mat:
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		# The water surface reads the opaque scene color. Include the
+		# slime there so its submerged half can be tinted and refracted.
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	var settings := get_node_or_null("/root/WaterSettings")
 	if settings != null:
 		_water = settings.water
@@ -99,7 +106,7 @@ func _physics_process(delta: float) -> void:
 	_handle_jump()
 	_absorb_rebound(vel, delta)
 	_apply_water_forces(vel, delta)
-	_check_water_entry(vel.y)
+	_check_water_entry(vel)
 	_prev_center = c
 
 func _apply_water_forces(vel: Vector3, delta: float) -> void:
@@ -121,7 +128,7 @@ func _apply_water_forces(vel: Vector3, delta: float) -> void:
 	# that floats it at that fraction is mass / (density * volume). Solving for
 	# the water density leaves total_mass and every impulse tuned against it
 	# untouched, which keeps jump, poke and push behaviour identical.
-	var ratio := float(_water.get("density", 0.62)) * _volume
+	var ratio := buoyancy_density() * _volume
 	if ratio <= 0.0:
 		return
 	var water_density := total_mass / ratio
@@ -131,13 +138,20 @@ func _apply_water_forces(vel: Vector3, delta: float) -> void:
 	for i in _points.size():
 		apply_force(i, bias)
 
-func _check_water_entry(fall_velocity: float) -> void:
+func buoyancy_density() -> float:
+	if relative_density > 0.0:
+		return relative_density
+	return float(_water.get("density", 0.62))
+
+
+func _check_water_entry(velocity: Vector3) -> void:
 	if _water.is_empty():
 		return
 	var level := float(_water.get("level", 0.0))
 	var submerged := _center.y < level
-	if submerged and _splash_armed and fall_velocity < -0.8:
-		entered_water.emit(-fall_velocity)
+	if submerged and _splash_armed and velocity.y < -0.8:
+		last_water_entry_velocity = velocity
+		entered_water.emit(-velocity.y)
 	_splash_armed = not submerged
 
 func _handle_landing() -> void:

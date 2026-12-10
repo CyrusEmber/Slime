@@ -28,7 +28,7 @@ func _setup() -> void:
 		push_error("Expected one rigid log in the playable scene and none in the review scene.")
 		quit(1)
 		return
-	# The CPU ripple fallback has its own tests and does not feed buoyancy.
+	# Ripple rendering and emitter updates are irrelevant to log buoyancy.
 	scene.get_node("Ripples").set_process(false)
 	level = root.get_node("WaterSettings").water["level"]
 	spawn = log_body.global_position

@@ -5,6 +5,7 @@ import io
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -83,6 +84,25 @@ class ReviewRoundTest(unittest.TestCase):
         self.assertEqual(round_tool.main(["new", "--promote"]), 1)
         self.assertIn("| pending |", self.index.read_text())
         self.assertFalse(list(self.reviews.glob("*-new")))
+
+    def test_compare_allows_weather_change_with_fixed_camera(self):
+        clear = self.baseline
+        rainy = self.captures / "rainy"
+        shutil.copytree(clear, rainy)
+        camera = {"resolution": [16, 9], "eye": [0, 3, 4]}
+        (clear / "shots.json").write_text(json.dumps({"hero": {**camera, "weather": "sunset"}}))
+        manifest = rainy / "shots.json"
+        manifest.write_text(json.dumps({"hero": {**camera, "weather": "rainy"}}))
+        command = [
+            sys.executable, ROOT / "tools/compare_islet.py",
+            clear, rainy, self.tmp / "compare.png",
+        ]
+        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+        camera["eye"] = [0, 3, 5]
+        manifest.write_text(json.dumps({"hero": {**camera, "weather": "rainy"}}))
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("same camera settings", result.stderr)
 
     def test_index_write_failure_rolls_back_new_review(self):
         self.assertEqual(round_tool.main(["new", "base"]), 0)
