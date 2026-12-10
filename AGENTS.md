@@ -60,7 +60,7 @@ Use the surrounding conventions and the [Godot GDScript style guide](https://doc
 4. Record the metrics before reporting a visual round complete.
 5. Never pass a metric by lowering resolution or editing thresholds inside check scripts.
 6. Never change the number of palette hue groups. Variation via lightness and saturation only.
-7. Do not read `docs/archive/` or `docs/plan-diorama.md`.
+7. Do not read `docs/archive/`.
 
 ## Reading contract
 
