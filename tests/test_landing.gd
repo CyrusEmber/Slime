@@ -10,7 +10,7 @@ const FREE_RESTITUTION := 1.0
 const SETTLE_SPEED := 0.05
 const SETTLE_FRAMES := 30
 const STAGE_LIMIT := 600
-const SLIME := preload("res://scenes/slime.tscn")
+const Island := preload("res://scripts/gen/islet.gd")
 
 var _stage := 0
 var _stage_frames := 0
@@ -38,7 +38,7 @@ func _spawn(x: float, restitution: float) -> void:
 	tunable_slime.set_surface_override_material(0, null)
 	room.remove_child(tunable_slime)
 	tunable_slime.queue_free()
-	var slime := SLIME.instantiate() as SoftBody3D
+	var slime := Island.create_player_slime()
 	room.add_child(slime)
 	slime.position = Vector3(x, DROP_HEIGHT, 0)
 	slime.set("landing_restitution", restitution)

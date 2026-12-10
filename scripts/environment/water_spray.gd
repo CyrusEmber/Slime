@@ -70,9 +70,11 @@ func bind(parent: Node) -> void:
 	parent.add_child(_crown_mesh)
 
 
-func impact(at: Vector2, radius: float, speed: float, motion: Vector2, level: float) -> void:
+func crossing(
+		at: Vector2, radius: float, speed: float, motion: Vector2,
+		level: float, leaving: bool) -> void:
 	_level = level
-	_crowns.append(Crown.new(at, radius, speed, motion, level))
+	_crowns.append(Crown.new(at, radius, speed, motion, level, leaving))
 
 
 func _release(crown: Crown, large: bool) -> void:
@@ -91,6 +93,9 @@ func _release(crown: Crown, large: bool) -> void:
 		var motion := direction * outward + crown.bias * 0.85
 		var lift := _rng.randf_range(lift_range.x, lift_range.y) * (0.88 + strength * 0.21)
 		lift *= 1.0 + 0.38 * direction.dot(crown.bias)
+		if crown.leaving:
+			motion -= direction * outward * 0.40
+			lift += 0.13
 		var velocity := Vector3(motion.x, lift, motion.y)
 		_drops.append(Drop.new(start, velocity, _rng.randf_range(size_range.x, size_range.y)))
 

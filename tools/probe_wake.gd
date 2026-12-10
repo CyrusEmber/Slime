@@ -2,7 +2,6 @@ extends SceneTree
 
 ## Records visible ripple behaviour using the runtime field and emitters.
 const ISLET := preload("res://scenes/islet_graybox.tscn")
-const SLIME := preload("res://scenes/slime.tscn")
 const DRIFTWOOD := preload("res://scripts/environment/driftwood.gd")
 const FRAME := Vector2i(1280, 720)
 const STEP := 1.0 / 60.0
@@ -12,6 +11,7 @@ const SHORE_POINT := Vector2(2.35, -1.25)
 const ENTRY_POINT := Vector2(3.25, -2.25)
 const REVIEW_POINT := Vector2(3.70, -2.70)
 const ENTRY_REVIEW_TICKS := [1, 3, 6, 10, 16, 24, 33, 36, 48, 60]
+const CONTACT_REVIEW_TICKS := [0, 3, 6, 10, 16, 24, 36]
 
 var _view: SubViewport
 var _scene: Node3D
@@ -30,9 +30,9 @@ func _capture() -> void:
 	var args := OS.get_cmdline_user_args()
 	if (
 			args.is_empty() or args.size() > 2 or not args[0].is_valid_filename()
-			or args[0] in [".", ".."] or (args.size() == 2 and args[1] != "impact")
+			or args[0] in [".", ".."] or (args.size() == 2 and args[1] not in ["impact", "contact"])
 	):
-		push_error("Supply a fresh capture label and optionally 'impact'.")
+		push_error("Supply a fresh capture label and optionally 'impact' or 'contact'.")
 		quit(1)
 		return
 	_directory = ProjectSettings.globalize_path("res://screenshots/islet/" + args[0])
@@ -73,8 +73,12 @@ func _capture() -> void:
 		_metrics["camera_fov_deg"] = _scene.camera.fov
 		var plane := water.mesh as PlaneMesh
 		_metrics["water_grid_spacing_m"] = plane.size.x / (plane.subdivide_width + 1)
-		await _entry_review("vertical", level, 0.0)
-		await _entry_review("oblique", level, 2.4)
+		if args[1] == "contact":
+			await _contact_review("entry", level, false)
+			await _contact_review("exit", level, true)
+		else:
+			await _entry_review("vertical", level, 0.0)
+			await _entry_review("oblique", level, 2.4)
 	else:
 		_scene.aim_camera(seabed)
 		await _wake(settings, environment["driftwood"])
@@ -113,10 +117,8 @@ func _wake(settings: Dictionary, log_config: Dictionary) -> void:
 
 
 func _entry(level: float) -> void:
-	var slime := SLIME.instantiate() as SoftBody3D
-	slime.position = Vector3(ENTRY_POINT.x, level + 1.0, ENTRY_POINT.y)
-	_scene.add_child(slime)
-	_field.track_player(slime, level)
+	var at := Vector3(ENTRY_POINT.x, level + 1.0, ENTRY_POINT.y)
+	var slime: SoftBody3D = _scene.respawn_slime(at, 0.0, level)
 	_field.set_physics_process(false)
 	for tick in 90:
 		await physics_frame
@@ -159,10 +161,8 @@ func _entry(level: float) -> void:
 
 
 func _entry_review(label: String, level: float, launch_speed: float) -> void:
-	var slime := SLIME.instantiate() as SoftBody3D
-	slime.position = Vector3(REVIEW_POINT.x - launch_speed * 0.40, level + 1.0, REVIEW_POINT.y)
-	_scene.add_child(slime)
-	_field.track_player(slime, level)
+	var at := Vector3(REVIEW_POINT.x - launch_speed * 0.40, level + 1.0, REVIEW_POINT.y)
+	var slime: SoftBody3D = _scene.respawn_slime(at, 0.0, level)
 	for tick in 5:
 		await physics_frame
 	slime.apply_central_impulse(Vector3.RIGHT * launch_speed * slime.total_mass)
@@ -188,30 +188,71 @@ func _entry_review(label: String, level: float, launch_speed: float) -> void:
 		"impact_velocity_mps": [impact_velocity.x, impact_velocity.y, impact_velocity.z],
 		"source_radius_m": wave.radius,
 		"source_amplitude_mm": wave.amplitude * 1000.0,
-		"frames": {},
 	}
 	_metrics[label] = data
 	print("IMPACT ", label, " velocity=", impact_velocity)
-	var elapsed_ticks := 0
-	for tick: int in ENTRY_REVIEW_TICKS:
-		for frame in tick - elapsed_ticks:
+	data["frames"] = await _record_splash(label, wave.center, level, ENTRY_REVIEW_TICKS)
+	slime.free()
+	_field.step(2.0)
+
+
+func _contact_review(label: String, level: float, leaving: bool) -> void:
+	var at := Vector3(REVIEW_POINT.x, level + (0.0 if leaving else 1.0), REVIEW_POINT.y)
+	var slime: SoftBody3D = _scene.respawn_slime(at, 0.0, level)
+	if leaving:
+		for tick in 300:
 			await physics_frame
 			_field.step(STEP)
-		elapsed_ticks = tick
+		slime.apply_central_impulse(Vector3.UP * 4.2 * slime.total_mass)
+
+	var anchor := Vector2.ZERO
+	var crossed := false
+	# Match the motion, including releases in builds without a splash emitter.
+	var waterline := level - (0.025 if leaving else 0.065)
+	for tick in 90:
+		await physics_frame
+		_field.step(STEP)
+		var bottom := Vector3.INF
+		for i: int in slime.point_count():
+			var vertex := slime.get_point_transform(i)
+			if vertex.y < bottom.y:
+				bottom = vertex
+		if (leaving and bottom.y >= waterline) or (not leaving and bottom.y <= waterline):
+			anchor = Vector2(bottom.x, bottom.z)
+			crossed = true
+			break
+	if not crossed:
+		push_error("Did not observe the waterline crossing for " + label)
+		_failed = true
+		slime.free()
+		return
+
+	_metrics[label] = await _record_splash(label, anchor, level, CONTACT_REVIEW_TICKS)
+	slime.free()
+	_field.step(2.0)
+
+
+func _record_splash(label: String, at: Vector2, level: float, ticks: Array) -> Dictionary:
+	var frames := {}
+	var elapsed := 0
+	for tick: int in ticks:
+		for frame in tick - elapsed:
+			await physics_frame
+			_field.step(STEP)
+		elapsed = tick
 		var milliseconds := roundi(tick * STEP * 1000.0)
-		var frame_label := "%s_%04dms" % [label, milliseconds]
 		paused = true
 		for settle in 4:
 			await process_frame
 			RenderingServer.force_draw(false)
-		data["frames"][str(milliseconds)] = _entry_metrics(wave.center, level)
+		frames[str(milliseconds)] = _entry_metrics(at, level)
 		var image := _view.get_texture().get_image()
+		var frame_label := "%s_%04dms" % [label, milliseconds]
 		if image == null or image.save_png(_directory.path_join(frame_label + ".png")) != OK:
 			_failed = true
 		paused = false
-		print("IMPACT ", frame_label)
-	slime.free()
-	_field.step(2.0)
+		print("SPLASH ", frame_label)
+	return frames
 
 
 func _entry_metrics(center: Vector2, level: float) -> Dictionary:
@@ -308,10 +349,8 @@ func _rain() -> void:
 
 
 func _shoreline(level: float) -> void:
-	var slime := SLIME.instantiate() as SoftBody3D
 	var at := Vector3(SHORE_POINT.x, level - 0.06, SHORE_POINT.y)
-	slime.position = at
-	_scene.add_child(slime)
+	var slime: SoftBody3D = _scene.respawn_slime(at, 0.0, level)
 	slime.set_physics_process(false)
 	# Let Jolt apply the spawn transform before removing the parked body.
 	await physics_frame

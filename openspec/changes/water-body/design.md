@@ -503,7 +503,7 @@ Measured facts (P1–P3 answered 2026-12-09):
 
 ```
 point_transform_space = world (accumulated into _center, fallback global_position; scripts/slime_controller.gd:167-170)
-slime_material        = StandardMaterial3D transparency=1 (TRANSPARENCY_ALPHA) at scenes/slime.tscn:9-14; switched to ALPHA_DEPTH_PRE_PASS from slime_controller.gd _ready()
+slime_material        = original green protagonist used StandardMaterial3D transparency=1 (TRANSPARENCY_ALPHA); switched to ALPHA_DEPTH_PRE_PASS in the probe
 physics_engine        = Jolt Physics (project.godot:65 3d/physics_engine)
 frame_ms hero/beach/reef = 2.396 / 2.515 / 1.949
 ```

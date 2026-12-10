@@ -12,6 +12,7 @@ var _station: Vector2
 var _level: float
 var _log_clearance: float
 var _slime_drop: float
+var _cargo_drop: float
 var _densities: Array[float] = [0.0]
 var _density_index := 0
 var _view := 0
@@ -32,6 +33,7 @@ func configure(island: Node3D, environment: Dictionary) -> void:
 	_station = Vector2(point[0], point[1])
 	_log_clearance = float(settings["log_drop_clearance_m"])
 	_slime_drop = float(settings["slime_drop_height_m"])
+	_cargo_drop = float(environment.get("slime_cargo", {}).get("dry_drop_clearance_m", 0.0))
 	for density in settings["test_densities"]:
 		_densities.append(float(density))
 
@@ -60,14 +62,16 @@ func _ready() -> void:
 	stack.add_child(_label("Island playground", 19, Color("f2f5f3")))
 	_status = _label("", 14, Color("d0ece8"))
 	stack.add_child(_status)
-	var lines := "\n".join([
+	var controls := [
 		"T  Weather     1  Shore     2  Slime drop",
 		"3  End-first log     4  Broadside log",
 		"5  Wake     6  Slime density     7  Camera",
 		"R  Reset island     F1  Hide controls",
 		"WASD  Move   Space  Jump   Mouse  Look / poke",
-	])
-	stack.add_child(_label(lines, 14, Color("f2f5f3")))
+	]
+	if _island.cargo != null:
+		controls.append("E  Swallow   Q  Spit where you look   8  Drop trial")
+	stack.add_child(_label("\n".join(controls), 14, Color("f2f5f3")))
 
 
 func _label(value: String, font_size: int, color: Color) -> Label:
@@ -85,14 +89,20 @@ func _process(_delta: float) -> void:
 	var player: SoftBody3D = _island.player
 	var relative_y: float = player.body_center().y - _level
 	_status.text = "%s  /  %s\nSlime density %.2f× water   %+.2f m" % [
-		_island.weather_preset.capitalize(), VIEWS[_view], player.buoyancy_density(), relative_y,
+		_island.weather_preset.capitalize(), VIEWS[_view], player.loaded_buoyancy_density(), relative_y,
 	]
+	var cargo: Node3D = _island.cargo
+	if cargo != null:
+		var ball: RigidBody3D = cargo.carried_ball
+		_status.text += "\nCarrying %s" % ball.material_name if ball != null else "\nEmpty"
+		if cargo.release_blocked:
+			_status.text += "  /  Aim at open space"
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	var keys := [KEY_T, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_F1]
+	var keys := [KEY_T, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_F1]
 	if event.physical_keycode in keys:
 		get_viewport().set_input_as_handled()
 		_run_action.call_deferred(event.physical_keycode)
@@ -121,6 +131,11 @@ func _run_action(key: Key) -> void:
 			_island.player.relative_density = _densities[_density_index]
 		KEY_7:
 			_set_view((_view + 1) % VIEWS.size())
+		KEY_8:
+			if _island.cargo != null:
+				var ground: float = _island.height_at(_shore.x, _shore.y)
+				_respawn(_shore, ground + _cargo_drop)
+				_set_view(0)
 		KEY_F1:
 			if _panel != null:
 				_panel.visible = not _panel.visible

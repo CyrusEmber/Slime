@@ -63,6 +63,8 @@ Run the project with F5 or open `scenes/playground.tscn` with F6. Both reach the
 | 5 | Launch a horizontal log across the water to show its wake |
 | 6 | Cycle the slime through default, light, dense and sinking density ratios |
 | 7 | Cycle follow, water test, shoreline and underwater cameras |
+| E / Q | Swallow the nearest reachable ball / spit in the look direction |
+| 8 | Repeat the same dry drop with the current cargo |
 | R / F1 | Reset the island / toggle the controls |
 
 The station location, drop heights and density choices are in `data/environment.json#playground`. The inspection cameras keep the ripple window on the water station. Returning to the follow camera centers it on the slime again. Use `python tests/run.py island_playground` to verify the entry and controls.
@@ -110,9 +112,9 @@ Water block:
 Ripple implementation notes
 
 - `water_ripples.gd` ages world-space sources in 1/60 s steps. One 256×256 SubViewport evaluates their current wave profiles on demand. The window follows `body_center()` and snaps to whole texels. Window motion leaves existing sources at their original world coordinates.
-- The field stores fine ripples and slime entry displacement in separate channels. Fine ripples bend the water normals and highlight the slopes per fragment. The playable water mesh samples the entry displacement every 0.20 m and fades it out over shallow ground.
-- Rigid entry uses the contact footprint to set ripple width, shape and strength. The slime uses twice the base impact strength within the existing 9 mm source cap. Its larger wake samples also work while wading. Entries at or below 0.8 m/s stay quiet.
-- A fast slime entry lowers the mesh around the contact, then raises one broad crest near the body radius. It propagates farther and rises higher along the entry's horizontal velocity. The low translucent crown rolls outward and releases ballistic drops from its lobes. The crown clears in 0.29 s and the entry droplets return to the water within 0.55 s.
+- The field stores fine ripples and broad slime crossing displacement in separate channels. Both bend the water normals and refraction per fragment. The playable water mesh samples the broad displacement every 0.20 m and fades it out over shallow ground.
+- Rigid entry uses the contact footprint to set ripple width, shape and strength. The slime uses twice the base impact strength within the 9 mm source cap. Its larger wake samples also work while wading. Crossings at or below 0.8 m/s stay quiet.
+- The water mesh dips on entry and lifts briefly on exit. A broad crest and finer ripples expand around the contact, traveling farther along the horizontal velocity. At 1.35 m/s and above, a continuous lobed crown supplies the splash silhouette and releases droplets from its rim. The entry crown rolls outward. The exit crown starts narrower, leans toward the departing slime and then falls outward.
 - Wet movement can throw a small side spray at 0.06–0.45 m bed depth when moving fast or turning sharply.
 - `ripple_wake.gd` samples horizontal motion while afloat. Older samples spread sideways and fade behind the body, forming the two arms of the wake.
 - Rain uses exponentially distributed arrival intervals. The field ignores drops over land and prioritizes body ripples if it fills. The rainy preset feeds its configured rate into the same field. `data/environment.json#water.rain.intensity` can also request water-only rain and defaults to zero.
@@ -147,6 +149,8 @@ Run `godot --path . --script res://tools/probe_planar.gd -- <fresh_label>` with 
 Run `godot --path . --script res://tools/probe_wake.gd -- <fresh_label>` to review 0.6 m/s driftwood, a real slime drop at several splash ages, window recentering, rain on/off and the partly submerged slime viewed from two angles. The probe uses the configured wake settings. The rain view uses 60 drop attempts per second to make the rings easy to inspect.
 
 Run `godot --path . --fixed-fps 60 --script res://tools/probe_wake.gd -- <fresh_label> impact` for matched vertical and oblique 1 m drops. The probe holds the camera and wave phase fixed and captures ten times from 17 ms to 1 s after entry. It records drop sizes, crown reach and the average, forward and rear height profiles sampled from the displacement texture before shoreline damping.
+
+Use `contact` in place of `impact` to compare a 1 m drop and a jump out of the water at matched lower-skin crossings. The capture records the crown, drops and surface profile through the first 600 ms.
 
 Run `python tests/run.py water_entry buoyancy driftwood` for the matched drops and density checks. To capture the matched drops over the seabed, run `godot --path . --script res://tests/test_water_entry.gd -- <fresh_label>` with Forward+.
 

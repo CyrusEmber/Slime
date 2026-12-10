@@ -3,6 +3,7 @@ extends SceneTree
 ## Exercise the explicit playground entry and the controls used during play.
 const PLAYGROUND := preload("res://scenes/playground.tscn")
 const REVIEW := preload("res://scenes/islet_graybox.tscn")
+const SLIME_WATER_SHADER := preload("res://assets/shaders/slime_jelly_water.gdshader")
 
 
 func _initialize() -> void:
@@ -46,11 +47,13 @@ func _check() -> void:
 	var wake_ok := wake.linear_velocity.x > 0.6
 
 	var first_slime: SoftBody3D = island.player
+	var blue_spawn := _is_blue_player(first_slime)
 	var first_density: float = first_slime.buoyancy_density()
 	await _press(KEY_6)
 	var test_density: float = first_slime.buoyancy_density()
 	await _press(KEY_2)
 	var next_slime: SoftBody3D = island.player
+	var blue_respawn := _is_blue_player(next_slime)
 	var drop_y: float = next_slime.body_center().y
 	var respawn_ok: bool = (
 			not is_instance_valid(first_slime) and field.target == next_slime
@@ -68,12 +71,24 @@ func _check() -> void:
 	print("PASS_weather_switch=", rainy and clear)
 	print("PASS_drop_stations=", same_drop and wake_ok)
 	print("PASS_slime_density=", respawn_ok)
+	print("PASS_blue_player=", blue_spawn and blue_respawn)
 	print("PASS_camera_views=", underwater and follow_ok)
 	var ok := clean and entry_ok and rainy and clear and same_drop and wake_ok
-	var passed := ok and respawn_ok and underwater and follow_ok
+	var passed := ok and respawn_ok and blue_spawn and blue_respawn and underwater and follow_ok
 	if passed and OS.get_cmdline_user_args().has("--capture"):
 		passed = await _capture()
 	quit(0 if passed else 1)
+
+
+func _is_blue_player(slime: SoftBody3D) -> bool:
+	var material := slime.get_surface_override_material(0) as ShaderMaterial
+	if material == null or material.shader != SLIME_WATER_SHADER:
+		return false
+	var tint: Color = material.get_shader_parameter("base_color")
+	return (
+			tint.b > tint.g and tint.g > tint.r
+			and material.get_shader_parameter("rest_positions") is Texture2D
+			and slime.water_enabled and not slime.charged_jump_enabled)
 
 
 func _capture() -> bool:

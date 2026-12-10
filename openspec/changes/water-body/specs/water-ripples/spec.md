@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines sub-centimetre surface detail: rings raised by an object entering the water, the wake a slow-moving body leaves, and rain. These details are visual only and never feed buoyancy.
+Defines visible water disturbances from object crossings, wakes and rain. These effects never feed buoyancy.
 
 ## ADDED Requirements
 
@@ -32,11 +32,11 @@ The ripple footprint SHALL respond to the cross-section and shape an entering ob
 
 ### Requirement: Slime splashes show water displaced by energetic contact
 
-A fast slime entry SHALL lower the water mesh at contact before raising one low, rounded crest that propagates outward and fades. Contact size SHALL set the footprint of the crest and crown. Downward impact SHALL scale the crest and the outward-rolling crown, which releases ballistic droplets. Fast or sharply turning shallow wading SHALL throw a small sideways spray.
+An energetic slime crossing SHALL disturb the water when the lower skin passes the waterline. The footprint SHALL scale with the body. Fine outgoing ripples SHALL bend the surface normals and refraction, alongside broad mesh displacement. The curved crown mesh SHALL carry the main splash silhouette and release smaller ballistic droplets from its lip. Fast or sharply turning shallow wading SHALL throw a small sideways spray.
 
 #### Scenario: A fast drop splashes
 - **WHEN** the slime drops from 1 m into still water
-- **THEN** the surface mesh dips near the body and rises into a single outward-moving crest as the crown curls outward
+- **THEN** the surface mesh dips near the body as the crown curls outward, then a rounded crest and finer ripples travel away from the contact
 - **AND** 2–6 larger drops and 8–20 smaller drops peel away from the crown over the course of the impact
 - **AND** the crown and impact droplets clear within 0.55 s while the crest continues expanding, slowing and fading
 
@@ -45,8 +45,14 @@ A fast slime entry SHALL lower the water mesh at contact before raising one low,
 - **THEN** the crest pushes farther and rises higher along the direction of travel
 - **AND** the crown and airborne drops carry the same directional bias
 
+#### Scenario: The slime leaves the water
+- **WHEN** upward motion carries the slime clear of the water
+- **THEN** the surface briefly lifts under the departing body and settles into a depression with ripples spreading outward
+- **AND** a narrower crown lifts toward the departing body, sheds droplets and falls outward
+- **AND** the next energetic landing produces a fresh entry splash
+
 #### Scenario: Gentle movement stays quiet
-- **WHEN** the slime enters gently or wades slowly without turning sharply
+- **WHEN** the slime crosses the waterline gently, floats at rest or wades slowly without turning sharply
 - **THEN** no airborne spray appears
 
 #### Scenario: Fast wading throws spray to the sides

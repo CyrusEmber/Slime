@@ -10,6 +10,8 @@ const ANCHOR_BRAKE_ACCEL := 9.0
 const ANCHOR_CRAWL_PRESSURE_LIMIT := 5.5
 const PRESSURE_CHANGE_RATE := 48.0
 const GRAVITY := 9.81
+const WATER_ENTRY_DEPTH := 0.065
+const WATER_EXIT_DEPTH := 0.025
 
 @export var target_speed: float = 2.2
 @export var jump_impulse: float = 4.0
@@ -41,7 +43,7 @@ const GRAVITY := 9.81
 
 var _prev_center := Vector3.ZERO
 var _center := Vector3.ZERO
-var _lowest_y := INF
+var _lowest_point := Vector3.INF
 var _points := PackedVector3Array()
 var _prev_points := PackedVector3Array()
 var _sample_frame := -1
@@ -63,11 +65,12 @@ var _crawl_neighbors: Array[PackedInt32Array] = []
 var _areas := PackedFloat32Array()
 var _volume := 0.0
 var _water: Dictionary = {}
-var _splash_armed := true
+var _in_water := false
+var _cargo_mass := 0.0
+var _cargo_volume := 0.0
+var _cargo_restitution := 0.0
 
-signal entered_water(speed: float)
-
-var last_water_entry_velocity := Vector3.ZERO
+signal water_surface_crossed(at: Vector2, velocity: Vector3)
 
 @onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
 @onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
@@ -75,16 +78,16 @@ var _configured_pressure := 0.0
 
 func _ready() -> void:
 	if water_enabled:
-		var mat := get_surface_override_material(0) as BaseMaterial3D
-		if mat:
-			# The water surface reads the opaque scene color.
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 		var settings := get_node_or_null("/root/WaterSettings")
 		if settings != null:
 			_water = settings.water
 	_cache_surface_weights()
 	if not _water.is_empty():
 		pressure_coefficient = float(_water.get("pressure", pressure_coefficient))
+		if mesh != null:
+			# The solver can publish its first points one tick after the scene is added.
+			var spawn_bounds := global_transform * mesh.get_aabb()
+			_in_water = spawn_bounds.position.y < float(_water.get("level", 0.0)) - WATER_ENTRY_DEPTH
 	_configured_pressure = pressure_coefficient
 
 func _cache_surface_weights() -> void:
@@ -116,6 +119,22 @@ func surface_area() -> float:
 
 func volume() -> float:
 	return _volume
+
+
+func set_cargo_load(mass: float, displaced_volume: float, restitution: float) -> void:
+	total_mass += mass - _cargo_mass
+	_cargo_mass = mass
+	_cargo_volume = displaced_volume
+	_cargo_restitution = restitution
+
+
+func body_extent(direction: Vector3) -> float:
+	_sample_points()
+	var extent := 0.0
+	for point in _points:
+		extent = maxf(extent, (point - _center).dot(direction))
+	return extent
+
 
 func _physics_process(delta: float) -> void:
 	var c := body_center()
@@ -154,14 +173,15 @@ func _physics_process(delta: float) -> void:
 		_handle_anchor_crawl(dir, vel, delta)
 	_absorb_rebound(vel, delta)
 	_apply_water_forces(vel, delta)
-	_check_water_entry(vel)
+	_check_water_contact(vel)
 	_prev_center = c
 
 func _apply_water_forces(vel: Vector3, delta: float) -> void:
 	if _water.is_empty() or _points.is_empty():
 		return
 	var level := float(_water.get("level", 0.0))
-	var radius := pow(3.0 * _volume / (4.0 * PI), 1.0 / 3.0)
+	var displaced_volume := _volume + _cargo_volume
+	var radius := pow(3.0 * displaced_volume / (4.0 * PI), 1.0 / 3.0)
 	if radius <= 0.0:
 		return
 	var depth := level - _center.y
@@ -179,9 +199,10 @@ func _apply_water_forces(vel: Vector3, delta: float) -> void:
 	var ratio := buoyancy_density() * _volume
 	if ratio <= 0.0:
 		return
-	var water_density := total_mass / ratio
-	var buoyancy := GRAVITY * water_density * _volume * fraction * float(_water.get("buoyancy_gain", 1.0))
-	var damp := float(_water.get("drag", 1.8)) * _volume * fraction * water_density
+	var water_density := (total_mass - _cargo_mass) / ratio
+	var wet_mass := water_density * displaced_volume * fraction
+	var buoyancy := GRAVITY * wet_mass * float(_water.get("buoyancy_gain", 1.0))
+	var damp := float(_water.get("drag", 1.8)) * wet_mass
 	var bias := (Vector3.UP * buoyancy - vel * damp) / float(_points.size())
 	for i in _points.size():
 		apply_force(i, bias)
@@ -192,15 +213,26 @@ func buoyancy_density() -> float:
 	return float(_water.get("density", 0.62))
 
 
-func _check_water_entry(velocity: Vector3) -> void:
-	if _water.is_empty():
+func loaded_buoyancy_density() -> float:
+	if _cargo_mass <= 0.0:
+		return buoyancy_density()
+	var water_density := (total_mass - _cargo_mass) / (buoyancy_density() * _volume)
+	return total_mass / (water_density * (_volume + _cargo_volume))
+
+
+func _check_water_contact(velocity: Vector3) -> void:
+	if _water.is_empty() or _points.is_empty():
 		return
 	var level := float(_water.get("level", 0.0))
-	var submerged := _center.y < level
-	if submerged and _splash_armed and velocity.y < -0.8:
-		last_water_entry_velocity = velocity
-		entered_water.emit(-velocity.y)
-	_splash_armed = not submerged
+	# A small gap between the two thresholds keeps the deforming skin from retriggering.
+	var depth := level - _lowest_point.y
+	var in_water := depth > (WATER_EXIT_DEPTH if _in_water else WATER_ENTRY_DEPTH)
+	if in_water == _in_water:
+		return
+	_in_water = in_water
+	var crossing_speed := -velocity.y if in_water else velocity.y
+	if crossing_speed > 0.8:
+		water_surface_crossed.emit(Vector2(_lowest_point.x, _lowest_point.z), velocity)
 
 func _handle_landing(velocity: Vector3) -> void:
 	if _was_on_ground or not _on_ground:
@@ -211,7 +243,8 @@ func _handle_landing(velocity: Vector3) -> void:
 		# Dissipate incoming motion when the mesh reaches the support.
 		var normal: Vector3 = _ground_hit.normal
 		var contact_speed := clampf(-velocity.dot(normal), 0.0, _fall_speed)
-		var absorbed_speed := contact_speed * LANDING_IMPACT_DAMPING * (1.0 - landing_restitution)
+		var absorbed_speed := contact_speed * LANDING_IMPACT_DAMPING
+		absorbed_speed *= 1.0 - maxf(landing_restitution, _cargo_restitution)
 		apply_central_impulse(normal * absorbed_speed * total_mass)
 	_impact_speed = _fall_speed
 	_absorb_left = landing_absorb_time
@@ -223,23 +256,24 @@ func _absorb_rebound(vel: Vector3, delta: float) -> void:
 	if _absorb_left <= 0.0 or landing_absorb_time <= 0.0:
 		return
 	_absorb_left = maxf(_absorb_left - delta, 0.0)
-	var max_rise := _impact_speed * landing_restitution
+	var restitution := maxf(landing_restitution, _cargo_restitution)
+	var max_rise := _impact_speed * restitution
 	if charged_jump_enabled:
 		# Give the compressed mesh room to recover while it is still supported.
 		if _on_ground:
 			return
 	else:
-		if landing_restitution >= 1.0:
+		if restitution >= 1.0:
 			return
 		# Attenuate the permitted rebound as the shell releases stored energy.
 		var elapsed_fraction := 1.0 - _absorb_left / landing_absorb_time
-		max_rise *= pow(landing_restitution, elapsed_fraction)
+		max_rise *= pow(restitution, elapsed_fraction)
 	if vel.y > max_rise:
 		apply_central_impulse(Vector3.DOWN * (vel.y - max_rise) * total_mass)
 
 func _check_ground(c: Vector3) -> void:
 	var space := get_world_3d().direct_space_state
-	var support_y := _lowest_y - ground_contact_margin if charged_jump_enabled else c.y - 0.65
+	var support_y := _lowest_point.y - ground_contact_margin if charged_jump_enabled else c.y - 0.65
 	var query := PhysicsRayQueryParameters3D.create(
 		c, Vector3(c.x, support_y, c.z), collision_mask
 	)
@@ -268,7 +302,7 @@ func _handle_movement(dir: Vector3, vel: Vector3, speed: float) -> void:
 	var max_dv := accel * get_physics_process_delta_time()
 	var dv_x := clampf(target_vel.x - vel.x, -max_dv, max_dv)
 	var dv_z := clampf(target_vel.z - vel.z, -max_dv, max_dv)
-	apply_central_impulse(Vector3(dv_x, 0.0, dv_z) * total_mass)
+	apply_central_impulse(Vector3(dv_x, 0.0, dv_z) * (total_mass - _cargo_mass))
 
 func _handle_anchor_crawl(dir: Vector3, velocity: Vector3, delta: float) -> void:
 	var support := ground_plane()
@@ -339,7 +373,9 @@ func _handle_jump(vertical_speed: float, delta: float) -> bool:
 		if not _on_ground or not Input.is_action_just_pressed("jump"):
 			return false
 		_absorb_left = 0.0
-		apply_central_impulse(Vector3.UP * jump_impulse)
+		# Keep launch energy available under load. Cargo still lowers takeoff speed.
+		var load_scale := sqrt(total_mass / (total_mass - _cargo_mass))
+		apply_central_impulse(Vector3.UP * jump_impulse * load_scale)
 		_jump_sound.play()
 		return true
 
@@ -403,12 +439,13 @@ func _sample_points() -> void:
 	_points.resize(n)
 
 	var sum := Vector3.ZERO
-	_lowest_y = global_position.y if n == 0 else INF
+	_lowest_point = global_position if n == 0 else Vector3.INF
 	for i in n:
 		var point := get_point_transform(i)
 		_points[i] = point
 		sum += point
-		_lowest_y = minf(_lowest_y, point.y)
+		if point.y < _lowest_point.y:
+			_lowest_point = point
 	_center = sum / n if n > 0 else global_position
 
 func is_grounded() -> bool:

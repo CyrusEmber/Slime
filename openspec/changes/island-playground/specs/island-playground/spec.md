@@ -4,7 +4,7 @@
 
 ### Requirement: The playground is the island
 
-Running the project or opening the playground scene SHALL launch the generated playable island with a slime, water, and the playground controls.
+Running the project or opening the playground scene SHALL launch the generated playable island with the blue slime protagonist, water, and the playground controls. The same protagonist SHALL appear after returning to shore and on a new water drop.
 
 #### Scenario: Open either entry point
 - **WHEN** the player runs the project or runs the playground scene
