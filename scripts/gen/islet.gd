@@ -1,12 +1,15 @@
 extends "res://scripts/environment/islet_graybox.gd"
 
-const Slime = preload("res://scenes/slime.tscn")
+const Slime = preload("res://scenes/tunable_slime.tscn")
+const SlimeWaterShader := preload("res://assets/shaders/slime_jelly_water.gdshader")
 const FollowCamera = preload("res://scripts/camera_follow.gd")
 const RenderRig := preload("res://scripts/render/islet_sunset.gd")
+const SlimeCargo := preload("res://scripts/slime_cargo.gd")
 
 var camera_settings: Dictionary
 var camera: Camera3D
 var player: SoftBody3D
+var cargo: Node3D
 var restart_pending := false
 var _render_settings: Dictionary
 var _environment_settings: Dictionary
@@ -46,6 +49,12 @@ func _ready() -> void:
 	if playable:
 		_start_player(environment["player_spawn_xz"], float(environment["water"]["level"]))
 		_spawn_driftwood(environment)
+		if environment.has("slime_cargo"):
+			cargo = SlimeCargo.new()
+			cargo.name = "SlimeCargo"
+			add_child(cargo)
+			cargo.attach_player(player, player.body_center())
+			cargo.configure(self, environment["slime_cargo"], environment["water"])
 	else:
 		camera = Camera3D.new()
 		add_child(camera)
@@ -125,18 +134,33 @@ func _start_player(spawn: Array, water_level: float) -> void:
 	camera.make_current()
 
 
+static func create_player_slime() -> SoftBody3D:
+	var slime := Slime.instantiate() as SoftBody3D
+	slime.water_enabled = true
+	slime.charged_jump_enabled = false
+	slime.linear_stiffness = 0.5
+	slime.damping_coefficient = 0.05
+	var material := slime.get_surface_override_material(0) as ShaderMaterial
+	var base_color: Color = material.get_shader_parameter("base_color")
+	material.shader = SlimeWaterShader
+	material.set_shader_parameter("base_color", base_color)
+	return slime
+
+
 func respawn_slime(at: Vector3, density: float, water_level: float) -> SoftBody3D:
 	if is_instance_valid(player):
 		player.free()
-	var slime := Slime.instantiate() as SoftBody3D
+	var slime := create_player_slime()
 	slime.position = at
 	slime.relative_density = density
 	add_child(slime)
 	player = slime
+	if cargo != null:
+		cargo.attach_player(slime, at)
 	var ripples := get_node_or_null("Ripples")
 	if ripples != null:
 		ripples.track_player(slime, water_level)
-	if camera != null:
+	if camera is FollowCamera:
 		camera.retarget(slime, at)
 	return slime
 

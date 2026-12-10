@@ -11,20 +11,20 @@ config_version=5
 [application]
 
 config/name="SlimeGame"
-config/project_settings_override="user://slime_physics.cfg"
 run/main_scene="res://scenes/main.tscn"
+config/project_settings_override="user://slime_physics.cfg"
 config/features=PackedStringArray("4.7", "Forward Plus")
+
+[autoload]
+
+WaterSettings="*res://scripts/environment/water_settings.gd"
+WetnessState="*res://scripts/materials/wetness_state.gd"
 
 [display]
 
 window/size/mode=3
 window/size/window_width_override=1920
 window/size/window_height_override=1080
-
-[autoload]
-
-WaterSettings="*res://scripts/environment/water_settings.gd"
-WetnessState="*res://scripts/materials/wetness_state.gd"
 
 [dotnet]
 

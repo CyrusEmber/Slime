@@ -1,8 +1,13 @@
 ---
 owner_files:
   - scripts/slime_controller.gd
+  - scripts/slime_appearance.gd
   - scripts/slime_interaction.gd
+  - scripts/slime_cargo.gd
   - scripts/camera_follow.gd
+  - assets/shaders/slime_jelly.gdshader
+  - assets/shaders/slime_jelly.gdshaderinc
+  - assets/shaders/slime_jelly_water.gdshader
 ---
 
 # Slime (physics, impulse, jump, poke, camera)
@@ -16,11 +21,12 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - `scripts/slime_controller.gd` — physics loop, exposes `body_center() -> Vector3`.
 - `scripts/slime_interaction.gd` — mouse poke via raycast.
 - `scripts/camera_follow.gd` — follows `body_center()`, not node position.
+- `scripts/gen/islet.gd::create_player_slime()` — creates the blue protagonist with the island physics profile for gameplay, probes and physics tests.
 
 ## 3. Invariants
 
 - The `SoftBody3D` node position stays at `(0,0,0)` for the entire simulation. Follow `body_center()` (vertex average), never the node transform.
-- Impulse is multiplied by `total_mass`; changing mass does not alter behaviour.
+- The empty body's movement impulse scales with its solver mass. A swallowed ball adds solver mass while the movement impulse keeps using the unloaded mass, so cargo changes acceleration.
 - Horizontal impulse only; vertical component always zero during movement.
 - Control is a velocity-target impulse, never a continuous force: fixed forces below 6 N are locked by ground static friction, above 6 N they over-penetrate.
 - `slime_controller.gd` expresses desired motion as impulses only; it never writes vertex positions, so the solver stays replaceable.
@@ -28,7 +34,8 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - Poke impulse scaled by per-vertex mass (`total_mass / point_count`). Skipping this throws vertices ~153 m.
 - Landing absorption is a controller impulse, not solver damping; squash depth on ordinary landings is unaffected.
 - `get_point_transform(i)` returns **world** space. `body_center()` averages it and falls back to `global_position` only when the mesh has no points.
-- The slime draws an opaque lit surface at runtime so water can refract its color below the waterline. Subsurface scattering and the specular highlight keep the jelly shading. See the shoreline views from `tools/probe_wake.gd` for the submerged silhouette.
+- The island spawns the blue slime from `scenes/tunable_slime.tscn`. Its opaque water-facing shader shares the face, bubbles and gel highlights with the lakeshore shader. The water pass reads the blue slime from the opaque scene buffer and applies its own tint and refraction below the waterline.
+- `water_surface_crossed(at, velocity)` uses the lowest sampled mesh point. Entry latches at 6.5 cm below mean water level and exit at 2.5 cm below it. The event carries the contact XZ and signed body velocity for crossings faster than 0.8 m/s.
 
 ## 4. Tunables (project physics settings + scene parameters)
 
@@ -59,11 +66,15 @@ Water interaction (`data/environment.json` → `water`):
 
 Buoyancy uses the density ratio independently of solver mass. At unit gain, a higher ratio gives a lower float height and ratios above 1.0 sink. The headless density check compares independently configured slimes at the same solver mass.
 
+The island cargo prototype uses one equivalent displaced volume for the loaded body. The ball's mass and volume each contribute once while it is carried. After release, the ball's own rigid-body water forces resume. Elastic cargo raises the first-impact rebound allowance.
+
 Measured: `submerged_fraction=0.6059`, centre y `−0.109`, residual speed `0.026 m/s` after 5 s. Identical float height at 60 Hz and 120 Hz.
 
 Mesh: Ico Sphere subdiv 5 → 2562 vertices (`assets/models/make_slime.py`). Volume 0.52247 m³, surface area 3.13782 m², both derived from `surface_get_arrays(0)`.
 
 ## 5. How to verify
+
+Run the main island for the cargo prototype. E swallows the nearest reachable ball. Q releases it in the horizontal look direction with a slight upward lift. 8 repeats the same dry drop with the current cargo. `python tests/run.py slime_cargo` checks the playable entry, inertia, underwater release and repeatable rebound.
 
 The lakeshore demo and crawl playground use the tunable slime. Hold Space
 to compress the body, then release to jump. The default charge takes 0.65 s
@@ -72,7 +83,7 @@ panel. Its Jump page applies adjustments immediately and can save them for
 the next launch. On the obstacle course, movement uses dual-anchor crawling
 by default, Ctrl squeezes the body, and Shift switches to rolling while held.
 
-The island uses an immediate jump and the water physics described above.
+The island uses its own stiffness and damping, an immediate jump and the water physics described above. The gameplay and water probe both spawn the character through the island generator.
 
 ```
 python tests/run.py bounce movement landing poke push camera buoyancy splash

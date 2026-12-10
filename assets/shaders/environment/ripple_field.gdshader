@@ -8,7 +8,7 @@ uniform int source_count = 0;
 uniform vec4 sources[64]; // world XZ, age, faded height (m)
 uniform vec4 shapes[64];  // radius, velocity XZ, source kind
 
-uniform vec2 footprints[64]; // rigid footprint or slime entry direction bias
+uniform vec2 footprints[64]; // rigid footprint or slime crossing direction bias
 
 float ring(vec2 offset, float age, vec4 shape, vec2 half_span) {
 	float span_sq = dot(half_span, half_span);
@@ -26,22 +26,32 @@ float ring(vec2 offset, float age, vec4 shape, vec2 half_span) {
 	return cos(TAU * gap) * envelope * smoothstep(0.0, wavelength * 0.6, distance);
 }
 
-vec2 slime_entry(vec2 offset, float age, vec4 shape, vec2 bias) {
+// Fine outgoing waves, broad mesh displacement, and contact foam suppression.
+vec3 slime_crossing(vec2 offset, float age, vec4 shape, vec2 bias, bool leaving) {
 	float distance = length(offset);
 	float contact = shape.x * 0.6;
 	float along = dot(offset, bias) / max(distance, max(contact * 0.65, 0.001));
 	float travel = shape.y * (0.28 * age + 0.72 * 0.40 * (1.0 - exp(-age / 0.40)));
-	float front = contact * 0.94 + travel * (1.0 + 0.72 * along);
-	float width = max(0.38, contact * 0.91) + 0.17 * age;
+	float reach = travel * (1.0 + 0.72 * along);
+	float front = contact * (leaving ? 0.76 : 0.90) + reach;
+	float width = max(0.29, contact * 0.70) + 0.16 * age;
 	float crest = (1.0 - smoothstep(0.0, width, abs(distance - front)))
-		* smoothstep(contact * 0.32, contact * 0.88, distance)
-		* smoothstep(0.040, 0.155, age) * (1.0 + 0.60 * along);
-	float bowl = smoothstep(0.002, 0.040, age) * (1.0 - smoothstep(0.063, 0.22, age))
-		* (1.0 - smoothstep(contact * 0.50, contact * 1.42, distance));
-	// Let the thin sheet and the water surface share the contact highlight.
+		* smoothstep(contact * 0.34, contact * 0.80, distance)
+		* smoothstep(0.055, 0.17, age) * (1.0 - smoothstep(0.22, 0.76, age));
+	float footprint = 1.0 - smoothstep(contact * 0.32, contact * 1.04, distance);
+	float contact_pulse = smoothstep(0.0, 0.046, age) * (1.0 - smoothstep(0.055, 0.20, age));
+	float recoil = smoothstep(0.065, 0.16, age) * (1.0 - smoothstep(0.16, 0.36, age));
+	float center_height = leaving ? 3.9 * contact_pulse - 1.8 * recoil : -3.7 * contact_pulse;
+	float displacement = 2.6 * crest * (1.0 + 0.60 * along) + footprint * center_height;
+
+	float wavelength = max(0.31, contact * 0.65) + 0.15 * age;
+	float gap = (distance - (front + contact * 0.24 + reach * 0.32)) / wavelength;
+	float fine = cos(TAU * gap) * exp(-0.95 * (gap + 0.34) * (gap + 0.34));
+	fine *= smoothstep(contact * 0.35, contact * 0.94, distance)
+		* smoothstep(0.025, 0.12, age) * (0.92 + 0.52 * along);
 	float clear_contact = (1.0 - smoothstep(contact * 1.30, contact * 2.45, distance))
-		* smoothstep(0.0, 0.035, age) * (1.0 - smoothstep(0.32, 0.66, age));
-	return vec2(4.1 * crest - 3.6 * bowl, clear_contact);
+		* smoothstep(0.0, 0.035, age) * (1.0 - smoothstep(0.23, 0.48, age));
+	return vec3(fine, displacement, clear_contact);
 }
 
 float wake(vec2 offset, float age, vec4 shape) {
@@ -72,10 +82,11 @@ void fragment() {
 		if (dot(offset, offset) > 25.0) {
 			continue;
 		}
-		if (shape.w == 3.0) {
-			vec2 entry = slime_entry(offset, source.z, shape, footprints[i]);
-			displacement += entry.x * source.w;
-			clear_contact = max(clear_contact, entry.y);
+		if (shape.w == 3.0 || shape.w == 4.0) {
+			vec3 crossing = slime_crossing(offset, source.z, shape, footprints[i], shape.w == 4.0);
+			height += crossing.x * source.w;
+			displacement += crossing.y * source.w;
+			clear_contact = max(clear_contact, crossing.z);
 		} else {
 			float profile = shape.w == 1.0 ? wake(offset, source.z, shape)
 				: ring(offset, source.z, shape, footprints[i]);

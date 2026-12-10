@@ -1,7 +1,7 @@
 extends SceneTree
 
 const SETTLE_TIME := 5.0
-const Slime = preload("res://scenes/slime.tscn")
+const Island := preload("res://scripts/gen/islet.gd")
 
 var _elapsed := 0.0
 var _slime: SoftBody3D
@@ -17,7 +17,7 @@ func _initialize() -> void:
 		Engine.physics_ticks_per_second = Engine.physics_ticks_per_second * 2
 	var environment: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/environment.json"))
 	_level = float(environment["water"]["level"])
-	_slime = Slime.instantiate() as SoftBody3D
+	_slime = Island.create_player_slime()
 	_slime.position = Vector3(0.0, _level + 1.2, 0.0)
 	root.add_child(_slime)
 	_light = _spawn_with_density(-2.0, 0.35)
@@ -25,7 +25,7 @@ func _initialize() -> void:
 
 
 func _spawn_with_density(x: float, density: float) -> SoftBody3D:
-	var body := Slime.instantiate() as SoftBody3D
+	var body := Island.create_player_slime()
 	body.relative_density = density
 	body.position = Vector3(x, _level + 1.2, 0.0)
 	root.add_child(body)

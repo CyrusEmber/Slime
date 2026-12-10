@@ -7,13 +7,13 @@ const RAIN_LIFETIME := 0.75
 const WAKE_LIFETIME := 1.65
 # The ring profile starts at 60% of its source radius. Put the initial
 # slime crest near the edge of the body, with room to expand past it.
-const SLIME_ENTRY_RADIUS_SCALE := 1.0 / 0.6
-const SLIME_ENTRY_STRENGTH := 2.0
+const SLIME_CONTACT_RADIUS_SCALE := 1.0 / 0.6
+const SLIME_CONTACT_STRENGTH := 2.0
 const MIN_SPLASH_SPEED := 1.35
 const MIN_WADE_SPRAY_SPEED := 1.50
 const WADE_SPRAY_INTERVAL := 0.24
 
-enum Kind { IMPACT, WAKE, RAIN, SLIME_SPLASH }
+enum Kind { IMPACT, WAKE, RAIN, SLIME_SPLASH, SLIME_EXIT }
 
 class Wave:
 	var center: Vector2
@@ -23,7 +23,7 @@ class Wave:
 	var lifetime: float
 	var velocity: Vector2
 	var half_span := Vector2.ZERO
-	var entry_bias := Vector2.ZERO
+	var splash_bias := Vector2.ZERO
 	var kind: Kind
 
 	func _init(
@@ -103,7 +103,7 @@ func bind_surface(material: ShaderMaterial) -> void:
 
 func track_player(slime: SoftBody3D, level: float) -> void:
 	if is_instance_valid(target):
-		target.entered_water.disconnect(_on_player_entry)
+		target.water_surface_crossed.disconnect(_on_player_crossing)
 	target = slime
 	_has_previous_center = false
 	_last_motion = Vector2.ZERO
@@ -117,7 +117,7 @@ func track_player(slime: SoftBody3D, level: float) -> void:
 	wake["radius_m"] = _player_radius * 0.67
 	wake["amplitude"] = 1.5 * float(wake.get("amplitude", 0.35))
 	_player_wake = preload("res://scripts/environment/ripple_wake.gd").new(self, wake)
-	slime.entered_water.connect(_on_player_entry)
+	slime.water_surface_crossed.connect(_on_player_crossing)
 
 
 func set_rain(rate: float) -> void:
@@ -141,14 +141,14 @@ func rect() -> Vector4:
 func add_impact(
 		at: Vector2, radius: float, mass: float, speed: float,
 		half_span: Vector2 = Vector2.ZERO, strength: float = 1.0,
-		splash: bool = false) -> Wave:
+		kind: Kind = Kind.IMPACT) -> Wave:
 	if speed <= 0.8 or not _wet(at):
 		return null
 	var height := minf(0.009, 0.0018 * speed * pow(mass, 1.0 / 3.0) * strength)
 	var expansion := clampf(speed * 0.5, 0.4, 3.0) * (_wave_speed / 1.35)
 	var wave := Wave.new(
 			at, radius, height, 0.95 + (radius + half_span.length()) * 0.65,
-			Vector2(expansion, 0.0), Kind.SLIME_SPLASH if splash else Kind.IMPACT)
+			Vector2(expansion, 0.0), kind)
 	wave.half_span = half_span
 	_add(wave)
 	return wave
@@ -198,20 +198,19 @@ func _physics_process(delta: float) -> void:
 	_has_previous_center = true
 
 
-func _on_player_entry(speed: float) -> void:
-	var center: Vector3 = target.body_center()
-	var at := Vector2(center.x, center.z)
-	if not _wet(at):
-		return
-	var splash := speed >= MIN_SPLASH_SPEED
+func _on_player_crossing(at: Vector2, velocity: Vector3) -> void:
+	var speed := absf(velocity.y)
+	var leaving := velocity.y > 0.0
+	var kind := Kind.SLIME_EXIT if leaving else Kind.SLIME_SPLASH
 	var wave := add_impact(
-			at, _player_radius * SLIME_ENTRY_RADIUS_SCALE,
-			target.total_mass, speed, Vector2.ZERO, SLIME_ENTRY_STRENGTH, splash)
-	if splash and wave != null:
-		var velocity: Vector3 = target.last_water_entry_velocity
-		var motion := Vector2(velocity.x, velocity.z)
-		wave.entry_bias = (motion / speed).limit_length(0.75)
-		_spray.impact(at, _player_radius, speed, motion, _level)
+			at, _player_radius * SLIME_CONTACT_RADIUS_SCALE, target.total_mass, speed,
+			Vector2.ZERO, SLIME_CONTACT_STRENGTH, kind)
+	if wave == null:
+		return
+	var motion := Vector2(velocity.x, velocity.z)
+	wave.splash_bias = (motion / speed).limit_length(0.75)
+	if speed >= MIN_SPLASH_SPEED:
+		_spray.crossing(at, _player_radius, speed, motion, _level, leaving)
 		_wade_cooldown = WADE_SPRAY_INTERVAL
 
 
@@ -287,7 +286,8 @@ func _draw() -> void:
 		var fade := 1.0 - smoothstep(0.12, w.lifetime, w.age)
 		positions[i] = Vector4(w.center.x, w.center.y, w.age, w.amplitude * fade)
 		shapes[i] = Vector4(w.radius, w.velocity.x, w.velocity.y, float(w.kind))
-		footprints[i] = w.entry_bias if w.kind == Kind.SLIME_SPLASH else w.half_span
+		var slime_contact := w.kind == Kind.SLIME_SPLASH or w.kind == Kind.SLIME_EXIT
+		footprints[i] = w.splash_bias if slime_contact else w.half_span
 	var area := rect()
 	_field.set_shader_parameter("area", area)
 	_field.set_shader_parameter("source_count", _waves.size())

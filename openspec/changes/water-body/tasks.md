@@ -3,7 +3,7 @@
 ## 1. Probes (blocking facts)
 
 - [x] 1.1 Print `get_point_transform` against `global_position` for vertex 0 and record whether the value is local or world space; write the answer into `design.md` → Risks. Verify with `python tests/run.py movement` still passing. → world space, confirmed from `scripts/slime_controller.gd:167-170` (values accumulate into `_center`, fallback `global_position`); movement PASS.
-- [x] 1.2 Check the slime material's transparency mode and record it; if alpha-blended, switch to opaque or `depth_prepass_alpha`. Verify the value appears in `design.md` → Risks and the slime still renders in the `hero` shot. → was `transparency = 1` (`TRANSPARENCY_ALPHA`) at `scenes/slime.tscn:10`; switched to `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` in `slime_controller.gd` `_ready()`; hero shot captured in baseline round.
+- [x] 1.2 Check the slime material's transparency mode and record it; if alpha-blended, switch to opaque or `depth_prepass_alpha`. Verify the value appears in `design.md` → Risks and the slime still renders in the `hero` shot. → The original green protagonist used `TRANSPARENCY_ALPHA`. The probe switched it to `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` and captured the baseline hero shot.
 - [x] 1.3 Confirm `project.godot` uses Jolt Physics and record it. Verify by reading the setting and writing it into `design.md` → Risks. → `project.godot:65` `3d/physics_engine="Jolt Physics"`.
 - [x] 1.4 Capture a baseline and record `frame_ms` for `hero`, `beach` and `reef` with `python tools/round.py water_base final_islet hero beach reef`; record the three numbers in `design.md` → Risks. → 2.396 / 2.515 / 1.949 (round `water_base`, commit 9e0c97c).
 
