@@ -1,0 +1,14 @@
+{
+  "tuft": {
+    "kind": "grass", "seed": 9182, "variant_count": 2, "blades": 12,
+    "materials": { "body": "grass" }
+  },
+  "stone": {
+    "kind": "stone", "seed": 824, "variant_count": 2,
+    "materials": { "body": "stone" }
+  },
+  "palm": {
+    "kind": "palm", "seed": 824, "variant_count": 2,
+    "materials": { "trunk": "palm_trunk", "crown": "palm_crown" }
+  }
+}

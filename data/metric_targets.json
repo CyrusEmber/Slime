@@ -1,0 +1,28 @@
+{
+  "all_shots": {
+    "luma_p50":           {"min": 0.42, "max": 0.62},
+    "clip_high":          {"max": 0.005},
+    "clip_low":           {"max": 0.02},
+    "saturation_mean":    {"min": 0.30, "max": 0.45},
+    "shadow_hue_deg":     {"min": 190,  "max": 260},
+    "unique_colors_5bit": {"max": 3000},
+    "top8_hue_share":     {"min": 0.65},
+    "edge_density":       {"min": 0.04, "max": 0.10},
+    "green_share":        {"min": 0.20, "max": 0.40},
+    "sand_share":         {"min": 0.20, "max": 0.45},
+    "blue_share":         {"min": 0.10, "max": 0.30},
+    "frame_ms":           {"max": 12.0},
+    "draw_calls":         {"max": 120},
+    "primitives":         {"max": 900000}
+  },
+  "reef": {
+    "water_depth_span":   {"min": 0.10},
+    "foam_contrast":      {"min": 0.06}
+  },
+  "reference": {
+    "delta_luma":         {"max": 0.10},
+    "delta_hue_hist":     {"max": 0.35},
+    "delta_sat":          {"max": 0.08},
+    "delta_edge":         {"max": 0.03}
+  }
+}

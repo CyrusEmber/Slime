@@ -1,0 +1,31 @@
+{
+  "along_shore": {
+    "draw_calls": 47.0,
+    "frame_ms": 1.85163333333333,
+    "primitives": 311966.0,
+    "luma_p50": 0.5209482312202454,
+    "clip_high": 0.0,
+    "clip_low": 0.0,
+    "saturation_mean": 0.33502963185310364
+  },
+  "hero": {
+    "draw_calls": 47.0,
+    "frame_ms": 2.03405,
+    "primitives": 311966.0,
+    "luma_p50": 0.5408392548561096,
+    "clip_high": 0.0,
+    "clip_low": 0.0,
+    "saturation_mean": 0.3194887936115265
+  },
+  "reef": {
+    "draw_calls": 22.0,
+    "frame_ms": 1.7175,
+    "primitives": 440954.0,
+    "luma_p50": 0.5542517900466919,
+    "clip_high": 0.0,
+    "clip_low": 0.0,
+    "saturation_mean": 0.25462499260902405,
+    "water_depth_span": 0.23154506087303162,
+    "foam_contrast": 0.11200153827667236
+  }
+}

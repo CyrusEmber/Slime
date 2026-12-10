@@ -1,0 +1,190 @@
+extends "res://scripts/environment/islet_graybox.gd"
+
+const Slime = preload("res://scenes/slime.tscn")
+const FollowCamera = preload("res://scripts/camera_follow.gd")
+const RenderRig := preload("res://scripts/render/islet_sunset.gd")
+
+var camera_settings: Dictionary
+var camera: Camera3D
+var player: SoftBody3D
+var restart_pending := false
+var _render_settings: Dictionary
+var _environment_settings: Dictionary
+var _weather_rig: Node3D
+@export var playable := false
+@export var weather_preset := ""
+# Lets a probe run the animated water path without starting the player.
+@export var force_ripples := false
+
+func _ready() -> void:
+	_render_settings = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	_environment_settings = JSON.parse_string(
+			FileAccess.get_file_as_string("res://data/environment.json"))
+	var environment := _environment_settings
+	camera_settings = _render_settings["camera"]
+	if weather_preset.is_empty():
+		weather_preset = str(_render_settings.get("weather", "sunset"))
+	if weather_preset not in ["sunset", "rainy"]:
+		push_warning("Unknown weather preset '%s'. Using sunset." % weather_preset)
+		weather_preset = "sunset"
+	var look := RenderRig.weather_profile(_render_settings, weather_preset)
+	var rain: Dictionary = environment["water"].get("rain", {})
+	var weather: Variant = environment.get("weather")
+	if weather is Dictionary and weather.has("wetness"):
+		var wetness: Variant = weather["wetness"]
+		if typeof(wetness) in [TYPE_FLOAT, TYPE_INT]:
+			get_node("/root/WetnessState").set_wetness(float(wetness))
+		else:
+			push_error("environment.weather.wetness: expected a number")
+	if not build_environment(environment, playable or force_ripples, _rain_rate(look)):
+		return
+	_apply_water_weather(look)
+	_weather_rig = RenderRig.new()
+	_weather_rig.name = "WeatherRig"
+	add_child(_weather_rig)
+	_weather_rig.configure(look, playable, float(rain.get("streak_speed", 1.0)))
+	if playable:
+		_start_player(environment["player_spawn_xz"], float(environment["water"]["level"]))
+		_spawn_driftwood(environment)
+	else:
+		camera = Camera3D.new()
+		add_child(camera)
+		camera.make_current()
+		aim_camera(camera_settings["shots"][0])
+	set_physics_process(playable)
+	set_process_unhandled_input(playable)
+	camera.cull_mask &= ~Reflection.SHORE_MASK
+	_add_underwater(camera, environment.get("water", {}))
+	_weather_rig.track_camera(camera, float(environment["water"]["level"]))
+	if DisplayServer.get_name() != "headless":
+		var reflection := preload("res://scripts/environment/water_reflection.gd").new()
+		reflection.name = "WaterReflection"
+		add_child(reflection)
+		reflection.setup(camera, $Water.material_override, environment["water"])
+
+	if playable and environment.has("playground"):
+		var tools := preload("res://scripts/island_playground.gd").new()
+		tools.name = "PlaygroundTools"
+		tools.configure(self, environment)
+		add_child(tools)
+
+
+func set_weather(preset: String) -> void:
+	if preset not in ["sunset", "rainy"] or preset == weather_preset:
+		return
+	weather_preset = preset
+	var look := RenderRig.weather_profile(_render_settings, weather_preset)
+	_weather_rig.apply_profile(look)
+	_apply_water_weather(look)
+	var ripples := get_node_or_null("Ripples")
+	if ripples != null:
+		ripples.set_rain(_rain_rate(look))
+	var reflection := get_node_or_null("WaterReflection")
+	if reflection != null:
+		reflection.refresh_environment()
+
+
+func _apply_water_weather(look: Dictionary) -> void:
+	var material: ShaderMaterial = $Water.material_override
+	var intensity := clampf(float(look.get("rain_intensity", 0.0)), 0.0, 1.0)
+	material.set_shader_parameter("caustic_overcast", intensity)
+
+
+func _rain_rate(look: Dictionary) -> float:
+	var rain: Dictionary = _environment_settings["water"].get("rain", {})
+	var intensity := clampf(float(look.get("rain_intensity", 0.0)), 0.0, 1.0)
+	return maxf(
+			float(rain.get("intensity", 0.0)),
+			intensity * float(look.get("rain_drops_per_second", 0.0)))
+
+
+func _add_underwater(host: Camera3D, water: Dictionary) -> void:
+	if OS.has_environment("SLIME_NO_UNDERWATER"):
+		return
+	var pass_node := preload("res://scripts/environment/underwater_post.gd").new()
+	pass_node.name = "UnderwaterPost"
+	host.add_child(pass_node)
+	pass_node.configure(water)
+
+func _start_player(spawn: Array, water_level: float) -> void:
+	var at := Vector3(spawn[0], height_at(spawn[0], spawn[1]) + 0.65, spawn[1])
+	var slime := respawn_slime(at, 0.0, water_level)
+	var follow := FollowCamera.new()
+	var pitch := deg_to_rad(float(camera_settings["pitch_deg"]))
+	var offset := Vector3(0, sin(pitch), cos(pitch)) * float(camera_settings["distance_m"])
+	follow.offset = offset
+	follow.target_path = NodePath("../Slime")
+	follow.shoulder_offset = 0.0
+	follow.look_height = 0.0
+	follow.smooth = camera_settings["follow_rate"]
+	follow.critically_damped = true
+	camera = follow
+	camera.position = slime.position + offset
+	camera.fov = camera_settings["fov_deg"]
+	add_child(camera)
+	camera.make_current()
+
+
+func respawn_slime(at: Vector3, density: float, water_level: float) -> SoftBody3D:
+	if is_instance_valid(player):
+		player.free()
+	var slime := Slime.instantiate() as SoftBody3D
+	slime.position = at
+	slime.relative_density = density
+	add_child(slime)
+	player = slime
+	var ripples := get_node_or_null("Ripples")
+	if ripples != null:
+		ripples.track_player(slime, water_level)
+	if camera != null:
+		camera.retarget(slime, at)
+	return slime
+
+
+func _spawn_driftwood(environment: Dictionary) -> void:
+	if not environment.has("driftwood_xz"):
+		return
+	var pos2: Array = environment["driftwood_xz"]
+	var log := preload("res://scripts/environment/driftwood.gd").new()
+	log.name = "Driftwood"
+	add_child(log)
+	var field := get_node_or_null("Ripples")
+	var water: Dictionary = environment.get("water", {})
+	var driftwood_cfg: Dictionary = environment.get("driftwood", {})
+	var anchor := Vector2(float(pos2[0]), float(pos2[1]))
+	var outward := ORIGIN.direction_to(anchor)
+	if outward == Vector2.ZERO:
+		outward = Vector2.RIGHT
+	# The configured shore anchor can be dry. Check the landward end as
+	# well as the centre so the generated cylinder clears the sloping bed.
+	for step in 128:
+		var shore_end := anchor - outward * log.LENGTH * 0.5
+		if height_at(shore_end.x, shore_end.y) < float(water["level"]) - 2.0 * log.RADIUS:
+			log.setup(anchor, water, field, driftwood_cfg)
+			return
+		anchor += outward * log.RADIUS
+	log.queue_free()
+	push_error("Could not find water deep enough for the driftwood near its anchor.")
+
+func _physics_process(_delta: float) -> void:
+	if player.body_center().y < -5.0:
+		_restart()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("reset_playground"):
+		get_viewport().set_input_as_handled()
+		_restart()
+
+func _restart() -> void:
+	if restart_pending or not get_tree().current_scene:
+		return
+	restart_pending = true
+	get_tree().reload_current_scene.call_deferred()
+
+func aim_camera(shot: Dictionary) -> void:
+	var point: Array = shot["target_xz"]
+	var target := Vector3(point[0], height_at(point[0], point[1]) + float(shot.get("target_height_m", 0.35)), point[1])
+	var pitch := deg_to_rad(float(shot.get("pitch_deg", camera_settings["pitch_deg"])))
+	camera.fov = camera_settings["fov_deg"]
+	var direction := Vector3(0, sin(pitch), cos(pitch)).rotated(Vector3.UP, deg_to_rad(float(shot.get("yaw_deg", 0))))
+	camera.look_at_from_position(target + direction * float(shot.get("distance_m", camera_settings["distance_m"])), target)

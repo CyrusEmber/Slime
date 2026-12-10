@@ -1,0 +1,43 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_controller.gd" id="1_controller"]
+[ext_resource type="ArrayMesh" path="res://assets/models/slime_ball.obj" id="2_mesh"]
+[ext_resource type="Script" path="res://scripts/slime_interaction.gd" id="3_interaction"]
+[ext_resource type="AudioStream" path="res://assets/audio/squish.wav" id="4_squish"]
+[ext_resource type="AudioStream" path="res://assets/audio/jump.wav" id="5_jump"]
+[ext_resource type="Shader" path="res://assets/shaders/slime_jelly.gdshader" id="6_jelly_shader"]
+[ext_resource type="Script" path="res://scripts/slime_appearance.gd" id="7_appearance"]
+
+[sub_resource type="ShaderMaterial" id="Mat_slime"]
+resource_local_to_scene = true
+shader = ExtResource("6_jelly_shader")
+shader_parameter/base_color = Color(0.32, 0.64, 0.98, 1)
+
+[node name="Slime" type="SoftBody3D"]
+collision_layer = 1
+collision_mask = 1
+simulation_precision = 5
+total_mass = 1.0
+linear_stiffness = 0.65
+pressure_coefficient = 14.0
+damping_coefficient = 0.75
+drag_coefficient = 0.0
+mesh = ExtResource("2_mesh")
+surface_material_override/0 = SubResource("Mat_slime")
+script = ExtResource("1_controller")
+water_enabled = false
+charged_jump_enabled = true
+
+[node name="Appearance" type="Node" parent="."]
+script = ExtResource("7_appearance")
+
+[node name="Interaction" type="Node3D" parent="."]
+script = ExtResource("3_interaction")
+
+[node name="SquishSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("4_squish")
+unit_size = 8.0
+
+[node name="JumpSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("5_jump")
+unit_size = 8.0

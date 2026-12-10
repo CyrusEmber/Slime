@@ -43,7 +43,9 @@ func _physics_process(_delta: float) -> bool:
 			if _phase_frames >= 90:
 				_finish()
 				return true
-	return _frames > 1000
+	if _frames > 1000:
+		quit(1)
+	return false
 
 func _finish() -> void:
 	var recovered := _rightmost().x
@@ -54,6 +56,7 @@ func _finish() -> void:
 	print("PASS_dent=%s (inward>0.02m)" % str(_indent_before - _indent_after > 0.02))
 	print("PASS_recover=%s (back within 0.05m)" % str(absf(recovered - _indent_before) < 0.05))
 	print("PASS_no_explosion=%s (max_extent<2.0)" % str(_max_extent < 2.0))
+	quit(0)
 
 func _rightmost() -> Vector3:
 	var n: int = _slime.point_count()

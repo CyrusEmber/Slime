@@ -1,6 +1,6 @@
 [gd_scene load_steps=7 format=3 uid="uid://test_room"]
 
-[ext_resource type="PackedScene" path="res://scenes/slime.tscn" id="1_slime"]
+[ext_resource type="PackedScene" path="res://scenes/tunable_slime.tscn" id="1_slime"]
 [ext_resource type="Script" path="res://scripts/camera_follow.gd" id="2_camera"]
 
 [sub_resource type="Environment" id="Env_1"]

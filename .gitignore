@@ -1,2 +1,6 @@
 .godot/
 *.tmp
+screenshots/
+*.mp4
+__pycache__/
+*.pyc

@@ -1,7 +1,7 @@
 [gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/alpine_lake.gd" id="1_landscape"]
-[ext_resource type="PackedScene" path="res://scenes/slime.tscn" id="2_slime"]
+[ext_resource type="PackedScene" path="res://scenes/tunable_slime.tscn" id="2_slime"]
 [ext_resource type="Script" path="res://scripts/camera_follow.gd" id="3_camera"]
 [ext_resource type="Shader" path="res://assets/shaders/alpine_sky.gdshader" id="4_sky"]
 [ext_resource type="Shader" path="res://assets/shaders/alpine_water.gdshader" id="5_water"]

@@ -1,0 +1,103 @@
+extends SceneTree
+
+func _initialize() -> void:
+	_check.call_deferred()
+
+func _check() -> void:
+	var entry: PackedScene = load(ProjectSettings.get_setting("application/run/main_scene"))
+	var main := entry.instantiate()
+	root.add_child(main)
+	current_scene = main
+	var islet := main.get_node_or_null("Islet")
+	if islet == null:
+		push_error("Project entry did not launch the islet.")
+		quit(1)
+		return
+	var slime := islet.get_node("Slime") as SoftBody3D
+	var spawn_origin := slime.global_position
+	var camera := root.get_camera_3d()
+	if camera == null or not camera.has_method("movement_basis"):
+		push_error("Islet did not activate its follow camera.")
+		quit(1)
+		return
+	var sky_material: ShaderMaterial = camera.get_world_3d().environment.sky.sky_material
+	# Before the first update the shader uses its declared zero default.
+	var initial_phase = sky_material.get_shader_parameter("cloud_phase")
+	for frame in 90:
+		await physics_frame
+	var live_phase = sky_material.get_shader_parameter("cloud_phase")
+	if live_phase == null or live_phase <= (0.0 if initial_phase == null else initial_phase):
+		push_error("The playable cloud phase did not advance.")
+		quit(1)
+		return
+	var start: Vector3 = slime.body_center()
+	var outside := 0
+	Input.action_press("move_right")
+	for frame in 50:
+		await physics_frame
+		if not camera.is_position_in_frustum(slime.body_center()):
+			outside += 1
+	Input.action_release("move_right")
+	var end: Vector3 = slime.body_center()
+	var height: float = end.y - islet.height_at(end.x, end.z)
+	print("ISLET_WALK displacement_x=%.3f center_above_ground=%.3f outside_frames=%d" % [
+		end.x - start.x, height, outside])
+	if end.x - start.x < 0.5 or height < 0.03 or height > 0.9 or outside != 0:
+		push_error("Islet walk or camera check failed.")
+		quit(1)
+		return
+	if OS.get_cmdline_user_args().has("--capture"):
+		await RenderingServer.frame_post_draw
+		var path := ProjectSettings.globalize_path("res://screenshots/islet/playable.png")
+		if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK or root.get_texture().get_image().save_png(path) != OK:
+			push_error("Could not save playable view.")
+			quit(1)
+			return
+	Input.action_press("move_back")
+	for frame in 60:
+		await physics_frame
+		if not camera.is_position_in_frustum(slime.body_center()):
+			outside += 1
+	Input.action_release("move_back")
+	var inland: Vector3 = slime.body_center()
+	for frame in 25:
+		await physics_frame
+	var jump_start: Vector3 = slime.body_center()
+	Input.action_press("jump")
+	await physics_frame
+	Input.action_release("jump")
+	var apex := jump_start.y
+	for frame in 100:
+		await physics_frame
+		var point: Vector3 = slime.body_center()
+		apex = maxf(apex, point.y)
+		if not camera.is_position_in_frustum(point):
+			outside += 1
+	var landed: Vector3 = slime.body_center()
+	var clearance: float = landed.y - islet.height_at(landed.x, landed.z)
+	print("ISLET_JUMP inland_z=%.3f rise=%.3f landing_clearance=%.3f outside_frames=%d" %
+		[inland.z-end.z, apex-jump_start.y, clearance, outside])
+	if inland.z-end.z < 0.5 or apex-jump_start.y < 0.35 or clearance < 0.03 or clearance > 0.9 or outside != 0:
+		push_error("Islet jump, landing or inland walk failed.")
+		quit(1)
+		return
+	var old_id := current_scene.get_instance_id()
+	var reset := InputEventAction.new()
+	reset.action = "reset_playground"
+	reset.pressed = true
+	root.push_input(reset, true)
+	for frame in 30:
+		await physics_frame
+	if not current_scene or current_scene.get_instance_id() == old_id:
+		push_error("Restart did not reload the playable scene.")
+		quit(1)
+		return
+	var fresh: SoftBody3D = current_scene.get_node("Islet/Slime")
+	var spawn: Vector3 = fresh.body_center()
+	print("ISLET_SPAWN start=", spawn_origin, " restart=", spawn)
+	if Vector2(spawn.x-spawn_origin.x, spawn.z-spawn_origin.z).length() > 0.5:
+		push_error("Restart did not restore the spawn position.")
+		quit(1)
+		return
+	print("ISLET_RESTART passed")
+	quit()

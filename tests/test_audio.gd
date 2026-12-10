@@ -36,11 +36,13 @@ func _physics_process(_delta: float) -> bool:
 	if _frames > 180 and _jump.playing:
 		_jump_played = true
 	if _frames == 260:
+		var streams_loaded := _squish.stream != null and _jump.stream != null
+		var jump_on_release := _jump_played and not _jump_played_before_release
 		print("squish_played_on_landing=%s jump_played_on_jump=%s" % [
 			_squish_played, _jump_played
 		])
-		print("PASS_streams_loaded=%s" % str(_squish.stream != null and _jump.stream != null))
+		print("PASS_streams_loaded=%s" % str(streams_loaded))
 		print("PASS_squish=%s" % str(_squish_played))
-		print("PASS_jump_on_release=%s" % str(_jump_played and not _jump_played_before_release))
-		return true
-	return _frames > 600
+		print("PASS_jump_on_release=%s" % str(jump_on_release))
+		quit(0 if streams_loaded and _squish_played and jump_on_release else 1)
+	return false

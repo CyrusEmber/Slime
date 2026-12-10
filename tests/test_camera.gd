@@ -34,8 +34,13 @@ func _physics_process(delta: float) -> bool:
 	_prev_cam = _cam.global_position
 	if _frames == 380:
 		_finish()
+		quit(0)
 		return true
-	return _frames > 1000
+	if _frames > 1000:
+		_finish()
+		quit(1)
+		return true
+	return false
 
 func _finish() -> void:
 	var c: Vector3 = _slime.body_center()
