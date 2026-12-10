@@ -15,7 +15,7 @@ The style contract also asks for three depth steps plus a foam line, which the c
 - Add Gerstner waves shared by GPU and CPU, so buoyancy and the visible surface never disagree.
 - Add buoyancy for the slime, computed from the deformed surface rather than a fixed sphere radius.
 - Add a ripple height field for entry splashes, driftwood wakes and rain.
-- Add driftwood as a floating prop.
+- Add a reusable rigid-body water response for driftwood and other supported colliders. Entry orientation controls plunge and ripple footprint. Each floating object can have its own density ratio.
 - Move the existing depth palette, foam and caustics onto the new `L`-based terms. The palette values themselves stay.
 - **BREAKING**: `data/environment.json` gains a `water` block; the water shader's uniforms are renamed and its render mode changes to `cull_disabled, depth_draw_always`.
 

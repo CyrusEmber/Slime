@@ -1,163 +1,298 @@
 extends Node
 
-## Ping-pong ripple height field. Two SubViewports run one wave-equation step
-## per fixed 1/60 s; the water shader samples the current one as `height_field`.
-
+## Draws short-lived, world-space waves into a texture around the player.
 const STEP := 1.0 / 60.0
-const MAX_SOURCES := 16
+const MAX_SOURCES := 64
+const RAIN_LIFETIME := 0.75
+const WAKE_LIFETIME := 1.65
+# The ring profile starts at 60% of its source radius. Put the initial
+# slime crest near the edge of the body, with room to expand past it.
+const SLIME_ENTRY_RADIUS_SCALE := 1.0 / 0.6
+const SLIME_ENTRY_STRENGTH := 2.0
+const MIN_SPLASH_SPEED := 1.35
+const MIN_WADE_SPRAY_SPEED := 1.50
+const WADE_SPRAY_INTERVAL := 0.24
 
-var _resolution := 256
+enum Kind { IMPACT, WAKE, RAIN, SLIME_SPLASH }
+
+class Wave:
+	var center: Vector2
+	var age := 0.0
+	var radius: float
+	var amplitude: float
+	var lifetime: float
+	var velocity: Vector2
+	var half_span := Vector2.ZERO
+	var entry_bias := Vector2.ZERO
+	var kind: Kind
+
+	func _init(
+			at: Vector2, width: float, height: float, seconds: float,
+			motion: Vector2, type: Kind) -> void:
+		center = at
+		radius = width
+		amplitude = height
+		lifetime = seconds
+		velocity = motion
+		kind = type
+
+
+var target: SoftBody3D
+var follow_player := true
+var _waves: Array[Wave] = []
+var _rng := RandomNumberGenerator.new()
+var _rain_rate := 0.0
+var _rain_wait := INF
+var _is_wet: Callable
+var _depth_at: Callable
 var _extent := 16.0
-var _speed := 1.35
-var _damping := 0.985
-var _views: Array[SubViewport] = []
-var _materials: Array[ShaderMaterial] = []
-# Index rotation over the three state textures: t-1, t, and the spare that
-# becomes t+1. Rendering into a buffer the same draw samples is illegal.
-var _cur_i := 0
-var _prev_i := 1
-var _spare_i := 2
-var _accumulator := 0.0
+var _resolution := 256
+var _capacity := MAX_SOURCES
+var _wave_speed := 1.35
 var _origin := Vector2.ZERO
-var _pending: Array[Vector4] = []
-var _relay: Array[Vector4] = []
-# Headless runs have no textures to render into, so the same equation runs over
-# a PackedFloat32Array. tests/test_ripples.gd drives this path.
-var _cpu: PackedFloat32Array = PackedFloat32Array()
-var _cpu_prev: PackedFloat32Array = PackedFloat32Array()
-var _cpu_mode := false
+var _accumulator := 0.0
+var _dirty := false
+var _view: SubViewport
+var _surface: ShaderMaterial
+var _field: ShaderMaterial
+var _player_wake: RefCounted
+var _spray := preload("res://scripts/environment/water_spray.gd").new()
+var _spray_bound := false
+var _last_motion := Vector2.ZERO
+var _wade_cooldown := 0.0
+var _player_radius := 0.0
+var _previous_center: Vector2
+var _has_previous_center := false
+var _level: float
+var _wake_config: Dictionary
 
-func configure(ripple: Dictionary) -> void:
-	_resolution = int(ripple.get("resolution", 256))
+
+func configure(
+		ripple: Dictionary, is_wet: Callable = Callable(),
+		depth_at: Callable = Callable()) -> void:
 	_extent = float(ripple.get("extent_m", 16.0))
-	_speed = float(ripple.get("speed", 1.35))
-	_damping = float(ripple.get("damping", 0.985))
-	if _views.is_empty():
-		_build()
+	_resolution = int(ripple.get("resolution", 256))
+	_capacity = clampi(int(ripple.get("max_sources", MAX_SOURCES)), 1, MAX_SOURCES)
+	_wave_speed = float(ripple.get("speed", 1.35))
+	_is_wet = is_wet
+	_depth_at = depth_at
+	_wake_config = ripple.get("wake", {})
+	_rng.seed = 4113
+	follow(Vector2.ZERO)
 
-func _build() -> void:
-	_cpu_mode = DisplayServer.get_name() == "headless"
-	if _cpu_mode:
-		var cells := _resolution * _resolution
-		_cpu.resize(cells)
-		_cpu.fill(0.0)
-		_cpu_prev.resize(cells)
-		_cpu_prev.fill(0.0)
+
+func bind_surface(material: ShaderMaterial) -> void:
+	if DisplayServer.get_name() == "headless":
 		return
-	var shader := preload("res://assets/shaders/environment/ripple_step.gdshader")
-	# Three states, because the second-order step needs both t and t-1 while
-	# writing t+1, and a viewport cannot sample its own render target.
-	# Only the spare viewport renders each step; cur and prev stay frozen.
-	for i in 3:
-		var view := SubViewport.new()
-		view.size = Vector2i(_resolution, _resolution)
-		view.transparent_bg = false
-		view.disable_3d = true
-		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		var rect := ColorRect.new()
-		rect.size = Vector2(_resolution, _resolution)
-		var material := ShaderMaterial.new()
-		material.shader = shader
-		material.set_shader_parameter("texel", Vector2(1.0 / _resolution, 1.0 / _resolution))
-		material.set_shader_parameter("damping", _damping)
-		rect.material = material
-		view.add_child(rect)
-		add_child(view)
-		_views.append(view)
-		_materials.append(material)
+	_surface = material
+	_view = SubViewport.new()
+	_view.size = Vector2i(_resolution, _resolution)
+	_view.disable_3d = true
+	_view.use_hdr_2d = true
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var quad := ColorRect.new()
+	quad.size = Vector2(_view.size)
+	_field = ShaderMaterial.new()
+	_field.shader = preload("res://assets/shaders/environment/ripple_field.gdshader")
+	quad.material = _field
+	_view.add_child(quad)
+	add_child(_view)
+	_surface.set_shader_parameter("height_field", _view.get_texture())
+	_surface.set_shader_parameter("ripple_enabled", false)
 
-func current_texture() -> Texture2D:
-	if _views.is_empty():
-		return null
-	return _views[_cur_i].get_texture()
+
+func track_player(slime: SoftBody3D, level: float) -> void:
+	if is_instance_valid(target):
+		target.entered_water.disconnect(_on_player_entry)
+	target = slime
+	_has_previous_center = false
+	_last_motion = Vector2.ZERO
+	_wade_cooldown = 0.0
+	_level = level
+	if not _spray_bound and _surface != null:
+		_spray.bind(self)
+		_spray_bound = true
+	_player_radius = pow(float(slime.volume()) * 3.0 / (4.0 * PI), 1.0 / 3.0)
+	var wake := _wake_config.duplicate()
+	wake["radius_m"] = _player_radius * 0.67
+	wake["amplitude"] = 1.5 * float(wake.get("amplitude", 0.35))
+	_player_wake = preload("res://scripts/environment/ripple_wake.gd").new(self, wake)
+	slime.entered_water.connect(_on_player_entry)
+
+
+func set_rain(rate: float) -> void:
+	_rain_rate = maxf(rate, 0.0)
+	_rain_wait = _next_drop() if _rain_rate > 0.0 else INF
+
+
+func follow(center: Vector2) -> void:
+	var cell := _extent / float(_resolution)
+	var corner := center - Vector2.ONE * (_extent * 0.5)
+	var snapped := corner.snapped(Vector2.ONE * cell)
+	if snapped != _origin:
+		_origin = snapped
+		_dirty = true
+
 
 func rect() -> Vector4:
 	return Vector4(_origin.x, _origin.y, _extent, _extent)
 
-## Snap the field so its origin lands on whole texels; otherwise the ripple
-## pattern swims relative to the seabed as the centre moves.
-func follow(center_xz: Vector2) -> void:
-	var cell := _extent / float(_resolution)
-	var origin := center_xz - Vector2(_extent, _extent) * 0.5
-	_origin = Vector2(roundf(origin.x / cell) * cell, roundf(origin.y / cell) * cell)
 
-func add_source(xz: Vector2, radius_m: float, amplitude: float) -> void:
-	if _pending.size() >= MAX_SOURCES:
+func add_impact(
+		at: Vector2, radius: float, mass: float, speed: float,
+		half_span: Vector2 = Vector2.ZERO, strength: float = 1.0,
+		splash: bool = false) -> Wave:
+	if speed <= 0.8 or not _wet(at):
+		return null
+	var height := minf(0.009, 0.0018 * speed * pow(mass, 1.0 / 3.0) * strength)
+	var expansion := clampf(speed * 0.5, 0.4, 3.0) * (_wave_speed / 1.35)
+	var wave := Wave.new(
+			at, radius, height, 0.95 + (radius + half_span.length()) * 0.65,
+			Vector2(expansion, 0.0), Kind.SLIME_SPLASH if splash else Kind.IMPACT)
+	wave.half_span = half_span
+	_add(wave)
+	return wave
+
+
+func add_wake(at: Vector2, motion: Vector2, radius: float, amplitude: float) -> void:
+	if not _wet(at):
 		return
-	var uv := (xz - _origin) / _extent
-	_pending.append(Vector4(uv.x, uv.y, radius_m / _extent, amplitude))
+	_add(Wave.new(at, radius, amplitude * 0.010, WAKE_LIFETIME, motion, Kind.WAKE))
+
 
 func step(delta: float) -> void:
-	if _views.is_empty() and not _cpu_mode:
-		return
 	_accumulator += delta
-	while _accumulator >= STEP:
-		_accumulator -= STEP
-		_step()
+	while _accumulator + 1e-9 >= STEP:
+		_accumulator = maxf(0.0, _accumulator - STEP)
+		_dirty = _dirty or not _waves.is_empty()
+		for i in range(_waves.size() - 1, -1, -1):
+			var wave := _waves[i]
+			wave.age += STEP
+			if wave.age >= wave.lifetime:
+				_waves.remove_at(i)
+		_step_rain()
+		_spray.advance(STEP)
+	_spray.draw()
+	_draw()
+
 
 func _process(delta: float) -> void:
+	if follow_player and is_instance_valid(target):
+		var center: Vector3 = target.body_center()
+		follow(Vector2(center.x, center.z))
 	step(delta)
 
-## Highest absolute height in the field, for tests.
-func peak() -> float:
-	var top := 0.0
-	if _cpu_mode:
-		for v in _cpu:
-			top = maxf(top, absf(v))
-		return top
-	var texture := current_texture()
-	if texture == null:
-		return 0.0
-	var image := texture.get_image()
-	for y in image.get_height():
-		for x in image.get_width():
-			top = maxf(top, absf(image.get_pixel(x, y).r))
-	return top
 
-func _step() -> void:
-	if _cpu_mode:
-		_step_cpu()
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(target):
 		return
-	var material := _materials[_spare_i]
-	material.set_shader_parameter("current_tex", _views[_cur_i].get_texture())
-	material.set_shader_parameter("previous_tex", _views[_prev_i].get_texture())
+	var center: Vector3 = target.body_center()
+	var at := Vector2(center.x, center.z)
+	if _has_previous_center:
+		# A wading slime can still push water while in contact with the bed.
+		var wetted := absf(center.y - _level) < _player_radius * 0.8
+		var motion := (at - _previous_center) / delta
+		_player_wake.step(delta, at, motion, wetted)
+		_step_wade_spray(delta, at, motion, wetted)
+	_previous_center = at
+	_has_previous_center = true
 
-	_relay.clear()
-	_relay.append_array(_pending)
-	_pending.clear()
-	material.set_shader_parameter("source_count", _relay.size())
-	if not _relay.is_empty():
-		var packed: Array = []
-		packed.resize(MAX_SOURCES)
-		for i in MAX_SOURCES:
-			packed[i] = _relay[i] if i < _relay.size() else Vector4(0, 0, 1e-5, 0)
-		material.set_shader_parameter("sources", packed)
-	_views[_spare_i].render_target_update_mode = SubViewport.UPDATE_ONCE
-	var written := _spare_i
-	_spare_i = _prev_i
-	_prev_i = _cur_i
-	_cur_i = written
 
-func _step_cpu() -> void:
-	var n := _resolution
-	var sources := _pending.duplicate()
-	_pending.clear()
-	var next := PackedFloat32Array()
-	next.resize(n * n)
-	for y in n:
-		for x in n:
-			var l := _cpu[y * n + maxi(x - 1, 0)]
-			var r := _cpu[y * n + mini(x + 1, n - 1)]
-			var u := _cpu[maxi(y - 1, 0) * n + x]
-			var d := _cpu[mini(y + 1, n - 1) * n + x]
-			var value := (l + r + u + d) * 0.5 - _cpu_prev[y * n + x]
-			value *= _damping
-			var uv := Vector2((x + 0.5) / n, (y + 0.5) / n)
-			for s in sources:
-				var delta := (uv - Vector2(s.x, s.y)) / maxf(s.z, 1e-5)
-				value += exp(-delta.dot(delta) * 4.0) * s.w
-			var margin := minf(minf(uv.x, 1.0 - uv.x), minf(uv.y, 1.0 - uv.y))
-			value *= smoothstep(0.0, 0.02, margin)
-			next[y * n + x] = value
-	_cpu_prev = _cpu
-	_cpu = next
+func _on_player_entry(speed: float) -> void:
+	var center: Vector3 = target.body_center()
+	var at := Vector2(center.x, center.z)
+	if not _wet(at):
+		return
+	var splash := speed >= MIN_SPLASH_SPEED
+	var wave := add_impact(
+			at, _player_radius * SLIME_ENTRY_RADIUS_SCALE,
+			target.total_mass, speed, Vector2.ZERO, SLIME_ENTRY_STRENGTH, splash)
+	if splash and wave != null:
+		var velocity: Vector3 = target.last_water_entry_velocity
+		var motion := Vector2(velocity.x, velocity.z)
+		wave.entry_bias = (motion / speed).limit_length(0.75)
+		_spray.impact(at, _player_radius, speed, motion, _level)
+		_wade_cooldown = WADE_SPRAY_INTERVAL
+
+
+func _step_wade_spray(delta: float, at: Vector2, motion: Vector2, wetted: bool) -> void:
+	_wade_cooldown = maxf(0.0, _wade_cooldown - delta)
+	var speed := motion.length()
+	var turning := (
+			speed >= 0.9 and _last_motion.length() >= 0.9
+			and motion.normalized().dot(_last_motion.normalized()) < 0.50)
+	_last_motion = motion
+	if not wetted or not _depth_at.is_valid() or _wade_cooldown > 0.0:
+		return
+	var depth: float = _depth_at.call(at)
+	if depth >= 0.06 and depth <= 0.45 and (speed >= MIN_WADE_SPRAY_SPEED or turning):
+		_spray.sides(at, _player_radius, motion, _level)
+		_wade_cooldown = WADE_SPRAY_INTERVAL
+
+
+func _next_drop() -> float:
+	return -log(maxf(1e-6, 1.0 - _rng.randf())) / _rain_rate
+
+
+func _wet(at: Vector2) -> bool:
+	return not _is_wet.is_valid() or _is_wet.call(at)
+
+
+func _step_rain() -> void:
+	if _rain_rate <= 0.0:
+		return
+	_rain_wait -= STEP
+	while _rain_wait <= 0.0:
+		var at := _origin + Vector2(_rng.randf(), _rng.randf()) * _extent
+		if _wet(at):
+			var drop := Wave.new(
+					at, 0.05, 0.0038, RAIN_LIFETIME, Vector2(0.60, 0.0), Kind.RAIN)
+			drop.age = -_rain_wait
+			if drop.age < drop.lifetime:
+				_add(drop)
+		_rain_wait += _next_drop()
+
+
+func _add(wave: Wave) -> void:
+	if _waves.size() >= _capacity:
+		if wave.kind == Kind.RAIN:
+			return
+		# Keep space for impacts and wakes when rain saturates the field.
+		var oldest := 0
+		for i in _waves.size():
+			if _waves[i].kind == Kind.RAIN:
+				oldest = i
+				break
+		_waves.remove_at(oldest)
+	_waves.append(wave)
+	_dirty = true
+
+
+func _draw() -> void:
+	if _surface == null or not _dirty:
+		return
+	_dirty = false
+	_surface.set_shader_parameter("ripple_enabled", not _waves.is_empty())
+	if _waves.is_empty():
+		return
+
+	var positions := PackedVector4Array()
+	var shapes := PackedVector4Array()
+	positions.resize(MAX_SOURCES)
+	shapes.resize(MAX_SOURCES)
+	var footprints := PackedVector2Array()
+	footprints.resize(MAX_SOURCES)
+	for i in _waves.size():
+		var w := _waves[i]
+		var fade := 1.0 - smoothstep(0.12, w.lifetime, w.age)
+		positions[i] = Vector4(w.center.x, w.center.y, w.age, w.amplitude * fade)
+		shapes[i] = Vector4(w.radius, w.velocity.x, w.velocity.y, float(w.kind))
+		footprints[i] = w.entry_bias if w.kind == Kind.SLIME_SPLASH else w.half_span
+	var area := rect()
+	_field.set_shader_parameter("area", area)
+	_field.set_shader_parameter("source_count", _waves.size())
+	_field.set_shader_parameter("sources", positions)
+	_field.set_shader_parameter("shapes", shapes)
+	_field.set_shader_parameter("footprints", footprints)
+	_surface.set_shader_parameter("ripple_rect", area)
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE

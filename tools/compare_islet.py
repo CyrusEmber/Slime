@@ -16,6 +16,10 @@ def font(size):
     return ImageFont.load_default()
 
 
+def camera_settings(shot):
+    return {key: value for key, value in shot.items() if key != "weather"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before", type=Path)
@@ -32,7 +36,7 @@ def main():
         parser.error("Select matching views with --shots or supply identical shot sets.")
     if not shots or any(name not in m for m in manifests for name in shots):
         parser.error("A requested view is missing from one or both captures.")
-    if any(manifests[0][name] != manifests[1][name] for name in shots):
+    if any(camera_settings(manifests[0][name]) != camera_settings(manifests[1][name]) for name in shots):
         parser.error("The selected views must use the same camera settings.")
     tile_width, tile_height = 640, 360
     margin, gap = 24, 16

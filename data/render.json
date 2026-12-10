@@ -1,4 +1,5 @@
 {
+  "weather": "sunset",
   "sunset": {
     "elevation_deg": 14.0,
     "azimuth_deg": 111.0,
@@ -15,6 +16,21 @@
     "glow_intensity": 0.26,
     "saturation": 1.0,
     "contrast": 1.06
+  },
+  "rainy": {
+    "key_energy": 1.1,
+    "fill_sky_share": 0.85,
+    "white_point": 2.0,
+    "saturation": 0.92,
+    "sun_angular_deg": 2.8,
+    "glow_intensity": 0.13,
+    "fog_color": "#b2bec7",
+    "fog_depth_begin": 7.0,
+    "fog_depth_end": 50.0,
+    "fog_density": 0.025,
+    "cloud_coverage": 0.82,
+    "rain_intensity": 0.72,
+    "rain_drops_per_second": 80.0
   },
   "camera": {
     "pitch_deg": 50,

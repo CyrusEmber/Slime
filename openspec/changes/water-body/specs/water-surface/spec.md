@@ -30,6 +30,14 @@ The share of reflected colour SHALL increase as the view becomes more grazing an
 - **WHEN** the planar reflection tier is enabled and disabled at the same camera
 - **THEN** `frame_ms` for both captures is recorded, and the frame time difference is reported rather than assumed
 
+### Requirement: Water preserves the playable slime silhouette
+
+The slime's shallow submerged portion SHALL remain readable through water while receiving the water tint and refraction.
+
+#### Scenario: Partly submerged slime at the shore
+- **WHEN** the slime crosses the shoreline and is viewed from above at steep and grazing angles
+- **THEN** its visible contour continues across the waterline wherever terrain or props do not block the view
+
 ### Requirement: The underside of the surface is rendered
 
 Below the surface, the water SHALL show a mirrored view of the water body outside a circular window, and the sky inside that window.
@@ -61,3 +69,31 @@ Water animation SHALL be driven by an injected phase value rather than elapsed t
 #### Scenario: Wave phase stays fixed during capture
 - **WHEN** a review shot is rendered with water animation disabled
 - **THEN** the wave phase stays at the configured capture value
+
+### Requirement: Weather presets control visible rain
+
+The islet SHALL offer selectable sunset and rainy presets. The rainy preset SHALL soften the lighting and show mist, vertical rain streaks and surface drops.
+
+#### Scenario: Same beach view in both presets
+- **WHEN** the beach is captured from the same camera under sunset and rainy weather
+- **THEN** the rainy view shows visible streaks, mist and rain rings, while the sunset view has no weather-driven streaks or rain rings
+
+#### Scenario: Rain intensity scales streaks
+- **WHEN** the rain intensity is raised at a fixed streak phase
+- **THEN** streak opacity increases while streaks remain vertical
+
+### Requirement: Caustics illuminate shallow submerged surfaces
+
+Sand, rocks and plants visible through shallow water SHALL receive softly drifting, irregular pools of light anchored to the submerged geometry. The pools SHALL dominate a fainter broken network with variable edge width and brighter junctions. The light SHALL modulate the visible material shading before water absorption and reflection. It SHALL fade toward the shoreline and with depth, and soften and dim as rain intensity increases.
+
+#### Scenario: Light flows over the seabed
+- **WHEN** the shallow reef is viewed through the surface and the water phase advances
+- **THEN** broad light pools drift slowly over sand, rock faces and plants, with short strands and brighter points visible within the pools
+
+#### Scenario: Caustics stay below the shoreline
+- **WHEN** the surface refracts a view across the wet-to-dry boundary
+- **THEN** the effect fades in the thin shore water and no caustic light reaches dry sand
+
+#### Scenario: Rain softens the caustics
+- **WHEN** the same reef view switches from sunset to rainy
+- **THEN** the light pools become dimmer and the network recedes with softer edges

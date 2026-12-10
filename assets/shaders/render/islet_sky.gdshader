@@ -1,6 +1,7 @@
 shader_type sky;
 
 uniform float cloud_phase = 0.0;
+uniform float overcast : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 horizon : source_color = vec4(0.99, 0.72, 0.57, 1);
 uniform vec4 upper_sky : source_color = vec4(0.44, 0.60, 0.77, 1);
 uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.35;
@@ -56,5 +57,7 @@ void sky() {
 		float rim = 1.0 - smoothstep(threshold + 0.004, threshold + 0.033, density);
 		lit = mix(lit, cloud_rim.rgb, rim * sunward * warm_face);
 	}
-	COLOR = mix(base, lit, cover);
+	vec3 sky_color = mix(base, lit, cover);
+	float gray = dot(sky_color, vec3(0.2126, 0.7152, 0.0722));
+	COLOR = mix(sky_color, vec3(gray * 0.88), overcast * 0.65);
 }

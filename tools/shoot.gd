@@ -27,6 +27,12 @@ func _capture() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	var scene := ISLET.instantiate()
+	var requested_weather := OS.get_environment("SLIME_WEATHER")
+	if not requested_weather.is_empty() and requested_weather not in ["sunset", "rainy"]:
+		push_error("SLIME_WEATHER must be sunset or rainy.")
+		quit(1)
+		return
+	scene.weather_preset = requested_weather
 	viewport.add_child(scene)
 	if viewport.get_camera_3d() == null:
 		push_error("Graybox scene did not finish building its camera.")
@@ -60,7 +66,8 @@ func _capture() -> void:
 			return
 		var pos: Vector3 = scene.camera.global_position
 		report[shot_name] = {"eye": [pos.x, pos.y, pos.z], "target_xz": shot["target_xz"],
-			"fov_deg": scene.camera.fov, "resolution": [FRAME.x, FRAME.y]}
+			"fov_deg": scene.camera.fov, "resolution": [FRAME.x, FRAME.y],
+			"weather": scene.weather_preset}
 		metrics[shot_name] = {
 			"frame_ms": frame_ms,
 			"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),

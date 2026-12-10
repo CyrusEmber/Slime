@@ -58,6 +58,14 @@ func _build_viewport() -> void:
 	add_child(viewport)
 	mirror = Camera3D.new()
 	mirror.cull_mask = SHORE_MASK
+	viewport.add_child(mirror)
+	refresh_environment()
+	_material.set_shader_parameter("reflect_tex", viewport.get_texture())
+
+
+func refresh_environment() -> void:
+	if mirror == null:
+		return
 	var environment := _source.get_world_3d().environment.duplicate() as Environment
 	environment.fog_enabled = false
 	environment.glow_enabled = false
@@ -65,5 +73,3 @@ func _build_viewport() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	environment.tonemap_exposure = 1.0
 	mirror.environment = environment
-	viewport.add_child(mirror)
-	_material.set_shader_parameter("reflect_tex", viewport.get_texture())

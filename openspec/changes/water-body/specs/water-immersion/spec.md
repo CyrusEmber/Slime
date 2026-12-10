@@ -26,6 +26,27 @@ The submersion filter SHALL become a no-op when no part of the view segment is b
 - **WHEN** a capture is taken with the camera fully above water
 - **THEN** the submersion filter adds no visible underwater tint or haze
 
+### Requirement: Flotation depends on per-object density
+
+Each buoyant body SHALL have a density ratio relative to water. With the same geometry and unit buoyancy gain, raising the ratio below 1.0 SHALL make the body settle deeper. A ratio above 1.0 SHALL cause an unsupported body to sink in still water. The ratio MAY be configured independently of the body's dry-land solver mass.
+
+#### Scenario: Equal-sized rigid bodies of different density
+- **WHEN** identical boxes with ratios 0.32 and 0.72 are left to settle in still water
+- **THEN** the denser box settles lower and submerged volume fractions are within 0.04 of the configured ratios
+
+#### Scenario: Denser than water
+- **WHEN** a box with a ratio of 1.20 is dropped into sufficiently deep still water
+- **THEN** it becomes fully submerged and continues to descend without external support
+
+### Requirement: Rigid water entry responds to orientation
+
+A buoyant rigid body SHALL resist entry in proportion to its area projected onto the water surface and its immersion. Projected area SHALL come from the object's geometry and orientation.
+
+#### Scenario: Same-height end-first and broadside drops
+- **WHEN** the same elongated floating body is dropped in still water with the same lowest-point clearance, once end-first and once broadside
+- **THEN** broadside sheds downward speed faster
+- **AND** end-first reaches greater penetration and takes longer to rise 0.02 m from its deepest centre position
+
 ### Requirement: A deformable body floats by displaced volume
 
 Buoyancy SHALL be computed from the body's current deformed surface, so that a squashed body displaces a different volume than a round one, and the floating height reflects the body's density relative to water.
@@ -56,7 +77,7 @@ The force applied to the body SHALL be frame-rate independent.
 
 ### Requirement: A rigid prop floats with orientation
 
-A floating prop SHALL settle with a natural list rather than remaining perfectly level, and SHALL stay near its spawn point in still water.
+A floating prop SHALL be free to pitch and roll as its centre of buoyancy changes, and SHALL stay near its spawn point in still water.
 
 #### Scenario: Driftwood settles
 - **WHEN** the prop is dropped from 0.3 m above the surface

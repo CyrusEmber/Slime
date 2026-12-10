@@ -41,17 +41,19 @@
 
 ## 6. Ripples and wake
 
-- [x] 6.1 Implement a 256×256 ripple field with a texel-snapped origin and a fixed 1/60 s simulation step.
-- [x] 6.2 Wire the field into the water shader as a displacement and a derived normal. Verify the water surface shows the injected rings in a debug capture. → fixed RGBA8 clamping bug (stored h*0.5+0.5, decode r*2-1 on read); moved normal perturbation to fragment() since the mesh is 1 m/quad. `probe_wake6` `top_wake.png` shows concentric rings on open water. `ripple_binder.gd` pushes `height_field` and `ripple_rect` every frame; `ripple_gain` uniform added.
-- [x] 6.3 Implement the source-parameter table (radius, speed, wavelength, amplitude, lifetime, ring count). Verify two entries at one third and full speed produce a 3:1 peak amplitude ratio within 15%, reported by `tests/test_ripples.gd`. → amplitude 0.0033 → peak 0.000576; amplitude 0.0100 → peak 0.001746; ratio 3.030. `PASS_ratio=true`. Decay: first-step peak 0.4578, peak after 300 steps 0.0051.
-- [x] 6.4 Add the driftwood wake emitter at 0.1 s intervals above 0.15 m/s. Verify a V-shaped wake is visible in the `seabed_detail` capture. → `scripts/environment/ripple_wake.gd` injects one source per 0.1 s above 0.15 m/s. Three-viewport rotation (cur/prev/spare) prevents read/write hazard. `probe_wake6`: 32 injections over 190 steps, peak=0.638 (biased), concentric rings visible in `top_wake.png`.
-- [x] 6.5 Record the ripple tunables in `docs/modules/islet-environment.md`. Verify `python tools/doc_drift.py` prints `DOC_DRIFT none`. → ripple/wake sub-keys, bias encoding, fragment-stage normals, binder follow, wake emitter all documented. `DOC_DRIFT none`.
+- [x] 6.1 Age world-space sources at 1/60 s and render them through one 256×256 viewport. The 10-second movement test keeps live sources fixed as the texture window follows the body. The review probe also shifts the window 2 m east and 1 m north with a visible entry ring in the overlap.
+- [x] 6.2 Use the field for fragment normals and crest highlights. Gerstner waves continue to displace the water mesh. The review probe shows the entry ring, wake and raindrop rings.
+- [x] 6.3 Connect the playable slime’s entry signal to the ripple emitter. The real-drop test sees zero rings for a 0.02 m drop and a ring for a 1.00 m drop. Two uncapped impacts at 1.2 and 3.6 m/s give a 3.00:1 source amplitude ratio. The reviewed 1.00 m drop emitted a 4.23 mm source.
+- [x] 6.4 Generate a two-arm wake from the stock driftwood emitter at 0.6 m/s. The seabed-detail comparison shows its V, with a faint lower arm over the reef. The probe had 17 live wake samples.
+- [x] 6.5 Document the viewport, tunables and capture workflow in `docs/modules/islet-environment.md`.
 
 ## 7. Driftwood
 
 - [x] 7.1 Generate one rigid log from the configured shore anchor. The real-scene test checks that it spawns in water in the playable scene and stays out of the review scene.
-- [x] 7.2 Apply buoyancy and drag at five probe points. The Jolt regression drops the generated log from 0.30 m with 18° pitch and 6° roll. Last motion above the settling thresholds was at 1.067 s. From 2–12 s the maximum horizontal drift was 0.045 m and axial pitch stayed below 0.01°. Final centre was 0.040 m below water.
+- [x] 7.2 Use the reusable rigid-body water response for the playable log. The tilted-drop regression settles in 1.58 s with about 0.01 m drift. An orientation-matched drop gains entry resistance from the collider’s projected area and derives its ripple from the contact footprint.
 - [x] 7.3 Document the generator, probes and drag in `docs/modules/islet-environment.md`. The owner-file and JSON-key drift check passes.
+- [x] 7.4 Compare the same driftwood from 0.55 m of lowest-point clearance. Both entries hit at 3.215 m/s. End-first reaches 0.460 m penetration and first rises 0.02 m at 0.433 s. Broadside reaches 0.129 m and first rises 0.02 m at 0.233 s. Source heights are 4.26 mm and 9.00 mm, respectively.
+- [x] 7.5 Verify relative density on two body types. Identical boxes set to 0.32 and 0.72 settle at 0.320 and 0.720 submerged fractions. A 1.20-density box sinks. The soft-body regression compares slimes at 0.35 and 0.78 with matching solver mass.
 
 ## 8. Planar reflection
 
@@ -61,11 +63,44 @@
 
 ## 9. Rain preset
 
-- [ ] 9.1 Add the `rainy` block to `data/render.json` and a `weather` key selection in `islet_sunset.gd`. Verify the `beach` shot under `rainy` differs from `sunset` and the `sunset` capture is unchanged.
-- [ ] 9.2 Add rain streaks and mist to `islet_post.gdshader`. Verify streaks are vertical and their alpha follows `intensity`.
-- [ ] 9.3 Wire Poisson rain ripples at the configured intensity. With rain intensity set to zero, no rain-driven rings should appear.
+- [x] 9.1 Add the selectable `rainy` profile. All ten matched sunset and rainy views rendered. In the beach view, mean saturation moves from 0.5291 to 0.4189 and median luma from 0.4402 to 0.4460. The post-change sunset beach, reef and sky retained their pre-change luma and saturation readings.
+- [x] 9.2 Add vertical rain streaks and mist to the existing canvas pass. The rainy beach shows two vertical streak layers and water rings. Streak opacity is the layer mask multiplied by rain intensity. The integration test verifies that gameplay advances the streak phase and the rainy review holds it fixed.
+- [x] 9.3 Generate Poisson rain ripples over wet ground in the active window. At 60 attempts/s, the reviewed frame had 26 live drops across the field. The zero-rate check confirms that existing rain rings expire without new drops.
+
+## 10. Slime readability
+
+- [x] 10.1 Render the slime in the opaque color pass while retaining its jelly shading. The matched grazing and steep shoreline captures show the submerged contour in `screenshots/islet/slime_readability_after/comparison.png`.
+- [x] 10.2 Start the slime entry crest at about 0.50 m, near its body radius. In the matched one-metre drop, source amplitude rose from 4.23 mm to 8.46 mm. Wet movement uses body-scaled wake samples.
+
+## 11. Slime splash
+
+- [x] 11.1 Add airborne droplets and a broken pale foam rim to brisk slime entry. The matched one-metre drop has 17 live droplets and a visible rim at 100 ms. By 600 ms both effects have cleared and the ripple is visible. See `screenshots/islet/slime_splash_final/comparison.png`.
+- [x] 11.2 Gate side spray to wet, fast movement or a sharp turn in the shallows. The splash test reports zero airborne droplets for slow wading and six for each brisk-wade and sharp-turn case. Deep or dry movement stays quiet.
+
+## 12. Seabed caustics
+
+- [x] 12.1 Apply moving caustic light to submerged receivers. In the matched reef and close-up views, the light follows the sand and rock faces and fades toward deep water. The fixed-camera probe shows bands shifting between water phases 1.75 and 2.45.
+- [x] 12.2 Soften and dim the light with the rainy preset. The same close-up with the effect toggled gives a 99th-percentile luma gain of 0.0454 in sunset and 0.0115 in rain. The full suite passes 19/19, including the weather test for preset loading and switching in play.
+- [x] 12.3 Capture and review matched sunset and rainy views in `screenshots/islet/seabed_caustics_review/` and `screenshots/islet/seabed_caustics_rain_review/`. Reef depth span is 0.2487 and 0.2254 respectively against a 0.10 minimum. Reef foam contrast is 0.2202 and 0.1986 against the 0.13 spec target. Both rounds remain unpromoted while baseline scene style targets still fail.
+- [x] 12.4 Use `ref/WaterRibbon.png` to tune the flow and hierarchy. Broad light pools drift over sand, rock and plants. Broken cell edges and junctions add faint detail. The 54-frame motion capture is in `screenshots/islet/caustic_flow_probe/`.
+- [x] 12.5 Check shore masking and weather against a fixed camera with the effect toggled. Two dry sand regions measure zero mean absolute luma change. Sunset seabed luma changes span −0.0162 to +0.0370 from the 1st to the 99th percentile. Rain reduces the 99th-percentile gain to +0.0078.
+- [x] 12.6 Review `screenshots/islet/caustic_flow_review/` and `screenshots/islet/caustic_flow_rain_review/`. Reef depth span measures 0.2621 in sunset and 0.2250 in rain. Foam contrast measures 0.2202 and 0.1986. Both exceed the water spec targets. Baseline scene style misses remain.
+- [x] 12.7 Lift the pools and local network in shallow water. The matched sunset close-up in `screenshots/islet/caustic_light_review/` shows 99th-percentile luma increases of 0.0118 on the sampled submerged sand and 0.0112 on the rock face. Two dry sand regions measure zero mean absolute luma change. Reef depth span is 0.2688 and foam contrast is 0.2202.
+
+## 13. Displaced water on slime entry
+
+- [x] 13.1 Capture matched vertical and oblique entries from one camera with the current splash. See `screenshots/islet/directional_impact_baseline/`.
+- [x] 13.2 Add the contact depression, directional water crown, crown-fed drops and two decelerating crests. The impact check exercises vertical and oblique drops. Fast wading and sharp turns still emit six side drops each.
+- [x] 13.3 Review the fixed-camera baseline and candidate at 1280 × 720. The baseline shows the pale rim and 22 airborne drops by 100 ms in both views. The candidate records a 10.7 mm surface-field depression at 50 ms, five large drops at 100 ms and five large plus 18 small at 167 ms. At 100 ms the oblique crown reaches 0.186 m high and 0.614 m out in front, versus 0.057 m high and 0.505 m out behind. At 550 ms crown and droplets have cleared and the outer/inner crest heights are 6.0/3.6 mm. At 1000 ms both crests still register at 2.4/1.4 mm. See the two comparison sheets and `metrics.json` in `screenshots/islet/directional_impact_final/`. The full suite passes 19/19, documentation drift is clear and the change validates in strict mode. Visual review rejected the appearance of the impact waves.
+
+## 14. Directional mesh wave on slime entry
+
+- [x] 14.1 Capture the rejected lighting-only effect from the original 1280 × 720 camera for both vertical and oblique drops. See `screenshots/islet/entry_mesh_wave_before/`.
+- [x] 14.2 Replace the two lit rings with a depression and one crest that displace the water mesh. Bias the crest's reach and height by the entry velocity. Retain the existing crown, drops and shallow-water spray.
+- [ ] 14.3 Capture both entries again, record the displacement profiles and run verification.
 
 ## Workflow follow-up
 
-- Run `python tests/run.py`, `python tools/doc_drift.py` and a full ten-shot capture; paste the metric line.
+- The full gameplay suite passes 16/16, the round tool passes 5/5, the documentation drift check is clear, and the OpenSpec change validates in strict mode.
+- The ten-shot weather review is in `screenshots/islet/weather_rain_round/`. At the reef, rain yields depth span 0.2394 and foam contrast 0.1986. The slowest rainy review view measures 5.64 ms. The round remains unpromoted while overall style targets fail.
 - Archive the change with `openspec archive water-body` once the water spec is adopted into `openspec/specs/`.
