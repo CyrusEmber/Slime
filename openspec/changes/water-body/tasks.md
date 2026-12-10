@@ -97,7 +97,7 @@
 
 - [x] 14.1 Capture the rejected lighting-only effect from the original 1280 × 720 camera for both vertical and oblique drops. See `screenshots/islet/entry_mesh_wave_before/`.
 - [x] 14.2 Replace the two lit rings with a depression and one crest that displace the water mesh. Bias the crest's reach and height by the entry velocity. Retain the existing crown, drops and shallow-water spray.
-- [ ] 14.3 Capture both entries again, record the displacement profiles and run verification.
+- [x] 14.3 Match the original camera, impact velocities and ten capture times. At 50 ms the displacement field dips by 32.4 mm. At 267 ms the vertical crest is 0.84 m from contact on both sides. The oblique crest reaches 1.00 m forward and 0.69 m back, with heights of 48.2 and 22.4 mm before shoreline damping. Drop counts match at all captured times. See both comparison sheets and `metrics.json` in `screenshots/islet/entry_mesh_wave_trial/`. The separate Forward+ probe measured 2.44–2.56 ms for the active entry views. The full suite passes 19/19, doc drift is clear and strict validation passes. Visual review rejected the appearance of the single crest. Retain the matched captures and measured displacement for the next pass.
 
 ## Workflow follow-up
 
