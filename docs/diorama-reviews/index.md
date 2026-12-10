@@ -27,3 +27,7 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-10 | water_planar_01 | 9e0c97c | planar camera with replacement reef material | beach luma_p50=0.4399 clip_high=0 saturation_mean=0.529 shadow_hue_deg=135.8 frame_ms=2.774 draw_calls=90 | revert (off-view rock pixels changed) |
 | 2026-12-10 | water_planar_02 | 9e0c97c | retain original reef material in main view | beach luma_p50=0.4402 clip_high=0 saturation_mean=0.5291 shadow_hue_deg=135.7 frame_ms=2.777 draw_calls=90 | superseded by water_planar_03 |
 | 2026-12-10 | water_planar_03 | 9e0c97c | clip shore stones in mirror only | beach luma_p50=0.4402 clip_high=0 saturation_mean=0.5291 shadow_hue_deg=135.7 frame_ms=2.535 draw_calls=90 reef depth_span=0.2624 foam_contrast=0.2202, 35° off/auto=1.958/4.756 ms | continue (whole-frame targets fail) |
+| 2026-12-10 | islet_wet_dry_01 | dd26cbb | | beach luma_p50=0.4402 clip_high=0 saturation_mean=0.5291 shadow_hue_deg=135.7 frame_ms=2.875 draw_calls=90 | pending |
+| 2026-12-10 | islet_grass_batch | dd26cbb | | hero luma_p50=0.4874 clip_high=0 saturation_mean=0.5115 shadow_hue_deg=121.1 frame_ms=2.408 draw_calls=74 | pending |
+| 2026-12-10 | islet_wet_01 | dd26cbb | | beach luma_p50=0.4195 clip_high=0 saturation_mean=0.4966 shadow_hue_deg=130.7 frame_ms=2.602 draw_calls=90 | pending |
+| 2026-12-10 | islet_wet_02 | dd26cbb | | beach luma_p50=0.4261 clip_high=0 saturation_mean=0.4972 shadow_hue_deg=133.3 frame_ms=2.818 draw_calls=90 | pending |

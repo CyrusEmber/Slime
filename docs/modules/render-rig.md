@@ -3,6 +3,8 @@ owner_files:
   - scripts/render/islet_sunset.gd
   - data/render.json
   - assets/shaders/render/islet_post.gdshader
+  - tools/measure_islet.py
+  - tests/test_measure_islet.py
 ---
 
 # Render rig (lighting, sky, post-process, camera presets)
@@ -15,6 +17,7 @@ Controls how the frame looks: sunset key light, sky + clouds, Environment settin
 
 - The islet generator passes `data/render.json#sunset` to `scripts/render/islet_sunset.gd`, which assigns a Godot Environment resource to the scene's WorldEnvironment.
 - The capture tool reads the presets in `data/render.json#camera.shots` through the islet scene. Keep preset transforms fixed between rounds in the same review.
+- `tools/measure_islet.py --roi SHOT X0 Y0 X1 Y1` adds mean luma for a rectangle with exclusive right and bottom edges. Hold the rectangle and camera fixed across wetness captures.
 
 ## 3. Invariants
 

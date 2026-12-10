@@ -3,6 +3,8 @@ extends Node3D
 const PropsGen = preload("res://scripts/gen/props.gd")
 const IsletAssets = preload("res://scripts/environment/islet_assets.gd")
 const Reflection = preload("res://scripts/environment/water_reflection.gd")
+const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
+const MeshBatch = preload("res://scripts/environment/mesh_batch.gd")
 const ORIGIN := Vector2(-3.2, 2.8)
 const RADII := Vector2(7.3, 5.5)
 const SEGMENTS := 96
@@ -15,10 +17,17 @@ const RINGS := [
 	[2.0, -1.55, "#597e80"], [7.0, -2.0, "#526f76"]
 ]
 
-func build_environment(environment: Dictionary, animate_water: bool) -> void:
-	_build_land(environment)
+var _material_library := MaterialLibrary.new()
+
+
+func build_environment(environment: Dictionary, animate_water: bool) -> bool:
+	if not _material_library.load_config(MaterialLibrary.CONFIG_PATH, ["islet_sand", "islet_grass"]):
+		return false
+	var sand := _material_library.get_material("islet_sand")
+	var grass := _material_library.get_material("islet_grass")
+	_build_land(environment, sand)
 	_build_water(animate_water, environment)
-	_build_grass(environment["grass_patches"])
+	_build_grass(environment["grass_patches"], grass)
 	var clipped_rock := ShaderMaterial.new()
 	clipped_rock.shader = preload("res://assets/shaders/environment/shore_rock.gdshader")
 	clipped_rock.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
@@ -44,6 +53,7 @@ func build_environment(environment: Dictionary, animate_water: bool) -> void:
 	_build_wall(clipped_rock)
 	_build_reef(clipped_rock)
 	add_child(preload("res://scripts/environment/islet_seabed.gd").build(self))
+	return true
 
 func _coast_radius(angle: float) -> float:
 	return 1.0 + 0.10 * cos(3 * angle + 0.5) + 0.055 * sin(5 * angle - 0.2) + 0.025 * cos(8 * angle)
@@ -58,7 +68,7 @@ func height_at(x: float, z: float) -> float:
 			return remap(radius, inner[0], outer[0], inner[1], outer[1])
 	return RINGS.back()[1]
 
-func _build_land(environment: Dictionary) -> void:
+func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 	# Sub-rings give the faceted shader planes to light; colour comes from height bands in the shader.
 	var profile: Array[Vector2] = []
 	for i in range(1, RINGS.size()):
@@ -107,8 +117,6 @@ func _build_land(environment: Dictionary) -> void:
 					st.add_vertex(previous[j])
 		previous = points
 	st.generate_normals()
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://assets/shaders/environment/islet_sand.gdshader")
 	var patches := PackedVector4Array()
 	patches.resize(16)
 	var patch_list: Array = environment["grass_patches"]
@@ -208,12 +216,10 @@ func _build_ripple_binder(water: MeshInstance3D, field: Node, material: ShaderMa
 	binder.set("material", material)
 	return binder
 
-func _build_grass(patches: Array) -> void:
+func _build_grass(patches: Array, material: Material) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 371
 	var tuft := IsletAssets.grass_tuft(12)
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://assets/shaders/environment/islet_grass.gdshader")
 	for patch in patches:
 		var center := Vector2(patch[0], patch[1])
 		var radii := Vector2(patch[2], patch[3])
@@ -229,22 +235,15 @@ func _build_grass(patches: Array) -> void:
 		_add_grass_batch(tuft, material, transforms)
 
 func _add_grass_batch(tuft: Mesh, material: Material, transforms: Array[Transform3D]) -> void:
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.use_colors = true
-	batch.mesh = tuft
-	batch.instance_count = transforms.size()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = transforms.size() * 31 + 7
-	for i in transforms.size():
-		batch.set_instance_transform(i, transforms[i])
+	var tints := PackedColorArray()
+	for _index in transforms.size():
 		# Per-instance tint breaks the "one tuft stamped everywhere" read.
 		var warm := rng.randf_range(0.90, 1.08)
-		batch.set_instance_color(i, Color(warm * rng.randf_range(0.94, 1.04), warm * 0.98, warm * rng.randf_range(0.86, 0.98)))
-	var grass := MultiMeshInstance3D.new()
-	grass.multimesh = batch
-	grass.material_override = material
-	add_child(grass)
+		tints.append(Color(warm * rng.randf_range(0.94, 1.04), warm * 0.98,
+				warm * rng.randf_range(0.86, 0.98)))
+	add_child(MeshBatch.build(tuft, material, transforms, tints))
 
 func _build_dune_details(environment: Dictionary, clipped: ShaderMaterial) -> void:
 	var rng := RandomNumberGenerator.new()

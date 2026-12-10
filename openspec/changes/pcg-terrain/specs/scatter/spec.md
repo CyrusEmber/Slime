@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how props are placed on a sampled surface: zones and stamps decide where a region is filled, a density field decides where within it, minimum spacing removes overlaps, and batching keeps the draw-call budget.
+Defines how zones, stamps, density and spacing place props on a sampled surface.
 
 ## ADDED Requirements
 
@@ -110,13 +110,13 @@ The same rule, surface and seed SHALL produce the same instance transforms in th
 - **WHEN** the same rule is built twice
 - **THEN** every transform matches index for index
 
-### Requirement: Batching keeps the draw-call budget
+### Requirement: Scatter provides render placements and optional collision
 
-Instances of one asset and one material SHALL be emitted as a single multi-mesh draw, and collision SHALL be opt-in per rule.
+Scatter SHALL supply the surviving asset placements to the procedural prop batch builder. Collision SHALL be opt-in per rule.
 
-#### Scenario: One draw per group
-- **WHEN** a rule places 200 instances of one asset
-- **THEN** at most one `MultiMeshInstance3D` is added for that rule
+#### Scenario: Scatter passes surviving placements to rendering
+- **WHEN** density and spacing select placements for a valid prop recipe
+- **THEN** scatter hands off the asset id, world transform and stable seed for every survivor
 
 #### Scenario: Collision is opt-in
 - **WHEN** a rule sets `collision` to `none`
@@ -124,7 +124,7 @@ Instances of one asset and one material SHALL be emitted as a single multi-mesh 
 
 ### Requirement: Rules validate before building
 
-A rule referencing a missing asset, a missing material id, or an out-of-range density map type SHALL fail before any instance is created. A stamp referencing an unknown rule id, a zone role outside the configured role list, or an exclusion pair naming an unknown role SHALL fail the same way.
+A rule referencing a missing asset, an asset with an unknown material id, or an unsupported density map type SHALL fail before any instance is created. A stamp referencing an unknown rule id, a zone role outside the configured role list, or an exclusion pair naming an unknown role SHALL fail the same way.
 
 #### Scenario: Bad rule aborts the build
 - **WHEN** a rule names an asset that does not exist

@@ -37,8 +37,10 @@ def image_stats(image):
     return scores, luma, rgb.mean(axis=(0, 1)), hist
 
 
-def measure(directory, reference=None):
+def measure(directory, reference=None, roi=None):
     manifest = json.loads((directory / "shots.json").read_text(encoding="utf-8"))
+    if roi and roi[0] not in manifest:
+        raise ValueError(f"Unknown ROI shot: {roi[0]}")
     results = json.loads((directory / "render_metrics.json").read_text(encoding="utf-8"))
     if reference:
         with Image.open(reference) as image:
@@ -48,6 +50,12 @@ def measure(directory, reference=None):
             measured, luma, channels, hist = image_stats(image)
         scores = results[name]
         scores.update(measured)
+        if roi and name == roi[0]:
+            _, x0, y0, x1, y1 = roi
+            height, width = luma.shape
+            if not (0 <= x0 < x1 <= width and 0 <= y0 < y1 <= height):
+                raise ValueError(f"ROI for {name} must be a non-empty rectangle within {width}x{height}")
+            scores["roi_luma_mean"] = float(luma[y0:y1, x0:x1].mean())
         if reference:
             scores.update(delta_luma=float(np.abs(channels - ref_channels).mean()),
                           delta_hue_hist=float(np.abs(hist - ref_hist).sum()),
@@ -74,8 +82,13 @@ if __name__ == "__main__":
     parser.add_argument("capture", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--reference", type=Path)
+    parser.add_argument("--roi", nargs=5, metavar=("SHOT", "X0", "Y0", "X1", "Y1"))
     args = parser.parse_args()
-    values = measure(args.capture, args.reference)
+    try:
+        roi = (args.roi[0], *map(int, args.roi[1:])) if args.roi else None
+        values = measure(args.capture, args.reference, roi)
+    except ValueError as exc:
+        parser.error(str(exc))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(values, indent=2) + "\n", encoding="utf-8")
     for name, scores in values.items():

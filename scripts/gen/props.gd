@@ -1,6 +1,10 @@
 class_name Props
 extends RefCounted
 
+const IsletAssets = preload("res://scripts/environment/islet_assets.gd")
+const PALM_FROND_COUNT := 11
+
+
 static func build_palms(field, cfg: Dictionary, seed_value: int, frond_builder := Callable()) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 400
@@ -44,16 +48,11 @@ static func build_palms(field, cfg: Dictionary, seed_value: int, frond_builder :
 		crown.position = Vector3(0.0, height, -top_offset)
 		palm.add_child(crown)
 
-		var frond_count := 11
 		var frond_len: float  = rng.randf_range(2.3, 2.7)
 		var droop: float      = rng.randf_range(0.95, 1.25)
 
-		for f in frond_count:
-			var frond_yaw: float = f * TAU / float(frond_count) + rng.randf_range(-0.18, 0.18)
-			var stress_idx: float = absf(sin(frond_yaw * 0.5))   # fronds on the lean side sag more
-			var pitch: float = deg_to_rad(rng.randf_range(-18.0, -32.0) - stress_idx * 14.0)
-			var roll:  float = deg_to_rad(rng.randf_range(-8.0, 8.0))
-
+		for f in PALM_FROND_COUNT:
+			var rotation := _frond_rotation(f, rng)
 			var frond_mi := MeshInstance3D.new()
 			if frond_builder.is_valid():
 				frond_mi.mesh = frond_builder.call(frond_len, droop, rng)
@@ -69,12 +68,57 @@ static func build_palms(field, cfg: Dictionary, seed_value: int, frond_builder :
 			fmat.backlight       = Color(0.30, 0.42, 0.12)
 			frond_mi.set_surface_override_material(0, fmat)
 
-			frond_mi.rotation = Vector3(pitch, frond_yaw, roll)
+			frond_mi.rotation = rotation
 			crown.add_child(frond_mi)
 
 		root.add_child(palm)
 
 	return root
+
+
+static func make_palm_parts(variant_seed: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = variant_seed
+	var height := rng.randf_range(3.8, 4.6)
+	var lean := rng.randf_range(7.0, 12.0)
+	var trunk := _make_trunk_mesh(height, lean, rng)
+	var crown_offset := Vector3(0.0, height, -height * tan(deg_to_rad(lean)))
+	var length := rng.randf_range(2.3, 2.7)
+	var droop := rng.randf_range(0.95, 1.25)
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for index in PALM_FROND_COUNT:
+		var basis := Basis.from_euler(_frond_rotation(index, rng))
+		var frond := IsletAssets.palm_frond(length, droop, rng)
+		var arrays := frond.surface_get_arrays(0)
+		var frond_vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var frond_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var frond_colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var brightness := rng.randf_range(0.78, 1.12)
+		for vertex in frond_vertices.size():
+			vertices.append(crown_offset + basis * frond_vertices[vertex])
+			normals.append(basis * frond_normals[vertex])
+			var color := frond_colors[vertex]
+			colors.append(Color(color.r * brightness, color.g * brightness, color.b * brightness))
+
+	var crown := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	crown.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return {"trunk": trunk, "crown": crown}
+
+
+static func _frond_rotation(index: int, rng: RandomNumberGenerator) -> Vector3:
+	var yaw := index * TAU / PALM_FROND_COUNT + rng.randf_range(-0.18, 0.18)
+	# Fronds on the lean side sag more.
+	var sag := absf(sin(yaw * 0.5))
+	var pitch := deg_to_rad(rng.randf_range(-18.0, -32.0) - sag * 14.0)
+	var roll := deg_to_rad(rng.randf_range(-8.0, 8.0))
+	return Vector3(pitch, yaw, roll)
 
 
 static func build_rocks(field, cfg: Dictionary, seed_value: int) -> Node3D:

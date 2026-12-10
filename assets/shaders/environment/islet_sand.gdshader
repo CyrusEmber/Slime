@@ -11,6 +11,8 @@ uniform vec3 stones[8];
 uniform int stone_count = 0;
 uniform vec2 wall_x_range = vec2(-10.7, -2.32);
 uniform float facet : hint_range(0.0, 1.0) = 1.0;
+uniform float sand_darkening : hint_range(0.0, 1.0) = 0.0;
+global uniform float world_wetness;
 
 varying vec3 world_pos;
 
@@ -80,10 +82,11 @@ void fragment() {
 	col *= 0.955 + 0.09 * grain;
 
 	float occlusion = contact(xz);
-	ALBEDO = col * mix(1.0, occlusion, 0.7);
+	float height_wet = 1.0 - smoothstep(0.03, 0.17, y);
+	float wet = max(height_wet, world_wetness);
+	ALBEDO = col * mix(1.0, occlusion, 0.7) * (1.0 - sand_darkening * (wet - height_wet));
 	AO = occlusion;
 
-	float wet = 1.0 - smoothstep(0.03, 0.17, y);
 	ROUGHNESS = mix(0.93, 0.24, wet);
 	SPECULAR = mix(0.22, 0.55, wet);
 }

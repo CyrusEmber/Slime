@@ -28,9 +28,9 @@ static func _leaf(st: SurfaceTool, spine: PackedVector3Array, side: Vector3, wid
 			_face(st, p - side*w, next_middle, q - side*next_w, c0, c1, c1)
 			_face(st, p + side*w, q + side*next_w, next_middle, c0, c1, c1)
 
-static func grass_tuft(blades := 12) -> ArrayMesh:
+static func grass_tuft(blades := 12, seed_value := 9182) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 9182
+	rng.seed = seed_value
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for blade in blades:
