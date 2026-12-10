@@ -6,6 +6,10 @@ extends Camera3D
 @export var look_height := 0.48
 @export var smooth := 8.0
 @export var critically_damped := false
+## Height above the waterline at which the follow camera stops sinking. Water
+## has no collider, so the obstacle ray never sees it; without this ramp the
+## view snaps through the surface.
+@export var water_ramp_m := 0.5
 
 const COLLISION_MARGIN := 0.18
 const ORBIT_SENSITIVITY := 0.008
@@ -78,9 +82,22 @@ func _physics_process(delta: float) -> void:
 	var shoulder := basis.x * shoulder_offset
 	var orbit := (basis.z * cos(elevation) + Vector3.UP * sin(elevation)) * offset.length()
 	var desired := _follow_center + orbit + shoulder
+	desired = _ramp_above_water(desired)
 	var pivot := c + Vector3.UP * look_height
 	global_position = _clear_camera_position(pivot, desired)
 	look_at(pivot + shoulder, Vector3.UP)
+
+func _ramp_above_water(position: Vector3) -> Vector3:
+	var level := 0.0
+	var settings := get_node_or_null("/root/WaterSettings")
+	if settings != null:
+		level = float(settings.water.get("level", 0.0))
+	var ceiling := level + water_ramp_m
+	if position.y >= ceiling:
+		return position
+	var t := clampf((ceiling - position.y) / water_ramp_m, 0.0, 1.0)
+	position.y = lerpf(position.y, ceiling, t)
+	return position
 
 func _clear_camera_position(pivot: Vector3, desired: Vector3) -> Vector3:
 	var query := PhysicsRayQueryParameters3D.create(pivot, desired, _target.collision_mask)

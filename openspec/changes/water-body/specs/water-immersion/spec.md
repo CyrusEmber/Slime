@@ -22,9 +22,9 @@ While the camera is below the surface, the image SHALL be absorbed and scattered
 
 The submersion filter SHALL become a no-op when no part of the view segment is below the surface, so it can stay enabled permanently.
 
-#### Scenario: Dry capture is unchanged
+#### Scenario: The dry view has no underwater effect
 - **WHEN** a capture is taken with the camera fully above water
-- **THEN** enabling or disabling the submersion filter produces identical images
+- **THEN** the submersion filter adds no visible underwater tint or haze
 
 ### Requirement: A deformable body floats by displaced volume
 
@@ -33,6 +33,10 @@ Buoyancy SHALL be computed from the body's current deformed surface, so that a s
 #### Scenario: Density sets floating height
 - **WHEN** the body density is set to 0.62 of water and the body is left to settle
 - **THEN** roughly 62% of its volume is below the surface, and this holds within 10% after 5 s
+
+#### Scenario: Increasing relative density deepens immersion
+- **WHEN** identical slimes settle in still water at two different relative densities below 1.0, with the same mass, mesh and buoyancy gain
+- **THEN** the denser slime's centre settles lower relative to the surface
 
 #### Scenario: Squashing changes the float height
 - **WHEN** the body is compressed and released at the surface

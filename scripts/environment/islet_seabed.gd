@@ -1,7 +1,7 @@
 extends RefCounted
 
 const PropsGen = preload("res://scripts/gen/props.gd")
-const Assets = preload("res://scripts/env/islet_assets.gd")
+const Assets = preload("res://scripts/environment/islet_assets.gd")
 
 # Locations of exposed rock beds, with ellipse radii in metres and bedding direction.
 # The strip between the two large reef groups keeps a channel of open sand.

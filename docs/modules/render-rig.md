@@ -2,7 +2,7 @@
 owner_files:
   - scripts/render/islet_sunset.gd
   - data/render.json
-  - assets/shaders/post.gdshader
+  - assets/shaders/render/islet_post.gdshader
 ---
 
 # Render rig (lighting, sky, post-process, camera presets)
@@ -13,31 +13,29 @@ Controls how the frame looks: sunset key light, sky + clouds, Environment settin
 
 ## 2. Entry and interface
 
-- `scripts/render/islet_sunset.gd` — receives a built scene, applies `data/render.json`.
-- Camera presets live in `data/render.json` under `shots`; `tools/shoot.gd` reads them. **Never change preset transforms between rounds in the same review.**
+- The islet generator passes `data/render.json#sunset` to `scripts/render/islet_sunset.gd`, which assigns a Godot Environment resource to the scene's WorldEnvironment.
+- The capture tool reads the presets in `data/render.json#camera.shots` through the islet scene. Keep preset transforms fixed between rounds in the same review.
 
 ## 3. Invariants
 
 - One directional key light. No second shadow-casting light.
-- No `volumetric_fog`. Depth fog only (`#FFD9A8`, density 0.004).
-- One fullscreen post pass (`assets/shaders/post.gdshader`). If a look needs two passes, it belongs upstream in the material shaders.
+- The sunset rig uses depth fog.
+- The sunset grade uses one fullscreen post pass. Apply material-specific effects in their respective shaders.
 - Clouds and water phases are frozen during capture (deterministic screenshots).
 
 ## 4. Tunables (data/render.json)
 
-| Key | Range / value | Metric |
-|---|---|---|
-| `light.elevation_deg` | 10–14 | `shadow_hue_deg`, `luma_p50` |
-| `light.energy` | ~2.0 | `luma_p50`, `clip_high` |
-| `light.angular_distance` | 3.5 deg | shadow softness |
-| `ambient.color` | `#7C93B8` | `shadow_hue_deg` |
-| `ambient.energy` | ~0.60 | `clip_low` |
-| `tonemap_white` | ~2.4 | `clip_high`, `luma_p50` |
-| `glow.threshold` | ~1.30 | water sparkle only |
-| `post.vignette` | 0.35 | framing |
-| `camera.pitch_deg` | 50 | composition |
-| `camera.distance_m` | 9 | composition |
-| `camera.fov_deg` | 28 | depth compression |
+| Configuration key | Effect |
+|---|---|
+| `data/render.json#sunset.elevation_deg`, `data/render.json#sunset.azimuth_deg` | Sun orientation in degrees and shadow placement |
+| `data/render.json#sunset.key_energy`, `data/render.json#sunset.key_color` | Direct light intensity and tint |
+| `data/render.json#sunset.sun_angular_deg`, `data/render.json#sunset.shadow_blur` | Shadow softness |
+| `data/render.json#sunset.fill_color`, `data/render.json#sunset.fill_energy`, `data/render.json#sunset.fill_sky_share` | Ambient light and sky contribution in shadow |
+| `data/render.json#sunset.white_point`, `data/render.json#sunset.exposure` | Filmic highlight response and exposure |
+| `data/render.json#sunset.glow_threshold`, `data/render.json#sunset.glow_intensity` | Glow onset and intensity |
+| `data/render.json#sunset.saturation`, `data/render.json#sunset.contrast` | Environment colour adjustment |
+| `data/render.json#camera.pitch_deg`, `data/render.json#camera.distance_m`, `data/render.json#camera.fov_deg` | Camera pitch, distance and field of view |
+| `data/render.json#camera.follow_rate` | Response speed of the playable follow camera |
 
 ## 5. How to verify
 
@@ -45,10 +43,9 @@ Controls how the frame looks: sunset key light, sky + clouds, Environment settin
 python tools/round.py <label> <baseline> hero beach cloud_bank
 ```
 
-Pass line: `shadow_hue_deg` 190–260, `luma_p50` 0.42–0.62, `clip_high` < 0.005.
+Compare the measured `shadow_hue_deg`, `luma_p50` and `clip_high` with the [visual targets](../contract.md#metric-targets).
 
 ## 6. Known traps
 
-- Low-angle sun (`elevation_deg` < 10) clips terrain highlights — watch `clip_high`.
-- High `tonemap_white` (> 3.0) flattens the sunset warmth.
-- Camera `fov_deg` > 40 loses the diorama compression; < 20 starts to look like a telephoto photo.
+- When changing sun elevation or the white point, check both terrain highlights and shadow colour in the same capture.
+- Individual presets can override pitch and distance. Use the captured `shots.json` to verify the camera that produced a comparison.

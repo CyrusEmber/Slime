@@ -11,6 +11,8 @@ extends SoftBody3D
 
 @export_range(0.0, 2.0, 0.05) var landing_absorb_time := 0.3
 
+const Gravity := 9.81
+
 var _prev_center := Vector3.ZERO
 var _center := Vector3.ZERO
 var _points := PackedVector3Array()
@@ -25,8 +27,56 @@ var _initialized := false
 var _crawl_direction := Vector3.RIGHT
 var _crawl_neighbors: Array[PackedInt32Array] = []
 
+var _areas := PackedFloat32Array()
+var _volume := 0.0
+var _water: Dictionary = {}
+var _splash_armed := true
+
+signal entered_water(speed: float)
+
 @onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
 @onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
+
+func _ready() -> void:
+	var mat := get_surface_override_material(0) as BaseMaterial3D
+	if mat:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	var settings := get_node_or_null("/root/WaterSettings")
+	if settings != null:
+		_water = settings.water
+	_cache_surface_weights()
+	if not _water.is_empty():
+		pressure_coefficient = float(_water.get("pressure", pressure_coefficient))
+
+func _cache_surface_weights() -> void:
+	if mesh == null:
+		return
+	var arrays := mesh.surface_get_arrays(0)
+	var verts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	_areas.resize(verts.size())
+	_areas.fill(0.0)
+	var signed_volume := 0.0
+	for i in range(0, indices.size(), 3):
+		var a := indices[i]
+		var b := indices[i + 1]
+		var c := indices[i + 2]
+		var area := (verts[b] - verts[a]).cross(verts[c] - verts[a]).length() * 0.5
+		var share := area / 3.0
+		_areas[a] += share
+		_areas[b] += share
+		_areas[c] += share
+		signed_volume += verts[a].dot((verts[b] - verts[a]).cross(verts[c] - verts[a])) / 6.0
+	_volume = absf(signed_volume)
+
+func surface_area() -> float:
+	var sum := 0.0
+	for a in _areas:
+		sum += a
+	return sum
+
+func volume() -> float:
+	return _volume
 
 func _physics_process(delta: float) -> void:
 	var c := body_center()
@@ -48,22 +98,67 @@ func _physics_process(delta: float) -> void:
 	_handle_landing()
 	_handle_jump()
 	_absorb_rebound(vel, delta)
+	_apply_water_forces(vel, delta)
+	_check_water_entry(vel.y)
 	_prev_center = c
+
+func _apply_water_forces(vel: Vector3, delta: float) -> void:
+	if _water.is_empty() or _points.is_empty():
+		return
+	var level := float(_water.get("level", 0.0))
+	var radius := pow(3.0 * _volume / (4.0 * PI), 1.0 / 3.0)
+	if radius <= 0.0:
+		return
+	var depth := level - _center.y
+	var fraction := clampf((depth + radius) / (2.0 * radius), 0.0, 1.0)
+	if fraction <= 0.0:
+		return
+	# Archimedes on the equivalent sphere, then spread evenly over every point.
+	# An even spread translates the body without deforming it; per-point
+	# hydrostatic forces stretch a soft body to about twice its rest height and
+	# the stretch feeds back into the displaced volume.
+	# `density` is the slime's density relative to water, so the water density
+	# that floats it at that fraction is mass / (density * volume). Solving for
+	# the water density leaves total_mass and every impulse tuned against it
+	# untouched, which keeps jump, poke and push behaviour identical.
+	var ratio := float(_water.get("density", 0.62)) * _volume
+	if ratio <= 0.0:
+		return
+	var water_density := total_mass / ratio
+	var buoyancy := Gravity * water_density * _volume * fraction * float(_water.get("buoyancy_gain", 1.0))
+	var damp := float(_water.get("drag", 1.8)) * _volume * fraction * water_density
+	var bias := (Vector3.UP * buoyancy - vel * damp) / float(_points.size())
+	for i in _points.size():
+		apply_force(i, bias)
+
+func _check_water_entry(fall_velocity: float) -> void:
+	if _water.is_empty():
+		return
+	var level := float(_water.get("level", 0.0))
+	var submerged := _center.y < level
+	if submerged and _splash_armed and fall_velocity < -0.8:
+		entered_water.emit(-fall_velocity)
+	_splash_armed = not submerged
 
 func _handle_landing() -> void:
 	if _was_on_ground or not _on_ground:
 		return
-	_impact_speed = _fall_speed
+	_impact_speed = maxf(_fall_speed, 0.0)
 	_absorb_left = landing_absorb_time
 	if _fall_speed > 1.0:
 		_squish_sound.volume_db = linear_to_db(clampf(_fall_speed / 6.0, 0.25, 1.0))
 		_squish_sound.play()
 
 func _absorb_rebound(vel: Vector3, delta: float) -> void:
-	if _absorb_left <= 0.0:
+	if _absorb_left <= 0.0 or landing_absorb_time <= 0.0:
 		return
-	_absorb_left -= delta
-	var max_rise := _impact_speed * landing_restitution
+	_absorb_left = maxf(_absorb_left - delta, 0.0)
+	if landing_restitution >= 1.0:
+		return
+	# The shell continues releasing energy as it recovers from compression.
+	# Attenuate the permitted rebound speed over the absorption window.
+	var elapsed_fraction := 1.0 - _absorb_left / landing_absorb_time
+	var max_rise := _impact_speed * pow(landing_restitution, 1.0 + elapsed_fraction)
 	if vel.y > max_rise:
 		apply_central_impulse(Vector3.DOWN * (vel.y - max_rise) * total_mass)
 
