@@ -21,6 +21,11 @@ window/size/mode=3
 window/size/window_width_override=1920
 window/size/window_height_override=1080
 
+[autoload]
+
+WaterSettings="*res://scripts/environment/water_settings.gd"
+WetnessState="*res://scripts/materials/wetness_state.gd"
+
 [dotnet]
 
 project/assembly_name="SlimeGame"
@@ -75,3 +80,10 @@ reset_playground={
 [physics]
 
 3d/physics_engine="Jolt Physics"
+
+[shader_globals]
+
+world_wetness={
+"type": "float",
+"value": 0.0
+}

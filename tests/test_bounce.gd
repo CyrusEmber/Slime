@@ -12,7 +12,7 @@ var _prev_vy := 0.0
 var _apexes: Array[float] = []
 var _last_low := 0.0
 var _worst_pen := 0.0
-var _cooldown := 0
+var _contact_frames := 0
 var _wait_apex := false
 var _done := false
 
@@ -31,8 +31,10 @@ func _physics_process(delta: float) -> bool:
 	var vy := (c.y - _prev_c.y) / delta
 	var low := _lowest()
 	_worst_pen = max(_worst_pen, 0.1 - low)
-	if _cooldown > 0:
-		_cooldown -= 1
+	if low < 0.105:
+		_contact_frames += 1
+	else:
+		_contact_frames = 0
 
 	if _frames > 20:
 		if _wait_apex:
@@ -45,15 +47,17 @@ func _physics_process(delta: float) -> bool:
 				if _apexes.size() >= LAUNCHES:
 					_finish()
 					return true
-		elif low < 0.105 and absf(vy) < 0.15 and _cooldown == 0:
+		elif _contact_frames >= SETTLE_FRAMES and absf(vy) < 0.15:
 			_slime.apply_central_impulse(Vector3.UP * LAUNCH_SPEED)
-			_cooldown = 20
+			_contact_frames = 0
 			_wait_apex = true
 			_last_low = low
 
 	_prev_c = c
 	_prev_vy = vy
-	return _frames > 3000
+	if _frames > 3000:
+		quit(1)
+	return false
 
 func _finish() -> void:
 	_done = true
@@ -72,10 +76,15 @@ func _finish() -> void:
 	print("apex range=%.3f..%.3f spread=%.3f" % [lo, hi, hi - lo])
 	print("first4_mean=%.3f last4_mean=%.3f drift=%.3f" % [first, last, drift])
 	print("worst_penetration=%.4f" % _worst_pen)
-	print("PASS_10plus_collisions=%s" % str(_apexes.size() >= 10))
-	print("PASS_no_error_accumulation=%s" % str(absf(drift) < 0.15))
-	print("PASS_no_energy_decay=%s" % str(last > first * 0.6))
-	print("PASS_no_explosion=%s" % str(_worst_pen < 0.05))
+	var enough_collisions := _apexes.size() >= 10
+	var repeated := absf(drift) < 0.15
+	var retained_energy := last > first * 0.6
+	var stable := _worst_pen < 0.05
+	print("PASS_10plus_collisions=%s" % enough_collisions)
+	print("PASS_no_error_accumulation=%s" % repeated)
+	print("PASS_no_energy_decay=%s" % retained_energy)
+	print("PASS_no_explosion=%s" % stable)
+	quit(0 if enough_collisions and repeated and retained_energy and stable else 1)
 
 func _center() -> Vector3:
 	var n: int = _slime.point_count()

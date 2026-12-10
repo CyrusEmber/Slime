@@ -42,7 +42,9 @@ func _physics_process(_delta: float) -> bool:
 				Input.action_release("move_right")
 				_finish()
 				return true
-	return _frames > 1200
+	if _frames > 1200:
+		quit(1)
+	return false
 
 func _finish() -> void:
 	var d := _box.global_position - _box_start
@@ -55,6 +57,7 @@ func _finish() -> void:
 	print("PASS_not_launched=%s (peak<3.5m/s)" % str(_box_peak < 3.5))
 	print("PASS_stays_on_ground=%s" % str(absf(_box.global_position.y - 0.5) < 0.15))
 	print("PASS_contact_clean=%s (overlap<0.05)" % str(_worst_overlap < 0.05))
+	quit(0)
 
 func _track_overlap() -> void:
 	var half := 0.5

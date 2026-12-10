@@ -1,0 +1,63 @@
+extends SceneTree
+
+## Exercise the same weather selection that creates the playable render rig.
+const REVIEW := preload("res://scenes/islet_graybox.tscn")
+const PLAYABLE := preload("res://scenes/islet.tscn")
+
+
+func _initialize() -> void:
+	_check.call_deferred()
+
+
+func _check() -> void:
+	var clear := REVIEW.instantiate()
+	clear.weather_preset = "sunset"
+	root.add_child(clear)
+	var clear_rig := clear.get_node("WeatherRig")
+	var clear_water: ShaderMaterial = clear.get_node("Water").material_override
+	var clear_fog: float = clear.get_world_3d().environment.fog_density
+	var clear_ok: bool = (
+			not clear.has_node("Ripples")
+			and is_zero_approx(clear_rig._grade.get_shader_parameter("rain_intensity"))
+			and is_zero_approx(clear_water.get_shader_parameter("caustic_overcast")))
+	clear.free()
+
+	var wet := REVIEW.instantiate()
+	wet.weather_preset = "rainy"
+	root.add_child(wet)
+	var wet_rig := wet.get_node("WeatherRig")
+	var wet_water: ShaderMaterial = wet.get_node("Water").material_override
+	var frozen := wet.get_node("Ripples")
+	var intensity: float = wet_rig._grade.get_shader_parameter("rain_intensity")
+	var wet_ok: bool = (
+			intensity > 0.0 and wet.get_world_3d().environment.fog_density > clear_fog
+			and is_equal_approx(wet_water.get_shader_parameter("caustic_overcast"), intensity)
+			and frozen._waves.size() > 0 and not frozen.is_processing()
+			and not wet_rig.is_processing())
+	var frozen_count: int = frozen._waves.size()
+	wet.free()
+
+	var play := PLAYABLE.instantiate()
+	play.weather_preset = "rainy"
+	root.add_child(play)
+	var play_rig := play.get_node("WeatherRig")
+	var field := play.get_node("Ripples")
+	var first_phase: float = play_rig._grade.get_shader_parameter("rain_phase")
+	for frame in 30:
+		await physics_frame
+	var phase: float = play_rig._grade.get_shader_parameter("rain_phase")
+	var play_ok: bool = phase > first_phase and field._waves.size() > 0
+	var play_water: ShaderMaterial = play.get_node("Water").material_override
+	play.set_weather("sunset")
+	var clear_caustics: float = play_water.get_shader_parameter("caustic_overcast")
+	play.set_weather("rainy")
+	var rainy_caustics: float = play_water.get_shader_parameter("caustic_overcast")
+	var caustics_ok := is_zero_approx(clear_caustics) and is_equal_approx(rainy_caustics, intensity)
+	print("rain_intensity=%.2f review_drops=%d live_drops=%d" % [
+		intensity, frozen_count, field._waves.size(),
+	])
+	print("PASS_clear_preset=", clear_ok)
+	print("PASS_rainy_capture=", wet_ok)
+	print("PASS_rainy_play=", play_ok)
+	print("PASS_caustic_weather_switch=", caustics_ok)
+	quit(0 if clear_ok and wet_ok and play_ok and caustics_ok else 1)

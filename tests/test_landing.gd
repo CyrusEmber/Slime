@@ -10,6 +10,7 @@ const FREE_RESTITUTION := 1.0
 const SETTLE_SPEED := 0.05
 const SETTLE_FRAMES := 30
 const STAGE_LIMIT := 600
+const SLIME := preload("res://scenes/slime.tscn")
 
 var _stage := 0
 var _stage_frames := 0
@@ -31,7 +32,14 @@ func _initialize() -> void:
 
 func _spawn(x: float, restitution: float) -> void:
 	var room: Node = load("res://scenes/test_room.tscn").instantiate()
-	var slime: SoftBody3D = room.get_node("Slime")
+	# Use the island's body for the island landing profile on level ground.
+	var tunable_slime := room.get_node("Slime") as SoftBody3D
+	# Release the unused material before freeing the body in headless mode.
+	tunable_slime.set_surface_override_material(0, null)
+	room.remove_child(tunable_slime)
+	tunable_slime.queue_free()
+	var slime := SLIME.instantiate() as SoftBody3D
+	room.add_child(slime)
 	slime.position = Vector3(x, DROP_HEIGHT, 0)
 	slime.set("landing_restitution", restitution)
 	root.add_child(room)
@@ -89,17 +97,25 @@ func _record() -> void:
 
 func _advance() -> bool:
 	if _stage == 0:
+		var room := _slime.get_parent()
+		root.remove_child(room)
+		room.queue_free()
 		_stage = 1
-		_spawn(6.0, FREE_RESTITUTION)
+		_spawn(0.0, FREE_RESTITUTION)
 		return false
 	var drop: Dictionary = _results[0]
 	var free: Dictionary = _results[1]
 	print("--- result ---")
 	print("worst_penetration=%.4f" % _worst_pen)
-	print("PASS_absorbed=%s (rebound_rise<0.30)" % str(drop["rebound_rise"] >= 0.0 and drop["rebound_rise"] < 0.30))
-	print("PASS_settles=%s (settle_frame>0)" % str(drop["settle_frame"] > 0))
-	print("PASS_param_matters=%s (free rebound>%.2f)" % [str(free["rebound_rise"] > drop["rebound_rise"]), drop["rebound_rise"]])
-	print("PASS_no_explosion=%s (pen<0.05)" % str(_worst_pen < 0.05))
+	var absorbed: bool = drop["rebound_rise"] >= 0.0 and drop["rebound_rise"] < 0.30
+	var settles: bool = drop["settle_frame"] > 0
+	var param_matters: bool = free["rebound_rise"] > drop["rebound_rise"]
+	var stable := _worst_pen < 0.05
+	print("PASS_absorbed=%s (rebound_rise<0.30)" % absorbed)
+	print("PASS_settles=%s (settle_frame>0)" % settles)
+	print("PASS_param_matters=%s (free rebound>%.2f)" % [param_matters, drop["rebound_rise"]])
+	print("PASS_no_explosion=%s (pen<0.05)" % stable)
+	quit(0 if absorbed and settles and param_matters and stable else 1)
 	return true
 
 func _center() -> Vector3:

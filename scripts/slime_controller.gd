@@ -9,8 +9,10 @@ const ANCHOR_GRAB_SPEED := 0.85
 const ANCHOR_BRAKE_ACCEL := 9.0
 const ANCHOR_CRAWL_PRESSURE_LIMIT := 5.5
 const PRESSURE_CHANGE_RATE := 48.0
+const GRAVITY := 9.81
 
 @export var target_speed: float = 2.2
+@export var jump_impulse: float = 4.0
 @export var accel: float = 30.0
 @export var crawl_enabled := false
 @export var anchor_crawl_enabled := false
@@ -21,7 +23,12 @@ const PRESSURE_CHANGE_RATE := 48.0
 
 @export_range(0.0, 2.0, 0.05) var landing_absorb_time := 0.3
 
+@export var water_enabled := true
+## Relative to water. Zero uses the default from environment.json.
+@export_range(0.0, 3.0, 0.01, "or_greater") var relative_density := 0.0
+
 @export_group("Charged Jump")
+@export var charged_jump_enabled := false
 @export_range(0.05, 3.0, 0.01, "suffix:s") var jump_charge_time := 0.65
 @export_range(0.0, 12.0, 0.1, "suffix:m/s") var min_jump_speed := 2.0
 @export_range(0.1, 12.0, 0.1, "suffix:m/s") var max_jump_speed := 4.2
@@ -53,9 +60,62 @@ var _crawl_blend := 0.0
 var _crawl_vertices := PackedInt32Array()
 var _crawl_neighbors: Array[PackedInt32Array] = []
 
+var _areas := PackedFloat32Array()
+var _volume := 0.0
+var _water: Dictionary = {}
+var _splash_armed := true
+
+signal entered_water(speed: float)
+
+var last_water_entry_velocity := Vector3.ZERO
+
 @onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
 @onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
-@onready var _configured_pressure := pressure_coefficient
+var _configured_pressure := 0.0
+
+func _ready() -> void:
+	if water_enabled:
+		var mat := get_surface_override_material(0) as BaseMaterial3D
+		if mat:
+			# The water surface reads the opaque scene color.
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		var settings := get_node_or_null("/root/WaterSettings")
+		if settings != null:
+			_water = settings.water
+	_cache_surface_weights()
+	if not _water.is_empty():
+		pressure_coefficient = float(_water.get("pressure", pressure_coefficient))
+	_configured_pressure = pressure_coefficient
+
+func _cache_surface_weights() -> void:
+	if mesh == null:
+		return
+	var arrays := mesh.surface_get_arrays(0)
+	var verts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	_areas.resize(verts.size())
+	_areas.fill(0.0)
+	var signed_volume := 0.0
+	for i in range(0, indices.size(), 3):
+		var a := indices[i]
+		var b := indices[i + 1]
+		var c := indices[i + 2]
+		var area := (verts[b] - verts[a]).cross(verts[c] - verts[a]).length() * 0.5
+		var share := area / 3.0
+		_areas[a] += share
+		_areas[b] += share
+		_areas[c] += share
+		signed_volume += verts[a].dot((verts[b] - verts[a]).cross(verts[c] - verts[a])) / 6.0
+	_volume = absf(signed_volume)
+
+func surface_area() -> float:
+	var sum := 0.0
+	for a in _areas:
+		sum += a
+	return sum
+
+func volume() -> float:
+	return _volume
 
 func _physics_process(delta: float) -> void:
 	var c := body_center()
@@ -93,16 +153,66 @@ func _physics_process(delta: float) -> void:
 	elif anchor_crawl_enabled and _on_ground and not rolling and not jumping and not dir.is_zero_approx():
 		_handle_anchor_crawl(dir, vel, delta)
 	_absorb_rebound(vel, delta)
+	_apply_water_forces(vel, delta)
+	_check_water_entry(vel)
 	_prev_center = c
 
-func _handle_landing(velocity: Vector3) -> void:
-	if _was_on_ground or not _on_ground or _fall_speed < MIN_IMPACT_SPEED:
+func _apply_water_forces(vel: Vector3, delta: float) -> void:
+	if _water.is_empty() or _points.is_empty():
 		return
-	# Dissipate incoming motion at contact, before it compresses the mesh further.
-	var normal: Vector3 = _ground_hit.normal
-	var contact_speed := clampf(-velocity.dot(normal), 0.0, _fall_speed)
-	var absorbed_speed := contact_speed * LANDING_IMPACT_DAMPING * (1.0 - landing_restitution)
-	apply_central_impulse(normal * absorbed_speed * total_mass)
+	var level := float(_water.get("level", 0.0))
+	var radius := pow(3.0 * _volume / (4.0 * PI), 1.0 / 3.0)
+	if radius <= 0.0:
+		return
+	var depth := level - _center.y
+	var fraction := clampf((depth + radius) / (2.0 * radius), 0.0, 1.0)
+	if fraction <= 0.0:
+		return
+	# Archimedes on the equivalent sphere, then spread evenly over every point.
+	# An even spread translates the body without deforming it; per-point
+	# hydrostatic forces stretch a soft body to about twice its rest height and
+	# the stretch feeds back into the displaced volume.
+	# `density` is the slime's density relative to water, so the water density
+	# that floats it at that fraction is mass / (density * volume). Solving for
+	# the water density leaves total_mass and every impulse tuned against it
+	# untouched, which keeps jump, poke and push behaviour identical.
+	var ratio := buoyancy_density() * _volume
+	if ratio <= 0.0:
+		return
+	var water_density := total_mass / ratio
+	var buoyancy := GRAVITY * water_density * _volume * fraction * float(_water.get("buoyancy_gain", 1.0))
+	var damp := float(_water.get("drag", 1.8)) * _volume * fraction * water_density
+	var bias := (Vector3.UP * buoyancy - vel * damp) / float(_points.size())
+	for i in _points.size():
+		apply_force(i, bias)
+
+func buoyancy_density() -> float:
+	if relative_density > 0.0:
+		return relative_density
+	return float(_water.get("density", 0.62))
+
+
+func _check_water_entry(velocity: Vector3) -> void:
+	if _water.is_empty():
+		return
+	var level := float(_water.get("level", 0.0))
+	var submerged := _center.y < level
+	if submerged and _splash_armed and velocity.y < -0.8:
+		last_water_entry_velocity = velocity
+		entered_water.emit(-velocity.y)
+	_splash_armed = not submerged
+
+func _handle_landing(velocity: Vector3) -> void:
+	if _was_on_ground or not _on_ground:
+		return
+	if charged_jump_enabled:
+		if _fall_speed < MIN_IMPACT_SPEED:
+			return
+		# Dissipate incoming motion when the mesh reaches the support.
+		var normal: Vector3 = _ground_hit.normal
+		var contact_speed := clampf(-velocity.dot(normal), 0.0, _fall_speed)
+		var absorbed_speed := contact_speed * LANDING_IMPACT_DAMPING * (1.0 - landing_restitution)
+		apply_central_impulse(normal * absorbed_speed * total_mass)
 	_impact_speed = _fall_speed
 	_absorb_left = landing_absorb_time
 	if _fall_speed > 1.0:
@@ -110,18 +220,28 @@ func _handle_landing(velocity: Vector3) -> void:
 		_squish_sound.play()
 
 func _absorb_rebound(vel: Vector3, delta: float) -> void:
-	if _absorb_left <= 0.0:
+	if _absorb_left <= 0.0 or landing_absorb_time <= 0.0:
 		return
-	_absorb_left -= delta
+	_absorb_left = maxf(_absorb_left - delta, 0.0)
 	var max_rise := _impact_speed * landing_restitution
-	# While supported, upward motion lets the compressed mesh regain its shape.
-	if not _on_ground and vel.y > max_rise:
+	if charged_jump_enabled:
+		# Give the compressed mesh room to recover while it is still supported.
+		if _on_ground:
+			return
+	else:
+		if landing_restitution >= 1.0:
+			return
+		# Attenuate the permitted rebound as the shell releases stored energy.
+		var elapsed_fraction := 1.0 - _absorb_left / landing_absorb_time
+		max_rise *= pow(landing_restitution, elapsed_fraction)
+	if vel.y > max_rise:
 		apply_central_impulse(Vector3.DOWN * (vel.y - max_rise) * total_mass)
 
 func _check_ground(c: Vector3) -> void:
 	var space := get_world_3d().direct_space_state
+	var support_y := _lowest_y - ground_contact_margin if charged_jump_enabled else c.y - 0.65
 	var query := PhysicsRayQueryParameters3D.create(
-		c, Vector3(c.x, _lowest_y - ground_contact_margin, c.z), collision_mask
+		c, Vector3(c.x, support_y, c.z), collision_mask
 	)
 	query.exclude = [get_physics_rid()]
 	_ground_hit = space.intersect_ray(query)
@@ -215,6 +335,14 @@ func _cache_crawl_neighbors() -> void:
 		_crawl_neighbors[c].append(a)
 
 func _handle_jump(vertical_speed: float, delta: float) -> bool:
+	if not charged_jump_enabled:
+		if not _on_ground or not Input.is_action_just_pressed("jump"):
+			return false
+		_absorb_left = 0.0
+		apply_central_impulse(Vector3.UP * jump_impulse)
+		_jump_sound.play()
+		return true
+
 	# The lower vertices can still be in range just after takeoff.
 	var starting := Input.is_action_just_pressed("jump") and vertical_speed <= jump_max_rising_speed
 	if not _jump_charging and not starting:

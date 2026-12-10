@@ -1,0 +1,30 @@
+{
+  "islet_sand": {
+    "shader": "res://assets/shaders/environment/islet_sand.gdshader",
+    "uniforms": { "sand_darkening": 0.28 }
+  },
+  "islet_grass": {
+    "shader": "res://assets/shaders/environment/islet_grass.gdshader"
+  },
+  "grass": {
+    "shader": "res://assets/shaders/environment/islet_grass.gdshader",
+    "uniforms": {
+      "roughness_dry": 0.86, "roughness_wet": 0.74,
+      "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.95
+    }
+  },
+  "stone": {
+    "shader": "res://assets/shaders/environment/prop_rock.gdshader",
+    "uniforms": {
+      "roughness_dry": 1.0, "roughness_wet": 0.58,
+      "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.78
+    }
+  },
+  "palm_trunk": {
+    "shader": "res://assets/shaders/environment/prop_rock.gdshader",
+    "uniforms": { "roughness_dry": 0.95, "roughness_wet": 0.95 }
+  },
+  "palm_crown": {
+    "shader": "res://assets/shaders/environment/prop_crown.gdshader"
+  }
+}

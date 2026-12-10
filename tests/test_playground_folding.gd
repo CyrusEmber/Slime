@@ -14,7 +14,7 @@ func _run() -> void:
 		push_error("Unknown playground folding test: " + mode)
 		quit(2)
 		return
-	var playground: Node3D = load("res://scenes/playground.tscn").instantiate()
+	var playground: Node3D = load("res://scenes/crawl_playground.tscn").instantiate()
 	var slime: SoftBody3D = playground.get_node("Slime")
 	var faces: PackedInt32Array = slime.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
 	root.add_child(playground)

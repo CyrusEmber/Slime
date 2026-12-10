@@ -1,33 +1,31 @@
-[gd_scene load_steps=9 format=3 uid="uid://slime_scene"]
+[gd_scene load_steps=6 format=3 uid="uid://slime_scene"]
 
 [ext_resource type="Script" path="res://scripts/slime_controller.gd" id="1_controller"]
 [ext_resource type="ArrayMesh" path="res://assets/models/slime_ball.obj" id="2_mesh"]
 [ext_resource type="Script" path="res://scripts/slime_interaction.gd" id="3_interaction"]
 [ext_resource type="AudioStream" path="res://assets/audio/squish.wav" id="4_squish"]
 [ext_resource type="AudioStream" path="res://assets/audio/jump.wav" id="5_jump"]
-[ext_resource type="Shader" path="res://assets/shaders/slime_jelly.gdshader" id="6_jelly_shader"]
-[ext_resource type="Script" path="res://scripts/slime_appearance.gd" id="7_appearance"]
 
-[sub_resource type="ShaderMaterial" id="Mat_slime"]
-resource_local_to_scene = true
-shader = ExtResource("6_jelly_shader")
-shader_parameter/base_color = Color(0.32, 0.64, 0.98, 1)
+[sub_resource type="StandardMaterial3D" id="Mat_slime"]
+transparency = 1
+albedo_color = Color(0.4, 0.85, 0.5, 0.8)
+roughness = 0.15
+metallic_specular = 0.6
+subsurf_scatter_enabled = true
+subsurf_scatter_strength = 0.6
 
 [node name="Slime" type="SoftBody3D"]
 collision_layer = 1
 collision_mask = 1
 simulation_precision = 5
 total_mass = 1.0
-linear_stiffness = 0.65
-pressure_coefficient = 14.0
-damping_coefficient = 0.75
+linear_stiffness = 0.5
+pressure_coefficient = 4.0
+damping_coefficient = 0.05
 drag_coefficient = 0.0
 mesh = ExtResource("2_mesh")
 surface_material_override/0 = SubResource("Mat_slime")
 script = ExtResource("1_controller")
-
-[node name="Appearance" type="Node" parent="."]
-script = ExtResource("7_appearance")
 
 [node name="Interaction" type="Node3D" parent="."]
 script = ExtResource("3_interaction")

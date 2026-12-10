@@ -77,30 +77,37 @@ func _physics_process(delta: float) -> bool:
 		"charged_jump":
 			_jump_peak = maxf(_jump_peak, c.y)
 			if _phase_frames >= 150:
-				_finish()
-				return true
+				quit(0 if _report_results() else 1)
 
 	if _frames > 2000:
-		_finish()
-		return true
+		_report_results()
+		quit(1)
 	return false
 
-func _finish() -> void:
+func _report_results() -> bool:
 	var tap_rise := _tap_peak - _tap_rest_y
 	var charged_rise := _jump_peak - _rest_y
+	var moved := _moved > 0.3
+	var cruised := _cruise_speed > 1.5 and _cruise_speed < 4.0
+	var squeezed := _charged_height < _rest_height * 0.85
+	var stayed_down := _hold_peak - _rest_y < 0.06
+	var stayed_above_floor := _lowest_while_charging > 0.05
+	var tapped := tap_rise > 0.15
+	var launched := charged_rise > tap_rise + 0.35
 	print("moved_dx=%.3f (start_x=%.3f) cruise=%.2fm/s" % [_moved, _start_x, _cruise_speed])
 	print("rest_height=%.3f charged_height=%.3f tap_rise=%.3f charged_rise=%.3f" % [
 		_rest_height, _charged_height, tap_rise, charged_rise
 	])
-	print("PASS_move=%s (dx>0.3)" % str(_moved > 0.3))
-	print("PASS_cruise=%s (1.5-4.0m/s)" % str(_cruise_speed > 1.5 and _cruise_speed < 4.0))
-	print("PASS_charge_squeezes=%s (at least 15%% shorter)" % str(_charged_height < _rest_height * 0.85))
-	print("PASS_hold_stays_down=%s" % str(_hold_peak - _rest_y < 0.06))
+	print("PASS_move=%s (dx>0.3)" % str(moved))
+	print("PASS_cruise=%s (1.5-4.0m/s)" % str(cruised))
+	print("PASS_charge_squeezes=%s (at least 15%% shorter)" % str(squeezed))
+	print("PASS_hold_stays_down=%s" % str(stayed_down))
 	print("PASS_charge_stays_above_floor=%s (lowest point %.3f m, floor top 0.1 m)" % [
-		str(_lowest_while_charging > 0.05), _lowest_while_charging
+		str(stayed_above_floor), _lowest_while_charging
 	])
-	print("PASS_tap_jump=%s (rise>0.15)" % str(tap_rise > 0.15))
-	print("PASS_charged_jump=%s (at least 0.35 m higher than tap)" % str(charged_rise > tap_rise + 0.35))
+	print("PASS_tap_jump=%s (rise>0.15)" % str(tapped))
+	print("PASS_charged_jump=%s (at least 0.35 m higher than tap)" % str(launched))
+	return moved and cruised and squeezed and stayed_down and stayed_above_floor and tapped and launched
 
 func _height() -> float:
 	var bounds := _height_bounds()

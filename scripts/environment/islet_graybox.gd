@@ -1,0 +1,363 @@
+extends Node3D
+
+const PropsGen = preload("res://scripts/gen/props.gd")
+const IsletAssets = preload("res://scripts/environment/islet_assets.gd")
+const Reflection = preload("res://scripts/environment/water_reflection.gd")
+const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
+const MeshBatch = preload("res://scripts/environment/mesh_batch.gd")
+const ORIGIN := Vector2(-3.2, 2.8)
+const RADII := Vector2(7.3, 5.5)
+const SEGMENTS := 96
+# Radius relative to the waterline, elevation in metres and dry bed colour.
+const RINGS := [
+	[0.0, 1.05, "#73824e"], [0.33, 0.94, "#8c9456"], [0.55, 0.82, "#beab7c"],
+	[0.78, 0.52, "#e0c298"], [0.93, 0.19, "#ebcaa1"],
+	[0.985, 0.045, "#c29275"], [1.0, 0.0, "#b87f68"],
+	[1.10, -0.23, "#b5af91"], [1.33, -0.54, "#859b91"],
+	[2.0, -1.55, "#597e80"], [7.0, -2.0, "#526f76"]
+]
+
+var _material_library := MaterialLibrary.new()
+
+
+func build_environment(environment: Dictionary, animate_water: bool, rain_rate: float) -> bool:
+	if not _material_library.load_config(MaterialLibrary.CONFIG_PATH, ["islet_sand", "islet_grass"]):
+		return false
+	var sand := _material_library.get_material("islet_sand")
+	var grass := _material_library.get_material("islet_grass")
+	_build_land(environment, sand)
+	_build_water(animate_water, environment, rain_rate)
+	_build_grass(environment["grass_patches"], grass)
+	var clipped_rock := ShaderMaterial.new()
+	clipped_rock.shader = preload("res://assets/shaders/environment/shore_rock.gdshader")
+	clipped_rock.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
+	_build_dune_details(environment, clipped_rock)
+	var palms := PropsGen.build_palms(self, {"palm_pos": [environment["palm_xz"]]}, 824, IsletAssets.palm_frond)
+	var palm: Node3D = palms.get_child(0)
+	palm.scale = Vector3.ONE * 0.34
+	palm.get_node("Crown").scale = Vector3(0.82, 0.80, 0.82)
+	var leaf_material := StandardMaterial3D.new()
+	leaf_material.vertex_color_use_as_albedo = true
+	leaf_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for frond in palm.get_node("Crown").get_children():
+		frond.material_override = leaf_material
+		frond.rotation.x *= 0.48
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color("876c51")
+	bark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	palm.get_node("Trunk").material_override = bark
+	for part: MeshInstance3D in palm.find_children("*", "MeshInstance3D", true, false):
+		part.layers |= Reflection.SHORE_MASK
+	add_child(palms)
+	palm.get_node("Trunk").create_convex_collision()
+	_build_wall(clipped_rock)
+	_build_reef(clipped_rock)
+	add_child(preload("res://scripts/environment/islet_seabed.gd").build(self))
+	return true
+
+func _coast_radius(angle: float) -> float:
+	return 1.0 + 0.10 * cos(3 * angle + 0.5) + 0.055 * sin(5 * angle - 0.2) + 0.025 * cos(8 * angle)
+
+func height_at(x: float, z: float) -> float:
+	var point := (Vector2(x, z) - ORIGIN) / RADII
+	var radius := point.length() / _coast_radius(point.angle())
+	for i in range(1, RINGS.size()):
+		var outer: Array = RINGS[i]
+		if radius <= float(outer[0]):
+			var inner: Array = RINGS[i - 1]
+			return remap(radius, inner[0], outer[0], inner[1], outer[1])
+	return RINGS.back()[1]
+
+func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
+	# Sub-rings give the faceted shader planes to light; colour comes from height bands in the shader.
+	var profile: Array[Vector2] = []
+	for i in range(1, RINGS.size()):
+		var inner: Array = RINGS[i - 1]
+		var outer: Array = RINGS[i]
+		var steps := 3 if float(outer[0]) <= 1.33 else 2
+		for s in steps:
+			var t := float(s) / steps
+			profile.append(Vector2(lerpf(inner[0], outer[0], t), lerpf(inner[1], outer[1], t)))
+	profile.append(Vector2(RINGS.back()[0], RINGS.back()[1]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var previous := PackedVector3Array()
+	for i in profile.size():
+		var ring := profile[i]
+		# Jitter never exceeds a third of the tighter neighbouring gap, or rings overtake each other.
+		var gap := INF
+		if i > 0:
+			gap = minf(gap, absf(ring.x - profile[i - 1].x))
+		if i < profile.size() - 1:
+			gap = minf(gap, absf(profile[i + 1].x - ring.x))
+		var sway := minf(0.35 * gap, 0.035)
+		var rise := minf(0.35 * gap * 6.0, 0.022)
+		var points := PackedVector3Array()
+		for j in SEGMENTS:
+			var angle := TAU * j / SEGMENTS
+			var point := ORIGIN + Vector2.from_angle(angle) * RADII * _coast_radius(angle) * ring.x
+			var lift := 0.0
+			if i > 0 and ring.x < 6.0:
+				# Smooth angular wobble: per-vertex noise would corrugate the normals into visible spokes.
+				var wobble := sin(3.0 * angle + 0.7 + ring.x * 2.0) + 0.42 * sin(7.0 * angle - 1.1)
+				point += Vector2.from_angle(angle) * sway * wobble
+				lift = rise * (sin(5.0 * angle + 0.4) + 0.5 * sin(9.0 * angle + 2.1))
+			points.append(Vector3(point.x, ring.y + lift, point.y))
+		if i > 0:
+			for j in SEGMENTS:
+				var k := (j + 1) % SEGMENTS
+				st.add_vertex(previous[j])
+				st.add_vertex(points[j])
+				st.add_vertex(points[k])
+				if i > 1:
+					st.add_vertex(points[k])
+					st.add_vertex(previous[k])
+					st.add_vertex(previous[j])
+		previous = points
+	st.generate_normals()
+	var patches := PackedVector4Array()
+	patches.resize(16)
+	var patch_list: Array = environment["grass_patches"]
+	for p in mini(patch_list.size(), 16):
+		patches[p] = Vector4(patch_list[p][0], patch_list[p][1], patch_list[p][2], patch_list[p][3])
+	var stones := PackedVector3Array()
+	stones.resize(8)
+	var stone_list: Array = environment["land_stones_xz"]
+	for s in mini(stone_list.size(), 8):
+		stones[s] = Vector3(stone_list[s][0], stone_list[s][1], 0.30)
+	material.set_shader_parameter("grass_patches", patches)
+	material.set_shader_parameter("patch_count", mini(patch_list.size(), 16))
+	material.set_shader_parameter("stones", stones)
+	material.set_shader_parameter("stone_count", mini(stone_list.size(), 8))
+	material.set_shader_parameter("facet", float(environment.get("sand_facet", 1.0)))
+	var land := _place_mesh(st.commit(), Vector3.ZERO, material)
+	land.name = "SandPoint"
+	land.layers |= Reflection.SHORE_MASK
+	material.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
+	land.create_trimesh_collision()
+
+func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float) -> void:
+	var wcfg: Dictionary = environment.get("water", {})
+	var ripple: Dictionary = wcfg.get("ripple", {})
+	var ripples_enabled := bool(ripple.get("enabled", false))
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(64, 64)
+	# Sample the entry crest at 0.20 m intervals wherever the slime can enter.
+	var cells := 320 if animate_water and ripples_enabled else 64
+	plane.subdivide_width = cells - 1
+	plane.subdivide_depth = cells - 1
+	var bed := Image.create_empty(512, 512, false, Image.FORMAT_RF)
+	for row in bed.get_height():
+		var z := ((row + 0.5) / bed.get_height() - 0.5) * plane.size.y
+		for col in bed.get_width():
+			var x := ((col + 0.5) / bed.get_width() - 0.5) * plane.size.x
+			bed.set_pixel(col, row, Color(height_at(x, z), 0, 0))
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/environment/islet_water.gdshader")
+	material.set_shader_parameter("bed_height", ImageTexture.create_from_image(bed))
+	material.set_shader_parameter("water_extent", plane.size.x)
+
+	if not wcfg.is_empty():
+		material.set_shader_parameter("water_level", float(wcfg.get("level", 0.0)))
+		material.set_shader_parameter("clarity_m", float(wcfg.get("clarity_m", 6.0)))
+		material.set_shader_parameter("scatter", float(wcfg.get("scatter", 0.55)))
+		var ar: Array = wcfg.get("absorption_ratio", [1.0, 0.62, 0.50])
+		material.set_shader_parameter("absorption_ratio", Vector3(ar[0], ar[1], ar[2]))
+		material.set_shader_parameter("refraction_m", float(wcfg.get("refraction_m", 0.012)))
+		material.set_shader_parameter("reflection_strength", float(wcfg.get("reflection_strength", 1.0)))
+		material.set_shader_parameter("foam_width_m", float(wcfg.get("foam_width_m", 0.05)))
+		material.set_shader_parameter("foam_strength", float(wcfg.get("foam_strength", 1.0)))
+		material.set_shader_parameter("caustic_strength", float(wcfg.get("caustic_strength", 0.55)))
+		var tint := Color(wcfg.get("tint", "#1f6f6a"))
+		material.set_shader_parameter("tint", tint)
+		var deep_tint := Color(wcfg.get("deep_tint", "#0b2f4a"))
+		material.set_shader_parameter("deep_tint", deep_tint)
+		var wave_set: Array = wcfg.get("wave_set", [])
+		var amp_scale := float(wcfg.get("wave_amp_scale", 1.0))
+		var wave_params := [
+			["wave_a", "wave_a2"],
+			["wave_b", "wave_b2"],
+			["wave_c", "wave_c2"],
+		]
+		for i in mini(wave_set.size(), 3):
+			var w: Dictionary = wave_set[i]
+			var dir_rad := deg_to_rad(float(w["dir_deg"]))
+			var len_m := float(w["len_m"])
+			var amp_m := float(w["amp_m"]) * amp_scale
+			var steep := float(w["steep"])
+			var k := TAU / len_m
+			var c := sqrt(9.81 / k)
+			var dir := Vector2(cos(dir_rad), sin(dir_rad))
+			material.set_shader_parameter(wave_params[i][0], Vector3(dir.x, dir.y, k))
+			material.set_shader_parameter(wave_params[i][1], Vector3(amp_m * steep / k, amp_m, c))
+
+	var water := _place_mesh(plane, Vector3.ZERO, material)
+	water.name = "Water"
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if ripples_enabled and (animate_water or rain_rate > 0.0):
+		water.extra_cull_margin = 0.13
+		var field := preload("res://scripts/environment/water_ripples.gd").new()
+		field.name = "Ripples"
+		var level := float(wcfg["level"])
+		field.configure(
+				ripple,
+				func(at: Vector2) -> bool: return height_at(at.x, at.y) < level,
+				func(at: Vector2) -> float: return level - height_at(at.x, at.y))
+		add_child(field)
+		field.bind_surface(material)
+		field.set_rain(rain_rate)
+		if not animate_water:
+			field.set_process(false)
+			field.step(2.6)
+	var anim := preload("res://scripts/environment/water_animate.gd").new()
+	anim.animate = animate_water
+	water.add_child(anim)
+
+func _build_grass(patches: Array, material: Material) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 371
+	var tuft := IsletAssets.grass_tuft(12)
+	for patch in patches:
+		var center := Vector2(patch[0], patch[1])
+		var radii := Vector2(patch[2], patch[3])
+		var transforms: Array[Transform3D] = []
+		var count := int(300 * radii.x * radii.y)
+		for i in count:
+			var angle := rng.randf() * TAU
+			var radius := sqrt(rng.randf()) * (1 + 0.16 * sin(3 * angle + 0.6) + 0.10 * cos(5 * angle))
+			var point := center + radii * Vector2.from_angle(angle) * radius
+			var y := height_at(point.x, point.y)
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.65, 1.25))
+			transforms.append(Transform3D(basis, Vector3(point.x, y - 0.01, point.y)))
+		_add_grass_batch(tuft, material, transforms)
+
+func _add_grass_batch(tuft: Mesh, material: Material, transforms: Array[Transform3D]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = transforms.size() * 31 + 7
+	var tints := PackedColorArray()
+	for _index in transforms.size():
+		# Per-instance tint breaks the "one tuft stamped everywhere" read.
+		var warm := rng.randf_range(0.90, 1.08)
+		tints.append(Color(warm * rng.randf_range(0.94, 1.04), warm * 0.98,
+				warm * rng.randf_range(0.86, 0.98)))
+	add_child(MeshBatch.build(tuft, material, transforms, tints))
+
+func _build_dune_details(environment: Dictionary, clipped: ShaderMaterial) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4396
+	var plumes := SurfaceTool.new()
+	plumes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sprouts: Array[Transform3D] = []
+	for group: Array in environment["flower_groups_xz"]:
+		for i in rng.randi_range(2, 5):
+			var point := Vector2(group[0], group[1]) + Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0.08, 0.43)
+			var foot := Vector3(point.x, height_at(point.x, point.y)-0.01, point.y)
+			IsletAssets.dune_plumes(plumes, foot, rng)
+			sprouts.append(Transform3D(Basis(Vector3.UP, rng.randf()*TAU), foot))
+	# Windblown volunteers thin out toward the wet strip.
+	for i in 105:
+		var angle := rng.randf()*TAU
+		var point := ORIGIN + Vector2.from_angle(angle)*RADII*_coast_radius(angle)*rng.randf_range(0.46, 0.94)
+		var size := rng.randf_range(0.50, 0.98)
+		var basis := Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3.ONE*size)
+		sprouts.append(Transform3D(basis, Vector3(point.x, height_at(point.x, point.y)-0.01, point.y)))
+	var foliage := StandardMaterial3D.new()
+	foliage.vertex_color_use_as_albedo = true
+	foliage.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_place_mesh(plumes.commit(), Vector3.ZERO, foliage)
+	_add_grass_batch(IsletAssets.grass_tuft(), foliage, sprouts)
+
+	var rock_material := StandardMaterial3D.new()
+	rock_material.vertex_color_use_as_albedo = true
+	for location: Array in environment["land_stones_xz"]:
+		var size := rng.randf_range(0.42, 0.72)
+		var pos := Vector3(location[0], height_at(location[0], location[1])-0.035, location[1])
+		var rock := _place_mesh(PropsGen.make_shore_stone(rng), pos, rock_material)
+		_add_mirror_rock(rock, clipped)
+		rock.scale = Vector3(size, size*1.24, size)
+		rock.rotation.y = rng.randf()*TAU
+		rock.create_convex_collision()
+
+	var shells := SurfaceTool.new()
+	shells.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 26:
+		var angle := rng.randf()*TAU
+		var group := ORIGIN + Vector2.from_angle(angle)*RADII*_coast_radius(angle)*rng.randf_range(0.77, 0.95)
+		for j in rng.randi_range(2, 6):
+			var p := group + Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0.03, 0.33)
+			var foot := Vector3(p.x, height_at(p.x,p.y)+0.002, p.y)
+			IsletAssets.add_shell(shells, foot, rng.randf_range(0.027, 0.083), rng.randf()*TAU, rng)
+	_place_mesh(shells.commit(), Vector3.ZERO, foliage)
+
+func _build_wall(clipped: ShaderMaterial) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 226
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	for course in 3:
+		var start := -10.70 + course * 0.28
+		var end := -2.32 - course * 0.30
+		while start < end - 0.1:
+			var width := minf(rng.randf_range(0.33, 0.57), end - start)
+			var x := start + width * 0.5
+			var z := 0.45 + 0.3 * sin(x * 0.9)
+			var yaw := -atan(0.27 * cos(x * 0.9)) + rng.randf_range(-0.07, 0.07)
+			var size := Vector3(width + 0.012, rng.randf_range(0.15, 0.18), rng.randf_range(0.31, 0.40))
+			var center := Vector3(x, height_at(x, z) + 0.055 + course * 0.133, z)
+			IsletAssets.add_wall_stone(st, center, yaw, size, rng)
+			start += width
+	var wall := _place_mesh(st.commit(), Vector3.ZERO, material)
+	wall.name = "Wall"
+	_add_mirror_rock(wall, clipped)
+	wall.create_trimesh_collision()
+
+func _build_reef(clipped: ShaderMaterial) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 824
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	for center in [Vector2(3.67, -0.46), Vector2(2.02, -2.52)]:
+		for offset in [Vector2.ZERO, Vector2(0.62, 0.20), Vector2(-0.41, -0.36)]:
+			var point: Vector2 = center + offset
+			var rock := _place_mesh(PropsGen.make_shore_stone(rng), Vector3(point.x, height_at(point.x, point.y), point.y), material)
+			_add_mirror_rock(rock, clipped)
+			rock.rotation.y = rng.randf() * TAU
+			rock.scale *= rng.randf_range(0.68, 1.05)
+			rock.create_convex_collision()
+	var stacks := SurfaceTool.new()
+	stacks.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# A headland beyond the reef establishes a second depth plane in the beach view.
+	for cluster in [Vector2(-4.65,-4.70), Vector2(-6.32,-5.03)]:
+		for i in 5:
+			var radial := Vector2.from_angle(i*2.40)*sqrt(i)*0.49
+			var point: Vector2 = cluster + radial
+			var pos := Vector3(point.x, height_at(point.x,point.y)-0.08, point.y)
+			var height := -pos.y + maxf(0.06, 0.97 - radial.length()*0.87) * rng.randf_range(0.65,1.24)
+			IsletAssets.add_stack(stacks, pos, Vector2(rng.randf_range(0.43,0.77),rng.randf_range(0.34,0.61)), height, rng)
+	var headland := _place_mesh(stacks.commit(), Vector3.ZERO, material)
+	_add_mirror_rock(headland, clipped)
+	headland.create_trimesh_collision()
+
+# Share the mesh with the mirror. Its clipped material never enters the
+# main camera or its shadow pass.
+func _add_mirror_rock(source: MeshInstance3D, material: ShaderMaterial) -> void:
+	var mirror := MeshInstance3D.new()
+	mirror.mesh = source.mesh
+	mirror.material_override = material
+	mirror.layers = Reflection.SHORE_MASK
+	mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	source.add_child(mirror)
+
+
+func _place_mesh(mesh: Mesh, pos: Vector3, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.position = pos
+	add_child(node)
+	return node
+

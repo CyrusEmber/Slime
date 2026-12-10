@@ -1,10 +1,9 @@
-[gd_scene load_steps=75 format=3]
+[gd_scene load_steps=74 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/slime.tscn" id="1_slime"]
 [ext_resource type="Script" path="res://scripts/camera_follow.gd" id="2_camera"]
 [ext_resource type="Script" path="res://scripts/playground.gd" id="3_playground"]
 [ext_resource type="Script" path="res://scripts/debug_hud.gd" id="4_hud"]
-[ext_resource type="PackedScene" path="res://scenes/slime_physics_menu.tscn" id="5_physics"]
 
 [sub_resource type="Environment" id="Courtyard"]
 background_mode = 1
@@ -274,7 +273,6 @@ target_path = NodePath("../Slime")
 
 [node name="Slime" parent="." instance=ExtResource("1_slime")]
 crawl_enabled = true
-anchor_crawl_enabled = true
 landing_restitution = 0.0
 landing_absorb_time = 1.25
 
@@ -636,6 +634,3 @@ theme_override_colors/font_outline_color = Color(0.04, 0.07, 0.1, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 16
 script = ExtResource("4_hud")
-
-[node name="SlimePhysics" parent="." instance=ExtResource("5_physics")]
-slime_path = NodePath("../Slime")
