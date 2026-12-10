@@ -6,27 +6,28 @@ A lightweight structure for solo developer + AI iteration. No reviewers, no fram
 
 ## Core idea
 
-Four document types, nothing else. Every file belongs to exactly one:
+Keep project rules, observable requirements, current implementation details, and past evidence in their respective records.
 
 | Type | Lives in | Lifespan | Rule |
 |---|---|---|---|
-| Contract | `AGENTS.md` + `docs/contract.md` | Forever | Only change when the goal changes |
-| State | `docs/modules/<mod>.md` | With the code | Must update in the same commit as the owner files |
+| Contract | `AGENTS.md` + `docs/contract.md` | With the project | Keep operating rules and style targets current |
+| Requirements | `openspec/` | Draft until accepted, then adopted | Record observable behaviour and acceptance scenarios |
+| State | `docs/modules/<mod>.md` | With the code | Explain implementation, link to specs and config keys, and update with the owner files |
 | Decision | `docs/decisions/` | Append-only | Never delete; write "reopen when" |
-| History | `docs/<work>/index.md` | Append-only | Never delete; never edit past lines |
+| History | `docs/<work>/index.md` | With the evidence | Finalize pending entries and preserve settled evidence |
 
 Dead document = dead weight. Any file with a date in the name or a "step N" label is a process document — it expires when the step ends. Move it to `docs/archive/` and add one line to `AGENTS.md`: **do not read `docs/archive/`**.
 
 ---
 
-## AGENTS.md — the only file AI reads every turn
+## AGENTS.md — entry point
 
 Keep it ≤ 80 lines. Six sections, nothing else:
 
-1. **Commands** — every runnable command as a table. No prose.
-2. **Document map** — "I want to know X → read Y". Include "do not read Z".
-3. **Three lanes** — parameters / mechanisms / settling (see below).
-4. **Done definition** — numbered, unambiguous, no adjectives.
+1. **Commands** — command table and environment setup.
+2. **Document map** — links to documents by topic.
+3. **[Choosing an approach](../AGENTS.md#choosing-an-approach)** — link to the workflow spec.
+4. **Done definition** — project verification requirements.
 5. **Hard rules** — prohibitions that survive any "make it better" request.
 6. **Reading contract** — grep before read; read by line range; fix drift first.
 
@@ -45,8 +46,8 @@ owner_files:
 
 ## 1. One-line role
 ## 2. Entry and interface  (file:line references only, no code)
-## 3. Invariants           (conditions that must always hold)
-## 4. Tunables             (param → range → which metric it moves)
+## 3. Invariants           (implementation constraints and links to adopted specs)
+## 4. Tunables             (configuration key, units, and affected metric)
 ## 5. How to verify        (one command)
 ## 6. Known traps          (symptom only, not explanation)
 ```
@@ -57,31 +58,11 @@ owner_files:
 
 ---
 
-## Three lanes
-
-**Lane 1 — Parameters.** Anything that changes a number in a config file without touching code structure. Run → capture → measure → record one line in the index. No spec change needed.
-
-**Lane 2 — Mechanisms and gameplay.** Anything requiring new code, a new shader, or a new interaction model. Build a probe: a throwaway branch with a 300-line budget and one test scene. Deliver a probe card per variant (see below). Probe code never merges. When you pick a winner, write it clean on main.
-
-**Lane 3 — Settling.** When a parameter cluster converges, write one spec change that locks the values and their acceptance criteria. This is the only time OpenSpec or similar is worth opening.
-
-**Probe card format** (5 lines, delivered per variant, no prose):
-
-```
-variant: A
-changed: <files and line counts>
-evidence: <key=val> | <test> PASS | <screenshot>
-cost: <what gets slower or more complex>
-reopen: <condition, or —>
-```
-
----
-
 ## Tests — how many, what kind, when to stop
 
 ### How many
 
-One test per behavioural contract, not per function. Contracts live in module docs section 3 (invariants) and section 4 (tunable ranges). No invariant → no test needed.
+Write one test per observable contract. Use the adopted behaviour spec for required outcomes and the module guide for implementation constraints.
 
 A test suite for a game character with 6 invariants has 6 tests. That is enough.
 
@@ -112,28 +93,30 @@ One script that loops over `test_*.gd`, runs each headless, checks exit code AND
 
 ---
 
-## Round loop (parameter lane)
+## Development loop
 
-```
-1. python tests/run.py            all green before touching anything
-2. edit data/<config>.json         one parameter group only
-3. python tools/round.py <label> <baseline> [shots]
-4. read the metric line and one image
-5. decide: keep / revert / continue
-6. if keep: round.py ... --promote, update index.md verdict
-```
+1. State **one small goal** (one sentence, verifiable).
+2. Implement the **minimum feature**.
+3. Run the check that would catch the regression.
+4. Inspect the physical result (keep a screenshot or recording).
+5. `git commit` (one goal, one commit). Start the next goal.
 
-One label per round. Never overwrite a baseline. Report format: numbers only, no adjectives.
+---
 
-`tools/round.py` does: capture → compare → measure → write `meta.json` → append one line to index. See this repo for reference.
+## Visual rounds
+
+1. Capture the baseline before editing at the intended comparison revision. For example, run `godot --path . --script res://tools/shoot.gd -- base_9e0c97c hero reef` with the actual short commit in the label. Capture all presets if later rounds may need other views.
+2. Make the change within the [round limits](../AGENTS.md#hard-rules) and run `python tools/round.py candidate_01 base_9e0c97c hero reef` with a fresh candidate label. A successful capture adds one pending entry to the [round index](diorama-reviews/index.md).
+3. Inspect the before and after images and metrics. Follow the [Done definition](../AGENTS.md#done-definition) for verification and review.
+4. Run `python tools/round.py candidate_01 --promote` to publish the accepted evidence. The tool marks the existing entry as `keep`.
+
+The legacy meadow pipeline uses `tests/check_metrics.py`, `tests/shoot_scene.gd`, and `data/scene_gen.json`.
 
 ---
 
 ## Drift guard
 
-Module docs declare `owner_files:`. A 30-line script (`tools/doc_drift.py`) diffs working tree against HEAD, reports any source file that changed without its module doc changing. Run at the top of every AI turn. Fix before anything else.
-
-This replaces the reviewer for the most common form of doc rot.
+`python tools/doc_drift.py` checks module guides for missing `owner_files` paths and missing inline JSON configuration keys. Follow the [reading contract](../AGENTS.md#reading-contract) when starting work.
 
 ---
 
@@ -156,21 +139,12 @@ The "reopen when" field prevents AI from re-proposing a rejected option three ro
 
 ---
 
-## OpenSpec — when and only when
-
-Open a spec change when a delta contains a non-empty `ADDED / MODIFIED / REMOVED` requirement. If the delta would be empty, the change belongs in a round, not in a spec.
-
-Batch: 10–20 converged rounds → 1 spec change that locks their outcome. Keep the spec lean (5–8 requirements per lane). The spec records what must be true; the round index records what was tried.
-
----
-
 ## Token budget (per AI turn)
 
 | Source | Approx tokens | When |
 |---|---|---|
 | `AGENTS.md` | ~1 k | Every turn |
 | One module doc | ~0.8 k | When touching that module |
-| One probe card × 3 | ~0.6 k | Exploration turns |
 | One index line | ~20 | History lookups |
 | One decision | ~0.3 k | Architecture turns |
 | Full plan doc (old way) | ~20 k | Never again |
@@ -186,9 +160,9 @@ Swap out the domain-specific parts:
 | This repo | Your project |
 |---|---|
 | `tools/shoot.gd` + `measure_islet.py` | Whatever produces objective metrics for your domain |
-| `data/env.json` + `data/render.json` | Your config files for parameter lane |
-| `docs/modules/islet-env.md` etc. | One doc per subsystem with ≥1 invariant |
+| `data/environment.json` + `data/render.json` | Your config files for parameter lane |
+| `docs/modules/islet-environment.md` etc. | One doc per subsystem with ≥1 invariant |
 | `tests/test_*.gd` headless | Tests in your stack that exit non-zero on failure |
 | `docs/diorama-reviews/` | Your artefact store (images, benchmark output, profiling data) |
 
-The structure (AGENTS.md router, four doc types, three lanes, drift guard) is stack-agnostic.
+The structure (AGENTS.md router, four doc types, drift guard) is stack-agnostic.

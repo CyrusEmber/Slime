@@ -15,7 +15,7 @@ func _capture() -> void:
 		push_error("Supply a filename-safe capture label.")
 		quit(1)
 		return
-	var reference := Image.load_from_file(ProjectSettings.globalize_path("res://ref.png"))
+	var reference := Image.load_from_file(ProjectSettings.globalize_path("res://ref/ref.png"))
 	if reference == null or reference.is_empty():
 		push_error("Missing reference image.")
 		quit(1)
@@ -32,13 +32,13 @@ func _capture() -> void:
 	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("53575a")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color.WHITE
-	env.ambient_light_energy = 0.45
-	viewport.find_world_3d().environment = env
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("53575a")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color.WHITE
+	environment.ambient_light_energy = 0.45
+	viewport.find_world_3d().environment = environment
 
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()

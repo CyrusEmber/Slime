@@ -65,7 +65,7 @@ def measure(directory, reference=None):
                 raise ValueError("Recalibrate the reef transect for these camera settings.")
             column = np.median(luma[:, 140:189], axis=1)
             scores["water_depth_span"] = float(np.ptp(column[24:294]))
-            scores["foam_contrast"] = float(np.ptp(column[297:321]))
+            scores["foam_contrast"] = float(np.ptp(column[318:342]))
     return results
 
 

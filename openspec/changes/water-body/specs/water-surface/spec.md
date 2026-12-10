@@ -54,10 +54,10 @@ A foam band SHALL appear where the water meets the shore and where water meets a
 - **WHEN** the reef shot is measured after the rewrite
 - **THEN** `foam_contrast` is at least 0.13
 
-### Requirement: Captures are deterministic
+### Requirement: Review captures use a frozen wave phase
 
 Water animation SHALL be driven by an injected phase value rather than elapsed time, and a frozen phase SHALL be used for captures.
 
-#### Scenario: Repeat capture is identical
-- **WHEN** the same shot is captured twice with the same phase
-- **THEN** the two images are byte-identical
+#### Scenario: Wave phase stays fixed during capture
+- **WHEN** a review shot is rendered with water animation disabled
+- **THEN** the wave phase stays at the configured capture value

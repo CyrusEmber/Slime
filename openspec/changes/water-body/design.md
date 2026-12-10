@@ -6,9 +6,9 @@ Current water implementation, verified against the tree:
 
 | Fact | Location |
 |---|---|
-| Water is a 64×64 m `PlaneMesh`, 63 subdivisions, at `Vector3.ZERO` | `scripts/env/islet_graybox.gd:125-143` |
-| Water level is **y = 0.0**. Bed heights are negative. Depth = `-height` | `assets/shaders/env/islet_water.gdshader:42` |
-| Depth comes from a **baked 512×512 R32F height texture** built at scene build time | `scripts/env/islet_graybox.gd:130-135` |
+| Water is a 64×64 m `PlaneMesh`, 63 subdivisions, at `Vector3.ZERO` | `scripts/environment/islet_graybox.gd:125-143` |
+| Water level is **y = 0.0**. Bed heights are negative. Depth = `-height` | `assets/shaders/environment/islet_water.gdshader:42` |
+| Depth comes from a **baked 512×512 R32F height texture** built at scene build time | `scripts/environment/islet_graybox.gd:130-135` |
 | Shader is opaque-ish (`ALPHA = 1.0`, `blend_mix`), `cull_back`, `fog_disabled` | `islet_water.gdshader:3,83` |
 | Refraction already uses `hint_screen_texture` with a depth-scaled offset | `islet_water.gdshader:54-56` |
 | Three-step depth palette + per-channel `absorption` vec3 already exist | `islet_water.gdshader:9-14,62-65` |
@@ -65,7 +65,7 @@ Built-in SSR only covers opaque geometry and does not apply to shaders that read
 
 ### D5 — Three reflection tiers, planar on demand
 
-Planar reflection is a second camera pass and costs frame time. It is enabled only when the projected Fresnel maximum crosses `planar_min_fresnel` (default 0.10), approximated on the CPU from camera pitch: `F ≈ 0.02 + 0.98·(1 − sin(pitch))^5`. At the default 50° pitch this is ≈0.03, so planar is off for every review capture and the cost does not enter the still pipeline.
+The gate estimates peak Fresnel at the upper edge of the vertical field of view. For a 28° field of view, use a surface angle of 21° at a 35° pitch and 36° at a 50° pitch. The corresponding Fresnel values are 0.127 and 0.032, either side of the configured 0.10 threshold. The pass stays off below water or when the frame points entirely above the horizon.
 
 ### D6 — Underwater pass is mandatory and always on
 
@@ -87,7 +87,7 @@ A single central buoyancy force cannot produce roll or pitch. Five probes along 
 
 ### D10 — Weather is a preset, not a toggle
 
-`islet_sunset.gd` already selects `settings["sunset"]`. Rain adds a sibling `settings["weather"]` key. Water palette stays in `env.json`; only light and grade move, so a rainy capture cannot silently change water colour.
+`islet_sunset.gd` already selects `settings["sunset"]`. Rain adds a sibling `settings["weather"]` key. Water palette stays in `environment.json`; only light and grade move, so a rainy capture cannot silently change water colour.
 
 ---
 
@@ -108,7 +108,7 @@ All lengths in metres, all angles in degrees in JSON and radians in code.
 
 ### Data contract
 
-Add one block to `data/env.json`. Nothing else in that file changes.
+Add one block to `data/environment.json`. Nothing else in that file changes.
 
 ```json
 "water": {
@@ -149,11 +149,11 @@ Add one block to `data/env.json`. Nothing else in that file changes.
 Rules:
 - `clarity_m` is the only knob that moves water from dirty to clean. Do not add per-channel colours for absorption; derive them from `absorption_ratio / clarity_m`.
 - `scatter = 0` → pure absorbing glass. `scatter = 1` → opaque suspended murk.
-- `density` is the slime's density relative to water. `1.0` floats level with the surface, `> 1.0` sinks.
+- `density` is the slime's density relative to water. At unit buoyancy gain, `1.0` is neutral when fully submerged and values above `1.0` sink.
 
-### Module: `scripts/env/water_waves.gd` (new)
+### Module: `scripts/environment/water_waves.gd` (new)
 
-Single source of truth shared by GPU uniforms and CPU physics. GPU mirrors the same formulas in `assets/shaders/env/water_common.gdshaderinc`; the two files must stay byte-comparable in structure.
+Physics and rendering use the same configured Gerstner waves. The shader implementation is in `assets/shaders/environment/water_common.gdshaderinc`.
 
 ```gdscript
 class_name WaterWaves
@@ -199,7 +199,7 @@ repeat 2: p = xz - offset(cfg, p, t).xz
 return offset(cfg, p, t).y
 ```
 
-Acceptance: a GDScript test prints `wave_sum=<float>` and a shader probe of the same `(p,t)` differs by < 1e-3. `tests/test_water_waves.gd` covers:
+`tests/test_water_waves.gd` checks wave behaviour in physics, including
 - three waves at `t=0`, `t=0.37`, `t=11.5`
 - `surface_y` at the origin and at a point 5 m east
 - `vertex_areas` sums to the mesh surface area reported by `Mesh.get_aabb` volume sanity (loose bound)
@@ -337,7 +337,7 @@ if (!FRONT_FACING) {
 - Add **contact foam** from `L` rather than `h`: `1 - smoothstep(0.02, 0.10, L)` draws a white collar at any submerged geometry, not only the shore. Use `min(lip, contact)` so rock bases and the shoreline share one code path.
 - Caustics stay analytic; multiply by `caustic_strength` and by `smoothstep(0.05, 0.25, h) * (1.0 - smoothstep(0.4, 1.2, h))` so deep water loses them.
 
-### Module: `scripts/env/water_reflection.gd` (new)
+### Module: `scripts/environment/water_reflection.gd` (new)
 
 On-demand planar reflection.
 
@@ -354,7 +354,7 @@ Rules:
 - `SubViewport` at **half** the window size (640×360), `own_world_3d = false`, `render_target_update_mode = UPDATE_ALWAYS` only while enabled.
 - Reflection `Camera3D` gets its own `environment` copy (glow off, fog off) and a `cull_mask` that excludes the grass layer, the water layer itself, and the underwater fog quad.
 - Mirroring: place the camera at `(x, 2*level - y, z)`, aim at the mirrored target, then **flip the texture horizontally in the shader** (`uv.x = 1 - uv.x`). Do not assign a mirrored basis to `Camera3D` — a reflection matrix has determinant −1 and flips triangle winding **[derived]**.
-- There is **no oblique near-plane clipping** on `Camera3D`; the class only exposes `set_frustum` and `frustum_offset` **[verified]**. Exclude geometry below `water_level` from the reflection pass with the shared uniform `water_clip_y`: the terrain, seabed and rock shaders `discard` when `world_pos.y < water_clip_y && clip_enabled`.
+- Layer 2 selects the shore for the mirror. Sand clips by world height only for that camera. Mirror-only rock instances share the original meshes and use the same `water_clip_y` discard. The entirely submerged seabed batches are excluded by the camera mask.
 - Enable when `max(F)` over the visible water band exceeds `planar_min_fresnel` (default 0.10), approximated on the CPU from camera pitch.
 - The frame budget is measured, not assumed: `tools/shoot.gd:64-68` already reports `frame_ms`, `draw_calls` and `primitives` per shot, so the cost of the second pass is directly comparable between `planar_enabled = false` and `true`.
 
@@ -362,7 +362,7 @@ Rules:
 
 The camera does follow the slime under the surface, so a full-screen underwater pass is mandatory.
 
-**File: `scripts/env/underwater_post.gd` (new)**
+**File: `scripts/environment/underwater_post.gd` (new)**
 
 - A `MeshInstance3D` with a `QuadMesh`, `extra_cull_margin` large, `cast_shadow = OFF`, parented to the camera, positioned 0.1 m in front, or a `MeshInstance3D` using a screen-space quad shader.
 - Shader type **spatial** (not `canvas_item`) because it must read `hint_depth_texture` **[verified]**: `islet_post.gdshader` is a `canvas_item` shader and cannot read depth, so it keeps only the grade/vignette/dither job.
@@ -381,7 +381,7 @@ if (cam_w.y >= water_level && w.y < water_level && abs(denom) > 1e-5)
 float L_under = (w.y < water_level) ? length(w - (cam_w + (w - cam_w) * t0)) : 0.0;
 ```
 
-This single function handles three cases with no branching on camera state: camera above / camera below / camera half submerged. Put it in `assets/shaders/env/water_common.gdshaderinc` and include it from both the water shader and this pass, so the two never disagree.
+This single function handles three cases with no branching on camera state: camera above / camera below / camera half submerged. Put it in `assets/shaders/environment/water_common.gdshaderinc` and include it from both the water shader and this pass, so the two never disagree.
 
 **Composite**
 
@@ -416,9 +416,9 @@ f_i = -ρ_w · g · A_i · h_i · n_i
 
 Weights: `A_i = (Σ areas of adjacent triangles) / 3`, computed once from `mesh.surface_get_arrays(0)`. Normals: `surface_get_arrays(0)[Mesh.ARRAY_NORMAL]`, transformed by the body basis at use time.
 
-**Code**
+**Proposed deformed-surface model**
 
-In `scripts/slime_controller.gd`, extend `_sample_points()` (which already caches world points and previous points, `:154-170`):
+Here `density` is the ratio of slime density to water density. At fixed slime mass and rest volume, derive the modeled water density as `total_mass / (density * rest_volume)` for positive density and volume. The current equivalent-sphere implementation uses this conversion. The deformed-surface force distribution below remains a proposal for the deformation scenarios in the immersion spec. The existing drop test counts submerged vertices, so it illustrates the density trend without measuring displaced volume.
 
 ```gdscript
 var _areas: PackedFloat32Array
@@ -428,7 +428,10 @@ func _apply_water_forces(delta: float) -> void:
     var cfg: Dictionary = WaterSettings.water        # loaded once in _ready
     if cfg.is_empty(): return
     var level := float(cfg["level"])
-    var k := 9.81 * float(cfg["density"]) * float(cfg["buoyancy_gain"])
+    var relative_density := float(cfg["density"])
+    if relative_density <= 0.0 or rest_volume <= 0.0: return
+    var water_density := total_mass / (relative_density * rest_volume)
+    var k := 9.81 * water_density * float(cfg["buoyancy_gain"])
     var drag := float(cfg["drag"])
     var basis := global_basis
     for i in _points.size():
@@ -447,11 +450,11 @@ Notes:
 - Use `apply_force`, **not** `apply_central_impulse`. Applying an impulse every frame produces a framerate-dependent force **[verified]**.
 - `drag_coefficient` is "currently unused by Godot's default physics implementation" **[verified]** — do not rely on it.
 - Set `pressure_coefficient` from `cfg["pressure"]` (default 0.15) so the body resists losing volume when compressed at the surface.
-- Set `total_mass` from a new `mass` export and keep `target_speed` proportional to `pow(mass, -1/3)` so swimming does not become sluggish.
+- Keep `total_mass` and movement settings fixed when comparing relative density so the test isolates the buoyancy setting.
 
 **Float equilibrium**
 
-`V_sub / V = density`. With `density = 0.62` the slime rides with roughly 62% of its volume under water. JSON comment: `0.3` rides high, `1.0` floats level, `> 1.0` sinks slowly.
+At unit buoyancy gain, `V_sub / V = density` at equilibrium. Increasing relative density requires a greater submerged fraction. Compare the settled centre height at two relative densities. Verify volume-based acceptance separately where the model claims displaced volume.
 
 ### Module: interaction ripples
 
@@ -490,7 +493,7 @@ Emitters:
 
 ### Module: driftwood and rain
 
-**Driftwood (`scripts/env/driftwood.gd`, new)**
+**Driftwood (`scripts/environment/driftwood.gd`, new)**
 
 - `RigidBody3D`, low-poly log from `IsletAssets` (new generator function `log_mesh()`), 0.7 m long, 0.09 m radius, mass 0.4 kg, `gravity_scale = 1`.
 - Buoyancy: 5 probe points along the local Z axis, each `apply_force(f, offset)` with the same `-n A h` rule, using a unit-area approximation (probes stand in for surface area). This gives natural roll and pitch.
@@ -501,7 +504,7 @@ Emitters:
 
 - **Streaks**: add to `islet_post.gdshader` (canvas pass, no depth needed). Two layers of vertical UV-stretched hashed noise, speed ratio 1 : 1.7, alpha `intensity * 0.25`. Vertical, not slanted.
 - **Mist**: `intensity * 0.12` desaturation plus a lift of the fog colour.
-- **Lighting**: a `rainy` block in `data/render.json` lowering `key_energy` to 1.1, raising `fill_sky_share` to 0.85, `saturation` to 0.92, and pulling `white_point` to 2.0. Water palette stays in `env.json`; only light and grade move.
+- **Lighting**: a `rainy` block in `data/render.json` lowering `key_energy` to 1.1, raising `fill_sky_share` to 0.85, `saturation` to 0.92, and pulling `white_point` to 2.0. Water palette stays in `environment.json`; only light and grade move.
 - **Ripples**: see the ripple module.
 - Rain is a preset, not a toggle on the sunset rig: `islet_sunset.gd` reads `settings["sunset"]` (`scripts/render/islet_sunset.gd:19`); add a parallel `settings["weather"]` key selection.
 
@@ -518,13 +521,13 @@ Emitters:
 | P7 | `wave_set` fixed at three waves in the shader | document it; a fourth wave means editing both `water_waves.gd` and the uniforms in lockstep |
 | P8 | The reef transect calibration breaks if the camera moves | do not touch `data/render.json` camera keys; add new shots only |
 
-Measured facts go here once P1–P4 are answered:
+Measured facts (P1–P3 answered 2026-12-09):
 
 ```
-point_transform_space = <…>
-slime_material        = <…>
-physics_engine        = <…>
-frame_ms hero/beach/reef = <…> / <…> / <…>
+point_transform_space = world (accumulated into _center, fallback global_position; scripts/slime_controller.gd:167-170)
+slime_material        = StandardMaterial3D transparency=1 (TRANSPARENCY_ALPHA) at scenes/slime.tscn:9-14; switched to ALPHA_DEPTH_PRE_PASS from slime_controller.gd _ready()
+physics_engine        = Jolt Physics (project.godot:65 3d/physics_engine)
+frame_ms hero/beach/reef = 2.396 / 2.515 / 1.949
 ```
 
 ## Sources

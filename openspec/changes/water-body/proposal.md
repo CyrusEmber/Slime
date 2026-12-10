@@ -17,7 +17,7 @@ The style contract also asks for three depth steps plus a foam line, which the c
 - Add a ripple height field for entry splashes, driftwood wakes and rain.
 - Add driftwood as a floating prop.
 - Move the existing depth palette, foam and caustics onto the new `L`-based terms. The palette values themselves stay.
-- **BREAKING**: `data/env.json` gains a `water` block; the water shader's uniforms are renamed and its render mode changes to `cull_disabled, depth_draw_always`.
+- **BREAKING**: `data/environment.json` gains a `water` block; the water shader's uniforms are renamed and its render mode changes to `cull_disabled, depth_draw_always`.
 
 ## Capabilities
 
@@ -33,12 +33,12 @@ None. `islet-visual` is not yet an adopted spec; its rules appear here as accept
 
 ## Impact
 
-- `data/env.json`: new `water` block (~40 keys).
-- `assets/shaders/env/islet_water.gdshader`: rewritten; new `water_common.gdshaderinc`.
-- `scripts/env/`: new `water_waves.gd`, `water_reflection.gd`, `underwater_post.gd`, `driftwood.gd`.
+- `data/environment.json`: new `water` block (~40 keys).
+- `assets/shaders/environment/islet_water.gdshader`: rewritten; new `water_common.gdshaderinc`.
+- `scripts/environment/`: new `water_waves.gd`, `water_reflection.gd`, `underwater_post.gd`, `driftwood.gd`.
 - `scripts/slime_controller.gd`: buoyancy forces, per-vertex area and normal caches, mass export.
 - `scripts/render/islet_sunset.gd`: weather preset selection alongside `sunset`.
 - `assets/shaders/islet_post.gdshader`: rain streaks and mist.
 - `data/render.json`: `rainy` block.
-- `scripts/env/islet_graybox.gd`: water build path, ripple viewports, reflection node.
+- `scripts/environment/islet_graybox.gd`: water build path, ripple viewports, reflection node.
 - Tests: `tests/test_water_waves.gd` (new), plus existing movement/bounce suites must stay green.

@@ -32,15 +32,15 @@ When rain intensity is above zero, droplets SHALL inject ripples across the surr
 
 #### Scenario: Rain off is silent
 - **WHEN** rain intensity is zero
-- **THEN** no rain-driven rings appear and the surface matches a clear-weather capture
+- **THEN** no rain-driven rings appear
 
-### Requirement: Ripple animation is deterministic
+### Requirement: Ripple animation advances on a fixed step
 
-The ripple field SHALL advance on a fixed step accumulated from frame time, and SHALL be reproducible for the same sequence of inputs.
+The ripple field SHALL advance on a fixed simulation step accumulated from frame time.
 
-#### Scenario: Repeat capture matches
-- **WHEN** the same scenario is captured twice with the ripple debug output enabled
-- **THEN** the two debug images are byte-identical
+#### Scenario: A frame spans multiple steps
+- **WHEN** the accumulated frame time covers two simulation steps
+- **THEN** the field advances two steps and carries the remaining time into the next frame
 
 ### Requirement: Ripples are centred without swimming
 

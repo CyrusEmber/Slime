@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/shaders/environment/water_clip.gdshaderinc"
+
 uniform vec2 islet_origin = vec2(-3.2, 2.8);
 uniform vec2 islet_radii = vec2(7.3, 5.5);
 uniform vec4 grass_patches[16];
@@ -56,6 +58,9 @@ float contact(vec2 xz) {
 }
 
 void fragment() {
+	if (below_mirror_plane(CAMERA_VISIBLE_LAYERS, world_pos.y)) {
+		discard;
+	}
 	NORMAL = normalize(mix(NORMAL, normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), facet));
 	vec2 xz = world_pos.xz;
 	float y = world_pos.y + 0.045 * (value_noise(xz * 1.3) - 0.5) + 0.018 * (value_noise(xz * 4.7) - 0.5);

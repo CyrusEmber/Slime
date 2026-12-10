@@ -7,6 +7,8 @@ Usage:
     python tests/run.py bounce movement
 """
 import os
+import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -21,8 +23,9 @@ def godot_bin() -> str:
     if exe:
         return exe
     for name in ("godot", "godot4"):
-        if subprocess.run(["where", name], capture_output=True).returncode == 0:
-            return name
+        path = shutil.which(name)
+        if path:
+            return path
     sys.exit("godot not found: set the GODOT environment variable to the executable path")
 
 
@@ -40,7 +43,10 @@ def run_one(godot: str, name: str) -> tuple[bool, str, str]:
         sys.exit(f"cannot execute {godot}")
 
     text = proc.stdout + proc.stderr
-    failed_checks = [line.strip() for line in text.splitlines() if "=false" in line and line.strip().startswith("PASS_")]
+    failed_checks = [
+        line.strip() for line in text.splitlines()
+        if re.match(r"\s*(?:\w+_)?PASS_\w+=false\b", line) or line.lstrip().startswith("SCRIPT ERROR:")
+    ]
     ok = proc.returncode == 0 and not failed_checks
 
     metric = ""
@@ -49,6 +55,8 @@ def run_one(godot: str, name: str) -> tuple[bool, str, str]:
         if stripped and stripped[0].isalnum() and "=" in stripped and " " not in stripped.split("=")[0]:
             metric = stripped
     detail = " ".join(failed_checks)
+    if not ok and not detail:
+        detail = proc.stderr.strip() or f"Godot exit {proc.returncode}"
     return ok, metric, detail
 
 

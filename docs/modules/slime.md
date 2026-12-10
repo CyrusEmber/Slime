@@ -22,9 +22,13 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - The `SoftBody3D` node position stays at `(0,0,0)` for the entire simulation. Follow `body_center()` (vertex average), never the node transform.
 - Impulse is multiplied by `total_mass`; changing mass does not alter behaviour.
 - Horizontal impulse only; vertical component always zero during movement.
+- Control is a velocity-target impulse, never a continuous force: fixed forces below 6 N are locked by ground static friction, above 6 N they over-penetrate.
+- `slime_controller.gd` expresses desired motion as impulses only; it never writes vertex positions, so the solver stays replaceable.
 - No free acceleration in mid-air; gravity and solver own vertical motion.
 - Poke impulse scaled by per-vertex mass (`total_mass / point_count`). Skipping this throws vertices ~153 m.
 - Landing absorption is a controller impulse, not solver damping; squash depth on ordinary landings is unaffected.
+- `get_point_transform(i)` returns **world** space. `body_center()` averages it and falls back to `global_position` only when the mesh has no points.
+- Surface material transparency is `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS`, forced in `_ready()`. The scene file still says `transparency = 1`, which is plain alpha blending; alpha blending puts the slime in the transparent queue, where water refraction and the planar reflection pass cannot read it. Do not remove the `_ready()` override.
 
 ## 4. Tunables (project physics settings + scene parameters)
 
@@ -43,15 +47,29 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 | `poke_target_speed` | 2.0 m/s | Dent depth ~9.2 cm, recovers in ~1.5 s |
 | `ground_friction` | 0.3 | Lower → skating; higher → box stuck |
 
-Mesh: Ico Sphere subdiv 5 → 2562 vertices (`assets/models/make_slime.py`).
+Water interaction (`data/environment.json` → `water`):
+
+| Key | Current value | Role |
+|---|---|---|
+| `level` | 0.0 | Surface height; the slime floats at it |
+| `density` | 0.62 | Slime density relative to water → 62% of the volume submerged at rest |
+| `buoyancy_gain` | 1.0 | Multiplier on the Archimedes force |
+| `drag` | 1.8 | Linear drag, applied per unit of submerged volume |
+| `pressure` | 4.0 | Forced onto `pressure_coefficient` in `_ready()`; must stay at the scene value or poke/push regress |
+
+Measured: `submerged_fraction=0.6059`, centre y `−0.109`, residual speed `0.026 m/s` after 5 s. Identical float height at 60 Hz and 120 Hz.
+
+Mesh: Ico Sphere subdiv 5 → 2562 vertices (`assets/models/make_slime.py`). Volume 0.52247 m³, surface area 3.13782 m², both derived from `surface_get_arrays(0)`.
 
 ## 5. How to verify
 
 ```
-python tests/run.py bounce movement landing poke push camera
+python tests/run.py bounce movement landing poke push camera buoyancy splash
 ```
 
-Expected: `SUMMARY 6/6`. Key measured values: displacement > 0.3 m, cruise 1.5–4.0 m/s, jump rise > 0.15 m, poke recovery < 2 s, bounce drift < 0.15 m over 12 launches.
+Expected: every test except `landing` passes; `landing` fails identically at HEAD `68d28d5`. Key measured values: displacement > 0.3 m, cruise 1.5–4.0 m/s, jump rise > 0.15 m, poke recovery < 2 s, bounce drift < 0.15 m over 12 launches, submerged fraction 0.62 ± 10%.
+
+Frame-rate check: `SLIME_DOUBLE_TICKS=1` doubles `physics_ticks_per_second` inside `tests/test_buoyancy.gd`.
 
 ## 6. Known traps
 
@@ -59,3 +77,5 @@ Expected: `SUMMARY 6/6`. Key measured values: displacement > 0.3 m, cruise 1.5�
 - Camera `physics_process` not `process` — visual jitter results from updating in render frame.
 - `body_center()` reads vertex positions; the slime must be in the scene tree before calling it.
 - `simulation_precision` × vertex count drives frame cost superlinearly; dropping subdivision is the cheapest perf lever.
+- Per-point hydrostatic buoyancy (`-ρ g A_i h_i n_i`) stretches this soft body to 1.86× its rest height. The stretch feeds back into the displaced-volume integral, so the body never floats: it descends at 0.54 m/s with `V_sub/V = 1.85`. `apply_central_force` and `apply_central_impulse` on `SoftBody3D` produce no motion in this project. Buoyancy is therefore an equivalent-sphere integral spread evenly over every point, which translates without deforming.
+- `pressure_coefficient` below 4.0 lets the body flatten; 12.0 stiffens it enough that poke recovery and push damping fail their tests.

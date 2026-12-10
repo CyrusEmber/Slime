@@ -134,8 +134,8 @@ func _build_light(lcfg: Dictionary) -> void:
 
 
 func _build_environment(post: Dictionary, _lcfg: Dictionary) -> void:
-	var env         := Environment.new()
-	env.background_mode  = Environment.BG_SKY
+	var environment         := Environment.new()
+	environment.background_mode  = Environment.BG_SKY
 	var sky              := Sky.new()
 	var sky_mat          := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color       = Color(0.28, 0.50, 0.88)
@@ -143,53 +143,53 @@ func _build_environment(post: Dictionary, _lcfg: Dictionary) -> void:
 	sky_mat.ground_bottom_color = Color(0.62, 0.56, 0.44)
 	sky_mat.sky_energy_multiplier = 0.55
 	sky.sky_material            = sky_mat
-	env.sky                     = sky
+	environment.sky                     = sky
 
 	# fixed-color ambient prevents the sky darkening shadows below shadow_floor
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color  = Color(0.55, 0.64, 0.72)
-	env.ambient_light_energy = 0.80
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color  = Color(0.55, 0.64, 0.72)
+	environment.ambient_light_energy = 0.80
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	match str(post.get("tonemap", "AgX")):
 		"AgX":
-			env.tonemap_mode = Environment.TONE_MAPPER_AGX
+			environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 		"ACES":
-			env.tonemap_mode = Environment.TONE_MAPPER_ACES
+			environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 		_:
-			env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = float(post.get("tonemap_white", 4.0))
+			environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_white = float(post.get("tonemap_white", 4.0))
 
-	env.glow_enabled        = true
-	env.glow_hdr_threshold  = float(post.get("bloom_threshold", 1.15))
-	env.glow_intensity      = float(post.get("bloom_intensity", 0.25))
-	env.glow_bloom          = 0.02
-	env.glow_blend_mode     = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	env.glow_strength       = 1.0
+	environment.glow_enabled        = true
+	environment.glow_hdr_threshold  = float(post.get("bloom_threshold", 1.15))
+	environment.glow_intensity      = float(post.get("bloom_intensity", 0.25))
+	environment.glow_bloom          = 0.02
+	environment.glow_blend_mode     = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	environment.glow_strength       = 1.0
 
 	# aerial perspective: light shafts from the low sun, plus depth separation
-	env.volumetric_fog_enabled       = true
-	env.volumetric_fog_density       = float(post.get("volumetric_density", 0.004))
-	env.volumetric_fog_albedo        = Color(0.92, 0.90, 0.82)
-	env.volumetric_fog_anisotropy    = 0.50
-	env.volumetric_fog_length        = 64.0
-	env.volumetric_fog_detail_spread = 2.0
-	env.volumetric_fog_ambient_inject = 0.20
-	env.volumetric_fog_sky_affect    = 0.0
+	environment.volumetric_fog_enabled       = true
+	environment.volumetric_fog_density       = float(post.get("volumetric_density", 0.004))
+	environment.volumetric_fog_albedo        = Color(0.92, 0.90, 0.82)
+	environment.volumetric_fog_anisotropy    = 0.50
+	environment.volumetric_fog_length        = 64.0
+	environment.volumetric_fog_detail_spread = 2.0
+	environment.volumetric_fog_ambient_inject = 0.20
+	environment.volumetric_fog_sky_affect    = 0.0
 
 	# SSAO off: cost > benefit at this grass density; re-enable in round 4 if budget allows
-	env.ssao_enabled = false
+	environment.ssao_enabled = false
 
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.04
-	env.adjustment_contrast   = 1.03
+	environment.adjustment_enabled = true
+	environment.adjustment_saturation = 1.04
+	environment.adjustment_contrast   = 1.03
 
 	var we := get_node_or_null("WorldEnv") as WorldEnvironment
 	if we:
-		we.environment = env
+		we.environment = environment
 	else:
 		var we2       := WorldEnvironment.new()
 		we2.name      = "WorldEnv"
-		we2.environment = env
+		we2.environment = environment
 		add_child(we2)
 		we2.owner = self

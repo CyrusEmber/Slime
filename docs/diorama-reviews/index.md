@@ -13,3 +13,17 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-09 | clouds-and-grade | — | clouds + coast | hero luma_p50 0.511, reef foam 0.129 | superseded |
 | 2026-12-09 | final-islet | — | full pass, gameplay | hero luma_p50 0.511, reef foam 0.129, draw_calls 72 | keep |
 | 2026-12-09 | infra_check | 68d28d5 | | hero luma_p50=0.4629 clip_high=0 saturation_mean=0.4707 shadow_hue_deg=138.1 frame_ms=2.183 draw_calls=73 | pending |
+| 2026-12-09 | water_base | 9e0c97c | | hero luma_p50=0.4629 clip_high=0 saturation_mean=0.4707 shadow_hue_deg=138.1 frame_ms=2.396 draw_calls=73 | pending |
+| 2026-12-09 | water_l | 9e0c97c | | beach luma_p50=0.5855 clip_high=0 saturation_mean=0.3701 shadow_hue_deg=64.49 frame_ms=2.257 draw_calls=89 | pending |
+| 2026-12-09 | water_l2 | 9e0c97c | | beach luma_p50=0.5855 clip_high=0 saturation_mean=0.3701 shadow_hue_deg=64.49 frame_ms=2.194 draw_calls=89 | pending |
+| 2026-12-09 | water_l3 | 9e0c97c | | beach luma_p50=0.5925 clip_high=0 saturation_mean=0.3539 shadow_hue_deg=64.49 frame_ms=2.724 draw_calls=89 | pending |
+| 2026-12-09 | water_l4 | 9e0c97c | | beach luma_p50=0.4411 clip_high=0 saturation_mean=0.4038 shadow_hue_deg=72.06 frame_ms=2.717 draw_calls=89 | pending |
+| 2026-12-09 | water_l5 | 9e0c97c | | beach luma_p50=0.4934 clip_high=0 saturation_mean=0.3901 shadow_hue_deg=64.58 frame_ms=2.714 draw_calls=89 | pending |
+| 2026-12-09 | water_l6 | 9e0c97c | | beach luma_p50=0.4352 clip_high=0 saturation_mean=0.4189 shadow_hue_deg=124.7 frame_ms=2.759 draw_calls=89 | pending |
+| 2026-12-09 | water_l7 | 9e0c97c | | beach luma_p50=0.4402 clip_high=0 saturation_mean=0.5291 shadow_hue_deg=135.7 frame_ms=2.46 draw_calls=89 | pending |
+| 2026-12-09 | water_l8 | 9e0c97c | | reef luma_p50=0.4905 clip_high=0 saturation_mean=0.4581 shadow_hue_deg=186.5 water_depth_span=0.2624 foam_contrast=0.2202 frame_ms=2.021 draw_calls=42 | pending |
+| 2026-12-10 | water_l9 | 9e0c97c | | hero luma_p50=0.4874 clip_high=0 saturation_mean=0.5115 shadow_hue_deg=121.1 frame_ms=2.279 draw_calls=74 | pending |
+| 2026-12-10 | water_l10 | 9e0c97c | | reef luma_p50=0.4905 clip_high=0 saturation_mean=0.4581 shadow_hue_deg=186.5 water_depth_span=0.2624 foam_contrast=0.2202 frame_ms=2.076 draw_calls=43 | pending |
+| 2026-12-10 | water_planar_01 | 9e0c97c | planar camera with replacement reef material | beach luma_p50=0.4399 clip_high=0 saturation_mean=0.529 shadow_hue_deg=135.8 frame_ms=2.774 draw_calls=90 | revert (off-view rock pixels changed) |
+| 2026-12-10 | water_planar_02 | 9e0c97c | retain original reef material in main view | beach luma_p50=0.4402 clip_high=0 saturation_mean=0.5291 shadow_hue_deg=135.7 frame_ms=2.777 draw_calls=90 | superseded by water_planar_03 |
+| 2026-12-10 | water_planar_03 | 9e0c97c | clip shore stones in mirror only | beach luma_p50=0.4402 clip_high=0 saturation_mean=0.5291 shadow_hue_deg=135.7 frame_ms=2.535 draw_calls=90 reef depth_span=0.2624 foam_contrast=0.2202, 35° off/auto=1.958/4.756 ms | continue (whole-frame targets fail) |

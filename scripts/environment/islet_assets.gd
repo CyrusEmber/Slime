@@ -179,3 +179,39 @@ static func add_wall_stone(st: SurfaceTool, center: Vector3, yaw: float, size: V
 			_face(st, low[i], high[j], high[i], color, color, color)
 		_face(st, rings[2][i], rings[2][j], center + Vector3.UP*size.y*0.52, color, color, color)
 		_face(st, rings[0][j], rings[0][i], center - Vector3.UP*size.y*0.5, color, color, color)
+
+# Low-poly cylindrical log. 0.7 m long, 0.09 m radius, 8 sides.
+static func log_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SIDES := 8
+	const LENGTH := 0.7
+	const RADIUS := 0.09
+	var wood := Color("6b4f36").srgb_to_linear()
+	var end_col := Color("5c4229").srgb_to_linear()
+	var half := LENGTH * 0.5
+	for i in SIDES:
+		var a0 := TAU * i / SIDES
+		var a1 := TAU * (i + 1) / SIDES
+		var p0 := Vector3(cos(a0) * RADIUS, sin(a0) * RADIUS, -half)
+		var p1 := Vector3(cos(a1) * RADIUS, sin(a1) * RADIUS, -half)
+		var p2 := Vector3(cos(a1) * RADIUS, sin(a1) * RADIUS,  half)
+		var p3 := Vector3(cos(a0) * RADIUS, sin(a0) * RADIUS,  half)
+		var n0 := Vector3(cos(a0), sin(a0), 0.0)
+		var n1 := Vector3(cos(a1), sin(a1), 0.0)
+		st.set_normal(n0); st.set_color(wood); st.add_vertex(p0)
+		st.set_normal(n1); st.set_color(wood); st.add_vertex(p1)
+		st.set_normal(n1); st.set_color(wood); st.add_vertex(p2)
+		st.set_normal(n0); st.set_color(wood); st.add_vertex(p0)
+		st.set_normal(n1); st.set_color(wood); st.add_vertex(p2)
+		st.set_normal(n0); st.set_color(wood); st.add_vertex(p3)
+		# end caps
+		var cap_n_neg := Vector3(0.0, 0.0, -1.0)
+		var cap_n_pos := Vector3(0.0, 0.0,  1.0)
+		st.set_normal(cap_n_neg); st.set_color(end_col); st.add_vertex(Vector3(0.0, 0.0, -half))
+		st.set_normal(cap_n_neg); st.set_color(end_col); st.add_vertex(p1)
+		st.set_normal(cap_n_neg); st.set_color(end_col); st.add_vertex(p0)
+		st.set_normal(cap_n_pos); st.set_color(end_col); st.add_vertex(Vector3(0.0, 0.0,  half))
+		st.set_normal(cap_n_pos); st.set_color(end_col); st.add_vertex(p3)
+		st.set_normal(cap_n_pos); st.set_color(end_col); st.add_vertex(p2)
+	return st.commit()
