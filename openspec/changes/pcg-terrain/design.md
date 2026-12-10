@@ -5,8 +5,7 @@
 1. **Unreal's PCG does not author terrain height.** The PCG Framework reads landscape data (`Surface Sampler`, `Get Landscape Data`) and outputs point data; it has no native node that writes a heightmap. Height comes from a landscape sculpt, an imported heightmap, Landscape Splines on an edit layer, the Landmass plugin's Blueprint brushes, or a Nanite mesh terrain. The PCG part of the chain only scatters on top.
 2. **The terrain-authoring half of the UE story is offline field operators.** Gaea, World Machine, Houdini and Landmass all converge on the same operator set: FBM, ridged noise, domain warp, erosion, terracing, flow accumulation. These are array-to-array transforms, not graph-editor features.
 3. **Godot has no maintained PCG-graph addon.** Terrain3D exists and is a heightmap terrain renderer, but it paints textures and details over a heightmap grid, which does not fit a faceted diorama look. A GraphEdit-based node editor would be original work of roughly 3000–4000 lines before it is useful.
-4. **Global shader uniforms exist in Godot 4** (`global uniform`, `RenderingServer.global_shader_parameter_set`, `ShaderGlobalsOverride`) and are the equivalent of Unreal's Material Parameter Collection. They are not used anywhere in this project yet.
-5. **Helldivers 2 lays out levels as 2D shape packing on a Voronoi grid, driven by plain text files.** Its principal level designer states that the mega-city generator packs "pre-made bit[s] of level" called Stamps onto a Voronoi grid, that "zoning rules ... decide how a level is laid out and filled with Stamps", and that "the system works off text files with no visual editor". The generator shipped for natural landscapes only; man-made layouts needed a separate zoning step. Craters are shallow decals, not heightfield edits — the discontinued Bitsquid/Stingray engine caps persistent large-scale destruction, so that half of the game is not transferable.
+4. **Helldivers 2 lays out levels as 2D shape packing on a Voronoi grid, driven by plain text files.** Its principal level designer states that the mega-city generator packs "pre-made bit[s] of level" called Stamps onto a Voronoi grid, that "zoning rules ... decide how a level is laid out and filled with Stamps", and that "the system works off text files with no visual editor". The generator shipped for natural landscapes only; man-made layouts needed a separate zoning step. Craters are shallow decals, not heightfield edits — the discontinued Bitsquid/Stingray engine caps persistent large-scale destruction, so that half of the game is not transferable.
 
 ## Decisions
 
@@ -18,17 +17,13 @@ Alternatives: a GraphEdit editor (rejected: 3000–4000 lines plus cache invalid
 
 Reason: the chain is exactly the offline half of the Unreal workflow, tested headlessly without rendering. If a graph editor is ever wanted, each operator becomes one node with no rewrite. Helldivers 2 is the confirming case: a shipped title runs its whole layout generator off text files with no visual editor, so a graph editor is not a prerequisite for this kind of pipeline.
 
-### D2 — Per-material uniform writes driven by a state dictionary
+### D2 — Shared prop and material dependency
 
-`MaterialLibrary` owns one instance per material id. `StateBus` holds `{ "wetness": float, "rain": float }` and pushes the computed values into each registered material's shader parameters through a response table in `data/materials.json`.
-
-Alternatives: global uniforms only (rejected as the primary path: the values cannot be read back under `--headless`, so no test can assert them, and every surface would share one curve), baked vertex-colour wetness (rejected: cannot change at runtime, which is the stated use).
-
-Reason: per-material writes are observable from a headless test via `ShaderMaterial.get_shader_parameter`, and each surface keeps its own curve — sand darkens less than rock, grass dampens at half rate. A global uniform can be added later as a broadcast shortcut without changing the response tables.
+[`procedural-props-materials`](../procedural-props-materials/design.md) owns the prop recipes, batch builder, material library and weather state. The PCG scene passes placements to the batch builder and uses the shared library for its terrain material.
 
 ### D3 — Scatter as a density product, then prune, then batch
 
-Generate candidates and evaluate the base density once per rule. Apply zone and stamp masks to those candidates before pruning by minimum spacing with a spatial hash. Prune once per rule across its allowed area, including across stamps. Batch survivors by asset and material into one `MultiMeshInstance3D` per group.
+Generate candidates and evaluate the base density once per rule. Apply zone and stamp masks before pruning by minimum spacing with a spatial hash. Prune once per rule across its allowed area, including across stamps. Pass each survivor's asset id, transform and stable seed to the batch builder. Generate collision separately for rules that request it.
 
 Alternatives: maintaining explicit point lists in JSON (rejected: cannot regenerate for a new landform, which is the current failure), per-object `MeshInstance3D` (rejected: `draw_calls < 120` in `docs/contract.md`).
 
@@ -80,7 +75,7 @@ Run these stages in order.
 2. Slope, curvature and water distance are computed once from the finished height array.
 3. `layout.zones` label cells.
 4. `layout.stamps` pack into their zones and apply the exclusion matrix.
-5. `scatter` evaluates each rule, masks candidates by zone and stamp, prunes, then batches.
+5. `scatter` evaluates each rule, masks candidates by zone and stamp, prunes, then hands off placements for rendering.
 
 ## Data contract (`data/pcg.json`)
 
@@ -92,18 +87,18 @@ layout:  { zones:  { "count": int, "roles": [ "landmark" | "fill" | "empty" ] },
                        "min_gap_m", "max_count", "rules": [rule id, ...] } ],
            exclude: [ { "a", "b", "min_distance_m" } ] }
 bands:   [ { "y": float, "slope_deg": float, "group": int, "lightness": float } ]
-scatter: [ { "id", "asset", "material", "density", "min_spacing_m",
+scatter: [ { "id", "asset", "density", "min_spacing_m",
              "scale_range", "sink_m", "align_to_normal", "collision",
              "density_map": [ { "type": "noise" | "slope" | "height" | "circle" | "water_distance" | "stamp", ... } ] } ]
 ```
 
-`bands` entries reference `group` 0–2 only. Reject a fourth group. Report unknown stamp rule ids, stamp roles and exclusion roles before creating instances.
+`bands` entries reference `group` 0–2 only. Reject a fourth group. Report unknown stamp rule ids, stamp roles and exclusion roles before creating instances. Each scatter asset id refers to a prop recipe. The recipe supplies its parts' material ids.
 
 ## Visual verification
 
 `--set pcg` selects the PCG scene, its camera presets and the `screenshots/pcg` directory in both capture commands. Use the same comparator and measurement script for both sets. PCG metrics combine image statistics and render counters, skipping islet-specific transects and the islet art reference.
 
-Use the first capturable PCG revision with the non-flat FBM fixture and both presets as the PCG base. Capture each comparison at matching camera settings and resolution. The sand wetness check uses an islet baseline with the original beach and reef presets.
+Use the first capturable PCG revision with the non-flat FBM fixture and both presets as the PCG base. Capture each comparison at matching camera settings and resolution. The PCG integration round also verifies the generated props using the same capture pair.
 
 ## Risks
 
@@ -111,7 +106,6 @@ Use the first capturable PCG revision with the non-flat FBM fixture and both pre
 - **P2 — capture plumbing.** Wire the two capture commands to the same set and presets before capturing a PCG baseline.
 - **P3 — faceting against erosion.** Measure `edge_density` against the 0.04–0.10 target with a fixed non-flat height function, camera, resolution and material. Hold the world footprint fixed while comparing grid sizes. Inspect the terrain in the captures to confirm its facets are visible.
 - **P4 — palette drift.** New bands are the easiest place to break `top8_hue_share > 0.65` and `unique_colors_5bit < 3000`. Mitigation: three hue groups only, step-and-hold between band colours rather than smooth blends, measure on the first capture.
-- **P5 — material state without a renderer.** The bus test asserts uniform values. The islet sand round compares the same dry-sand region at `wetness` 0.0 and 1.0.
 - **P6 — stamps against the no-hand-placement rule.** Hard rule 2 in `AGENTS.md` forbids hand-placed objects, so a stamp cannot be a hand-built prefab like Helldivers 2's. Mitigation: a stamp is a footprint plus a parameter set, its contents come from the same scatter rules, and the stamp test asserts that a stamp produces its contents by rule, not by a stored transform list.
 - **P7 — packing leaves visible regularity.** Use a seeded shuffle within each area band and inspect the packed scene in the overview capture.
 
@@ -121,5 +115,4 @@ Use the first capturable PCG revision with the non-flat FBM fixture and both pre
 - Runtime streaming or world partition. Tiles are generated at build time.
 - A node graph editor.
 - GPU pipe-model erosion. Droplet and thermal erosion cover the visible effect.
-- Vegetation LOD, wind animation and seasons beyond the `wetness` and `rain` states.
 - Runtime terrain destruction. The reference title caps it at shallow decals because of its engine, and a deformable diorama fights the fixed capture baselines this project measures against.

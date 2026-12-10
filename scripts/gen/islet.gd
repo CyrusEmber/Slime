@@ -15,7 +15,15 @@ func _ready() -> void:
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
 	var environment: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/environment.json"))
 	camera_settings = settings["camera"]
-	build_environment(environment, playable or force_ripples)
+	var weather: Variant = environment.get("weather")
+	if weather is Dictionary and weather.has("wetness"):
+		var wetness: Variant = weather["wetness"]
+		if typeof(wetness) in [TYPE_FLOAT, TYPE_INT]:
+			get_node("/root/WetnessState").set_wetness(float(wetness))
+		else:
+			push_error("environment.weather.wetness: expected a number")
+	if not build_environment(environment, playable or force_ripples):
+		return
 	var sunset := preload("res://scripts/render/islet_sunset.gd").new()
 	add_child(sunset)
 	sunset.configure(settings["sunset"], playable)

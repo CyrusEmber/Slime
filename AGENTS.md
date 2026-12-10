@@ -26,6 +26,8 @@ If Godot is off `PATH`, set `GODOT` to the console executable, for example `E:\G
 |---|---|
 | How to run / how to verify | This file |
 | Terrain, water, grass, props rules | `docs/modules/islet-environment.md` |
+| Prop variants, instance data and batching | `docs/modules/procedural-props.md` |
+| Material recipes and surface wetness | `docs/modules/materials.md` |
 | Lighting, sky, post-process, camera presets | `docs/modules/render-rig.md` |
 | Slime physics, impulse, jump, poke | `docs/modules/slime.md` |
 | Style contract and metric targets | `docs/contract.md` |

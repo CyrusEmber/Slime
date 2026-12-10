@@ -27,6 +27,7 @@ Builds the island world: terrain height + colour bands, water, grass clumps, flo
 
 - Orchestrator: `scripts/gen/islet.gd` — loads `data/environment.json` + `data/render.json`, builds the environment, then applies rendering settings.
 - Terrain API: `height_at(x, z)` used by tests and spawn logic.
+- Sand and grass use the scene's material library. See [Environment materials](materials.md) and [Procedural props](procedural-props.md).
 - Water bed: `islet_graybox.gd::_build_water` bakes a 512×512 R32F height texture and passes it as `bed_height`. The texture stores the analytic `height_at` value, which is negative below the waterline, so depth is `water_level - sample`, not `-sample`.
 - Water settings: `WaterSettings` autoload (`scripts/environment/water_settings.gd`) parses `data/environment.json` once and exposes the `water` dictionary. `_build_water` copies it into 18 shader uniforms and packs `wave_set` into `wave_a/a2`, `wave_b/b2`, `wave_c/c2` as `vec3(dir.x, dir.y, k)` and `vec3(amp*steep/k, amp, phase_speed)`.
 - Water phase: `water_animate.gd` writes `water_phase` every frame when `animate_water` is true. Captures set `animate_water = false`, so `water_phase` stays at the shader default 1.75 and shots are deterministic.
