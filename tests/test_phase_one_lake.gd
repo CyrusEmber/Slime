@@ -56,4 +56,48 @@ func _run() -> void:
 			[bottom_depth, float(sink_ticks) / ticks_per_second, ramp_seconds,
 			float(exit_ticks) / ticks_per_second, final_position.y, final_position.z])
 	print("PASS_phase_one_stone_lake=", passed)
-	quit(0 if passed else 1)
+	var water_passed := await _check_water_dive(course, lake, start_z)
+	quit(0 if passed and water_passed else 1)
+
+
+func _check_water_dive(course: Node3D, lake: Dictionary, start_z: float) -> bool:
+	var level := float(lake.level)
+	course.player_state.spawn("water", Vector3(0.0, level - 0.4, start_z))
+	var water: Node3D = course.player
+	var ticks_per_second := Engine.physics_ticks_per_second
+	for i in 3 * ticks_per_second:
+		await physics_frame
+	var start_depth := level - float(water.body_center().y)
+	_press_ctrl(true)
+	var dive_ticks := 0
+	var reached_bed := false
+	for i in 8 * ticks_per_second:
+		await physics_frame
+		dive_ticks += 1
+		if water.body_is_grounded() and level - float(water.body_center().y) >= float(lake.depth) - 0.65:
+			reached_bed = true
+			break
+	var dive_depth := level - float(water.body_center().y)
+	_press_ctrl(false)
+	var rise_ticks := 0
+	var resurfaced := false
+	for i in 15 * ticks_per_second:
+		await physics_frame
+		rise_ticks += 1
+		var depth := level - float(water.body_center().y)
+		if depth >= 0.3 and depth <= 0.7 and absf(water.body_velocity().y) < 0.1:
+			resurfaced = true
+			break
+	var passed := start_depth >= 0.3 and start_depth <= 0.7 and reached_bed and resurfaced
+	print("water_dive_depth_m=%.3f dive_s=%.2f rise_s=%.2f water_resurfaced=%s"
+			% [dive_depth, float(dive_ticks) / ticks_per_second, float(rise_ticks) / ticks_per_second, resurfaced])
+	print("PASS_phase_one_water_dive=", passed)
+	return passed
+
+
+func _press_ctrl(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_CTRL
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()

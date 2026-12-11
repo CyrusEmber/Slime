@@ -28,7 +28,7 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 
 - The `SoftBody3D` node position stays at `(0,0,0)` for the entire simulation. Follow `body_center()` (vertex average), never the node transform.
 - The empty body's movement impulse scales with its solver mass. A swallowed ball adds solver mass while the movement impulse keeps using the unloaded mass, so cargo changes acceleration.
-- Horizontal impulse only; vertical component always zero during movement.
+- Directional movement uses horizontal impulses. Phase 1 adds a downward force while the water form dives.
 - Control is a velocity-target impulse, never a continuous force: fixed forces below 6 N are locked by ground static friction, above 6 N they over-penetrate.
 - `slime_controller.gd` expresses desired motion as impulses only; it never writes vertex positions, so the solver stays replaceable.
 - No free acceleration in mid-air; gravity and solver own vertical motion.
@@ -78,8 +78,11 @@ Mesh: Ico Sphere subdiv 5 → 2562 vertices (`assets/models/make_slime.py`). Vol
 ## 5. How to verify
 
 Launch the Phase 1 course with `./run-slime.ps1 -Phase1`. Press F to cycle
-through water, armored stone, and solid rock. Form settings live under
-`data/slime_forms/`. Geometry and
+through water, armored stone, and solid rock. In water form, hold Ctrl to
+squeeze on land or dive below the lake surface. Release Ctrl to let buoyancy
+take over. Visit the surface as water and the lakebed as either stone form
+in either order. The exit displays any remaining objectives.
+Form settings live under `data/slime_forms/`. Geometry and
 encounters read `data/phase_one.json`, and item loads and health values read
 `data/slime_resources.json`. Run `python tests/run.py phase_one_water phase_one_stone
 phase_one_camera phase_one_mobility phase_one_slot phase_one_lake phase_one_route
