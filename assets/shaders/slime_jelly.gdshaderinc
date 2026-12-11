@@ -1,5 +1,5 @@
 uniform vec4 base_color : source_color;
-uniform float roughness : hint_range(0.06, 0.2, 0.01) = 0.09;
+uniform float roughness : hint_range(0.06, 0.2, 0.01) = 0.18;
 uniform float tint_density : hint_range(0.0, 1.0, 0.01) = 0.67;
 uniform float refractive_index : hint_range(1.0, 1.5, 0.01) = 1.33;
 uniform float body_radius = 0.5;
@@ -90,6 +90,26 @@ float bubble(vec3 origin, vec3 ray, float exit_distance, vec3 center, float radi
 	return silhouette * (rim + glint * 0.65) * inside;
 }
 
+float gel_wisp(vec3 origin, vec3 ray, float exit_distance, vec3 center, vec3 half_span, float aa) {
+	// Intersect a slice inside the rest shape so the wisp has depth and moves with the gel.
+	vec3 tangent = normalize(half_span);
+	vec3 slice_normal = normalize(cross(tangent, vec3(0.0, 1.0, 0.14)));
+	vec3 across = cross(slice_normal, tangent);
+	float incidence = dot(ray, slice_normal);
+	float along = dot(center - origin, slice_normal) * sign(incidence) / max(abs(incidence), 0.12);
+	vec3 hit = origin + ray * along - center;
+	float t = dot(hit, tangent) / length(half_span);
+	float taper = 1.0 - smoothstep(0.24, 1.0, abs(t));
+	float curve = 0.035 * (sin(2.8 * t) + 0.36 * sin(7.0 * t + 0.5));
+	float offset = abs(dot(hit, across) - curve);
+	float width = 0.004 + 0.012 * taper;
+	float core = 1.0 - smoothstep(width * 0.35, width + aa, offset);
+	float halo = 1.0 - smoothstep(width, width * 3.4 + aa, offset);
+	float inside = smoothstep(0.08, 0.28, along) * smoothstep(0.06, 0.18, exit_distance - along);
+	float orientation = smoothstep(0.12, 0.48, abs(incidence));
+	return (0.73 * core + 0.27 * halo) * taper * inside * orientation / (1.0 + 0.65 * max(along, 0.0));
+}
+
 void fragment() {
 	vec3 normal = normalize(NORMAL);
 	float facing = clamp(dot(normal, VIEW), 0.0, 1.0);
@@ -105,15 +125,21 @@ void fragment() {
 	float travel = min(2.0 * body_radius * thickness, gap / max(-water_ray.z, 0.01));
 	vec4 projected = PROJECTION_MATRIX * vec4(VERTEX + water_ray * travel, 1.0);
 	vec2 refracted_uv = projected.xy / projected.w * 0.5 + 0.5;
+	// The approximate chord bends too far at grazing angles and stretches objects across the rim.
+	refracted_uv = mix(SCREEN_UV, refracted_uv, 0.54 * smoothstep(0.05, 0.45, facing));
 	vec2 edge = min(refracted_uv, 1.0 - refracted_uv);
 	float on_screen = smoothstep(0.0, 0.018, min(edge.x, edge.y));
 	float depth = textureLod(scene_depth, refracted_uv, 0.0).r;
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(refracted_uv * 2.0 - 1.0, depth, 1.0);
-	float behind_surface = smoothstep(0.02, 0.12, VERTEX.z - behind.z / behind.w);
-	vec2 background_uv = mix(SCREEN_UV, refracted_uv, behind_surface * on_screen);
+	float refracted_gap = VERTEX.z - behind.z / behind.w;
+	float refraction = smoothstep(0.02, 0.12, refracted_gap) * on_screen;
+	vec2 background_uv = mix(SCREEN_UV, refracted_uv, refraction);
 	float optical_length = travel / max(2.0 * body_radius, 0.001);
-	vec3 transmission = exp(log(max(base_color.rgb, vec3(0.01))) * tint_density * optical_length);
-	vec3 background = textureLod(scene_color, background_uv, roughness * 2.0).rgb;
+	vec3 transmission = exp(log(max(base_color.rgb, vec3(0.01))) * tint_density * optical_length * 0.84);
+	float background_distance = mix(gap, refracted_gap, refraction);
+	float far_background = smoothstep(2.6, 5.5, background_distance / max(body_radius, 0.001));
+	float background_lod = roughness * 2.0 + optical_length * 0.8 + 2.5 * far_background;
+	vec3 background = textureLod(scene_color, background_uv, background_lod).rgb;
 	vec3 transmitted = background * transmission;
 
 	// Sample the lit opaque surface directly beneath this part of the gel.
@@ -148,6 +174,25 @@ void fragment() {
 	bubbles += bubble(rest_position, ray, exit_distance, vec3(0.08, -0.35, 0.48), 0.023);
 	bubbles += bubble(rest_position, ray, exit_distance, vec3(0.30, 0.39, -0.12), 0.031);
 
+	vec3 detail_ray = normalize(mix(ray, view_to_world * water_ray, 0.18));
+	float detail_exit = -2.0 * dot(detail_ray, rest_position);
+	float micro_bubbles = bubble(rest_position, detail_ray, detail_exit, vec3(-0.57, 0.42, 0.06), 0.026);
+	micro_bubbles += bubble(rest_position, detail_ray, detail_exit, vec3(-0.63, 0.48, 0.06), 0.014);
+	micro_bubbles += bubble(rest_position, detail_ray, detail_exit, vec3(-0.08, 0.57, 0.20), 0.018);
+	micro_bubbles += bubble(rest_position, detail_ray, detail_exit, vec3(0.12, 0.63, -0.20), 0.014);
+	micro_bubbles += bubble(rest_position, detail_ray, detail_exit, vec3(0.49, 0.47, 0.25), 0.025);
+	micro_bubbles += bubble(rest_position, detail_ray, detail_exit, vec3(0.58, 0.49, 0.22), 0.015);
+	micro_bubbles += bubble(rest_position, detail_ray, detail_exit, vec3(0.50, -0.24, 0.24), 0.028);
+	micro_bubbles += bubble(rest_position, detail_ray, detail_exit, vec3(-0.30, -0.42, -0.17), 0.019);
+
+	float detail_aa = length(fwidth(rest_position)) * 0.65;
+	float wisps = gel_wisp(rest_position, detail_ray, detail_exit, vec3(-0.34, 0.50, -0.10), vec3(0.22, 0.08, 0.12), detail_aa);
+	wisps += 0.72 * gel_wisp(rest_position, detail_ray, detail_exit, vec3(0.32, 0.54, 0.13), vec3(0.14, -0.08, -0.12), detail_aa);
+	wisps += 0.68 * gel_wisp(rest_position, detail_ray, detail_exit, vec3(0.46, -0.24, -0.20), vec3(0.14, 0.07, 0.13), detail_aa);
+	vec3 internal_light = vec3(0.38, 0.75, 0.92) * (0.12 * micro_bubbles);
+	internal_light += vec3(0.73, 0.84, 0.95) * (0.09 * wisps);
+	internal_light *= 1.0 - smoothstep(0.025, 0.060, detail_aa);
+
 	vec3 gel_tint = base_color.rgb * scatter_strength * optical_length;
 	gel_tint += vec3(0.18, 0.85, 1.0) * (0.28 * bubbles);
 	vec4 face = expression(rest_position);
@@ -176,7 +221,7 @@ void fragment() {
 	}
 
 #ifdef SLIME_WATER_RECEIVER
-	vec3 body_color = base_color.rgb * mix(0.52, 0.86, optical_length) + gel_tint;
+	vec3 body_color = base_color.rgb * mix(0.52, 0.86, optical_length) + gel_tint + internal_light;
 	if (cargo_sphere.w > 0.0) {
 		vec3 to_cargo = (VIEW_MATRIX * vec4(cargo_sphere.xyz, 1.0)).xyz - VERTEX;
 		float along = dot(to_cargo, -VIEW);
@@ -191,14 +236,18 @@ void fragment() {
 	EMISSION = base_color.rgb * (0.055 + 0.07 * fresnel) * (1.0 - face.a);
 #else
 	ALBEDO = mix(gel_tint, face.rgb * 0.88, face.a);
-	EMISSION = mix(transmitted, cargo_tint, cargo_coverage) * (1.0 - fresnel * fresnel_strength) * (1.0 - face.a);
+	float sky_facing = smoothstep(-0.25, 0.55, (view_to_world * normal).y);
+	vec3 rim_light = mix(base_color.rgb, vec3(0.78, 0.88, 0.98), 0.60) * mix(0.24, 0.60, sky_facing);
+	vec3 through_gel = mix(transmitted + internal_light, cargo_tint, cargo_coverage);
+	float rim_reflection = fresnel * fresnel_strength * (1.0 - 0.75 * contact);
+	EMISSION = mix(through_gel, rim_light, rim_reflection) * (1.0 - face.a);
 	// The refracted sample already supplies the background portion of the color.
 	ALPHA = 1.0;
 #endif
 	ROUGHNESS = roughness;
 	METALLIC = 0.0;
 	// Godot lights the wet surface with the scene probe and direct light.
-	SPECULAR = 0.68;
-	CLEARCOAT = 0.42;
-	CLEARCOAT_ROUGHNESS = 0.10;
+	SPECULAR = 0.25;
+	CLEARCOAT = 0.08;
+	CLEARCOAT_ROUGHNESS = 0.20;
 }
