@@ -1,0 +1,17 @@
+{
+  "spawn": [0.0, 0.53, 4.1],
+  "clay": [[-1.0, 0.17, -4.85], [-0.66, 0.17, -5.0], [-0.32, 0.17, -5.14]],
+  "kiln": {
+    "origin": [1.65, 0.0, 2.55],
+    "reach_m": 1.55,
+    "firing_seconds": 2.5,
+    "ingredient": "clay",
+    "output": "fired_shell",
+    "output_offset": [-0.63, 0.2, 0.63],
+    "clay_tint": "#855946",
+    "lip_tint": "#a48060",
+    "stone_tint": "#615349",
+    "fire_outer": "#d36c32",
+    "fire_inner": "#ffd58b"
+  }
+}

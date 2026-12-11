@@ -1,0 +1,81 @@
+extends SceneTree
+
+const Course := preload("res://scripts/gen/phase_one.gd")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var course := Course.new()
+	course.phase_two = true
+	course.with_view = false
+	root.add_child(course)
+	var kiln := course.get_node("Kiln")
+	await _ticks(30)
+	var reached_kiln := await _move(&"move_right", func() -> bool:
+		return course.player.body_center().x > 1.1, 120)
+	await _press(&"den_interact")
+	var missing: bool = reached_kiln and kiln._remaining == 0.0 and _loose_shells(course) == 0
+	await _move(&"move_left", func() -> bool:
+		return course.player.body_center().x < 0.06, 120)
+	Input.action_press("crawl")
+	var shore := await _move(&"move_forward", func() -> bool:
+		return course.player.body_center().z < -4.75, 900)
+	Input.action_release("crawl")
+	await _press(&"cargo_collect")
+	var clay: bool = course.resources.carried.size() == 1 and course.resources.carried[0].kind == "clay"
+	Input.action_press("crawl")
+	var returned := await _move(&"move_back", func() -> bool:
+		return course.player.body_center().z > 3.9, 900)
+	Input.action_release("crawl")
+	var home := await _move(&"move_right", func() -> bool:
+		return course.player.body_center().x > 1.07, 120)
+	await _press(&"den_interact")
+	var started: bool = kiln._remaining > 0.0 and course.resources.carried.is_empty()
+	await _press(&"den_interact")
+	var duration: float = kiln._settings.firing_seconds
+	await _ticks(ceili(duration * float(Engine.physics_ticks_per_second)) + 15)
+	var produced := _loose_shells(course) == 1
+	await _press(&"cargo_collect")
+	var picked: bool = course.resources.carried.size() == 1
+	picked = picked and course.resources.carried[0].kind == "fired_shell"
+	var hauled: bool = shore and clay and returned and home
+	print("PASS_missing_clay=", missing)
+	print("PASS_haul_to_kiln=", hauled)
+	print("PASS_fire_and_pick_up=", started and produced and picked)
+	print("firing_s=", duration, " shore=", shore, " clay=", clay, " returned=", returned,
+			" home=", home, " started=", started, " produced=", produced, " picked=", picked,
+			" end=", course.player.body_center())
+	quit(0 if missing and hauled and started and produced and picked else 1)
+
+
+func _loose_shells(course: Node3D) -> int:
+	var count := 0
+	for item in course.resources.loose:
+		if item.kind == "fired_shell":
+			count += 1
+	return count
+
+
+func _move(action: StringName, reached: Callable, frame_limit: int) -> bool:
+	Input.action_press(action)
+	for frame in frame_limit:
+		if reached.call():
+			break
+		await physics_frame
+	Input.action_release(action)
+	return reached.call()
+
+
+func _press(action: StringName) -> void:
+	Input.action_press(action)
+	await _ticks(2)
+	Input.action_release(action)
+	await _ticks(2)
+
+
+func _ticks(count: int) -> void:
+	for frame in count:
+		await physics_frame

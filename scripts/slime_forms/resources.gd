@@ -1,5 +1,7 @@
 extends Node3D
 
+signal inventory_changed
+
 const CargoMotion := preload("res://scripts/slime_cargo_motion.gd")
 const RigidWater := preload("res://scripts/environment/rigid_water_body.gd")
 const SettingsPath := "res://data/slime_resources.json"
@@ -18,6 +20,7 @@ var settings: Dictionary
 var carried: Array[Pickup] = []
 var loose: Array[Pickup] = []
 var water: Dictionary
+var show_backpack := false
 var _fall_speed := 0.0
 var _pending_damage := 0.0
 var _cargo_material: ShaderMaterial
@@ -31,7 +34,11 @@ func setup(owner_player: Node3D, water_config: Dictionary) -> void:
 	_switch_body(player.form_id, player.body)
 
 
-func add_item(kind: String, at: Vector3) -> void:
+func item_label(kind: String) -> String:
+	return settings.types[kind].get("label", kind.capitalize())
+
+
+func add_item(kind: String, at: Vector3) -> Pickup:
 	var spec: Dictionary = settings.types[kind]
 	var item := Pickup.new()
 	item.kind = kind
@@ -48,21 +55,34 @@ func add_item(kind: String, at: Vector3) -> void:
 	collider.shape = shape
 	item.add_child(collider)
 	var visual := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = item.radius
-	mesh.height = item.radius * 2.0
-	mesh.radial_segments = 16
-	mesh.rings = 8
-	var material := StandardMaterial3D.new()
-	material.albedo_color = item.color
-	mesh.material = material
-	visual.mesh = mesh
+	visual.mesh = _pickup_mesh(item)
 	item.add_child(visual)
 	add_child(item)
 	if not water.is_empty():
 		item.water_motion = RigidWater.new()
 		item.water_motion.configure(item, collider, water, spec.buoyancy_density, 3.0, null)
 	loose.append(item)
+	return item
+
+
+func _pickup_mesh(item: Pickup) -> PrimitiveMesh:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = item.color
+	if item.kind == "fired_shell":
+		var ring := TorusMesh.new()
+		ring.outer_radius = item.radius
+		ring.inner_radius = item.radius * 0.48
+		ring.rings = 16
+		ring.ring_segments = 8
+		ring.material = material
+		return ring
+	var sphere := SphereMesh.new()
+	sphere.radius = item.radius
+	sphere.height = item.radius * (1.4 if item.kind == "clay" else 2.0)
+	sphere.radial_segments = 7 if item.kind == "clay" else 16
+	sphere.rings = 5 if item.kind == "clay" else 8
+	sphere.material = material
+	return sphere
 
 
 func _physics_process(delta: float) -> void:
@@ -88,9 +108,29 @@ func _physics_process(delta: float) -> void:
 		_update_carried_visuals(delta)
 
 
+func carry_slot_limit() -> int:
+	return mini(int(settings.carry_slots), MaxVisibleItems)
+
+
+func consume_carried(kind: String, count: int) -> bool:
+	var ingredients: Array[Pickup] = []
+	for item in carried:
+		if item.kind == kind:
+			ingredients.append(item)
+			if ingredients.size() == count:
+				break
+	if count < 1 or ingredients.size() != count:
+		return false
+	for item in ingredients:
+		carried.erase(item)
+		item.queue_free()
+	_update_load()
+	return true
+
+
 func collect_nearest() -> bool:
 	var item := _nearby("")
-	if item == null or carried.size() >= mini(int(settings.carry_slots), MaxVisibleItems):
+	if item == null or carried.size() >= carry_slot_limit():
 		return false
 	var total := item.displaced
 	for previous in carried:
@@ -180,6 +220,8 @@ func _switch_body(_id: String, body: Node3D) -> void:
 	_cargo_material = null
 	if body.has_method("body_surface_mesh"):
 		_cargo_material = body.body_surface_material()
+		if show_backpack:
+			_cargo_material.set_shader_parameter("carried_count", 0)
 	for item in carried:
 		_configure_motion(item, body)
 
@@ -198,8 +240,6 @@ func _configure_motion(item: Pickup, body: Node3D) -> void:
 func _update_carried_visuals(delta: float) -> void:
 	if carried.size() > 1:
 		_separate_items()
-	var spheres := PackedVector4Array()
-	var colors := PackedVector4Array()
 	var body: Node3D = player.body
 	var points: PackedVector3Array = body.body_surface_points(false)
 	var previous: PackedVector3Array = body.body_surface_points(true)
@@ -209,6 +249,20 @@ func _update_carried_visuals(delta: float) -> void:
 		if strongest == null or item.motion.reaction_velocity.length_squared() > strongest.motion.reaction_velocity.length_squared():
 			strongest = item
 	_reduce_overlapping_visuals()
+	_draw_cargo(body)
+	if strongest != null and not strongest.motion.reaction_velocity.is_zero_approx():
+		body.apply_cargo_impact(strongest.motion.impact_point, strongest.motion.reaction_velocity)
+
+
+func _draw_cargo(body: Node3D) -> void:
+	if show_backpack:
+		var scale := pow(player.volume_ratio, 1.0 / 3.0)
+		var center: Vector3 = body.body_center() + Vector3.UP * (0.11 * scale)
+		_cargo_material.set_shader_parameter(
+				"backpack", Vector4(center.x, center.y, center.z, 0.21 * scale))
+		return
+	var spheres := PackedVector4Array()
+	var colors := PackedVector4Array()
 	for item in carried:
 		var at: Vector3 = item.motion.position
 		spheres.append(Vector4(at.x, at.y, at.z, item.motion.visible_radius))
@@ -219,8 +273,6 @@ func _update_carried_visuals(delta: float) -> void:
 	_cargo_material.set_shader_parameter("carried_spheres", spheres)
 	_cargo_material.set_shader_parameter("carried_colors", colors)
 	_cargo_material.set_shader_parameter("carried_count", carried.size())
-	if strongest != null and not strongest.motion.reaction_velocity.is_zero_approx():
-		body.apply_cargo_impact(strongest.motion.impact_point, strongest.motion.reaction_velocity)
 
 
 func _separate_items() -> void:
@@ -259,6 +311,7 @@ func _update_load() -> void:
 		mass += item.mass
 		displaced += item.displaced
 	player.apply_load(mass, displaced)
+	inventory_changed.emit()
 
 
 func _record_landing(speed: float) -> void:

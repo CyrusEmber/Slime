@@ -12,7 +12,9 @@
   "fall_threshold_mps": 8.0,
   "fall_damage_per_mps": 0.023,
   "types": {
-    "water": {"mass_kg": 0.10, "radius_m": 0.065, "color": "#78bfeb", "buoyancy_density": 0.18},
-    "stone": {"mass_kg": 0.24, "radius_m": 0.081, "color": "#a48060", "buoyancy_density": 2.4}
+    "water": {"label": "Water drop", "mass_kg": 0.10, "radius_m": 0.065, "color": "#78bfeb", "buoyancy_density": 0.18},
+    "stone": {"label": "Stone", "mass_kg": 0.24, "radius_m": 0.081, "color": "#a48060", "buoyancy_density": 2.4},
+    "clay": {"label": "Lake clay", "mass_kg": 0.20, "radius_m": 0.10, "color": "#855946", "buoyancy_density": 1.9},
+    "fired_shell": {"label": "Fired shell", "mass_kg": 0.14, "radius_m": 0.10, "color": "#be8966", "buoyancy_density": 1.4}
   }
 }

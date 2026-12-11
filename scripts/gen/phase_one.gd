@@ -3,6 +3,7 @@ extends Node3D
 const Player := preload("res://scripts/slime_forms/player.gd")
 const Resources := preload("res://scripts/slime_forms/resources.gd")
 const CourseData := "res://data/phase_one.json"
+const DenData := "res://data/phase_two.json"
 const FloorColor := Color(0.35, 0.38, 0.32)
 const WallColor := Color(0.46, 0.42, 0.38)
 const FORM_LABELS := {"water": "Water", "stone": "Armored Stone", "rock": "Solid Rock"}
@@ -14,6 +15,7 @@ var player: Node3D:
 var player_state := Player.new()
 var with_view := true
 var slot_fixture := false
+var phase_two := false
 var wall: StaticBody3D
 var camera: Camera3D
 var resources: Node3D
@@ -21,6 +23,7 @@ var _break_requested := false
 var _completed := false
 var _at_exit := false
 var _status: Label
+var _den: Dictionary
 var _visited_lake_bottom := false
 var _visited_lake_surface := false
 var _exited_slot := false
@@ -28,6 +31,8 @@ var _exited_slot := false
 
 func _ready() -> void:
 	config = JSON.parse_string(FileAccess.get_file_as_string(CourseData))
+	if phase_two and not slot_fixture:
+		_den = JSON.parse_string(FileAccess.get_file_as_string(DenData))
 	var route: Dictionary = config.route
 	var floor_config: Dictionary = config.floor if slot_fixture else route.floor
 	add_box("Floor", _vector(floor_config.center), _vector(floor_config.size), FloorColor)
@@ -39,10 +44,14 @@ func _ready() -> void:
 	add_child(player_state)
 	player_state.form_changed.connect(_on_form_changed)
 	var spawn := _vector(config.spawn if slot_fixture else route.spawn)
+	if not _den.is_empty():
+		spawn = _vector(_den.spawn)
 	player_state.checkpoint = spawn
 	player_state.spawn(config.forms[0], spawn)
 	if not slot_fixture:
 		_add_resources(route)
+		if not _den.is_empty():
+			_add_den()
 	if with_view:
 		_add_view()
 		_on_form_changed(player_state.form_id, player)
@@ -65,6 +74,9 @@ func _update_status() -> void:
 	var id := player_state.form_id
 	var movement: String = {"water": "   Space Jump   Ctrl Squeeze / Dive", "stone": "   Space Jump"}.get(id, "")
 	_status.text = "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat" % [FORM_LABELS[id], movement]
+	if not _den.is_empty():
+		_status.text += "\nBring lake clay back to the kiln   |   G Use kiln"
+		return
 	if _at_exit:
 		var remaining := PackedStringArray()
 		if not _break_requested:
@@ -95,6 +107,7 @@ func _break_wall() -> void:
 
 func _add_resources(route: Dictionary) -> void:
 	resources = Resources.new()
+	resources.show_backpack = phase_two
 	add_child(resources)
 	resources.setup(player_state, route.lake)
 	for preset: Dictionary in route.resources:
@@ -103,6 +116,24 @@ func _add_resources(route: Dictionary) -> void:
 				var at := _vector(preset.origin)
 				at += Vector3(column, 0.0, row) * float(preset.spacing)
 				resources.add_item(preset.kind, at)
+
+
+func _add_den() -> void:
+	var kiln := preload("res://scripts/gen/slime_kiln.gd").new()
+	kiln.name = "Kiln"
+	kiln.position = _vector(_den.kiln.origin)
+	kiln.setup(_den.kiln, resources)
+	add_child(kiln)
+	for point: Array in _den.clay:
+		resources.add_item(_den.kiln.ingredient, _vector(point))
+	var marker := Label3D.new()
+	marker.text = "Lake clay"
+	marker.position = _vector(_den.clay.front()).lerp(_vector(_den.clay.back()), 0.5)
+	marker.position.y += 0.38
+	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.pixel_size = 0.003
+	marker.visibility_range_end = 4.0
+	add_child(marker)
 
 
 func _physics_process(_delta: float) -> void:
@@ -127,7 +158,7 @@ func _physics_process(_delta: float) -> void:
 			_visited_lake_bottom = true
 		if player_state.form_id == "water" and depth > 0.05 and depth <= float(lake.surface_objective_depth_m):
 			_visited_lake_surface = true
-	if not _completed:
+	if not _completed and _den.is_empty():
 		var at_exit := center.z < float(lake.ramp_end_z) - 0.8
 		var complete := at_exit and _break_requested and _exited_slot and _visited_lake_bottom and _visited_lake_surface
 		if at_exit != _at_exit or complete:
@@ -192,18 +223,27 @@ func _build_slot(slot: Dictionary) -> void:
 	var thickness: float = slot.wall_thickness
 	var height: float = slot.wall_height
 	var entrance: float = slot.entrance_z
-	var lead: float = slot.lead_length
-	var spread: float = (float(slot.approach_width) - width) * 0.5
 	for side in [-1.0, 1.0]:
 		var x: float = side * (width + thickness) * 0.5
 		add_box("SlotWall", Vector3(x, height * 0.5, entrance - length * 0.5),
 				Vector3(thickness, height, length), WallColor)
-		var angle := atan2(spread, lead)
-		var lead_center := Vector3(side * (width + spread) * 0.5, height * 0.5, entrance + lead * 0.5)
-		lead_center += Vector3(side * cos(angle), 0.0, -sin(angle)) * thickness * 0.5
-		var lead_wall := add_box("SlotLead", lead_center, Vector3(thickness, height, Vector2(lead, spread).length()),
-				WallColor)
-		lead_wall.rotation.y = side * angle
+		_add_slot_lead(slot, side, entrance, 1.0)
+		if not _den.is_empty():
+			_add_slot_lead(slot, side, entrance - length, -1.0)
+
+
+func _add_slot_lead(slot: Dictionary, side: float, at_z: float, direction: float) -> void:
+	var width: float = slot.width
+	var height: float = slot.wall_height
+	var thickness: float = slot.wall_thickness
+	var lead: float = slot.lead_length
+	var spread := (float(slot.approach_width) - width) * 0.5
+	var angle := atan2(spread, lead)
+	var center := Vector3(side * (width + spread) * 0.5, height * 0.5, at_z + direction * lead * 0.5)
+	center += Vector3(side * cos(angle), 0.0, -direction * sin(angle)) * thickness * 0.5
+	var wall_size := Vector3(thickness, height, Vector2(lead, spread).length())
+	var lead_wall := add_box("SlotLead", center, wall_size, WallColor)
+	lead_wall.rotation.y = side * direction * angle
 
 
 func add_box(label: String, center: Vector3, size: Vector3, color: Color) -> StaticBody3D:
@@ -251,6 +291,11 @@ func _add_view() -> void:
 	_status.position = Vector2(18.0, 12.0)
 	hud.add_child(_status)
 	add_child(hud)
+	if phase_two and resources != null:
+		var inventory := preload("res://scripts/slime_forms/inventory_hud.gd").new()
+		inventory.name = "InventoryHUD"
+		inventory.setup(player_state, resources)
+		add_child(inventory)
 
 
 static func _vector(values: Array) -> Vector3:
