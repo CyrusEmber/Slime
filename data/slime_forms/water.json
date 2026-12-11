@@ -45,6 +45,6 @@
   "material": {
     "shader": "res://assets/shaders/slime_jelly.gdshader",
     "color": "#52a3fa",
-    "roughness": 0.09
+    "roughness": 0.18
   }
 }
