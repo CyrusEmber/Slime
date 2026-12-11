@@ -1,17 +1,12 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_always, fog_disabled;
 
-#include "res://assets/shaders/environment/water_common.gdshaderinc"
+#include "res://assets/shaders/environment/water_surface_height.gdshaderinc"
+#include "res://assets/shaders/environment/splash_crest.gdshaderinc"
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
-uniform sampler2D bed_height : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D reflect_tex : filter_linear, repeat_disable;
-uniform sampler2D height_field : filter_linear, repeat_disable;
-
-uniform float water_extent = 64.0;
-uniform float water_level = 0.0;
-uniform float water_phase = 1.75;
 
 uniform float clarity_m = 6.0;
 uniform vec3  absorption_ratio = vec3(1.0, 0.62, 0.50);
@@ -32,61 +27,95 @@ uniform float caustic_strength = 0.55;
 uniform float caustic_overcast = 0.0;
 
 uniform bool  planar_enabled = false;
-uniform bool  ripple_enabled = false;
-uniform vec4  ripple_rect = vec4(-8.0, -8.0, 16.0, 16.0);
 uniform float ripple_gain = 1.0;
-
-uniform vec3  wave_a  = vec3(0.0);
-uniform vec3  wave_a2 = vec3(0.0);
-uniform vec3  wave_b  = vec3(0.0);
-uniform vec3  wave_b2 = vec3(0.0);
-uniform vec3  wave_c  = vec3(0.0);
-uniform vec3  wave_c2 = vec3(0.0);
+uniform int splash_foam_count = 0;
+uniform vec4 splash_foam_sites[4]; // center XZ, age, contact radius
+uniform vec4 splash_foam_motion[4]; // expansion speed, directional bias XZ
 
 varying vec2 sea_xz;
 varying float bed_h;
-varying vec3 surface_normal;
 
-float entry_depth_weight(float depth) {
-	return smoothstep(0.045, 0.25, depth);
+vec2 splash_crest_surface(vec2 at) {
+	// The texture localizes foam patches. Evaluate the narrow edge in world space
+	// so the individual foam streaks are finer than the ripple texture's texels.
+	float grain = sin(at.x * 65.0 + at.y * 46.0) * sin(at.y * 91.0 - at.x * 18.0);
+	float specks = sin(at.x * 174.0 - at.y * 108.0) * sin(at.y * 187.0 + at.x * 114.0);
+	float coverage = 0.0;
+	float sheen = 0.0;
+	for (int i = 0; i < splash_foam_count; i++) {
+		vec4 site = splash_foam_sites[i];
+		vec4 motion = splash_foam_motion[i];
+		vec2 offset = at - site.xy;
+		float along = dot(offset, motion.yz) / max(length(offset), site.w * 0.65);
+		float gap = splash_crest_gap(offset, site.z, site.w, motion.x, along) + 0.014;
+		float age = smoothstep(0.142, 0.236, site.z) * (1.0 - smoothstep(0.38, 0.65, site.z));
+		float angle = atan(offset.y, offset.x + 0.00001);
+		float flash = sin(6.0 * angle - site.z * 1.6) + 0.28 * sin(13.0 * angle + 0.9);
+		float head = 1.0 - smoothstep(0.002, 0.021, abs(gap - 0.013 + 0.003 * grain));
+		float shoulder = 1.0 - smoothstep(0.012, 0.079, abs(gap + 0.034));
+		float aspect = 0.42 + 0.58 * smoothstep(-0.55, 0.70,
+			dot(normalize(offset + vec2(0.00001)), vec2(0.66, 0.75)));
+		float gloss = 0.26 + 0.74 * smoothstep(-0.56, 0.87, flash);
+		sheen = max(sheen, (0.91 * head * gloss + 0.28 * shoulder) * age * aspect);
+		float ribbon = 1.0 - smoothstep(0.007, 0.035, abs(gap + 0.013 * grain));
+		float broken_edge = smoothstep(-0.62, 0.32, grain + specks * 0.38);
+		coverage = max(coverage, ribbon * (0.33 + 0.67 * broken_edge));
+	}
+	return vec2(coverage * 0.68, sheen);
+}
+
+float wash_fleck_seed(vec2 cell) {
+	return fract(sin(dot(cell, vec2(17.171, 91.713))) * 43758.53);
+}
+
+float return_wash_foam(vec2 at) {
+	float foam = 0.0;
+	for (int i = 0; i < splash_foam_count; i++) {
+		vec4 site = splash_foam_sites[i];
+		vec2 offset = at - site.xy;
+		float reach = site.w * 1.75 + 0.78;
+		if (site.z <= 0.196 || site.z >= 0.72 || dot(offset, offset) >= reach * reach) {
+			continue;
+		}
+		vec4 motion = splash_foam_motion[i];
+		vec2 wash = splash_wash_gaps(offset, site.z, site.w, motion.yz);
+		float along = dot(offset, motion.yz) / max(length(offset), site.w * 0.65);
+		float main_gap = splash_crest_gap(offset, site.z, site.w, motion.x, along);
+		float angle = atan(offset.y, offset.x + 0.00001);
+		float patch = 0.57 * sin(angle * 3.0 + 1.1) + 0.37 * sin(angle * 7.0 - site.z * 2.2);
+		float lace = sin(angle * 17.0 + sin(angle * 6.0) + site.z * 7.0);
+		float curl = sin(angle * 29.0 + site.z * 12.0);
+		vec2 uneven = abs(wash + vec2(0.010 * lace, -0.009 * curl));
+		vec2 edge = vec2(0.027 + 0.009 * lace, 0.026 + 0.008 * curl);
+		vec2 lines = 1.0 - smoothstep(vec2(0.006), edge, uneven);
+		vec2 film = 1.0 - smoothstep(vec2(0.012), vec2(0.052, 0.059), uneven);
+		float inner = (0.64 * lines.x + 0.11 * film.x) * smoothstep(-0.50, 0.46, patch + 0.18 * curl);
+		float outer = (0.52 * lines.y + 0.09 * film.y) * smoothstep(-0.34, 0.55, -patch + 0.18 * lace);
+		float strength = splash_wash_strength(site.z) * splash_wash_room(main_gap);
+		foam = max(foam, max(inner, outer) * strength);
+	}
+	if (foam > 0.001) {
+		// Feather irregular holes across each foam fragment instead of stamping dots.
+		vec2 field = at * 85.0;
+		vec2 cell = floor(field);
+		vec2 blend = smoothstep(vec2(0.0), vec2(1.0), fract(field));
+		float row_a = mix(wash_fleck_seed(cell), wash_fleck_seed(cell + vec2(1.0, 0.0)), blend.x);
+		float row_b = mix(wash_fleck_seed(cell + vec2(0.0, 1.0)),
+			wash_fleck_seed(cell + vec2(1.0)), blend.x);
+		float pores = mix(row_a, row_b, blend.y);
+		foam *= 0.54 + 0.46 * smoothstep(0.24, 0.61, pores);
+	}
+	return foam;
 }
 
 void vertex() {
 	vec2 xz = VERTEX.xz;
-	vec2 bed_uv = xz / water_extent + 0.5;
-	float bed_y = textureLod(bed_height, bed_uv, 0.0).r;
-	bed_h = max(0.0, water_level - bed_y);
-
-	vec3 disp = vec3(0.0);
-	if (wave_a.z > 0.0) {
-		float depth_damp = smoothstep(0.05, 0.45, bed_h);
-		vec3 da = gerstner_offset(wave_a, wave_a2, xz, water_phase);
-		vec3 db = gerstner_offset(wave_b, wave_b2, xz, water_phase);
-		vec3 dc = gerstner_offset(wave_c, wave_c2, xz, water_phase);
-		disp = (da + db + dc) * depth_damp;
-		float amp = length(disp);
-		if (amp > 0.06) disp *= 0.06 / amp;
-	}
-
-	VERTEX += disp;
+	bed_h = surface_bed_depth(xz);
+	VERTEX += ambient_water_offset(xz, bed_h);
 	xz = VERTEX.xz;
 	sea_xz = xz;
-	if (ripple_enabled) {
-		vec2 ruv = (xz - ripple_rect.xy) / ripple_rect.zw;
-		if (all(greaterThan(ruv, vec2(0.0))) && all(lessThan(ruv, vec2(1.0)))) {
-			float entry_height = (textureLod(height_field, ruv, 0.0).g - 0.5) * 0.128;
-			VERTEX.y += entry_height * entry_depth_weight(bed_h);
-		}
-	}
+	VERTEX.y += crossing_water_offset(xz, bed_h);
 
-	vec3 n = vec3(0.0, 1.0, 0.0);
-	if (wave_a.z > 0.0) {
-		float depth_damp = smoothstep(0.05, 0.45, bed_h);
-		vec3 nc = water_normal(xz, water_phase, wave_a, wave_a2, wave_b, wave_b2, wave_c, wave_c2);
-		n = mix(vec3(0.0, 1.0, 0.0), nc, depth_damp);
-	}
-	surface_normal = n;
-	NORMAL = n;
 }
 
 vec3 screen_space_reflect(vec2 uv, vec3 view_n, vec3 view_pos, mat4 proj, mat4 inv_proj) {
@@ -158,13 +187,32 @@ float seabed_caustics(vec3 receiver, float shore_depth) {
 
 void fragment() {
 	vec2 xz = sea_xz;
-	float h = max(0.0, water_level - textureLod(bed_height, xz / water_extent + 0.5, 0.0).r);
+	float h = surface_bed_depth(xz);
 
-	vec3 view_n = normalize((VIEW_MATRIX * vec4(surface_normal, 0.0)).xyz);
+	vec3 flat_normal = VIEW_MATRIX[1].xyz;
+	vec3 n = water_normal(xz, water_phase, wave_a, wave_a2, wave_b, wave_b2, wave_c, wave_c2);
+	// Short ripples ride the swell in patches. Fade their slope where a pixel
+	// covers their wavelength, or where the water runs out on the beach.
+	vec2 wind = wave_b.xy;
+	vec2 crosswind = vec2(-wind.y, wind.x);
+	float run = dot(xz, wind);
+	float cross_run = dot(xz, crosswind);
+	float group = 0.5 + 0.5 * sin(2.1 * run + sin(2.9 * cross_run) - 1.1 * water_phase);
+	float phase = 18.0 * run + 1.7 * sin(3.7 * cross_run + 0.7 * water_phase)
+			+ 0.65 * sin(6.1 * cross_run + 3.0 * run) - 7.4 * water_phase;
+	float short_slope = (0.018 + 0.047 * group) * sin(phase)
+			+ group * 0.029 * sin(1.74 * phase - 3.5 * cross_run);
+	n.xz += wind * short_slope * (1.0 - smoothstep(0.25, 1.5, fwidth(phase)))
+			* min(1.0, wave_b2.y * 40.0);
+	n = normalize(mix(vec3(0.0, 1.0, 0.0), n, smoothstep(0.05, 0.45, h)));
+	vec3 view_n = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
 	// Fine ripples and the displaced entry wave share the height field.
 	float ripple_light = 0.0;
-	float clear_contact = 0.0;
+	float entry_focus = 0.0;
+	float transient_foam = 0.0;
+	float wake_fleck = 0.0;
+	float wake_sheen = 0.0;
 	if (ripple_enabled) {
 		vec2 ruv = (xz - ripple_rect.xy) / ripple_rect.zw;
 		vec2 texel = 1.0 / vec2(textureSize(height_field, 0));
@@ -177,11 +225,34 @@ void fragment() {
 			float fine_weight = smoothstep(0.035, 0.22, h) * ripple_gain;
 			vec2 slope = vec2(dx.r, dz.r) / (50.0 * texel_m) * fine_weight;
 			vec2 entry_slope = vec2(dx.g, dz.g) * 0.064 / texel_m * entry_depth_weight(h);
+			if (splash_foam_count > 0) {
+				entry_focus = smoothstep(0.024, 0.135, length(entry_slope));
+			}
 			vec3 ripple_n = vec3(-slope.x - entry_slope.x, 0.0, -slope.y - entry_slope.y);
 			view_n = normalize(view_n + (VIEW_MATRIX * vec4(ripple_n, 0.0)).xyz);
-			vec3 ripple_sample = texture(height_field, ruv).rgb;
+			vec4 ripple_sample = texture(height_field, ruv);
 			float crest = (ripple_sample.r - 0.5) * 0.04 * fine_weight;
-			clear_contact = ripple_sample.b;
+			transient_foam = (ripple_sample.b - 0.5) * 2.0;
+			float breaking = (1.0 - ripple_sample.a) * 2.0 * entry_depth_weight(h);
+			if (breaking > 0.005) {
+				// Stretch the bubbles along local height contours. The wave profile
+				// supplies the large folds, while these short ridges bend the highlights.
+				vec2 warp = xz + vec2(0.032 * sin(xz.y * 24.0 + water_phase),
+						0.041 * sin(xz.x * 17.0 - 1.7 * water_phase));
+				float across = dot(warp, vec2(37.0, 55.0)) + sin(dot(warp, vec2(-19.0, 24.0)))
+						+ 11.0 * ripple_sample.g - 2.2 * water_phase;
+				vec3 cells = caustic_cell_distances(warp * vec2(36.0, 43.0) + 0.5 * sin(across));
+				float broken_edge = 1.0 - smoothstep(0.03, 0.21, cells.y - cells.x);
+				float patch = sin(dot(warp, vec2(23.0, -8.0)) + 2.7 * sin(across * 0.31))
+						* cos(dot(warp, vec2(12.0, 27.0)) - water_phase);
+				float slope_mask = smoothstep(0.015, 0.20, length(entry_slope + slope));
+				wake_fleck = breaking * broken_edge * smoothstep(0.12, 0.72, patch) * slope_mask;
+				float face = dot(entry_slope + slope, vec2(-0.43, 0.90));
+				wake_sheen = clamp(face * 1.5, -0.24, 0.55) * smoothstep(0.0, 0.23, breaking);
+				view_n = normalize(view_n + (VIEW_MATRIX * vec4(
+						breaking * sin(across) * 0.12, 0.0, breaking * cos(across) * 0.20, 0.0)).xyz);
+				entry_focus = max(entry_focus, breaking * slope_mask);
+			}
 			ripple_light = clamp(dot(slope, vec2(0.60, -0.80)) + max(0.0, crest) * 16.0,
 				-0.09, 0.19);
 		}
@@ -196,8 +267,12 @@ void fragment() {
 	vec3 body = mix(lagoon.rgb, channel.rgb, smoothstep(0.15, 0.90, h));
 	body = mix(body, offshore.rgb, smoothstep(0.90, 1.85, h));
 
-	float refract_scale = refraction_m / (1.0 + 5.0 * h);
-	vec2 refracted_uv = SCREEN_UV + view_n.xz * refract_scale;
+	vec2 screen_tilt = (view_n.xy - flat_normal.xy) * vec2(1.0, -1.0);
+	float refract_scale = refraction_m * min(4.0, 8.0 * L) / max(1.0, -VERTEX.z * 0.23);
+	vec2 refracted_uv = clamp(SCREEN_UV - screen_tilt * refract_scale, vec2(0.0), vec2(1.0));
+	if (textureLod(depth_tex, refracted_uv, 0.0).r > FRAGCOORD.z) {
+		refracted_uv = SCREEN_UV;
+	}
 	vec3 receiver_color = texture(screen_tex, refracted_uv).rgb;
 	if (FRONT_FACING && caustic_strength > 0.0 && h > 0.045 && scene_d > 0.0
 			&& all(greaterThanEqual(refracted_uv, vec2(0.0)))
@@ -211,7 +286,8 @@ void fragment() {
 			float visible_depth = water_level - (INV_VIEW_MATRIX * vec4(scene_v, 1.0)).y;
 			float shore_depth = min(h, visible_depth);
 			if (shore_depth > 0.045) {
-				receiver_color *= 1.0 + seabed_caustics(receiver, shore_depth);
+				float caustic = seabed_caustics(receiver, shore_depth);
+				receiver_color *= 1.0 + caustic + max(0.0, caustic) * (1.65 * entry_focus);
 			}
 		}
 	}
@@ -222,7 +298,7 @@ void fragment() {
 
 	vec3 refl = sky_reflection.rgb;
 	if (planar_enabled) {
-		vec2 ruv = vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y) + view_n.xz * 0.02 * refraction_m / 0.012;
+		vec2 ruv = vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y) + screen_tilt * vec2(-0.10, 0.10);
 		refl = texture(reflect_tex, ruv).rgb;
 	} else {
 		vec3 ssr = screen_space_reflect(SCREEN_UV, view_n, VERTEX, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
@@ -233,6 +309,8 @@ void fragment() {
 
 	col = mix(col, refl, F * reflection_strength);
 	col += sky_reflection.rgb * ripple_light;
+	col += sky_reflection.rgb * max(0.0, wake_sheen);
+	col *= 1.0 + min(0.0, wake_sheen);
 
 	float shore_noise = 0.5 + 0.5 * sin(xz.x * 9.0 + sin(xz.y * 6.5)) * sin(xz.y * 7.5 + 1.7);
 	float lip = 1.0 - smoothstep(0.0, foam_width_m * (0.28 + 0.28 * shore_noise), h);
@@ -243,12 +321,26 @@ void fragment() {
 	float erosion = 0.62 + 0.38 * (0.5 + 0.5 * sin(xz.x * 21.0 + xz.y * 17.0)
 		* sin(xz.y * 13.0 - 2.1));
 	float contact_foam = (1.0 - smoothstep(0.02, 0.10, L)) * smoothstep(0.08, 0.12, h);
-	contact_foam *= 1.0 - 0.86 * clear_contact;
-	float foam = clamp(max(lip * lip_gain + arc * 0.45, contact_foam) * erosion, 0.0, 1.0) * foam_strength;
+	contact_foam *= 1.0 + 0.86 * min(0.0, transient_foam);
+	vec2 crest_surface = vec2(0.0);
+	if (splash_foam_count > 0 && h > 0.08) {
+		crest_surface = splash_crest_surface(xz) * smoothstep(0.08, 0.24, h);
+	}
+	float crest_foam = max(0.0, transient_foam) * crest_surface.x;
+	crest_foam = max(crest_foam, wake_fleck);
+	col += mix(sky_reflection.rgb, foam_color.rgb, 0.61) * (0.19 * crest_surface.y);
+	float wash_foam = 0.0;
+	if (ripple_enabled && splash_foam_count > 0 && h > 0.06) {
+		wash_foam = return_wash_foam(xz) * smoothstep(0.06, 0.23, h) * foam_strength;
+	}
+	float foam = max(max(lip * lip_gain + arc * 0.45, contact_foam), crest_foam);
+	foam = clamp(foam * erosion, 0.0, 1.0) * foam_strength;
 
 	float vista = smoothstep(14.0, 62.0, length(VERTEX));
 	col = mix(col, horizon_haze.rgb, vista * 0.42);
 	vec3 front_col = mix(col, foam_color.rgb, foam);
+	vec3 wash_color = mix(foam_color.rgb, lagoon.rgb, 0.22);
+	front_col = mix(front_col, wash_color, min(1.0, wash_foam) * (1.0 - clamp(foam, 0.0, 1.0)));
 
 	float cos_theta = clamp(dot(view_n, normalize(VERTEX)), 0.0, 1.0);
 	float edge_noise = 0.5 + 0.5 * sin(xz.x * 3.1 + 1.7) * sin(xz.y * 2.7 - 0.4);
@@ -257,8 +349,8 @@ void fragment() {
 
 	ALBEDO = FRONT_FACING ? front_col : under_col;
 	NORMAL = view_n;
-	ROUGHNESS = FRONT_FACING ? mix(0.14, 0.55, foam) : mix(0.05, 0.3, win);
-	SPECULAR = FRONT_FACING ? mix(0.14, 0.18, foam) : 0.0;
+	ROUGHNESS = FRONT_FACING ? mix(0.14, 0.55, max(foam, wash_foam)) : mix(0.05, 0.3, win);
+	SPECULAR = FRONT_FACING ? mix(0.14, 0.18, max(foam, wash_foam)) : 0.0;
 	METALLIC = 0.0;
 	ALPHA = 1.0;
 }

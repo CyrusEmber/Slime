@@ -102,13 +102,31 @@ func _check_impact() -> bool:
 	])
 	var stages_ok: bool = ring.kind == Ripples.Kind.SLIME_SPLASH and spray.active_count() == 0
 	_field.step(5 * STEP)
+	stages_ok = stages_ok and spray.active_count() == 0
+	_field.step(2 * STEP)
 	var large: int = spray.active_count()
 	_field.step(3 * STEP)
-	var small: int = spray.active_count() - large
-	stages_ok = stages_ok and large >= 2 and large <= 6 and small >= 8 and small <= 20
-	var forward: Vector3 = crown.point(0, 0.0, 0.66)
-	var rear: Vector3 = crown.point(4, 0.0, 0.66)
+	var forward: Vector3 = crown.point(0, 0.0, 1.0)
+	var rear: Vector3 = crown.point(4, 0.0, 1.0)
 	var height_bias := forward.y - rear.y
+	var reach_bias: float = (forward.x - crown.center.x) - (crown.center.x - rear.x)
+	var small: int = spray.active_count() - large
+	stages_ok = stages_ok and large >= 2 and large <= 6 and small >= 8 and small <= 32
+	var attached := 0
+	var released := 0
+	var satellites := 0
+	var filament := 0.0
+	for thread in crown.lip_threads:
+		attached += int(thread.attached(crown.age))
+		released += int(thread.release_age <= crown.age)
+		satellites += int(thread.satellite and thread.attached(crown.age))
+		filament = maxf(filament, thread.length_m * thread.extension(crown.age))
+	stages_ok = stages_ok and crown.lip_threads.size() >= 8
+	stages_ok = stages_ok and attached >= 3 and released >= 2
+	stages_ok = stages_ok and satellites >= 2 and filament >= 0.09
+	print("lip_beads_attached=%d released=%d satellites=%d filament_m=%.3f" % [
+		attached, released, satellites, filament,
+	])
 	if _index == 1:
 		_vertical_bias = height_bias
 		stages_ok = stages_ok and ring.splash_bias.length() < 0.05
@@ -117,12 +135,23 @@ func _check_impact() -> bool:
 		for drop in spray._drops:
 			mean_drop_x += drop.velocity.x
 		mean_drop_x /= maxf(spray.active_count(), 1.0)
-		stages_ok = stages_ok and height_bias > _vertical_bias + 0.045 and mean_drop_x > 0.25
+		stages_ok = stages_ok and height_bias > _vertical_bias and mean_drop_x > 0.25
+		stages_ok = stages_ok and reach_bias >= 0.08
 		stages_ok = stages_ok and ring.splash_bias.x > 0.30 and ring.splash_bias.length() <= 0.751
-	var clearance := 33 * STEP - 8 * STEP
+	var clearance := 33 * STEP - 10 * STEP
+	_field.step(6 * STEP)
+	var wash := 0
+	var wash_size := 0.0
+	for drop in spray._drops:
+		if drop.near_body:
+			wash += 1
+			wash_size = maxf(wash_size, drop.diameter)
+	stages_ok = stages_ok and wash >= 6 and wash_size >= 0.035
+	print("impact_wash=%d wash_max=%.3f" % [wash, wash_size])
+	clearance -= 6 * STEP
 	_field.step(clearance)
-	print("impact_large=%d impact_small=%d crown_front_minus_rear_m=%.3f" % [
-		large, small, height_bias,
+	print("impact_large=%d impact_small=%d crown_front_minus_rear_m=%.3f reach_bias_m=%.3f" % [
+		large, small, height_bias, reach_bias,
 	])
 	return (
 		stages_ok and spray._crowns.is_empty()
@@ -165,9 +194,9 @@ func _check_exit_and_return(other_checks_passed: bool) -> void:
 			field._waves.size() == 2 and field._waves[1].kind == Ripples.Kind.SLIME_SPLASH)
 	print("exit_drops=%d" % drops)
 	print("PASS_resting_water_quiet=", resting_quiet)
-	print("PASS_exit_splash=", exit_at_skin and exit_once and drops > 0 and cleared)
+	print("PASS_exit_splash=", exit_at_skin and exit_once and drops == 5 and cleared)
 	print("PASS_return_rearmed=", returned)
-	var exit_ok := resting_quiet and exit_at_skin and exit_once and drops > 0 and cleared and returned
+	var exit_ok := resting_quiet and exit_at_skin and exit_once and drops == 5 and cleared and returned
 	quit(0 if other_checks_passed and exit_ok else 1)
 
 
@@ -177,7 +206,7 @@ func _check_wading() -> bool:
 	field._player_radius = 0.5
 	var shallow := Vector2(0.0, 0.25)
 	field._step_wade_spray(0.05, shallow, Vector2(0.55, 0.0), true)
-	field._step_wade_spray(0.05, Vector2(0.0, 0.8), Vector2(2.0, 0.0), true)
+	field._step_wade_spray(0.05, Vector2(0.0, 0.01), Vector2(2.0, 0.0), true)
 	field._step_wade_spray(0.05, shallow, Vector2(2.0, 0.0), false)
 	var quiet := field._spray.active_count() == 0
 	field._step_wade_spray(0.05, shallow, Vector2(2.0, 0.0), true)
@@ -187,6 +216,23 @@ func _check_wading() -> bool:
 	field._step_wade_spray(0.25, shallow, Vector2(1.0, 0.0), true)
 	field._step_wade_spray(0.05, shallow, Vector2(0.0, 1.0), true)
 	var turn_count := field._spray.active_count()
+	# Bed depth no longer gates a half-submerged body's forward sheet.
+	var deep := Vector2(0.0, 0.8)
+	field._step_wade_spray(0.25, deep, Vector2.LEFT * 2.0, true)
+	var bow = field._spray._bow
+	var bow_ok: bool = bow != null and bow.center == deep
+	if bow_ok:
+		bow_ok = bow.bow_point(Vector2.LEFT, 1.0).y > 0.10 and bow.bow_point(Vector2.RIGHT, 1.0).y < 0.0
+	field._step_wade_spray(0.25, deep, Vector2.ZERO, true)
+	bow_ok = bow_ok and field._spray._bow == null
+	bow_ok = bow_ok and field._spray._released_bows.has(bow)
+	if bow_ok:
+		var old_center: Vector2 = bow.center
+		var old_strength: float = bow.strength
+		field._step_wade_spray(0.12, deep, Vector2.UP * 2.0, true)
+		field.step(0.12)
+		bow_ok = bow.bias.dot(Vector2.LEFT) > 0.99 and bow.center.x < old_center.x
+		bow_ok = bow_ok and bow.strength < old_strength and field._spray._bow.bias.dot(Vector2.UP) > 0.99
 	print("spray_fast_wade=%d spray_turn=%d" % [fast_count, turn_count])
 	field.free()
-	return quiet and fast_count == 6 and turn_count == 6
+	return quiet and fast_count == 6 and turn_count == 6 and bow_ok

@@ -458,3 +458,9 @@ func ground_plane() -> Plane:
 func body_center() -> Vector3:
 	_sample_points()
 	return _center
+
+
+## Simulated world-space vertices in render mesh index order.
+func body_surface_points(previous: bool = false) -> PackedVector3Array:
+	_sample_points()
+	return _prev_points if previous else _points

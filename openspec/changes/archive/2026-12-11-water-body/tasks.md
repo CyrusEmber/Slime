@@ -99,6 +99,61 @@
 - [x] 14.2 Replace the two lit rings with a depression and one crest that displace the water mesh. Bias the crest's reach and height by the entry velocity. Retain the existing crown, drops and shallow-water spray.
 - [x] 14.3 Match the original camera, impact velocities and ten capture times. At 50 ms the displacement field dips by 32.4 mm. At 267 ms the vertical crest is 0.84 m from contact on both sides. The oblique crest reaches 1.00 m forward and 0.69 m back, with heights of 48.2 and 22.4 mm before shoreline damping. Drop counts match at all captured times. See both comparison sheets and `metrics.json` in `screenshots/islet/entry_mesh_wave_trial/`. The separate Forward+ probe measured 2.44–2.56 ms for the active entry views. The full suite passes 19/19, doc drift is clear and strict validation passes. Visual review rejected the appearance of the single crest. Retain the matched captures and measured displacement for the next pass.
 
+## 15. Reference-guided entry and exit
+
+- [x] 15.1 Capture the vertical and oblique entries and the jump out of the water at 1280 × 720 on baseline `6971abc`. See `screenshots/islet/reference_6971_before/` and `screenshots/islet/reference_6971_exit_before/`.
+- [x] 15.2 Tune the translucent entry crown to roughly 1.3–1.8 body radii and 15–25% of exposed slime height. At 100 ms in the matched captures, the vertical crown reaches 1.63 radii and 19.0% of exposed height, and the oblique crown reaches 1.80 radii and 22.2%.
+- [x] 15.3 Carry the outer crest beyond two body radii and fade out scattered foam on its leading edge. At 400 ms the vertical crest reaches 1.16 m (2.31 body radii), and the oblique crest reaches 1.41 m forward and 0.91 m back. The vertical foam mask covers 31% of sampled angles at 400 ms and clears by 800 ms. Displacement and foam measurements precede shoreline damping.
+- [x] 15.4 Make the exit sheet narrower and shorten its surface disturbance. The 167 ms frame shows five exit drops, down from 19, and the sheet drops from 12.3 cm at 100 ms to 2.6 cm at 167 ms. Retain the lower-skin crossing, subsequent re-entry and shallow side spray checks.
+- [x] 15.5 Review the three before/after sheets and raw entry metrics in `screenshots/islet/reference_water_matched/` and exit metrics in `screenshots/islet/reference_water_exit_review/`. The camera, capture times and entry velocities match baseline. Forward+ captures and the full 21/21 suite ran outside the sandbox. The round tool passed 5/5, documentation drift is clear and strict OpenSpec validation passed. Keep visual acceptance pending.
+
+## 16. Rooted water sheet and rolling lip
+
+- [x] 16.1 Use `reference_water_matched` and `reference_water_exit_review` as the same-camera baselines. Match the 1280 × 720 camera, capture times, and both entry velocities.
+- [x] 16.2 Shape distinct lift, outward curl and falloff phases, and keep drop launches on the same lip geometry. At 100 ms the vertical crown reaches 1.66 body radii and 18.7% of exposed slime height. The oblique crown reaches about 1.80 radii and 21.7%. Its forward and rear reaches are 0.90 m and 0.75 m. All 5 large and 17 small entry droplets are airborne at 167 ms.
+- [x] 16.3 Blend the water-sheet root into the displaced main surface and concentrate translucent edge highlights along the curled lip. The exit crown falls from 11.7 cm at 100 ms to 1.7 cm at 167 ms with five loose drops. The vertical crest still reaches 1.16 m at 400 ms with a foam mask covering 31% of sampled angles before shoreline damping.
+- [x] 16.4 Save the three before/after sheets and entry metrics in `screenshots/islet/water_sheet_review/` and the exit metrics in `screenshots/islet/water_sheet_exit_review/`. The full Godot suite passed 21/21 outside the sandbox. Documentation drift is clear and strict OpenSpec validation passed. Visual acceptance is pending.
+
+## 17. Reference crown silhouette and timing
+
+- [x] 17.1 Compare the three reference panels to the prior round. The earlier crown peaked before the body was far enough into the water and read as a thin band from the review camera. Use `water_sheet_review` and `water_sheet_exit_review` as the before views.
+- [x] 17.2 Move the measured peak from 100 to 167 ms. At 167 ms the slime exposes about 47 cm. The median wall reaches 21.7% of the exposed height vertically and 21.8% obliquely. Crown reach is 1.68 and 1.79 body radii. Local tips reach 26.0 and 29.7 cm. Five large and 17 small drops are airborne in each view.
+- [x] 17.3 Add tinted refraction with an opaque depth check and local glints to the water sheet. At 267 ms the crown is submerged and scattered crest foam is visible. At 400 ms the vertical crest reaches 1.16 m. The exit sheet and five falling droplets are captured separately.
+- [x] 17.4 Save the three-column reference comparison, oblique and exit pairs, and entry metrics in `screenshots/islet/reference_crown_trial/`. Raw exit captures and metrics are in `screenshots/islet/reference_crown_exit_trial/`. The fixed-camera captures and full 21/21 suite ran outside the sandbox. Round-tool tests passed 5/5. Documentation drift and strict OpenSpec validation passed. The reference still has stronger highlights at the waterline and finer ripples near the body. Visual acceptance is pending.
+
+## 18. Connected skirt, beads and near-water breakup
+
+- [x] 18.1 Use the original fixed-camera captures in `reference_crown_trial` as the before views. The camera, resolution, capture times and impact velocities match.
+- [x] 18.2 Build a thick rolled foot that stays on the displaced waterline. Its base spreads 7.1 cm farther out than the half-height row at 167 ms, averaged across the lobes in both entry views.
+- [x] 18.3 Grow thin necks and beads on the crown lip. At 167 ms both entries have five beads still attached and 12 detached small drops within 15 cm of the lip. The headless check observes four necks already detached at that point.
+- [x] 18.4 Carry the falling sheet into short near-body waves and broken foam. At 267 ms the vertical field resolves two short crests at 0.50 and 0.69 m. The broad outer crest is at 0.97 m and continues to 1.16 m at 400 ms.
+- [x] 18.5 Save the three-column vertical and oblique entry comparisons, exit pair and entry metrics in `screenshots/islet/splash_foot_review/`. Raw exit captures and metrics are in `screenshots/islet/splash_foot_exit_review/`. Forward+ captures and the 21/21 Godot suite ran outside the sandbox. The round-tool tests passed 5/5. Documentation drift and strict OpenSpec validation passed. Visual acceptance is pending.
+
+## 19. Lip breakup and wider return wash
+
+- [x] 19.1 Use `splash_foot_review` as the fixed-camera baseline and display the reference alongside the matched entry views.
+- [x] 19.2 Separate bead growth, neck extension and pinching. Stagger departures, leave a short recoil at the lip and shed smaller satellite drops. At 100 ms each entry holds 11 pooled beads; at 167 ms 6 remain attached and 6 strands have already released, with a 0.19 m filament reach, an accumulated lower bead on 3 of 13 chains and one or two satellites per break. The headless check observes 6 attached beads and 6 detached threads with 6 attached satellites.
+- [x] 19.3 Widen the two return waves and strengthen their broken foam while keeping a gap to the main crest. At 267 ms the wash spans 0.9–1.5 body radii inside the outer crest, with 22 low churn droplets and foam covering 31% of sampled angles vertically and 33% obliquely.
+- [x] 19.4 Capture the staged lip motion and return wash. Record the timing, lip sizes, drop counts and near-wave reach. At 167 ms the entry holds 36 drops (10 large, 26 small), 6 attached beads and a 21.7% wall; at 267 ms 76 drops with 22 near-body, and at 400 ms 14 large and 24 small. The full 21/21 suite passes and `splash_layers_review` holds the three-column sheets, replays and self-review against `splash_foot_review`. Visual acceptance is pending.
+
+## 20. Five passes toward the reference
+
+- [x] 20.1 Compare the water-foot reach and connection against the reference using `user_splash_update_01` as the fixed baseline. Pass 1 extends the submerged skirt. At 167 ms the base spreads 11.2 cm past the half-height wall, up from 7.1 cm. The exposed straight highlights motivated pass 2.
+- [x] 20.2 Build more shape into the translucent wall. Pass 2 gives the skirt varied pleats and absorbs more of the background color through thicker folds. Look at 100 and 167 ms in `reference_pass_review_02`.
+- [x] 20.3 Match the released bead width to the attached bead and keep the wash spray low. In both views of pass 3, 267 ms has 61 drops total and 15 in the near-body wash, compared with 76 and 22 in the baseline.
+- [x] 20.4 Replace the broad stippled wash with thinner broken fragments and taper the return-wave displacement and foam before the main crest. Pass 4 preserves the main wave and the shorter returning wave in the same frame.
+- [x] 20.5 Advance the opening shoulder and break up the foam strands. At 100 ms the crown reaches 1.52× vertical and 1.56× oblique slime radius, up from 1.41× and 1.42×. At 167 ms the radius is 1.68× and 1.79×, and the continuous wall is about 22% of exposed body height. All five same-camera comparisons are in `screenshots/islet/reference_five_review/`. All 21 Godot tests pass outside the sandbox, the three comparison-tool tests pass, and the strict spec and doc-drift checks pass. Visual acceptance is pending.
+
+## 21. Ten likeness passes
+
+- [x] 21.1 Keep the pass 5 camera and use `likeness_base` for matched captures at 60 Hz. Judge the front wall, lip with beads, and returning swell against the three stages in `ref/water splash.png` before checking dimensions. The review uses 83, 150, and 250 ms for the reference stages and keeps the original 100, 167, and 267 ms checks in each round's review.
+- [x] 21.2 Capture and review ten consecutive candidates in both directions. `screenshots/islet/likeness_review/` records each round. Round 10 keeps the thicker roll, irregular tips and grouped spray, plus the continuous outer swell with intermittent highlights. At 150 ms the crown reaches 1.71× vertical and 1.77× oblique slime radius. The continuous wall reaches 46% and 40% of exposed height, above the dimensional guide. At 167 ms there are 24 small droplets within 15 cm of the lip in both directions, compared to 21 and 22 in the baseline. The two side sheets and shallow caustics remain more pronounced in the reference.
+- [x] 21.3 Present the round 10 sheets and paired replays through `screenshots/islet/likeness_review/index.md`. Godot passes the focused splash check and the full 21/21 suite outside the sandbox. The comparison tool passes all three tests, strict OpenSpec validation passes, and `DOC_DRIFT none`. Visual acceptance is pending.
+
+## Follow-up on surface motion
+
+Directional propagation, churn after passage, and stop/turn review are tracked in [Improve islet water motion](../2026-12-11-improve-islet-water-motion/proposal.md).
+
 ## Workflow follow-up
 
 - The full gameplay suite passes 16/16, the round tool passes 5/5, the documentation drift check is clear, and the OpenSpec change validates in strict mode.

@@ -21,10 +21,13 @@ owner_files:
   - scripts/environment/water_ripples.gd
   - scripts/environment/water_spray.gd
   - scripts/environment/water_crown.gd
+  - assets/shaders/environment/splash_sheet.gdshader
   - scripts/environment/ripple_wake.gd
   - assets/shaders/environment/ripple_field.gdshader
+  - assets/shaders/environment/splash_crest.gdshaderinc
   - assets/shaders/environment/islet_water.gdshader
   - assets/shaders/environment/water_common.gdshaderinc
+  - assets/shaders/environment/water_surface_height.gdshaderinc
   - data/environment.json
 ---
 
@@ -98,7 +101,7 @@ Water block:
 | `absorption_ratio` | per-channel absorption ratio, scaled by `2.3 / clarity_m` | `blue_share` |
 | `scatter` | weight of the body colour replacing absorbed light | `saturation_mean` |
 | `tint`, `deep_tint` | shallow and deep body colour | `blue_share` |
-| `refraction_m` | screen-space refraction offset at zero depth | `edge_density` |
+| `refraction_m` | scale of the refraction offset from the surface tilt and the underwater sightline | `edge_density` |
 | `reflection_strength` | weight of the Fresnel reflection mix | `luma_p50` |
 | `planar_min_fresnel` | Fresnel at which the planar tier is enabled | `frame_ms` |
 | `foam_width_m` | shore lip width; the lip threshold is `foam_width_m * (0.28 + 0.28*noise)` | `foam_contrast` |
@@ -113,9 +116,16 @@ Ripple implementation notes
 
 - `water_ripples.gd` ages world-space sources in 1/60 s steps. One 256×256 SubViewport evaluates their current wave profiles on demand. The window follows `body_center()` and snaps to whole texels. Window motion leaves existing sources at their original world coordinates.
 - The field stores fine ripples and broad slime crossing displacement in separate channels. Both bend the water normals and refraction per fragment. The playable water mesh samples the broad displacement every 0.20 m and fades it out over shallow ground.
+- The fourth field channel stores the amount of breaking water from push waves. It gates small reflected highlights and foam fragments along the wave shoulders and in the vacated path. The bow contributes a raised water surface under its sheet, including while a released sheet drains.
+- The lake evaluates the slopes of its three ambient waves per fragment. Smaller wind ripples vary along those slopes and fade toward shore. Surface tilt bends the reflection and the refracted view of submerged objects.
 - Rigid entry uses the contact footprint to set ripple width, shape and strength. The slime uses twice the base impact strength within the 9 mm source cap. Its larger wake samples also work while wading. Crossings at or below 0.8 m/s stay quiet.
-- The water mesh dips on entry and lifts briefly on exit. A broad crest and finer ripples expand around the contact, traveling farther along the horizontal velocity. At 1.35 m/s and above, a continuous lobed crown supplies the splash silhouette and releases droplets from its rim. The entry crown rolls outward. The exit crown starts narrower, leans toward the departing slime and then falls outward.
-- Wet movement can throw a small side spray at 0.06–0.45 m bed depth when moving fast or turning sharply.
+- The water mesh dips on entry and raises a low, widening crest that reaches farther along the horizontal velocity. Its outside face is steeper, and its inner shoulder catches reflected light. Fine ripples bend the reflection and focus the existing caustic highlights where the entry wave tilts the surface. The field marks short foam patches and the surface shader draws their narrow edges at full render resolution.
+- The entry crown starts low and spreads outward. As its apron flattens, broad tongue bases taper into outward-leaning tips. Each sector's release time also drives a local notch below the departing beads. On oblique entry the upper sheet leans downstream from its waterline footprint. `splash_sheet.gdshader` reads the same ambient displacement and crossing field as the main surface and moves the skirt with the waterline. The sheet adds depth-checked refraction and scattered highlights along the roll and its waterline.
+- Lip beads pool at the rim, then climb crooked necks that thin as they pinch. Chains can carry a second accumulated bead. The released bead keeps its rendered width and sheds a small satellite from each attached bead position. Fine sprays emerge in groups and follow low arcs close to the rim. Released stubs recoil before the crown fades. All droplets share the existing batch.
+- After the crown folds down, two short uneven waves carry narrow patches of broken foam and low churn droplets near the body. The return wave and foam fade before the main crest, which continues to travel beyond two body radii.
+- Exit briefly lifts the surface, then leaves a shallow ring. Crossings at 1.35 m/s or above raise an airborne sheet. On exit it pulls inward, drains toward the trailing side during sideways jumps and sheds five drops. These effects use the same lower-skin crossing event as entry.
+- Half-submerged movement raises a curved sheet against the leading waterline in shallow and deep water. Speed drives its height and rapid motion or a sharp turn throws droplets off its shoulders. The wake stays in world space. Directional entry drains the rear crown first, while a jump out of the water retains a trailing sheet. Review forward motion against `ref/directional splash.png`.
+- When the moving contact turns away or brakes, the previous sheet continues on its stored heading while the newly loaded side builds. During a sustained push three separations in the upper mesh let the underlying scene show through between the folds. Inspect `steering` mode in `tools/probe_wake.gd` for a stop, a right-angle turn, a gradual arc, a short countersteer and a reversal. Use `swell` for the fixed-rock and beach views.
 - `ripple_wake.gd` samples horizontal motion while afloat. Older samples spread sideways and fade behind the body, forming the two arms of the wake.
 - Rain uses exponentially distributed arrival intervals. The field ignores drops over land and prioritizes body ripples if it fills. The rainy preset feeds its configured rate into the same field. `data/environment.json#water.rain.intensity` can also request water-only rain and defaults to zero.
 
@@ -148,9 +158,13 @@ Run `godot --path . --script res://tools/probe_planar.gd -- <fresh_label>` with 
 
 Run `godot --path . --script res://tools/probe_wake.gd -- <fresh_label>` to review 0.6 m/s driftwood, a real slime drop at several splash ages, window recentering, rain on/off and the partly submerged slime viewed from two angles. The probe uses the configured wake settings. The rain view uses 60 drop attempts per second to make the rings easy to inspect.
 
-Run `godot --path . --fixed-fps 60 --script res://tools/probe_wake.gd -- <fresh_label> impact` for matched vertical and oblique 1 m drops. The probe holds the camera and wave phase fixed and captures ten times from 17 ms to 1 s after entry. It records drop sizes, crown reach and the average, forward and rear height profiles sampled from the displacement texture before shoreline damping.
+Run `godot --path . --fixed-fps 60 --script res://tools/probe_wake.gd -- <fresh_label> impact` for matched vertical and oblique 1 m drops. The probe holds the camera and wave phase fixed and captures ten times from 17 ms to 1 s after entry. It records crown reach and height, skirt spread, attached beads and detached small drops within 15 cm of the lip. The profiles cover mesh displacement, fine waves and outer foam-mask coverage before shoreline damping.
+
+For reference comparisons and paired slow replay, use `impact-replay` on both builds and follow [Splash motion](../playbook.md#splash-motion).
 
 Use `contact` in place of `impact` to compare a 1 m drop and a jump out of the water at matched lower-skin crossings. The capture records the crown, drops and surface profile through the first 600 ms.
+
+Use `directional` for an oblique drop, a sideways jump from rest in water, and a sustained half-submerged push. The push probe steps the live player wake and samples the body's position and the heights of the bow sheet on both sides.
 
 Run `python tests/run.py water_entry buoyancy driftwood` for the matched drops and density checks. To capture the matched drops over the seabed, run `godot --path . --script res://tests/test_water_entry.gd -- <fresh_label>` with Forward+.
 

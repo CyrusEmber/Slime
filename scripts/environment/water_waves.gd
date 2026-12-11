@@ -31,13 +31,12 @@ static func normal(cfg: Dictionary, p: Vector2, t: float) -> Vector3:
 		var dir := Vector2(cos(dir_rad), sin(dir_rad))
 		var len_m := float(w["len_m"])
 		var amp_m := float(w["amp_m"]) * amp_scale
-		var steep := float(w["steep"])
 		var k := TAU / len_m
 		var c := sqrt(9.81 / k)
 		var f := k * (dir.dot(p) - c * t)
-		var wa := amp_m * steep
-		nx -= dir.x * wa * cos(f)
-		nz -= dir.y * wa * cos(f)
+		var slope := amp_m * k * cos(f)
+		nx -= dir.x * slope
+		nz -= dir.y * slope
 	return Vector3(nx, 1.0, nz).normalized()
 
 static func surface_y(cfg: Dictionary, xz: Vector2, t: float) -> float:

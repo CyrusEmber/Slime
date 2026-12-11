@@ -1,0 +1,16 @@
+{
+  "label": "lake16_stills",
+  "baseline": "swell14_stills",
+  "git_commit": "6971abc",
+  "dirty": true,
+  "shots": [
+    "beach",
+    "reef"
+  ],
+  "data_hash": "environment=1675f695 render=e31a3316",
+  "targets_ok": false,
+  "evidence_sha256": {
+    "compare.png": "6cc7f9f9b4248fd51b5ad639f1d5b5d10a127e24a1b4093ef8556d337c75fff5",
+    "metrics.json": "241810e1e19c0b983114915103f77f4594435f3d39727a1e2391b251846fba69"
+  }
+}

@@ -22,6 +22,7 @@ the installed files are available during a desktop launch.
 | Run all tests | `python tests/run.py` |
 | Run named tests | `python tests/run.py bounce movement` |
 | Full round | `python tools/round.py <label> <baseline> [shots…]` |
+| Review splash motion | `python tools/review_splash.py <baseline> <candidate> <review_label>` |
 | Publish the reviewed capture | `python tools/round.py <label> --promote` |
 | Test the round tool | `python tests/test_round.py` |
 | Check doc drift | `python tools/doc_drift.py` |
@@ -61,7 +62,7 @@ when the behaviour and evidence are accepted.
 
 For a known fix, run the check that could catch the regression. Use the full headless suite for gameplay integration. For documentation changes, verify declared references and validate any changed OpenSpec item.
 
-A visual round needs a passing full suite, `DOC_DRIFT none`, the relevant before/after captures and measured values. Report the target, observation and verdict. Promote the reviewed evidence once accepted.
+A visual round needs a passing full suite, `DOC_DRIFT none`, before/after captures and measured values. Define observable visual targets from the reference before editing. Review matched shots and replay, fix visible misses within scope, and recapture before handoff. Follow [Visual rounds](docs/playbook.md#visual-rounds) for the self-review. Promote the evidence and archive the spec once accepted.
 
 For water and ripple work, do not add or require CPU/GPU parity tests or byte-identical capture comparisons. Review the visible behaviour in play or in the relevant before/after views. Keep focused gameplay checks and visual-round metrics.
 
