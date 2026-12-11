@@ -166,6 +166,14 @@ void fragment() {
 			cargo_tint = mix(carried_colors[i].rgb * item_light, base_color.rgb * 0.45, 0.25);
 		}
 	}
+	if (backpack.w > 0.0) {
+		vec3 center = (VIEW_MATRIX * vec4(backpack.xyz, 1.0)).xyz;
+		float along = (VERTEX.z - center.z) / max(VIEW.z, 0.001);
+		vec2 point = (VERTEX.xy - VIEW.xy * along - center.xy) / backpack.w;
+		vec4 bag = backpack_mark(point);
+		cargo_tint = mix(bag.rgb, base_color.rgb * 0.45, 0.18);
+		cargo_coverage = bag.a * step(0.0, along) * (0.96 - 0.45 * fresnel);
+	}
 
 #ifdef SLIME_WATER_RECEIVER
 	vec3 body_color = base_color.rgb * mix(0.52, 0.86, optical_length) + gel_tint;
@@ -194,11 +202,3 @@ void fragment() {
 	CLEARCOAT = 0.42;
 	CLEARCOAT_ROUGHNESS = 0.10;
 }
-	if (backpack.w > 0.0) {
-		vec3 center = (VIEW_MATRIX * vec4(backpack.xyz, 1.0)).xyz;
-		float along = (VERTEX.z - center.z) / max(VIEW.z, 0.001);
-		vec2 point = (VERTEX.xy - VIEW.xy * along - center.xy) / backpack.w;
-		vec4 bag = backpack_mark(point);
-		cargo_tint = mix(bag.rgb, base_color.rgb * 0.45, 0.18);
-		cargo_coverage = bag.a * step(0.0, along) * (0.96 - 0.45 * fresnel);
-	}
