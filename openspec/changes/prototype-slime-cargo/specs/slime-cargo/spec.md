@@ -23,6 +23,20 @@ The player SHALL be able to swallow one nearby ball on command, move and jump wh
 - **THEN** one ball of the same material emerges in the intended spit direction and resumes independent motion and collisions
 - **AND** the empty slime recovers its unloaded movement and flotation response under the same starting conditions
 
+### Requirement: The carried ball rolls and rebounds inside the deforming body
+
+After entry, the carried ball SHALL move under gravity and gel drag. The simulated soft-body surface SHALL constrain the ball and push it as the surface moves. Its position inside the gel SHALL be visible from the gameplay camera.
+
+#### Scenario: Move and land while carrying a ball
+- **WHEN** the slime changes direction or lands with a ball inside
+- **THEN** the ball can shift relative to the slime's center and rebound off the deforming surface
+- **AND** the ball remains inside until released
+
+#### Scenario: Compare stone and wood against the same patch
+- **WHEN** the stone ball and wood ball strike the inside surface at comparable speeds
+- **THEN** each impact pushes the nearby surface outward and the stone ball deflects it more
+- **AND** a ball at rest inside the slime produces no repeated impact kick
+
 ### Requirement: Cargo changes movement and flotation in comparable trials
 
 Carried mass SHALL affect the slime's response to movement input. Wood and stone SHALL produce distinguishable flotation behaviour. Mass and displaced volume attributable to the cargo SHALL each be counted once when determining the loaded response.

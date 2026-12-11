@@ -1,0 +1,42 @@
+{
+  "spawn": [0.0, 0.53, 2.0],
+  "floor": {"center": [0.0, -0.25, 0.0], "size": [12.0, 0.5, 24.0]},
+  "forms": ["water", "stone", "rock"],
+  "switch": {"support_clearance_m": 0.025},
+  "route": {
+    "spawn": [0.0, 0.53, 15.0],
+    "floor": {"center": [0.0, -0.25, 7.5], "size": [6.0, 0.5, 27.0]},
+    "side_x": 3.15,
+    "side_bottom": -5.1,
+    "side_top": 2.5,
+    "side_length": 55.0,
+    "side_center_z": -5.5,
+    "end_stops_z": [21.0, -32.5],
+    "wall": {"center": [0.0, 1.0, 6.0], "size": [2.0, 2.0, 0.5], "ram_speed_mps": 4.0,
+      "drops": [[-0.5, 0.22, 5.5], [-0.17, 0.22, 5.45], [0.17, 0.22, 5.45], [0.5, 0.22, 5.5]]},
+    "exit": {"center": [0.0, -0.45, -30.0], "size": [6.0, 0.5, 5.0]},
+    "lake": {
+      "level": -0.2, "depth": 5.0, "entry_z": -6.0, "flat_end_z": -16.0,
+      "ramp_end_z": -28.0, "width": 6.0, "buoyancy_gain": 1.0,
+      "bottom_objective_clearance_m": 0.65,
+      "surface_objective_depth_m": 0.7
+    },
+    "colors": {"floor": "#606659", "wall": "#826d59", "brittle": "#a38b70", "water": "#376175", "exit": "#b5aa83"},
+    "checkpoints": [[0.0, 0.54, -4.45]],
+    "resources": [
+      {"kind": "water", "origin": [-1.15, 0.17, 14.0], "columns": 5, "rows": 5, "spacing": 0.35},
+      {"kind": "water", "origin": [-0.6, 0.15, -3.5], "columns": 4, "rows": 1, "spacing": 0.4},
+      {"kind": "stone", "origin": [-0.6, -4.96, -7.0], "columns": 4, "rows": 2, "spacing": 0.4},
+      {"kind": "water", "origin": [-0.6, 0.03, -10.0], "columns": 4, "rows": 2, "spacing": 0.4}
+    ]
+  },
+  "slot": {
+    "entrance_z": 0.0,
+    "length": 3.0,
+    "width": 0.4,
+    "wall_height": 2.0,
+    "wall_thickness": 0.6,
+    "lead_length": 0.7,
+    "approach_width": 1.1
+  }
+}

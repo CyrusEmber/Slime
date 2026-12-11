@@ -45,7 +45,8 @@ def run_one(godot: str, name: str) -> tuple[bool, str, str]:
     text = proc.stdout + proc.stderr
     failed_checks = [
         line.strip() for line in text.splitlines()
-        if re.match(r"\s*(?:\w+_)?PASS_\w+=false\b", line) or line.lstrip().startswith("SCRIPT ERROR:")
+        if re.match(r"\s*(?:\w+_)?PASS_\w+=false\b", line)
+        or line.lstrip().startswith(("SCRIPT ERROR:", "SHADER ERROR:"))
     ]
     ok = proc.returncode == 0 and not failed_checks
 

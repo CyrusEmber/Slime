@@ -1,0 +1,49 @@
+{
+  "id": "water",
+  "body_type": "soft",
+  "body": {
+    "collision_layer": 4,
+    "radius_m": 0.5,
+    "mass_kg": 1.0,
+    "simulation_precision": 5,
+    "linear_stiffness": 0.5,
+    "pressure": 4.0,
+    "damping": 0.05,
+    "drag": 0.0,
+    "relative_density": 0.9,
+    "water_drag": 2.2,
+    "buoyancy_gain": 1.0,
+    "landing_restitution": 0.15,
+    "landing_absorb_s": 0.3
+  },
+  "control": {
+    "target_speed_mps": 2.2,
+    "accel_mps2": 30.0,
+    "brake_mps2": 20.0,
+    "turn_accel_mps2": 30.0,
+    "squeeze_enabled": true,
+    "squeeze_speed_mps": 0.85,
+    "squeeze_ground_accel_mps2": 10.0,
+    "squeeze_blend_rate": 2.0,
+    "jump_charge_s": 0.65,
+    "jump_min_speed_mps": 2.0,
+    "jump_max_speed_mps": 4.2,
+    "jump_squeeze_accel_mps2": 12.0,
+    "jump_charge_exponent": 2.0,
+    "ground_margin_m": 0.03,
+    "jump_support_margin_m": 0.06,
+    "jump_max_rising_speed_mps": 0.8
+  },
+  "camera": {
+    "distance_m": 4.56,
+    "pitch_deg": 28.8,
+    "fov_deg": 70.0,
+    "follow_rate": 8.0,
+    "transition_s": 0.2
+  },
+  "material": {
+    "shader": "res://assets/shaders/slime_jelly.gdshader",
+    "color": "#52a3fa",
+    "roughness": 0.09
+  }
+}

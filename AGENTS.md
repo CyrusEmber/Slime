@@ -45,6 +45,12 @@ If Godot is off `PATH`, set `GODOT` to the console executable, for example `E:\G
 | Lighting, sky, post-process, camera presets | `docs/modules/render-rig.md` |
 | Slime physics, impulse, jump, poke | `docs/modules/slime.md` |
 | Style contract and metric targets | `docs/contract.md` |
+| Game design overview and index | `docs/design/README.md` |
+| Stage roadmap and per-stage premises | `docs/design/roadmap.md` |
+| Slime form comparison, movement, 3C, physics, volume | `docs/design/slime/` |
+| Void inventory, environment gates, phase 1 content | `docs/design/inventory/`, `docs/design/world/`, `docs/design/phase1/` |
+| Why a design round was kept or reverted | `docs/design/iterations/` |
+| Undecided or unproven ideas | `docs/ideas/` |
 | Why a direction was chosen or rejected | `docs/decisions/` |
 | Planned mechanism or gameplay work | `openspec/changes/<topic>/` |
 | Adopted behavioural specs | `openspec/specs/` |
@@ -57,6 +63,9 @@ Proceed directly when the change is reversible and stays within one round.
 Ask once — question, default and cost in the same message — when it is not.
 Open an OpenSpec change when an observable requirement changes. Archive it
 when the behaviour and evidence are accepted.
+Make each OpenSpec change parallel-ready. Define shared interfaces before
+splitting independent tasks, then list each task's file ownership,
+dependencies, focused verification, and place in the integration order.
 
 ## Done definition
 

@@ -2,7 +2,9 @@ extends Node3D
 
 ## Owns the shoreline balls and transfers their load while one is carried.
 const RigidWaterBody := preload("res://scripts/environment/rigid_water_body.gd")
+const CargoMotion := preload("res://scripts/slime_cargo_motion.gd")
 const REACH := 1.12
+const ENTRY_DURATION := 0.22
 const RELEASE_CLEARANCE := 0.06
 const SPIT_SPEED := 3.3
 const COLLISION_LAYER := 1
@@ -23,6 +25,8 @@ var _swallow_requested := false
 var _spit_requested := false
 var _previous_center := Vector3.ZERO
 var _entry_offset := Vector3.ZERO
+var _entry_left := 0.0
+var _motion := CargoMotion.new()
 
 
 func configure(island: Node3D, config: Dictionary, water: Dictionary) -> void:
@@ -70,11 +74,13 @@ func configure(island: Node3D, config: Dictionary, water: Dictionary) -> void:
 func attach_player(player: SoftBody3D, spawn: Vector3) -> void:
 	_player = player
 	_shell = player.get_surface_override_material(0)
+	_motion.configure(player.mesh)
 	_previous_center = spawn
 	release_blocked = false
 	if carried_ball != null:
 		carried_ball.global_position = spawn
-		_entry_offset = Vector3.ZERO
+		_entry_left = 0.0
+		_motion.reset(spawn, Vector3.ZERO, _shape.radius)
 		_apply_load()
 
 
@@ -105,12 +111,24 @@ func _physics_process(delta: float) -> void:
 		if ball != carried_ball:
 			ball.water_body.step(delta)
 	if carried_ball != null:
-		_entry_offset = _entry_offset.lerp(Vector3.ZERO, minf(delta * 15.0, 1.0))
-		var position_in_gel := center + _entry_offset
-		carried_ball.global_position = position_in_gel
-		carried_ball.visible = position_in_gel.distance_squared_to(center) > 0.10
-		_shell.set_shader_parameter("cargo_sphere",
-				Vector4(position_in_gel.x, position_in_gel.y, position_in_gel.z, _shape.radius))
+		_move_carried_ball(center, velocity, delta)
+
+
+func _move_carried_ball(center: Vector3, body_velocity: Vector3, delta: float) -> void:
+	if _entry_left > 0.0:
+		_entry_left = maxf(0.0, _entry_left - delta)
+		_motion.reset(center + _entry_offset * pow(_entry_left / ENTRY_DURATION, 2.0),
+				body_velocity, _shape.radius)
+	else:
+		var bounce := clampf(carried_ball.physics_material_override.bounce, 0.28, 0.70)
+		_motion.step(_player.body_surface_points(), _player.body_surface_points(true),
+				center, body_velocity, _shape.radius, bounce, delta)
+		if not _motion.reaction_velocity.is_zero_approx():
+			_player.apply_cargo_impact(_motion.impact_point, _motion.reaction_velocity)
+	var at := _motion.position
+	carried_ball.global_position = at
+	carried_ball.visible = _entry_left > 0.0 and at.distance_squared_to(center) > 0.10
+	_shell.set_shader_parameter("cargo_sphere", Vector4(at.x, at.y, at.z, _motion.visible_radius))
 
 
 func _swallow(center: Vector3) -> void:
@@ -132,6 +150,7 @@ func _swallow(center: Vector3) -> void:
 	carried_ball.linear_velocity = Vector3.ZERO
 	carried_ball.angular_velocity = Vector3.ZERO
 	_entry_offset = carried_ball.global_position - center
+	_entry_left = ENTRY_DURATION
 	_apply_load()
 
 

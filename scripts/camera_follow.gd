@@ -16,21 +16,58 @@ const ORBIT_SENSITIVITY := 0.008
 const MIN_ELEVATION := PI / 18.0
 const MAX_ELEVATION := PI * 4.0 / 9.0
 
-var _target: SoftBody3D
+var _target: Node3D
+var _form_target := false
+var _seed_form_center := false
 var _follow_center := Vector3.ZERO
 var _follow_velocity := Vector3.ZERO
 var _orbit_yaw := 0.0
 var _orbit_pitch := 0.0
+var _profile_transition: Tween
 
 func _ready() -> void:
-	_target = get_node_or_null(target_path) as SoftBody3D
+	if not _form_target:
+		_target = get_node_or_null(target_path) as SoftBody3D
 	_follow_center = global_position - offset - movement_basis().x * shoulder_offset
 	_capture_mouse.call_deferred()
 
 func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
 	_target = body
+	_form_target = false
+	_seed_form_center = false
 	_follow_center = spawn_center
 	_follow_velocity = Vector3.ZERO
+
+
+## Keep the orbit and follow spring when swapping forms.
+func follow_form(body: Node3D, camera_profile: Dictionary) -> void:
+	var first_target := not _form_target and not is_instance_valid(_target)
+	_target = body
+	_form_target = true
+	_seed_form_center = _seed_form_center or first_target
+	var distance := float(camera_profile["distance_m"])
+	var elevation := deg_to_rad(float(camera_profile["pitch_deg"]))
+	var azimuth := atan2(offset.x, offset.z)
+	var next_offset := Vector3(
+		sin(azimuth) * cos(elevation), sin(elevation), cos(azimuth) * cos(elevation)
+	) * distance
+	var next_fov := float(camera_profile["fov_deg"])
+	var next_smooth := float(camera_profile["follow_rate"])
+	var duration := float(camera_profile["transition_s"])
+	if _profile_transition != null:
+		_profile_transition.kill()
+		_profile_transition = null
+	if _seed_form_center or duration <= 0.0 or not is_inside_tree():
+		offset = next_offset
+		fov = next_fov
+		smooth = next_smooth
+		return
+
+	_profile_transition = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_profile_transition.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_parallel()
+	_profile_transition.tween_property(self, "offset", next_offset, duration)
+	_profile_transition.tween_property(self, "fov", next_fov, duration)
+	_profile_transition.tween_property(self, "smooth", next_smooth, duration)
 
 
 func _capture_mouse() -> void:
@@ -72,9 +109,13 @@ func _base_elevation() -> float:
 	return atan2(offset.y, Vector2(offset.x, offset.z).length())
 
 func _physics_process(delta: float) -> void:
-	if _target == null:
+	if not is_instance_valid(_target):
 		return
 	var c: Vector3 = _target.body_center()
+	if _seed_form_center:
+		_follow_center = c
+		_follow_velocity = Vector3.ZERO
+		_seed_form_center = false
 	var decay := exp(-smooth * delta)
 	if critically_damped:
 		var displacement := _follow_center - c
@@ -84,6 +125,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_follow_center = _follow_center.lerp(c, 1.0 - decay)
 	var elevation := _base_elevation() + _orbit_pitch
+	if _form_target:
+		elevation = clampf(elevation, MIN_ELEVATION, MAX_ELEVATION)
 	var basis := movement_basis()
 	var shoulder := basis.x * shoulder_offset
 	var orbit := (basis.z * cos(elevation) + Vector3.UP * sin(elevation)) * offset.length()
@@ -91,9 +134,12 @@ func _physics_process(delta: float) -> void:
 	desired = _ramp_above_water(desired)
 	var pivot := c + Vector3.UP * look_height
 	global_position = _clear_camera_position(pivot, desired)
-	look_at(pivot + shoulder, Vector3.UP)
+	var look_center := _follow_center if _form_target else c
+	look_at(look_center + Vector3.UP * look_height + shoulder, Vector3.UP)
 
 func _ramp_above_water(position: Vector3) -> Vector3:
+	if water_ramp_m <= 0.0:
+		return position
 	var level := 0.0
 	var settings := get_node_or_null("/root/WaterSettings")
 	if settings != null:
@@ -106,8 +152,17 @@ func _ramp_above_water(position: Vector3) -> Vector3:
 	return position
 
 func _clear_camera_position(pivot: Vector3, desired: Vector3) -> Vector3:
-	var query := PhysicsRayQueryParameters3D.create(pivot, desired, _target.collision_mask)
-	query.exclude = [_target.get_physics_rid()]
+	var mask: int
+	var rid: RID
+	if _form_target:
+		mask = _target.body_collision_mask()
+		rid = _target.body_rid()
+	else:
+		var slime := _target as SoftBody3D
+		mask = slime.collision_mask
+		rid = slime.get_physics_rid()
+	var query := PhysicsRayQueryParameters3D.create(pivot, desired, mask)
+	query.exclude = [rid]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return desired
