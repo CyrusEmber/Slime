@@ -187,7 +187,9 @@ func _physics_process(delta: float) -> void:
 	_handle_landing(vel)
 	var dir := _movement_direction()
 	var rolling := anchor_crawl_enabled and Input.is_action_pressed("roll")
-	var squeezing := crawl_enabled and _on_ground and Input.is_action_pressed("crawl") and not rolling
+	var crawl_held := Input.is_action_pressed("crawl")
+	var diving := crawl_held and _can_dive(c)
+	var squeezing := crawl_enabled and _on_ground and crawl_held and not rolling and not diving
 	if _anchor_crawl.is_stepping() and (rolling or squeezing or not _on_ground
 			or dir.is_zero_approx() or Input.is_action_just_pressed("jump")):
 		release_crawl_anchors()
@@ -200,7 +202,7 @@ func _physics_process(delta: float) -> void:
 			pressure_coefficient = move_toward(pressure_coefficient, pressure, PRESSURE_CHANGE_RATE * delta)
 	if not anchor_crawl_enabled or rolling or squeezing or not _on_ground:
 		_handle_movement(dir, vel, squeeze_speed if squeezing else target_speed)
-	if jumping or not _on_ground or rolling:
+	if jumping or not _on_ground or rolling or diving:
 		_crawl_blend = 0.0
 	else:
 		_crawl_blend = move_toward(_crawl_blend, float(squeezing), squeeze_blend_rate * delta)
@@ -209,11 +211,16 @@ func _physics_process(delta: float) -> void:
 	elif anchor_crawl_enabled and _on_ground and not rolling and not jumping and not dir.is_zero_approx():
 		_handle_anchor_crawl(dir, vel, delta)
 	_absorb_rebound(vel, delta)
-	_apply_water_forces(vel, delta)
+	_apply_water_forces(vel, diving)
 	_check_water_contact(vel)
 	_prev_center = c
 
-func _apply_water_forces(vel: Vector3, delta: float) -> void:
+func _can_dive(center: Vector3) -> bool:
+	var area: Rect2 = _water.get("dive_area", Rect2())
+	return area.has_point(Vector2(center.x, center.z)) and center.y <= float(_water.get("level", 0.0))
+
+
+func _apply_water_forces(vel: Vector3, diving: bool) -> void:
 	if _water.is_empty() or _points.is_empty():
 		return
 	var level := float(_water.get("level", 0.0))
@@ -240,7 +247,8 @@ func _apply_water_forces(vel: Vector3, delta: float) -> void:
 	var wet_mass := water_density * displaced_volume * fraction
 	var buoyancy := GRAVITY * wet_mass * float(_water.get("buoyancy_gain", 1.0))
 	var damp := float(_water.get("drag", 1.8)) * wet_mass
-	var bias := (Vector3.UP * buoyancy - vel * damp) / float(_points.size())
+	var dive_force := (total_mass - _cargo_mass) * float(_water.dive_accel_mps2) if diving else 0.0
+	var bias := (Vector3.UP * (buoyancy - dive_force) - vel * damp) / float(_points.size())
 	for i in _points.size():
 		apply_force(i, bias)
 

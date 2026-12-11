@@ -25,6 +25,7 @@
     "squeeze_speed_mps": 0.85,
     "squeeze_ground_accel_mps2": 10.0,
     "squeeze_blend_rate": 2.0,
+    "dive_accel_mps2": 5.0,
     "jump_charge_s": 0.65,
     "jump_min_speed_mps": 2.0,
     "jump_max_speed_mps": 4.2,

@@ -12,7 +12,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var course := Course.new()
-	course.with_view = false
 	root.add_child(course)
 	var state := course.player_state
 	state.switch_blocked.connect(func(id: String) -> void: print("rock_switch_blocked=", id))
@@ -72,24 +71,35 @@ func _run() -> void:
 	Input.action_press("crawl")
 	_check(await _move_until(func() -> bool: return course._exited_slot, 900), "water_passes_slot")
 	Input.action_release("crawl")
-	await _ticks(12)
-	_check(state.request_form("rock"), "rock_after_slot")
-	_check(await _move_until(func() -> bool: return course._visited_lake_bottom, 720), "rock_reaches_lake_bed")
+	var exit_z := float(course.config.route.lake.ramp_end_z) - 0.8
+	_check(await _move_until(func() -> bool: return course.player.body_center().z < exit_z, 1800),
+			"water_reaches_exit")
+	await _ticks(2)
+	_check(course._visited_lake_surface and not course._visited_lake_bottom and not course._completed
+			and "Reach the lakebed as stone or rock" in course._status.text
+			and not "Float near the lake surface" in course._status.text, "exit_shows_missing_lakebed")
+	_check(await _move_until(func() -> bool: return course.player.body_center().z > -24.0, 720, "move_back"),
+			"can_return_to_lake")
+	await _switch()
+	await _switch()
+	_check(state.form_id == "rock", "rock_in_lake")
+	_check(await _move_until(func() -> bool: return course._visited_lake_bottom, 850, "move_back"),
+			"rock_reaches_lake_bed")
 	var bottom_y: float = course.player.body_center().y
-	_check(await _move_until(func() -> bool: return course.player.body_center().z < -28.7, 1200),
-			"rock_rolls_out_up_ramp")
+	_check(await _move_until(func() -> bool: return course._completed, 1200)
+			and state.form_id == "rock" and course._status.text == "Phase 1 complete", "rock_finishes_after_water")
 	var final_y: float = course.player.body_center().y
 	print("rock_jump_rise_m=%.4f bottom_y_m=%.3f ramp_exit_y_m=%.3f" % [jump_rise, bottom_y, final_y])
 	quit(1 if _failed else 0)
 
 
-func _move_until(done: Callable, limit: int) -> bool:
-	Input.action_press("move_forward")
+func _move_until(done: Callable, limit: int, action := "move_forward") -> bool:
+	Input.action_press(action)
 	for i in limit:
 		await physics_frame
 		if done.call():
 			break
-	Input.action_release("move_forward")
+	Input.action_release(action)
 	return done.call()
 
 

@@ -26,6 +26,7 @@ const SOFT_CONTROL := {
 	"target_speed_mps": [0.01, 100.0], "accel_mps2": [0.01, 300.0], "brake_mps2": [0.0, 300.0],
 	"turn_accel_mps2": [0.01, 300.0], "squeeze_speed_mps": [0.01, 20.0],
 	"squeeze_ground_accel_mps2": [0.0, 300.0], "squeeze_blend_rate": [0.01, 100.0],
+	"dive_accel_mps2": [0.01, 300.0],
 	"jump_charge_s": [0.05, 10.0], "jump_min_speed_mps": [0.0, 100.0], "jump_max_speed_mps": [0.01, 100.0],
 	"jump_squeeze_accel_mps2": [0.0, 300.0], "jump_charge_exponent": [0.01, 10.0],
 	"ground_margin_m": [0.0, 1.0], "jump_support_margin_m": [0.0, 1.0],

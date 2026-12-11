@@ -19,6 +19,7 @@ var camera: Camera3D
 var resources: Node3D
 var _break_requested := false
 var _completed := false
+var _at_exit := false
 var _status: Label
 var _visited_lake_bottom := false
 var _visited_lake_surface := false
@@ -50,11 +51,31 @@ func _ready() -> void:
 func _on_form_changed(id: String, body: Node3D) -> void:
 	if camera != null:
 		camera.follow_form(body, player_state.profiles[id].camera)
-	if _status != null and not _completed:
-		var movement: String = {"water": "   Space Jump   Ctrl Squeeze", "stone": "   Space Jump"}.get(id, "")
-		_status.text = "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat" % [FORM_LABELS[id], movement]
+	_update_status()
 	if body.has_signal("contacted") and not body.is_connected("contacted", _on_stone_contact):
 		body.connect("contacted", _on_stone_contact)
+
+
+func _update_status() -> void:
+	if _status == null:
+		return
+	if _completed:
+		_status.text = "Phase 1 complete"
+		return
+	var id := player_state.form_id
+	var movement: String = {"water": "   Space Jump   Ctrl Squeeze / Dive", "stone": "   Space Jump"}.get(id, "")
+	_status.text = "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat" % [FORM_LABELS[id], movement]
+	if _at_exit:
+		var remaining := PackedStringArray()
+		if not _break_requested:
+			remaining.append("Break the rock wall")
+		if not _exited_slot:
+			remaining.append("Squeeze through the gap as water")
+		if not _visited_lake_bottom:
+			remaining.append("Reach the lakebed as stone or rock")
+		if not _visited_lake_surface:
+			remaining.append("Float near the lake surface as water")
+		_status.text += "\n" + "   |   ".join(remaining)
 
 
 func _on_stone_contact(collider: Object, normal: Vector3, incoming_velocity: Vector3) -> void:
@@ -104,13 +125,15 @@ func _physics_process(_delta: float) -> void:
 		var rigid: bool = player_state.profiles[player_state.form_id].body_type == "rigid"
 		if rigid and depth >= float(lake.depth) - float(lake.bottom_objective_clearance_m):
 			_visited_lake_bottom = true
-		if _visited_lake_bottom and player_state.form_id == "water" \
-				and depth > 0.05 and depth <= float(lake.surface_objective_depth_m):
+		if player_state.form_id == "water" and depth > 0.05 and depth <= float(lake.surface_objective_depth_m):
 			_visited_lake_surface = true
-	if _break_requested and _exited_slot and _visited_lake_surface and center.z < float(lake.ramp_end_z) - 0.8:
-		_completed = true
-		if _status != null:
-			_status.text = "Phase 1 complete"
+	if not _completed:
+		var at_exit := center.z < float(lake.ramp_end_z) - 0.8
+		var complete := at_exit and _break_requested and _exited_slot and _visited_lake_bottom and _visited_lake_surface
+		if at_exit != _at_exit or complete:
+			_at_exit = at_exit
+			_completed = complete
+			_update_status()
 
 
 func _build_route(route: Dictionary) -> void:

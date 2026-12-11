@@ -32,6 +32,12 @@ func setup(
 		water_settings["pressure"] = float(body.pressure)
 		water_settings["drag"] = float(body.water_drag)
 		water_settings["buoyancy_gain"] = float(body.buoyancy_gain)
+	if water.has("width") and water.has("entry_z") and water.has("ramp_end_z"):
+		var width := float(water.width)
+		var near_edge := float(water.entry_z)
+		var far_edge := float(water.ramp_end_z)
+		water_settings["dive_area"] = Rect2(-width * 0.5, far_edge, width, near_edge - far_edge)
+		water_settings["dive_accel_mps2"] = float(profile.control.dive_accel_mps2)
 	_slime.configure_water(water_settings)
 	_slime.set_spawn_velocity(velocity)
 	_configure_controls(profile.control)
