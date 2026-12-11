@@ -31,13 +31,10 @@
   },
   "visual": {
     "solid": {
+      "model": "res://assets/models/rock_slime.glb",
       "material": {
-        "stone_color": "#8b7f75",
-        "vein_color": "#c6b597",
-        "moss_color": "#766f39",
-        "roughness": 0.72,
-        "vein_strength": 0.47,
-        "moss_line": 0.57
+        "tint": "#ffffff",
+        "roughness": 0.67
       }
     }
   }

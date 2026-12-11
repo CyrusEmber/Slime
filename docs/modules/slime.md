@@ -87,8 +87,9 @@ phase_one_resources phase_one_stone_core phase_one_stone_visual phase_one_rock` 
 coverage. The stone form generates armor plates and an inset gel core from
 `stone.json`'s `visual` section. The rigid body's strongest contact drives
 gel-only recoil, and a volume rebuild carries forward the animation.
-Solid rock reads `data/slime_forms/rock.json#visual.solid.material` and can roll
-up slopes. A zero `data/slime_forms/rock.json#control.jump_speed_mps` disables takeoff.
+Solid rock instantiates `data/slime_forms/rock.json#visual.solid.model` and reads
+`data/slime_forms/rock.json#visual.solid.material` for rock tint and roughness.
+A zero `data/slime_forms/rock.json#control.jump_speed_mps` disables takeoff.
 
 Run the main island for the cargo prototype. E swallows the nearest reachable ball. Turn or land to see it shift inside the gel and press against the shell. Compare the stone and wood balls. Q releases the ball in the horizontal look direction with a slight upward lift. 8 repeats the same dry drop with the current cargo. `python tests/run.py slime_cargo` checks the playable entry, two-way impacts inside the deforming shell, inertia, underwater release and repeatable drops.
 

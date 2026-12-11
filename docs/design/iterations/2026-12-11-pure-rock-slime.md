@@ -24,11 +24,28 @@
 
 实际关卡敲击跳跃键时，质心上升量为 0.0000 m。纯岩石从湖底检查点的 −4.606 m 滚到出口的 0.263 m，并通过换形、吞吃石块和冲撞破墙检查。联调时拓宽了岩甲倒角深度、厚度和面起伏的校验上限，使当时已有的岩甲配置能与纯岩石一起加载。
 
-- [三视图](../../../screenshots/rock_slime/evidence/three_views.jpg) · [同机位基线](../../../screenshots/rock_slime/evidence/comparison.jpg) · [滚动回放](../../../screenshots/rock_slime/evidence/rolling.gif)
-- [轮廓数据](../../../screenshots/rock_slime/final/silhouettes.json) · [运动数据](../../../screenshots/rock_slime/final/motion.json)
+- [三视图](../../diorama-reviews/2026-12-11-pure-rock-slime/procedural/three_views.jpg) · [同机位基线](../../diorama-reviews/2026-12-11-pure-rock-slime/procedural/comparison.jpg) · [滚动回放](../../diorama-reviews/2026-12-11-pure-rock-slime/procedural/rolling.gif)
+- [轮廓数据](../../diorama-reviews/2026-12-11-pure-rock-slime/procedural/silhouettes.json) · [运动数据](../../diorama-reviews/2026-12-11-pure-rock-slime/procedural/motion.json)
 
 阶段 1 入口为 `./run-slime.ps1 -Phase1`。按 F 从水切到岩甲石，再切到纯岩石。严格规格校验与测试入口见 [任务表](../../../openspec/changes/validate-phase-one-forms/tasks.md#9-纯岩石史莱姆)。
 
 ## 结论
 
-保留最终圆肩宽底版本供验收。
+程序版提供了接地和滚动基线。并排审阅后，纯岩石角色外观进入 Blender 重做。
+
+## Blender 重做
+
+用实体切面塑造岩体，建模形成眼窝和独立眼睛。苔层由错落的苔团与细叶组成，石面使用颜色和法线贴图。对照原图的三视图后，将模型、材质和顶点色导出到同一个 GLB。Godot 显式开启导入模型的顶点染色，底部使用石体网格凸包计算接地点。
+
+| Blender 投影指标 | 正面 | 侧面 | 背面 |
+|---|---:|---:|---:|
+| 宽高比 | 1.303 | 1.254 | 1.326 |
+| 轮廓最低点以上 5% 处的宽度 / 最大宽度 | 67.3% | 63.7% | 63.9% |
+
+用同机位记录 Godot 的正、侧、背面和固定坡面滚动。导入后的网格通过全部 17 个切面检查。对照回放的 32 帧，质心横移 1.372 m、升高 0.300 m，岩纹、眼睛和苔顶跟随转动。新版的大切面起伏比参考图明显，背面灯光和苔团分布也有差别。
+
+- [原图与 Blender 三视图](../../diorama-reviews/2026-12-11-pure-rock-slime/reference_comparison.jpg) · [Blender 源文件](../../../assets/models/source/rock_slime.blend)
+- [Godot 同机位截图](../../diorama-reviews/2026-12-11-pure-rock-slime/godot_comparison.jpg) · [坡面滚动回放](../../diorama-reviews/2026-12-11-pure-rock-slime/godot_rolling.gif)
+- [角色建模与导出脚本](../../../assets/models/make_rock_slime.py) · [轮廓量测](../../diorama-reviews/2026-12-11-pure-rock-slime/silhouettes.json) · [滚动量测](../../diorama-reviews/2026-12-11-pure-rock-slime/motion.json)
+
+用 Blender 后台执行 `make_rock_slime.py -- --render <目录>` 保存模型并渲染三视图。对照完成后执行 `make_rock_slime.py -- --export <文件.glb>` 导出角色集合。

@@ -26,18 +26,18 @@ func _run() -> void:
 	state.spawn("rock", Vector3(0.0, 0.53, 17.5))
 	await _ticks(30)
 	var body := state.body as RigidBody3D
-	var visual := body.get_node_or_null("RockSurface") as MeshInstance3D
+	var visual := body.get_node_or_null("RockSurface") as RockSurface.Surface
 	if not _check(visual != null and not body.has_node("StoneCore"), "has_solid_surface"):
 		quit(1)
 		return
-	var material := visual.material_override as ShaderMaterial
+	var material := visual.stone.get_surface_override_material(0) as StandardMaterial3D
 	var appearance: Dictionary = state.profiles.rock.visual.solid
-	_check(material.shader == RockSurface.RockShader and \
-			is_equal_approx(material.get_shader_parameter("roughness"), appearance.material.roughness),
+	_check(material.albedo_texture != null and material.normal_enabled and material.vertex_color_use_as_albedo
+			and is_equal_approx(material.roughness, appearance.material.roughness),
 			"configured_rock_material")
 	var invalid := appearance.duplicate(true)
-	invalid.material.moss_line = 1.1
-	_check(RockSurface.invalid_field(invalid) == "material.moss_line", "invalid_rock_field")
+	invalid.material.roughness = 1.1
+	_check(RockSurface.invalid_field(invalid) == "material.roughness", "invalid_rock_field")
 
 	var start := body.position
 	_press_key(KEY_SPACE)
@@ -59,7 +59,7 @@ func _run() -> void:
 	var pose := body.quaternion
 	_check(resources.eat_resource() and resources.carried.is_empty(), "eats_carried_stone")
 	var resized := state.body as RigidBody3D
-	var new_visual := resized.get_node("RockSurface") as MeshInstance3D
+	var new_visual := resized.get_node("RockSurface") as RockSurface.Surface
 	_check(is_equal_approx(state.volume_ratio, 1.02) and resized.quaternion.is_equal_approx(pose)
 			and is_equal_approx(new_visual.scale.x, resized.body_extent(Vector3.UP)), "rebuild_keeps_pose_and_scale")
 
