@@ -1,0 +1,198 @@
+{
+  "baseline_commit": "cd284e1",
+  "reference": "ref/PureStoneSlime.png",
+  "final_blend": "D:\\Slime\\screenshots\\rock_slime\\reference_pass_02\\rock_slime_final.blend",
+  "camera_yaw_degrees": [
+    0,
+    58,
+    180
+  ],
+  "stages": {
+    "previous": {
+      "projection": {
+        "resolution": [
+          800,
+          672
+        ],
+        "camera_ortho_scale": 2.75,
+        "stone_vertices": 25402,
+        "moss_vertices": 46547,
+        "front": {
+          "aspect": 1.3026021125626506,
+          "sole_width_ratio": 0.672634832869556
+        },
+        "side": {
+          "aspect": 1.253570894531139,
+          "sole_width_ratio": 0.6368254837809649
+        },
+        "back": {
+          "aspect": 1.326457650476657,
+          "sole_width_ratio": 0.6392825875528678
+        }
+      },
+      "stone_midface_mean_luma": {
+        "front": 0.5616,
+        "side": 0.5742,
+        "back": 0.4922
+      },
+      "adjustments": {}
+    },
+    "stone": {
+      "projection": {
+        "resolution": [
+          800,
+          672
+        ],
+        "camera_ortho_scale": 2.75,
+        "stone_vertices": 25402,
+        "moss_vertices": 46547,
+        "front": {
+          "aspect": 1.302312347253241,
+          "sole_width_ratio": 0.6738809676791067
+        },
+        "side": {
+          "aspect": 1.2534999680453267,
+          "sole_width_ratio": 0.6480193035172402
+        },
+        "back": {
+          "aspect": 1.326721600006386,
+          "sole_width_ratio": 0.6391554031169261
+        }
+      },
+      "stone_midface_mean_luma": {
+        "front": 0.5646,
+        "side": 0.5886,
+        "back": 0.5292
+      },
+      "adjustments": {
+        "max_surface_shift": 0.046459110766403404,
+        "sole_shift": 0.0,
+        "normal_strength": 0.49,
+        "coat_weight": 0.17
+      }
+    },
+    "face": {
+      "projection": {
+        "resolution": [
+          800,
+          672
+        ],
+        "camera_ortho_scale": 2.75,
+        "stone_vertices": 25402,
+        "moss_vertices": 46547,
+        "front": {
+          "aspect": 1.302312347253241,
+          "sole_width_ratio": 0.6738809676791067
+        },
+        "side": {
+          "aspect": 1.2534999680453267,
+          "sole_width_ratio": 0.6480193035172402
+        },
+        "back": {
+          "aspect": 1.326721600006386,
+          "sole_width_ratio": 0.6391554031169261
+        }
+      },
+      "stone_midface_mean_luma": {
+        "front": 0.5645,
+        "side": 0.5885,
+        "back": 0.5292
+      },
+      "adjustments": {
+        "eye_height_scale": 0.895,
+        "glint_width_scale": 1.4,
+        "glint_height_scale": 1.18,
+        "cheek_half_width": 0.09216589861751152
+      }
+    },
+    "crown": {
+      "projection": {
+        "resolution": [
+          800,
+          672
+        ],
+        "camera_ortho_scale": 2.75,
+        "stone_vertices": 25402,
+        "moss_vertices": 46547,
+        "front": {
+          "aspect": 1.302312347253241,
+          "sole_width_ratio": 0.6738809676791067
+        },
+        "side": {
+          "aspect": 1.2534999680453267,
+          "sole_width_ratio": 0.6480193035172402
+        },
+        "back": {
+          "aspect": 1.326721600006386,
+          "sole_width_ratio": 0.6391554031169261
+        }
+      },
+      "stone_midface_mean_luma": {
+        "front": 0.5556,
+        "side": 0.6019,
+        "back": 0.5777
+      },
+      "adjustments": {
+        "moss_relief_scale": 0.58,
+        "moss_runner_vertices": 421,
+        "world_strength": 0.38,
+        "key_size": 1.7,
+        "key_power": 1080
+      }
+    },
+    "patina": {
+      "projection": {
+        "resolution": [
+          800,
+          672
+        ],
+        "camera_ortho_scale": 2.75,
+        "stone_vertices": 25402,
+        "moss_vertices": 46547,
+        "front": {
+          "aspect": 1.302312347253241,
+          "sole_width_ratio": 0.6738809676791067
+        },
+        "side": {
+          "aspect": 1.2534999680453267,
+          "sole_width_ratio": 0.6480193035172402
+        },
+        "back": {
+          "aspect": 1.326721600006386,
+          "sole_width_ratio": 0.6391554031169261
+        }
+      },
+      "stone_midface_mean_luma": {
+        "front": 0.528,
+        "side": 0.5561,
+        "back": 0.5285
+      },
+      "adjustments": {
+        "patina_min_multiplier": 0.68,
+        "patina_max_multiplier": 0.93,
+        "stone_specular_ior_level": 0.39,
+        "coat_weight": 0.13
+      }
+    }
+  },
+  "stone_luma_sample_bounds_top_origin": {
+    "front": [
+      350,
+      340,
+      440,
+      434
+    ],
+    "side": [
+      392,
+      256,
+      490,
+      361
+    ],
+    "back": [
+      334,
+      277,
+      455,
+      369
+    ]
+  }
+}

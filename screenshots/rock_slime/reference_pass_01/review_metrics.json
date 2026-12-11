@@ -1,0 +1,47 @@
+{
+  "baseline_revision": "cd284e1",
+  "reference": "ref/PureStoneSlime.png",
+  "comparison": "reference_comparison.png",
+  "candidate": "rock_slime_candidate.blend",
+  "resolution": [
+    800,
+    672
+  ],
+  "stone_projection": {
+    "front": {
+      "aspect": 1.3026021125626506,
+      "sole_width_ratio": 0.672634832869556
+    },
+    "side": {
+      "aspect": 1.253570894531139,
+      "sole_width_ratio": 0.6368254837809649
+    },
+    "back": {
+      "aspect": 1.326457650476657,
+      "sole_width_ratio": 0.6392825875528678
+    }
+  },
+  "moss_vertices": {
+    "before": 71536,
+    "after": 46547
+  },
+  "olive_pixel_estimate": {
+    "roi_top_left_bottom_right": [
+      142,
+      70,
+      650,
+      312
+    ],
+    "criterion": "G > 0.24, 0.92 G < R < 1.16 G, G > 1.31 B",
+    "before": {
+      "front": 26608,
+      "side": 16819,
+      "back": 18053
+    },
+    "after": {
+      "front": 20246,
+      "side": 13842,
+      "back": 11320
+    }
+  }
+}

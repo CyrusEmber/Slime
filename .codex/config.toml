@@ -1,0 +1,14 @@
+# These MCP servers are scoped to the trusted Slime checkout.
+[mcp_servers.godot]
+url = "http://127.0.0.1:7426/mcp"
+startup_timeout_sec = 15
+enabled_tools = ["get_project_settings", "read_scene", "list_scripts", "scene_tree_dump", "get_node_properties", "get_console_log", "get_errors", "get_debugger_errors", "godot_process_status", "start_godot", "stop_godot", "run_scene", "stop_scene", "is_playing", "game_scene_tree", "game_get_properties", "game_screenshot"]
+
+[mcp_servers.blender]
+command = "uvx"
+args = ["--python", "3.12", "mcp-for-blender"]
+startup_timeout_sec = 30
+
+[mcp_servers.blender.env]
+BLENDER_HOST = "127.0.0.1"
+DISABLE_TELEMETRY = "1"

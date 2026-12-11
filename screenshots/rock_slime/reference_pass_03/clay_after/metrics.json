@@ -1,0 +1,21 @@
+{
+  "resolution": [
+    800,
+    672
+  ],
+  "camera_ortho_scale": 2.75,
+  "stone_vertices": 25402,
+  "moss_vertices": 46547,
+  "front": {
+    "aspect": 1.3374026003433153,
+    "sole_width_ratio": 0.600432571891037
+  },
+  "side": {
+    "aspect": 1.281372531475645,
+    "sole_width_ratio": 0.5797652819288374
+  },
+  "back": {
+    "aspect": 1.363144415565773,
+    "sole_width_ratio": 0.5822995481883756
+  }
+}

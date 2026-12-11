@@ -30,6 +30,10 @@ window/size/window_height_override=1080
 
 project/assembly_name="SlimeGame"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")
+
 [input]
 
 move_forward={

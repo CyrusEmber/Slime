@@ -15,6 +15,19 @@ this repository. Run both launch modes through approved desktop execution in
 Codex. The sandboxed Godot process reports missing .NET assemblies even though
 the installed files are available during a desktop launch.
 
+## Project MCP servers
+
+Slime registers Godot and Blender in `.codex/config.toml` for trusted Codex
+workspaces. On Windows, run `./tools/start-slime-mcp.ps1` before opening a Slime
+chat. The launcher uses Git, Node.js 20+, and npm and starts the local Godot MCP
+server with the Godot 4.7.2 Mono console executable. The first run builds the
+pinned server under `.godot/slime-mcp/`. Use Godot MCP for running and inspecting
+the project. Make scene changes through the JSON and generators.
+
+Blender uses `uvx` with Python 3.12 and the MCP for Blender add-on. Open a Slime
+`.blend` file in Blender and ensure its MCP server is running on localhost
+before calling Blender tools. The server acts on the file currently open.
+
 ## Commands
 
 | Goal | Command |
