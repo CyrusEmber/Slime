@@ -13,6 +13,9 @@ uniform float scatter_strength : hint_range(0.0, 1.0, 0.01) = 0.18;
 uniform vec4 cargo_sphere = vec4(0.0);
 uniform vec4 cargo_color : source_color;
 #endif
+uniform int carried_count = 0;
+uniform vec4 carried_spheres[5];
+uniform vec4 carried_colors[5];
 
 #ifndef SLIME_WATER_RECEIVER
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear_mipmap;
@@ -124,6 +127,21 @@ void fragment() {
 	vec3 gel_tint = base_color.rgb * scatter_strength * optical_length;
 	gel_tint += vec3(0.18, 0.85, 1.0) * (0.28 * bubbles);
 	vec4 face = expression(rest_position);
+	vec3 cargo_tint = vec3(0.0);
+	float cargo_coverage = 0.0;
+	float cargo_depth = 10000.0;
+	for (int i = 0; i < carried_count; i++) {
+		vec4 sphere = carried_spheres[i];
+		vec3 to_item = (VIEW_MATRIX * vec4(sphere.xyz, 1.0)).xyz - VERTEX;
+		float along = dot(to_item, -VIEW);
+		float radial = length(to_item + VIEW * along) / max(sphere.w, 0.0001);
+		if (along > 0.0 && along < cargo_depth && radial < 1.02) {
+			cargo_depth = along;
+			cargo_coverage = (1.0 - smoothstep(0.90, 1.02, radial)) * (0.88 - 0.5 * fresnel);
+			float item_light = 0.52 + 0.48 * sqrt(max(1.0 - radial * radial, 0.0));
+			cargo_tint = mix(carried_colors[i].rgb * item_light, base_color.rgb * 0.45, 0.25);
+		}
+	}
 
 #ifdef SLIME_WATER_RECEIVER
 	vec3 body_color = base_color.rgb * mix(0.52, 0.86, optical_length) + gel_tint;
@@ -136,12 +154,12 @@ void fragment() {
 		vec3 tinted_cargo = mix(cargo_color.rgb * sphere_light, base_color.rgb * 0.45, 0.25);
 		body_color = mix(body_color, tinted_cargo, covered * (0.88 - 0.5 * fresnel));
 	}
-	ALBEDO = mix(body_color, face.rgb * 0.88, face.a);
+	ALBEDO = mix(mix(body_color, cargo_tint, cargo_coverage), face.rgb * 0.88, face.a);
 	SSS_STRENGTH = 0.45 * (1.0 - face.a);
 	EMISSION = base_color.rgb * (0.055 + 0.07 * fresnel) * (1.0 - face.a);
 #else
 	ALBEDO = mix(gel_tint, face.rgb * 0.88, face.a);
-	EMISSION = transmitted * (1.0 - fresnel * fresnel_strength) * (1.0 - face.a);
+	EMISSION = mix(transmitted, cargo_tint, cargo_coverage) * (1.0 - fresnel * fresnel_strength) * (1.0 - face.a);
 	// The refracted sample already supplies the background portion of the color.
 	ALPHA = 1.0;
 #endif

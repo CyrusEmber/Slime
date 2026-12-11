@@ -1,0 +1,18 @@
+{
+  "capacity_ratio": 0.6,
+  "base_capacity_m3": 0.5236,
+  "reach_m": 1.1,
+  "spit_speed_mps": 3.3,
+  "release_clearance_m": 0.05,
+  "carry_slots": 5,
+  "default_volume": 1.0,
+  "minimum_volume": 0.3,
+  "maximum_volume": 2.5,
+  "growth_per_item": 0.02,
+  "fall_threshold_mps": 8.0,
+  "fall_damage_per_mps": 0.023,
+  "types": {
+    "water": {"mass_kg": 0.10, "radius_m": 0.065, "color": "#78bfeb", "buoyancy_density": 0.18},
+    "stone": {"mass_kg": 0.24, "radius_m": 0.081, "color": "#a48060", "buoyancy_density": 2.4}
+  }
+}

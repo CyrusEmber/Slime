@@ -1,0 +1,44 @@
+{
+  "id": "rock",
+  "body_type": "rigid",
+  "food_kind": "stone",
+  "body": {
+    "collision_layer": 4,
+    "radius_m": 0.46,
+    "mass_kg": 2.6,
+    "friction": 0.9,
+    "bounce": 0.02,
+    "linear_damp": 0.04,
+    "angular_damp": 0.06,
+    "relative_density": 2.6,
+    "water_drag": 0.75
+  },
+  "control": {
+    "speed_mps": 5.0,
+    "acceleration_mps2": 2.9,
+    "braking_mps2": 1.8,
+    "steering_mps2": 2.2,
+    "jump_speed_mps": 0.0,
+    "underwater_speed_ratio": 0.5,
+    "underwater_acceleration_mps2": 8.0
+  },
+  "camera": {
+    "distance_m": 5.5,
+    "pitch_deg": 29.0,
+    "fov_deg": 64.0,
+    "follow_rate": 5.5,
+    "transition_s": 0.24
+  },
+  "visual": {
+    "solid": {
+      "material": {
+        "stone_color": "#8b7f75",
+        "vein_color": "#c6b597",
+        "moss_color": "#766f39",
+        "roughness": 0.72,
+        "vein_strength": 0.47,
+        "moss_line": 0.57
+      }
+    }
+  }
+}

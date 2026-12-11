@@ -77,6 +77,23 @@ reset_playground={
 ])
 }
 
+switch_form={
+"deadzone": 0.2,
+"events": Array[InputEvent]([Object(InputEventKey,"physical_keycode":70)])
+}
+cargo_collect={
+"deadzone": 0.2,
+"events": Array[InputEvent]([Object(InputEventKey,"physical_keycode":69)])
+}
+cargo_release={
+"deadzone": 0.2,
+"events": Array[InputEvent]([Object(InputEventKey,"physical_keycode":81)])
+}
+cargo_eat={
+"deadzone": 0.2,
+"events": Array[InputEvent]([Object(InputEventKey,"physical_keycode":67)])
+}
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

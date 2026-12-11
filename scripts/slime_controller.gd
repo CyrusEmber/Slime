@@ -3,8 +3,6 @@ extends SoftBody3D
 const AnchorCrawl = preload("res://scripts/slime_anchor_crawl.gd")
 const MIN_IMPACT_SPEED := 0.8
 const LANDING_IMPACT_DAMPING := 0.65
-const CRAWL_BLEND_SPEED := 2.0
-const CRAWL_GROUND_ACCEL := 10.0
 const ANCHOR_GRAB_SPEED := 0.85
 const ANCHOR_BRAKE_ACCEL := 9.0
 const ANCHOR_CRAWL_PRESSURE_LIMIT := 5.5
@@ -16,8 +14,13 @@ const WATER_EXIT_DEPTH := 0.025
 @export var target_speed: float = 2.2
 @export var jump_impulse: float = 4.0
 @export var accel: float = 30.0
+@export var movement_brake_accel := -1.0
+@export var movement_turn_accel := -1.0
 @export var crawl_enabled := false
 @export var anchor_crawl_enabled := false
+@export var squeeze_speed := 0.85
+@export var squeeze_ground_accel := 10.0
+@export var squeeze_blend_rate := 2.0
 ## Fraction of the impact speed the slime is allowed to rebound with.
 ## 1.0 falls back to the solver's own rebound; lower values kill the
 ## repeated bouncing after a long drop.
@@ -42,6 +45,7 @@ const WATER_EXIT_DEPTH := 0.025
 @export_range(0.0, 0.25, 0.005, "suffix:m") var ground_contact_margin := 0.03
 
 var _prev_center := Vector3.ZERO
+var _velocity := Vector3.ZERO
 var _center := Vector3.ZERO
 var _lowest_point := Vector3.INF
 var _points := PackedVector3Array()
@@ -71,13 +75,14 @@ var _cargo_volume := 0.0
 var _cargo_restitution := 0.0
 
 signal water_surface_crossed(at: Vector2, velocity: Vector3)
+signal landed(impact_speed_mps: float)
 
 @onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
 @onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
 var _configured_pressure := 0.0
 
 func _ready() -> void:
-	if water_enabled:
+	if water_enabled and _water.is_empty():
 		var settings := get_node_or_null("/root/WaterSettings")
 		if settings != null:
 			_water = settings.water
@@ -89,6 +94,19 @@ func _ready() -> void:
 			var spawn_bounds := global_transform * mesh.get_aabb()
 			_in_water = spawn_bounds.position.y < float(_water.get("level", 0.0)) - WATER_ENTRY_DEPTH
 	_configured_pressure = pressure_coefficient
+
+
+func configure_water(settings: Dictionary) -> void:
+	_water = settings
+	water_enabled = not settings.is_empty()
+
+
+func set_spawn_velocity(velocity: Vector3) -> void:
+	_velocity = velocity
+
+
+func body_velocity() -> Vector3:
+	return _velocity
 
 func _cache_surface_weights() -> void:
 	if mesh == null:
@@ -128,6 +146,22 @@ func set_cargo_load(mass: float, displaced_volume: float, restitution: float) ->
 	_cargo_restitution = restitution
 
 
+func apply_cargo_impact(at: Vector3, reaction_velocity: Vector3) -> void:
+	const PATCH_RADIUS := 0.25
+	const MAX_PATCH_SPEED := 2.4
+	const IMPACT_GAIN := 2.5
+	_sample_points()
+	if _points.is_empty():
+		return
+	var response := (reaction_velocity * (IMPACT_GAIN * _cargo_mass / total_mass)).limit_length(MAX_PATCH_SPEED)
+	var peak_impulse := response * (total_mass / _points.size())
+	var radius_squared := PATCH_RADIUS * PATCH_RADIUS
+	for i in _points.size():
+		var distance_squared := _points[i].distance_squared_to(at)
+		if distance_squared < radius_squared:
+			apply_impulse(i, peak_impulse * (1.0 - distance_squared / radius_squared))
+
+
 func body_extent(direction: Vector3) -> float:
 	_sample_points()
 	var extent := 0.0
@@ -141,8 +175,11 @@ func _physics_process(delta: float) -> void:
 	if not _initialized:
 		_prev_center = c
 		_initialized = true
+		if not _velocity.is_zero_approx():
+			apply_central_impulse(_velocity * total_mass)
 		return
 	var vel := (c - _prev_center) / delta
+	_velocity = vel
 	_was_on_ground = _on_ground
 	_check_ground(c)
 	if not _on_ground:
@@ -162,11 +199,11 @@ func _physics_process(delta: float) -> void:
 		if not is_equal_approx(pressure_coefficient, pressure):
 			pressure_coefficient = move_toward(pressure_coefficient, pressure, PRESSURE_CHANGE_RATE * delta)
 	if not anchor_crawl_enabled or rolling or squeezing or not _on_ground:
-		_handle_movement(dir, vel, 0.85 if squeezing else target_speed)
+		_handle_movement(dir, vel, squeeze_speed if squeezing else target_speed)
 	if jumping or not _on_ground or rolling:
 		_crawl_blend = 0.0
 	else:
-		_crawl_blend = move_toward(_crawl_blend, float(squeezing), CRAWL_BLEND_SPEED * delta)
+		_crawl_blend = move_toward(_crawl_blend, float(squeezing), squeeze_blend_rate * delta)
 	if _crawl_blend > 0.0:
 		_handle_crawl(dir, vel, delta)
 	elif anchor_crawl_enabled and _on_ground and not rolling and not jumping and not dir.is_zero_approx():
@@ -251,6 +288,7 @@ func _handle_landing(velocity: Vector3) -> void:
 	if _fall_speed > 1.0:
 		_squish_sound.volume_db = linear_to_db(clampf(_fall_speed / 6.0, 0.25, 1.0))
 		_squish_sound.play()
+	landed.emit(_fall_speed)
 
 func _absorb_rebound(vel: Vector3, delta: float) -> void:
 	if _absorb_left <= 0.0 or landing_absorb_time <= 0.0:
@@ -296,10 +334,17 @@ func _movement_direction() -> Vector3:
 	return dir.normalized()
 
 func _handle_movement(dir: Vector3, vel: Vector3, speed: float) -> void:
-	if dir == Vector3.ZERO:
+	var rate := accel
+	if dir == Vector3.ZERO and (movement_brake_accel < 0.0 or not _on_ground):
 		return
+	if dir == Vector3.ZERO:
+		rate = movement_brake_accel
+	elif movement_turn_accel >= 0.0:
+		var horizontal_velocity := Vector3(vel.x, 0.0, vel.z)
+		if horizontal_velocity.length_squared() > 0.01 and dir.dot(horizontal_velocity.normalized()) < 0.99:
+			rate = movement_turn_accel
 	var target_vel := dir * speed
-	var max_dv := accel * get_physics_process_delta_time()
+	var max_dv := rate * get_physics_process_delta_time()
 	var dv_x := clampf(target_vel.x - vel.x, -max_dv, max_dv)
 	var dv_z := clampf(target_vel.z - vel.z, -max_dv, max_dv)
 	apply_central_impulse(Vector3(dv_x, 0.0, dv_z) * (total_mass - _cargo_mass))
@@ -328,7 +373,7 @@ func _handle_crawl(dir: Vector3, center_velocity: Vector3, delta: float) -> void
 		_cache_crawl_neighbors()
 	# Load the body against its support instead of pulling the contact vertices inward.
 	var ground_normal: Vector3 = _ground_hit.normal
-	apply_central_impulse(-ground_normal * CRAWL_GROUND_ACCEL * delta * total_mass * _crawl_blend)
+	apply_central_impulse(-ground_normal * squeeze_ground_accel * delta * total_mass * _crawl_blend)
 	var side := Vector3.UP.cross(_crawl_direction)
 	var point_mass := total_mass / _crawl_vertices.size()
 	for i in _crawl_vertices:

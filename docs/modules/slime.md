@@ -4,6 +4,7 @@ owner_files:
   - scripts/slime_appearance.gd
   - scripts/slime_interaction.gd
   - scripts/slime_cargo.gd
+  - scripts/slime_cargo_motion.gd
   - scripts/camera_follow.gd
   - assets/shaders/slime_jelly.gdshader
   - assets/shaders/slime_jelly.gdshaderinc
@@ -68,13 +69,28 @@ Buoyancy uses the density ratio independently of solver mass. At unit gain, a hi
 
 The island cargo prototype uses one equivalent displaced volume for the loaded body. The ball's mass and volume each contribute once while it is carried. After release, the ball's own rigid-body water forces resume. Elastic cargo raises the first-impact rebound allowance.
 
+After the entry animation, the carried ball has its own world-space velocity. Gravity and gel drag move it until it contacts the current soft-body triangles. The contact response uses the wall's local velocity, so a moving or deforming patch can push the ball and make it bounce. An impact also pushes the surrounding soft-body points outward. The strongest impact each tick drives that response, scaled by cargo mass and capped per point. When a squeeze leaves insufficient room, the shader draws a smaller ball until there is room again.
+
 Measured: `submerged_fraction=0.6059`, centre y `−0.109`, residual speed `0.026 m/s` after 5 s. Identical float height at 60 Hz and 120 Hz.
 
 Mesh: Ico Sphere subdiv 5 → 2562 vertices (`assets/models/make_slime.py`). Volume 0.52247 m³, surface area 3.13782 m², both derived from `surface_get_arrays(0)`.
 
 ## 5. How to verify
 
-Run the main island for the cargo prototype. E swallows the nearest reachable ball. Q releases it in the horizontal look direction with a slight upward lift. 8 repeats the same dry drop with the current cargo. `python tests/run.py slime_cargo` checks the playable entry, inertia, underwater release and repeatable rebound.
+Launch the Phase 1 course with `./run-slime.ps1 -Phase1`. Press F to cycle
+through water, armored stone, and solid rock. Form settings live under
+`data/slime_forms/`. Geometry and
+encounters read `data/phase_one.json`, and item loads and health values read
+`data/slime_resources.json`. Run `python tests/run.py phase_one_water phase_one_stone
+phase_one_camera phase_one_mobility phase_one_slot phase_one_lake phase_one_route
+phase_one_resources phase_one_stone_core phase_one_stone_visual phase_one_rock` for focused
+coverage. The stone form generates armor plates and an inset gel core from
+`stone.json`'s `visual` section. The rigid body's strongest contact drives
+gel-only recoil, and a volume rebuild carries forward the animation.
+Solid rock reads `data/slime_forms/rock.json#visual.solid.material` and can roll
+up slopes. A zero `data/slime_forms/rock.json#control.jump_speed_mps` disables takeoff.
+
+Run the main island for the cargo prototype. E swallows the nearest reachable ball. Turn or land to see it shift inside the gel and press against the shell. Compare the stone and wood balls. Q releases the ball in the horizontal look direction with a slight upward lift. 8 repeats the same dry drop with the current cargo. `python tests/run.py slime_cargo` checks the playable entry, two-way impacts inside the deforming shell, inertia, underwater release and repeatable drops.
 
 The lakeshore demo and crawl playground use the tunable slime. Hold Space
 to compress the body, then release to jump. The default charge takes 0.65 s

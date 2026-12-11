@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MAIN := preload("res://scenes/main.tscn")
+const CargoMotion := preload("res://scripts/slime_cargo_motion.gd")
 const STILL_WATER := Vector2(5.5, -4.7)
 const LEVEL_GROUND := Vector3(22.0, 2.0, 16.0)
 
@@ -28,6 +29,7 @@ func _physics_process(_delta: float) -> bool:
 
 
 func _run() -> void:
+	_check_surface_motion()
 	var entry := MAIN.instantiate()
 	root.add_child(entry)
 	current_scene = entry
@@ -52,6 +54,7 @@ func _run() -> void:
 			and elastic.collision_layer == 1 and _cargo.balls.size() == 3)
 	await _capture("shore_loaded")
 	var start: Vector3 = _island.player.body_center()
+	var rest_offset := stone.global_position - start
 	Input.action_press("move_back")
 	await _ticks(15)
 	Input.action_release("move_back")
@@ -60,15 +63,16 @@ func _run() -> void:
 	_jump_requested = true
 	await _ticks(2)
 	Input.action_release("jump")
-	var carry_gap := 0.0
+	var cargo_travel := 0.0
 	for frame in range(28):
 		await physics_frame
 		var center: Vector3 = _island.player.body_center()
 		peak = maxf(peak, center.y)
-		carry_gap = maxf(carry_gap, stone.global_position.distance_to(center))
+		cargo_travel = maxf(cargo_travel, (stone.global_position - center).distance_to(rest_offset))
 	var movement := Vector2(jump_start.x - start.x, jump_start.z - start.z).length()
-	print("move_jump_m=%.3f/%.3f/%.3f" % [movement, peak - jump_start.y, carry_gap])
-	_check("loaded_move_jump", movement > 0.10 and peak - jump_start.y > 0.12 and carry_gap < 0.10)
+	print("move_jump_m=%.3f/%.3f/%.3f" % [movement, peak - jump_start.y, cargo_travel])
+	_check("loaded_move_jump", movement > 0.10 and peak - jump_start.y > 0.12 and _cargo.carried_ball == stone)
+	_check("cargo_moves_inside", cargo_travel > 0.06 and not stone.visible)
 	var spit_origin: Vector3 = _island.player.body_center()
 	await _press(KEY_Q)
 	_check("dry_release", _cargo.carried_ball == null and not stone.freeze
@@ -81,6 +85,7 @@ func _run() -> void:
 	var stone_speed := await _measure_start()
 	_check("cargo_inertia", empty_speed > 0.15 and stone_speed < empty_speed - 0.1)
 	print("inertia_mps=%.3f/%.3f" % [empty_speed, stone_speed])
+	var stone_bulge := await _measure_cargo_impact()
 
 	await _respawn_in_water()
 	await _ticks(105)
@@ -97,6 +102,9 @@ func _run() -> void:
 	_check("empty_float_recovers", recovered_y > stone_y + 0.3 and absf(recovered_y + 0.12) < 0.13)
 
 	await _pickup(wood)
+	var wood_bulge := await _measure_cargo_impact()
+	print("cargo_wall_bulge_m=%.3f/%.3f" % [stone_bulge, wood_bulge])
+	_check("stone_impact_stronger", stone_bulge > 0.035 and stone_bulge > wood_bulge + 0.02)
 	await _respawn_in_water()
 	await _ticks(220)
 	var wood_y: float = _island.player.body_center().y
@@ -114,6 +122,43 @@ func _run() -> void:
 	print("rebound_m=%.3f/%.3f" % [empty_rebound, elastic_rebound])
 	_check("captures", _captures_ok)
 	quit(0 if _passed else 1)
+
+
+func _check_surface_motion() -> void:
+	var shell := BoxMesh.new()
+	shell.size = Vector3(1.2, 1.0, 1.0)
+	var motion := CargoMotion.new()
+	motion.configure(shell)
+	var vertices: PackedVector3Array = shell.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	const RADIUS := 0.23
+	const DELTA := 1.0 / 60.0
+	motion.reset(Vector3.ZERO, Vector3.RIGHT * 3.8, RADIUS)
+	var farthest := 0.0
+	var rebound_speed := 0.0
+	var reaction_speed := 0.0
+	var strike_x := 0.0
+	for frame in 20:
+		motion.step(vertices, vertices, Vector3.ZERO, Vector3.ZERO, RADIUS, 0.65, DELTA)
+		farthest = maxf(farthest, motion.position.x)
+		rebound_speed = maxf(rebound_speed, -motion.velocity.x)
+		if motion.reaction_velocity.x > reaction_speed:
+			reaction_speed = motion.reaction_velocity.x
+			strike_x = motion.impact_point.x
+	_check("cargo_wall_bounce", farthest > 0.30 and farthest <= 0.372 and rebound_speed > 0.8)
+	_check("cargo_wall_reaction", reaction_speed > 1.0 and absf(strike_x - 0.6) < 0.001)
+	motion.reset(Vector3.RIGHT * 0.37, Vector3.RIGHT * 0.2, RADIUS)
+	motion.step(vertices, vertices, Vector3.ZERO, Vector3.ZERO, RADIUS, 0.65, DELTA)
+	_check("cargo_rest_no_reaction", motion.reaction_velocity.is_zero_approx())
+
+	var deformed := vertices.duplicate()
+	for i in deformed.size():
+		if deformed[i].x > 0.0:
+			deformed[i].x = 0.32
+	motion.reset(Vector3.RIGHT * 0.24, Vector3.ZERO, RADIUS)
+	motion.step(deformed, vertices, Vector3.ZERO, Vector3.ZERO, RADIUS, 0.65, DELTA)
+	_check("cargo_wall_follows_deformation", absf(motion.position.x - 0.09) < 0.002
+			and is_equal_approx(motion.visible_radius, RADIUS))
+	print("cargo_wall_m_mps=%.3f/%.3f/%.3f" % [farthest, rebound_speed, motion.position.x])
 
 
 func _pickup(ball: RigidBody3D) -> void:
@@ -150,6 +195,20 @@ func _add_level_ground() -> void:
 	floor_shape.shape = box
 	floor_body.add_child(floor_shape)
 	root.add_child(floor_body)
+
+
+func _measure_cargo_impact() -> float:
+	_island.respawn_slime(LEVEL_GROUND + Vector3.UP * 2.0, 0.0, 0.0)
+	await _ticks(6)
+	var player: SoftBody3D = _island.player
+	var width: float = player.body_extent(Vector3.RIGHT)
+	var center: Vector3 = player.body_center()
+	_cargo._motion.reset(center + Vector3.RIGHT * 0.25, Vector3.RIGHT * 2.9, 0.23)
+	var bulge := 0.0
+	for frame in 12:
+		await physics_frame
+		bulge = maxf(bulge, player.body_extent(Vector3.RIGHT) - width)
+	return bulge
 
 
 func _respawn_in_water() -> void:

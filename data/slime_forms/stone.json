@@ -1,0 +1,118 @@
+{
+  "id": "stone",
+  "body_type": "rigid",
+  "body": {
+    "collision_layer": 4,
+    "radius_m": 0.46,
+    "mass_kg": 2.6,
+    "friction": 0.9,
+    "bounce": 0.02,
+    "linear_damp": 0.04,
+    "angular_damp": 0.06,
+    "relative_density": 2.6,
+    "water_drag": 0.75
+  },
+  "control": {
+    "speed_mps": 5.0,
+    "acceleration_mps2": 2.9,
+    "braking_mps2": 1.8,
+    "steering_mps2": 2.2,
+    "jump_speed_mps": 3.1,
+    "underwater_speed_ratio": 0.5,
+    "underwater_acceleration_mps2": 8.0
+  },
+  "camera": {
+    "distance_m": 5.5,
+    "pitch_deg": 29.0,
+    "fov_deg": 64.0,
+    "follow_rate": 5.5,
+    "transition_s": 0.24
+  },
+  "visual": {
+    "armor": {
+      "seam_inset": 0.015,
+      "corner_cut": 0.078,
+      "bevel_inset": 0.19,
+      "bevel_depth": 0.14,
+      "thickness": 0.26,
+      "lower_inset": 0.10,
+      "face_irregularity": 0.0,
+      "crown_recess": 0.062,
+      "bevel_lightness": 0.93,
+      "edge_lightness": 0.52,
+      "plates": [
+        { "direction": [-0.27, 0.71, 1.0],  "height": 1.00, "lightness": 1.10 },
+        { "direction": [0.57, 0.74, 0.89],  "height": 0.97, "lightness": 0.95 },
+        { "direction": [-0.44, -0.37, 0.92], "height": 0.95, "lightness": 0.91 },
+        { "direction": [0.33, -0.32, 0.96],  "height": 0.98, "lightness": 1.03 },
+        { "direction": [-0.91, 0.14, 0.55],  "height": 0.96, "lightness": 0.91 },
+        { "direction": [0.97, 0.02, 0.52],   "height": 1.00, "lightness": 1.05 },
+        { "direction": [-0.79, -0.63, 0.15], "height": 0.94, "lightness": 1.04 },
+        { "direction": [0.93, -0.58, -0.13], "height": 0.97, "lightness": 0.98 },
+        { "direction": [-0.82, 0.58, -0.26], "height": 0.95, "lightness": 0.95 },
+        { "direction": [0.89, 0.54, -0.24],  "height": 0.98, "lightness": 1.04 },
+        { "direction": [0.04, 0.97, -0.10],  "height": 0.96, "lightness": 1.04 },
+        { "direction": [-0.12, -0.98, 0.02], "height": 0.97, "lightness": 0.97 },
+        { "direction": [-0.53, 0.46, -0.92], "height": 0.95, "lightness": 1.05 },
+        { "direction": [0.37, 0.48, -0.90],  "height": 0.98, "lightness": 0.97 },
+        { "direction": [-0.44, -0.45, -0.88],"height": 0.96, "lightness": 0.96 },
+        { "direction": [0.40, -0.44, -0.95], "height": 0.99, "lightness": 1.03 },
+        { "direction": [0.00, 0.01, -1.00],  "height": 0.96, "lightness": 1.04 }
+      ],
+      "openings": [[-0.20, 0.17, 1.0], [0.18, 0.11, 1.0]],
+      "material": {
+        "shader": "res://assets/shaders/slime_stone.gdshader",
+        "color": "#7d7570",
+        "roughness": 0.88,
+        "texture_scale": 4.5,
+        "grain_scale": 14.0,
+        "contrast": 0.72,
+        "stone_specular": 0.22
+      }
+    },
+    "core": {
+      "shader": "res://assets/shaders/slime_stone_core.gdshader",
+      "radius_ratio": 0.74,
+      "color": "#7c9fd8",
+      "rim_color": "#dcebff",
+      "roughness": 0.11,
+      "rim_strength": 1.0,
+      "rim_power": 1.5,
+      "scatter_strength": 0.38,
+      "cloud_scale": 9.5,
+      "cloud_strength": 0.45,
+      "sheen_strength": 0.46,
+      "sheen_sharpness": 22.0,
+      "eyes": {
+        "center_x_ratio": 0.20,
+        "center_y_ratio": 0.10,
+        "half_width_ratio": 0.085,
+        "half_height_ratio": 0.122,
+        "color": "#111c3e",
+        "catchlight_color": "#edf5ff",
+        "catchlight_x": -0.25,
+        "catchlight_y": 0.40,
+        "catchlight_ratio": 0.30
+      }
+    },
+    "blink": {
+      "interval_min_s": 2.3,
+      "interval_max_s": 4.8,
+      "close_s": 0.07,
+      "hold_s": 0.045,
+      "open_s": 0.12,
+      "closed_height_ratio": 0.085
+    },
+    "impact": {
+      "threshold_mps": 2.25,
+      "full_speed_mps": 7.5,
+      "min_compression": 0.06,
+      "max_compression": 0.22,
+      "rebound_fraction": 0.18,
+      "compress_s": 0.055,
+      "release_s": 0.17,
+      "settle_s": 0.18,
+      "cooldown_s": 0.43
+    }
+  }
+}

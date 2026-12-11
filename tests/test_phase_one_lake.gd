@@ -1,0 +1,59 @@
+extends SceneTree
+
+const Course := preload("res://scripts/gen/phase_one.gd")
+const SINK_LIMIT_S := 12.0
+const EXIT_LIMIT_S := 25.0
+const FLOOR_TOLERANCE_M := 0.08
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var course := Course.new()
+	course.with_view = false
+	root.add_child(course)
+	var lake: Dictionary = course.config.route.lake
+	var level: float = lake.level
+	var radius: float = course.player_state.profiles.stone.body.radius_m
+	var start_z := float(lake.entry_z) - 2.5
+	course.player_state.spawn("stone", Vector3(0.0, level + radius + 0.12, start_z))
+	var stone := course.player
+	var ticks_per_second := Engine.physics_ticks_per_second
+	var expected_bottom_y := level - float(lake.depth) + radius
+	var sink_ticks := 0
+	var settled := false
+	while sink_ticks < roundi(SINK_LIMIT_S * ticks_per_second):
+		await physics_frame
+		sink_ticks += 1
+		var center: Vector3 = stone.body_center()
+		var velocity: Vector3 = stone.body_velocity()
+		var bottom_error := absf(center.y - expected_bottom_y)
+		if bottom_error <= FLOOR_TOLERANCE_M and stone.body_is_grounded() and absf(velocity.y) < 0.1:
+			settled = true
+			break
+
+	var bottom_depth := level - float(stone.body_center().y)
+	var ramp_start_tick := -1
+	var exit_ticks := 0
+	var reached_shore := false
+	Input.action_press("move_forward")
+	while settled and exit_ticks < roundi(EXIT_LIMIT_S * ticks_per_second):
+		await physics_frame
+		exit_ticks += 1
+		var center: Vector3 = stone.body_center()
+		if ramp_start_tick < 0 and center.z <= float(lake.flat_end_z):
+			ramp_start_tick = exit_ticks
+		if center.z < float(lake.ramp_end_z) - radius and center.y - radius >= level - FLOOR_TOLERANCE_M:
+			reached_shore = true
+			break
+	Input.action_release("move_forward")
+	var final_position: Vector3 = stone.body_center()
+	var ramp_seconds := float(exit_ticks - ramp_start_tick) / ticks_per_second if ramp_start_tick >= 0 else INF
+	var passed := settled and reached_shore and ramp_start_tick >= 0 and course.player == stone
+	print("stone_lake_depth_m=%.3f sink_s=%.3f ramp_s=%.3f exit_s=%.3f final_y_m=%.3f final_z_m=%.3f" %
+			[bottom_depth, float(sink_ticks) / ticks_per_second, ramp_seconds,
+			float(exit_ticks) / ticks_per_second, final_position.y, final_position.z])
+	print("PASS_phase_one_stone_lake=", passed)
+	quit(0 if passed else 1)
