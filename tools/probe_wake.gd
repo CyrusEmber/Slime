@@ -12,6 +12,7 @@ const ENTRY_POINT := Vector2(3.25, -2.25)
 const REVIEW_POINT := Vector2(3.70, -2.70)
 const ENTRY_REVIEW_TICKS := [1, 3, 6, 10, 16, 24, 33, 36, 48, 60]
 const CONTACT_REVIEW_TICKS := [0, 3, 6, 10, 16, 24, 36]
+const REPLAY_END_TICK := 36
 
 var _view: SubViewport
 var _scene: Node3D
@@ -19,6 +20,7 @@ var _field: Node
 var _surface: ShaderMaterial
 var _directory: String
 var _failed := false
+var _replay := false
 var _metrics := {}
 
 
@@ -30,11 +32,13 @@ func _capture() -> void:
 	var args := OS.get_cmdline_user_args()
 	if (
 			args.is_empty() or args.size() > 2 or not args[0].is_valid_filename()
-			or args[0] in [".", ".."] or (args.size() == 2 and args[1] not in ["impact", "contact"])
+			or args[0] in [".", ".."]
+			or (args.size() == 2 and args[1] not in ["impact", "impact-replay", "contact", "directional", "steering", "swell"])
 	):
-		push_error("Supply a fresh capture label and optionally 'impact' or 'contact'.")
+		push_error("Supply a fresh label and optionally impact, impact-replay, contact, directional, steering or swell.")
 		quit(1)
 		return
+	_replay = args.size() == 2 and args[1] == "impact-replay"
 	_directory = ProjectSettings.globalize_path("res://screenshots/islet/" + args[0])
 	if DirAccess.dir_exists_absolute(_directory) or DirAccess.make_dir_recursive_absolute(_directory) != OK:
 		push_error("Could not create a fresh capture directory.")
@@ -73,7 +77,21 @@ func _capture() -> void:
 		_metrics["camera_fov_deg"] = _scene.camera.fov
 		var plane := water.mesh as PlaneMesh
 		_metrics["water_grid_spacing_m"] = plane.size.x / (plane.subdivide_width + 1)
-		if args[1] == "contact":
+		if _replay:
+			var aim: Vector3 = _scene.camera.global_basis.z
+			_metrics["capture_mode"] = "impact-replay"
+			_metrics["camera_direction"] = [-aim.x, -aim.y, -aim.z]
+			_metrics["water_phase"] = _surface.get_shader_parameter("water_phase")
+		if args[1] == "swell":
+			await _swell_review(settings, seabed, shots)
+		elif args[1] == "steering":
+			for action: String in ["stop", "turn", "arc", "tap", "reverse"]:
+				await _steering_review(action, level)
+		elif args[1] == "directional":
+			await _entry_review("oblique", level, 2.4)
+			await _contact_review("side_jump", level, true, 1.8)
+			await _push_review(level)
+		elif args[1] == "contact":
 			await _contact_review("entry", level, false)
 			await _contact_review("exit", level, true)
 		else:
@@ -191,19 +209,25 @@ func _entry_review(label: String, level: float, launch_speed: float) -> void:
 	}
 	_metrics[label] = data
 	print("IMPACT ", label, " velocity=", impact_velocity)
-	data["frames"] = await _record_splash(label, wave.center, level, ENTRY_REVIEW_TICKS)
+	var ticks := ENTRY_REVIEW_TICKS
+	if _replay:
+		ticks = range(1, REPLAY_END_TICK + 1)
+		for tick: int in ENTRY_REVIEW_TICKS:
+			if tick > REPLAY_END_TICK:
+				ticks.append(tick)
+	data["frames"] = await _record_splash(label, slime, wave.center, level, ticks)
 	slime.free()
 	_field.step(2.0)
 
 
-func _contact_review(label: String, level: float, leaving: bool) -> void:
+func _contact_review(label: String, level: float, leaving: bool, sideways := 0.0) -> void:
 	var at := Vector3(REVIEW_POINT.x, level + (0.0 if leaving else 1.0), REVIEW_POINT.y)
 	var slime: SoftBody3D = _scene.respawn_slime(at, 0.0, level)
 	if leaving:
 		for tick in 300:
 			await physics_frame
 			_field.step(STEP)
-		slime.apply_central_impulse(Vector3.UP * 4.2 * slime.total_mass)
+		slime.apply_central_impulse(Vector3(sideways, 4.2, 0.0) * slime.total_mass)
 
 	var anchor := Vector2.ZERO
 	var crossed := false
@@ -227,35 +251,173 @@ func _contact_review(label: String, level: float, leaving: bool) -> void:
 		slime.free()
 		return
 
-	_metrics[label] = await _record_splash(label, anchor, level, CONTACT_REVIEW_TICKS)
+	_metrics[label] = await _record_splash(label, slime, anchor, level, CONTACT_REVIEW_TICKS)
 	slime.free()
 	_field.step(2.0)
 
 
-func _record_splash(label: String, at: Vector2, level: float, ticks: Array) -> Dictionary:
+func _push_review(level: float) -> void:
+	var at := Vector3(REVIEW_POINT.x - 0.65, level, REVIEW_POINT.y)
+	var slime: SoftBody3D = _scene.respawn_slime(at, 0.0, level)
+	for tick in 120:
+		await physics_frame
+		_field.step(STEP)
+	_field.set_physics_process(true)
+	slime.apply_central_impulse(Vector3.RIGHT * 2.5 * slime.total_mass)
+	_metrics["push"] = await _record_splash("push", slime, REVIEW_POINT, level, [1, 6, 10, 16, 24, 36], true)
+	_field.set_physics_process(false)
+	slime.free()
+	_field.step(2.0)
+
+
+func _swell_review(settings: Dictionary, seabed: Dictionary, shots: Array) -> void:
+	_field.set_rain(0.0)
+	for label: String in ["rock", "beach"]:
+		if label == "rock":
+			var focus := Vector3(-4.72, 0.08, -4.55)
+			_scene.camera.look_at_from_position(focus + Vector3(0.7, 1.65, 3.8), focus)
+			_scene.camera.fov = 34.0
+		else:
+			_scene.aim_camera(shots.filter(func(shot): return shot.name == "beach")[0])
+		var frames := []
+		var patch := Vector2(seabed.target_xz[0], seabed.target_xz[1])
+		var depth := float(settings.level) - float(_scene.height_at(patch.x, patch.y))
+		for tick in range(0, 241, 3):
+			var phase := 1.75 + tick * STEP
+			_surface.set_shader_parameter("water_phase", phase)
+			await RenderingServer.frame_post_draw
+			var image := _view.get_texture().get_image()
+			if image.save_jpg(_directory.path_join("%s_%03d.jpg" % [label, tick]), 0.96) != OK:
+				_failed = true
+			var offset := WaterWaves.offset(settings, patch, phase)
+			offset *= smoothstep(0.05, 0.45, depth)
+			frames.append({"tick": tick, "phase": phase, "model_y_m": offset.limit_length(0.06).y})
+		_metrics[label] = frames
+
+
+func _steering_review(action: String, level: float) -> void:
+	var slime: SoftBody3D = _scene.respawn_slime(
+			Vector3(REVIEW_POINT.x - 1.10, level, REVIEW_POINT.y), 0.0, level)
+	for tick in 120:
+		await physics_frame
+		_field.step(STEP)
+	var frames := []
+	var previous: Vector3 = slime.body_center()
+	var anchor := Vector2(previous.x, previous.z)
+	var path_patch := anchor + Vector2(0.30, 0.0)
+	var start_tick := Engine.get_physics_frames()
+	for tick in range(1, 121):
+		var center: Vector3 = slime.body_center()
+		var velocity := (center - previous) / STEP
+		velocity.y = 0.0
+		previous = center
+		var desired := Vector3.RIGHT * 2.2
+		if tick <= 31:
+			anchor = Vector2(center.x, center.z)
+		if tick > 30:
+			match action:
+				"stop": desired = Vector3.ZERO
+				"turn": desired = Vector3.FORWARD * 2.2
+				"arc": desired = desired.rotated(Vector3.UP, minf(PI * 0.68, (tick - 30) * STEP * 2.2))
+				"tap": desired *= -1.0 if tick < 34 else 1.0
+				"reverse": desired *= -1.0
+		if tick > 62:
+			desired = Vector3.ZERO
+		slime.apply_central_impulse((desired - velocity).limit_length(0.30) * slime.total_mass)
+		await physics_frame
+		_field._physics_process(STEP)
+		_field.step(STEP)
+		_surface.set_shader_parameter("water_phase", 1.75 + tick * STEP)
+		if tick % 3 != 0:
+			continue
+		await RenderingServer.frame_post_draw
+		if Engine.get_physics_frames() != start_tick + tick:
+			push_error("Steering replay missed a physics frame")
+			_failed = true
+			break
+		var frame := _view.get_texture().get_image()
+		if frame.save_jpg(_directory.path_join("%s_%03d.jpg" % [action, tick]), 0.96) != OK:
+			_failed = true
+		var position: Vector3 = slime.body_center()
+		var profile := _ripple_profile(anchor)
+		var record := {"tick": tick, "body": [position.x, position.y, position.z],
+				"anchor": [anchor.x, anchor.y], "forward_crests": profile.forward_displacement_crests,
+				"patch_mm": profile.contact_displacement_mm}
+		record["requested_velocity_xz"] = [desired.x, desired.z]
+		var bow = _field._spray._bow
+		if bow != null:
+			record["active_lip_px"] = _lip_pixel(bow)
+			record["active_heading"] = [bow.bias.x, bow.bias.y]
+		var released: Array = _field._spray._released_bows
+		if not released.is_empty():
+			record["old_lip_px"] = _lip_pixel(released[0])
+		var texture: Texture2D = _surface.get_shader_parameter("height_field")
+		var area: Vector4 = _field.rect()
+		var uv := (path_patch - Vector2(area.x, area.y)) / area.z
+		var img := texture.get_image()
+		var sample := _sample_field(img, uv * Vector2(img.get_size()) - Vector2(0.5, 0.5))
+		record["path_height_mm"] = (sample.g - 0.5) * 128.0
+		var pixel: Vector2 = _scene.camera.unproject_position(Vector3(path_patch.x, level, path_patch.y))
+		record["patch_px"] = [pixel.x, pixel.y]
+		for peak in profile.forward_displacement_crests:
+			var crest_position := Vector3(anchor.x + float(peak.radius_m), level + float(peak.height_mm) / 1000.0, anchor.y)
+			var screen: Vector2 = _scene.camera.unproject_position(crest_position)
+			peak["pixel"] = [screen.x, screen.y]
+		frames.append(record)
+	_metrics[action] = frames
+	slime.free()
+	_field.step(2.5)
+
+
+func _lip_pixel(sheet) -> Array:
+	var direction: Vector2 = sheet.bias.rotated(sheet.shoulder_angle(1.0))
+	var pixel: Vector2 = _scene.camera.unproject_position(sheet.bow_point(direction, 1.0))
+	return [pixel.x, pixel.y]
+
+
+func _record_splash(
+		label: String, slime: SoftBody3D, at: Vector2, level: float, ticks: Array, pushing := false) -> Dictionary:
 	var frames := {}
 	var elapsed := 0
+	var start_frame := Engine.get_physics_frames()
 	for tick: int in ticks:
 		for frame in tick - elapsed:
+			if pushing:
+				slime.apply_central_impulse(Vector3.RIGHT * (2.0 * STEP * slime.total_mass))
 			await physics_frame
 			_field.step(STEP)
 		elapsed = tick
 		var milliseconds := roundi(tick * STEP * 1000.0)
-		paused = true
-		for settle in 4:
-			await process_frame
-			RenderingServer.force_draw(false)
-		frames[str(milliseconds)] = _entry_metrics(at, level)
+		if _replay:
+			await RenderingServer.frame_post_draw
+			if Engine.get_physics_frames() != start_frame + tick:
+				push_error("Replay missed a physics frame. Run the probe with --fixed-fps 60.")
+				_failed = true
+				return frames
+		else:
+			paused = true
+			for settle in 4:
+				await process_frame
+				RenderingServer.force_draw(false)
+		frames[str(milliseconds)] = _entry_metrics(slime, at, level)
+		if pushing:
+			var body: Vector3 = slime.body_center()
+			frames[str(milliseconds)]["body_center_m"] = [body.x, body.y, body.z]
+			var bow = _field._spray._bow
+			if bow != null:
+				frames[str(milliseconds)]["bow_forward_height_m"] = bow.bow_point(bow.bias, 1.0).y - level
+				frames[str(milliseconds)]["bow_rear_height_m"] = bow.bow_point(-bow.bias, 1.0).y - level
 		var image := _view.get_texture().get_image()
 		var frame_label := "%s_%04dms" % [label, milliseconds]
 		if image == null or image.save_png(_directory.path_join(frame_label + ".png")) != OK:
 			_failed = true
-		paused = false
+		if not _replay:
+			paused = false
 		print("SPLASH ", frame_label)
 	return frames
 
 
-func _entry_metrics(center: Vector2, level: float) -> Dictionary:
+func _entry_metrics(slime: SoftBody3D, center: Vector2, level: float) -> Dictionary:
 	var spray = _field._spray
 	var large := 0
 	var small := 0
@@ -275,12 +437,71 @@ func _entry_metrics(center: Vector2, level: float) -> Dictionary:
 	}
 	if not spray._crowns.is_empty():
 		var crown = spray._crowns[0]
-		var forward: Vector3 = crown.point(0, 0.0, 0.66)
-		var rear: Vector3 = crown.point(4, 0.0, 0.66)
+		var forward: Vector3 = crown.point(0, 0.0, 1.0)
+		var rear: Vector3 = crown.point(4, 0.0, 1.0)
 		result["crown_forward_height_m"] = forward.y - level
 		result["crown_rear_height_m"] = rear.y - level
 		result["crown_forward_reach_m"] = forward.x - center.x
 		result["crown_rear_reach_m"] = center.x - rear.x
+		var crown_mesh := spray._crown_mesh.mesh as ArrayMesh
+		var mesh_data := crown_mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = mesh_data[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = mesh_data[Mesh.ARRAY_TEX_UV]
+		var radius := 0.0
+		var height := 0.0
+		for i in vertices.size():
+			var point := vertices[i]
+			if uvs[i].y < 0.5 and point.y > level:
+				radius = maxf(radius, center.distance_to(Vector2(point.x, point.z)))
+				height = maxf(height, point.y - level)
+		var exposed := 0.0
+		for i: int in slime.point_count():
+			exposed = maxf(exposed, slime.get_point_transform(i).y - level)
+		result["slime_exposed_height_m"] = exposed
+		result["crown_outer_radius_m"] = radius
+		result["crown_peak_height_m"] = height
+		result["crown_radius_ratio"] = radius / _field._player_radius
+		result["crown_height_ratio"] = height / maxf(0.001, exposed)
+		var valleys := PackedFloat32Array()
+		var lip_points := PackedVector3Array()
+		var foot_width := 0.0
+		for lobe: int in crown.LOBES:
+			var valley: Vector3 = crown.point(lobe, 1.0, 1.0)
+			valleys.append(maxf(0.0, valley.y - level))
+			for side: float in [-1.0, -0.5, 0.0, 0.5]:
+				lip_points.append(crown.point(lobe, side, 1.0))
+			var foot: Vector3 = crown.point(lobe, 0.0, 0.0)
+			var waist: Vector3 = crown.point(lobe, 0.0, 0.50)
+			var foot_r := center.distance_to(Vector2(foot.x, foot.z))
+			var waist_r := center.distance_to(Vector2(waist.x, waist.z))
+			foot_width += maxf(0.0, foot_r - waist_r)
+		valleys.sort()
+		@warning_ignore("integer_division")
+		var middle := valleys.size() / 2
+		var wall_height := 0.5 * (valleys[middle - 1] + valleys[middle])
+		result["crown_wall_height_m"] = wall_height
+		result["crown_wall_height_ratio"] = wall_height / maxf(0.001, exposed)
+		result["crown_foot_spread_m"] = foot_width / crown.LOBES
+		var attached := 0
+		var filament := 0.0
+		var near_body := 0
+		for thread in crown.lip_threads:
+			attached += int(thread.attached(crown.age))
+			filament = maxf(filament, thread.length_m * thread.extension(crown.age))
+		for drop in spray._drops:
+			near_body += int(drop.near_body)
+		var close := 0
+		for drop in spray._drops:
+			if drop.diameter >= 0.039:
+				continue
+			for rim_point in lip_points:
+				if rim_point.distance_squared_to(drop.position) <= 0.15 * 0.15:
+					close += 1
+					break
+		result["rim_attached_beads"] = attached
+		result["rim_filament_reach_m"] = filament
+		result["near_body_drops"] = near_body
+		result["small_drops_within_15cm_of_lip"] = close
 	if not _field._waves.is_empty():
 		result.merge(_ripple_profile(center))
 	return result
@@ -294,37 +515,54 @@ func _ripple_profile(center: Vector2) -> Dictionary:
 	var cell := area.z / size.x
 	var increment := cell * 0.5
 	var profile := PackedFloat32Array()
+	var fine_profile := PackedFloat32Array()
 	var forward := PackedFloat32Array()
 	var rear := PackedFloat32Array()
+	var foam_max_by_angle := PackedFloat32Array()
+	foam_max_by_angle.resize(48)
 	for sample in 89:
 		var radius := sample * increment
 		var total := 0.0
-		for angle in 16:
-			var point := center + Vector2.from_angle(TAU * angle / 16.0) * radius
+		var fine_total := 0.0
+		for angle in foam_max_by_angle.size():
+			var point := center + Vector2.from_angle(TAU * angle / foam_max_by_angle.size()) * radius
 			var uv := (point - Vector2(area.x, area.y)) / area.z
-			var height := _sample_entry_height_mm(field_image, uv * size - Vector2(0.5, 0.5))
-			total += height
-			if angle == 0:
-				forward.append(height)
-			elif angle == 8:
-				rear.append(height)
+			var water := _sample_field(field_image, uv * size - Vector2(0.5, 0.5))
+			var height := (water.g - 0.5) * 128.0
+			var foam := maxf(0.0, (water.b - 0.5) * 2.0)
+			foam_max_by_angle[angle] = maxf(foam_max_by_angle[angle], foam)
+			if angle % 3 == 0:
+				total += height
+				fine_total += (water.r - 0.5) * 40.0
+				if angle == 0:
+					forward.append(height)
+				elif angle == 24:
+					rear.append(height)
 		profile.append(total / 16.0)
+		fine_profile.append(fine_total / 16.0)
+	var foam_angles := 0
+	var foam_peak := 0.0
+	for coverage in foam_max_by_angle:
+		foam_angles += int(coverage > 0.18)
+		foam_peak = maxf(foam_peak, coverage)
 	return {
 		"contact_displacement_mm": profile[0],
 		"displacement_crests_inner_to_outer": _crest_peaks(profile, increment),
 		"forward_displacement_crests": _crest_peaks(forward, increment),
 		"rear_displacement_crests": _crest_peaks(rear, increment),
+		"fine_wave_crests": _crest_peaks(fine_profile, increment),
+		"crest_foam_peak": foam_peak,
+		"crest_foam_angle_fraction": float(foam_angles) / foam_max_by_angle.size(),
 	}
 
 
-func _sample_entry_height_mm(field_image: Image, pixel: Vector2) -> float:
+func _sample_field(field_image: Image, pixel: Vector2) -> Color:
 	var base := Vector2i(pixel.floor())
 	var weight := pixel - Vector2(base)
-	var low := lerpf(field_image.get_pixelv(base).g,
-			field_image.get_pixelv(base + Vector2i.RIGHT).g, weight.x)
-	var high := lerpf(field_image.get_pixelv(base + Vector2i.DOWN).g,
-			field_image.get_pixelv(base + Vector2i.ONE).g, weight.x)
-	return (lerpf(low, high, weight.y) - 0.5) * 128.0
+	var low := field_image.get_pixelv(base).lerp(field_image.get_pixelv(base + Vector2i.RIGHT), weight.x)
+	var high := field_image.get_pixelv(base + Vector2i.DOWN).lerp(
+			field_image.get_pixelv(base + Vector2i.ONE), weight.x)
+	return low.lerp(high, weight.y)
 
 
 func _crest_peaks(profile: PackedFloat32Array, increment: float) -> Array:

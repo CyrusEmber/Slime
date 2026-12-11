@@ -12,11 +12,11 @@
     "foam_width_m": 0.05,
     "foam_strength": 1.0,
     "caustic_strength": 0.55,
-    "wave_amp_scale": 1.0,
+    "wave_amp_scale": 1.42,
     "wave_set": [
-      { "dir_deg": 18.0, "len_m": 7.0, "amp_m": 0.030, "steep": 0.7 },
-      { "dir_deg": -42.0, "len_m": 3.4, "amp_m": 0.016, "steep": 0.5 },
-      { "dir_deg": 74.0, "len_m": 1.9, "amp_m": 0.008, "steep": 0.4 }
+      { "dir_deg": 18.0, "len_m": 5.2, "amp_m": 0.030, "steep": 0.7 },
+      { "dir_deg": -42.0, "len_m": 2.15, "amp_m": 0.018, "steep": 0.5 },
+      { "dir_deg": 74.0, "len_m": 1.14, "amp_m": 0.011, "steep": 0.4 }
     ],
     "density": 0.62,
     "buoyancy_gain": 1.0,

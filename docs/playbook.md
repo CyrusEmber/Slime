@@ -1,6 +1,6 @@
 # AI-Collab Playbook
 
-A lightweight structure for solo developer + AI iteration. No reviewers, no frameworks, no overhead beyond what pays for itself.
+A lightweight structure for a developer and an agent to iterate and review together.
 
 ---
 
@@ -105,10 +105,24 @@ One script that loops over `test_*.gd`, runs each headless, checks exit code AND
 
 ## Visual rounds
 
-1. Capture the baseline before editing at the intended comparison revision. For example, run `godot --path . --script res://tools/shoot.gd -- base_9e0c97c hero reef` with the actual short commit in the label. Capture all presets if later rounds may need other views.
-2. Make the change within the [round limits](../AGENTS.md#hard-rules) and run `python tools/round.py candidate_01 base_9e0c97c hero reef` with a fresh candidate label. A successful capture adds one pending entry to the [round index](diorama-reviews/index.md).
-3. Inspect the before and after images and metrics. Follow the [Done definition](../AGENTS.md#done-definition) for verification and review.
-4. Run `python tools/round.py candidate_01 --promote` to publish the accepted evidence. The tool marks the existing entry as `keep`.
+1. Use the reference to define what the candidate should show at the important moments. Write an observable criterion for each, such as a bead gathering at the splash lip, the neck stretching and breaking, or near-body water spreading after the crown falls. Record the camera and capture the baseline at the intended revision before editing. Reuse that baseline throughout the iteration.
+2. Make the change within the [round limits](../AGENTS.md#hard-rules). For stills, use `godot --path . --script res://tools/shoot.gd -- base_9e0c97c hero reef` to capture the baseline, then `python tools/round.py candidate_01 base_9e0c97c hero reef` for the comparison. Use fresh candidate labels. The round tool adds a pending entry to the [round index](diorama-reviews/index.md).
+3. Inspect the same moments in the reference, baseline, and candidate. For transient effects, watch both captures at the same playback speed. Record what you saw for each criterion and the next change for each miss. Fix clear visual misses within the requested scope, run the focused check, and recapture against the same baseline. Repeat the review loop while a clear miss has an actionable fix. Bring the user a concrete tradeoff or blocker when it needs their decision.
+4. Before handoff, finish the [Done definition](../AGENTS.md#done-definition) and report the visual verdict, validation and any remaining tradeoffs. After acceptance, use `python tools/round.py candidate_01 --promote` for rounds created with that tool, and archive the adopted OpenSpec change. Use the round index to link accepted probe evidence.
+
+### Splash motion
+
+Run the first command on the chosen baseline build before editing and the second on the candidate with the same Godot and data setup. On Windows in Codex, run Godot through approved desktop execution as described in [AGENTS.md](../AGENTS.md#running-slime-on-windows).
+
+```sh
+godot --path . --fixed-fps 60 --script res://tools/probe_wake.gd -- splash_base impact-replay
+godot --path . --fixed-fps 60 --script res://tools/probe_wake.gd -- splash_try_01 impact-replay
+python tools/review_splash.py splash_base splash_try_01 splash_review_01
+```
+
+The review command uses `ref/water splash.png`. It checks the camera, impact position and velocity, and capture times before writing the three-column vertical and oblique comparisons and their paired slow replays to `screenshots/islet/<review_label>/`. The GIFs play the first 600 ms at one-third speed. Inspect the PNGs for color and fill in `self_review.md` against the current spec. `review.json` records the capture labels and reference identity. Repeat the same two candidate commands with fresh labels after a fix.
+
+Two older captures from `impact` mode can also be compared together. Their GIFs step through saved poses. Use `impact-replay` on both builds when the motion between those poses matters.
 
 The legacy meadow pipeline uses `tests/check_metrics.py`, `tests/shoot_scene.gd`, and `data/scene_gen.json`.
 

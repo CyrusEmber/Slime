@@ -15,11 +15,11 @@ vec3 gerstner_offset(vec3 wa, vec3 wa2, vec2 p, float t) {
 
 vec3 gerstner_normal_contrib(vec3 wa, vec3 wa2, vec2 p, float t) {
     float f = wa.z * (wa.x * p.x + wa.y * p.y - wa2.z * t);
-    // wa2.x * wa.z = (amp*steep/k) * k = amp*steep
-    float amp_steep = wa2.x * wa.z;
-    return vec3(-wa.x * amp_steep * cos(f),
+    // Vertical slope is the derivative of amplitude * sin(k * distance).
+    float slope = wa2.y * wa.z * cos(f);
+    return vec3(-wa.x * slope,
                 0.0,
-                -wa.y * amp_steep * cos(f));
+                -wa.y * slope);
 }
 
 vec3 water_offset(vec2 p, float t,
