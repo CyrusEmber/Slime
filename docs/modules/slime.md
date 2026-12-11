@@ -94,6 +94,10 @@ Solid rock instantiates `data/slime_forms/rock.json#visual.solid.model` and read
 `data/slime_forms/rock.json#visual.solid.material` for rock tint and roughness.
 A zero `data/slime_forms/rock.json#control.jump_speed_mps` disables takeoff.
 
+Launch `./run-slime.ps1 -Phase2` to preview the backpack and Energy HUD on the same course.
+Tab pauses the course and opens the inventory. Energy displays the current and maximum volume
+as points. `python tests/run.py phase_two_inventory` exercises the preview.
+
 Run the main island for the cargo prototype. E swallows the nearest reachable ball. Turn or land to see it shift inside the gel and press against the shell. Compare the stone and wood balls. Q releases the ball in the horizontal look direction with a slight upward lift. 8 repeats the same dry drop with the current cargo. `python tests/run.py slime_cargo` checks the playable entry, two-way impacts inside the deforming shell, inertia, underwater release and repeatable drops.
 
 The lakeshore demo and crawl playground use the tunable slime. Hold Space

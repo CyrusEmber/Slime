@@ -16,6 +16,7 @@ uniform vec4 cargo_color : source_color;
 uniform int carried_count = 0;
 uniform vec4 carried_spheres[5];
 uniform vec4 carried_colors[5];
+uniform vec4 backpack = vec4(0.0);
 
 #ifndef SLIME_WATER_RECEIVER
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear_mipmap;
@@ -27,6 +28,29 @@ varying vec3 rest_position;
 
 void vertex() {
 	rest_position = texelFetch(rest_positions, ivec2(VERTEX_ID, 0), 0).rgb;
+}
+
+float rounded_box(vec2 point, vec2 half_size, float radius) {
+	vec2 corner = abs(point) - half_size + radius;
+	float distance_to_edge = length(max(corner, vec2(0.0))) + min(max(corner.x, corner.y), 0.0) - radius;
+	float aa = max(fwidth(distance_to_edge), 0.01);
+	return 1.0 - smoothstep(-aa, aa, distance_to_edge);
+}
+
+vec4 backpack_mark(vec2 point) {
+	float shell = rounded_box(point, vec2(0.67, 0.72), 0.22);
+	float handle = rounded_box(point - vec2(0.0, 0.73), vec2(0.27, 0.23), 0.13);
+	handle *= 1.0 - rounded_box(point - vec2(0.0, 0.73), vec2(0.15, 0.12), 0.07);
+	float cloth = rounded_box(point, vec2(0.59, 0.64), 0.19);
+	float pocket = rounded_box(point + vec2(0.0, 0.27), vec2(0.46, 0.26), 0.13);
+	float flap = rounded_box(point - vec2(0.0, 0.39), vec2(0.59, 0.23), 0.16);
+	float strap = rounded_box(point - vec2(0.0, 0.22), vec2(0.12, 0.27), 0.06);
+	float buckle = rounded_box(point - vec2(0.0, 0.11), vec2(0.085, 0.063), 0.03);
+	vec3 tint = mix(vec3(0.075, 0.036, 0.020), vec3(0.39, 0.19, 0.078), cloth);
+	tint = mix(tint, vec3(0.54, 0.30, 0.13), max(pocket, flap));
+	tint = mix(tint, vec3(0.15, 0.074, 0.039), strap);
+	tint = mix(tint, vec3(0.78, 0.56, 0.29), buckle);
+	return vec4(tint, max(shell, handle));
 }
 
 float ellipse(vec2 point, vec2 center, vec2 radii) {
@@ -170,3 +194,11 @@ void fragment() {
 	CLEARCOAT = 0.42;
 	CLEARCOAT_ROUGHNESS = 0.10;
 }
+	if (backpack.w > 0.0) {
+		vec3 center = (VIEW_MATRIX * vec4(backpack.xyz, 1.0)).xyz;
+		float along = (VERTEX.z - center.z) / max(VIEW.z, 0.001);
+		vec2 point = (VERTEX.xy - VIEW.xy * along - center.xy) / backpack.w;
+		vec4 bag = backpack_mark(point);
+		cargo_tint = mix(bag.rgb, base_color.rgb * 0.45, 0.18);
+		cargo_coverage = bag.a * step(0.0, along) * (0.96 - 0.45 * fresnel);
+	}
