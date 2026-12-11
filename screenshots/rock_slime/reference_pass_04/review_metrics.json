@@ -1,0 +1,84 @@
+{
+  "baseline": "rock_slime_shallow_facets.blend",
+  "candidate": "rock_slime_facet_contrast.blend",
+  "identical_mesh_position_and_transform_sha256": "62c91d73bdf83f7f3ccd876b1d00de5455dcd7300a70a8549f3c7ac6ab1ecdce",
+  "same_camera_view_projections": {
+    "resolution": [
+      800,
+      672
+    ],
+    "camera_ortho_scale": 2.75,
+    "stone_vertices": 25402,
+    "moss_vertices": 46547,
+    "front": {
+      "aspect": 1.3374026003433153,
+      "sole_width_ratio": 0.600432571891037
+    },
+    "side": {
+      "aspect": 1.281372531475645,
+      "sole_width_ratio": 0.5797652819288374
+    },
+    "back": {
+      "aspect": 1.363144415565773,
+      "sole_width_ratio": 0.5822995481883756
+    }
+  },
+  "tinted_vertices": 857,
+  "facets": [
+    {
+      "prior_facet": 0,
+      "view": "side",
+      "base_value_change": 0.18,
+      "roughness_shift": -0.025,
+      "core_vertices": 71,
+      "transition_vertices": 41,
+      "sample_pixels": 71,
+      "mean_pixel_luma_before": 0.6997,
+      "mean_pixel_luma_after": 0.7176
+    },
+    {
+      "prior_facet": 9,
+      "view": "side",
+      "base_value_change": -0.16,
+      "roughness_shift": 0.042,
+      "core_vertices": 213,
+      "transition_vertices": 67,
+      "sample_pixels": 213,
+      "mean_pixel_luma_before": 0.5526,
+      "mean_pixel_luma_after": 0.5248
+    },
+    {
+      "prior_facet": 12,
+      "view": "back",
+      "base_value_change": -0.17,
+      "roughness_shift": 0.035,
+      "core_vertices": 102,
+      "transition_vertices": 46,
+      "sample_pixels": 79,
+      "mean_pixel_luma_before": 0.4264,
+      "mean_pixel_luma_after": 0.3951
+    },
+    {
+      "prior_facet": 13,
+      "view": "back",
+      "base_value_change": 0.17,
+      "roughness_shift": -0.028,
+      "core_vertices": 118,
+      "transition_vertices": 48,
+      "sample_pixels": 118,
+      "mean_pixel_luma_before": 0.2762,
+      "mean_pixel_luma_after": 0.2983
+    },
+    {
+      "prior_facet": 23,
+      "view": "back",
+      "base_value_change": 0.13,
+      "roughness_shift": -0.02,
+      "core_vertices": 104,
+      "transition_vertices": 47,
+      "sample_pixels": 36,
+      "mean_pixel_luma_before": 0.2236,
+      "mean_pixel_luma_after": 0.2375
+    }
+  ]
+}

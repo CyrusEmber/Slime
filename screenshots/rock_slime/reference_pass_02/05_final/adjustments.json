@@ -1,0 +1,6 @@
+{
+  "patina_min_multiplier": 0.68,
+  "patina_max_multiplier": 0.93,
+  "stone_specular_ior_level": 0.39,
+  "coat_weight": 0.13
+}
