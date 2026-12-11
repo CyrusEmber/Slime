@@ -58,3 +58,9 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-11 | swell14_stills | 6971abc | | beach luma_p50=0.4305 clip_high=0 saturation_mean=0.5305 shadow_hue_deg=139.4 frame_ms=2.816 draw_calls=90 | pending |
 | 2026-12-11 | lake16_stills | 6971abc |  | beach luma_p50=0.4296 clip_high=0 saturation_mean=0.5296 shadow_hue_deg=145 frame_ms=3.258 draw_calls=90 | keep |
 | 2026-12-11 | crest17_c | swell14_steering | Leading ramp, torn upper sheet and lateral tongue, wake ridges, ambient lake slopes | Push crest 18.8 → 55.8 mm at 0.50 s. [Push still](2026-12-11-crest17_c/forward.png), [stop and turn](2026-12-11-crest17_c/stop_turn.mp4), [entry against likeness_10](2026-12-11-crest17_c/entry/peak.png). | provisionally accepted with an angular sheet edge and smoother wake than the reference |
+
+## Phase 1 character reviews
+
+| Date | Character | Review |
+|---|---|---|
+| 2026-12-11 | Pure rock slime | Blender rebuild with 17 verified cut faces. [Reference comparison](2026-12-11-pure-rock-slime/reference_comparison.jpg), [Godot replay](2026-12-11-pure-rock-slime/godot_rolling.gif), [iteration record](../design/iterations/2026-12-11-pure-rock-slime.md). |

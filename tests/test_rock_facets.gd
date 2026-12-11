@@ -3,9 +3,12 @@ extends SceneTree
 const Profile := preload("res://scripts/slime_forms/profile.gd")
 const RockSurface := preload("res://scripts/slime_forms/rock_surface.gd")
 
-const EYE_X := 0.274
-const EYE_Y := 0.105
-const EYE_RADII := Vector2(0.111, 0.157)
+const EYE_X := 0.283
+const EYE_Y := 0.222
+const EYE_RADII := Vector2(0.106, 0.146)
+const FACE_DEPTH_TOLERANCE := 0.020
+const MIN_FACE_SPAN := 0.18
+const MIN_NORMAL_ALIGNMENT := 0.97
 
 var _failed := false
 
@@ -21,13 +24,14 @@ func _run() -> void:
 		return
 	var rock := RockSurface.build(profile.visual.solid, profile.body.radius_m)
 	root.add_child(rock)
-	var arrays := rock.mesh.surface_get_arrays(0)
+	var arrays := rock.stone.mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 
-	var flat := _plane_share(normals)
+	var authored_planes := _authored_planes(profile.visual.solid.model)
+	var planes := _plane_count(vertices, normals, authored_planes)
+	var flat := float(planes) / maxf(float(authored_planes.size()), 1.0)
 	_check(flat >= 0.90, "faceted_planes")
-	var planes := _plane_count(normals)
 	_check(planes >= 12 and planes <= 26, "plane_count")
 
 	var front := _silhouette(vertices)
@@ -38,39 +42,52 @@ func _run() -> void:
 
 	var recess := _eye_recess(vertices) * rock.scale.x
 	_check(recess >= 0.006, "eye_recess")
-	_check(_flower_count(rock) >= 3, "flowers_placed")
+	_check(_flower_parts(rock) >= 3, "flower_parts_imported")
 
 	print("rock_plane_share=%.3f planes=%d aspect=%.3f sole=%.3f eye_recess_mm=%.2f"
 			% [flat, planes, aspect, sole, recess * 1000.0])
 	quit(1 if _failed else 0)
 
 
-func _plane_key(normal: Vector3) -> Vector3i:	return Vector3i((normal * 50.0).round())
+func _authored_planes(path: String) -> Array:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_32() != 0x46546c67:
+		return []
+	file.seek(12)
+	var length := file.get_32()
+	if file.get_32() != 0x4e4f534a:
+		return []
+	var gltf: Variant = JSON.parse_string(file.get_buffer(length).get_string_from_utf8())
+	if not gltf is Dictionary:
+		return []
+	for node: Dictionary in gltf.get("nodes", []):
+		if node.get("name") == "StoneBody":
+			var planes: Variant = JSON.parse_string(node.get("extras", {}).get("rock_facets", "[]"))
+			return planes if planes is Array else []
+	return []
 
 
-func _plane_share(normals: PackedVector3Array) -> float:
-	var counts := _plane_counts(normals)
-	var shared := 0
-	for normal in normals:
-		if counts[_plane_key(normal)] >= 8:
-			shared += 1
-	return float(shared) / maxf(float(normals.size()), 1.0)
-
-
-func _plane_count(normals: PackedVector3Array) -> int:
+func _plane_count(vertices: PackedVector3Array, normals: PackedVector3Array, authored: Array) -> int:
+	# Check the actual mesh against the cutter planes. The rounded seams and the
+	# eye wells deliberately have interpolated normals outside those planes.
 	var planes := 0
-	for count: int in _plane_counts(normals).values():
-		if count >= 8:
+	for sample: Array in authored:
+		var normal := Vector3(sample[0], sample[1], sample[2])
+		var plane := Plane(normal, float(sample[3]))
+		var horizontal := normal.cross(Vector3.UP).normalized()
+		var vertical := normal.cross(horizontal).normalized()
+		var bounds := Rect2()
+		var count := 0
+		for i in vertices.size():
+			if (absf(plane.distance_to(vertices[i])) > FACE_DEPTH_TOLERANCE
+					or normals[i].dot(normal) < MIN_NORMAL_ALIGNMENT):
+				continue
+			var point := Vector2(vertices[i].dot(horizontal), vertices[i].dot(vertical))
+			bounds = Rect2(point, Vector2.ZERO) if count == 0 else bounds.expand(point)
+			count += 1
+		if count >= 8 and minf(bounds.size.x, bounds.size.y) >= MIN_FACE_SPAN:
 			planes += 1
 	return planes
-
-
-func _plane_counts(normals: PackedVector3Array) -> Dictionary:
-	var counts := {}
-	for normal in normals:
-		var key := _plane_key(normal)
-		counts[key] = int(counts.get(key, 0)) + 1
-	return counts
 
 
 func _silhouette(vertices: PackedVector3Array) -> Rect2:
@@ -114,10 +131,11 @@ func _eye_recess(vertices: PackedVector3Array) -> float:
 	return ring / float(ring_count) - inside
 
 
-func _flower_count(rock: MeshInstance3D) -> int:
+func _flower_parts(rock: Node3D) -> int:
 	var count := 0
-	for child in rock.get_children():
-		if child is MultiMeshInstance3D:
+	for label in ["CrownLeaves", "FlowerCenters", "FlowerPetals"]:
+		var part := rock.find_child(label, true, false) as MeshInstance3D
+		if part != null and part.mesh != null:
 			count += 1
 	return count
 

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Profile := preload("res://scripts/slime_forms/profile.gd")
 const RigidSlime := preload("res://scripts/slime_forms/stone.gd")
+const RockSurface := preload("res://scripts/slime_forms/rock_surface.gd")
 const FRAME_SIZE := Vector2i(840, 680)
 
 var _view := SubViewport.new()
@@ -34,7 +35,7 @@ func _capture() -> void:
 	slime.freeze = true
 	_view.add_child(slime)
 	var views := {"front": 0.0, "oblique": 56.0, "back": 180.0}
-	var rock := slime.get_node_or_null("RockSurface") as MeshInstance3D
+	var rock := slime.get_node_or_null("RockSurface") as RockSurface.Surface
 	var silhouettes := {}
 	for label: String in views:
 		var target := slime.position + Vector3.DOWN * 0.07
@@ -44,7 +45,7 @@ func _capture() -> void:
 			quit(1)
 			return
 		if rock != null:
-			silhouettes[label] = _measure_silhouette(rock)
+			silhouettes[label] = _measure_silhouette(rock.stone)
 	if not silhouettes.is_empty() and not _write_json("silhouettes.json", silhouettes):
 		quit(1)
 		return
