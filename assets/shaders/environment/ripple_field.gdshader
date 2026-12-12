@@ -10,10 +10,14 @@ uniform int source_count = 0;
 uniform vec4 sources[64]; // world XZ, age, faded height (m)
 uniform vec4 shapes[64];  // radius, velocity XZ, source kind
 
-uniform vec2 footprints[64]; // rigid footprint or slime crossing direction bias
+uniform vec2 footprints[64]; // rigid half-span, crossing bias or push speed in X
 uniform int bow_count = 0;
 uniform vec4 bow_sites[4]; // center XZ, wetted radius, pressure
 uniform vec2 bow_headings[4];
+uniform vec2 bow_feet[100]; // radius and local head, 25 samples per sheet
+uniform sampler2D flow_field : filter_nearest, repeat_disable;
+uniform vec2 flow_origin;
+uniform bool flow_active = false;
 
 float ring(vec2 offset, float age, vec4 shape, vec2 half_span) {
 	float span_sq = dot(half_span, half_span);
@@ -106,17 +110,107 @@ float wake(vec2 offset, float age, vec4 shape) {
 	return cos(PI * gap) * exp(-2.0 * gap * gap - 2.0 * trail * trail);
 }
 
+// A moving contact leaves two diverging packets. At a given point on the
+// path, adjacent samples agree on when the body passed it, even as it turns.
+// Each sample retains its own world-space origin and launch velocity.
+vec3 push_wave(vec2 offset, float age, vec4 shape, float speed) {
+	float wave_speed = length(shape.yz);
+	vec2 travel = shape.yz / max(0.001, wave_speed);
+	float along = dot(offset, travel);
+	float side = dot(offset, vec2(-travel.y, travel.x));
+	float radius = shape.x;
+	float distance_m = length(offset);
+	float forward = along / max(distance_m, 0.001);
+	float gap = distance_m - radius * 1.13 - wave_speed * age;
+	float width = 0.105 + 0.08 * age;
+	float slope = gap / width;
+	float inner = (slope + 1.65) * 0.8;
+	float crest = exp(-slope * slope);
+	float arc = smoothstep(-0.50, 0.68, forward);
+	float ridge = (crest - 0.52 * exp(-inner * inner)) * arc / (1.0 + 1.4 * age);
+	vec3 wave = vec3(1.10 * ridge, 0.28 * ridge, 11.0 * crest * arc);
+
+	// A released front only carries its radial impulse. The trailing water
+	// comes from the samples emitted during the push.
+	if (speed > 0.0) {
+		float passed = age - along / max(speed, 0.85);
+		float trail = exp(-5.0 * along * along) * smoothstep(-0.12, 0.14, passed);
+		float spread = 0.76 * wave_speed * passed;
+		float lateral = abs(side) - (0.89 * radius + spread);
+		float bend = 0.075 * sin(7.0 * along + 3.0 * side) + 0.24 * along * along;
+		bend += 0.052 * sin(8.0 * passed + 4.0 * side);
+		float flank = lateral + bend;
+		float phase = (flank + 0.115 * passed) * 14.0 / (1.0 + 0.27 * max(0.0, passed));
+		float fan = trail * exp(-5.2 * (flank + 0.12) * (flank + 0.12));
+		float roll = cos(phase);
+		float packet = fan * (roll + 0.27 * cos(2.0 * phase + 0.85));
+		// Surface pushed aside by the shoulders rushes back across the track.
+		float stern = along + 0.83 * radius;
+		float core = exp(-4.6 * stern * stern - side * side / max(0.05, 1.4 * radius * radius));
+		float curl = 14.0 * side + 1.7 * sin(9.0 * passed + 3.0 * side);
+		float churn = core * cos(curl) * sin(12.0 * passed + 1.7 * along);
+		float wash = abs(side) - radius + 0.57 * wave_speed * age;
+		float fold = core * cos(20.0 * wash + 1.2 * sin(9.0 * stern + curl)) * exp(-9.0 * wash * wash);
+		float broken = fan * smoothstep(0.12, 0.95, roll) + core * smoothstep(-0.42, 0.38, churn + fold);
+		wave += vec3(0.94 * packet + 0.72 * churn + 0.65 * fold,
+				0.32 * packet + 0.42 * churn + 0.39 * fold, 45.0 * broken);
+	}
+	return wave * smoothstep(0.0, 0.075, age);
+}
+
 void fragment() {
 	vec2 world_xz = area.xy + UV * area.zw;
 	float height = 0.0;
 	float displacement = 0.0;
 	float foam = 0.0;
 	float breaking = 0.0;
+	if (flow_active) {
+		// The window can follow the player between two fixed simulation ticks.
+		vec2 cell = (world_xz - flow_origin) / area.zw;
+		vec4 flow = texture(flow_field, cell);
+		if (any(lessThan(cell, vec2(0.0))) || any(greaterThanEqual(cell, vec2(1.0)))) {
+			flow = vec4(0.0);
+		}
+		// Preserve the shape of a shallow travelling crest against the swell.
+		// Compress the bow smoothly into the displacement channel's ±64 mm.
+		displacement = 0.064 * tanh(1.52 * flow.x / 0.064);
+		// The tracer is transported by the shallow-water flux. A smooth,
+		// fast current alone does not produce a train of white crests.
+		breaking = smoothstep(0.002, 0.042, flow.w);
+		// Resolve the local convex front from the simulated surface itself.
+		vec2 dx = vec2(1.0 / float(textureSize(flow_field, 0).x), 0.0);
+		float adjacent = texture(flow_field, cell+dx).x + texture(flow_field, cell-dx).x
+				+ texture(flow_field, cell+dx.yx).x + texture(flow_field, cell-dx.yx).x;
+		float bend = flow.x - 0.25 * adjacent;
+		height = 0.19 * displacement + clamp(bend * 1.65, -0.006, 0.006) + 0.003 * breaking;
+	}
 	for (int i = 0; i < bow_count; i++) {
 		vec4 site = bow_sites[i];
 		vec2 offset = (world_xz - site.xy) / max(0.01, site.z);
 		float r = length(offset);
 		float lead = dot(offset, bow_headings[i]) / max(0.01, r);
+		if (flow_active) {
+			if (r < 0.55 || r > 2.2 || lead < -0.69) {
+				continue;
+			}
+			vec2 axis = bow_headings[i];
+			float angle = atan(dot(offset, vec2(-axis.y, axis.x)), dot(offset, axis));
+			float sample_at = clamp(12.0 + angle * (12.0 / 2.32), 0.0, 24.0);
+			int left = min(23, int(sample_at));
+			int k = i * 25 + left;
+			vec2 foot = mix(bow_feet[k], bow_feet[k+1], sample_at - float(left));
+			float support = site.w * smoothstep(0.03, 0.23, foot.y);
+			float distance_m = length(world_xz - site.xy) - foot.x;
+			float width = 0.061 + min(0.048, foot.y * 0.19);
+			float x = distance_m / width;
+			float roll = support * exp(-x*x);
+			// The solver supplies the broad wave. Only use the remaining
+			// height range for the narrow rise where the film meets it.
+			displacement += 0.019 * roll * (1.0 - smoothstep(0.031, 0.063, displacement));
+			height += 0.005 * roll;
+			breaking = max(breaking, roll * 0.76);
+			continue;
+		}
 		float exposure = smoothstep(-0.72, 0.70, lead);
 		float shoulder = 1.17 + 0.22 * exposure;
 		float face = (r - shoulder) / (r > shoulder ? 0.33 : 0.48);
@@ -133,43 +227,10 @@ void fragment() {
 			continue;
 		}
 		if (shape.w == 5.0) {
-			vec2 travel = normalize(shape.yz);
-			float distance = length(offset);
-			float forward = dot(offset, travel) / max(distance, 0.001);
-			float side = dot(offset, vec2(-travel.y, travel.x));
-			float reach = shape.x * 1.13 + length(shape.yz) * source.z;
-			float bend = sin(8.0 * side + 2.1 * source.x) * smoothstep(0.04, 0.45, abs(side));
-			float gap = distance - reach + 0.055 * bend;
-			float width = 0.095 + 0.065 * source.z;
-			float slope = gap / width;
-			float crest = exp(-slope * slope);
-			float inner = (gap + width * 1.55) / (width * 1.25);
-			float trough = exp(-inner * inner);
-			float arc = smoothstep(-0.63, 0.62, forward);
-			float build = smoothstep(0.0, 0.075, source.z);
-			float ridge = (crest - 0.60 * trough) * arc / (1.0 + 1.25 * source.z);
-			float shoulder = smoothstep(0.15, 0.72, abs(side) / max(distance, 0.01));
-			float back_gap = (gap + 0.31 + 0.15 * source.z) / width;
-			float secondary = exp(-back_gap * back_gap) * shoulder * arc;
-			// Short crossing folds stay in the vacated path. The broad
-			// shoulder above carries on beyond them on its original heading.
-			float path = exp(-dot(offset, offset) / max(0.05, 1.65 * shape.x * shape.x));
-			float along = dot(offset, travel);
-			float folds = sin(15.0 * side + 1.4 * sin(8.0 * along) + 5.0 * source.z)
-					* cos(9.0 * along - 6.0 * source.z);
-			// The shoulders leave divergent packets across the path. Each has
-			// a leading ridge and progressively smaller trailing folds.
-			float flank = abs(side) - (0.95 * shape.x + 1.18 * source.z + 0.25 * along);
-			float phase = 16.0 * flank + 1.1 * sin(4.0 * along + 0.5 * side);
-			float fan = exp(-3.8 * flank * flank - 2.6 * along * along);
-			float packet = cos(phase) * fan;
-			displacement += source.w * build * (1.30 * ridge + 0.55 * secondary + 0.72 * path * folds + 1.35 * packet);
-			height += source.w * build * (0.37 * ridge + secondary * 0.45
-					+ 0.63 * path * folds + 0.24 * crest * arc * bend + 0.55 * packet);
-			// Separate broken water left at contact from the longer unbroken swell.
-			float wake_rim = smoothstep(0.2, 0.92, cos(phase)) * fan;
-			float churn = path * smoothstep(-0.1, 0.85, folds) + wake_rim * 0.54;
-			breaking += source.w * build * (36.0 * churn + 12.0 * crest * arc);
+			vec3 push = source.w * push_wave(offset, source.z, shape, footprints[i].x);
+			displacement += push.x;
+			height += push.y;
+			breaking += push.z;
 		} else if (shape.w >= 3.0) {
 			vec3 crossing = shape.w == 3.0
 				? slime_entry(offset, source.z, shape, footprints[i])

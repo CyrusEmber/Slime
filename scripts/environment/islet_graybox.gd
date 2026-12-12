@@ -174,24 +174,9 @@ func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float
 		material.set_shader_parameter("tint", tint)
 		var deep_tint := Color(wcfg.get("deep_tint", "#0b2f4a"))
 		material.set_shader_parameter("deep_tint", deep_tint)
-		var wave_set: Array = wcfg.get("wave_set", [])
-		var amp_scale := float(wcfg.get("wave_amp_scale", 1.0))
-		var wave_params := [
-			["wave_a", "wave_a2"],
-			["wave_b", "wave_b2"],
-			["wave_c", "wave_c2"],
-		]
-		for i in mini(wave_set.size(), 3):
-			var w: Dictionary = wave_set[i]
-			var dir_rad := deg_to_rad(float(w["dir_deg"]))
-			var len_m := float(w["len_m"])
-			var amp_m := float(w["amp_m"]) * amp_scale
-			var steep := float(w["steep"])
-			var k := TAU / len_m
-			var c := sqrt(9.81 / k)
-			var dir := Vector2(cos(dir_rad), sin(dir_rad))
-			material.set_shader_parameter(wave_params[i][0], Vector3(dir.x, dir.y, k))
-			material.set_shader_parameter(wave_params[i][1], Vector3(amp_m * steep / k, amp_m, c))
+		var spectrum := WaterWaves.spectrum(wcfg)
+		material.set_shader_parameter("wave_band", spectrum.waves)
+		material.set_shader_parameter("wave_shape", spectrum.shapes)
 
 	var water := _place_mesh(plane, Vector3.ZERO, material)
 	water.name = "Water"
@@ -360,4 +345,3 @@ func _place_mesh(mesh: Mesh, pos: Vector3, material: Material) -> MeshInstance3D
 	node.position = pos
 	add_child(node)
 	return node
-

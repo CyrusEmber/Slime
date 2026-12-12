@@ -19,6 +19,8 @@ uniform vec4 carried_colors[5];
 uniform vec4 backpack = vec4(0.0);
 
 #ifndef SLIME_WATER_RECEIVER
+#include "res://assets/shaders/environment/water_common.gdshaderinc"
+
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 #endif
@@ -113,6 +115,14 @@ float gel_wisp(vec3 origin, vec3 ray, float exit_distance, vec3 center, vec3 hal
 void fragment() {
 	vec3 normal = normalize(NORMAL);
 	float facing = clamp(dot(normal, VIEW), 0.0, 1.0);
+	// The part of the shell turning into the floor changes as the slime rolls.
+	vec3 support_normal = mat3(VIEW_MATRIX) * support_plane.xyz;
+	vec3 world_point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float height = dot(world_point, support_plane.xyz) - support_plane.w;
+	float proximity = 1.0 - smoothstep(0.035, 0.42, abs(height) / body_radius);
+	float contact = contact_compression * proximity;
+	float bend = contact * smoothstep(-0.12, 0.85, -dot(normal, support_normal));
+
 	// Trace through one approximate chord of the gel, shortened at opaque contacts.
 	vec3 water_ray = refract(-VIEW, normal, 1.0 / refractive_index);
 	float thickness = clamp(-dot(normal, water_ray), 0.0, 1.0);
@@ -120,8 +130,8 @@ void fragment() {
 	float optical_length = thickness;
 #else
 	float depth_here = textureLod(scene_depth, SCREEN_UV, 0.0).r;
-	vec4 scene_point = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth_here, 1.0);
-	float gap = max(VERTEX.z - scene_point.z / scene_point.w, 0.0);
+	float scene_z = position_from_depth(SCREEN_UV, depth_here, INV_PROJECTION_MATRIX).z;
+	float gap = max(VERTEX.z - scene_z, 0.0);
 	float travel = min(2.0 * body_radius * thickness, gap / max(-water_ray.z, 0.01));
 	vec4 projected = PROJECTION_MATRIX * vec4(VERTEX + water_ray * travel, 1.0);
 	vec2 refracted_uv = projected.xy / projected.w * 0.5 + 0.5;
@@ -130,8 +140,8 @@ void fragment() {
 	vec2 edge = min(refracted_uv, 1.0 - refracted_uv);
 	float on_screen = smoothstep(0.0, 0.018, min(edge.x, edge.y));
 	float depth = textureLod(scene_depth, refracted_uv, 0.0).r;
-	vec4 behind = INV_PROJECTION_MATRIX * vec4(refracted_uv * 2.0 - 1.0, depth, 1.0);
-	float refracted_gap = VERTEX.z - behind.z / behind.w;
+	float behind_z = position_from_depth(refracted_uv, depth, INV_PROJECTION_MATRIX).z;
+	float refracted_gap = VERTEX.z - behind_z;
 	float refraction = smoothstep(0.02, 0.12, refracted_gap) * on_screen;
 	vec2 background_uv = mix(SCREEN_UV, refracted_uv, refraction);
 	float optical_length = travel / max(2.0 * body_radius, 0.001);
@@ -143,23 +153,21 @@ void fragment() {
 	vec3 transmitted = background * transmission;
 
 	// Sample the lit opaque surface directly beneath this part of the gel.
-	vec3 support_normal = mat3(VIEW_MATRIX) * support_plane.xyz;
-	vec3 world_point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float height = dot(world_point, support_plane.xyz) - support_plane.w;
-	float rim = 1.0 - smoothstep(0.035, 0.42, abs(height) / body_radius);
-	float contact = ground_transmission * contact_compression * rim;
-	if (contact > 0.001) {
+	float floor_weight = ground_transmission * bend;
+	if (floor_weight > 0.001) {
 		vec3 foot = VERTEX - height * support_normal;
 		vec4 clip = PROJECTION_MATRIX * vec4(foot, 1.0);
 		vec2 uv = clip.xy / max(clip.w, 0.001) * 0.5 + 0.5;
 		vec2 border = min(uv, 1.0 - uv);
-		contact *= smoothstep(0.0, 0.015, min(border.x, border.y)) * step(0.001, clip.w);
+		floor_weight *= smoothstep(0.0, 0.015, min(border.x, border.y)) * step(0.001, clip.w);
 		float floor_depth = textureLod(scene_depth, uv, 0.0).r;
-		vec4 hit = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, floor_depth, 1.0);
-		float error = distance(foot, hit.xyz / hit.w) / body_radius;
-		contact *= 1.0 - smoothstep(0.08, 0.38, error);
+		vec3 hit = position_from_depth(uv, floor_depth, INV_PROJECTION_MATRIX);
+		float error = distance(foot, hit) / body_radius;
+		floor_weight *= 1.0 - smoothstep(0.08, 0.38, error);
 		vec3 floor_light = textureLod(scene_color, uv, 1.2).rgb;
-		transmitted = mix(transmitted, floor_light * (1.0 + 0.32 * contact_compression), contact);
+		// Keep a trace of blue even when the refracted ray hits the floor immediately.
+		vec3 floor_tint = mix(vec3(1.0), base_color.rgb, tint_density * 0.5);
+		transmitted = mix(transmitted, floor_light * floor_tint, floor_weight);
 	}
 #endif
 
@@ -189,12 +197,26 @@ void fragment() {
 	float wisps = gel_wisp(rest_position, detail_ray, detail_exit, vec3(-0.34, 0.50, -0.10), vec3(0.22, 0.08, 0.12), detail_aa);
 	wisps += 0.72 * gel_wisp(rest_position, detail_ray, detail_exit, vec3(0.32, 0.54, 0.13), vec3(0.14, -0.08, -0.12), detail_aa);
 	wisps += 0.68 * gel_wisp(rest_position, detail_ray, detail_exit, vec3(0.46, -0.24, -0.20), vec3(0.14, 0.07, 0.13), detail_aa);
-	vec3 internal_light = vec3(0.38, 0.75, 0.92) * (0.12 * micro_bubbles);
+	vec3 internal_light = vec3(0.25, 0.80, 1.0) * (0.36 * micro_bubbles);
 	internal_light += vec3(0.73, 0.84, 0.95) * (0.09 * wisps);
 	internal_light *= 1.0 - smoothstep(0.025, 0.060, detail_aa);
 
-	vec3 gel_tint = base_color.rgb * scatter_strength * optical_length;
-	gel_tint += vec3(0.18, 0.85, 1.0) * (0.28 * bubbles);
+	vec3 depth_tint = mix(vec3(0.42, 0.58, 0.85), vec3(0.60, 1.34, 1.0), bend);
+	vec3 gel_tint = base_color.rgb * depth_tint * scatter_strength * optical_length;
+	internal_light += vec3(0.21, 0.82, 1.0) * (0.55 * bubbles);
+	internal_light += base_color.rgb * scatter_strength * (0.48 * bend);
+
+	// Broad sky reflection with a narrow bright core, independent of the sun glint.
+	vec3 reflected = view_to_world * reflect(-VIEW, normal);
+	vec3 sky_delta = reflected - normalize(vec3(-0.56, 0.54, -0.63));
+	sky_delta.z *= 1.9;
+	float sky_distance = dot(sky_delta, sky_delta);
+	float sheen = 0.82 * (1.0 - smoothstep(0.018, 0.052, sky_distance));
+	sheen += 0.24 * (1.0 - smoothstep(0.0, 0.18, sky_distance));
+	sheen *= 1.0 - smoothstep(0.68, 0.86, rest_position.z);
+	vec3 shell_light = vec3(0.46, 0.82, 1.0) * 0.32 * pow(1.0 - facing, 2.0);
+	shell_light += vec3(0.78, 0.92, 1.0) * sheen;
+	shell_light *= 1.0 - contact;
 	vec4 face = expression(rest_position);
 	vec3 cargo_tint = vec3(0.0);
 	float cargo_coverage = 0.0;
@@ -221,7 +243,7 @@ void fragment() {
 	}
 
 #ifdef SLIME_WATER_RECEIVER
-	vec3 body_color = base_color.rgb * mix(0.52, 0.86, optical_length) + gel_tint + internal_light;
+	vec3 body_color = base_color.rgb * depth_tint * mix(0.52, 0.86, optical_length) + gel_tint;
 	if (cargo_sphere.w > 0.0) {
 		vec3 to_cargo = (VIEW_MATRIX * vec4(cargo_sphere.xyz, 1.0)).xyz - VERTEX;
 		float along = dot(to_cargo, -VIEW);
@@ -230,24 +252,27 @@ void fragment() {
 		float sphere_light = 0.52 + 0.48 * sqrt(max(1.0 - radial * radial, 0.0));
 		vec3 tinted_cargo = mix(cargo_color.rgb * sphere_light, base_color.rgb * 0.45, 0.25);
 		body_color = mix(body_color, tinted_cargo, covered * (0.88 - 0.5 * fresnel));
+		internal_light *= 1.0 - covered;
 	}
 	ALBEDO = mix(mix(body_color, cargo_tint, cargo_coverage), face.rgb * 0.88, face.a);
 	SSS_STRENGTH = 0.45 * (1.0 - face.a);
 	EMISSION = base_color.rgb * (0.055 + 0.07 * fresnel) * (1.0 - face.a);
+	EMISSION += internal_light * (1.0 - face.a) * (1.0 - cargo_coverage);
 #else
 	ALBEDO = mix(gel_tint, face.rgb * 0.88, face.a);
 	float sky_facing = smoothstep(-0.25, 0.55, (view_to_world * normal).y);
 	vec3 rim_light = mix(base_color.rgb, vec3(0.78, 0.88, 0.98), 0.60) * mix(0.24, 0.60, sky_facing);
 	vec3 through_gel = mix(transmitted + internal_light, cargo_tint, cargo_coverage);
-	float rim_reflection = fresnel * fresnel_strength * (1.0 - 0.75 * contact);
+	float rim_reflection = fresnel * fresnel_strength * (1.0 - contact);
 	EMISSION = mix(through_gel, rim_light, rim_reflection) * (1.0 - face.a);
 	// The refracted sample already supplies the background portion of the color.
 	ALPHA = 1.0;
 #endif
-	ROUGHNESS = roughness;
+	EMISSION += shell_light * (1.0 - face.a);
+	ROUGHNESS = roughness * 0.82;
 	METALLIC = 0.0;
 	// Godot lights the wet surface with the scene probe and direct light.
-	SPECULAR = 0.25;
-	CLEARCOAT = 0.08;
-	CLEARCOAT_ROUGHNESS = 0.20;
+	SPECULAR = 0.25 * (1.0 - contact);
+	CLEARCOAT = 0.24 * (1.0 - contact);
+	CLEARCOAT_ROUGHNESS = 0.13;
 }

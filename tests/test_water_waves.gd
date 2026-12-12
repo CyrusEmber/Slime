@@ -7,6 +7,9 @@ func _initialize() -> void:
 	var cfg: Dictionary = environment["water"]
 	print("=== TEST: water waves ===")
 	var ok := true
+	var spectrum_ok := _check_bands(cfg)
+	print("PASS_directional_bands=", spectrum_ok)
+	ok = ok and spectrum_ok
 
 	var sum_t0 := 0.0
 	var p := Vector2(0.0, 0.0)
@@ -43,3 +46,26 @@ func _initialize() -> void:
 
 	print("PASS_waves=%s (sum>0, normal unit, areas sane)" % str(ok))
 	quit(0 if ok else 1)
+
+
+func _check_bands(cfg: Dictionary) -> bool:
+	var spectrum := WW.spectrum(cfg)
+	var waves: PackedVector4Array = spectrum.waves
+	var bands: Array = cfg.wave_set
+	for i in bands.size():
+		var energy := 0.0
+		var direction := Vector2.from_angle(deg_to_rad(float(bands[i].dir_deg)))
+		var left := false
+		var right := false
+		for j in 4:
+			var wave := waves[i * 4 + j]
+			var cross := direction.cross(Vector2(wave.x, wave.y))
+			left = left or cross < 0.0
+			right = right or cross > 0.0
+			energy += wave.z * wave.z
+		var amplitude := float(bands[i].amp_m) * float(cfg.wave_amp_scale)
+		if not (left and right and is_equal_approx(energy, amplitude * amplitude)):
+			return false
+	var calm := cfg.duplicate(true)
+	calm.wave_amp_scale = 0.0
+	return WW.normal(calm, Vector2.ONE, 1.0).is_equal_approx(Vector3.UP)

@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Ripples := preload("res://scripts/environment/water_ripples.gd")
+const SpinFan := preload("res://scripts/environment/water_spin.gd")
 const Island := preload("res://scripts/gen/islet.gd")
 const SLIME_WATER_SHADER := preload("res://assets/shaders/slime_jelly_water.gdshader")
 const DROPS := [0.02, 1.00, 1.00]
@@ -77,13 +78,52 @@ func _physics_process(_delta: float) -> bool:
 	print("PASS_slime_in_color_buffer=", _color_buffer_ok)
 	print("PASS_slime_ring_size=", _size_ok)
 	var wade_ok := _check_wading()
+	var rim_ok := _check_rim()
+	var jet_ok := _check_jet_release()
+	print("PASS_jet_release=", jet_ok)
+	var front_ok := _check_moving_front()
+	var spin_ok := _check_spin()
+	print("PASS_swimming_spin=", spin_ok)
+	var reuse_ok := _check_spray_redraw()
+	print("PASS_spray_redraw=", reuse_ok)
+	print("PASS_independent_front=", front_ok)
 	print("PASS_impact_spray=", _impacts_ok)
 	print("PASS_wade_spray=", wade_ok)
+	print("PASS_water_rim=", rim_ok)
 	var entry_ok := (
 			slow == 0 and fires_once and ring_ok and _color_buffer_ok
 			and _size_ok and _entered_at_skin)
-	_check_exit_and_return.call_deferred(entry_ok and _impacts_ok and wade_ok)
+	_check_exit_and_return.call_deferred(
+			entry_ok and _impacts_ok and wade_ok and rim_ok and jet_ok and front_ok and spin_ok and reuse_ok)
 	return false
+
+
+func _check_spray_redraw() -> bool:
+	var host := Node3D.new()
+	var water := ShaderMaterial.new()
+	water.shader = preload("res://assets/shaders/environment/islet_water.gdshader")
+	var spray := preload("res://scripts/environment/water_spray.gd").new()
+	spray.bind(host, water)
+	spray.update_push(STEP, Vector2.ZERO, 0.42, Vector2.RIGHT * 2.2, 0.0)
+	spray.draw()
+	var first := spray._crown_mesh.mesh
+	# A second render of the same simulation state still follows the water.
+	water.set_shader_parameter("water_phase", 2.25)
+	spray.draw()
+	var reused := first != null and spray._crown_mesh.mesh == first
+	var synced: bool = spray._sheet.get_shader_parameter("water_phase") == 2.25
+	spray.advance(STEP)
+	spray.draw()
+	var rebuilt := spray._crown_mesh.mesh != null and spray._crown_mesh.mesh != first
+	# Clearing or launching a splash can happen before the next fixed step.
+	spray.clear_push()
+	spray.draw()
+	var cleared := spray._crown_mesh.mesh == null
+	spray.spin_water(0.1, Vector2.ZERO, 0.42, Vector2.ZERO, Vector3.UP * 2.2, 0.0)
+	spray.draw()
+	var emitted := spray._crown_mesh.mesh != null
+	host.free()
+	return reused and synced and rebuilt and cleared and emitted
 
 
 func _check_impact() -> bool:
@@ -229,10 +269,202 @@ func _check_wading() -> bool:
 	if bow_ok:
 		var old_center: Vector2 = bow.center
 		var old_strength: float = bow.strength
+		var shoulder: Vector2 = bow.bias.rotated(bow.shoulder_angle(1.0))
+		var old_lip: Vector3 = bow.bow_point(shoulder, 1.0)
 		field._step_wade_spray(0.12, deep, Vector2.UP * 2.0, true)
 		field.step(0.12)
+		# The edge must keep travelling even as the pressure at its foot drops.
+		var lip: Vector3 = bow.bow_point(shoulder, 1.0)
 		bow_ok = bow.bias.dot(Vector2.LEFT) > 0.99 and bow.center.x < old_center.x
+		bow_ok = bow_ok and lip.x < old_lip.x and lip.y < old_lip.y
 		bow_ok = bow_ok and bow.strength < old_strength and field._spray._bow.bias.dot(Vector2.UP) > 0.99
+		field.step(0.5)
+		bow_ok = bow_ok and not field._spray._released_bows.has(bow)
 	print("spray_fast_wade=%d spray_turn=%d" % [fast_count, turn_count])
 	field.free()
 	return quiet and fast_count == 6 and turn_count == 6 and bow_ok
+
+
+func _check_spin() -> bool:
+	var field := Ripples.new()
+	field.configure({})
+	field._player_radius = 0.5
+	var ok := _spin_contact(field)
+	field.free()
+	return ok
+
+
+func _spin_contact(field: Node) -> bool:
+	# An unevenly sampled belt translates, heaves, then spins while swimming.
+	var points := PackedVector3Array()
+	for i in 24:
+		var angle := TAU * i / 24.0
+		points.append(Vector3(0.46 * cos(angle), 0.04 * cos(angle), 0.5 * sin(angle)))
+	points.append(points[3])
+	var spray = field._spray
+	for axis: Vector3 in [Vector3.ZERO, Vector3.UP, Vector3.DOWN, Vector3.BACK,
+			Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT]:
+		spray.clear_push()
+		field._skin_spin = Vector3.ZERO
+		var prior := PackedVector3Array()
+		for point in points:
+			prior.append(point - (Vector3(2.0, 0.35, 0.0) + (axis * 4.0).cross(point)) * STEP)
+		var start := Vector2.ZERO
+		var impact: SpinFan
+		var peel: SpinFan
+		var opened := false
+		for tick in 28:
+			var patch: Vector4 = field._waterline_contact(
+					Vector2.ZERO, Vector2.RIGHT * 2.0, STEP, points, prior)
+			start.x += 2.0 * STEP
+			field._step_wade_spray(STEP, start, Vector2.RIGHT * patch.w, true, patch.z)
+			spray.advance(STEP)
+			spray.returns.clear()
+			for sheet: SpinFan in spray._fans:
+				var bank := Vector2(axis.z, -axis.x)
+				if sheet.kind == SpinFan.Kind.IMPACT:
+					if sheet.normal.dot(bank) >= 0.0 or axis.y != 0.0:
+						return false
+					if impact == null:
+						impact = sheet
+				elif sheet.kind == SpinFan.Kind.PEEL:
+					if impact == null or sheet.normal.dot(bank) <= 0.0:
+						return false
+					peel = sheet
+					for i in SpinFan.COLUMNS:
+						var u := 2.0 * i / (SpinFan.COLUMNS - 1) - 1.0
+						opened = opened or sheet.strain(u) > 0.8
+		if spray._bow == null or field._skin_spin.distance_to(axis * 4.0) > 0.02:
+			return false
+		if axis == Vector3.ZERO:
+			if not spray._fans.is_empty():
+				return false
+			continue
+		if spray._fans.is_empty() or not spray._drops.any(func(d): return d.from_spin):
+			return false
+		var fan = spray._fans.back()
+		if axis.y != 0.0 and fan.swirl * axis.y <= 0.0:
+			return false
+		if axis.y == 0.0:
+			if impact == null or peel == null or not opened or impact.lift >= peel.lift:
+				return false
+			var v := impact.launch(0.0)
+			if (Vector2(v.x, v.z) - impact.carry).dot(impact.normal) <= 0.0 or not impact.sprayed:
+				return false
+	field._step_wade_spray(STEP, Vector2.ZERO, Vector2.ZERO, false)
+	field.step(1.5)
+	return spray._fans.is_empty() and spray._drops.is_empty()
+
+
+func _check_rim() -> bool:
+	# Only the positive-angle shoulder encounters a steep incoming wave.
+	var spray := preload("res://scripts/environment/water_spray.gd").new()
+	spray.crest.resize(4 * Ripples.WaterFlow.SECTORS)
+	for i in range(18, 22):
+		spray.crest[i * 4] = 0.045
+		spray.crest[i * 4 + 3] = 0.65
+	var at := Vector2(1.0, 2.0)
+	for tick in 23:
+		spray.update_push(STEP, at, 0.42, Vector2.RIGHT * 2.2, 0.0)
+		spray.advance(STEP)
+	var bow := spray._bow
+	if bow == null:
+		return false
+	var raised := bow.rim.offset(bow.shoulder_angle(1.0))
+	var low := bow.rim.offset(bow.shoulder_angle(-1.0))
+	var shed := not spray._drops.is_empty()
+	spray.update_push(STEP, at, 0.42, Vector2.ZERO, 0.0)
+	var landings := PackedInt32Array()
+	var drop_hits := 0
+	var splashed_back := false
+	for tick in 60:
+		spray.returns.clear()
+		var airborne := bow.rim.falling_tips.size()
+		spray.advance(STEP)
+		var landed := airborne - bow.rim.falling_tips.size()
+		if spray.returns.size() < landed:
+			return false
+		for i in landed:
+			landings.append(tick)
+		if landed > 0:
+			for drop in spray._drops:
+				if drop.from_bow and drop.age <= STEP and drop.velocity.y > 0.0:
+					splashed_back = true
+		drop_hits += spray.returns.size() - landed
+	return (raised.y > low.y and shed and landings.size() == 2 and landings[0] < landings[1]
+			and drop_hits > 0 and splashed_back and spray._released_bows.is_empty()
+			and spray._drops.is_empty() and spray.returns.is_empty())
+
+
+func _check_jet_release() -> bool:
+	var spray := preload("res://scripts/environment/water_spray.gd").new()
+	var motion := Vector2.RIGHT * 2.2
+	var at := Vector2.ZERO
+	for tick in 25:
+		at += motion * STEP
+		spray.update_push(STEP, at, 0.46, motion, 0.0)
+		spray.advance(STEP)
+	var bow := spray._bow
+	if bow == null or bow.jets.size() != 4:
+		return false
+	# The two shoulders fill independently. Braking detaches the visible
+	# end bead, retaining its size and its position at the tip of the neck.
+	var jet := bow.jets[0]
+	if is_equal_approx(jet.fill, bow.jets[2].fill) or jet.diameter < 0.012:
+		return false
+	var tip := jet.point(1.0)
+	var diameter := jet.diameter
+	var radial := (Vector2(jet.root.x, jet.root.z) - bow.center).normalized()
+	if tip.y <= jet.root.y or bow.bow_point(radial, 1.0).distance_to(jet.root) > 0.025:
+		return false
+	spray.update_push(STEP, at, 0.46, Vector2.ZERO, 0.0)
+	if not bow.jets.is_empty():
+		return false
+	for drop in spray._drops:
+		if drop.position.distance_to(tip) < 0.001 and is_equal_approx(drop.diameter, diameter):
+			return drop.velocity.x > 0.0 and drop.from_bow
+	return false
+
+
+func _check_moving_front() -> bool:
+	var spray := preload("res://scripts/environment/water_spray.gd").new()
+	var at := Vector2.ZERO
+	# A wading push can sustain a low ridge without repeated breaking.
+	for tick in 100:
+		at.x += 1.30 * STEP
+		if spray.update_push(STEP, at, 0.42, Vector2.RIGHT * 1.30, 0.0) != null:
+			return false
+		spray.advance(STEP)
+	if spray._bow == null or spray._bow.rim.offset(0.0).y > 0.16:
+		return false
+	spray.clear_push()
+	# An arc must leave a crest behind even when no individual step is a sharp turn.
+	for tick in 24:
+		at.x += 2.20 * STEP
+		spray.update_push(STEP, at, 0.42, Vector2.RIGHT * 2.20, 0.0)
+		spray.advance(STEP)
+	var old := spray._bow
+	if old == null:
+		return false
+	var heading := old.bias
+	var released := false
+	var start := Vector2.ZERO
+	for tick in range(1, 22):
+		var motion := Vector2.RIGHT.rotated(0.04 * tick) * 2.20
+		at += motion * STEP
+		if spray.update_push(STEP, at, 0.42, motion, 0.0) == old:
+			start = old.center
+			released = true
+		spray.advance(STEP)
+		if old.bias.dot(heading) < 0.99:
+			return false
+	if not released or old.center.x <= start.x or spray._bow == null or spray._bow == old:
+		return false
+	spray.clear_push()
+	var breaks := 0
+	for tick in 120:
+		at.x += 2.20 * STEP
+		if spray.update_push(STEP, at, 0.42, Vector2.RIGHT * 2.20, 0.0) != null:
+			breaks += 1
+		spray.advance(STEP)
+	return breaks >= 2

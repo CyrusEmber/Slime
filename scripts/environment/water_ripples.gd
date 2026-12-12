@@ -1,12 +1,15 @@
 extends Node
 
 ## Draws short-lived, world-space waves into a texture around the player.
+const WaterFlow := preload("res://scripts/environment/water_flow.gd")
 const STEP := 1.0 / 60.0
 const MAX_SOURCES := 64
 const MAX_FOAM_SOURCES := 4
 const MAX_BOW_FACES := 4
+const FOOT_SAMPLES := 25
 const RAIN_LIFETIME := 0.75
 const WAKE_LIFETIME := 1.65
+const FLOW_LIFETIME := 4.8
 # The ring profile starts at 60% of its source radius. Put the initial
 # slime crest near the edge of the body, with room to expand past it.
 const SLIME_CONTACT_RADIUS_SCALE := 1.0 / 0.6
@@ -26,6 +29,7 @@ class Wave:
 	var velocity: Vector2
 	var half_span := Vector2.ZERO
 	var splash_bias := Vector2.ZERO
+	var push_speed := 0.0
 	var kind: Kind
 
 	func _init(
@@ -57,10 +61,15 @@ var _dirty := false
 var _view: SubViewport
 var _surface: ShaderMaterial
 var _field: ShaderMaterial
+var _flow: WaterFlow
+var _drive := Vector4.ZERO
+var _flow_left := 0.0
 var _player_wake: RefCounted
 var _spray := preload("res://scripts/environment/water_spray.gd").new()
 var _spray_bound := false
 var _last_motion := Vector2.ZERO
+var _skin_spin := Vector3.ZERO
+var _bend_rate := 0.0
 var _wade_cooldown := 0.0
 var _player_radius := 0.0
 var _previous_center: Vector2
@@ -102,6 +111,13 @@ func bind_surface(material: ShaderMaterial) -> void:
 	add_child(_view)
 	_surface.set_shader_parameter("height_field", _view.get_texture())
 	_surface.set_shader_parameter("ripple_enabled", false)
+	_flow = WaterFlow.new()
+	_flow.initialize(material, _resolution, _extent, _wave_speed)
+
+
+func _exit_tree() -> void:
+	if _flow != null:
+		_flow.close()
 
 
 func track_player(slime: SoftBody3D, level: float) -> void:
@@ -110,8 +126,13 @@ func track_player(slime: SoftBody3D, level: float) -> void:
 	target = slime
 	_has_previous_center = false
 	_last_motion = Vector2.ZERO
+	_skin_spin = Vector3.ZERO
+	_bend_rate = 0.0
 	_wade_cooldown = 0.0
 	_spray.clear_push()
+	_drive = Vector4.ZERO
+	if _flow != null:
+		_flow.forget_crest()
 	_level = level
 	if not _spray_bound and _surface != null:
 		_spray.bind(self, _surface)
@@ -165,48 +186,88 @@ func add_wake(at: Vector2, motion: Vector2, radius: float, amplitude: float) -> 
 
 
 func _player_wake_sample(at: Vector2, motion: Vector2, radius: float, amplitude: float) -> void:
+	if _flow != null and _flow.ready:
+		return
 	add_wake(at, motion, radius, amplitude)
 	var bow = _spray._bow
 	if bow != null and bow.strength > 0.035:
-		_add(Wave.new(at, bow.radius, bow.strength * 0.016, 1.75, bow.bias * _wave_speed, Kind.PUSH))
+		var wave := Wave.new(at, bow.radius, bow.strength * 0.016, 1.75, bow.bias * _wave_speed, Kind.PUSH)
+		wave.push_speed = motion.length()
+		_add(wave)
 
 
-func _waterline_contact(center: Vector2, motion: Vector2, delta: float) -> Vector4:
+func _waterline_contact(
+		center: Vector2, motion: Vector2, delta: float,
+		points: PackedVector3Array, prior: PackedVector3Array) -> Vector4:
 	# Sample a narrow band of the deformed skin. Its centre and RMS radius
 	# estimate the position and equivalent area of the wetted cross-section.
 	var weight_sum := 0.0
-	var offset_sum := Vector2.ZERO
-	var squared_sum := 0.0
+	var offset_sum := Vector3.ZERO
+	var squares := Vector3.ZERO
+	var products := Vector3.ZERO
+	var step_sum := Vector3.ZERO
+	var moment := Vector3.ZERO
 	var front_sum := 0.0
 	var outward_flux := 0.0
 	var heading := motion.normalized()
-	var points: PackedVector3Array = target.body_surface_points()
-	var prior: PackedVector3Array = target.body_surface_points(true)
+	var origin := Vector3(center.x, _level, center.y)
 	for i in points.size():
 		var point := points[i]
 		var weight := 1.0 - smoothstep(0.0, 0.34 * _player_radius, absf(point.y - _level))
-		var offset := Vector2(point.x, point.z) - center
-		offset_sum += offset * weight
-		squared_sum += weight * offset.length_squared()
+		if weight <= 0.0:
+			continue
+		var r := point - origin
+		offset_sum += r * weight
+		squares += r * r * weight
+		products += Vector3(r.y * r.z, r.z * r.x, r.x * r.y) * weight
 		weight_sum += weight
-		if weight > 0.0 and prior.size() == points.size():
-			var normal := offset.normalized()
+		if prior.size() == points.size():
+			var normal := Vector2(r.x, r.z).normalized()
 			var facing := maxf(0.0, normal.dot(heading))
 			var step := point - prior[i]
+			step_sum += step * weight
+			moment += r.cross(step) * weight
 			outward_flux += weight * facing * normal.dot(Vector2(step.x, step.z)) / delta
 			front_sum += weight * facing * facing
 	if weight_sum < 0.001:
+		_skin_spin = Vector3.ZERO
 		return Vector4(center.x, center.y, 0.0, 0.0)
+	# Fit v = translation + omega cross r on the wet band. Centring both
+	# moments cancels heave and travel even on an asymmetric waterline.
 	var mean := offset_sum / weight_sum
-	var radius := sqrt(maxf(0.0, squared_sum / weight_sum - mean.length_squared()))
+	var s := squares / weight_sum - mean * mean
+	var p := products / weight_sum - Vector3(mean.y * mean.z, mean.z * mean.x, mean.x * mean.y)
+	var inertia := Basis(Vector3(s.y + s.z, -p.z, -p.y), Vector3(-p.z, s.x + s.z, -p.x),
+			Vector3(-p.y, -p.x, s.x + s.y))
+	var radius := sqrt(maxf(0.0, s.x + s.z))
+	if prior.size() == points.size() and inertia.determinant() > 0.000001:
+		var spin := inertia.inverse() * (moment - mean.cross(step_sum)) / (weight_sum * delta)
+		_skin_spin = _skin_spin.lerp(spin.limit_length(12.0), 1.0 - exp(-28.0 * delta))
+	else:
+		_skin_spin = Vector3.ZERO
 	var speed := motion.length()
 	if front_sum > 0.001:
 		speed = clampf(outward_flux / front_sum, 0.0, speed * 1.5)
-	return Vector4(center.x + mean.x, center.y + mean.y, radius, speed)
+		# At high spin, tumbling skin can recede even as the body advances.
+		speed = lerpf(speed, motion.length(), smoothstep(0.45, 1.35, _skin_spin.length() * radius))
+	return Vector4(center.x + mean.x, center.y + mean.z, radius, speed)
 
 
 func step(delta: float) -> void:
+	_advance(delta)
+	_draw()
+	_spray.draw()
+
+
+func _advance(delta: float) -> void:
 	_accumulator += delta
+	if not is_instance_valid(target):
+		_drive = Vector4.ZERO
+		_skin_spin = Vector3.ZERO
+	if _flow_left > 0.0 and delta >= _flow_left and _drive.w == 0.0 and _skin_spin.is_zero_approx():
+		_flow.reset()
+		_flow_left = 0.0
+		_dirty = true
 	while _accumulator + 1e-9 >= STEP:
 		_accumulator = maxf(0.0, _accumulator - STEP)
 		_dirty = _dirty or not _waves.is_empty()
@@ -217,27 +278,62 @@ func step(delta: float) -> void:
 				_waves.remove_at(i)
 		_step_rain()
 		_spray.advance(STEP)
+		if _flow != null and _flow.ready:
+			_step_flow()
+		_spray.returns.clear()
+
+
+func _step_flow() -> void:
+	# At azimuth n the downward component of omega cross r is dot(down, n).
+	var down := (Vector2(-_skin_spin.z, _skin_spin.x) * _drive.z).limit_length(3.4)
+	down *= smoothstep(0.42, 1.16, down.length())
+	var swirl := clampf(_skin_spin.y * _drive.z, -3.4, 3.4)
+	swirl *= smoothstep(0.42, 1.16, absf(swirl))
+	var rotation := Vector3(down.x, down.y, swirl)
+	if _drive.w > 0.0 or not rotation.is_zero_approx() or not _spray.returns.is_empty():
+		_flow_left = FLOW_LIFETIME
+	if _flow_left <= 0.0:
+		return
+	_dirty = true
+	_flow_left -= STEP
+	if _flow_left <= 1e-9:
+		_flow_left = 0.0
+		_flow.reset()
+		return
+	# Fade the simulated state itself. A new push during the fade must not
+	# restore old waves that have already disappeared.
+	var contact := _drive
+	if _flow_left < 1.25:
+		contact.w = -8.0 * (1.0 - smoothstep(0.0, 1.25, _flow_left))
+	_flow.advance(_origin, contact, _last_motion, _spray.returns, rotation)
+
+
+func _process(_delta: float) -> void:
 	_draw()
 	_spray.draw()
 
 
-func _process(delta: float) -> void:
-	if follow_player and is_instance_valid(target):
-		var center: Vector3 = target.body_center()
-		follow(Vector2(center.x, center.z))
-	step(delta)
-
-
 func _physics_process(delta: float) -> void:
+	_sample_player(delta)
+	# Advance once for every measured contact, including catch-up ticks.
+	# Fixed camera probes disable processing and advance explicitly via step().
+	if is_processing():
+		_advance(delta)
+
+
+func _sample_player(delta: float) -> void:
 	if not is_instance_valid(target):
 		_spray.clear_push()
 		return
 	var center: Vector3 = target.body_center()
 	var at := Vector2(center.x, center.z)
+	if follow_player and is_processing():
+		follow(at)
 	if _has_previous_center:
 		# A wading slime can still push water while in contact with the bed.
 		var motion := (at - _previous_center) / delta
-		var patch := _waterline_contact(at, motion, delta)
+		var patch := _waterline_contact(at, motion, delta,
+				target.body_surface_points(), target.body_surface_points(true))
 		var wetted := patch.z > _player_radius * 0.28 and absf(center.y - _level) < _player_radius
 		var location := Vector2(patch.x, patch.y)
 		_step_wade_spray(delta, location, motion.normalized() * patch.w, wetted, patch.z)
@@ -268,13 +364,40 @@ func _step_wade_spray(delta: float, at: Vector2, motion: Vector2, wetted: bool, 
 	var turning := (
 			speed >= 0.9 and _last_motion.length() >= 0.9
 			and motion.normalized().dot(_last_motion.normalized()) < 0.50)
+	# A sustained curved swim also pushes water sideways. Ignore reversals
+	# through zero and single-frame changes in heading.
+	var bend := 0.0
+	if not turning and minf(speed, _last_motion.length()) > 0.9:
+		bend = clampf(motion.angle_to(_last_motion) / delta, -4.0, 4.0)
+	_bend_rate = lerpf(_bend_rate, bend, 1.0 - exp(-11.0 * delta))
 	_last_motion = motion
 	var contact := wetted and _wet(at)
 	if contact and _depth_at.is_valid():
 		contact = float(_depth_at.call(at)) >= 0.06
 	var radius := _player_radius if footprint < 0.0 else footprint
+	var spin := _skin_spin
+	if not contact or not _spray._crowns.is_empty():
+		_skin_spin = Vector3.ZERO
+		_bend_rate = 0.0
+		spin = Vector3.ZERO
+	elif absf(spin.y) < absf(_bend_rate):
+		spin.y = _bend_rate
+	_spray.spin_water(delta, at, radius, motion, spin * radius, _level)
 	var relative := motion
-	if contact and speed > 0.01:
+	var simulated := _flow != null and _flow.ready
+	if simulated:
+		var pushing := contact and _spray._crowns.is_empty()
+		var min_speed := float(_wake_config.get("min_speed_mps", 0.15))
+		var load_factor := smoothstep(min_speed, maxf(min_speed + 0.01, 1.85), speed) if pushing else 0.0
+		if turning or (_drive.w > 0.0 and load_factor == 0.0):
+			_flow.forget_crest()
+		_drive = Vector4(at.x, at.y, radius, load_factor)
+		_spray.crest = _flow.crest
+		if not _spray.crest.is_empty() and speed > 0.01:
+			var k := (WaterFlow.SECTORS >> 1) * 4
+			var current := Vector2(_spray.crest[k + 1], _spray.crest[k + 2])
+			relative -= current.limit_length(minf(speed * 0.35, 0.45)) * 0.45
+	elif contact and speed > 0.01:
 		# Recently displaced water within the footprint carries some forward
 		# momentum. Re-entering it changes the incoming speed at the contact.
 		var drift := Vector2.ZERO
@@ -285,7 +408,7 @@ func _step_wade_spray(delta: float, at: Vector2, motion: Vector2, wetted: bool, 
 				drift += w.velocity * (w.amplitude * 4.0 * exp(-12.0 * gap * gap - 2.0 * w.age))
 		relative -= drift.limit_length(minf(speed, 0.55))
 	var released = _spray.update_push(delta, at, radius, relative if contact else Vector2.ZERO, _level)
-	if released != null:
+	if released != null and not simulated:
 		_add(Wave.new(released.center, released.radius, 0.026 * released.strength,
 				1.9, released.bias * _wave_speed, Kind.PUSH))
 	if not contact or _wade_cooldown > 0.0 or not _spray._crowns.is_empty():
@@ -341,23 +464,50 @@ func _draw() -> void:
 	if not _dirty and face_count == 0:
 		return
 	_dirty = false
-	_surface.set_shader_parameter("ripple_enabled", not _waves.is_empty() or face_count > 0)
-	if _waves.is_empty() and face_count == 0:
+	var active := not _waves.is_empty() or face_count > 0 or _flow_left > 0.0
+	_surface.set_shader_parameter("ripple_enabled", active)
+	if not active:
 		_surface.set_shader_parameter("splash_foam_count", 0)
 		return
 	_field.set_shader_parameter("bow_count", face_count)
+	_field.set_shader_parameter("flow_active", _flow_left > 0.0)
+	_surface.set_shader_parameter("flow_active", _flow_left > 0.0)
+	if _flow_left > 0.0:
+		_field.set_shader_parameter("flow_field", _flow.texture)
+		_field.set_shader_parameter("flow_origin", _flow.tile_origin)
+		_surface.set_shader_parameter("flow_field", _flow.texture)
+		_surface.set_shader_parameter("flow_transport", _flow.transport)
+		_surface.set_shader_parameter("flow_origin", _flow.tile_origin)
+		_surface.set_shader_parameter("active_depth", _wave_speed * _wave_speed / WaterFlow.GRAVITY)
 	if face_count > 0:
 		_dirty = true
 		var sites := PackedVector4Array()
 		var headings := PackedVector2Array()
+		var feet := PackedVector2Array()
+		if _flow_left > 0.0:
+			feet.resize(FOOT_SAMPLES * MAX_BOW_FACES)
 		sites.resize(MAX_BOW_FACES)
 		headings.resize(MAX_BOW_FACES)
 		for i in face_count:
 			var face = _spray._bow
 			if i >= attached:
 				face = _spray._released_bows[-1 - (i - attached)]
-			sites[i] = Vector4(face.center.x, face.center.y, face.radius, face.strength)
+			# Hand the pressure off to the free wave as its first crest builds.
+			var pressure: float = face.strength * (1.0 - 0.88 * smoothstep(0.0, 0.075, face.drift_time))
+			sites[i] = Vector4(face.center.x, face.center.y, face.radius, pressure)
 			headings[i] = face.bias
+			if not feet.is_empty():
+				# Sample the section where it emerges through the local surface.
+				# Both the film and water mesh follow the resulting displacement.
+				for j in FOOT_SAMPLES:
+					var arc: float = face.rim.HALF_ARC * (2.0 * j / (FOOT_SAMPLES - 1) - 1.0)
+					var tip: Vector3 = face.rim.offset(arc)
+					var rise := clampf(0.04 / maxf(0.04, tip.y), 0.0, 0.48)
+					var p: Vector3 = face.bow_point(face.bias.rotated(arc), rise)
+					var span := Vector2(p.x, p.z).distance_to(face.center)
+					feet[i * FOOT_SAMPLES + j] = Vector2(span, tip.y)
+		if not feet.is_empty():
+			_field.set_shader_parameter("bow_feet", feet)
 		_field.set_shader_parameter("bow_sites", sites)
 		_field.set_shader_parameter("bow_headings", headings)
 
@@ -379,6 +529,8 @@ func _draw() -> void:
 		shapes[i] = Vector4(w.radius, w.velocity.x, w.velocity.y, float(w.kind))
 		var slime_contact := w.kind == Kind.SLIME_SPLASH or w.kind == Kind.SLIME_EXIT
 		footprints[i] = w.splash_bias if slime_contact else w.half_span
+		if w.kind == Kind.PUSH:
+			footprints[i] = Vector2(w.push_speed, 0.0)
 		if (
 				w.kind == Kind.SLIME_SPLASH and w.age >= 0.16 and w.age < 0.76
 				and foam_count < MAX_FOAM_SOURCES

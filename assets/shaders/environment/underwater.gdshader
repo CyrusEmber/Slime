@@ -18,19 +18,17 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 cam_w = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	// Above the surface the water shader already absorbs along its own path
-	// length; running this pass too would count the same water twice.
+	vec3 cam_w = INV_VIEW_MATRIX[3].xyz;
+	// The surface handles absorption for cameras above water.
 	if (cam_w.y >= water_level) {
 		discard;
 	}
 
 	float raw_depth = textureLod(depth_tex, SCREEN_UV, 0.0).r;
-	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_depth, 1.0);
-	view.xyz /= view.w;
-	vec3 world = (INV_VIEW_MATRIX * vec4(view.xyz, 1.0)).xyz;
+	vec3 view_pos = position_from_depth(SCREEN_UV, raw_depth, INV_PROJECTION_MATRIX);
+	vec3 world = (INV_VIEW_MATRIX * vec4(view_pos, 1.0)).xyz;
 
-	float L = underwater_path_length(cam_w, world, water_level);
+	float L = world.y < water_level ? distance(world, cam_w) : 0.0;
 	vec3 k = absorption_ratio * (2.3 / clarity_m);
 	vec3 T = exp(-k * L);
 	vec3 scene = texture(screen_tex, SCREEN_UV).rgb;
