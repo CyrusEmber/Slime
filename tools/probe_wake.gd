@@ -3,6 +3,7 @@ extends SceneTree
 ## Records visible ripple behaviour using the runtime field and emitters.
 const ISLET := preload("res://scenes/islet_graybox.tscn")
 const DRIFTWOOD := preload("res://scripts/environment/driftwood.gd")
+const SpinFan := preload("res://scripts/environment/water_spin.gd")
 const FRAME := Vector2i(1280, 720)
 const STEP := 1.0 / 60.0
 const WAKE_START := Vector2(2.10, -2.32)
@@ -33,9 +34,9 @@ func _capture() -> void:
 	if (
 			args.is_empty() or args.size() > 2 or not args[0].is_valid_filename()
 			or args[0] in [".", ".."]
-			or (args.size() == 2 and args[1] not in ["impact", "impact-replay", "contact", "directional", "steering", "swell"])
+			or (args.size() == 2 and args[1] not in ["impact", "impact-replay", "contact", "directional", "steering", "waterline", "swell", "cruise", "coast", "horizon", "spin", "roll"])
 	):
-		push_error("Supply a fresh label and optionally impact, impact-replay, contact, directional, steering or swell.")
+		push_error("Supply a fresh label and optionally impact, impact-replay, contact, directional, steering, waterline, swell, cruise, coast, horizon, spin or roll.")
 		quit(1)
 		return
 	_replay = args.size() == 2 and args[1] == "impact-replay"
@@ -69,8 +70,21 @@ func _capture() -> void:
 		_field.set_physics_process(false)
 		_field.follow(REVIEW_POINT)
 		var focus := Vector3(REVIEW_POINT.x + 0.18, level + 0.02, REVIEW_POINT.y)
-		_scene.camera.look_at_from_position(focus + Vector3(0.35, 2.2, 3.6), focus)
-		_scene.camera.fov = 34.0
+		var offset := Vector3(0.35, 2.2, 3.6)
+		if args[1] == "waterline":
+			focus.y = level + 0.07
+			offset = Vector3(0.40, 1.06, 3.72)
+		if args[1] == "cruise":
+			focus.x += 1.12
+			offset *= 1.35
+		if args[1] == "coast":
+			focus.x += 0.85
+			offset = Vector3(0.6, 6.1, 6.5)
+		_scene.camera.look_at_from_position(focus + offset, focus)
+		if args[1] == "horizon":
+			var eye := Vector3(REVIEW_POINT.x + 0.58, level + 0.82, REVIEW_POINT.y + 3.72)
+			_scene.camera.look_at_from_position(eye, eye + Vector3(-0.10, -0.10, -1.0))
+		_scene.camera.fov = 25.0 if args[1] in ["waterline", "horizon"] else 34.0
 		_metrics["frame_px"] = [FRAME.x, FRAME.y]
 		var camera_position: Vector3 = _scene.camera.global_position
 		_metrics["camera_position_m"] = [camera_position.x, camera_position.y, camera_position.z]
@@ -84,6 +98,25 @@ func _capture() -> void:
 			_metrics["water_phase"] = _surface.get_shader_parameter("water_phase")
 		if args[1] == "swell":
 			await _swell_review(settings, seabed, shots)
+		elif args[1] == "horizon":
+			for tick in range(0, 121, 3):
+				_surface.set_shader_parameter("water_phase", 1.75 + tick * STEP)
+				await RenderingServer.frame_post_draw
+				var path := _directory.path_join("horizon_%03d.jpg" % tick)
+				if _view.get_texture().get_image().save_jpg(path, 0.97) != OK:
+					_failed = true
+		elif args[1] == "cruise":
+			await _steering_review("cruise", level)
+		elif args[1] == "spin":
+			for action: String in ["glide", "swim_spin", "swim_roll", "spin"]:
+				await _steering_review(action, level)
+		elif args[1] == "roll":
+			for action: String in ["swim_forward", "swim_roll", "swim_side", "rock"]:
+				await _steering_review(action, level)
+		elif args[1] == "coast":
+			await _steering_review("stop", level, true)
+		elif args[1] == "waterline":
+			await _steering_review("stop", level)
 		elif args[1] == "steering":
 			for action: String in ["stop", "turn", "arc", "tap", "reverse"]:
 				await _steering_review(action, level)
@@ -295,9 +328,36 @@ func _swell_review(settings: Dictionary, seabed: Dictionary, shots: Array) -> vo
 		_metrics[label] = frames
 
 
-func _steering_review(action: String, level: float) -> void:
+func _drive_spin(slime: SoftBody3D, center: Vector3, axis: Vector3, target: float) -> float:
+	# Equal point masses. Apply a torque about the centroid without adding
+	# linear impulse. The production water code only sees the resulting skin.
+	var now: PackedVector3Array = slime.body_surface_points()
+	var prior: PackedVector3Array = slime.body_surface_points(true)
+	var moment := 0.0
+	var inertia := 0.0
+	for i in now.size():
+		var tangent := axis.cross(now[i] - center)
+		moment += tangent.dot(now[i] - prior[i])
+		inertia += tangent.length_squared()
+	var rate := moment / (STEP * maxf(0.001, inertia))
+	var impulse := clampf(target - rate, -0.48, 0.48) * slime.total_mass / now.size()
+	for i in now.size():
+		slime.apply_impulse(i, axis.cross(now[i] - center) * impulse)
+	return rate
+
+
+func _steering_review(action: String, level: float, coast := false) -> void:
+	var rolling := action in ["swim_forward", "swim_roll", "swim_side", "rock"]
+	var spin_case := rolling or action in ["glide", "swim_spin", "spin"]
+	var stationary := action in ["spin", "rock"]
+	var axis := Vector3.UP
+	match action:
+		"swim_forward": axis = Vector3.FORWARD
+		"swim_roll": axis = Vector3.BACK
+		"swim_side", "rock": axis = Vector3.RIGHT
+	var start_x := REVIEW_POINT.x if stationary else REVIEW_POINT.x - 1.10
 	var slime: SoftBody3D = _scene.respawn_slime(
-			Vector3(REVIEW_POINT.x - 1.10, level, REVIEW_POINT.y), 0.0, level)
+			Vector3(start_x, level, REVIEW_POINT.y), 0.0, level)
 	for tick in 120:
 		await physics_frame
 		_field.step(STEP)
@@ -306,7 +366,13 @@ func _steering_review(action: String, level: float) -> void:
 	var anchor := Vector2(previous.x, previous.z)
 	var path_patch := anchor + Vector2(0.30, 0.0)
 	var start_tick := Engine.get_physics_frames()
-	for tick in range(1, 121):
+	var saw_crest := false
+	var saw_return_flow := false
+	var duration_ticks := 360 if coast else 120
+	if action == "rock":
+		# Include the last high drop after the second half-turn.
+		duration_ticks = 150
+	for tick in range(1, duration_ticks + 1):
 		var center: Vector3 = slime.body_center()
 		var velocity := (center - previous) / STEP
 		velocity.y = 0.0
@@ -321,8 +387,17 @@ func _steering_review(action: String, level: float) -> void:
 				"arc": desired = desired.rotated(Vector3.UP, minf(PI * 0.68, (tick - 30) * STEP * 2.2))
 				"tap": desired *= -1.0 if tick < 34 else 1.0
 				"reverse": desired *= -1.0
-		if tick > 62:
+		if tick > 62 and action != "cruise":
 			desired = Vector3.ZERO
+		var rate := 0.0
+		if spin_case:
+			desired = Vector3.RIGHT * 2.0 if not stationary and tick <= 75 else Vector3.ZERO
+			var target := 0.0
+			if stationary and tick <= 82:
+				target = 4.6 if tick <= 40 else -4.6
+			elif not stationary and action != "glide" and tick > 12 and tick <= 62:
+				target = 4.6
+			rate = _drive_spin(slime, center, axis, target)
 		slime.apply_central_impulse((desired - velocity).limit_length(0.30) * slime.total_mass)
 		await physics_frame
 		_field._physics_process(STEP)
@@ -339,34 +414,257 @@ func _steering_review(action: String, level: float) -> void:
 		if frame.save_jpg(_directory.path_join("%s_%03d.jpg" % [action, tick]), 0.96) != OK:
 			_failed = true
 		var position: Vector3 = slime.body_center()
-		var profile := _ripple_profile(anchor)
 		var record := {"tick": tick, "body": [position.x, position.y, position.z],
-				"anchor": [anchor.x, anchor.y], "forward_crests": profile.forward_displacement_crests,
-				"patch_mm": profile.contact_displacement_mm}
+				"anchor": [anchor.x, anchor.y]}
 		record["requested_velocity_xz"] = [desired.x, desired.z]
+		if spin_case:
+			record["body_rate_rad_s"] = rate
+		record["spin_drops"] = 0
+		record["spin_fans"] = _field._spray._fans.size()
+		var omega: Vector3 = _field._skin_spin
+		record["waterline_rad_s"] = [omega.x, omega.y, omega.z]
+		for drop in _field._spray._drops:
+			record["spin_drops"] += int(drop.from_spin)
+		if action == "spin":
+			_record_swirl(record)
+		if rolling:
+			_record_roll(record, Vector2(-axis.z, axis.x))
+		if action in ["cruise", "stop", "turn"]:
+			_record_transport(record, position, path_patch)
+			if action == "cruise" and tick >= 30 and record.has("peak_spin_per_s"):
+				var spin: Array = record["peak_spin_per_s"]
+				saw_return_flow = saw_return_flow or (spin[0] < 0.0 and spin[1] > 0.0)
+		var samples: PackedFloat32Array = _field._flow.crest
+		var waterline_peak := 0.0
+		var max_current := 0.0
+		for i in range(0, samples.size(), 4):
+			var current := Vector2(samples[i + 1], samples[i + 2])
+			_failed = _failed or not (is_finite(samples[i]) and current.is_finite() and is_finite(samples[i + 3]))
+			waterline_peak = maxf(waterline_peak, samples[i])
+			max_current = maxf(max_current, current.length())
+		record["waterline_peak_mm"] = 1000.0 * waterline_peak
+		record["waterline_current_mps"] = max_current
+		record["drops"] = _field._spray._drops.size()
+		saw_crest = saw_crest or (waterline_peak > 0.0 and max_current > 0.0)
 		var bow = _field._spray._bow
 		if bow != null:
+			record["birth_tick"] = tick - roundi(bow.age / STEP)
+			record["tip_m"] = _highest_tip(bow)
+			record["rim_openings"] = 0
+			for i in bow.rim.COUNT - 1:
+				record["rim_openings"] += int(bow.rim.torn(i))
 			record["active_lip_px"] = _lip_pixel(bow)
 			record["active_heading"] = [bow.bias.x, bow.bias.y]
 		var released: Array = _field._spray._released_bows
 		if not released.is_empty():
 			record["old_lip_px"] = _lip_pixel(released[0])
+			record["old_heading"] = [released[0].bias.x, released[0].bias.y]
+			record["old_tip_m"] = _highest_tip(released[0])
 		var texture: Texture2D = _surface.get_shader_parameter("height_field")
 		var area: Vector4 = _field.rect()
 		var uv := (path_patch - Vector2(area.x, area.y)) / area.z
 		var img := texture.get_image()
+		# The disabled viewport retains its last texture after the flow sleeps.
+		if not _surface.get_shader_parameter("ripple_enabled"):
+			img.fill(Color(0.5, 0.5, 0.5, 1.0))
+		_measure_wash(record, img, area, anchor, coast)
+		if coast:
+			# Brake at tick 30. The free wave should still be travelling
+			# two seconds later, then settle before the replay ends.
+			if tick == 150 and not record["forward_crests"].any(
+					func(peak): return peak.radius_m > 2.0 and peak.height_mm >= 5.0):
+				push_error("Missing outgoing wave two seconds after braking")
+				_failed = true
+			if tick == duration_ticks and record["area_over_5mm_m2"] > 0.0:
+				push_error("Wake did not settle after braking")
+				_failed = true
 		var sample := _sample_field(img, uv * Vector2(img.get_size()) - Vector2(0.5, 0.5))
 		record["path_height_mm"] = (sample.g - 0.5) * 128.0
 		var pixel: Vector2 = _scene.camera.unproject_position(Vector3(path_patch.x, level, path_patch.y))
 		record["patch_px"] = [pixel.x, pixel.y]
-		for peak in profile.forward_displacement_crests:
+		for peak in record["forward_crests"]:
 			var crest_position := Vector3(anchor.x + float(peak.radius_m), level + float(peak.height_mm) / 1000.0, anchor.y)
 			var screen: Vector2 = _scene.camera.unproject_position(crest_position)
 			peak["pixel"] = [screen.x, screen.y]
 		frames.append(record)
+	if action == "cruise" and not saw_return_flow:
+		push_error("No counter-rotating wake during straight swimming")
+		_failed = true
+	if not saw_crest and not stationary:
+		push_error("No moving water returned from the GPU during " + action)
+		_failed = true
+	if spin_case:
+		_check_spin(action, frames)
 	_metrics[action] = frames
 	slime.free()
-	_field.step(2.5)
+	_field.step(_field.FLOW_LIFETIME + 0.1)
+
+
+func _record_roll(record: Dictionary, down: Vector2) -> void:
+	record["impact_sheets"] = 0
+	record["peeling_sheets"] = 0
+	record["opening_strands"] = 0
+	for sheet: SpinFan in _field._spray._fans:
+		if sheet.kind == SpinFan.Kind.IMPACT:
+			record["impact_sheets"] += 1
+		elif sheet.kind == SpinFan.Kind.PEEL:
+			record["peeling_sheets"] += 1
+			for i in SpinFan.COLUMNS:
+				var u := 2.0 * i / (SpinFan.COLUMNS - 1) - 1.0
+				if sheet.strain(u) > 0.8 and sheet.lip(u).y > sheet.level + 0.05:
+					record["opening_strands"] += 1
+	# Keep the two sectors fixed through reversal so the two traces swap roles.
+	var state: Image = _field._flow.texture.get_image()
+	var corner: Vector2 = _field._flow.tile_origin
+	var cell: float = _field.rect().z / state.get_width()
+	var drive: Vector4 = _field._drive
+	for side in [1, -1]:
+		var peak := 0.0
+		var flux := 0.0
+		for i in range(-2, 3):
+			var n := down.rotated(0.18 * i) * float(side)
+			var crest := 0.0
+			for j in 8:
+				var site := Vector2(drive.x, drive.y) + n * (drive.z + cell * j)
+				var flow := _sample_field(state, (site - corner) / cell - Vector2(0.5, 0.5))
+				crest = maxf(crest, flow.r)
+				if j == 1:
+					flux += Vector2(flow.g, flow.b).dot(n)
+			peak += crest
+		var bank := "down" if side == 1 else "up"
+		record[bank + "_crest_mm"] = 1000.0 * peak / 5.0
+		record[bank + "_flux_m2_s"] = flux / 5.0
+
+
+func _record_swirl(record: Dictionary) -> void:
+	# Current reverses before the accumulated foam displacement does.
+	var state: Image = _field._flow.texture.get_image()
+	var history: Image = _field._flow.transport.get_image()
+	var corner: Vector2 = _field._flow.tile_origin
+	var cell: float = _field.rect().z / state.get_width()
+	var drive: Vector4 = _field._drive
+	var discharge := 0.0
+	var displacement := 0.0
+	for i in 32:
+		var n := Vector2.from_angle(TAU * i / 32.0)
+		var site := Vector2(drive.x, drive.y) + n * drive.z * 1.1
+		var pixel := (site - corner) / cell - Vector2(0.5, 0.5)
+		var flow := _sample_field(state, pixel)
+		var drift := _sample_field(history, pixel)
+		var tangent := Vector2(n.y, -n.x)
+		discharge += Vector2(flow.g, flow.b).dot(tangent)
+		displacement += Vector2(drift.r, drift.g).dot(tangent)
+	record["swirl_discharge_m2_s"] = discharge / 32.0
+	record["swirl_offset_m"] = displacement / 32.0
+
+
+func _check_spin(action: String, frames: Array) -> void:
+	var seen := false
+	var reversed := false
+	var overlap := false
+	var opened := false
+	for frame in frames:
+		var spray: bool = frame.spin_fans > 0 and frame.spin_drops > 0
+		if frame.has("impact_sheets"):
+			overlap = overlap or (frame.impact_sheets > 0 and frame.peeling_sheets > 0 and spray)
+			opened = opened or frame.opening_strands > 0
+		if action == "glide":
+			seen = true
+			if frame.spin_fans > 0 or frame.spin_drops > 0:
+				push_error("Spin spray on the straight control")
+				_failed = true
+		elif action == "rock":
+			seen = seen or (spray and frame.body_rate_rad_s > 3.0
+					and frame.down_crest_mm > frame.up_crest_mm + 5.0)
+			reversed = reversed or (spray and frame.body_rate_rad_s < -3.0
+					and frame.up_crest_mm > frame.down_crest_mm + 5.0)
+		elif action == "spin":
+			if not is_finite(frame.swirl_offset_m) or not is_finite(frame.swirl_discharge_m2_s):
+				_failed = true
+			seen = seen or (spray and frame.body_rate_rad_s > 3.0 and frame.swirl_discharge_m2_s > 0.0)
+			reversed = reversed or (spray and frame.body_rate_rad_s < -3.0 and frame.swirl_discharge_m2_s < 0.0)
+		elif spray and frame.body_rate_rad_s > 3.0 and frame.get("tip_m", 0.0) > 0.1:
+			seen = true
+	if not seen or (action in ["spin", "rock"] and not reversed):
+		push_error("Missing rotation response in " + action)
+		_failed = true
+	if not frames.is_empty() and frames[0].has("impact_sheets") and not (overlap and opened):
+		push_error("Missing overlapping impact and peeling sheets or film breakup in " + action)
+		_failed = true
+	if not frames.is_empty() and (frames.back().spin_fans > 0 or frames.back().spin_drops > 0):
+		push_error("Rotation spray did not clear after " + action)
+		_failed = true
+
+
+func _measure_wash(record: Dictionary, img: Image, area: Vector4, anchor: Vector2, wide: bool) -> void:
+	# Measure the packed surface before shoreline attenuation and ambient waves.
+	var cell := area.z / img.get_width()
+	if wide:
+		var count := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var height := absf(img.get_pixel(x, y).g - 0.5) * 128.0
+				count += int(height >= 5.0)
+		record["area_over_5mm_m2"] = count * cell * cell
+	var center := (anchor - Vector2(area.x, area.y)) / cell - Vector2(0.5, 0.5)
+	var forward := PackedFloat32Array()
+	var steps := floori(6.75 / cell * 2.0) if wide else 88
+	steps = mini(steps, floori((img.get_width() - 2.0 - center.x) * 2.0))
+	for i in steps + 1:
+		var sample := _sample_field(img, center + Vector2(i * 0.5, 0.0))
+		forward.append((sample.g - 0.5) * 128.0)
+	record["patch_mm"] = forward[0]
+	record["forward_crests"] = _crest_peaks(forward, cell * 0.5)
+
+
+func _record_transport(record: Dictionary, body: Vector3, path_patch: Vector2) -> void:
+	# Read back only during the fixed-camera review, never in play.
+	var image: Image = _field._flow.transport.get_image()
+	if image == null or image.is_empty():
+		push_error("Missing surface transport map")
+		_failed = true
+		return
+	var origin: Vector2 = _field._flow.tile_origin
+	var cell: float = _field.rect().z / image.get_width()
+	var bounds := Rect2i(Vector2i.ZERO, image.get_size())
+	var pixel := (path_patch - origin) / cell - Vector2(0.5, 0.5)
+	if not bounds.grow(-1).has_point(Vector2i(pixel.floor())):
+		push_error("The fixed wake sample left the simulation window")
+		_failed = true
+		return
+	var trail := _sample_field(image, pixel)
+	record["trail_offset_m"] = [trail.r, trail.g]
+	record["trail_spin_per_s"] = trail.b
+	if not Vector4(trail.r, trail.g, trail.b, trail.a).is_finite():
+		push_error("Non-finite wake at the fixed sample")
+		_failed = true
+		return
+	# The straight run goes along +X. Sample the two banks behind it.
+	var centre := Vector2i((Vector2(body.x, body.z) - origin) / cell)
+	var peaks: Array[float] = []
+	for side in [-1, 1]:
+		var peak := 0.0
+		for x in range(-15, -2):
+			for z in range(2, 13):
+				var sample_at := centre + Vector2i(x, z * side)
+				if not bounds.has_point(sample_at):
+					continue
+				var state := image.get_pixelv(sample_at)
+				if not Vector4(state.r, state.g, state.b, state.a).is_finite():
+					push_error("Non-finite surface transport")
+					_failed = true
+					return
+				if absf(state.b) > absf(peak):
+					peak = state.b
+		peaks.append(peak)
+	record["peak_spin_per_s"] = peaks
+
+
+func _highest_tip(sheet) -> float:
+	var height := 0.0
+	for offset in sheet.rim.positions:
+		height = maxf(height, offset.y)
+	return height
 
 
 func _lip_pixel(sheet) -> Array:
@@ -502,7 +800,7 @@ func _entry_metrics(slime: SoftBody3D, center: Vector2, level: float) -> Diction
 		result["rim_filament_reach_m"] = filament
 		result["near_body_drops"] = near_body
 		result["small_drops_within_15cm_of_lip"] = close
-	if not _field._waves.is_empty():
+	if not _field._waves.is_empty() or _field._flow_left > 0.0:
 		result.merge(_ripple_profile(center))
 	return result
 

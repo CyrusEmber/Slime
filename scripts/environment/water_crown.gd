@@ -8,8 +8,36 @@ const ARC_STEPS := 12
 const RISE_STEPS := 8
 const NECK_SEGMENTS := 8
 const NECK_ROWS := 6
-# Gaps between material strips on the forward face, indexed around the bow.
-const BOW_SLITS := [40, 50, 62]
+const Rim := preload("res://scripts/environment/water_rim.gd")
+
+# Only the regular mesh samples have fixed angles. Off-grid contact and
+# droplet queries still evaluate their exact rise.
+static var _rise_sines := PackedFloat64Array()
+static var _ring_cosines := PackedFloat64Array()
+static var _ring_sines := PackedFloat64Array()
+
+
+static func _static_init() -> void:
+	for row in RISE_STEPS + 1:
+		var rise := float(row) / RISE_STEPS
+		_rise_sines.append(sin(PI * rise))
+	for col in NECK_SEGMENTS:
+		var angle := TAU * col / NECK_SEGMENTS
+		_ring_cosines.append(cos(angle))
+		_ring_sines.append(sin(angle))
+
+
+class BowJet:
+	var fill := 0.0
+	var sprayed := false
+	var root: Vector3
+	var span: Vector3
+	var curve: Vector3
+	var diameter: float
+
+	func point(t: float) -> Vector3:
+		return root + span * t + curve * (t * (1.0 - t))
+
 
 class LipThread:
 	var lobe: int
@@ -68,8 +96,16 @@ var bias: Vector2
 var age := 0.0
 var leaving: bool
 var pushing: bool
-var last_push_release := 0.0
+var launch_strength := 0.0
+var front_velocity := Vector2.ZERO
+var fold_phase := 0.0
+var break_distance := 0.0
+var carry_speed := 0.0
+var spread_speed := 0.0
+var rim: Rim
+var drift_time := 0.0
 var lifetime: float
+var jets: Array[BowJet] = []
 var lip_threads: Array[LipThread] = []
 
 
@@ -83,6 +119,8 @@ func _init(
 	bias = (motion / maxf(speed, 1.35) * 1.25).limit_length(0.80)
 	leaving = exiting
 	pushing = sustained_push
+	if pushing:
+		rim = Rim.new()
 	lifetime = EXIT_LIFETIME if leaving else LIFETIME
 	if not leaving and not pushing:
 		var count := roundi(lerpf(7.0, 13.0, strength))
@@ -125,6 +163,10 @@ func point(lobe: int, side: float, rise: float) -> Vector3:
 	var outward := direction(lobe, side)
 	if pushing:
 		return bow_point(outward, rise)
+	return _crown_point(lobe, side, rise, outward, sin(PI * rise))
+
+
+func _crown_point(lobe: int, side: float, rise: float, outward: Vector2, arc: float) -> Vector3:
 	var lead := outward.dot(bias)
 	var petal := pow(0.5 + 0.5 * cos(side * PI), 3.0)
 	var uneven := 0.78 + 0.22 * sin(lobe * 2.4 + 1.0)
@@ -189,15 +231,15 @@ func point(lobe: int, side: float, rise: float) -> Vector3:
 	var flare := thickening * skirt * apron_profile
 	var folds := 0.043 * sin(9.0 * angle + rise * 2.0 + age * 4.2)
 	folds += 0.019 * sin(17.0 * angle - 3.1 * rise)
-	var pleat := thickening * sin(PI * rise) * folds
-	var rolled_wall := roll * roll_arc * sin(PI * rise) * 0.135
+	var pleat := thickening * arc * folds
+	var rolled_wall := roll * roll_arc * arc * 0.135
 	var distance := radius * (foot + foot_fan + flare + pleat
 			+ wall * smoothstep(0.0, 1.0, rise) + curl * pow(rise, 3.6) + rolled_wall)
 	var xz := center + outward * distance
 	if not leaving:
 		xz += radius * (bias * (0.075 * rollout * rise * lift) + outward.orthogonal() * lip_sweep)
 	# During collapse the shoulder stays briefly buoyed while the lip falls.
-	var shoulder := sin(PI * rise) * lift * (0.025 + 0.067 * fall)
+	var shoulder := arc * lift * (0.025 + 0.067 * fall)
 	var skirt_m := lerpf(-0.024, -0.021, thickening)
 	var belly := sin(PI * clampf(rise / 0.68, 0.0, 1.0)) * thickening * 0.164
 	belly *= 0.86 + 0.14 * sin(angle * 5.0 + 0.7)
@@ -211,7 +253,7 @@ func point(lobe: int, side: float, rise: float) -> Vector3:
 	y = lerpf(level - 0.035, y, exposure)
 	if not leaving:
 		var front := maxf(0.0, lead) * lift
-		y += radius * front * (0.21 * rise + 0.29 * sin(PI * rise))
+		y += radius * front * (0.21 * rise + 0.29 * arc)
 	return Vector3(xz.x, y, xz.y)
 
 
@@ -221,38 +263,104 @@ func entry_exposure(outward: Vector2) -> float:
 
 
 func shoulder_angle(side: float) -> float:
-	return side * (0.55 + 0.19 * sin(4.0 * age + 1.4 * side))
+	return side * (0.52 + 0.105 * sin(4.0 * age + 1.4 * side + fold_phase))
+
+
+func wing_angle(side: float) -> float:
+	return side * (1.44 + 0.09 * sin(3.4 * age + side + fold_phase))
+
+
+func update_jets(delta: float) -> void:
+	# Integrate the feed into each neck from the local pressure head.
+	# A stronger shoulder fills and pinches off ahead of the other side.
+	if strength <= 0.28:
+		jets.clear()
+		return
+	if jets.is_empty():
+		for i in 4:
+			jets.append(BowJet.new())
+	var index := 0
+	for side: float in [-1.0, 1.0]:
+		for wing in [false, true]:
+			var target := wing_angle(side) if wing else shoulder_angle(side)
+			var angle := rim.peak_angle(target)
+			var outward := bias.rotated(angle)
+			var jet := jets[index]
+			index += 1
+			jet.root = bow_point(outward, 1.0)
+			var head := maxf(0.0, jet.root.y - level)
+			var supply := sqrt(2.0 * Rim.GRAVITY * maxf(0.0, head - 0.08))
+			jet.fill += delta * supply / maxf(radius * 1.93, 0.01)
+			var pool := smoothstep(0.0, 0.58, jet.fill) * smoothstep(0.055, 0.19, head)
+			var length_m := head * pool * (0.27 if wing else 0.36) * lerpf(0.50, 1.0, minf(jet.fill, 1.0))
+			var along := outward * (0.62 if wing else 0.83) + bias * 0.18
+			jet.span = length_m * Vector3(along.x, 0.72, along.y)
+			var across := outward.orthogonal() * (0.31 * side)
+			jet.curve = length_m * Vector3(across.x, 0.44, across.y)
+			jet.diameter = minf(radius * 0.135, 0.023 + 0.10 * head) * pool
+
+
+func feed_front(at: Vector2, footprint: float, motion: Vector2, delta: float) -> void:
+	# Only the low foot of a forming wave follows the waterline. Once the
+	# crest rises, its axis is fixed and the front advances in world space.
+	if age < 0.075 or strength < 0.20:
+		bias = motion.normalized()
+		center = at
+		front_velocity = motion
+		radius = footprint
+	else:
+		var incident := maxf(0.0, motion.dot(bias))
+		var driven := bias * incident
+		front_velocity = front_velocity.lerp(driven, 1.0 - exp(-10.0 * delta))
+		center += front_velocity * delta
+		var gap := at - center
+		center += bias * gap.dot(bias) * (1.0 - exp(-6.0 * delta))
+		radius = lerpf(radius, footprint, 1.0 - exp(-7.0 * delta))
+		# Integrate the run of supercritical flow through this particular
+		# crest. A slow pressure ridge stays low and never cycles on a timer.
+		var feed := smoothstep(1.42, 2.08, incident) * (0.45 + 0.55 * rim.breaking_load)
+		break_distance += incident * feed * delta
+		break_distance = maxf(0.0, break_distance - 0.35 * (1.0 - feed) * delta)
+
+
+func release_push() -> void:
+	carry_speed = minf(1.16, 0.50 * maxf(0.0, front_velocity.dot(bias)))
+	launch_strength = strength
+	rim.release()
+	# The deeper the released sheet, the faster its footprint widens.
+	var head := rim.offset(0.0).y
+	spread_speed = 0.34 * sqrt(Rim.GRAVITY * head)
+
+
+func drift_push(delta: float) -> void:
+	drift_time += delta
+	center += bias * (carry_speed * delta)
+	carry_speed *= exp(-1.6 * delta)
+	radius += spread_speed * delta
+	rim.advance(delta, radius)
+	strength = launch_strength * (1.0 - smoothstep(0.0, 0.37, drift_time))
 
 
 func bow_point(outward: Vector2, rise: float) -> Vector3:
 	var angle := bias.angle_to(outward)
-	var front := smoothstep(-0.84, 0.55, cos(angle))
-	var phase := 8.5 * angle + 1.6 * sin(3.0 * angle - age * 2.0) - age * 4.6
-	var folds := 0.5 + 0.5 * sin(phase + 2.2 * rise)
-	var loaded_side := 0.5 + 0.5 * sin(2.4 * age)
-	var neck_width := lerpf(2.5, 95.0, rise * rise)
-	var left_gap := angle - shoulder_angle(-1.0) + 0.23 * (1.0 - rise)
-	var right_gap := angle - shoulder_angle(1.0) - 0.23 * (1.0 - rise)
-	var shoulder := lerpf(0.72, 0.95, loaded_side) * exp(-left_gap * left_gap * neck_width)
-	shoulder += lerpf(0.95, 0.72, loaded_side) * exp(-right_gap * right_gap * neck_width)
-	var wing_gap := absf(angle) - 1.48 - 0.12 * sin(3.8 * age + angle) - 0.23 * (1.0 - rise)
-	var wing_load := lerpf(0.16, 1.0, loaded_side if angle > 0.0 else 1.0 - loaded_side)
-	var wing := wing_load * exp(-wing_gap * wing_gap * lerpf(2.5, 26.0, rise))
-	var tongue := shoulder + 0.55 * wing + 0.26 * pow(folds, 5.0)
-	# The low ramp begins at the submerged skin and runs out to the breaking face.
-	# Gather each shoulder into a narrower neck as the columns rise.
-	var spread := 0.98 + front * strength * (0.30 + 0.42 * rise + 0.33 * tongue * rise * rise)
-	var roll := sin(PI * rise)
-	var pleat := sin(16.0 * angle + 2.1 * sin(3.2 * angle) - 3.3 * rise + age * 3.6)
-	spread += strength * front * roll * (0.11 + 0.10 * folds + 0.085 * pleat)
-	var xz := center + outward * radius * spread
-	xz += bias * radius * strength * front * (0.32 * tongue * rise * rise)
-	xz += outward.orthogonal() * radius * strength * front * (0.075 * roll * pleat)
-	var height := (0.23 + 0.23 * folds + 0.60 * tongue) * rise * rise
-	# Water escaping sideways rolls up across the loaded flank before it
-	# drains aft. Its broader midsection supports the tapered lateral tip.
-	height += wing * rise * (0.66 + 0.24 * roll)
-	var y := level - 0.022 + radius * strength * front * (height + 0.14 * roll)
+	return _section(outward, rim.offset(angle), _fold_phase_at(angle), rise, sin(PI * rise))
+
+
+func _fold_phase_at(angle: float) -> float:
+	return 19.0 * angle + 2.3 * sin(7.0 * angle) + age * 7.0
+
+
+func _section(outward: Vector2, tip: Vector3, phase: float, rise: float, curl: float) -> Vector3:
+	# Interpolate from the wetted root to the connected particles. Keep
+	# both endpoints fixed when corrugating the interior of the sheet.
+	var fold := sin(phase - 6.0 * rise)
+	# Roll the base out into the receiving surface, then turn up into
+	# the thin wall. The high rim and its droplet launches stay fixed.
+	var foot := maxf(0.0, 1.0 - rise / 0.52)
+	var apron := minf(0.16, 0.73 * tip.y) * foot * foot
+	var span := radius + apron + tip.x * rise * rise + tip.y * curl * (0.14 + 0.11 * fold)
+	var xz := center + outward * span + outward.orthogonal() * tip.z * rise
+	var y := level - 0.022 + tip.y * rise * (1.0 + 0.14 * curl * fold)
 	return Vector3(xz.x, y, xz.y)
 
 
@@ -266,52 +374,93 @@ func append_mesh(
 		opacity = smoothstep(0.0, 0.20, strength)
 		lip_strength = strength
 	var root_strength := foot_weight()
-	var columns := LOBES * ARC_STEPS
+	var samples := rim.render_samples() if pushing else PackedFloat32Array()
+	var columns := samples.size() if pushing else LOBES * ARC_STEPS
 	var start := vertices.size()
-	for row in RISE_STEPS + 1:
-		var rise := float(row) / RISE_STEPS
-		for column in columns:
+	var end := start + columns * (RISE_STEPS + 1)
+	vertices.resize(end)
+	normals.resize(end)
+	var write := indices.size()
+	var spans := columns - 1 if pushing else columns
+	indices.resize(write + 6 * spans * RISE_STEPS)
+	colors.resize(end)
+	uvs.resize(end)
+	# Reuse the same rim sample and material coordinates up the entire
+	# column. Only the sheet cross section varies with height.
+	for column in columns:
+		var outward: Vector2
+		var tip: Vector3
+		var angle: float
+		var fold_phase_at_root: float
+		var detail: float
+		var coverage := 1.0
+		var uv := Vector2(root_strength, 0.0)
+		var lobe := 0
+		var side := 0.0
+		if pushing:
+			var sample := samples[column]
+			angle = sample * Rim.SPACING - Rim.HALF_ARC
+			outward = bias.rotated(angle)
+			tip = rim.offset(angle)
+			fold_phase_at_root = _fold_phase_at(angle)
+			if drift_time > 0.0:
+				coverage = smoothstep(0.025, 0.18, tip.y)
+			var j := floori(sample)
+			var k := mini(j + 1, Rim.COUNT - 1)
+			detail = lerpf(rim.strain[j], rim.strain[k], sample - j)
+			# Negative UV.y encodes the bow arc, from -1 to -2.
+			uv.y = -1.0 - sample / (Rim.COUNT - 1)
+		else:
 			@warning_ignore("integer_division")
-			var lobe := column / ARC_STEPS
-			var side := 2.0 * (column % ARC_STEPS) / ARC_STEPS - 1.0
-			var angle := direction(lobe, side).angle()
-			var position: Vector3
-			if pushing:
-				var spacing := TAU / columns
-				var azimuth := column * spacing - PI
-				# Adjacent strips separate only between two shared endpoints. Pull
-				# their edges apart at mid-height to leave a tapered, open window.
-				for seam: int in BOW_SLITS:
-					if row >= 3 and row <= 7 and (column == seam or column == seam + 1):
-						var t := (row - 3.0) / 4.0
-						var opening := sin(PI * t) * strength * 0.093
-						azimuth += (opening - 0.5 * spacing) * signf(column - seam - 0.5)
-				azimuth += 0.12 * sin(3.0 * azimuth + 0.5 * age) * rise
-				angle = bias.angle() + azimuth
-				position = bow_point(Vector2.from_angle(angle), rise)
-			else:
-				position = point(lobe, side, rise)
-			var glint := 0.56 + 0.31 * sin(19.0 * angle + sin(8.0 * angle + 1.5))
-			var coverage := 1.0
+			lobe = column / ARC_STEPS
+			side = 2.0 * (column % ARC_STEPS) / ARC_STEPS - 1.0
+			outward = direction(lobe, side)
+			angle = outward.angle()
+			detail = 0.56 + 0.31 * sin(19.0 * angle + sin(8.0 * angle + 1.5))
 			if leaving:
-				var trailing := -Vector2.from_angle(angle).dot(bias)
-				coverage = lerpf(0.48, 1.0, smoothstep(-0.28, 0.30, trailing))
-			vertices.append(position)
-			# The sheet shader reads cross-section height, glints and lip strength.
-			colors.append(Color(rise, glint, lip_strength, opacity * coverage))
-			uvs.append(Vector2(root_strength, 0.0))
+				coverage = lerpf(0.48, 1.0, smoothstep(-0.28, 0.30, -outward.dot(bias)))
+		var drain := 0.53 * smoothstep(0.09, 0.25, drift_time)
+		for row in RISE_STEPS + 1:
+			var i := start + row * columns + column
+			var rise := float(row) / RISE_STEPS
+			if pushing:
+				vertices[i] = _section(outward, tip, fold_phase_at_root, rise, _rise_sines[row])
+			else:
+				vertices[i] = _crown_point(lobe, side, rise, outward, _rise_sines[row])
+			colors[i] = Color(rise, detail, lip_strength, opacity * coverage * (1.0 - drain * rise))
+			uvs[i] = uv
 	for row in RISE_STEPS + 1:
 		var row_start := start + row * columns
+		var row_above := start + mini(row + 1, RISE_STEPS) * columns
+		var row_below := start + maxi(row - 1, 0) * columns
 		for column in columns:
 			var i := row_start + column
 			var next := row_start + (column + 1) % columns
 			var around := vertices[next] - vertices[row_start + posmod(column - 1, columns)]
-			var up_sheet := vertices[start + mini(row + 1, RISE_STEPS) * columns + column]
-			up_sheet -= vertices[start + maxi(row - 1, 0) * columns + column]
-			normals.append(up_sheet.cross(around).normalized())
-			var open_slit := pushing and row >= 3 and row < 7 and column in BOW_SLITS
-			if row < RISE_STEPS and not open_slit:
-				indices.append_array([i, next, i + columns, next, next + columns, i + columns])
+			var up_sheet := vertices[row_above + column]
+			up_sheet -= vertices[row_below + column]
+			normals[i] = up_sheet.cross(around).normalized()
+			if row < RISE_STEPS and column < spans:
+				indices[write] = i
+				indices[write + 1] = next
+				indices[write + 2] = i + columns
+				indices[write + 3] = next
+				indices[write + 4] = next + columns
+				indices[write + 5] = i + columns
+				write += 6
+	for jet in jets:
+		if jet.diameter < 0.004:
+			continue
+		var base := vertices.size()
+		var cross_a := jet.span.cross(Vector3.UP).normalized()
+		for row in NECK_ROWS + 1:
+			var t := lerpf(-0.16, 1.0, float(row) / NECK_ROWS)
+			var axis := (jet.span + jet.curve * (1.0 - 2.0 * t)).normalized()
+			var cross_b := axis.cross(cross_a).normalized()
+			var neck := jet.diameter * (0.095 + 0.26 * (1.0 - t) * (1.0 - t))
+			neck *= 1.0 - 0.74 * smoothstep(0.73, 1.0, jet.fill) * smoothstep(0.16, 0.88, t)
+			_append_ring(vertices, normals, colors, uvs, indices, base, row, jet.point(t),
+					cross_b.cross(axis), cross_b, neck, strength)
 	for thread in lip_threads:
 		if thread.attached(age) or (age >= thread.release_age and thread.recoil(age) > 0.10):
 			_append_thread(thread, vertices, normals, colors, uvs, indices)
@@ -334,15 +483,36 @@ func _append_thread(
 		var pinch_weight := smoothstep(0.26, 0.90, rise) * thread.pinch(age)
 		var tube_radius := thread.diameter * lerpf(0.44, 0.17, rise) * growth
 		tube_radius *= 1.0 - pinch_weight * 0.88
-		for col in NECK_SEGMENTS:
-			var angle := TAU * col / NECK_SEGMENTS
-			var normal := cross_a * cos(angle) + cross_b * sin(angle)
-			vertices.append(stem + normal * tube_radius)
-			normals.append(normal)
-			colors.append(Color(1.0, 0.72 + 0.16 * rise, 0.80, growth))
-			uvs.append(Vector2(0.0, 1.0))
-			if row < NECK_ROWS:
-				var i := start + row * NECK_SEGMENTS + col
-				var next := start + row * NECK_SEGMENTS + (col + 1) % NECK_SEGMENTS
-				indices.append_array([i, next, i + NECK_SEGMENTS,
-						next, next + NECK_SEGMENTS, i + NECK_SEGMENTS])
+		_append_ring(vertices, normals, colors, uvs, indices, start, row, stem, cross_a,
+				cross_b, tube_radius, growth)
+
+
+func _append_ring(
+		vertices: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray,
+		uvs: PackedVector2Array, indices: PackedInt32Array, start: int, row: int,
+		stem: Vector3, cross_a: Vector3, cross_b: Vector3, tube_radius: float, growth: float) -> void:
+	var rise := float(row) / NECK_ROWS
+	if row == 0:
+		var end := start + (NECK_ROWS + 1) * NECK_SEGMENTS
+		vertices.resize(end)
+		normals.resize(end)
+		colors.resize(end)
+		uvs.resize(end)
+		indices.resize(indices.size() + 6 * NECK_ROWS * NECK_SEGMENTS)
+	var write := indices.size() - 6 * (NECK_ROWS - row) * NECK_SEGMENTS
+	for col in NECK_SEGMENTS:
+		var i := start + row * NECK_SEGMENTS + col
+		var normal := cross_a * _ring_cosines[col] + cross_b * _ring_sines[col]
+		vertices[i] = stem + normal * tube_radius
+		normals[i] = normal
+		colors[i] = Color(1.0, 0.72 + 0.16 * rise, 0.80, growth)
+		uvs[i] = Vector2(0.0, -3.0 if pushing else 1.0)
+		if row < NECK_ROWS:
+			var next := start + row * NECK_SEGMENTS + (col + 1) % NECK_SEGMENTS
+			indices[write] = i
+			indices[write + 1] = next
+			indices[write + 2] = i + NECK_SEGMENTS
+			indices[write + 3] = next
+			indices[write + 4] = next + NECK_SEGMENTS
+			indices[write + 5] = i + NECK_SEGMENTS
+			write += 6

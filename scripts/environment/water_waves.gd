@@ -1,43 +1,70 @@
 class_name WaterWaves
 
+# Four directional samples for each of the three swell bands. Shorter waves
+# only affect the normal and unresolved slope variance.
+const SWELL_COUNT := 12
+const TOTAL_COUNT := 24
+
+
+static func spectrum(cfg: Dictionary) -> Dictionary:
+	var waves := PackedVector4Array()
+	var shapes := PackedVector4Array()
+	waves.resize(TOTAL_COUNT)
+	shapes.resize(TOTAL_COUNT)
+	var bands: Array = cfg.get("wave_set", [])
+	var scale := float(cfg.get("wave_amp_scale", 1.0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 86427
+	for i in mini(3, bands.size()):
+		var band: Dictionary = bands[i]
+		var heading := deg_to_rad(float(band.dir_deg))
+		var width := deg_to_rad(27.0 + 12.0 * i)
+		# Stratify directions. Four half-amplitude waves preserve band energy.
+		for j in 4:
+			var index := i * 4 + j
+			var angle := heading + width * ((j + rng.randf()) * 0.5 - 1.0)
+			var direction := Vector2.from_angle(angle)
+			var length_m := float(band.len_m) * exp(rng.randf_range(-0.22, 0.28))
+			var k := TAU / length_m
+			var a := float(band.amp_m) * scale * 0.5
+			var horizontal := direction * (a * float(band.steep) / k)
+			waves[index] = Vector4(direction.x * k, direction.y * k, a, sqrt(9.81 * k))
+			shapes[index] = Vector4(horizontal.x, horizontal.y, rng.randf() * TAU, 0.0)
+	if bands.size() >= 2:
+		var wind: float = deg_to_rad(float(bands[1].dir_deg))
+		var gain := minf(1.0, float(bands[1].amp_m) * scale * 40.0)
+		for j in TOTAL_COUNT - SWELL_COUNT:
+			var t := (j + rng.randf()) / (TOTAL_COUNT - SWELL_COUNT)
+			var k := TAU / (0.78 * pow(0.045 / 0.78, t))
+			var direction := Vector2.from_angle(wind + rng.randf_range(-1.0, 1.0) * (0.8 + t))
+			var a := gain * lerpf(0.018, 0.009, t) / k
+			var omega := sqrt(9.81 * k + 0.000074 * k * k * k)
+			waves[SWELL_COUNT + j] = Vector4(direction.x * k, direction.y * k, a, omega)
+			shapes[SWELL_COUNT + j] = Vector4(0.0, 0.0, rng.randf() * TAU, 0.0)
+	return {"waves": waves, "shapes": shapes}
+
+
 static func offset(cfg: Dictionary, p: Vector2, t: float) -> Vector3:
-	var dx := 0.0
-	var dy := 0.0
-	var dz := 0.0
-	var wave_set: Array = cfg.get("wave_set", [])
-	var amp_scale := float(cfg.get("wave_amp_scale", 1.0))
-	for w in wave_set:
-		var dir_rad := deg_to_rad(float(w["dir_deg"]))
-		var dir := Vector2(cos(dir_rad), sin(dir_rad))
-		var len_m := float(w["len_m"])
-		var amp_m := float(w["amp_m"]) * amp_scale
-		var steep := float(w["steep"])
-		var k := TAU / len_m
-		var c := sqrt(9.81 / k)
-		var f := k * (dir.dot(p) - c * t)
-		var a := amp_m * steep / k
-		dx += dir.x * a * cos(f)
-		dz += dir.y * a * cos(f)
-		dy += amp_m * sin(f)
-	return Vector3(dx, dy, dz)
+	var field := spectrum(cfg)
+	var result := Vector3.ZERO
+	for i in SWELL_COUNT:
+		var w: Vector4 = field.waves[i]
+		var shape: Vector4 = field.shapes[i]
+		var f := Vector2(w.x, w.y).dot(p) - w.w * t + shape.z
+		result += Vector3(shape.x * cos(f), w.z * sin(f), shape.y * cos(f))
+	return result
+
 
 static func normal(cfg: Dictionary, p: Vector2, t: float) -> Vector3:
-	var nx := 0.0
-	var nz := 0.0
-	var wave_set: Array = cfg.get("wave_set", [])
-	var amp_scale := float(cfg.get("wave_amp_scale", 1.0))
-	for w in wave_set:
-		var dir_rad := deg_to_rad(float(w["dir_deg"]))
-		var dir := Vector2(cos(dir_rad), sin(dir_rad))
-		var len_m := float(w["len_m"])
-		var amp_m := float(w["amp_m"]) * amp_scale
-		var k := TAU / len_m
-		var c := sqrt(9.81 / k)
-		var f := k * (dir.dot(p) - c * t)
-		var slope := amp_m * k * cos(f)
-		nx -= dir.x * slope
-		nz -= dir.y * slope
-	return Vector3(nx, 1.0, nz).normalized()
+	var field := spectrum(cfg)
+	var slope := Vector2.ZERO
+	for i in TOTAL_COUNT:
+		var w: Vector4 = field.waves[i]
+		var k := Vector2(w.x, w.y)
+		var f: float = k.dot(p) - w.w * t + field.shapes[i].z
+		slope += w.z * k * cos(f)
+	return Vector3(-slope.x, 1.0, -slope.y).normalized()
+
 
 static func surface_y(cfg: Dictionary, xz: Vector2, t: float) -> float:
 	var p := xz
