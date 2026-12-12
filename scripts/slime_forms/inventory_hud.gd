@@ -29,8 +29,9 @@ func _ready() -> void:
 	_build_inventory()
 	_player.form_changed.connect(_update_energy)
 	_resources.inventory_changed.connect(_update_inventory)
+	_resources.capacity_changed.connect(_refresh_energy)
 	_update_energy(_player.form_id, _player.body)
-	_update_inventory()
+	_update_inventory(_resources.inventory_summary())
 
 
 func _input(event: InputEvent) -> void:
@@ -51,21 +52,22 @@ func _set_inventory_open(open: bool) -> void:
 
 
 func _update_energy(_form: String, _body: Node3D) -> void:
+	_refresh_energy()
+
+
+func _refresh_energy() -> void:
 	_energy.max_value = roundi(float(_resources.settings.maximum_volume) * 100.0)
 	_energy.value = roundi(_player.volume_ratio * 100.0)
 	_energy_value.text = "%d / %d" % [int(_energy.value), int(_energy.max_value)]
 
 
-func _update_inventory() -> void:
-	var counts := {}
-	for item in _resources.carried:
-		counts[item.kind] = counts.get(item.kind, 0) + 1
+func _update_inventory(summary: Dictionary) -> void:
 	for kind in _rows:
-		var count: int = counts.get(kind, 0)
+		var count: int = summary.counts.get(kind, 0)
 		_rows[kind].visible = count > 0
 		_item_counts[kind].text = str(count)
-	var used: int = _resources.carried.size()
-	_slots.text = "%d / %d slots" % [used, _resources.carry_slot_limit()]
+	var used: int = summary.used
+	_slots.text = "%d / %d slots" % [used, summary.slots]
 	_empty.visible = used == 0
 
 
@@ -83,7 +85,7 @@ func _build_energy() -> void:
 	card.add_child(content)
 	var heading := HBoxContainer.new()
 	content.add_child(heading)
-	var title := _label("Energy", 16)
+	var title := _label("Energy" if _resources.food_override.is_empty() else "Volume", 16)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(title)
 	_energy_value = _label("", 16)

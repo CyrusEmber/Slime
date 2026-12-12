@@ -39,6 +39,14 @@ func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
 	_follow_velocity = Vector3.ZERO
 
 
+## Align station shortcuts with the forward approach to the trials.
+func reset_orbit() -> void:
+	_orbit_yaw = 0.0
+	_orbit_pitch = 0.0
+	_follow_velocity = Vector3.ZERO
+	_seed_form_center = _form_target
+
+
 ## Keep the orbit and follow spring when swapping forms.
 func follow_form(body: Node3D, camera_profile: Dictionary) -> void:
 	var first_target := not _form_target and not is_instance_valid(_target)

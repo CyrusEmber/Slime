@@ -63,13 +63,29 @@ func _run() -> void:
 	course.resources.respawn()
 	updated = updated and value.text == "100 / 250" and slots.text == "0 / 5 slots"
 
+	course.resources.settings.carry_slots = 6
+	course.player_state.spawn("water", Vector3(0.0, 0.53, 11.5))
+	await physics_frame
+	await physics_frame
+	var expanded := true
+	for i in 6:
+		course.resources.add_item("water", course.player.body_center() + Vector3.FORWARD * 0.5)
+		expanded = course.resources.collect_nearest() and expanded
+	await physics_frame
+	await physics_frame
+	var summary: Dictionary = course.resources.inventory_summary()
+	expanded = expanded and summary.used == 6 and slots.text == "6 / 6 slots"
+	expanded = expanded and summary.is_read_only() and summary.counts.is_read_only()
+	expanded = expanded and summary.mass_kg > 0 and summary.displaced_m3 > 0
+	expanded = expanded and course.player.body_surface_material().get_shader_parameter("carried_count") == 0
+	print("PASS_CONFIGURED_CAPACITY=", expanded)
 	print("PASS_TAB_TOGGLE=", opened)
 	print("PASS_BACKPACK_VISUAL=", collected)
 	print("PASS_FORM_AND_COUNTS=", switched and counted)
 	if not switched or not counted:
 		print("form=", course.player_state.form_id, " switched=", switched, " counted=", counted)
 	print("PASS_ENERGY_UPDATES=", updated)
-	quit(0 if opened and collected and switched and counted and updated else 1)
+	quit(0 if expanded and opened and collected and switched and counted and updated else 1)
 
 
 func _key(code: Key, echo := false) -> void:

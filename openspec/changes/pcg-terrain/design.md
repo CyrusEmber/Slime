@@ -21,6 +21,8 @@ Reason: the chain is exactly the offline half of the Unreal workflow, tested hea
 
 [`procedural-props-materials`](../procedural-props-materials/design.md) owns the prop recipes, batch builder, material library and weather state. The PCG scene passes placements to the batch builder and uses the shared library for its terrain material.
 
+[PCG and environment interactions](../../../docs/design/world/pcg.md) describes how gameplay changes the generated world. Persistence and runtime reactions are outside this terrain change.
+
 ### D3 — Scatter as a density product, then prune, then batch
 
 Generate candidates and evaluate the base density once per rule. Apply zone and stamp masks before pruning by minimum spacing with a spatial hash. Prune once per rule across its allowed area, including across stamps. Pass each survivor's asset id, transform and stable seed to the batch builder. Generate collision separately for rules that request it.
@@ -96,7 +98,7 @@ scatter: [ { "id", "asset", "density", "min_spacing_m",
 
 ## Visual verification
 
-`--set pcg` selects the PCG scene, its camera presets and the `screenshots/pcg` directory in both capture commands. Use the same comparator and measurement script for both sets. PCG metrics combine image statistics and render counters, skipping islet-specific transects and the islet art reference.
+`--set pcg` selects the terrain generator on the existing `pcg_test` entry, its camera presets and the `screenshots/pcg` directory in both capture commands. Use the same comparator and measurement script for both sets. PCG metrics combine image statistics and render counters, skipping islet-specific transects and the islet art reference.
 
 Use the first capturable PCG revision with the non-flat FBM fixture and both presets as the PCG base. Capture each comparison at matching camera settings and resolution. The PCG integration round also verifies the generated props using the same capture pair.
 

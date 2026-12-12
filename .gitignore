@@ -2,5 +2,6 @@
 *.tmp
 screenshots/
 *.mp4
+!docs/diorama-reviews/**/*.mp4
 __pycache__/
 *.pyc

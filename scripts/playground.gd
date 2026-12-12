@@ -1,17 +1,17 @@
 extends Node3D
 
-## F6 on the old playground opens the same generated island as F5.
-const ISLAND := preload("res://scenes/islet.tscn")
+const Preset := preload("res://scripts/gen/preset.gd")
+const Island := preload("res://scripts/gen/islet.gd")
 
 
-func _ready() -> void:
-	_open_island.call_deferred()
-
-
-func _open_island() -> void:
-	for legacy_node in get_children():
-		remove_child(legacy_node)
-		legacy_node.queue_free()
-	add_child(ISLAND.instantiate())
-	if DisplayServer.get_name() != "headless":
-		get_window().title = "Slime Playground"
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	if "--crawl" in args:
+		add_child(Preset.build("crawl_playground"))
+	elif "--alpine" in args:
+		add_child(Preset.build("alpine_demo"))
+	else:
+		var island := Island.new()
+		island.name = "Islet"
+		island.playable = true
+		add_child(island)

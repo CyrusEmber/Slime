@@ -12,8 +12,8 @@ The current islet uses coordinate tables for grass patches, stones and flowers. 
 - Add a faceted mesh builder over a height field: one normal per triangle, vertex colour from height bands and slope, fixed hue-group count.
 - Add a layout layer: deterministic Voronoi zones with roles, rectangular stamps packed inside their zones, and an exclusion matrix between roles. A stamp owns scatter rule ids and produces its contents by rule, never from a stored transform list.
 - Add a density-driven scatterer that multiplies density terms, prunes by spacing and generates optional collision.
-- Add a second scene that hands surviving placements to the prop batch builder and uses shared materials from [`procedural-props-materials`](../procedural-props-materials/proposal.md).
-- Add a PCG capture set for the new scene with its own camera presets and baseline.
+- Add a terrain preset under the existing PCG entry that hands surviving placements to the prop batch builder and uses shared materials from [`procedural-props-materials`](../procedural-props-materials/proposal.md).
+- Add a PCG capture set for the terrain preset with its own camera presets and baseline.
 
 ## Capabilities
 
@@ -31,8 +31,8 @@ The current islet uses coordinate tables for grass patches, stones and flowers. 
 - `data/pcg.json` (new): terrain operator parameters, layout zones and stamps, exclusion matrix, biome bands, scatter rules.
 - `scripts/pcg/` (new): `height_field.gd`, `terrain_ops.gd`, `terrain_gen.gd`, `layout.gd`, `scatter.gd`.
 - `scripts/gen/pcg_islet.gd` (new): scene orchestrator, matching the `islet.gd` shape.
-- `scenes/pcg_islet.tscn` (new): script-only scene, no hand-placed nodes.
+- `scenes/pcg_test.tscn` (existing) selects the new generator through a JSON preset. Keep the two generated entries.
 - `tools/shoot.gd`, `tools/round.py` and `tools/measure_islet.py`: shared `--set` option with islet as the default.
-- `data/render.json`: one extra shot list for the new scene.
+- `data/render.json`: one extra shot list for the terrain preset.
 - `docs/modules/pcg.md` (new) records the PCG owner files.
 - Tests: `tests/test_terrain_fields.gd`, `tests/test_scatter.gd`.

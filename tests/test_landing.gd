@@ -31,7 +31,7 @@ func _initialize() -> void:
 	_spawn(0.0, DROP_RESTITUTION)
 
 func _spawn(x: float, restitution: float) -> void:
-	var room: Node = load("res://scenes/test_room.tscn").instantiate()
+	var room: Node = preload("res://scripts/gen/preset.gd").build("test_room")
 	# Use the island's body for the island landing profile on level ground.
 	var tunable_slime := room.get_node("Slime") as SoftBody3D
 	# Release the unused material before freeing the body in headless mode.

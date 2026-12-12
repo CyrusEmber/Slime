@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slime · 溪畔黄昏</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11191c;color:#f5f2e8;font:16px/1.55 system-ui,sans-serif}
+main{width:min(94%,1600px);margin:3vh auto}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font:600 clamp(22px,3vw,34px)/1.4 serif;margin:0}
+small,footer{font-size:14px;color:#b0c2c5}
+button,select{font:inherit;background:#223236;color:inherit;border:1px solid #557174;border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#f5cf92}
+section{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}
+a{color:inherit;text-decoration:none;display:block}
+a:hover{color:#ffd498}
+img{display:block;width:100%;border-radius:6px}
+section img{margin-bottom:6px}
+figure{position:relative;aspect-ratio:1672/941;margin:14px auto;overflow:hidden;--split:50%}
+figure img,figure input{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#left{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure:after{content:"";height:100%;border-left:2px solid white;left:var(--split);position:absolute;pointer-events:none;box-shadow:0 0 6px #000}
+figure input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:2px solid #ffd498}
+figure b{position:absolute;left:var(--split);top:50%;transform:translate(-50%,-50%);pointer-events:none;background:#fff;color:#152529;border-radius:100%;padding:6px 10px;z-index:1}
+[hidden]{display:none}
+nav{margin-top:18px}
+@media(max-width:640px){section{grid-template-columns:1fr}button,select{font-size:14px;padding:6px}nav label{font-size:0}}
+</style>
+<main>
+<header><div><small>SLIME　 /　ART DIRECTION　 02</small><h1>溪畔昼夜</h1></div>
+<div><button id="day">05 / 08 昼夜</button> <button id="mode">两图滑动对比</button></div></header>
+<section id="grid">
+<a href="02-bright-survival.png"><img src="02-bright-survival.png" alt="晚霞照亮的山谷与溪流">02　明亮奇幻生存</a>
+<a href="04-dark-fantasy.png"><img src="04-dark-fantasy.png" alt="阴云下的哥特城堡与设防村庄">04　黑暗奇幻</a>
+<a href="05-sculpted-day.png"><img src="05-sculpted-day.png" alt="明亮山谷中的深色村庄与溪边苔石">05　风格化半写实 · 日景</a>
+<a href="08-sculpted-night.png"><img src="08-sculpted-night.png" alt="月光下的溪水与村庄灯火">08　风格化半写实 · 夜景</a>
+<a href="09-gothic-village.png" style="grid-column:1/-1"><img src="09-gothic-village.png" alt="史莱姆视角下的石桥、尖拱村门与钟楼">09　哥特式人类村庄 · 近景</a>
+</section>
+<div id="compare" hidden>
+<nav><label>左图　<select aria-label="左图"></select></label><button id="swap">左右互换</button><label>右图　<select aria-label="右图"></select></label></nav>
+<figure><img id="right" alt=""><img id="left" alt=""><b>↔</b><input aria-label="左图可见比例" type="range" value="50"></figure>
+</div>
+<footer><span id="tip">点击任意图片查看原图</span><span>SLIME　 /　概念图</span></footer>
+</main>
+<script>
+const byId=id=>document.getElementById(id)
+const grid=byId('grid'), compare=byId('compare'), mode=byId('mode')
+const [a,b]=document.querySelectorAll('select')
+const slider=document.querySelector('input')
+for(const select of [a,b]) for(const link of grid.querySelectorAll('a')){
+  select.add(new Option(link.textContent,link.getAttribute('href')))
+}
+function selectDayNight(){
+  a.value='05-sculpted-day.png'
+  b.value='08-sculpted-night.png'
+}
+selectDayNight()
+function render(){
+  byId('left').src=a.value
+  byId('right').src=b.value
+}
+a.onchange=b.onchange=render
+byId('swap').onclick=()=>{[a.value,b.value]=[b.value,a.value];render()}
+mode.onclick=()=>{
+  grid.hidden=!grid.hidden
+  compare.hidden=!grid.hidden
+  mode.textContent=grid.hidden?'五图总览':'两图滑动对比'
+  byId('tip').textContent=grid.hidden?'在画面上左右拖动，或选中画面后按方向键':'点击任意图片查看原图'
+}
+slider.oninput=()=>slider.parentElement.style.setProperty('--split',slider.value+'%')
+byId('day').onclick=()=>{
+  selectDayNight()
+  slider.value=50
+  slider.oninput()
+  render()
+  if(!grid.hidden) mode.click()
+}
+render()
+if(location.hash==='#day') byId('day').click()
+</script>
+</html>

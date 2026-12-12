@@ -18,7 +18,7 @@ func _try_poke(screen_pos: Vector2) -> void:
 	var origin := camera.project_ray_origin(screen_pos)
 	var direction := camera.project_ray_normal(screen_pos)
 	var query := PhysicsRayQueryParameters3D.create(
-		origin, origin + direction * 100.0, _soft.collision_mask
+		origin, origin + direction * 100.0, _soft.collision_mask | _soft.collision_layer
 	)
 	var result := _soft.get_world_3d().direct_space_state.intersect_ray(query)
 	if result.is_empty() or result["collider"] != _soft:

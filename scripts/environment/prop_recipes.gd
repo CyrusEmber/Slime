@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BeachParts = preload("res://scripts/environment/beach_parts.gd")
 const IsletAssets = preload("res://scripts/environment/islet_assets.gd")
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
 const PropsGen = preload("res://scripts/gen/props.gd")
@@ -13,6 +14,7 @@ const INTEGER_RANGES := {
 const PARTS_BY_KIND := {"grass": ["body"], "stone": ["body"], "palm": ["trunk", "crown"]}
 
 var _variants: Dictionary[String, Array] = {}
+var _beach: BeachParts
 
 
 func load_config(library: MaterialLibrary, path := CONFIG_PATH) -> bool:
@@ -25,6 +27,11 @@ func configure(entries: Variant, library: MaterialLibrary) -> bool:
 	for id: String in entries:
 		if not _validate(id, entries[id], library):
 			return false
+		if entries[id].has("shape") and _beach == null:
+			var beach := BeachParts.new()
+			if not beach.load_parts():
+				return _invalid(id, "missing Blender mesh parts")
+			_beach = beach
 	var variants: Dictionary[String, Array] = {}
 	for id: String in entries:
 		var entry: Dictionary = entries[id]
@@ -59,6 +66,10 @@ func _validate(id: String, entry: Variant, library: MaterialLibrary) -> bool:
 	var kind: Variant = entry.get("kind")
 	if not kind is String or not PARTS_BY_KIND.has(kind):
 		return _invalid(id, "kind: expected grass, stone or palm")
+	if entry.has("shape"):
+		var field := BeachParts.invalid_field(kind, entry.shape)
+		if not field.is_empty():
+			return _invalid(id, "invalid shape." + field)
 	for field: String in INTEGER_RANGES:
 		if field == "blades" and kind != "grass":
 			continue
@@ -87,6 +98,8 @@ func _is_whole_number(value: Variant, min_value: int, max_value: int) -> bool:
 
 
 func _make_variant(entry: Dictionary, seed_value: int) -> Dictionary:
+	if entry.has("shape"):
+		return _beach.build(entry, seed_value)
 	match entry["kind"]:
 		"grass":
 			return {"body": IsletAssets.grass_tuft(int(entry["blades"]), seed_value)}

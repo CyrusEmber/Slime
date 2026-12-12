@@ -2,6 +2,8 @@
 param(
     [Parameter(ParameterSetName = 'Playground')]
     [switch]$Playground,
+    [Parameter(ParameterSetName = 'Pcg')]
+    [switch]$Pcg,
     [Parameter(ParameterSetName = 'CrawlPlayground')]
     [switch]$CrawlPlayground,
     [Parameter(ParameterSetName = 'AlpineLake')]
@@ -9,28 +11,28 @@ param(
     [Parameter(ParameterSetName = 'Phase1')]
     [switch]$Phase1,
     [Parameter(ParameterSetName = 'Phase2')]
-    [switch]$Phase2
+    [switch]$Phase2,
+    [Parameter(ParameterSetName = 'Phase3')]
+    [switch]$Phase3
 )
 
-$godotExecutable = 'D:\Godot\Godot_v4.7.2-stable_mono_win64.exe'
-if (-not (Test-Path -LiteralPath $godotExecutable -PathType Leaf)) {
-    $godotExecutable = 'E:\Godot\Godot_v4.7.2-stable_mono_win64.exe'
-}
-if (-not (Test-Path -LiteralPath $godotExecutable -PathType Leaf)) {
-    throw "Slime's Godot executable was not found under D:\Godot or E:\Godot."
-}
+$godotExecutable = & (Join-Path $PSScriptRoot 'tools/godot-path.ps1')
 
 $godotArguments = @('--path', ('"{0}"' -f $PSScriptRoot))
-if ($Playground) {
-    $godotArguments += 'res://scenes/playground.tscn'
+if ($Pcg) {
+    $godotArguments += 'res://scenes/pcg_test.tscn'
+} elseif ($Playground) {
+    $godotArguments += 'res://scenes/play_test.tscn'
 } elseif ($CrawlPlayground) {
-    $godotArguments += 'res://scenes/crawl_playground.tscn'
+    $godotArguments += @('--', '--crawl')
 } elseif ($AlpineLake) {
-    $godotArguments += 'res://scenes/alpine_demo.tscn'
+    $godotArguments += @('--', '--alpine')
 } elseif ($Phase1) {
     $godotArguments += @('--script', 'res://scripts/phase_one_main.gd')
 } elseif ($Phase2) {
     $godotArguments += @('--script', 'res://scripts/phase_one_main.gd', '--', '--phase-two')
+} elseif ($Phase3) {
+    $godotArguments += @('--', '--phase-three')
 }
 
 Start-Process -FilePath $godotExecutable -ArgumentList $godotArguments `

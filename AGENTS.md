@@ -1,102 +1,44 @@
-# AGENTS.md — SlimeGame
+# SlimeGame
 
-Godot 4.7.2 / Forward+ / Jolt Physics.
+Godot 4.7.2 · Forward+ · Jolt Physics
+
+## Everyday workflow
+
+1. Search the relevant code and module guide. Respect existing work. Skip `docs/archive/`.
+2. Make the smallest useful change. For a feature, briefly state the goal and how to verify it.
+3. Run the check that would catch a regression. Inspect visible changes in play or matched views.
+4. Report results and remaining risks. Update only the contracts or instructions that changed.
+
+Proceed with reversible work. Ask when a consequential choice needs the user's judgment.
+Use OpenSpec for complex, long-running changes when it helps coordination. Define interfaces and file ownership when splitting work. Keep implementation, verification and acceptance distinct. Validate changed specs with `openspec validate <name> --strict` and archive after acceptance.
 
 ## Running Slime on Windows
 
-Use `./run-slime.ps1` to launch the project with its default Godot executable at
-`D:\Godot\Godot_v4.7.2-stable_mono_win64.exe`. Pass `-Playground` to open the
-island playground directly. Pass `-CrawlPlayground` to open the obstacle course
-or `-AlpineLake` to open the lakeshore demo. Both have a physics panel on Tab.
-
-For headless checks, use the matching
-`D:\Godot\Godot_v4.7.2-stable_mono_win64_console.exe` with `--path` pointing to
-this repository. Run both launch modes through approved desktop execution in
-Codex. The sandboxed Godot process reports missing .NET assemblies even though
-the installed files are available during a desktop launch.
-
-## Project MCP servers
-
-Both servers are configured in `.codex/config.toml` for trusted Codex workspaces.
-
-- **Godot** — Run `./tools/start-slime-mcp.ps1` before opening a Slime chat. Use MCP to run and inspect the project. Make scene changes through JSON and generators.
-- **Blender** — Open a Slime `.blend` file and start the Blender MCP add-on server. MCP acts on the currently open file.
-
-## Commands
+Use approved desktop execution for Godot in Codex. Sandboxed Mono can report missing assemblies.
+Use `./run-slime.ps1` for the island, or select `-Pcg`, `-Playground`, `-CrawlPlayground`, `-AlpineLake`, `-Phase1`, `-Phase2` or `-Phase3` (island survival).
+Godot defaults to the 4.7.2 Mono installation under D:\Godot or E:\Godot. Set `GODOT` to override the executable. Use the console executable for headless checks with `--path` set to this repository.
 
 | Goal | Command |
 |---|---|
-| Run all tests | `python tests/run.py` |
-| Run named tests | `python tests/run.py bounce movement` |
-| Full round | `python tools/round.py <label> <baseline> [shots…]` |
-| Review splash motion | `python tools/review_splash.py <baseline> <candidate> <review_label>` |
-| Publish the reviewed capture | `python tools/round.py <label> --promote` |
-| Test the round tool | `python tests/test_round.py` |
-| Check doc drift | `python tools/doc_drift.py` |
-| List open changes | `openspec list` |
-| Validate a change | `openspec validate <change> --strict` |
-| Archive a settled change | `openspec archive <change>` |
-| Capture shots only | `godot --path . --script res://tools/shoot.gd -- <label> [shots…]` |
-| Shot presets | `hero beach islet_overview along_shore reef seabed_detail grass_detail palm_detail wall_detail cloud_bank` |
+| Focused gameplay check | `./verify.ps1 bounce movement` |
+| Gameplay integration or full verification | `./verify.ps1` |
+| Docs, scenes and Python tests only | `./verify.ps1 -Quick` |
+| Regenerate both scenes | `python tools/generate_entries.py` |
+| Visual comparison | `python tools/round.py <label> <baseline> [shots…]` |
 
-If Godot is off `PATH`, set `GODOT` to the console executable, for example `E:\Godot\Godot_v4.7.2-stable_mono_win64_console.exe`.
-
-## Document map
-
-| I want to know | Read |
-|---|---|
-| How to run / how to verify | This file |
-| Terrain, water, grass, props rules | `docs/modules/islet-environment.md` |
-| Prop variants, instance data and batching | `docs/modules/procedural-props.md` |
-| Material recipes and surface wetness | `docs/modules/materials.md` |
-| Lighting, sky, post-process, camera presets | `docs/modules/render-rig.md` |
-| Slime physics, impulse, jump, poke | `docs/modules/slime.md` |
-| Style contract and metric targets | `docs/contract.md` |
-| Game design overview and index | `docs/design/README.md` |
-| Stage roadmap and per-stage premises | `docs/design/roadmap.md` |
-| Slime form comparison, movement, 3C, physics, volume | `docs/design/slime/` |
-| Void inventory, environment gates, phase 1 content | `docs/design/inventory/`, `docs/design/world/`, `docs/design/phase1/` |
-| Why a design round was kept or reverted | `docs/design/iterations/` |
-| Undecided or unproven ideas | `docs/ideas/` |
-| Why a direction was chosen or rejected | `docs/decisions/` |
-| Planned mechanism or gameplay work | `openspec/changes/<topic>/` |
-| Adopted behavioural specs | `openspec/specs/` |
-| How to capture and review a visual round | [Visual rounds](docs/playbook.md#visual-rounds) |
-| What changed in past rounds | `docs/diorama-reviews/index.md` |
-
-## Choosing an approach
-
-Proceed directly when the change is reversible and stays within one round.
-Ask once — question, default and cost in the same message — when it is not.
-Open an OpenSpec change when an observable requirement changes. Archive it
-when the behaviour and evidence are accepted.
-Make each OpenSpec change parallel-ready. Define shared interfaces before
-splitting independent tasks, then list each task's file ownership,
-dependencies, focused verification, and place in the integration order.
-
-## Done definition
-
-For a known fix, run the check that could catch the regression. Use the full headless suite for gameplay integration. For documentation changes, verify declared references and validate any changed OpenSpec item.
-
-A visual round needs a passing full suite, `DOC_DRIFT none`, before/after captures and measured values. Define observable visual targets from the reference before editing. Review matched shots and replay, fix visible misses within scope, and recapture before handoff. Follow [Visual rounds](docs/playbook.md#visual-rounds) for the self-review. Promote the evidence and archive the spec once accepted.
-
-For water and ripple work, do not add or require CPU/GPU parity tests or byte-identical capture comparisons. Review the visible behaviour in play or in the relevant before/after views. Keep focused gameplay checks and visual-round metrics.
-
-Use the surrounding conventions and the [Godot GDScript style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html) for new or modified scripts. A failed behavioural assertion must make the test command exit nonzero.
+For MCP, run `./tools/start-slime-mcp.ps1` before opening the chat. Use Godot MCP to inspect the project. Blender MCP operates on the open file with the add-on server running.
 
 ## Hard rules
 
-1. Never edit nodes directly in `.tscn` files. Scenes come only from generator scripts reading JSON.
-2. Never hand-place objects to fix a frame.
-3. Never change more than 2 parameter groups per round.
-4. Record the metrics before reporting a visual round complete.
-5. Never pass a metric by lowering resolution or editing thresholds inside check scripts.
-6. Never change the number of palette hue groups. Variation via lightness and saturation only.
-7. Do not read `docs/archive/`.
+- Keep exactly two generated scenes, `scenes/pcg_test.tscn` and `scenes/play_test.tscn`. Change `data/entries.json`, presets and generators. Never edit scene nodes by hand or add subscenes.
+- Never hand-place objects to fix a shot. Keep palette hue groups fixed. Vary lightness and saturation.
+- Preserve behavioral thresholds and resolution. Failed assertions must make the command fail. Follow local conventions and the [GDScript style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html).
+- For significant visual work follow [Visual rounds](docs/playbook.md#visual-rounds). Limit a controlled round to two parameter groups. Record measurements and review matched views or replays before handoff. Publish after acceptance.
+- For water and ripples use visible behavior, focused gameplay checks and round metrics. Skip CPU/GPU parity tests and byte-identical capture comparisons.
 
-## Reading contract
+## Where to look
 
-1. Run `python tools/doc_drift.py` first. Fix drift before anything else.
-2. `grep` before reading a full file.
-3. Read the module doc before touching that module's files.
-4. Read by line range. Never read more than 80 lines at once unless a file is known to be small.
+- [Entries and presets](docs/modules/scenes.md) · [Slime physics](docs/modules/slime.md) · [Forms](docs/modules/forms.md) · [Inventory](docs/modules/inventory.md)
+- [Island](docs/modules/islet-environment.md) · [Water](docs/modules/water.md) · [Props](docs/modules/procedural-props.md) · [Materials](docs/modules/materials.md) · [Render rig](docs/modules/render-rig.md)
+- [Design](docs/design/README.md) · [Roadmap](docs/design/roadmap.md) · [Visual contract](docs/contract.md) · [Reviews](docs/diorama-reviews/index.md)
+- Adopted behavior lives in `openspec/specs/`, active plans in `openspec/changes/`, and major decisions in `docs/decisions/`.

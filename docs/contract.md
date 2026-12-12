@@ -20,6 +20,8 @@ Numeric targets live in `data/metric_targets.json`. `python tools/round.py` read
 
 Reference-delta keys (`delta_luma`, `delta_hue_hist`, `delta_sat`, `delta_edge`) are in the `reference` section of that file and apply only when `--reference ref/ref.png` is passed to the measure step.
 
+The round command applies reference bounds to each measured shot when using the reference. A missing required metric stops the round. Shadow hue is inapplicable when there are no colored shadow samples. A measured miss stays pending for review.
+
 ## Round report format (no adjectives)
 
 ```

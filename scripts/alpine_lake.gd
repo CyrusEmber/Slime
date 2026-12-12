@@ -9,7 +9,7 @@ var rng := RandomNumberGenerator.new()
 var noise := FastNoiseLite.new()
 var matte := StandardMaterial3D.new()
 var two_sided := StandardMaterial3D.new()
-var obstacles := StaticBody3D.new()
+var obstacles: StaticBody3D
 
 func _ready() -> void:
 	rng.seed = 8317
@@ -19,6 +19,7 @@ func _ready() -> void:
 	matte.roughness = 0.83
 	two_sided = matte.duplicate()
 	two_sided.cull_mode = BaseMaterial3D.CULL_DISABLED
+	obstacles = StaticBody3D.new()
 	add_child(obstacles)
 	_make_shore()
 	_make_mountains()

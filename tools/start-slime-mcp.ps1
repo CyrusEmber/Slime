@@ -35,14 +35,7 @@ if (-not (Test-Path -LiteralPath $entryPoint -PathType Leaf)) {
     Invoke-Checked npm.cmd @('--prefix', $serverDirectory, 'run', 'build')
 }
 
-$godotExecutable = @($env:GODOT_PATH,
-    'D:/Godot/Godot_v4.7.2-stable_mono_win64_console.exe',
-    'E:/Godot/Godot_v4.7.2-stable_mono_win64_console.exe') |
-    Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
-    Select-Object -First 1
-if (-not $godotExecutable) {
-    throw 'Could not find the Godot 4.7.2 Mono console executable. Set GODOT_PATH to its absolute path.'
-}
+$godotExecutable = & (Join-Path $PSScriptRoot 'godot-path.ps1') -Console
 
 $daemonFile = Join-Path $projectRoot '.godot/mcp-daemon.json'
 $errorLog = Join-Path $mcpDirectory 'godot-mcp.stderr.log'

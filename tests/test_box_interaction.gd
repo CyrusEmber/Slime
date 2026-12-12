@@ -29,7 +29,7 @@ func _initialize() -> void:
 	)
 
 func _spawn(slime_pos: Vector3, box_pos: Vector3) -> void:
-	_room = load("res://scenes/test_room.tscn").instantiate()
+	_room = preload("res://scripts/gen/preset.gd").build("test_room")
 	_slime = _room.get_node("Slime")
 	_box = _room.get_node("Box")
 	_slime.position = slime_pos

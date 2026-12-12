@@ -3,7 +3,7 @@ extends SceneTree
 ## Throwaway probe: captures the same XZ from above and below the surface.
 ## Usage: godot --path . --script res://tools/probe_underwater.gd -- <label>
 
-const ISLET := preload("res://scenes/islet_graybox.tscn")
+const ISLET := preload("res://scenes/pcg_test.tscn")
 const FRAME := Vector2i(1280, 720)
 const XZ := Vector2(4.0, -6.0)
 

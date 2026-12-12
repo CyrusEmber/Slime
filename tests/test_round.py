@@ -27,7 +27,7 @@ class ReviewRoundTest(unittest.TestCase):
         self.baseline.mkdir(parents=True)
         manifest = {"hero": {"resolution": [16, 9]}}
         (self.baseline / "shots.json").write_text(json.dumps(manifest))
-        (self.baseline / "render_metrics.json").write_text('{"hero":{"frame_ms":2,"draw_calls":40}}')
+        (self.baseline / "render_metrics.json").write_text('{"hero":{"frame_ms":2,"draw_calls":40,"primitives":100}}')
         Image.new("RGB", (16, 9), (100, 70, 50)).save(self.baseline / "hero.png")
         self.reviews = self.tmp / "reviews"
         self.reviews.mkdir()
@@ -37,7 +37,6 @@ class ReviewRoundTest(unittest.TestCase):
                                          INDEX=self.index, REFERENCE=self.tmp / "no-reference"))
         self.enterContext(patch.object(round_tool, "git", return_value="abc123"))
         self.enterContext(patch.dict("os.environ", {"GODOT": "mock-godot"}))
-        self.run_stage = round_tool.run
         self.stages = []
         self.fail_at = ""
         self.enterContext(patch.object(round_tool, "run", self.dispatch))
@@ -51,7 +50,70 @@ class ReviewRoundTest(unittest.TestCase):
         if stage == "shoot":
             shutil.copytree(self.baseline, self.captures / cmd[6], dirs_exist_ok=True)
         else:
-            self.run_stage(cmd, stage)
+            subprocess.run(cmd, check=True, capture_output=True)
+
+    def test_reference_targets_and_required_metrics(self):
+        row = {key: limits.get("min", 0) for key, limits in round_tool.load_targets()["all_shots"].items()}
+        self.assertTrue(round_tool.check_targets({"hero": row}))
+        with self.assertRaisesRegex(ValueError, "hero.delta_luma"):
+            round_tool.check_targets({"hero": row}, reference=True)
+        row.update({key: 0 for key in round_tool.load_targets()["reference"]})
+        self.assertTrue(round_tool.check_targets({"hero": row}, reference=True))
+        row["delta_luma"] = 1.0
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertFalse(round_tool.check_targets({"hero": row}, reference=True))
+        self.assertIn("FAIL  hero.delta_luma=", output.getvalue())
+        self.assertFalse(round_tool.check_targets({"hero": row}))
+        del row["primitives"]
+        with self.assertRaisesRegex(ValueError, "hero.primitives"):
+            round_tool.check_targets({"hero": row})
+
+    def test_missing_hue_requires_explicit_zero_samples(self):
+        row = {k: v.get("min", 0) for k, v in round_tool.load_targets()["all_shots"].items()}
+        del row["shadow_hue_deg"]
+        with self.assertRaisesRegex(ValueError, "hero.shadow_hue_deg"):
+            round_tool.check_targets({"hero": row})
+        for count in (1, -1, False, None):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "hero.shadow"):
+                round_tool.check_targets({"hero": {**row, "shadow_sample_count": count}})
+        row["shadow_sample_count"] = 0
+        self.assertTrue(round_tool.check_targets({"hero": row}))
+        row["shadow_hue_deg"] = 220
+        with self.assertRaisesRegex(ValueError, "hero.shadow_sample_count"):
+            round_tool.check_targets({"hero": row})
+
+    def test_reference_used_by_capture(self):
+        ref = self.tmp / "ref.png"
+        Image.new("RGB", (16, 9), "white").save(ref)
+        with patch.object(round_tool, "REFERENCE", ref), contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(round_tool.main(["new", "base"]), 0)
+        self.assertIn("FAIL  hero.delta_luma=", output.getvalue())
+        self.assertFalse(round_tool.read_json(self.captures / "new/meta.json")["targets_ok"])
+        self.assertIn("pending", self.index.read_text())
+
+    def test_review_attachments_and_index_sections(self):
+        self.index.write_text("| Date | Label | Commit | Change | Metrics | Verdict |\n"
+                              "|---|---|---|---|---|---|\n\n## Characters\n| Date | Character | Review |\n")
+        self.assertEqual(round_tool.main(["new", "base"]), 0)
+        index = self.index.read_text()
+        self.assertLess(index.index("| new |"), index.index("## Characters"))
+        replay = self.captures / "new/jump.gif"
+        replay.write_bytes(b"replay")
+        self.assertEqual(round_tool.main(["new", "--attach", "../base/hero.png"]), 1)
+        self.assertEqual(round_tool.main(["new", "--attach", "jump.gif"]), 0)
+        replay.unlink()
+        self.assertEqual(round_tool.main(["new", "--promote"]), 1)
+        self.assertEqual(self.index.read_text(), index)
+        replay.write_bytes(b"changed")
+        self.assertEqual(round_tool.main(["new", "--promote"]), 1)
+        self.assertFalse(list(self.reviews.glob("*-new")))
+        replay.write_bytes(b"replay")
+        for _ in range(2):
+            self.assertEqual(round_tool.main(["new", "--promote"]), 0)
+        dest, = self.reviews.glob("*-new")
+        self.assertEqual((dest / "jump.gif").read_bytes(), b"replay")
+        self.assertEqual(self.index.read_text().count("| new |"), 1)
+        self.assertEqual(round_tool.main(["new", "--attach", "jump.gif"]), 1)
 
     def test_failed_stages_leave_label_retryable(self):
         for failed in ("shoot", "compare", "measure"):
@@ -76,6 +138,25 @@ class ReviewRoundTest(unittest.TestCase):
         dest, = self.reviews.glob("*-new")
         for src, name in round_tool.REVIEW_FILES.items():
             self.assertEqual((dest / name).read_bytes(), (self.captures / "new" / src).read_bytes())
+
+    def test_staged_evidence_is_verified_before_publish(self):
+        self.assertEqual(round_tool.main(["new", "base"]), 0)
+        (self.captures / "new/replay.mp4").write_bytes(b"reviewed")
+        self.assertEqual(round_tool.main(["new", "--attach", "replay.mp4"]), 0)
+        copy = shutil.copyfile
+
+        def corrupt_copy(src, dest):
+            copy(src, dest)
+            if dest.name == "replay.mp4":
+                dest.write_bytes(b"changed during publication")
+
+        with patch.object(shutil, "copyfile", side_effect=corrupt_copy):
+            self.assertEqual(round_tool.main(["new", "--promote"]), 1)
+        self.assertIn("| pending |", self.index.read_text())
+        self.assertFalse(list(self.reviews.glob("*-new")))
+        self.assertEqual(round_tool.main(["new", "--promote"]), 0)
+        dest, = self.reviews.glob("*-new")
+        self.assertEqual((dest / "replay.mp4").read_bytes(), b"reviewed")
 
     def test_damaged_evidence_is_not_published(self):
         self.assertEqual(round_tool.main(["new", "base", "hero"]), 0)

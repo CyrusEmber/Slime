@@ -7,13 +7,7 @@ func _initialize() -> void:
 	svp.own_world_3d = true
 	get_root().add_child(svp)
 
-	var scene: PackedScene = load("res://scenes/meadow.tscn")
-	if not scene:
-		push_error("shoot_scene.gd: cannot load meadow.tscn")
-		quit(1)
-		return
-
-	var meadow: Node = scene.instantiate()
+	var meadow := preload("res://scripts/gen/gen_scene.gd").new()
 	svp.add_child(meadow)
 
 	_capture.call_deferred(svp)

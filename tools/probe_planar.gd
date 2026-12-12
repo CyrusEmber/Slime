@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Capture the same reef sightline with the planar tier off, automatic and forced.
-const ISLET := preload("res://scenes/islet_graybox.tscn")
+const ISLET := preload("res://scenes/pcg_test.tscn")
 const OUTPUT := "res://screenshots/islet/"
 var viewport: SubViewport
 var directory: String

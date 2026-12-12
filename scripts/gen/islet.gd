@@ -1,6 +1,6 @@
 extends "res://scripts/environment/islet_graybox.gd"
 
-const Slime = preload("res://scenes/tunable_slime.tscn")
+const Preset := preload("res://scripts/gen/preset.gd")
 const SlimeWaterShader := preload("res://assets/shaders/slime_jelly_water.gdshader")
 const FollowCamera = preload("res://scripts/camera_follow.gd")
 const RenderRig := preload("res://scripts/render/islet_sunset.gd")
@@ -10,6 +10,7 @@ var camera_settings: Dictionary
 var camera: Camera3D
 var player: SoftBody3D
 var cargo: Node3D
+var course: Node3D
 var restart_pending := false
 var _render_settings: Dictionary
 var _environment_settings: Dictionary
@@ -39,7 +40,7 @@ func _ready() -> void:
 			get_node("/root/WetnessState").set_wetness(float(wetness))
 		else:
 			push_error("environment.weather.wetness: expected a number")
-	if not build_environment(environment, playable or force_ripples, _rain_rate(look)):
+	if not build_environment(environment, playable or force_ripples, _rain_rate(look), not playable):
 		return
 	_apply_water_weather(look)
 	_weather_rig = RenderRig.new()
@@ -49,6 +50,10 @@ func _ready() -> void:
 	if playable:
 		_start_player(environment["player_spawn_xz"], float(environment["water"]["level"]))
 		_spawn_driftwood(environment)
+		course = preload("res://scripts/gen/island_course.gd").new()
+		course.name = "WestTerrace"
+		course.configure(environment.west, environment.water)
+		add_child(course)
 		if environment.has("slime_cargo"):
 			cargo = SlimeCargo.new()
 			cargo.name = "SlimeCargo"
@@ -135,7 +140,7 @@ func _start_player(spawn: Array, water_level: float) -> void:
 
 
 static func create_player_slime() -> SoftBody3D:
-	var slime := Slime.instantiate() as SoftBody3D
+	var slime := Preset.build("tunable_slime") as SoftBody3D
 	slime.water_enabled = true
 	slime.charged_jump_enabled = false
 	slime.linear_stiffness = 0.5
@@ -190,7 +195,23 @@ func _spawn_driftwood(environment: Dictionary) -> void:
 	log.queue_free()
 	push_error("Could not find water deep enough for the driftwood near its anchor.")
 
+func start_course(survival := false) -> void:
+	if course.active:
+		return
+	if cargo != null:
+		cargo.free()
+		cargo = null
+	player.free()
+	player = null
+	var field := get_node_or_null("Ripples")
+	if field != null:
+		field.follow_player = true
+	course.start(camera, survival)
+
+
 func _physics_process(_delta: float) -> void:
+	if course.active:
+		return
 	if player.body_center().y < -5.0:
 		_restart()
 

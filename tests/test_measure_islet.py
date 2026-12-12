@@ -9,10 +9,20 @@ import unittest
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from measure_islet import measure
+from measure_islet import image_stats, measure
 
 
 class MeasureIsletTests(unittest.TestCase):
+    def test_shadow_sample_count(self):
+        image = Image.new("RGB", (4, 3), "black")
+        stats = image_stats(image)[0]
+        self.assertEqual(stats["shadow_sample_count"], 0)
+        self.assertNotIn("shadow_hue_deg", stats)
+        image.putpixel((0, 0), (0, 0, 100))
+        stats = image_stats(image)[0]
+        self.assertEqual(stats["shadow_sample_count"], 1)
+        self.assertAlmostEqual(stats["shadow_hue_deg"], 240, places=3)
+
     def test_roi(self):
         with tempfile.TemporaryDirectory() as directory:
             capture = Path(directory)

@@ -1,0 +1,5 @@
+[
+  {"name": "Main", "type": "Node3D", "properties": {"script": {"asset": "res://scripts/main.gd"}}},
+  {"name": "Lakeshore", "parent": ".", "preset": "alpine_lake"},
+  {"name": "SlimePhysics", "parent": ".", "preset": "slime_physics_menu", "properties": {"slime_path": {"variant": "NodePath(\"../Lakeshore/Slime\")"}}}
+]

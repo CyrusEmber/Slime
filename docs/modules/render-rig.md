@@ -51,6 +51,7 @@ python tools/round.py <label> <baseline> hero beach cloud_bank
 ```
 
 Compare the measured `shadow_hue_deg`, `luma_p50` and `clip_high` with the [visual targets](../contract.md#metric-targets).
+Only a recorded `shadow_sample_count` of zero permits an absent shadow hue.
 
 ## 6. Known traps
 

@@ -8,8 +8,9 @@
 
 | 文件 | 主题 |
 |---|---|
-| [`open-questions.md`](open-questions.md) | 全局未定项清单（原策划第 12 章） |
+| [`open-questions.md`](open-questions.md) | 备选方案、代价与重开条件 |
 | [`forms.md`](forms.md) | 未来史莱姆形态构想 |
+| [`armor.md`](armor.md) | 软体贴附可损耗岩壳的候选方案 |
 | [`damage-and-death.md`](damage-and-death.md) | 碎裂、死亡螺旋、惩罚机制 |
 | [`economy.md`](economy.md) | 转换器能源、资源消耗出口、制作复杂度 |
 | [`world-and-tech.md`](world-and-tech.md) | 世界规模、地图生成、多人、装备 |

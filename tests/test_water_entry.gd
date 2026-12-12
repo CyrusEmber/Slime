@@ -3,7 +3,7 @@ extends SceneTree
 ## Run headless for the drop regression. Pass a fresh label with Forward+ to
 ## capture the same drops over the islet seabed.
 const LOG := preload("res://scripts/environment/driftwood.gd")
-const ISLET := preload("res://scenes/islet_graybox.tscn")
+const ISLET := preload("res://scenes/pcg_test.tscn")
 const RIPPLE_FIELD := preload("res://scripts/environment/water_ripples.gd")
 const WATER_BODY := preload("res://scripts/environment/rigid_water_body.gd")
 const CLEARANCE := 0.55

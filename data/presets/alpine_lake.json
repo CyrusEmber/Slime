@@ -1,0 +1,15 @@
+[
+  {"resource": "SkyMaterial", "type": "ShaderMaterial", "properties": {"shader": {"asset": "res://assets/shaders/alpine_sky.gdshader"}}},
+  {"resource": "Sky", "type": "Sky", "properties": {"sky_material": {"ref": "SkyMaterial"}}},
+  {"resource": "Daylight", "type": "Environment", "properties": {"background_mode": 2, "sky": {"ref": "Sky"}, "ambient_light_source": 2, "ambient_light_color": {"variant": "Color(0.60, 0.72, 0.85, 1)"}, "ambient_light_sky_contribution": 0.28, "ambient_light_energy": 0.45, "tonemap_mode": 3, "tonemap_white": 5.0, "tonemap_exposure": 0.8, "fog_enabled": true, "fog_light_color": {"variant": "Color(0.64, 0.8, 0.86, 1)"}, "fog_density": 0.005, "fog_sky_affect": 0.12}},
+  {"resource": "LakeMaterial", "type": "ShaderMaterial", "properties": {"shader": {"asset": "res://assets/shaders/alpine_water.gdshader"}}},
+  {"resource": "LakeMesh", "type": "PlaneMesh", "properties": {"material": {"ref": "LakeMaterial"}, "size": {"variant": "Vector2(64, 64)"}}},
+  {"name": "Lakeshore", "type": "Node3D", "properties": {"script": {"asset": "res://scripts/alpine_lake.gd"}}},
+  {"name": "Environment", "type": "WorldEnvironment", "parent": ".", "properties": {"environment": {"ref": "Daylight"}}},
+  {"name": "Sun", "type": "DirectionalLight3D", "parent": ".", "properties": {"rotation_degrees": {"variant": "Vector3(-49, 23, 0)"}, "light_color": {"variant": "Color(1, 0.92, 0.78, 1)"}, "light_energy": 1.65, "shadow_bias": 0.055, "shadow_enabled": true, "directional_shadow_max_distance": 45.0}},
+  {"name": "Lake", "type": "MeshInstance3D", "parent": ".", "properties": {"layers": 8, "position": {"variant": "Vector3(0, -0.27, 0)"}, "mesh": {"ref": "LakeMesh"}, "cast_shadow": 0}},
+  {"name": "LakeReflection", "type": "ReflectionProbe", "parent": ".", "properties": {"position": {"variant": "Vector3(-0.6, 0.4, -8.3)"}, "size": {"variant": "Vector3(32, 4, 21)"}, "cull_mask": 1, "reflection_mask": 8, "ambient_mode": 0, "max_distance": 75.0}},
+  {"name": "LocalReflection", "type": "ReflectionProbe", "parent": ".", "properties": {"position": {"variant": "Vector3(0, 0.6, 0)"}, "update_mode": 1, "cull_mask": 9, "reflection_mask": 2, "ambient_mode": 0, "size": {"variant": "Vector3(5, 5, 5)"}, "max_distance": 72.0, "intensity": 1.55}},
+  {"name": "Slime", "parent": ".", "preset": "tunable_slime", "properties": {"position": {"variant": "Vector3(0, 0.7, 0)"}, "layers": 2}},
+  {"name": "Camera3D", "type": "Camera3D", "parent": ".", "properties": {"position": {"variant": "Vector3(0.14, 1.04, 2.58)"}, "fov": 47.0, "current": true, "script": {"asset": "res://scripts/camera_follow.gd"}, "target_path": {"variant": "NodePath(\"../Slime\")"}, "offset": {"variant": "Vector3(0, 0.42, 2.58)"}, "look_height": 0.16, "shoulder_offset": 0.14}}
+]

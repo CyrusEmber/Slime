@@ -1,0 +1,4 @@
+{
+  "pcg_test": {"root": "IsletGraybox", "script": "scripts/gen/islet.gd"},
+  "play_test": {"root": "Main", "script": "scripts/playground.gd"}
+}
