@@ -1,8 +1,8 @@
 extends SceneTree
 
 ## Exercise the same weather selection that creates the playable render rig.
-const REVIEW := preload("res://scenes/islet_graybox.tscn")
-const PLAYABLE := preload("res://scenes/islet.tscn")
+const REVIEW := preload("res://scenes/pcg_test.tscn")
+const PLAYABLE := preload("res://scenes/play_test.tscn")
 
 
 func _initialize() -> void:
@@ -37,9 +37,10 @@ func _check() -> void:
 	var frozen_count: int = frozen._waves.size()
 	wet.free()
 
-	var play := PLAYABLE.instantiate()
+	var entry := PLAYABLE.instantiate()
+	var play := entry.get_node("Islet")
 	play.weather_preset = "rainy"
-	root.add_child(play)
+	root.add_child(entry)
 	var play_rig := play.get_node("WeatherRig")
 	var field := play.get_node("Ripples")
 	var first_phase: float = play_rig._grade.get_shader_parameter("rain_phase")

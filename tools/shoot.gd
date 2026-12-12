@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Render named islet views. User arguments: output label, then optional shot names.
-const ISLET := preload("res://scenes/islet_graybox.tscn")
+const ISLET := preload("res://scenes/pcg_test.tscn")
 const FRAME := Vector2i(1280, 720)
 
 func _initialize() -> void:
@@ -15,6 +15,10 @@ func _capture() -> void:
 		quit(1)
 		return
 	var directory := ProjectSettings.globalize_path("res://screenshots/islet/" + label)
+	if FileAccess.file_exists(directory.path_join("shots.json")):
+		push_error("Capture already exists. Choose a fresh label: " + label)
+		quit(1)
+		return
 	if DirAccess.make_dir_recursive_absolute(directory) != OK:
 		push_error("Could not create " + directory)
 		quit(1)

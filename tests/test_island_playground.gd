@@ -1,8 +1,8 @@
 extends SceneTree
 
 ## Exercise the explicit playground entry and the controls used during play.
-const PLAYGROUND := preload("res://scenes/playground.tscn")
-const REVIEW := preload("res://scenes/islet_graybox.tscn")
+const PLAYGROUND := preload("res://scenes/play_test.tscn")
+const REVIEW := preload("res://scenes/pcg_test.tscn")
 const SLIME_WATER_SHADER := preload("res://assets/shaders/slime_jelly_water.gdshader")
 
 
@@ -13,7 +13,10 @@ func _initialize() -> void:
 func _check() -> void:
 	var review := REVIEW.instantiate()
 	root.add_child(review)
-	var clean := not review.has_node("PlaygroundTools")
+	var clean := (
+		not review.has_node("PlaygroundTools") and not review.has_node("Slime")
+		and review.has_node("Water") and root.get_camera_3d() != null
+	)
 	review.free()
 
 	var entry := PLAYGROUND.instantiate()

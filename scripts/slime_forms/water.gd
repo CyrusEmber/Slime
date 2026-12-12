@@ -3,7 +3,7 @@ extends Node3D
 signal landed(impact_speed_mps: float)
 signal water_surface_crossed(at: Vector2, velocity: Vector3)
 
-const SlimeScene := preload("res://scenes/tunable_slime.tscn")
+const Preset := preload("res://scripts/gen/preset.gd")
 
 var _slime: SoftBody3D
 var _spawn_center := Vector3.ZERO
@@ -14,7 +14,7 @@ func setup(
 		water: Dictionary
 ) -> void:
 	_spawn_center = center
-	_slime = SlimeScene.instantiate() as SoftBody3D
+	_slime = Preset.build("tunable_slime") as SoftBody3D
 	var body: Dictionary = profile.body
 	_slime.collision_layer = int(body.collision_layer)
 	_slime.mesh = _rest_mesh(_slime.mesh, _radius(profile, volume_ratio))
@@ -43,7 +43,7 @@ func setup(
 	_configure_controls(profile.control)
 	var surface: Dictionary = profile.material
 	var material := ShaderMaterial.new()
-	material.shader = load(surface.shader) as Shader
+	material.shader = load(water.get("slime_shader", surface.shader)) as Shader
 	material.set_shader_parameter("base_color", Color(surface.color))
 	material.set_shader_parameter("roughness", float(surface.get("roughness", 0.09)))
 	_slime.set_surface_override_material(0, material)

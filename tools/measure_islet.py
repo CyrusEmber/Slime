@@ -23,6 +23,7 @@ def image_stats(image):
     color_ids = (bits[:, :, 0] << 10) | (bits[:, :, 1] << 5) | bits[:, :, 2]
     shadow = np.deg2rad(hue[(luma < 0.25) & (saturation > 0.05)])
     scores = dict(
+        shadow_sample_count=int(shadow.size),
         luma_p50=float(np.median(luma)), clip_high=float((luma > 0.98).mean()),
         clip_low=float((luma < 0.02).mean()), saturation_mean=float(saturation.mean()),
         edge_density=float(np.hypot(gx, gy).mean() / 4),

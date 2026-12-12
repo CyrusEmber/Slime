@@ -9,7 +9,7 @@ var _max_jump := 0.0
 var _prev_cam := Vector3.ZERO
 
 func _initialize() -> void:
-	_room = load("res://scenes/test_room.tscn").instantiate()
+	_room = preload("res://scripts/gen/preset.gd").build("test_room")
 	root.add_child(_room)
 	_slime = _room.get_node("Slime")
 	_cam = _room.get_node("Camera3D")

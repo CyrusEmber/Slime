@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check module owner_files and inline `file.json#nested.key` references."""
+"""Check script coverage, module owner_files and inline `file.json#nested.key` references."""
 import json
 import re
 import sys
@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG_KEY = re.compile(r"`([^`\s]+\.json)#([^`\n]*)`")
 
 
-def check_module(doc: Path, root: Path) -> list[str]:
+def check_module(doc: Path, root: Path, owned=None) -> list[str]:
     text = doc.read_text(encoding="utf-8")
     lines = text.splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
@@ -30,6 +30,8 @@ def check_module(doc: Path, root: Path) -> list[str]:
     if not owners:
         return ["empty owner_files declaration"]
 
+    if owned is not None:
+        owned.update(owners)
     errors = [f"missing file {path}" for path in owners if not (root / path).is_file()]
     references = {}
     for path, key in CONFIG_KEY.findall(text):
@@ -57,9 +59,15 @@ def main() -> int:
         print("DOC_DRIFT no module guides in docs/modules")
         return 1
     passed = True
+    owned = set()
     for doc in modules:
-        for error in check_module(doc, ROOT):
+        for error in check_module(doc, ROOT, owned):
             print(f"DOC_DRIFT {doc.relative_to(ROOT).as_posix()}: {error}")
+            passed = False
+    for script in sorted((ROOT / "scripts").rglob("*.gd")):
+        path = script.relative_to(ROOT).as_posix()
+        if path not in owned:
+            print(f"DOC_DRIFT no module owner for {path}")
             passed = False
     if passed:
         print("DOC_DRIFT none")

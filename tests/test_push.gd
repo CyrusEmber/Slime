@@ -12,7 +12,7 @@ var _phase_frames := 0
 var _slime_start_x := 0.0
 
 func _initialize() -> void:
-	_room = load("res://scenes/test_room.tscn").instantiate()
+	_room = preload("res://scripts/gen/preset.gd").build("test_room")
 	root.add_child(_room)
 	_slime = _room.get_node("Slime")
 	_box = _room.get_node("Box")

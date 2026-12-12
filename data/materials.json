@@ -13,6 +13,9 @@
       "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.95
     }
   },
+  "beach_stone": {
+    "shader": "res://assets/shaders/environment/beach_stone.gdshader"
+  },
   "stone": {
     "shader": "res://assets/shaders/environment/prop_rock.gdshader",
     "uniforms": {

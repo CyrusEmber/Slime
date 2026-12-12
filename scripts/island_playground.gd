@@ -19,6 +19,7 @@ var _view := 0
 var _test_log: RigidBody3D
 var _panel: PanelContainer
 var _status: Label
+var _controls: Label
 
 
 func configure(island: Node3D, environment: Dictionary) -> void:
@@ -39,10 +40,12 @@ func configure(island: Node3D, environment: Dictionary) -> void:
 
 
 func _ready() -> void:
+	if "--phase-three" in OS.get_cmdline_user_args():
+		_run_action.call_deferred(KEY_P)
 	if DisplayServer.get_name() == "headless":
 		set_process(false)
 		return
-	layer = 10
+	layer = 1
 	_panel = PanelContainer.new()
 	_panel.position = Vector2(16, 16)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,6 +66,8 @@ func _ready() -> void:
 	_status = _label("", 14, Color("d0ece8"))
 	stack.add_child(_status)
 	var controls := [
+		"P  Survival  /  Core & colony",
+		"9  West terrace  /  Forms, backpack & kiln",
 		"T  Weather     1  Shore     2  Slime drop",
 		"3  End-first log     4  Broadside log",
 		"5  Wake     6  Slime density     7  Camera",
@@ -71,7 +76,8 @@ func _ready() -> void:
 	]
 	if _island.cargo != null:
 		controls.append("E  Swallow   Q  Spit where you look   8  Drop trial")
-	stack.add_child(_label("\n".join(controls), 14, Color("f2f5f3")))
+	_controls = _label("\n".join(controls), 14, Color("f2f5f3"))
+	stack.add_child(_controls)
 
 
 func _label(value: String, font_size: int, color: Color) -> Label:
@@ -85,6 +91,9 @@ func _label(value: String, font_size: int, color: Color) -> Label:
 
 func _process(_delta: float) -> void:
 	if not _panel.visible:
+		return
+	if _island.course.active:
+		_status.text = _island.course.progress()
 		return
 	var player: SoftBody3D = _island.player
 	var relative_y: float = player.body_center().y - _level
@@ -102,14 +111,46 @@ func _process(_delta: float) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	var keys := [KEY_T, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_F1]
+	var keys := [KEY_T, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_P, KEY_F1]
+	if _island.course.active:
+		keys = [KEY_0, KEY_9, KEY_B, KEY_T, KEY_F1]
+		if _island.course.colony != null:
+			keys = [KEY_B, KEY_T, KEY_F1]
 	if event.physical_keycode in keys:
 		get_viewport().set_input_as_handled()
 		_run_action.call_deferred(event.physical_keycode)
 
 
 func _run_action(key: Key) -> void:
+	if _island.course.active and key not in [KEY_0, KEY_9, KEY_B, KEY_T, KEY_F1]:
+		return
 	match key:
+		KEY_P:
+			_clear_test_log()
+			_island.camera.reset_orbit()
+			_island.start_course(true)
+			if _panel != null:
+				_panel.hide()
+		KEY_9:
+			_island.camera.reset_orbit()
+			if _island.course.active:
+				var state: Node3D = _island.course.player_state
+				state.spawn(state.form_id, state.checkpoint)
+				return
+			_clear_test_log()
+			_island.start_course()
+			if _controls != null:
+				_controls.text = "\n".join([
+					"WASD  Move    Space  Jump    Ctrl  Squeeze / dive",
+					"B  Toggle anchor crawl    Shift  Roll    Mouse  Poke",
+					"F  Form    E  Take    Q  Release    C  Eat",
+					"Tab  Backpack    G  Kiln    T  Weather",
+					"9  Den    0  Fall test    R  Reset to shore    F1  Hide",
+				])
+		KEY_B:
+			_island.course.toggle_crawl()
+		KEY_0:
+			_island.course.drop_trial()
 		KEY_T:
 			_island.set_weather("sunset" if _island.weather_preset == "rainy" else "rainy")
 		KEY_1:
@@ -137,7 +178,9 @@ func _run_action(key: Key) -> void:
 				_respawn(_shore, ground + _cargo_drop)
 				_set_view(0)
 		KEY_F1:
-			if _panel != null:
+			if _island.course.colony != null:
+				_island.course.colony.hud.visible = not _island.course.colony.hud.visible
+			elif _panel != null:
 				_panel.visible = not _panel.visible
 
 

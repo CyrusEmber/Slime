@@ -13,7 +13,7 @@ var _phase_frames := 0
 var _center := Vector3.ZERO
 
 func _initialize() -> void:
-	_room = load("res://scenes/test_room.tscn").instantiate()
+	_room = preload("res://scripts/gen/preset.gd").build("test_room")
 	root.add_child(_room)
 	_slime = _room.get_node("Slime")
 	_interaction = _room.get_node("Slime/Interaction")

@@ -4,7 +4,7 @@
 
 ### Requirement: Each capture set uses its own baseline and metrics
 
-Capture and review commands SHALL default to the islet set. With `--set pcg`, the capture command SHALL use the PCG scene and presets, and comparison and promotion SHALL use evidence from `screenshots/pcg`. PCG evidence SHALL include image statistics and the render counters `frame_ms`, `draw_calls` and `primitives` for each shot. Islet-only metrics SHALL apply only to the islet set.
+Capture and review commands SHALL default to the islet set. With `--set pcg`, the capture command SHALL use the existing `pcg_test` entry with the terrain preset, and comparison and promotion SHALL use evidence from `screenshots/pcg`. PCG evidence SHALL include image statistics and the render counters `frame_ms`, `draw_calls` and `primitives` for each shot. Islet-only metrics SHALL apply only to the islet set.
 
 #### Scenario: A PCG round uses matching PCG evidence
 - **WHEN** a baseline and candidate use the same PCG presets and camera settings

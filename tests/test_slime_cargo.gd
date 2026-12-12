@@ -1,6 +1,6 @@
 extends SceneTree
 
-const MAIN := preload("res://scenes/main.tscn")
+const MAIN := preload("res://scenes/play_test.tscn")
 const CargoMotion := preload("res://scripts/slime_cargo_motion.gd")
 const STILL_WATER := Vector2(5.5, -4.7)
 const LEVEL_GROUND := Vector3(22.0, 2.0, 16.0)

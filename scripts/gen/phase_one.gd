@@ -12,7 +12,7 @@ var config: Dictionary
 var player: Node3D:
 	get:
 		return player_state.body
-var player_state := Player.new()
+var player_state: Player
 var with_view := true
 var slot_fixture := false
 var phase_two := false
@@ -39,19 +39,24 @@ func _ready() -> void:
 	_build_slot(config.slot)
 	if not slot_fixture:
 		_build_route(route)
+	var spawn := _vector(config.spawn if slot_fixture else route.spawn)
+	if not _den.is_empty():
+		spawn = _vector(_den.spawn)
+	_start_course(route, spawn)
+
+
+func _start_course(route: Dictionary, spawn: Vector3, origin := Vector3.ZERO) -> void:
+	player_state = Player.new()
 	if not player_state.setup(config.forms, {} if slot_fixture else route.lake, config.switch):
 		return
 	add_child(player_state)
 	player_state.form_changed.connect(_on_form_changed)
-	var spawn := _vector(config.spawn if slot_fixture else route.spawn)
-	if not _den.is_empty():
-		spawn = _vector(_den.spawn)
 	player_state.checkpoint = spawn
 	player_state.spawn(config.forms[0], spawn)
 	if not slot_fixture:
 		_add_resources(route)
 		if not _den.is_empty():
-			_add_den()
+			_add_den(origin)
 	if with_view:
 		_add_view()
 		_on_form_changed(player_state.form_id, player)
@@ -118,17 +123,17 @@ func _add_resources(route: Dictionary) -> void:
 				resources.add_item(preset.kind, at)
 
 
-func _add_den() -> void:
+func _add_den(origin: Vector3) -> void:
 	var kiln := preload("res://scripts/gen/slime_kiln.gd").new()
 	kiln.name = "Kiln"
-	kiln.position = _vector(_den.kiln.origin)
+	kiln.position = origin + _vector(_den.kiln.origin)
 	kiln.setup(_den.kiln, resources)
 	add_child(kiln)
 	for point: Array in _den.clay:
-		resources.add_item(_den.kiln.ingredient, _vector(point))
+		resources.add_item(_den.kiln.ingredient, origin + _vector(point))
 	var marker := Label3D.new()
 	marker.text = "Lake clay"
-	marker.position = _vector(_den.clay.front()).lerp(_vector(_den.clay.back()), 0.5)
+	marker.position = origin + _vector(_den.clay.front()).lerp(_vector(_den.clay.back()), 0.5)
 	marker.position.y += 0.38
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.pixel_size = 0.003
@@ -217,7 +222,7 @@ func _build_lake(lake: Dictionary, bed_color: Color, water_color: Color) -> void
 	add_child(surface)
 
 
-func _build_slot(slot: Dictionary) -> void:
+func _build_slot(slot: Dictionary, origin := Vector3.ZERO) -> void:
 	var length: float = slot.length
 	var width: float = slot.width
 	var thickness: float = slot.wall_thickness
@@ -225,14 +230,14 @@ func _build_slot(slot: Dictionary) -> void:
 	var entrance: float = slot.entrance_z
 	for side in [-1.0, 1.0]:
 		var x: float = side * (width + thickness) * 0.5
-		add_box("SlotWall", Vector3(x, height * 0.5, entrance - length * 0.5),
+		add_box("SlotWall", origin + Vector3(x, height * 0.5, entrance - length * 0.5),
 				Vector3(thickness, height, length), WallColor)
-		_add_slot_lead(slot, side, entrance, 1.0)
+		_add_slot_lead(origin, slot, side, entrance, 1.0)
 		if not _den.is_empty():
-			_add_slot_lead(slot, side, entrance - length, -1.0)
+			_add_slot_lead(origin, slot, side, entrance - length, -1.0)
 
 
-func _add_slot_lead(slot: Dictionary, side: float, at_z: float, direction: float) -> void:
+func _add_slot_lead(origin: Vector3, slot: Dictionary, side: float, at_z: float, direction: float) -> void:
 	var width: float = slot.width
 	var height: float = slot.wall_height
 	var thickness: float = slot.wall_thickness
@@ -242,7 +247,7 @@ func _add_slot_lead(slot: Dictionary, side: float, at_z: float, direction: float
 	var center := Vector3(side * (width + spread) * 0.5, height * 0.5, at_z + direction * lead * 0.5)
 	center += Vector3(side * cos(angle), 0.0, -direction * sin(angle)) * thickness * 0.5
 	var wall_size := Vector3(thickness, height, Vector2(lead, spread).length())
-	var lead_wall := add_box("SlotLead", center, wall_size, WallColor)
+	var lead_wall := add_box("SlotLead", origin + center, wall_size, WallColor)
 	lead_wall.rotation.y = side * direction * angle
 
 
@@ -261,6 +266,7 @@ func add_box(label: String, center: Vector3, size: Vector3, color: Color) -> Sta
 	mesh.size = size
 	mesh.material = material
 	var visual := MeshInstance3D.new()
+	visual.name = "Surface"
 	visual.mesh = mesh
 	body.add_child(visual)
 	add_child(body, true)
@@ -291,6 +297,10 @@ func _add_view() -> void:
 	_status.position = Vector2(18.0, 12.0)
 	hud.add_child(_status)
 	add_child(hud)
+	_add_inventory()
+
+
+func _add_inventory() -> void:
 	if phase_two and resources != null:
 		var inventory := preload("res://scripts/slime_forms/inventory_hud.gd").new()
 		inventory.name = "InventoryHUD"

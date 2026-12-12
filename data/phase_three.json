@@ -1,0 +1,14 @@
+{
+  "initial_limit": 1.2,
+  "mature_limit": 1.8,
+  "child_volume": 0.35,
+  "parent_reserve": 0.75,
+  "growth_per_berry": 0.1,
+  "den_reach_m": 2.45,
+  "bowl_offset": [-1.25, 0.12, -0.82],
+  "bowl_reach_m": 1.85,
+  "berry": {"label": "Sunberry", "mass_kg": 0.05, "radius_m": 0.145, "color": "#ff953d", "buoyancy_density": 0.72},
+  "patches": [[0.96, 0.16, -4.85], [-3.35, 0.16, -3.65]],
+  "regrow_seconds": 12.0,
+  "follow_distance_m": 1.12
+}

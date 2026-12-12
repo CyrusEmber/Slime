@@ -1,0 +1,217 @@
+extends "res://scripts/gen/phase_one.gd"
+
+## The west terrace shares the island's water, weather, camera and collision world.
+const Preset := preload("res://scripts/gen/preset.gd")
+
+var origin: Vector3
+var anchor_crawl := false
+var active := false
+var colony: Node3D
+var _drop_height: float
+var _water: Dictionary
+var _crossing := false
+var _entry_sign: Label3D
+
+
+func configure(settings: Dictionary, water: Dictionary) -> void:
+	origin = _vector(settings.den_origin)
+	_drop_height = settings.drop_height_m
+	_water = water.duplicate()
+	_water["slime_shader"] = "res://assets/shaders/slime_jelly_water.gdshader"
+	_water.merge({"width": 64.0, "entry_z": 32.0, "ramp_end_z": -32.0})
+
+
+func _ready() -> void:
+	config = JSON.parse_string(FileAccess.get_file_as_string(CourseData))
+	_den = JSON.parse_string(FileAccess.get_file_as_string(DenData))
+	phase_two = true
+	with_view = false
+	set_physics_process(false)
+	_build_slot(config.slot, origin)
+	var barrier: Dictionary = config.route.wall
+	var lane := origin + Vector3(-3.3, 0.0, -2.5 - float(barrier.center[2]))
+	wall = add_box("BrittleWall", lane + _vector(barrier.center), _vector(barrier.size),
+			Color(config.route.colors.brittle))
+	for drop: Array in barrier.drops:
+		var at := lane + _vector(drop)
+		drop.assign([at.x, at.y, at.z])
+	_sign("Stone  /  Ram", Vector3.UP * 1.22, wall)
+	_sign("Water  /  Ctrl", origin + Vector3(0, 2.22, 0), self)
+	_entry_sign = _sign("9  /  Start forms and kiln", origin + _vector(_den.spawn) + Vector3.UP, self)
+	_build_mobility_lane()
+
+
+# Keep the course colliders exact while matching the island's dry stone walls.
+func add_box(label: String, center: Vector3, size: Vector3, color: Color) -> StaticBody3D:
+	var body := super(label, center, size, color)
+	var visual := body.get_node("Surface") as MeshInstance3D
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(center)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := Vector3i(ceili(size.x / 0.72), ceili(size.y / 0.4), ceili(size.z / 0.72))
+	var block := size / Vector3(count)
+	for x in count.x:
+		for y in count.y:
+			for z in count.z:
+				var at := (Vector3(x, y, z) + Vector3.ONE * 0.5) * block - size * 0.5
+				preload("res://scripts/environment/islet_assets.gd").add_wall_stone(
+						surface, at, 0.0, block, rng)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	if label != "BrittleWall":
+		material.albedo_color = Color(0.62, 0.64, 0.66)
+	visual.mesh = surface.commit()
+	visual.material_override = material
+	return body
+
+
+# Reuse the detached fixtures so dimensions, friction and clearances track the
+# physics presets. Only the selected bodies enter the island's physics world.
+func _build_mobility_lane() -> void:
+	var playground := Preset.build("crawl_playground")
+	var fixtures := playground.get_node("Course")
+	var turn := Basis(Vector3.UP, PI * 0.5)
+	var tunnel := origin + Vector3(-6.25, 0, -1.5)
+	for part in ["TunnelNorth", "TunnelSouth", "TunnelRoof"]:
+		var body := fixtures.get_node(part) as StaticBody3D
+		_take_fixture(body)
+		body.transform = Transform3D(turn, tunnel) * Transform3D(
+				body.basis, body.position - Vector3(32, 0, 0))
+	_sign("Ctrl  /  Tunnel", tunnel + Vector3.UP, self)
+	var ramp := fixtures.get_node("UphillRamp") as StaticBody3D
+	_take_fixture(ramp)
+	ramp.transform = Transform3D(turn, origin + Vector3(-9.8, 0, 4.7)) * Transform3D(
+			ramp.basis, ramp.position - Vector3(62, 0, -6))
+	_sign("Ramp", origin + Vector3(-9.8, 1.4, -2.2), self)
+	var step := fixtures.get_node("Step") as StaticBody3D
+	_take_fixture(step)
+	step.position = origin + Vector3(-9.8, step.position.y, -4.2)
+	step.rotate_y(PI * 0.5)
+	playground.free()
+
+	var room := Preset.build("test_room")
+	var box := room.get_node("Box") as RigidBody3D
+	_take_fixture(box)
+	box.position = origin + Vector3(-6.25, box.position.y, 3.0)
+	var timber := StandardMaterial3D.new()
+	timber.albedo_color = Color(config.route.colors.brittle)
+	box.get_node("BoxMesh").material_override = timber
+	_sign("Push", Vector3.UP * 0.75, box)
+	room.free()
+
+
+func _take_fixture(body: PhysicsBody3D) -> void:
+	body.owner = null
+	for child in body.get_children():
+		child.owner = null
+	body.reparent(self, false)
+
+
+func toggle_crawl() -> void:
+	anchor_crawl = not anchor_crawl
+	if player_state.form_id == "water":
+		var slime := player.get_node("Slime") as SoftBody3D
+		slime.release_crawl_anchors()
+		slime.anchor_crawl_enabled = anchor_crawl
+
+
+func _sign(title: String, at: Vector3, host: Node3D) -> Label3D:
+	var label := Label3D.new()
+	label.text = title
+	label.position = at
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.004
+	label.visibility_range_end = 15.0
+	host.add_child(label)
+	return label
+
+
+func start(follow: Camera3D, survival := false) -> void:
+	active = true
+	_entry_sign.queue_free()
+	camera = follow
+	camera.water_ramp_m = 0.0
+	camera.set_physics_process(true)
+	var route := {
+		"lake": _water,
+		"resources": [
+			{"kind": "water", "origin": [origin.x - 2.1, origin.y + 0.17, origin.z + 4],
+				"columns": 3, "rows": 2, "spacing": 0.35},
+			{"kind": "stone", "origin": [origin.x - 4.1, origin.y + 0.22, origin.z - 4.5],
+				"columns": 4, "rows": 2, "spacing": 0.4},
+		]
+	}
+	if survival:
+		route.resources.pop_front() # No water-drop healing in survival.
+	_start_course(route, origin + _vector(_den.spawn), origin)
+	if survival:
+		colony = preload("res://scripts/slime_forms/colony.gd").new()
+		colony.name = "Colony"
+		add_child(colony)
+		colony.setup(player_state, resources, origin, _vector(_den.spawn))
+	_add_inventory()
+	set_physics_process(true)
+
+
+func drop_trial() -> void:
+	player_state.spawn(player_state.form_id, player_state.checkpoint + Vector3.UP * _drop_height)
+
+
+func _on_form_changed(id: String, body: Node3D) -> void:
+	super(id, body)
+	var field := get_parent().get_node_or_null("Ripples")
+	if id == "water":
+		var slime := body.get_node("Slime") as SoftBody3D
+		slime.anchor_crawl_enabled = anchor_crawl
+		if field != null:
+			field.track_player(slime, _water.level)
+
+
+func _physics_process(_delta: float) -> void:
+	var center: Vector3 = player.body_center()
+	if absf(center.x) > 30.0 or absf(center.z) > 30.0 or center.y < -5.0:
+		resources.respawn()
+		return
+	var local := center - origin
+	var water := player_state.form_id == "water"
+	if water and absf(local.x) < float(config.slot.width) * 0.5 and local.y < 1.0:
+		if absf(local.z + float(config.slot.length) * 0.5) < 0.3:
+			_crossing = true
+		if _crossing and local.z < -float(config.slot.length):
+			_exited_slot = true
+	else:
+		_crossing = false
+	var depth := float(_water.level) - center.y
+	if depth > 0.05 and depth <= float(config.route.lake.surface_objective_depth_m) and water:
+		_visited_lake_surface = true
+	if not water and depth > 0.5 and player.body_is_grounded():
+		_visited_lake_bottom = true
+
+
+func progress() -> String:
+	var goals := PackedStringArray()
+	if not _break_requested:
+		goals.append("Ram wall")
+	if not _exited_slot:
+		goals.append("Squeeze")
+	if not _visited_lake_surface:
+		goals.append("Float")
+	if not _visited_lake_bottom:
+		goals.append("Sink as stone")
+	var items: Dictionary = resources.inventory_summary().counts
+	var task := "Through the gap to clay  /  E Collect"
+	var kiln := get_node("Kiln")
+	if kiln._remaining > 0.0:
+		task = "Firing clay"
+	elif is_instance_valid(kiln._finished):
+		task = "E  Collect the fired shell"
+	elif items.has("clay"):
+		task = "Return to the kiln  /  G Fire clay"
+	elif items.has("fired_shell"):
+		task = "Fired shell collected"
+	var form: String = FORM_LABELS[player_state.form_id]
+	if anchor_crawl and player_state.form_id == "water":
+		form += " (crawl)"
+	return "%s   |   %s\n%s" % [form, task,
+			"Form trials complete" if goals.is_empty() else "Trials   " + "   /   ".join(goals)]

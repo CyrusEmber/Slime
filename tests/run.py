@@ -3,7 +3,7 @@
 Headless test runner.
 
 Usage:
-    python tests/run.py              # all test_*.gd
+    python tests/run.py              # all project checks
     python tests/run.py bounce movement
 """
 import os
@@ -29,12 +29,12 @@ def godot_bin() -> str:
     sys.exit("godot not found: set the GODOT environment variable to the executable path")
 
 
-def run_one(godot: str, name: str) -> tuple[bool, str, str]:
+def run_one(godot: str, name: str, args=()) -> tuple[bool, str, str]:
     stem = name if name.startswith("test_") else f"test_{name}"
     script = f"res://tests/{stem}.gd"
     try:
         proc = subprocess.run(
-            [godot, "--headless", "--path", str(ROOT), "--script", script],
+            [godot, "--headless", "--path", str(ROOT), "--script", script, *args],
             capture_output=True, text=True, timeout=TIMEOUT_S, errors="replace",
         )
     except subprocess.TimeoutExpired:
@@ -62,7 +62,15 @@ def run_one(godot: str, name: str) -> tuple[bool, str, str]:
 
 
 def main() -> int:
-    names = sys.argv[1:] or sorted(p.stem for p in TESTS.glob("test_*.gd"))
+    names = sys.argv[1:]
+    if not names or names == ["--quick"]:
+        for args in (["tools/doc_drift.py"], ["tools/generate_entries.py", "--check"],
+                     ["-m", "unittest", "discover", "-b", "-s", "tests", "-p", "test_*.py"]):
+            if subprocess.run([sys.executable, "-B", *args], cwd=ROOT).returncode:
+                return 1
+        if names:
+            return 0
+        names = sorted(p.stem for p in TESTS.glob("test_*.gd"))
     if not names:
         sys.exit("no tests found")
 
@@ -70,13 +78,16 @@ def main() -> int:
     passed = failed = 0
 
     for name in names:
-        ok, metric, detail = run_one(godot, name)
-        if ok:
-            passed += 1
-            print(f"PASS {name}{'  ' + metric if metric else ''}")
-        else:
-            failed += 1
-            print(f"FAIL {name}{'  ' + detail if detail else ''}")
+        modes = ["idle", "jump", "crawl", "move_crawl"] if name.removeprefix("test_") == "playground_folding" else [None]
+        for mode in modes:
+            label = f"{name}/{mode}" if mode else name
+            ok, metric, detail = run_one(godot, name, ("--", mode) if mode else ())
+            if ok:
+                passed += 1
+                print(f"PASS {label}{'  ' + metric if metric else ''}")
+            else:
+                failed += 1
+                print(f"FAIL {label}{'  ' + detail if detail else ''}")
 
     total = passed + failed
     print(f"\nSUMMARY {passed}/{total}")

@@ -10,7 +10,7 @@ var _jump_played := false
 var _jump_played_before_release := false
 
 func _initialize() -> void:
-	_room = load("res://scenes/test_room.tscn").instantiate()
+	_room = preload("res://scripts/gen/preset.gd").build("test_room")
 	root.add_child(_room)
 	_slime = _room.get_node("Slime")
 	_squish = _room.get_node("Slime/SquishSound")

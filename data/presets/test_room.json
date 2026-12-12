@@ -1,0 +1,19 @@
+[
+  {"resource": "Env_1", "type": "Environment", "properties": {"background_mode": 1, "background_color": {"variant": "Color(0.12, 0.14, 0.18, 1)"}, "ambient_light_source": 2, "ambient_light_color": {"variant": "Color(0.65, 0.68, 0.75, 1)"}, "ambient_light_energy": 0.8}},
+  {"resource": "BoxShape_ground", "type": "BoxShape3D", "properties": {"size": {"variant": "Vector3(20, 0.2, 20)"}}},
+  {"resource": "PhysicsMat_ground", "type": "PhysicsMaterial", "properties": {"friction": 0.3}},
+  {"resource": "BoxMesh_ground", "type": "BoxMesh", "properties": {"size": {"variant": "Vector3(20, 0.2, 20)"}}},
+  {"resource": "BoxShape_box", "type": "BoxShape3D", "properties": {"size": {"variant": "Vector3(1, 1, 1)"}}},
+  {"resource": "BoxMesh_box", "type": "BoxMesh", "properties": {"size": {"variant": "Vector3(1, 1, 1)"}}},
+  {"name": "TestRoom", "type": "Node3D"},
+  {"name": "WorldEnvironment", "type": "WorldEnvironment", "parent": ".", "properties": {"environment": {"ref": "Env_1"}}},
+  {"name": "DirectionalLight3D", "type": "DirectionalLight3D", "parent": ".", "properties": {"transform": {"variant": "Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75, 0.433013, 0, 10, 0)"}, "light_energy": 1.2, "shadow_enabled": true}},
+  {"name": "Camera3D", "type": "Camera3D", "parent": ".", "properties": {"transform": {"variant": "Transform3D(1, 0, 0, 0, 0.840042, 0.542530, 0, -0.542530, 0.840042, 0, 5, 7)"}, "fov": 60.0, "script": {"asset": "res://scripts/camera_follow.gd"}, "target_path": {"variant": "NodePath(\"../Slime\")"}}},
+  {"name": "Ground", "type": "StaticBody3D", "parent": ".", "properties": {"physics_material_override": {"ref": "PhysicsMat_ground"}}},
+  {"name": "GroundCollision", "type": "CollisionShape3D", "parent": "Ground", "properties": {"shape": {"ref": "BoxShape_ground"}}},
+  {"name": "GroundMesh", "type": "MeshInstance3D", "parent": "Ground", "properties": {"mesh": {"ref": "BoxMesh_ground"}}},
+  {"name": "Slime", "parent": ".", "preset": "tunable_slime", "properties": {"transform": {"variant": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)"}}},
+  {"name": "Box", "type": "RigidBody3D", "parent": ".", "properties": {"transform": {"variant": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.5, 0)"}, "mass": 1.0, "collision_layer": 1, "collision_mask": 1}},
+  {"name": "BoxCollision", "type": "CollisionShape3D", "parent": "Box", "properties": {"shape": {"ref": "BoxShape_box"}}},
+  {"name": "BoxMesh", "type": "MeshInstance3D", "parent": "Box", "properties": {"mesh": {"ref": "BoxMesh_box"}}}
+]

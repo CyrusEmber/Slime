@@ -12,26 +12,30 @@ func _run() -> void:
 	course.phase_two = true
 	course.with_view = false
 	root.add_child(course)
+	quit(0 if await _kiln_trip(course, Vector3.ZERO) else 1)
+
+
+func _kiln_trip(course: Node3D, origin: Vector3) -> bool:
 	var kiln := course.get_node("Kiln")
 	await _ticks(30)
 	var reached_kiln := await _move(&"move_right", func() -> bool:
-		return course.player.body_center().x > 1.1, 120)
+		return (course.player.body_center() - origin).x > 1.1, 120)
 	await _press(&"den_interact")
 	var missing: bool = reached_kiln and kiln._remaining == 0.0 and _loose_shells(course) == 0
 	await _move(&"move_left", func() -> bool:
-		return course.player.body_center().x < 0.06, 120)
+		return (course.player.body_center() - origin).x < 0.06, 120)
 	Input.action_press("crawl")
 	var shore := await _move(&"move_forward", func() -> bool:
-		return course.player.body_center().z < -4.75, 900)
+		return (course.player.body_center() - origin).z < -4.75, 900)
 	Input.action_release("crawl")
 	await _press(&"cargo_collect")
 	var clay: bool = course.resources.carried.size() == 1 and course.resources.carried[0].kind == "clay"
 	Input.action_press("crawl")
 	var returned := await _move(&"move_back", func() -> bool:
-		return course.player.body_center().z > 3.9, 900)
+		return (course.player.body_center() - origin).z > 3.9, 900)
 	Input.action_release("crawl")
 	var home := await _move(&"move_right", func() -> bool:
-		return course.player.body_center().x > 1.07, 120)
+		return (course.player.body_center() - origin).x > 1.07, 120)
 	await _press(&"den_interact")
 	var started: bool = kiln._remaining > 0.0 and course.resources.carried.is_empty()
 	await _press(&"den_interact")
@@ -48,7 +52,7 @@ func _run() -> void:
 	print("firing_s=", duration, " shore=", shore, " clay=", clay, " returned=", returned,
 			" home=", home, " started=", started, " produced=", produced, " picked=", picked,
 			" end=", course.player.body_center())
-	quit(0 if missing and hauled and started and produced and picked else 1)
+	return missing and hauled and started and produced and picked
 
 
 func _loose_shells(course: Node3D) -> int:

@@ -19,7 +19,7 @@ var _phase := "settle"
 var _phase_frames := 0
 
 func _initialize() -> void:
-	_room = load("res://scenes/test_room.tscn").instantiate()
+	_room = preload("res://scripts/gen/preset.gd").build("test_room")
 	root.add_child(_room)
 	_slime = _room.get_node("Slime")
 	_slime.position = Vector3(0, 2.0, 0)

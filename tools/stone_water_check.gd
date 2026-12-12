@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Place the review stones on the meadow seabed and toggle the scene water.
-const MEADOW := preload("res://scenes/meadow.tscn")
+const MEADOW := preload("res://scripts/gen/gen_scene.gd")
 const ReviewGroup = preload("res://tools/stone_review_group.gd")
 const FRAME := Vector2i(1280, 720)
 
@@ -14,7 +14,7 @@ func _capture() -> void:
 	viewport.own_world_3d = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
-	var meadow := MEADOW.instantiate()
+	var meadow := MEADOW.new()
 	viewport.add_child(meadow)
 	var water := meadow.get_node("Terrain/Water") as MeshInstance3D
 	var camera := meadow.get_node("Camera3D") as Camera3D

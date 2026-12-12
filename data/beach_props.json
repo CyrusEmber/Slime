@@ -1,0 +1,31 @@
+{
+  "terrace": {
+    "kind": "stone", "seed": 180, "variant_count": 2,
+    "materials": {"body": "beach_stone"},
+    "shape": {"type": "ledge", "width": 1.33, "depth": 0.69, "height": 0.44,
+      "beds": 3, "rise": 0.32, "dip": 0.06, "roughness": 0.045, "value": 0.92}
+  },
+  "fault": {
+    "kind": "stone", "seed": 348, "variant_count": 2,
+    "materials": {"body": "beach_stone"},
+    "shape": {"type": "split", "width": 1.01, "depth": 0.72, "height": 0.84,
+      "gap": 0.039, "lean": 0.12, "shard_height": 1.02, "roughness": 0.047, "value": 0.83}
+  },
+  "boulder": {
+    "kind": "stone", "seed": 820, "variant_count": 2,
+    "materials": {"body": "beach_stone"},
+    "shape": {"type": "worn", "width": 0.92, "depth": 0.75, "height": 0.65,
+      "roundness": 0.74, "waist": 0.12, "roughness": 0.06, "value": 0.94}
+  },
+  "wind_palm": {
+    "kind": "palm", "seed": 132, "variant_count": 1,
+    "materials": {"trunk": "palm_trunk", "crown": "palm_crown"},
+    "shape": {"type": "palm", "height": 1.75, "radius": 0.095, "lean": 0.26,
+      "bow": -0.36, "fronds": 15, "span": 1.05, "droop": 0.27, "value": 1.0}
+  },
+  "sedge": {
+    "kind": "grass", "seed": 673, "variant_count": 3, "blades": 17,
+    "materials": {"body": "grass"},
+    "shape": {"type": "fan", "height": 0.25, "width": 0.035, "arch": 0.21, "value": 1.0}
+  }
+}

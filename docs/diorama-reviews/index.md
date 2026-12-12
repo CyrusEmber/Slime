@@ -58,6 +58,20 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-11 | swell14_stills | 6971abc | | beach luma_p50=0.4305 clip_high=0 saturation_mean=0.5305 shadow_hue_deg=139.4 frame_ms=2.816 draw_calls=90 | pending |
 | 2026-12-11 | lake16_stills | 6971abc |  | beach luma_p50=0.4296 clip_high=0 saturation_mean=0.5296 shadow_hue_deg=145 frame_ms=3.258 draw_calls=90 | keep |
 | 2026-12-11 | crest17_c | swell14_steering | Leading ramp, torn upper sheet and lateral tongue, wake ridges, ambient lake slopes | Push crest 18.8 → 55.8 mm at 0.50 s. [Push still](2026-12-11-crest17_c/forward.png), [stop and turn](2026-12-11-crest17_c/stop_turn.mp4), [entry against likeness_10](2026-12-11-crest17_c/entry/peak.png). | provisionally accepted with an angular sheet edge and smoother wake than the reference |
+| 2026-12-12 | water_gel_review | bf8887b | Blender light pattern and wet gel rim | hero luma_p50=0.4751 clip_high=0 saturation_mean=0.5113 shadow_hue_deg=130.1 frame_ms=2.378 draw_calls=74 | pending |
+| 2026-12-12 | bow_flow_review | bf8887b | Leading lip travel in 150 ms from −23 to +42 px. [Steering review](../../openspec/changes/refine-directional-wake/tasks.md) | hero luma_p50=0.4751 clip_high=0 saturation_mean=0.5113 shadow_hue_deg=130.1 frame_ms=1.872 draw_calls=74 | pending |
+| 2026-12-12 | west12 | bf8887b | | hero luma_p50=0.4752 clip_high=0 saturation_mean=0.5115 shadow_hue_deg=130 frame_ms=1.494 draw_calls=76 | pending |
+| 2026-12-12 | west_terrace12 | bf8887b | | hero luma_p50=0.4752 clip_high=0 saturation_mean=0.5115 shadow_hue_deg=129.6 frame_ms=2.196 draw_calls=76 | pending |
+| 2026-12-12 | west_cycle12 | bf8887b | | hero luma_p50=0.4752 clip_high=0 saturation_mean=0.5115 shadow_hue_deg=129.6 frame_ms=1.404 draw_calls=76 | pending |
+| 2026-12-12 | hybrid_review | bf8887b | | hero luma_p50=0.4752 clip_high=0 saturation_mean=0.5115 shadow_hue_deg=129.6 frame_ms=1.48 draw_calls=76 | pending |
+| 2026-12-12 | hybrid_motion | bf8887b | | hero luma_p50=0.4752 clip_high=0 saturation_mean=0.5115 shadow_hue_deg=129.6 frame_ms=1.462 draw_calls=76 | pending |
+| 2026-12-12 | surge_review | bf8887b | | hero luma_p50=0.467 clip_high=0 saturation_mean=0.511 shadow_hue_deg=124.3 frame_ms=2.176 draw_calls=76 | pending |
+| 2026-12-12 | film_review | bf8887b | | hero luma_p50=0.467 clip_high=0 saturation_mean=0.511 shadow_hue_deg=124.3 frame_ms=2.173 draw_calls=76 | pending |
+| 2026-12-12 | wash_review | bf8887b | | hero luma_p50=0.467 clip_high=0 saturation_mean=0.511 shadow_hue_deg=124.3 frame_ms=1.459 draw_calls=76 | pending |
+| 2026-12-12 | tide_review | bf8887b | | hero luma_p50=0.467 clip_high=0 saturation_mean=0.511 shadow_hue_deg=124.3 frame_ms=2.086 draw_calls=76 | pending |
+| 2026-12-12 | twist_review | bf8887b | | hero luma_p50=0.467 clip_high=0 saturation_mean=0.511 shadow_hue_deg=124.3 frame_ms=3.304 draw_calls=76 | pending |
+| 2026-12-12 | spin_review | bf8887b | | hero luma_p50=0.467 clip_high=0 saturation_mean=0.511 shadow_hue_deg=124.3 frame_ms=1.429 draw_calls=76 | pending |
+| 2026-12-12 | beach_parts_01 | bf8887b | | hero luma_p50=0.4635 clip_high=0 saturation_mean=0.5182 shadow_hue_deg=114.9 frame_ms=7.09 draw_calls=74 | pending |
 
 ## Phase 1 character reviews
 

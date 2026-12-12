@@ -17,14 +17,24 @@ const RINGS := [
 	[2.0, -1.55, "#597e80"], [7.0, -2.0, "#526f76"]
 ]
 
+var _stretch := Vector2.ONE
+var _terrace: Vector3
 var _material_library := MaterialLibrary.new()
 
 
-func build_environment(environment: Dictionary, animate_water: bool, rain_rate: float) -> bool:
-	if not _material_library.load_config(MaterialLibrary.CONFIG_PATH, ["islet_sand", "islet_grass"]):
+func build_environment(environment: Dictionary, animate_water: bool, rain_rate: float,
+		beach_patch := false) -> bool:
+	var ids: Array[String] = ["islet_sand", "islet_grass"]
+	if beach_patch:
+		ids.append_array(["grass", "beach_stone", "palm_trunk", "palm_crown"])
+	if not _material_library.load_config(MaterialLibrary.CONFIG_PATH, ids):
 		return false
 	var sand := _material_library.get_material("islet_sand")
 	var grass := _material_library.get_material("islet_grass")
+	var stretch: Array = environment["west"]["stretch"]
+	_stretch = Vector2(stretch[0], stretch[1])
+	var den: Array = environment.west.den_origin
+	_terrace = Vector3(den[0], den[1], den[2])
 	_build_land(environment, sand)
 	_build_water(animate_water, environment, rain_rate)
 	_build_grass(environment["grass_patches"], grass)
@@ -32,6 +42,18 @@ func build_environment(environment: Dictionary, animate_water: bool, rain_rate: 
 	clipped_rock.shader = preload("res://assets/shaders/environment/shore_rock.gdshader")
 	clipped_rock.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
 	_build_dune_details(environment, clipped_rock)
+	if beach_patch:
+		if not preload("res://scripts/environment/beach_patch.gd").build(self, environment, _material_library):
+			return false
+	else:
+		_build_palm(environment)
+	_build_wall(clipped_rock)
+	_build_reef(clipped_rock)
+	add_child(preload("res://scripts/environment/islet_seabed.gd").build(self))
+	return true
+
+
+func _build_palm(environment: Dictionary) -> void:
 	var palms := PropsGen.build_palms(self, {"palm_pos": [environment["palm_xz"]]}, 824, IsletAssets.palm_frond)
 	var palm: Node3D = palms.get_child(0)
 	palm.scale = Vector3.ONE * 0.34
@@ -50,22 +72,42 @@ func build_environment(environment: Dictionary, animate_water: bool, rain_rate: 
 		part.layers |= Reflection.SHORE_MASK
 	add_child(palms)
 	palm.get_node("Trunk").create_convex_collision()
-	_build_wall(clipped_rock)
-	_build_reef(clipped_rock)
-	add_child(preload("res://scripts/environment/islet_seabed.gd").build(self))
-	return true
 
 func _coast_radius(angle: float) -> float:
 	return 1.0 + 0.10 * cos(3 * angle + 0.5) + 0.055 * sin(5 * angle - 0.2) + 0.025 * cos(8 * angle)
 
+# Stretch only the western shore. Invert the same mapping for the bed and spawn queries.
+func _west_scale(x: float) -> float:
+	return lerpf(1.0, _stretch.y, smoothstep(0.0, 10.0, ORIGIN.x - x))
+
+
+func _expand(point: Vector2) -> Vector2:
+	if point.x < ORIGIN.x:
+		point.x = ORIGIN.x + (point.x - ORIGIN.x) * _stretch.x
+		point.y = ORIGIN.y + (point.y - ORIGIN.y) * _west_scale(point.x)
+	return point
+
+
+func _terrace_distance(x: float, z: float) -> float:
+	return maxf(absf(x - _terrace.x + 3.4) - 6.4, absf(z - _terrace.z) - 6.0)
+
+
+func _terrace_height(x: float, z: float, ground: float) -> float:
+	var apron := 1.0 - smoothstep(1.15, 2.65, _terrace_distance(x, z))
+	return lerpf(ground, _terrace.y, apron)
+
+
 func height_at(x: float, z: float) -> float:
-	var point := (Vector2(x, z) - ORIGIN) / RADII
+	var point := Vector2(x, z) - ORIGIN
+	if point.x < 0.0:
+		point /= Vector2(_stretch.x, _west_scale(x))
+	point /= RADII
 	var radius := point.length() / _coast_radius(point.angle())
 	for i in range(1, RINGS.size()):
 		var outer: Array = RINGS[i]
 		if radius <= float(outer[0]):
 			var inner: Array = RINGS[i - 1]
-			return remap(radius, inner[0], outer[0], inner[1], outer[1])
+			return _terrace_height(x, z, remap(radius, inner[0], outer[0], inner[1], outer[1]))
 	return RINGS.back()[1]
 
 func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
@@ -104,7 +146,8 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 				var wobble := sin(3.0 * angle + 0.7 + ring.x * 2.0) + 0.42 * sin(7.0 * angle - 1.1)
 				point += Vector2.from_angle(angle) * sway * wobble
 				lift = rise * (sin(5.0 * angle + 0.4) + 0.5 * sin(9.0 * angle + 2.1))
-			points.append(Vector3(point.x, ring.y + lift, point.y))
+			point = _expand(point)
+			points.append(Vector3(point.x, _terrace_height(point.x, point.y, ring.y + lift), point.y))
 		if i > 0:
 			for j in SEGMENTS:
 				var k := (j + 1) % SEGMENTS
@@ -174,24 +217,9 @@ func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float
 		material.set_shader_parameter("tint", tint)
 		var deep_tint := Color(wcfg.get("deep_tint", "#0b2f4a"))
 		material.set_shader_parameter("deep_tint", deep_tint)
-		var wave_set: Array = wcfg.get("wave_set", [])
-		var amp_scale := float(wcfg.get("wave_amp_scale", 1.0))
-		var wave_params := [
-			["wave_a", "wave_a2"],
-			["wave_b", "wave_b2"],
-			["wave_c", "wave_c2"],
-		]
-		for i in mini(wave_set.size(), 3):
-			var w: Dictionary = wave_set[i]
-			var dir_rad := deg_to_rad(float(w["dir_deg"]))
-			var len_m := float(w["len_m"])
-			var amp_m := float(w["amp_m"]) * amp_scale
-			var steep := float(w["steep"])
-			var k := TAU / len_m
-			var c := sqrt(9.81 / k)
-			var dir := Vector2(cos(dir_rad), sin(dir_rad))
-			material.set_shader_parameter(wave_params[i][0], Vector3(dir.x, dir.y, k))
-			material.set_shader_parameter(wave_params[i][1], Vector3(amp_m * steep / k, amp_m, c))
+		var spectrum := WaterWaves.spectrum(wcfg)
+		material.set_shader_parameter("wave_band", spectrum.waves)
+		material.set_shader_parameter("wave_shape", spectrum.shapes)
 
 	var water := _place_mesh(plane, Vector3.ZERO, material)
 	water.name = "Water"
@@ -259,10 +287,11 @@ func _build_dune_details(environment: Dictionary, clipped: ShaderMaterial) -> vo
 	# Windblown volunteers thin out toward the wet strip.
 	for i in 105:
 		var angle := rng.randf()*TAU
-		var point := ORIGIN + Vector2.from_angle(angle)*RADII*_coast_radius(angle)*rng.randf_range(0.46, 0.94)
+		var point := _expand(ORIGIN + Vector2.from_angle(angle)*RADII*_coast_radius(angle)*rng.randf_range(0.46, 0.94))
 		var size := rng.randf_range(0.50, 0.98)
 		var basis := Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3.ONE*size)
-		sprouts.append(Transform3D(basis, Vector3(point.x, height_at(point.x, point.y)-0.01, point.y)))
+		if _terrace_distance(point.x, point.y) > 0.15:
+			sprouts.append(Transform3D(basis, Vector3(point.x, height_at(point.x, point.y)-0.01, point.y)))
 	var foliage := StandardMaterial3D.new()
 	foliage.vertex_color_use_as_albedo = true
 	foliage.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -284,7 +313,7 @@ func _build_dune_details(environment: Dictionary, clipped: ShaderMaterial) -> vo
 	shells.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 26:
 		var angle := rng.randf()*TAU
-		var group := ORIGIN + Vector2.from_angle(angle)*RADII*_coast_radius(angle)*rng.randf_range(0.77, 0.95)
+		var group := _expand(ORIGIN + Vector2.from_angle(angle)*RADII*_coast_radius(angle)*rng.randf_range(0.77, 0.95))
 		for j in rng.randi_range(2, 6):
 			var p := group + Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0.03, 0.33)
 			var foot := Vector3(p.x, height_at(p.x,p.y)+0.002, p.y)

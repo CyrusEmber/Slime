@@ -1,8 +1,8 @@
 extends SceneTree
 
 ## Exercise the generated playable scene and drop its actual Jolt rigid body.
-const PLAYABLE := preload("res://scenes/islet.tscn")
-const REVIEW := preload("res://scenes/islet_graybox.tscn")
+const PLAYABLE := preload("res://scenes/play_test.tscn")
+const REVIEW := preload("res://scenes/pcg_test.tscn")
 var log_body: RigidBody3D
 var spawn: Vector3
 var elapsed := 0.0
@@ -21,8 +21,9 @@ func _setup() -> void:
 	root.add_child(review)
 	var review_clean := not review.has_node("Driftwood")
 	review.free()
-	var scene := PLAYABLE.instantiate()
-	root.add_child(scene)
+	var entry := PLAYABLE.instantiate()
+	var scene := entry.get_node("Islet")
+	root.add_child(entry)
 	log_body = scene.get_node_or_null("Driftwood") as RigidBody3D
 	if log_body == null or not review_clean:
 		push_error("Expected one rigid log in the playable scene and none in the review scene.")

@@ -29,26 +29,35 @@ REVIEW_FILES = {"compare.png": "verdict.png", "metrics.json": "metrics.json", "m
 
 
 def load_targets():
-    if not TARGETS_FILE.exists():
-        return {}
     return json.loads(TARGETS_FILE.read_text(encoding="utf-8"))
 
 
-def check_targets(metrics):
+def check_targets(metrics, *, reference=None):
     """Print PASS/FAIL per metric key against data/metric_targets.json. Returns True if all pass."""
     targets = load_targets()
-    if not targets:
-        return True
+    if reference is None:
+        reference = any(key.startswith("delta_") for row in metrics.values() for key in row)
+    if not targets.get("all_shots") or (reference and not targets.get("reference")):
+        raise ValueError("missing metric targets")
     all_pass = True
     for shot_name, shot_metrics in metrics.items():
-        buckets = [targets.get("all_shots", {})]
+        buckets = [targets["all_shots"]]
+        if reference:
+            buckets.append(targets["reference"])
         if shot_name in targets:
             buckets.append(targets[shot_name])
         for bucket in buckets:
             for key, bounds in bucket.items():
-                if key not in shot_metrics:
-                    continue
-                val = shot_metrics[key]
+                if key == "shadow_hue_deg":
+                    count = shot_metrics.get("shadow_sample_count")
+                    if type(count) is int and count == 0 and key not in shot_metrics:
+                        print(f"N/A   {shot_name}.{key} (no colored shadow samples)")
+                        continue
+                    if "shadow_sample_count" in shot_metrics and (type(count) is not int or count <= 0):
+                        raise ValueError(f"inconsistent {shot_name}.shadow_sample_count")
+                val = shot_metrics.get(key)
+                if type(val) not in (float, int) or not math.isfinite(val):
+                    raise ValueError(f"missing or invalid metric {shot_name}.{key}")
                 lo = bounds.get("min")
                 hi = bounds.get("max")
                 ok = (lo is None or val >= lo) and (hi is None or val <= hi)
@@ -149,7 +158,14 @@ def record_index(label, commit, metrics, publish=None):
         else:
             if matches:
                 raise ValueError(f"round label already indexed: {label}")
-            lines.append(f"| {datetime.date.today()} | {label} | {commit} | | {metrics} | pending |")
+            header = next((i for i, line in enumerate(lines) if line.startswith("| Date | Label |")), None)
+            if header is None:
+                lines.extend(["", "| Date | Label | Commit | Change | Metrics | Verdict |", "|---|---|---|---|---|---|"])
+                header = len(lines) - 2
+            end = header + 2
+            while end < len(lines) and lines[end].startswith("|"):
+                end += 1
+            lines.insert(end, f"| {datetime.date.today()} | {label} | {commit} | | {metrics} | pending |")
         with tempfile.TemporaryDirectory(dir=INDEX.parent) as temporary:
             updated = Path(temporary) / INDEX.name
             updated.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -162,18 +178,69 @@ def record_index(label, commit, metrics, publish=None):
                 raise
 
 
-def publish_files(folder, date):
+def source_hash():
+    """Include new runtime inputs even before they are added to the Git index."""
+    hasher = hashlib.sha256()
+    names = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
+                "project.godot", "scripts", "scenes", "data", "assets", "tools/shoot.gd")
+    for name in sorted(names.split("\0")):
+        path = ROOT / name
+        if name and path.is_file() and not name.startswith("assets/models/source/") and not path.is_symlink():
+            hasher.update(name.encode() + b"\0" + digest(path).encode())
+    return hasher.hexdigest()
+
+
+def attachment(folder, name):
+    path = folder / name
+    reserved = {n.casefold() for n in (*REVIEW_FILES, *REVIEW_FILES.values())}
+    if (path.name != name or path.is_symlink() or path.resolve().parent != folder.resolve()
+            or name.casefold() in reserved or not path.is_file() or not path.stat().st_size
+            or path.suffix.lower() not in {".png", ".jpg", ".gif", ".mp4", ".json", ".md"}):
+        raise ValueError(f"invalid or missing review attachment: {name}")
+    return path
+
+
+def attach(folder, names):
+    with index_lock():
+        meta = read_json(folder / "meta.json")
+        rows = [line.strip("|").split("|") for line in INDEX.read_text(encoding="utf-8").splitlines()
+                if line.startswith("|") and line.count("|") == 7]
+        if meta["label"] != folder.name or not any(
+                row[1].strip() == folder.name and row[-1].strip() == "pending" for row in rows):
+            raise ValueError("only pending rounds can receive evidence")
+        hashes = meta["evidence_sha256"]
+        for name in names:
+            value = digest(attachment(folder, name))
+            if hashes.setdefault(name, value) != value:
+                raise ValueError(f"reviewed attachment changed: {name}")
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            updated = Path(tmp) / "meta.json"
+            updated.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+            updated.replace(folder / "meta.json")
+    print("ATTACHED", *names)
+
+
+def publish_files(folder, date, files, meta):
+    def verify(directory):
+        if read_json(directory / "meta.json") != meta:
+            raise ValueError("round changed during promotion, review the updated evidence")
+        for name, expected in meta["evidence_sha256"].items():
+            if digest(directory / files[name]) != expected:
+                raise ValueError(f"evidence changed since capture: {name}")
+
     dest = REVIEWS / f"{date}-{folder.name}"
     if dest.exists():
-        for original, published in REVIEW_FILES.items():
+        verify(dest)
+        for original, published in files.items():
             if not filecmp.cmp(folder / original, dest / published, shallow=False):
                 raise ValueError(f"published evidence differs: {dest / published}")
         return
     with tempfile.TemporaryDirectory(dir=REVIEWS) as temporary:
         staged = Path(temporary) / "review"
         staged.mkdir()
-        for original, published in REVIEW_FILES.items():
+        for original, published in files.items():
             shutil.copyfile(folder / original, staged / published)
+        verify(staged)
         staged.rename(dest)
     return dest
 
@@ -186,11 +253,16 @@ def promote(folder, baseline, shots):
     if shots and shots != saved_shots:
         raise ValueError("requested shots differ from the saved round")
     metrics = metrics_line(folder, [] if saved_shots == ["all"] else saved_shots)
-    if "evidence_sha256" in meta:
-        for name in ("metrics.json", "compare.png"):
-            if digest(folder / name) != meta["evidence_sha256"][name]:
-                raise ValueError(f"evidence changed since capture: {name}")
-    record_index(folder.name, meta["git_commit"], metrics, lambda date: publish_files(folder, date))
+    files = REVIEW_FILES.copy()
+    hashes = meta["evidence_sha256"]
+    if not {"compare.png", "metrics.json"} <= hashes.keys():
+        raise ValueError("incomplete evidence hashes")
+    for name in hashes:
+        if name not in ("compare.png", "metrics.json"):
+            attachment(folder, name)
+            files[name] = name
+
+    record_index(folder.name, meta["git_commit"], metrics, lambda date: publish_files(folder, date, files, meta))
     print(f"METRICS  {metrics}\nPROMOTED {folder.name}")
 
 
@@ -205,6 +277,8 @@ def capture(folder, baseline, shots):
         raise ValueError("set GODOT to the Godot executable")
     commit = git("rev-parse", "--short", "HEAD")
     meta = {"label": folder.name, "baseline": baseline.name, "git_commit": commit,
+            "source_sha256": source_hash(),
+            "reference_sha256": digest(REFERENCE) if REFERENCE.is_file() else None,
             "dirty": bool(git("status", "--porcelain")), "shots": shots or ["all"],
             "data_hash": "environment=" + digest(ROOT / "data/environment.json")[:8]
                          + " render=" + digest(ROOT / "data/render.json")[:8]}
@@ -216,14 +290,14 @@ def capture(folder, baseline, shots):
             compare.extend(["--shots", *shots])
         run(compare, "compare")
         measure = [sys.executable, ROOT / "tools/measure_islet.py", folder, folder / "metrics.json"]
-        if REFERENCE.exists():
+        if meta["reference_sha256"]:
             measure.extend(["--reference", REFERENCE])
         run(measure, "measure")
         all_metrics = read_json(folder / "metrics.json")
-        targets_ok = check_targets(all_metrics)
+        targets_ok = check_targets(all_metrics, reference=bool(meta["reference_sha256"]))
         metrics = metrics_line(folder, shots)
         meta["targets_ok"] = targets_ok
-        meta["evidence_sha256"] = {name: digest(folder / name) for name in ("compare.png", "metrics.json")}
+        meta["evidence_sha256"] = {name: digest(folder / name) for name in ("compare.png", "metrics.json", "shots.json")}
         (folder / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         record_index(folder.name, commit, metrics)
     except BaseException:
@@ -240,11 +314,17 @@ def main(argv=None):
     parser.add_argument("label", help="unique round label")
     parser.add_argument("baseline", nargs="?", help="label of the existing baseline capture")
     parser.add_argument("shots", nargs="*", help="preset subset")
-    parser.add_argument("--promote", action="store_true", help="publish a completed round from its saved files")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--attach", nargs="+", metavar="FILE", help="lock extra evidence in the pending capture folder")
+    action.add_argument("--promote", action="store_true", help="publish a completed round from its saved files")
     args = parser.parse_args(argv)
     try:
         folder = capture_path(args.label)
-        if args.promote:
+        if args.attach:
+            if args.baseline or args.shots:
+                parser.error("use LABEL --attach FILE [FILE ...]")
+            attach(folder, args.attach)
+        elif args.promote:
             promote(folder, args.baseline, args.shots)
         else:
             if not args.baseline:
