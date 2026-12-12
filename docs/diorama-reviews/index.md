@@ -72,6 +72,7 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-12 | twist_review | bf8887b | | hero luma_p50=0.467 clip_high=0 saturation_mean=0.511 shadow_hue_deg=124.3 frame_ms=3.304 draw_calls=76 | pending |
 | 2026-12-12 | spin_review | bf8887b | | hero luma_p50=0.467 clip_high=0 saturation_mean=0.511 shadow_hue_deg=124.3 frame_ms=1.429 draw_calls=76 | pending |
 | 2026-12-12 | beach_parts_01 | bf8887b | | hero luma_p50=0.4635 clip_high=0 saturation_mean=0.5182 shadow_hue_deg=114.9 frame_ms=7.09 draw_calls=74 | pending |
+| 2026-12-12 | beach_parts_02 | bf8887b | | hero luma_p50=0.457 clip_high=0 saturation_mean=0.5192 shadow_hue_deg=116.1 frame_ms=1.564 draw_calls=74 | pending |
 
 ## Phase 1 character reviews
 
