@@ -3,12 +3,38 @@
   "mature_limit": 1.8,
   "child_volume": 0.35,
   "parent_reserve": 0.75,
-  "growth_per_berry": 0.1,
   "den_reach_m": 2.45,
   "bowl_offset": [-1.25, 0.12, -0.82],
   "bowl_reach_m": 1.85,
-  "berry": {"label": "Sunberry", "mass_kg": 0.05, "radius_m": 0.145, "color": "#ff953d", "buoyancy_density": 0.72},
-  "patches": [[0.96, 0.16, -4.85], [-3.35, 0.16, -3.65]],
-  "regrow_seconds": 12.0,
-  "follow_distance_m": 1.12
+  "foraging": {
+    "burrow": [-7.55, 0.0, 4.7],
+    "leaf_offset": [-1.35, 0.0, 0.65],
+    "home_mps": 0.76,
+    "rabbit_mps": 1.85,
+    "late_start_s": 3.5,
+    "bite_s": 0.95,
+    "scare_m": 1.85
+  },
+  "follow_distance_m": 1.12,
+  "resonance": {"pod": [-3.3, 0.0, 2.55], "regrow_s": 18.0},
+  "outpost": {
+    "gate_z": -7.1,
+    "notice_m": 3.2,
+    "leave_m": 4.4,
+    "calm_s": 2.0,
+    "warning_s": 0.85,
+    "recovery_s": 1.5,
+    "pulse_radius_m": 0.85,
+    "pulse_damage": 0.1
+  },
+  "water_combat": {
+    "practice_row_z": 0.45,
+    "practice_spacing_m": 1.55,
+    "whip_reach_m": 2.15,
+    "whip_arc_deg": 120.0,
+    "whip_duration_s": 0.4,
+    "marble_speed_mps": 10.0,
+    "marble_range_m": 9.0,
+    "marble_recovery_s": 0.48
+  }
 }

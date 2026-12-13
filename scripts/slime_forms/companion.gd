@@ -3,6 +3,7 @@ extends Node3D
 ## Children have no player input. The follower retraces the parent's path through
 ## the slot instead of steering straight through the walls on a turn.
 var volume: float
+var brain: BTPlayer
 var _body := Node3D.new()
 var _trail: Array[Vector3] = []
 var _time := 0.0
@@ -69,6 +70,13 @@ func tend_den(bowl: Vector3, fed: bool, delta: float) -> void:
 	var target := bowl + offset
 	target.y += _radius * 0.84 - 0.12
 	_move(target, 1.75, delta)
+
+
+func forage(ground: Vector3, speed: float, delta: float) -> bool:
+	var target := ground + Vector3.UP * (_radius * 0.84)
+	_move(target, speed, delta)
+	_label.position.y += 0.35
+	return position.is_equal_approx(target)
 
 
 func follow(center: Vector3, gap: float, delta: float) -> void:

@@ -1,0 +1,378 @@
+extends "res://tests/test_phase_three.gd"
+
+const Catalog := preload("res://scripts/slime_forms/survival_catalog.gd")
+var bag: Node3D
+var family: Node3D
+var garden: Node3D
+var state: Node3D
+var route: Node3D
+var changes := 0
+
+
+func _run() -> void:
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	root.add_child(entry)
+	current_scene = entry
+	await _ticks(6)
+	route = entry.get_node("Islet").course
+	bag = route.resources
+	family = route.colony
+	garden = family.garden
+	state = route.player_state
+	bag.inventory_changed.connect(func(_summary): changes += 1)
+	await _ticks(45)
+	_check("empty_bag", bag.carried.is_empty())
+	_check_landscape(entry.get_node("Islet"))
+	_source_rules()
+	_batch_rules()
+	await _ticks(20)
+	_bowl_and_sac()
+	await _bowl_boundary()
+	_fixture_crop()
+	await _ticks(10)
+	_check("no_ghost_work", bag.processing.progress == 0.0)
+	quit(0 if _passed else 1)
+
+
+func _check_landscape(island: Node3D) -> void:
+	var landscape := island.get_node_or_null("SurvivalLandscape")
+	_check("survival_only", landscape != null and not island.has_node("Palms")
+			and not island.has_node("SlimeCargo") and island.has_node("PropLod"))
+	if landscape == null:
+		return
+	for region in ["BeachPatch", "Meadow", "Strandline", "Wall", "Reef", "SeabedDetail", "HabitatEdges"]:
+		var batch := landscape.get_node_or_null(region)
+		_check("pcg_" + region, batch != null and batch.get_child_count() > 0
+				and batch.get_child(0) is MultiMeshInstance3D)
+	for region in ["BeachPatch", "Wall", "Reef", "HabitatEdges"]:
+		var shape := landscape.get_node_or_null("PropCollision/" + region) as CollisionShape3D
+		_check("solid_" + region, shape != null and shape.shape is ConcavePolygonShape3D
+				and not shape.shape.get_faces().is_empty())
+	var layout: Dictionary = route.survival_layout()
+	var clear := true
+	var full_meshes := true
+	var sculpt_count := 0
+	for batch in island.get_node("PropLod").batches:
+		var mesh: ArrayMesh = batch.multi.mesh
+		full_meshes = full_meshes and batch.levels.size() == 1 and mesh == batch.levels[0]
+		if mesh.resource_path.begins_with("res://assets/models/demo_high/"):
+			sculpt_count += 1
+			full_meshes = full_meshes and mesh.surface_get_array_index_len(0) >= 196608 * 3
+		for transform: Transform3D in batch.transforms:
+			var at := transform.origin
+			var point := Vector2(at.x, at.z)
+			clear = clear and not layout.outpost.has_point(point) and not layout.ramp.has_point(point)
+	_check("outpost_and_ramp_clear", clear)
+	_check("demo_source_props", full_meshes and sculpt_count > 0)
+
+
+func _give(kind: String) -> Node:
+	var item: Node = bag.add_item(kind, state.body.body_center())
+	_check("grant_" + kind, bag.collect_item(item))
+	return item
+
+
+func _empty() -> void:
+	if not bag.carried.is_empty():
+		_check("empty", bag.consume_items(bag.carried.duplicate()))
+
+
+func _loose() -> int:
+	var total := 0
+	for item in bag.loose:
+		if item.kind == "berry" and item != family.foraging.fruit and item != family.foraging.reserve:
+			total += 1
+	return total
+
+
+func _berries_on_branches(group: Dictionary) -> bool:
+	var occupied := {}
+	for item in bag.loose:
+		if item.kind != "berry" or not item.freeze or not group.sockets.has(item.position):
+			continue
+		var socket: Vector3 = group.sockets[item.position]
+		if occupied.has(socket) or not item.get_child(1).global_position.is_equal_approx(socket):
+			return false
+		occupied[socket] = true
+	return occupied.size() == group.spots.size()
+
+
+func _source_rules() -> void:
+	var group: Dictionary = garden.crops.quotas.front()
+	var far: Node
+	for item in bag.loose:
+		if item.kind == "berry" and item != family.foraging.fruit:
+			far = item
+			break
+	var berry: Dictionary = family.catalog.items.berry
+	var mesh: Mesh = bag.pickup_mesh("berry")
+	var pod := route.get_node("Resonance")._fruit as MeshInstance3D
+	_check("berry_views", far.model_id == berry.model_id and far.color == Color(berry.color)
+			and family.foraging.fruit.model_id == far.model_id
+			and far.get_child(1).mesh == mesh and family.foraging.fruit.get_child(1).mesh == mesh
+			and pod.mesh == mesh and family._view._meal.mesh == mesh
+			and mesh.surface_get_material(0).get_shader_parameter("catalog_color") == far.color
+			and pod.material_override.get_shader_parameter("catalog_color") == far.color
+			and pod.material_override.get_shader_parameter("extra_glow") > 0.0)
+	_pickup_models()
+	_check("berry_sockets", _berries_on_branches(group))
+	_check("out_of_reach", not bag.collect_nearest() and _loose() == 6)
+	var wild: Dictionary = garden.crops.plots.back()
+	var original: Node = wild.items.front()
+	for i in bag.carry_slot_limit():
+		_give("stone")
+	_check("full_yield", not bag.collect_item(original))
+	garden.crops.step(0.1)
+	_check("unclaimed", wild.items.front() == original and wild.wait == 0.0)
+	_empty()
+	group.wait = 1.0
+	_check("pick_far", bag.collect_item(far))
+	_check("detach_socket", far.get_child(1).transform.is_equal_approx(Transform3D.IDENTITY))
+	garden.crops.step(0.9)
+	_check("quota_before", _loose() == 5)
+	garden.crops.step(0.11)
+	_check("quota_after", _loose() == 6 and group.wait == 12.0)
+	_check("regrown_sockets", _berries_on_branches(group))
+	_check("release", bag.release_last())
+	garden.crops.refill()
+	_check("released_counts", _loose() == 7)
+	_check("recollect", bag.collect_item(far))
+	# Leave a vacancy so ignoring a dropped berry would cause an extra refill.
+	var shared: Node
+	for item in bag.loose:
+		if item.kind == "berry" and item != family.foraging.fruit:
+			shared = item
+			break
+	_check("vacancy", bag.collect_item(shared) and bag.consume_items([shared]))
+	bag.respawn()
+	garden.crops.refill()
+	_check("death_counts", _loose() == 6 and bag.carried.is_empty())
+	_check("recollect_again", bag.collect_item(far))
+	_empty()
+	var source: Dictionary = family.catalog.habitats.patches.duplicate(true)
+	source.id = "independent"
+	source.renewal = "individual"
+	source.anchors = [[3, 0, 3]]
+	garden.crops.add_habitat(source, route.origin)
+	garden.crops.refill()
+	var plot: Dictionary = garden.crops.plots.back()
+	_check("independent_quota", plot.items.size() == 3 and _loose() == 9)
+	for item in bag.loose:
+		if item.kind == "berry" and item != family.foraging.fruit and item not in plot.items:
+			_check("take_shared", bag.collect_item(item))
+			break
+	_check("drop_independent", bag.collect_item(plot.items.front()) and bag.release_last())
+	garden.crops.refill()
+	_check("release_fills_vacancy", _loose() == 8)
+	_empty()
+
+
+func _batch_rules() -> void:
+	var tech := route.get_node("Resonance")
+	var a := _give("berry")
+	var b := _give("berry")
+	tech._harvest_pod()
+	var pod: Node = bag.carried.back()
+	_check("pod", pod.delivery_pending and not a.delivery_pending)
+	var processing: RefCounted = bag.processing
+	processing.step(1.0)
+	_check("no_tool", processing.recipe.is_empty())
+	var stone := _give("stone")
+	var grain := _give("grain")
+	processing.step(0.016)
+	_check("priority", processing.recipe == "pulp" and processing._batches.size() == 1)
+	_check("stationary", processing.progress == 0.0)
+	var separate := []
+	processing._batches.front().work = 0.5
+	_check("unrelated", bag.store_last(separate, 2) and processing._batches.front().work == 0.5)
+	_check("lost_tool", bag.store_last(separate, 2) and processing._batches.is_empty())
+	_check("same_tool", bag.retrieve_last(separate))
+	processing.step(0.016)
+	_check("no_stale_work", processing.progress == 0.0)
+	_check("restore_grain", bag.retrieve_last(separate) and bag.carried.has(grain))
+	var before: Dictionary = bag.inventory_summary()
+	changes = 0
+	var ratio: float = bag.settings.capacity_ratio
+	bag.settings.capacity_ratio = 0.001
+	_check("no_room", not bag.transform_cargo([a, b, pod], "pulp", [stone]))
+	bag.settings.capacity_ratio = ratio
+	_check("no_dup", not bag.transform_cargo([a, a, pod], "pulp", [stone]))
+	_check("no_change", changes == 0 and bag.inventory_summary() == before)
+	_check("convert", bag.transform_cargo([a, b, pod], "pulp", [stone]) and changes == 1)
+	var pulp: Node = bag.carried.back()
+	_check("tool_stays", bag.carried.has(stone) and pulp.delivery_pending)
+	_check("mill", bag.transform_cargo([grain], "flour", [stone]))
+	_check("blend", bag.transform_cargo([pulp, bag.carried.back()], "mash"))
+	_check("stored_credit", bag.store_last(separate, 1) and not tech._deliver())
+	_check("delivery_once", bag.retrieve_last(separate) and tech._deliver()
+			and tech.delivered and not tech._deliver())
+	_empty()
+	var chia := _give("chia_seed")
+	processing.step(1.0)
+	_check("partial_soak", processing.progress > 0.0)
+	_check("remove_seed", bag.store_last(separate, 1))
+	processing.step(4.0)
+	_check("stored_seed", separate.front() == chia and chia.kind == "chia_seed")
+	_give("chia_seed")
+	processing.step(2.1)
+	_check("replacement", bag.carried.back().kind == "chia_seed")
+	bag.respawn()
+	_check("cancel_death", processing._batches.is_empty())
+	_check("retrieve", bag.retrieve_last(separate))
+	_empty()
+	# A new gel can join a mixing batch only on the next tick.
+	_give("mycelium")
+	_give("chia_seed")
+	processing.step(3.1)
+	_check("one_tick", bag.carried.back().kind == "gel" and processing._batches.is_empty())
+	processing.step(0.016)
+	_check("next_tick", processing.recipe == "substrate" and processing.progress == 0.0)
+	var batch: Dictionary = processing._batches.front()
+	var dt := 1.0 / 60.0
+	_check("start_heading", processing._turn(batch, Vector2.RIGHT, dt) == 0.0)
+	_check("slow_reset", processing._turn(batch, Vector2.RIGHT * 0.1, dt) == 0.0)
+	_check("restart_opposite", processing._turn(batch, Vector2.LEFT, dt) == 0.0)
+	var reversal: float = processing._turn(batch, Vector2.RIGHT, dt)
+	_check("bounded_turn", reversal > 0.0 and reversal < batch.rule.required_work
+			and is_equal_approx(processing._turn(batch, Vector2.LEFT, dt * 0.5), reversal * 0.5))
+	_empty()
+
+
+func _bowl_and_sac() -> void:
+	var tech := route.get_node("Resonance")
+	tech.delivered = false
+	_give("fired_shell")
+	family._use_bowl()
+	var pulp := _give("pulp")
+	pulp.delivery_pending = true
+	family._use_bowl()
+	_check("plain_pulp", family.bowl_ready and garden.nutrition == 30 and bag.carried.is_empty())
+	_check("deposit_before_tick", tech.delivered and not pulp.delivery_pending and not tech._deliver())
+	garden.refresh()
+	_check("bowl_mesh", family._view._meal.mesh == bag.pickup_mesh("pulp"))
+	_give("gel")
+	_check("line", garden.build("gel_nest"))
+	_give("gel")
+	_check("upgrade", garden.build("nutrient_pool") and garden.nutrition == 30)
+	_give("gel")
+	_check("no_rebill", not garden.build("nutrient_pool") and bag.carried.size() == 1)
+	_check("sac", garden.build("storage_sac"))
+	var mash := _give("mash")
+	mash.delivery_pending = true
+	tech.delivered = false
+	_check("overfill", not garden.pour() and garden.nutrition == 30 and bag.carried.has(mash))
+	_check("rejected_credit", mash.delivery_pending and not tech.delivered)
+	_empty()
+	var child := preload("res://scripts/slime_forms/companion.gd").new()
+	family.add_child(child)
+	child.setup(state.checkpoint, 1.15, true)
+	garden.feed(child, 1.2)
+	garden.feed(child, 1.2)
+	_check("partial_meal", is_equal_approx(child.volume, 1.2) and garden.nutrition == 25)
+	child.queue_free()
+	var stored := []
+	for kind in ["berry", "stone", "berry"]:
+		stored.append(_give(kind))
+		changes = 0
+		_check("store", bag.store_last(garden.storage, 3) and changes == 1 and bag.inventory_summary().mass_kg == 0.0)
+	_give("stone")
+	changes = 0
+	_check("sac_full", not bag.store_last(garden.storage, 3) and changes == 0)
+	for i in range(bag.carried.size(), bag.carry_slot_limit()):
+		_give("stone")
+	changes = 0
+	_check("bag_full", not bag.retrieve_last(garden.storage) and changes == 0 and garden.storage == stored)
+	_empty()
+	garden.refresh()
+	_check("stored_visual", garden._view._contents[0].mesh == stored[0].get_child(1).mesh)
+	for i in 3:
+		changes = 0
+		_check("identity", bag.retrieve_last(garden.storage) and bag.carried.back() == stored.pop_back() and changes == 1)
+	_empty()
+
+
+func _bowl_boundary() -> void:
+	var tech := route.get_node("Resonance")
+	state.spawn("water", family._den + Vector3(-2.5, 0.5, -1.2))
+	await _ticks(30)
+	_check("bowl_edge", not family.at_den()
+			and state.body.body_center().distance_to(family._bowl) < family.settings.bowl_reach_m)
+	tech._harvest_pod()
+	_give("berry")
+	await _press(&"bowl_interact")
+	_check("unrelated_deposit", not tech.delivered and garden.nutrition == 35)
+	await _press(&"bowl_interact")
+	_check("edge_delivery", tech.delivered and garden.nutrition == 45 and bag.carried.is_empty())
+
+
+func _pickup_models() -> void:
+	var counts := {"berry": 5008, "grain": 154752, "chia_seed": 129024,
+			"mushroom": 7680, "mycelium": 309228}
+	var tiles := []
+	for kind in counts:
+		var mesh := bag.pickup_mesh(kind) as ArrayMesh
+		var radius: float = bag.settings.types[kind].radius_m
+		_check("high_mesh_" + kind, mesh != null and mesh.get_surface_count() == 1
+				and mesh.surface_get_array_index_len(0) == counts[kind] * 3
+				and mesh.get_aabb().get_center().is_zero_approx()
+				and is_equal_approx(mesh.get_aabb().get_longest_axis_size(), 2.0 * radius)
+				and mesh.surface_get_material(0) is ShaderMaterial)
+		if mesh == null:
+			continue
+		tiles.append(mesh.get_meta("cargo_tile", 0))
+	tiles.sort()
+	_check("cargo_tiles", tiles == [1, 2, 3, 4, 5]
+			and bag._cargo_material.get_shader_parameter("cargo_atlas") is Texture2D)
+	for plot in garden.crops.plots:
+		var plant: Node3D = plot.visual.get_node("Heads")
+		var species: Dictionary = family.catalog.habitats[plot.id]
+		var model: Resource = family.catalog.plants[species.plant_id].plant_model
+		_check("live_plant_" + plot.id, not plant.is_processing() and plant.base.mesh == model.bases[0])
+		for item in plot.items:
+			var view := item.get_child(1) as MeshInstance3D
+			var height: float = view.global_position.y + view.mesh.get_aabb().position.y - plot.at.y
+			_check("plot_mesh_" + item.kind, view.mesh == bag.pickup_mesh(item.kind)
+					and is_equal_approx(item.position.y - plot.at.y, 0.32)
+					and height > 0.07 and height <= 0.08001)
+
+
+func _fixture_crop() -> void:
+	var tables := Catalog.read_tables()
+	for row in tables.harvests:
+		if row.id == "wild_fungi":
+			row.outputs = {"mycelium": 1, "mushroom": 1}
+	tables.plants.append({"id":"trial", "model_id":"plant_wheat", "harvest_id":"grain",
+			"growth_seconds":1, "regrow_seconds":2})
+	tables.habitats.append({"id":"trial", "plant_id":"trial", "renewal":"individual",
+			"anchors":[[1, 0, 0], [2, 0, 0]]})
+	var catalog := Catalog.new()
+	_check("fixture", catalog.build(tables))
+	var crops := preload("res://scripts/slime_forms/survival_crops.gd").new()
+	crops._catalog = catalog.data
+	crops._view = garden._view
+	crops._bag = bag
+	crops.add_habitat(catalog.data.habitats.trial, route.origin)
+	var first: Dictionary = crops.plots[0]
+	var second: Dictionary = crops.plots[1]
+	var other: Node = second.items[0]
+	var item: Node = first.items[0]
+	_check("fixture_pick", bag.collect_item(item) and bag.store_last(garden.storage, 3))
+	crops.step(0.01)
+	crops.step(1.5)
+	_check("empty", first.items.is_empty() and second.items[0] == other)
+	crops.step(0.51)
+	_check("regrown", first.items.size() == 1 and first.items[0] != item
+			and second.items[0] == other and garden.storage[0] == item)
+	crops.add_habitat(catalog.data.habitats.fungi, route.origin)
+	var fungi: Dictionary = crops.plots.back()
+	var heads: Node = fungi.visual.get_node("Heads")
+	_check("primary_mesh", fungi.items[0].get_child(1).mesh == bag.pickup_mesh("mushroom")
+			and heads.items.size() == 3 and heads.items[0].mesh == catalog.data.plants.fungi.plant_model.items[heads.level]
+			and fungi.items[0].kind == "mushroom" and fungi.items[1].kind == "mycelium")
+	_check("take_secondary", bag.collect_item(fungi.items[1]))
+	crops.step(0.01)
+	_check("primary_visible", heads.visible and fungi.items.size() == 1)
+	_check("take_primary", bag.collect_item(fungi.items[0]))
+	crops.step(0.01)
+	_check("primary_hidden", not heads.visible and fungi.items.is_empty())
+	_empty()

@@ -12,6 +12,8 @@ const BodyScripts := {
 var profiles: Dictionary = {}
 var body: Node3D
 var form_id := ""
+var menu_forms := false
+var pending_form := ""
 var volume_ratio := 1.0
 var checkpoint := Vector3.ZERO
 var _water: Dictionary
@@ -34,6 +36,13 @@ func setup(ids: Array, water: Dictionary, settings: Dictionary) -> bool:
 	return profiles.size() > 1
 
 
+func unlock_variant(id: String, source: String) -> void:
+	var profile: Dictionary = profiles[source].duplicate(true)
+	profile.id = id
+	_body_scripts[id] = _body_scripts[source]
+	profiles[id] = profile
+
+
 func _ready() -> void:
 	if body == null:
 		set_physics_process(false)
@@ -45,7 +54,11 @@ func spawn(id: String, center: Vector3) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if Input.is_action_just_pressed("switch_form"):
+	if not pending_form.is_empty():
+		var target := pending_form
+		pending_form = ""
+		request_form(target)
+	elif not menu_forms and Input.is_action_just_pressed("switch_form"):
 		var ids := profiles.keys()
 		request_form(ids[(ids.find(form_id) + 1) % ids.size()])
 

@@ -2,7 +2,10 @@ extends Node3D
 
 ## Phase 3A lives on the west terrace. The player owns the only controllable body.
 const Companion := preload("res://scripts/slime_forms/companion.gd")
+const Brain := preload("res://scripts/ai/island_brain.gd")
+const COMPANION_TREE := preload("res://scripts/ai/companion.tres")
 const ColonyView := preload("res://scripts/slime_forms/colony_view.gd")
+const Foraging := preload("res://scripts/slime_forms/foraging.gd")
 const CONFIG := "res://data/phase_three.json"
 
 var settings: Dictionary
@@ -10,6 +13,8 @@ var player: Node3D
 var resources: Node3D
 var home: Companion
 var follower: Companion
+var foraging := Foraging.new()
+var garden := preload("res://scripts/slime_forms/homestead.gd").new()
 var hud: CanvasLayer
 var mature := false
 var preview := false
@@ -18,21 +23,28 @@ var bowl_full := false
 var _den: Vector3
 var _bowl: Vector3
 var _view: ColonyView
-var _berries: Array[Vector3] = []
-var _regrow := 0.0
+var catalog: Dictionary
 var _notification := ""
 var _remaining := 0.0
 var _preview_volume := 0.0
 var _body_frame := -1
 
 
-func setup(state: Node3D, inventory: Node3D, origin: Vector3, spawn: Vector3) -> void:
-	settings = JSON.parse_string(FileAccess.get_file_as_string(CONFIG))
+func setup(state: Node3D, inventory: Node3D, origin: Vector3, spawn: Vector3,
+		definitions: Dictionary, config: Dictionary) -> void:
+	catalog = definitions
+	settings = config
 	player = state
 	player.form_changed.connect(_body_changed)
 	resources = inventory
 	resources.food_override = "berry"
-	resources.settings.types.berry = settings.berry
+	settings.growth_per_berry = catalog.items.berry.nutrition / 100.0
+	for source: Dictionary in catalog.habitats.values():
+		if source.renewal == "contested":
+			settings.foraging.bush = source.anchors[0]
+			settings.foraging.regrow_s = source.regrow_seconds
+		elif source.renewal == "shared_quota":
+			settings.regrow_seconds = source.regrow_seconds
 	resources.settings.maximum_volume = settings.initial_limit
 	resources.settings.growth_per_item = settings.growth_per_berry
 	_den = origin + Vector3(spawn.x, 0.0, spawn.z)
@@ -40,14 +52,12 @@ func setup(state: Node3D, inventory: Node3D, origin: Vector3, spawn: Vector3) ->
 	_bowl = _den + Vector3(offset[0], offset[1], offset[2])
 	_view = ColonyView.new()
 	add_child(_view)
-	_view.setup(_bowl, Color(settings.berry.color))
+	_view.setup(_bowl, resources)
 	hud = _view.hud
-	for patch: Array in settings.patches:
-		var center := origin + Vector3(patch[0], patch[1], patch[2])
-		_view.add_patch(center)
-		for index in 3:
-			_berries.append(center + Vector3.RIGHT.rotated(Vector3.UP, index * TAU / 3.0) * 0.22)
-	_regrow_food()
+	add_child(foraging)
+	foraging.setup(resources, settings.foraging, origin, _den)
+	add_child(garden)
+	garden.setup(self, origin, _den, _bowl)
 	_update_view()
 
 
@@ -57,32 +67,13 @@ func _body_changed(_id: String, _body: Node3D) -> void:
 
 
 func _regrow_food() -> void:
-	_regrow = settings.regrow_seconds
-	var available := _berries.duplicate()
-	var count := 0
-	for item in resources.loose:
-		if item.kind != "berry":
-			continue
-		count += 1
-		for spot in available:
-			if item.position.distance_squared_to(spot) < 0.04:
-				available.erase(spot)
-				break
-	for spot in available:
-		if count >= _berries.size():
-			break
-		var fruit: RigidBody3D = resources.add_item("berry", spot)
-		fruit.freeze = true
-		count += 1
+	garden.crops.refill()
 
 
 func _physics_process(delta: float) -> void:
 	if _body_frame == Engine.get_physics_frames():
 		return
 	_remaining = maxf(0.0, _remaining - delta)
-	_regrow -= delta
-	if _regrow <= 0.0:
-		_regrow_food()
 	if preview and (not at_den() or not is_equal_approx(_preview_volume, player.volume_ratio)):
 		preview = false
 		_notify("Split cancelled   ·   Check the core again")
@@ -93,15 +84,24 @@ func _physics_process(delta: float) -> void:
 		_use_core()
 	elif not preview and Input.is_action_just_pressed("bowl_interact"):
 		_use_bowl()
+	garden.step(delta)
+	var adult := _home_grown()
+	foraging.refresh_fruit(delta)
 	if is_instance_valid(home):
-		home.tend_den(_bowl, bowl_full, delta)
-		if bowl_full and (home.position - _bowl).length_squared() < 0.65 * 0.65:
-			home.grow(minf(settings.growth_per_berry, settings.initial_limit - home.volume))
-			bowl_full = false
-			_notify("Fed    ·    Home slime grew to %d" % roundi(home.volume * 100))
+		home.brain.update(delta)
+	foraging.step_rabbit(delta, player.body.body_center(), adult)
 	if is_instance_valid(follower) and _body_frame != Engine.get_physics_frames():
-		follower.follow(player.body.body_center(), settings.follow_distance_m, delta)
+		follower.brain.update(delta)
 	_update_view()
+
+
+func approach_meal(delta: float) -> void:
+	home.tend_den(_bowl, true, delta)
+	if (home.position - _bowl).length_squared() < 0.65 * 0.65:
+		garden.feed(home, settings.initial_limit)
+		_notify("Fed    ·    Home slime grew to %d" % roundi(home.volume * 100))
+		if _home_grown():
+			_notify("Fully grown   ·   Your home slime can now gather sunberries", 5.0)
 
 
 func at_den() -> bool:
@@ -142,6 +142,7 @@ func _use_core() -> void:
 	baby.name = "HomeSlime" if stays else "Follower"
 	add_child(baby)
 	baby.setup(birth_center, settings.child_volume, stays)
+	baby.brain = Brain.attach(baby, COMPANION_TREE, self)
 	if stays:
 		home = baby
 		_notify("Home slime born   ·   It eats from a fired shell. Use V at the nest.", 7.0)
@@ -164,17 +165,13 @@ func _use_bowl() -> void:
 	elif not bowl_ready:
 		bowl_ready = resources.consume_carried("fired_shell", 1)
 		if bowl_ready:
-			_notify("Bowl placed   ·   V to leave one sunberry")
+			_notify("Bowl placed   ·   V to leave a sunberry or pulp")
 		else:
 			_notify("Bowl   ·   Fire lake clay in the kiln and bring the shell")
-	elif bowl_full:
-		_notify("The bowl is full")
 	elif _home_grown():
 		_notify("Home slime is fully grown")
-	elif resources.consume_carried("berry", 1):
-		bowl_full = true
 	else:
-		_notify("No sunberries in your backpack")
+		garden.pour()
 
 
 func _notify(message: String, seconds := 2.8) -> void:
@@ -191,6 +188,12 @@ func _hint() -> String:
 				before, before - cost, cost, destination]
 	if _remaining > 0.0:
 		return _notification
+	if is_instance_valid(foraging.reserve):
+		var distance: float = player.body.body_center().distance_to(foraging.reserve.position)
+		if distance <= float(resources.settings.reach_m):
+			if resources.carried.size() >= resources.carry_slot_limit():
+				return "Backpack full   ·   The sunberry will stay on the leaf"
+			return "E   Take the sunberry your home slime brought back"
 	if not mature:
 		if player.volume_ratio < float(settings.initial_limit) - 0.00001:
 			return "Hold Ctrl through the gap   ·   C to eat sunberries   ·   E to take clay"
@@ -209,3 +212,4 @@ func _update_view() -> void:
 		_view.draw_core(body.body_surface_material(), body.body_center(), player.volume_ratio, mature)
 	_view.refresh(_hint(), preview, mature, is_instance_valid(home), is_instance_valid(follower),
 			bowl_ready, bowl_full, _home_grown(), resources.inventory_summary().counts)
+	garden.refresh()

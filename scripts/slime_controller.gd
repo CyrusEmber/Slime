@@ -7,6 +7,12 @@ const ANCHOR_GRAB_SPEED := 0.85
 const ANCHOR_BRAKE_ACCEL := 9.0
 const ANCHOR_CRAWL_PRESSURE_LIMIT := 5.5
 const PRESSURE_CHANGE_RATE := 48.0
+const CONFINED_PRESSURE := 3.25
+const WALL_CLEARANCE_RATIO := 0.41
+const WALL_SPREAD := 155.0
+const BEND_START := deg_to_rad(20.0)
+const BEND_GAIN := 100.0
+const BEND_CAP := 140.0
 const GRAVITY := 9.81
 const WATER_ENTRY_DEPTH := 0.065
 const WATER_EXIT_DEPTH := 0.025
@@ -60,11 +66,17 @@ var _fall_speed := 0.0
 var _absorb_left := 0.0
 var _impact_speed := 0.0
 var _initialized := false
+var _launch_pending := false
 var _anchor_crawl := AnchorCrawl.new()
 var _crawl_direction := Vector3.RIGHT
 var _crawl_blend := 0.0
 var _crawl_vertices := PackedInt32Array()
 var _crawl_neighbors: Array[PackedInt32Array] = []
+var resist_folds := false
+var _squeeze_room := 0.0
+var _rest_diameter := 0.0
+var _hinges: Array[Vector4i] = []
+var _bend_impulses := PackedVector3Array()
 
 var _areas := PackedFloat32Array()
 var _volume := 0.0
@@ -103,6 +115,7 @@ func configure_water(settings: Dictionary) -> void:
 
 func set_spawn_velocity(velocity: Vector3) -> void:
 	_velocity = velocity
+	_launch_pending = true
 
 
 func body_velocity() -> Vector3:
@@ -128,6 +141,11 @@ func _cache_surface_weights() -> void:
 		_areas[c] += share
 		signed_volume += verts[a].dot((verts[b] - verts[a]).cross(verts[c] - verts[a])) / 6.0
 	_volume = absf(signed_volume)
+	if resist_folds:
+		_cache_crawl_neighbors(arrays)
+		_bend_impulses.resize(verts.size())
+		_rest_diameter = pow(6.0 * _volume / PI, 1.0 / 3.0)
+		_squeeze_room = 1.0
 
 func surface_area() -> float:
 	var sum := 0.0
@@ -178,7 +196,9 @@ func _physics_process(delta: float) -> void:
 		if not _velocity.is_zero_approx():
 			apply_central_impulse(_velocity * total_mass)
 		return
-	var vel := (c - _prev_center) / delta
+	# Jolt can publish local coordinates before the first step at the spawn position.
+	var vel := _velocity if _launch_pending else (c - _prev_center) / delta
+	_launch_pending = false
 	_velocity = vel
 	_was_on_ground = _on_ground
 	_check_ground(c)
@@ -190,27 +210,34 @@ func _physics_process(delta: float) -> void:
 	var crawl_held := Input.is_action_pressed("crawl")
 	var diving := crawl_held and _can_dive(c)
 	var squeezing := crawl_enabled and _on_ground and crawl_held and not rolling and not diving
+	var under_roof := resist_folds and _under_low_roof()
 	if _anchor_crawl.is_stepping() and (rolling or squeezing or not _on_ground
 			or dir.is_zero_approx() or Input.is_action_just_pressed("jump")):
 		release_crawl_anchors()
 	var jumping := _handle_jump(vel.y, delta)
 	squeezing = squeezing and not jumping
-	if anchor_crawl_enabled:
-		var crawling := _on_ground and not rolling and not squeezing and not jumping and not dir.is_zero_approx()
+	if anchor_crawl_enabled or resist_folds:
+		var crawling := (anchor_crawl_enabled and _on_ground and not rolling
+				and not squeezing and not jumping and not dir.is_zero_approx())
 		var pressure := minf(_configured_pressure, ANCHOR_CRAWL_PRESSURE_LIMIT) if crawling else _configured_pressure
+		if resist_folds:
+			_squeeze_room = _squeeze_clearance(dir) if squeezing and not under_roof else 1.0
+			pressure = lerpf(minf(CONFINED_PRESSURE, pressure), pressure, _squeeze_room)
 		if not is_equal_approx(pressure_coefficient, pressure):
 			pressure_coefficient = move_toward(pressure_coefficient, pressure, PRESSURE_CHANGE_RATE * delta)
 	if not anchor_crawl_enabled or rolling or squeezing or not _on_ground:
-		_handle_movement(dir, vel, squeeze_speed if squeezing else target_speed)
+		_handle_movement(dir, vel, squeeze_speed if squeezing else target_speed, under_roof)
 	if jumping or not _on_ground or rolling or diving:
 		_crawl_blend = 0.0
 	else:
-		_crawl_blend = move_toward(_crawl_blend, float(squeezing), squeeze_blend_rate * delta)
+		_crawl_blend = move_toward(_crawl_blend, float(squeezing and not under_roof), squeeze_blend_rate * delta)
 	if _crawl_blend > 0.0:
 		_handle_crawl(dir, vel, delta)
 	elif anchor_crawl_enabled and _on_ground and not rolling and not jumping and not dir.is_zero_approx():
 		_handle_anchor_crawl(dir, vel, delta)
 	_absorb_rebound(vel, delta)
+	if resist_folds:
+		_resist_folds(delta)
 	_apply_water_forces(vel, diving)
 	_check_water_contact(vel)
 	_prev_center = c
@@ -341,7 +368,7 @@ func _movement_direction() -> Vector3:
 		dir = view_basis * dir
 	return dir.normalized()
 
-func _handle_movement(dir: Vector3, vel: Vector3, speed: float) -> void:
+func _handle_movement(dir: Vector3, vel: Vector3, speed: float, under_roof: bool) -> void:
 	var rate := accel
 	if dir == Vector3.ZERO and (movement_brake_accel < 0.0 or not _on_ground):
 		return
@@ -352,10 +379,55 @@ func _handle_movement(dir: Vector3, vel: Vector3, speed: float) -> void:
 		if horizontal_velocity.length_squared() > 0.01 and dir.dot(horizontal_velocity.normalized()) < 0.99:
 			rate = movement_turn_accel
 	var target_vel := dir * speed
+	if under_roof and not dir.is_zero_approx():
+		target_vel = _limit_wall_push(target_vel)
 	var max_dv := rate * get_physics_process_delta_time()
 	var dv_x := clampf(target_vel.x - vel.x, -max_dv, max_dv)
 	var dv_z := clampf(target_vel.z - vel.z, -max_dv, max_dv)
 	apply_central_impulse(Vector3(dv_x, 0.0, dv_z) * (total_mass - _cargo_mass))
+
+
+func _under_low_roof() -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(
+			_center, _center + Vector3.UP * _rest_diameter * 0.5, collision_mask, [get_physics_rid()])
+	var roof := get_world_3d().direct_space_state.intersect_ray(ray)
+	return not roof.is_empty() and roof.collider is StaticBody3D and roof.normal.y < -0.5
+
+
+func _limit_wall_push(target: Vector3) -> Vector3:
+	# Under a low ceiling the shell cannot expand upward to absorb a wall push.
+	var ray := PhysicsRayQueryParameters3D.create(
+			_center, _center + target.normalized() * _rest_diameter, collision_mask, [get_physics_rid()])
+	var wall := get_world_3d().direct_space_state.intersect_ray(ray)
+	if wall.is_empty() or not wall.collider is StaticBody3D:
+		return target
+	var normal: Vector3 = wall.normal
+	if absf(normal.y) > 0.2:
+		return target
+	normal = normal.slide(Vector3.UP).normalized()
+	var distance: float = (_center - wall.position).dot(normal)
+	var clearance := distance - _rest_diameter * WALL_CLEARANCE_RATIO
+	var compression := 1.0 - smoothstep(WALL_CLEARANCE_RATIO, 0.60, distance / _rest_diameter)
+	if compression > 0.0 and target.dot(normal) < 0.0:
+		_spread_on_wall(normal, compression)
+	var approach := maxf(clearance, 0.0) * 10.0
+	return target + normal * maxf(0.0, -target.dot(normal) - approach)
+
+
+func _spread_on_wall(normal: Vector3, compression: float) -> void:
+	# Spread the contact side more than the free arc. Cancel net thrust along the wall.
+	var tangent := Vector3.UP.cross(normal)
+	var point_mass := total_mass / _crawl_vertices.size()
+	var gain := compression * WALL_SPREAD * get_physics_process_delta_time() * point_mass
+	var net := 0.0
+	for i in _crawl_vertices:
+		var offset := _points[i] - _center
+		var near_wall := 1.0 - smoothstep(-0.4, 0.35, offset.dot(normal) / _rest_diameter)
+		var impulse := offset.dot(tangent) * near_wall * gain
+		apply_impulse(i, tangent * impulse)
+		net += impulse
+	apply_central_impulse(-tangent * net)
+
 
 func _handle_anchor_crawl(dir: Vector3, velocity: Vector3, delta: float) -> void:
 	var support := ground_plane()
@@ -369,8 +441,21 @@ func release_crawl_anchors() -> void:
 	if _anchor_crawl.is_stepping():
 		_anchor_crawl.stop(self)
 
+func set_configured_pressure(value: float) -> void:
+	_configured_pressure = value
+	pressure_coefficient = value
+
+
 func configured_pressure() -> float:
 	return _configured_pressure
+
+
+# Ease pressure and crawl smoothing in a slot. Hinge resistance stays active.
+func _squeeze_clearance(dir: Vector3) -> float:
+	var side := Vector3.UP.cross(dir if dir != Vector3.ZERO else _crawl_direction)
+	var width := body_extent(side) + body_extent(-side)
+	return smoothstep(0.75, 1.0, width / _rest_diameter)
+
 
 func _handle_crawl(dir: Vector3, center_velocity: Vector3, delta: float) -> void:
 	if _points.is_empty() or _points.size() != _prev_points.size():
@@ -378,30 +463,87 @@ func _handle_crawl(dir: Vector3, center_velocity: Vector3, delta: float) -> void
 	if dir != Vector3.ZERO:
 		_crawl_direction = dir
 	if _crawl_vertices.is_empty():
-		_cache_crawl_neighbors()
+		_cache_crawl_neighbors(mesh.surface_get_arrays(0))
 	# Load the body against its support instead of pulling the contact vertices inward.
 	var ground_normal: Vector3 = _ground_hit.normal
 	apply_central_impulse(-ground_normal * squeeze_ground_accel * delta * total_mass * _crawl_blend)
 	var side := Vector3.UP.cross(_crawl_direction)
 	var point_mass := total_mass / _crawl_vertices.size()
+	var smoothing_rate := lerpf(650.0, 325.0, _squeeze_room)
 	for i in _crawl_vertices:
 		var offset := _points[i] - _center
 		var velocity := (_points[i] - _prev_points[i]) / delta - center_velocity
 		var width := offset.dot(side)
 		var squeeze := -width * 3.0 - velocity.dot(side) * 1.2
 		var vertical_damping := -velocity.y * 1.2
-		# Pull sharp folds toward the surrounding surface while crawling.
 		var smoothing := Vector3.ZERO
 		var neighbors := _crawl_neighbors[i]
 		for neighbor in neighbors:
 			smoothing += _points[neighbor] - _points[i]
 		if not neighbors.is_empty():
-			smoothing *= 650.0 / neighbors.size()
+			smoothing *= smoothing_rate / neighbors.size()
 		var dv := (side * squeeze + Vector3.UP * vertical_damping + smoothing).limit_length(48.0 * delta)
 		apply_impulse(i, dv * point_mass * _crawl_blend)
 
-func _cache_crawl_neighbors() -> void:
-	var arrays := mesh.surface_get_arrays(0)
+func _resist_folds(delta: float) -> void:
+	if _points.size() != _prev_points.size() or _crawl_vertices.is_empty():
+		return
+	_compute_bend_impulses(delta)
+	for i in _crawl_vertices:
+		if _bend_impulses[i] != Vector3.ZERO:
+			apply_impulse(i, _bend_impulses[i])
+
+
+func _compute_bend_impulses(delta: float) -> void:
+	_bend_impulses.fill(Vector3.ZERO)
+	var point_mass := total_mass / _crawl_vertices.size()
+	var cutoff := cos(BEND_START)
+	# x,y form the shared edge. z,w are opposite vertices in clockwise faces.
+	for h in _hinges:
+		var a := _points[h.x]
+		var edge := _points[h.y] - a
+		var c := _points[h.z] - a
+		var d := _points[h.w] - a
+		var left := c.cross(edge)
+		if left.dot(d) <= 0.0: # Convex or flat.
+			continue
+		var right := edge.cross(d)
+		if minf(left.length_squared(), right.length_squared()) < 1e-14:
+			continue
+		var l := left.normalized()
+		var r := right.normalized()
+		var cosine := l.dot(r)
+		if cosine >= cutoff:
+			continue
+		var angle := acos(clampf(cosine, -1.0, 1.0))
+		# Dihedral gradients scale with inverse triangle height. Project the
+		# reactions onto both ends of the edge to balance force and torque.
+		var length := edge.length()
+		var inv := 1.0 / edge.length_squared()
+		var p := l * (length / left.length())
+		var q := r * (length / right.length())
+		var b := p * (c.dot(edge) * inv) + q * (d.dot(edge) * inv)
+		var origin := p + q - b
+		var norm := p.length_squared() + q.length_squared() + origin.length_squared() + b.length_squared()
+		var speed := (p.dot(_points[h.z] - _prev_points[h.z]) + q.dot(_points[h.w] - _prev_points[h.w])
+				- origin.dot(a - _prev_points[h.x]) - b.dot(_points[h.y] - _prev_points[h.y])) / delta
+		var rate := BEND_GAIN * (angle - BEND_START) + 0.15 * speed
+		var size := clampf(rate, 0.0, BEND_CAP) * point_mass / norm
+		_bend_impulses[h.z] -= p * size
+		_bend_impulses[h.w] -= q * size
+		_bend_impulses[h.y] += b * size
+		_bend_impulses[h.x] += origin * size
+
+
+func _pair_edge(edges: Dictionary, a: int, b: int, c: int) -> void:
+	var reverse := Vector2i(b, a)
+	if edges.has(reverse):
+		_hinges.append(Vector4i(a, b, c, edges[reverse]))
+	else:
+		edges[Vector2i(a, b)] = c
+
+
+func _cache_crawl_neighbors(arrays: Array) -> void:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var physical_indices: Dictionary[Vector3, int] = {}
@@ -413,6 +555,7 @@ func _cache_crawl_neighbors() -> void:
 			_crawl_vertices.append(i)
 		welded.append(physical_indices[vertices[i]])
 	_crawl_neighbors.resize(vertices.size())
+	var edges := {}
 	for i in range(0, triangles.size(), 3):
 		var a := welded[triangles[i]]
 		var b := welded[triangles[i + 1]]
@@ -420,6 +563,10 @@ func _cache_crawl_neighbors() -> void:
 		_crawl_neighbors[a].append(b)
 		_crawl_neighbors[b].append(c)
 		_crawl_neighbors[c].append(a)
+		if resist_folds:
+			_pair_edge(edges, a, b, c)
+			_pair_edge(edges, b, c, a)
+			_pair_edge(edges, c, a, b)
 
 func _handle_jump(vertical_speed: float, delta: float) -> bool:
 	if not charged_jump_enabled:
@@ -473,12 +620,10 @@ func cancel_jump_charge() -> void:
 	_jump_charge = 0.0
 
 func point_count() -> int:
-	if mesh == null:
-		return 0
-	var arrays := mesh.surface_get_arrays(0)
-	if arrays.is_empty():
-		return 0
-	return (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	# One weight per render vertex, including seams. Avoid reading back the dynamic mesh.
+	if not _areas.is_empty():
+		return _areas.size()
+	return mesh.surface_get_array_len(0) if mesh != null and mesh.get_surface_count() > 0 else 0
 
 func _sample_points() -> void:
 	var frame := Engine.get_physics_frames()

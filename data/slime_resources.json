@@ -4,7 +4,7 @@
   "reach_m": 1.1,
   "spit_speed_mps": 3.3,
   "release_clearance_m": 0.05,
-  "carry_slots": 5,
+  "carry_slots": 8,
   "default_volume": 1.0,
   "minimum_volume": 0.3,
   "maximum_volume": 2.5,

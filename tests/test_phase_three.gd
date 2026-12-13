@@ -3,16 +3,54 @@ extends "res://tests/test_island_cycle.gd"
 var _passed := true
 
 
+func _gm_action(button_name: String) -> void:
+	var menu := current_scene.get_node("Islet/WestTerrace/SlimePhysics")
+	await _key(KEY_TAB)
+	var button := menu.find_child(button_name, true, false) as Button
+	_check("gm_" + button_name, button.is_visible_in_tree() and not button.disabled)
+	if button.is_visible_in_tree() and not button.disabled:
+		button.pressed.emit()
+	await _key(KEY_TAB)
+	await _ticks(4)
+
+
 func _check(label: String, result: bool) -> void:
 	print("PASS_", label, "=", result)
 	_passed = _passed and result
+
+
+func _check_brains(label: String, actors: Array) -> void:
+	var boards := []
+	var instances := []
+	var updates := []
+	var record := func(_status: int, actor: Node): updates.append(actor)
+	var tree: BehaviorTree = actors[0].brain.behavior_tree
+	for actor in actors:
+		var brain: BTPlayer = actor.brain
+		var instance := brain.get_bt_instance()
+		_check(label + "_manual", brain.update_mode == BTPlayer.MANUAL
+				and brain.behavior_tree == tree and instance.get_agent() == actor
+				and instance.get_last_status() == BTTask.SUCCESS)
+		_check(label + "_private", not boards.has(brain.blackboard) and not instances.has(instance))
+		boards.append(brain.blackboard)
+		instances.append(instance)
+		brain.updated.connect(record.bind(actor))
+	await physics_frame
+	for actor in actors:
+		actor.brain.updated.disconnect(record.bind(actor))
+		_check(label + "_one_update_" + actor.name, updates.count(actor) == 1)
 
 
 func _shot(label: String) -> void:
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
-		_check(label, image.save_png("res://screenshots/islet/phase3_" + label + ".png") == OK)
+		var folder := "res://screenshots/islet/"
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--round="):
+				folder += arg.trim_prefix("--round=").validate_filename() + "/"
+				_check("capture_dir", DirAccess.make_dir_recursive_absolute(folder) == OK)
+		_check(label, image.save_png(folder + "phase3_" + label + ".png") == OK)
 
 
 func _run() -> void:
@@ -21,8 +59,6 @@ func _run() -> void:
 	current_scene = entry
 	await _ticks(5)
 	var island := entry.get_node("Islet")
-	if not island.course.active:
-		await _key(KEY_P)
 	var route: Node3D = island.course
 	var family: Node3D = route.colony
 	if family == null:
@@ -90,18 +126,19 @@ func _run() -> void:
 	await _press(&"core_interact")
 	_check("follow_preview", family.preview and family._hint().contains("follow"))
 	await _press(&"core_interact")
-	await _ticks(60)
+	await _ticks(59)
 	if not is_instance_valid(family.follower):
 		quit(1)
 		return
 	var child := family.get_node("Follower")
 	var resident := family.get_node("HomeSlime")
+	await _check_brains("companions", [child, resident])
 	var remaining: float = state.volume_ratio
 	await _press(&"core_interact")
 	_check("full", not family.preview and is_equal_approx(remaining, 0.8)
 			and state.volume_ratio == remaining and child == family.follower and resident == family.home)
 	await _shot("family")
-	await _press(&"switch_form")
+	await _gm_action("stone")
 	await _ticks(35)
 	_check("keep_roles", state.form_id == "stone" and child == family.follower and resident == family.home)
 	state.spawn("water", state.checkpoint)
@@ -158,7 +195,7 @@ func _run() -> void:
 		await _press(&"cargo_eat")
 		await _ticks(20)
 	_check("beyond_old_limit", state.volume_ratio > 1.2 and state.volume_ratio <= 1.8)
-	await _press(&"switch_form")
+	await _gm_action("stone")
 	_check("carry_after_change", state.form_id == "stone" and held == bag.inventory_summary().counts)
 	print("parent=", state.volume_ratio, " home=", resident.volume, " follower=", child.volume)
 	quit(0 if _passed else 1)

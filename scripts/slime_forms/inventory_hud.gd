@@ -1,7 +1,7 @@
 extends CanvasLayer
 
+const Slot := preload("res://scripts/slime_forms/inventory_slot.gd")
 const TEXT := Color("eef8fa")
-const MUTED := Color("a5c4cd")
 const PANEL := Color("172f39f5")
 const ACCENT := Color("78bfeb")
 
@@ -9,17 +9,20 @@ var _player: Node3D
 var _resources: Node3D
 var _energy: ProgressBar
 var _energy_value: Label
-var _menu: ColorRect
-var _slots: Label
-var _empty: Label
-var _rows: Dictionary = {}
-var _item_counts: Dictionary = {}
+var _menu := CenterContainer.new()
+var _grid := GridContainer.new()
+var _slots: Array[Slot] = []
+var _game_hud: CanvasLayer
+var _hud_was_visible := false
+var _markers: Array[Label3D] = []
+var _energy_card: PanelContainer
 var _previous_mouse_mode: Input.MouseMode
 
 
-func setup(player: Node3D, resources: Node3D) -> void:
+func setup(player: Node3D, resources: Node3D, game_hud: CanvasLayer) -> void:
 	_player = player
 	_resources = resources
+	_game_hud = game_hud
 
 
 func _ready() -> void:
@@ -35,6 +38,8 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if get_tree().paused and not _menu.visible:
+		return
 	if event.is_action_pressed("inventory_toggle") or (
 			_menu.visible and event.is_action_pressed("ui_cancel")):
 		get_viewport().set_input_as_handled()
@@ -42,12 +47,29 @@ func _input(event: InputEvent) -> void:
 
 
 func _set_inventory_open(open: bool) -> void:
+	var gm := get_node_or_null("../SlimePhysics")
+	if open and gm != null and gm.get_node("Overlay").visible:
+		gm._close()
 	_menu.visible = open
+	_energy_card.visible = not open
 	get_tree().paused = open
 	if open:
+		_hud_was_visible = _game_hud != null and _game_hud.visible
+		if _hud_was_visible:
+			_game_hud.hide()
+		for marker: Label3D in get_parent().find_children("*", "Label3D", true, false):
+			if marker.is_visible_in_tree():
+				_markers.append(marker)
+				marker.hide()
 		_previous_mouse_mode = Input.mouse_mode
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else:
+		if _hud_was_visible:
+			_game_hud.show()
+		for marker in _markers:
+			if is_instance_valid(marker):
+				marker.show()
+		_markers.clear()
 		Input.mouse_mode = _previous_mouse_mode
 
 
@@ -62,22 +84,19 @@ func _refresh_energy() -> void:
 
 
 func _update_inventory(summary: Dictionary) -> void:
-	for kind in _rows:
-		var count: int = summary.counts.get(kind, 0)
-		_rows[kind].visible = count > 0
-		_item_counts[kind].text = str(count)
-	var used: int = summary.used
-	_slots.text = "%d / %d slots" % [used, summary.slots]
-	_empty.visible = used == 0
+	for i in _slots.size():
+		var kind: String = summary.kinds[i] if i < summary.used else ""
+		_slots[i].set_item(kind, _resources.settings.types.get(kind, {}))
 
 
 func _build_energy() -> void:
 	var card := _panel()
+	_energy_card = card
 	add_child(card)
 	card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	card.offset_left = 20
 	card.offset_right = 254
-	card.offset_top = -111
+	card.offset_top = -88
 	card.offset_bottom = -20
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var content := VBoxContainer.new()
@@ -98,58 +117,34 @@ func _build_energy() -> void:
 	_energy.add_theme_stylebox_override("background", _style(Color("294754"), 5, 0))
 	_energy.add_theme_stylebox_override("fill", _style(ACCENT, 5, 0))
 	content.add_child(_energy)
-	content.add_child(_label("Tab  Backpack", 13, MUTED))
 
 
 func _build_inventory() -> void:
-	_menu = ColorRect.new()
 	_menu.name = "InventoryMenu"
-	_menu.color = Color("07171db8")
 	_menu.hide()
 	add_child(_menu)
 	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	_menu.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var card := _panel()
-	card.custom_minimum_size.x = 350
-	center.add_child(card)
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 14)
-	card.add_child(content)
-	var heading := HBoxContainer.new()
-	heading.alignment = BoxContainer.ALIGNMENT_CENTER
-	content.add_child(heading)
-	var title := _label("Backpack", 27)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
-	_slots = _label("", 15, MUTED)
-	_slots.name = "Slots"
-	heading.add_child(_slots)
-	content.add_child(HSeparator.new())
-	_empty = _label("Your backpack is empty", 16, MUTED)
-	_empty.name = "Empty"
-	content.add_child(_empty)
-	for kind: String in _resources.settings.types:
-		var row := HBoxContainer.new()
-		row.name = kind.capitalize()
-		row.add_theme_constant_override("separation", 10)
-		content.add_child(row)
-		_rows[kind] = row
-		row.add_child(_label("●", 15, Color(_resources.settings.types[kind].color)))
-		var item_name := _label(_resources.item_label(kind), 17)
-		item_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(item_name)
-		var count := _label("", 17)
-		count.name = "Count"
-		row.add_child(count)
-		_item_counts[kind] = count
-	var close := Button.new()
-	close.text = "Tab  Close"
-	close.focus_mode = Control.FOCUS_NONE
-	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	close.pressed.connect(_set_inventory_open.bind(false))
-	content.add_child(close)
+	_grid.name = "Grid"
+	_grid.columns = 3
+	_menu.add_child(_grid)
+	for i in 9:
+		var slot := Slot.new()
+		slot.is_core = i == 4
+		if not slot.is_core:
+			_slots.append(slot)
+		_grid.add_child(slot)
+	get_viewport().size_changed.connect(_size_grid)
+	_size_grid()
+
+
+func _size_grid() -> void:
+	var viewport := get_viewport().get_visible_rect().size
+	var side := roundf(minf(viewport.x, viewport.y) * 0.12)
+	var gap := roundi(side * 0.055)
+	_grid.add_theme_constant_override("h_separation", gap)
+	_grid.add_theme_constant_override("v_separation", gap)
+	for slot: Control in _grid.get_children():
+		slot.custom_minimum_size = Vector2.ONE * side
 
 
 func _panel() -> PanelContainer:

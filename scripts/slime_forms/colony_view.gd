@@ -4,13 +4,18 @@ var hud := CanvasLayer.new()
 var _summary := Label.new()
 var _hint := Label.new()
 var _help := Label.new()
+var _performance := Label.new()
+var _sample_start_usec := 0
+var _cpu_ms := 0.0
+var _gpu_ms := 0.0
+var _frames := 0
 var _nest := Node3D.new()
 var _bowl := Node3D.new()
 var _meal: MeshInstance3D
 var _sign: Label3D
 
 
-func setup(at: Vector3, fruit_color: Color) -> void:
+func setup(at: Vector3, bag: Node3D) -> void:
 	_nest.position = at
 	add_child(_nest)
 	var base := CylinderMesh.new()
@@ -24,24 +29,76 @@ func setup(at: Vector3, fruit_color: Color) -> void:
 	cup.bottom_radius = 0.19
 	cup.height = 0.17
 	_add_part(_bowl, cup, Vector3.ZERO, Color("a48060"))
-	var rim := TorusMesh.new()
-	rim.outer_radius = 0.365
-	rim.inner_radius = 0.265
-	_add_part(_bowl, rim, Vector3.UP * 0.1, Color("be8966"))
-	var berry := SphereMesh.new()
-	berry.radius = 0.15
-	berry.height = 0.30
-	_meal = _add_part(_bowl, berry, Vector3.UP * 0.21, fruit_color)
+	var rim := MeshInstance3D.new()
+	rim.mesh = bag.pickup_mesh("fired_shell")
+	rim.position = Vector3.UP * 0.1
+	rim.scale = Vector3(0.365, 0.17, 0.365) / float(bag.settings.types.fired_shell.radius_m)
+	_bowl.add_child(rim)
+	_meal = MeshInstance3D.new()
+	_meal.position = Vector3.UP * 0.21
+	_meal.mesh = bag.pickup_mesh("berry")
+	_bowl.add_child(_meal)
 	_sign = _marker(_nest, Vector3.UP * 0.68, "", 8.0)
 	hud.layer = 1
 	add_child(hud)
-	_card(_summary, Control.PRESET_TOP_LEFT, Vector2(20, 18), 16)
-	_card(_help, Control.PRESET_TOP_RIGHT, Vector2(-20, 18), 14)
-	_help.text = "WASD  Move     Ctrl  Squeeze     F  Form\nE  Take     Q  Drop     C  Eat     G  Kiln\nX  Core     V  Bowl     Tab  Bag     F1  Hide"
+	var stack := VBoxContainer.new()
+	stack.name = "TopLeft"
+	stack.position = Vector2(20, 18)
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_theme_constant_override("separation", 8)
+	hud.add_child(stack)
+	if DisplayServer.get_name() != "headless":
+		_performance.name = "Performance"
+		_add_card(stack, _performance, 14)
+		_performance.custom_minimum_size.x = 320
+		_performance.text = "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms"
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	else:
+		_performance.free()
+		set_process(false)
+	_add_card(stack, _summary, 16)
+	_help.name = "Controls"
+	_add_card(stack, _help, 14)
+	_help.text = "WASD  Move     Ctrl  Squeeze     Space  Jump\nE  Take     Q  Drop     C  Eat     G  Kiln\nX  Core     V  Bowl     B  Bag\nWater   ·   LMB  Whip     RMB  Marble\nTab  GM Menu  /  Forms"
 	_card(_hint, Control.PRESET_CENTER_TOP, Vector2(0, 108), 17)
 
 
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	if _sample_start_usec == 0:
+		_sample_start_usec = now
+		return
+	var viewport := get_viewport().get_viewport_rid()
+	_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+	_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+	_frames += 1
+	var elapsed_usec := now - _sample_start_usec
+	if elapsed_usec < 250_000:
+		return
+	var frame_ms := elapsed_usec / 1000.0 / _frames
+	_performance.text = (
+		"FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms"
+	) % [
+		roundi(1000.0 / frame_ms), frame_ms,
+		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		_cpu_ms / _frames,
+		"%.2f" % (_gpu_ms / _frames) if _gpu_ms > 0.0 else "--",
+	]
+	_sample_start_usec = now
+	_cpu_ms = 0.0
+	_gpu_ms = 0.0
+	_frames = 0
+
+
 func _card(label: Label, anchor: Control.LayoutPreset, offset: Vector2, size_px: int) -> void:
+	_add_card(hud, label, size_px)
+	label.set_anchors_and_offsets_preset(anchor)
+	label.position += offset
+	if anchor == Control.PRESET_CENTER_TOP:
+		label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+
+
+func _add_card(parent: Node, label: Label, size_px: int) -> void:
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color("172f39ed")
 	bg.set_corner_radius_all(12)
@@ -53,17 +110,15 @@ func _card(label: Label, anchor: Control.LayoutPreset, offset: Vector2, size_px:
 	label.add_theme_color_override("font_color", Color("eef8fa"))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(label)
-	label.set_anchors_and_offsets_preset(anchor)
-	label.position += offset
-	if anchor == Control.PRESET_TOP_RIGHT:
-		label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	elif anchor == Control.PRESET_CENTER_TOP:
-		label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	parent.add_child(label)
 
 
-func add_patch(at: Vector3) -> void:
-	_marker(self, at + Vector3.UP * 0.48, "Sunberries", 6.5)
+func show_meal(pool: bool, nutrition: int, food: Mesh) -> void:
+	_meal.visible = not pool and nutrition > 0
+	if _meal.visible:
+		_meal.mesh = food
+	if pool and _sign.text != "Fully grown":
+		_sign.text = "Pool   ·   V  Pour"
 
 
 func _marker(host: Node3D, at: Vector3, text: String, reach: float) -> Label3D:

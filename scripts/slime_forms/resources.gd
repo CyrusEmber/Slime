@@ -11,6 +11,14 @@ const SettingsPath := "res://data/slime_resources.json"
 
 class Pickup extends RigidBody3D:
 	var kind: String
+	var collect_only := false
+	var crush := 0.0
+	var crush_color: Color
+	var delivery_pending := false
+	var model_id := ""
+	var cargo_tile := 0
+	var rest_offset := 0.0
+	var shape := ""
 	var radius: float
 	var displaced: float
 	var color: Color
@@ -23,15 +31,18 @@ var carried: Array[Pickup] = []
 var loose: Array[Pickup] = []
 var water: Dictionary
 var show_backpack := false
+var processing: RefCounted
 var food_override := ""
 var _damage := FallDamage.new()
 var _cargo_material: ShaderMaterial
+var _meshes: Dictionary = {}
 
 
-func setup(owner_player: Node3D, water_config: Dictionary) -> void:
+func setup(owner_player: Node3D, water_config: Dictionary, items := {}) -> void:
 	player = owner_player
 	water = water_config
 	settings = JSON.parse_string(FileAccess.get_file_as_string(SettingsPath))
+	settings.types.merge(items, true)
 	player.form_changed.connect(_switch_body)
 	_switch_body(player.form_id, player.body)
 
@@ -40,14 +51,25 @@ func item_label(kind: String) -> String:
 	return settings.types[kind].get("label", kind.capitalize())
 
 
+func pickup_mesh(kind: String) -> Mesh:
+	if not _meshes.has(kind):
+		_meshes[kind] = CargoView.pickup_mesh(kind, settings.types[kind])
+	return _meshes[kind]
+
+
 func add_item(kind: String, at: Vector3) -> Pickup:
 	var spec: Dictionary = settings.types[kind]
 	var item := Pickup.new()
 	item.kind = kind
+	item.model_id = spec.get("model_id", "")
+	item.shape = spec.get("shape", kind)
+	if item.shape == "blob":
+		item.crush = 1.0
 	item.mass = spec.mass_kg
 	item.radius = spec.radius_m
 	item.displaced = 4.0 / 3.0 * PI * pow(item.radius, 3.0)
 	item.color = Color(spec.color)
+	item.crush_color = item.color
 	item.position = at
 	item.collision_layer = 2
 	item.collision_mask = 1
@@ -57,7 +79,14 @@ func add_item(kind: String, at: Vector3) -> Pickup:
 	collider.shape = shape
 	item.add_child(collider)
 	var visual := MeshInstance3D.new()
-	visual.mesh = CargoView.pickup_mesh(item)
+	visual.mesh = pickup_mesh(kind)
+	item.cargo_tile = visual.mesh.get_meta("cargo_tile", 0)
+	# The low piles are only a few centimetres high. Avoid redrawing every kernel
+	# and filament into each shadow cascade. They still receive terrain shadows.
+	if item.cargo_tile > 0:
+		item.rest_offset = maxf(0.0, item.radius - visual.mesh.get_aabb().size.y * 0.5)
+	if not is_zero_approx(item.rest_offset):
+		visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	item.add_child(visual)
 	add_child(item)
 	if not water.is_empty():
@@ -65,6 +94,10 @@ func add_item(kind: String, at: Vector3) -> Pickup:
 		item.water_motion.configure(item, collider, water, spec.buoyancy_density, 3.0, null)
 	loose.append(item)
 	return item
+
+
+func take_damage(amount: float) -> void:
+	_damage.record_damage(amount)
 
 
 func _physics_process(delta: float) -> void:
@@ -77,10 +110,17 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("cargo_eat"):
 		eat_resource()
 	for item in loose:
+		if not item.freeze and not is_zero_approx(item.rest_offset):
+			# Keep a released pile resting on the bottom of its rolling sphere.
+			var view := item.get_child(1) as MeshInstance3D
+			view.global_basis = Basis.IDENTITY
+			view.global_position = item.global_position - Vector3.UP * item.rest_offset
 		if item.water_motion != null:
 			item.water_motion.step(delta)
 	if player.body.has_method("body_surface_mesh"):
 		CargoPhysics.step(player.body, carried, delta)
+	if processing != null:
+		processing.step(delta)
 	if _cargo_material != null:
 		CargoView.draw(_cargo_material, player.body, carried, show_backpack, player.volume_ratio)
 
@@ -91,55 +131,131 @@ func carry_slot_limit() -> int:
 
 func inventory_summary() -> Dictionary:
 	var counts := {}
+	var kinds: Array[String] = []
 	var mass := 0.0
 	var displaced := 0.0
 	for item in carried:
+		kinds.append(item.kind)
 		counts[item.kind] = counts.get(item.kind, 0) + 1
 		mass += item.mass
 		displaced += item.displaced
 	counts.make_read_only()
+	kinds.make_read_only()
 	var summary := {
-		"counts": counts, "used": carried.size(), "slots": carry_slot_limit(),
+		"kinds": kinds, "counts": counts, "used": carried.size(), "slots": carry_slot_limit(),
 		"mass_kg": mass, "displaced_m3": displaced,
 	}
 	summary.make_read_only()
 	return summary
 
 
-func consume_carried(kind: String, count: int) -> bool:
-	var ingredients: Array[Pickup] = []
+func select_items(amounts: Dictionary, excluded := []) -> Array:
+	var needed := amounts.duplicate()
+	var selected := []
 	for item in carried:
-		if item.kind == kind:
-			ingredients.append(item)
-			if ingredients.size() == count:
-				break
-	if count < 1 or ingredients.size() != count:
+		if item in excluded or not needed.has(item.kind):
+			continue
+		selected.append(item)
+		needed[item.kind] -= 1
+		if needed[item.kind] == 0:
+			needed.erase(item.kind)
+	return selected if needed.is_empty() else []
+
+
+func consume_carried(kind: String, count: int) -> bool:
+	return count > 0 and consume_items(select_items({kind: count}))
+
+
+func consume_items(items: Array) -> bool:
+	if items.is_empty() or not owns_items(items):
 		return false
-	for item in ingredients:
-		carried.erase(item)
-		item.queue_free()
+	_remove_inputs(items)
 	_update_load()
 	return true
 
 
+func owns_items(items: Array) -> bool:
+	var seen := {}
+	for item in items:
+		if not is_instance_valid(item) or not carried.has(item) or seen.has(item):
+			return false
+		seen[item] = true
+	return true
+
+
+func _remove_inputs(items: Array) -> void:
+	for item in items:
+		carried.erase(item)
+		item.queue_free()
+
+
 func collect_nearest() -> bool:
-	var item := _nearby("")
-	if item == null or carried.size() >= carry_slot_limit():
+	return collect_item(_nearby(""))
+
+
+func collect_item(item: Pickup) -> bool:
+	if item == null or not loose.has(item):
 		return false
-	var total := item.displaced
-	for previous in carried:
-		total += previous.displaced
-	var volume: float = settings.base_capacity_m3 * player.volume_ratio
-	if total > volume * float(settings.capacity_ratio):
+	if not _fits(item.displaced, []):
 		return false
 	loose.erase(item)
+	_attach(item)
+	return true
+
+
+func _fits(displaced: float, removed: Array) -> bool:
+	if carried.size() - removed.size() >= carry_slot_limit():
+		return false
+	var total := displaced
+	for previous in carried:
+		if previous not in removed:
+			total += previous.displaced
+	var volume: float = settings.base_capacity_m3 * player.volume_ratio
+	return total <= volume * float(settings.capacity_ratio)
+
+
+func _attach(item: Pickup) -> void:
+	item.collect_only = false
 	item.freeze = true
 	item.collision_layer = 0
 	item.collision_mask = 0
 	item.visible = false
+	# Remove the plot's display offset before storing or dropping this item.
+	item.get_child(1).transform = Transform3D.IDENTITY
 	carried.append(item)
 	CargoPhysics.attach(item, player.body, carried.size() - 1, carry_slot_limit())
 	_update_load()
+
+
+func transform_cargo(inputs: Array, kind: String, tools := []) -> bool:
+	if inputs.is_empty() or not owns_items(inputs + tools):
+		return false
+	var radius: float = settings.types[kind].radius_m
+	if not _fits(4.0 / 3.0 * PI * pow(radius, 3.0), inputs):
+		return false
+	var product := add_item(kind, player.body.body_center())
+	loose.erase(product)
+	for item in inputs:
+		product.delivery_pending = product.delivery_pending or item.delivery_pending
+	_remove_inputs(inputs)
+	_attach(product)
+	return true
+
+
+func store_last(storage: Array, limit: int) -> bool:
+	if carried.is_empty() or storage.size() >= limit:
+		return false
+	var item: Pickup = carried.pop_back()
+	item.motion = null
+	storage.append(item)
+	_update_load()
+	return true
+
+
+func retrieve_last(storage: Array) -> bool:
+	if storage.is_empty() or not _fits(storage.back().displaced, []):
+		return false
+	_attach(storage.pop_back())
 	return true
 
 
@@ -199,7 +315,7 @@ func _nearby(kind: String) -> Pickup:
 	var center: Vector3 = player.body.body_center()
 	var space := get_world_3d().direct_space_state
 	for item in loose:
-		if not kind.is_empty() and item.kind != kind:
+		if not kind.is_empty() and (item.kind != kind or item.collect_only):
 			continue
 		var d := center.distance_squared_to(item.global_position)
 		if d > distance:
@@ -216,6 +332,8 @@ func _switch_body(_id: String, body: Node3D) -> void:
 	_cargo_material = null
 	if body.has_method("body_surface_mesh"):
 		_cargo_material = body.body_surface_material()
+		if settings.types.has("berry"):
+			_cargo_material.set_shader_parameter("cargo_atlas", load("res://assets/models/pickups/cargo.res"))
 	for i in carried.size():
 		CargoPhysics.attach(carried[i], body, i, carry_slot_limit())
 
