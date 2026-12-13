@@ -68,6 +68,14 @@ class ReviewRoundTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "hero.primitives"):
             round_tool.check_targets({"hero": row})
 
+    def test_high_load_warning_and_ceiling(self):
+        row = {k: v.get("min", 0) for k, v in round_tool.load_targets()["all_shots"].items()}
+        for count, label in [(2000000, "PASS"), (2000001, "WARN"), (3000000, "WARN"), (3000001, "FAIL")]:
+            with self.subTest(count=count), contextlib.redirect_stdout(io.StringIO()) as output:
+                ok = round_tool.check_targets({"hero": {**row, "primitives": count}})
+                self.assertEqual(ok, label != "FAIL")
+                self.assertIn(f"{label}  hero.primitives={count} ", output.getvalue())
+
     def test_missing_hue_requires_explicit_zero_samples(self):
         row = {k: v.get("min", 0) for k, v in round_tool.load_targets()["all_shots"].items()}
         del row["shadow_hue_deg"]
