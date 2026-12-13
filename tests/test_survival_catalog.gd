@@ -1,0 +1,87 @@
+extends SceneTree
+
+const Catalog := preload("res://scripts/slime_forms/survival_catalog.gd")
+var _passed := true
+
+
+func _initialize() -> void:
+	var catalog := Catalog.new()
+	var tables := Catalog.read_tables()
+	if not catalog.build(tables):
+		printerr(catalog.error)
+		quit(1)
+		return
+	var berry: Dictionary = catalog.data.items.berry
+	# Full Blender collections including ground and every detachable instance.
+	var source_triangles := {"berry_bush": 197824, "wheat": 88676, "chia": 197916, "fungi": 62132}
+	for id: String in source_triangles:
+		var model: Resource = catalog.data.plants[id].plant_model
+		var indices: int = model.bases[0].surface_get_array_index_len(0)
+		if not model.anchors.is_empty():
+			indices += model.items[0].surface_get_array_index_len(0) * model.anchors.size()
+		_check("source_mesh_" + id, model.bases.size() == 1 and indices == source_triangles[id] * 3)
+	_check("sunberry", berry.label == "Sunberry" and berry.mass_kg == 0.05
+			and berry.radius_m == 0.145 and berry.buoyancy_density == 0.72
+			and berry.color == "#ff953d" and berry.nutrition == 10)
+	_check("readonly", berry.is_read_only() and berry.tags.is_read_only()
+			and catalog.data.habitats.patches.anchors[0].is_read_only())
+	_check("source", catalog.data.habitats.patches.regrow_seconds == 12
+			and catalog.data.habitats.near.regrow_seconds == 30
+			and catalog.data.harvests.berry_cluster.outputs.berry == 3
+			and catalog.data.harvests.berry_cluster.primary_item_id == "berry")
+	for bad in [
+		["items", "berry", "radius_m", 0], ["items", "berry", "mass_kg", "1"],
+		["items", "berry", "nutrition", -1], ["plants", "wheat", "model_id", ["a", "b"]],
+		["items", "stone", "nutrition", 10], ["items", "pulp", "nutrition", false],
+		["items", "berry", "model_id", "missing"], ["habitats", "near", "renewal", "missing"],
+		["plants", "chia", "model_ids", ["a", "b"]], ["models", "item_seed", "asset", "res://missing.glb"],
+		["models", "item_seed", "meshes", {"grain":"missing", "chia_seed":"chia_seed"}],
+		["models", "item_seed", "meshes", {"grain":"grain"}],
+		["models", "plant_wheat", "shape", "bush"],
+		["habitats", "patches", "plant_id", "wheat"],
+		["harvests", "wild_fungi", "outputs", {"mycelium": 1.5}],
+		["harvests", "wild_fungi", "primary_item_id", "berry"],
+		["habitats", "near", "harvest_id", "absent"], ["habitats", "near", "anchors", [[1, 2]]],
+		["recipes", "mill_berries", "output", "mash"], ["recipes", "mill_grain", "priority", 40],
+		["recipes", "hydrate", "process", "missing"], ["recipes", "hydrate", "required_work", 0],
+		["recipes", "mill_berries", "tools", {"stone": 6}],
+		["recipes", "hydrate", "inputs", {"chia_seed": 9}],
+		["structures", "gel_nest", "costs", {"gel": 3, "stone": 6}],
+		["structures", "gel_nest", "prerequisites", ["mycelium_bed"]],
+		["structures", "mycelium_bed", "plant_id", "absent"],
+		["structures", "nutrient_pool", "prerequisites", ["gel_nest"]],
+	]:
+		var copy := tables.duplicate(true)
+		_find(copy[bad[0]], bad[1])[bad[2]] = bad[3]
+		var rejected := not catalog.build(copy)
+		print(catalog.error)
+		_check(bad[1] + "_" + bad[2], rejected and catalog.error.contains(bad[0])
+				and catalog.error.contains(bad[2]) and is_same(berry, catalog.data.items.berry))
+	var missing := tables.duplicate(true)
+	_find(missing.harvests, "wild_fungi").erase("primary_item_id")
+	_check("ambiguous_harvest", not catalog.build(missing)
+			and catalog.error.contains("harvests[wild_fungi].primary_item_id"))
+	var exact := tables.duplicate(true)
+	_find(exact.recipes, "mill_berries").tools.stone = 5
+	_find(exact.structures, "gel_nest").costs = {"gel": 3, "stone": 5}
+	_check("exact_slots", catalog.build(exact))
+	tables.items.append(tables.items[0])
+	_check("duplicate", not catalog.build(tables) and catalog.error.contains(".id"))
+	tables.items.pop_back()
+	_find(tables.items, "berry").mass_kg = 0.08
+	_find(tables.models, "item_berry").color = "#ffa242"
+	_check("changes", catalog.build(tables) and catalog.data.items.berry.mass_kg == 0.08
+			and catalog.data.items.berry.color == "#ffa242" and berry.mass_kg == 0.05)
+	quit(0 if _passed else 1)
+
+
+func _find(rows: Array, id: String) -> Dictionary:
+	for row in rows:
+		if row.id == id:
+			return row
+	return {}
+
+
+func _check(label: String, result: bool) -> void:
+	print("PASS_", label, "=", result)
+	_passed = _passed and result

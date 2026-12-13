@@ -1,0 +1,7 @@
+[
+  {"id": "patches","plant_id": "berry_bush","anchors": [[0.96,0.16,-4.85],[-3.35,0.16,-3.65]],"renewal": "shared_quota"},
+  {"id": "near","plant_id": "berry_bush","anchors": [[-4.65,0,4.45]],"renewal": "contested","harvest_id": "single_fruit","regrow_seconds": 30},
+  {"id": "wheat","plant_id": "wheat","anchors": [[-7.15,0,1.85]],"renewal": "individual"},
+  {"id": "chia","plant_id": "chia","anchors": [[2.25,0,0.1]],"renewal": "individual"},
+  {"id": "fungi","plant_id": "fungi","anchors": [[2.25,0,-2.7]],"renewal": "individual"}
+]

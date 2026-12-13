@@ -1,0 +1,7 @@
+[
+  {"id": "mill_berries","process": "grind","inputs": {"berry": 3},"tools": {"stone": 1},"medium": "water","required_work": 1.35,"priority": 40,"output": "pulp"},
+  {"id": "mill_grain","process": "grind","inputs": {"grain": 1},"tools": {"stone": 1},"medium": "water","required_work": 1.75,"priority": 30,"output": "flour"},
+  {"id": "hydrate","process": "soak","inputs": {"chia_seed": 1},"tools": {},"medium": "water","required_work": 3,"priority": 10,"output": "gel"},
+  {"id": "blend_food","process": "mix","inputs": {"pulp": 1,"flour": 1},"tools": {},"medium": "water","required_work": 0.6,"priority": 50,"output": "mash"},
+  {"id": "blend_substrate","process": "mix","inputs": {"gel": 1,"mycelium": 1},"tools": {},"medium": "water","required_work": 0.6,"priority": 20,"output": "substrate"}
+]
