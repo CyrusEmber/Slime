@@ -10,15 +10,20 @@ uniform float fresnel_power : hint_range(1.0, 8.0, 0.1) = 4.0;
 uniform float fresnel_strength : hint_range(0.0, 1.0, 0.01) = 0.78;
 uniform float scatter_strength : hint_range(0.0, 1.0, 0.01) = 0.18;
 #ifdef SLIME_WATER_RECEIVER
+instance uniform vec3 wake_plane = vec3(0.0);
 uniform vec4 cargo_sphere = vec4(0.0);
 uniform vec4 cargo_color : source_color;
 #endif
 uniform int carried_count = 0;
-uniform vec4 carried_spheres[5];
-uniform vec4 carried_colors[5];
+uniform vec4 carried_spheres[8];
+uniform vec4 carried_colors[8];
+uniform int carried_tiles[8];
+uniform sampler2D cargo_atlas : source_color, repeat_disable, filter_linear_mipmap;
 uniform vec4 backpack = vec4(0.0);
 
 #ifndef SLIME_WATER_RECEIVER
+#include "res://assets/shaders/environment/water_common.gdshaderinc"
+
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 #endif
@@ -28,6 +33,13 @@ varying vec3 rest_position;
 
 void vertex() {
 	rest_position = texelFetch(rest_positions, ivec2(VERTEX_ID, 0), 0).rgb;
+#ifdef SLIME_WATER_RECEIVER
+	// Soft-body vertices are in world space. A vertical shear preserves
+	// volume and bends the highlights with the lifted side of the gel.
+	VERTEX.y += dot(wake_plane, vec3(VERTEX.x, 1.0, VERTEX.z));
+	NORMAL.xz -= wake_plane.xz * NORMAL.y;
+	NORMAL = normalize(NORMAL);
+#endif
 }
 
 float rounded_box(vec2 point, vec2 half_size, float radius) {
@@ -128,8 +140,8 @@ void fragment() {
 	float optical_length = thickness;
 #else
 	float depth_here = textureLod(scene_depth, SCREEN_UV, 0.0).r;
-	vec4 scene_point = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth_here, 1.0);
-	float gap = max(VERTEX.z - scene_point.z / scene_point.w, 0.0);
+	float scene_z = position_from_depth(SCREEN_UV, depth_here, INV_PROJECTION_MATRIX).z;
+	float gap = max(VERTEX.z - scene_z, 0.0);
 	float travel = min(2.0 * body_radius * thickness, gap / max(-water_ray.z, 0.01));
 	vec4 projected = PROJECTION_MATRIX * vec4(VERTEX + water_ray * travel, 1.0);
 	vec2 refracted_uv = projected.xy / projected.w * 0.5 + 0.5;
@@ -138,8 +150,8 @@ void fragment() {
 	vec2 edge = min(refracted_uv, 1.0 - refracted_uv);
 	float on_screen = smoothstep(0.0, 0.018, min(edge.x, edge.y));
 	float depth = textureLod(scene_depth, refracted_uv, 0.0).r;
-	vec4 behind = INV_PROJECTION_MATRIX * vec4(refracted_uv * 2.0 - 1.0, depth, 1.0);
-	float refracted_gap = VERTEX.z - behind.z / behind.w;
+	float behind_z = position_from_depth(refracted_uv, depth, INV_PROJECTION_MATRIX).z;
+	float refracted_gap = VERTEX.z - behind_z;
 	float refraction = smoothstep(0.02, 0.12, refracted_gap) * on_screen;
 	vec2 background_uv = mix(SCREEN_UV, refracted_uv, refraction);
 	float optical_length = travel / max(2.0 * body_radius, 0.001);
@@ -159,8 +171,8 @@ void fragment() {
 		vec2 border = min(uv, 1.0 - uv);
 		floor_weight *= smoothstep(0.0, 0.015, min(border.x, border.y)) * step(0.001, clip.w);
 		float floor_depth = textureLod(scene_depth, uv, 0.0).r;
-		vec4 hit = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, floor_depth, 1.0);
-		float error = distance(foot, hit.xyz / hit.w) / body_radius;
+		vec3 hit = position_from_depth(uv, floor_depth, INV_PROJECTION_MATRIX);
+		float error = distance(foot, hit) / body_radius;
 		floor_weight *= 1.0 - smoothstep(0.08, 0.38, error);
 		vec3 floor_light = textureLod(scene_color, uv, 1.2).rgb;
 		// Keep a trace of blue even when the refracted ray hits the floor immediately.
@@ -224,11 +236,32 @@ void fragment() {
 		vec3 to_item = (VIEW_MATRIX * vec4(sphere.xyz, 1.0)).xyz - VERTEX;
 		float along = dot(to_item, -VIEW);
 		float radial = length(to_item + VIEW * along) / max(sphere.w, 0.0001);
-		if (along > 0.0 && along < cargo_depth && radial < 1.02) {
+		float pulp = carried_colors[i].a;
+		if (pulp > 0.0) {
+			vec2 p = (to_item + VIEW * along).xy / max(sphere.w, 0.0001);
+			float wave = sin(5.0 * p.x + TIME * 2.6) * cos(4.0 * p.y - TIME * 1.9);
+			radial = mix(radial, length(p * vec2(0.83, 1.17)) + 0.085 * wave, pulp);
+		}
+		// Intact harvest items use the same Blender silhouettes as the outside meshes.
+		// The opaque body still writes depth for the water receiver.
+		if (carried_tiles[i] > 0 && along > 0.0 && along < cargo_depth && radial < 1.25) {
+			vec2 local = (to_item + VIEW * along).xy / max(sphere.w, 0.0001);
+			vec2 uv = vec2(0.5) + local * vec2(-0.4, 0.4);
+			uv.x = (uv.x + float(carried_tiles[i] - 1)) / 5.0;
+			vec4 sample_color = textureLod(cargo_atlas, uv, 0.0);
+			float silhouette = mix(sample_color.a, 1.0 - smoothstep(0.78, 1.02, radial), pulp);
+			if (silhouette > 0.01) {
+				cargo_depth = along;
+				cargo_tint = mix(sample_color.rgb * 1.35, carried_colors[i].rgb * 1.35, pulp);
+				cargo_coverage = silhouette * (0.92 - 0.45 * fresnel);
+			}
+		} else if (along > 0.0 && along < cargo_depth && radial < 1.02) {
 			cargo_depth = along;
 			cargo_coverage = (1.0 - smoothstep(0.90, 1.02, radial)) * (0.88 - 0.5 * fresnel);
 			float item_light = 0.52 + 0.48 * sqrt(max(1.0 - radial * radial, 0.0));
 			cargo_tint = mix(carried_colors[i].rgb * item_light, base_color.rgb * 0.45, 0.25);
+			cargo_tint = mix(cargo_tint, carried_colors[i].rgb * 1.35 * item_light, pulp);
+			cargo_coverage = mix(cargo_coverage, 1.0 - smoothstep(0.78, 1.02, radial), pulp);
 		}
 	}
 	if (backpack.w > 0.0) {
@@ -256,6 +289,10 @@ void fragment() {
 	SSS_STRENGTH = 0.45 * (1.0 - face.a);
 	EMISSION = base_color.rgb * (0.055 + 0.07 * fresnel) * (1.0 - face.a);
 	EMISSION += internal_light * (1.0 - face.a) * (1.0 - cargo_coverage);
+	if (carried_count > 0 && cargo_sphere.w > 0.0) {
+		EMISSION += cargo_tint * cargo_coverage * 0.32 * (1.0 - face.a);
+		SSS_STRENGTH *= 1.0 - 0.85 * cargo_coverage;
+	}
 #else
 	ALBEDO = mix(gel_tint, face.rgb * 0.88, face.a);
 	float sky_facing = smoothstep(-0.25, 0.55, (view_to_world * normal).y);

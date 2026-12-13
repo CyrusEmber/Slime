@@ -7,7 +7,7 @@
     "mass_kg": 1.0,
     "simulation_precision": 5,
     "linear_stiffness": 0.5,
-    "pressure": 4.0,
+    "pressure": 7.5,
     "damping": 0.05,
     "drag": 0.0,
     "relative_density": 0.9,
