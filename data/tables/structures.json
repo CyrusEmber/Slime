@@ -1,0 +1,6 @@
+[
+  {"id": "gel_nest","behavior": "lining","costs": {"gel": 1},"prerequisites": [],"model_id": "home_gel_nest"},
+  {"id": "storage_sac","behavior": "storage","costs": {"gel": 1},"prerequisites": ["gel_nest"],"capacity": 3,"model_id": "home_storage_sac"},
+  {"id": "nutrient_pool","behavior": "pool","costs": {"gel": 1},"prerequisites": ["gel_nest","bowl"],"capacity": 60,"model_id": "home_nutrient_pool"},
+  {"id": "mycelium_bed","behavior": "bed","costs": {"substrate": 1},"prerequisites": ["gel_nest"],"plant_id": "fungi","harvest_id": "cultivated","regrow_seconds": 35,"model_id": "home_mycelium_bed"}
+]

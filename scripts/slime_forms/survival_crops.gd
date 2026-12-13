@@ -1,0 +1,155 @@
+extends RefCounted
+
+## Track real, individually collectible pickups. A display socket never grants a second copy.
+var plots: Array[Dictionary] = []
+var quotas: Array[Dictionary] = []
+var _catalog: Dictionary
+var _bag: Node3D
+var _view: Node3D
+var _race: Node3D
+
+
+func setup(catalog: Dictionary, bag: Node3D, view: Node3D, race: Node3D, origin: Vector3) -> void:
+	_catalog = catalog
+	_bag = bag
+	_view = view
+	_race = race
+	for source: Dictionary in catalog.habitats.values():
+		add_habitat(source, origin)
+	refill()
+
+
+func add_habitat(source: Dictionary, origin: Vector3) -> void:
+	var plant: Dictionary = _catalog.plants[source.plant_id]
+	var outputs: Dictionary = _catalog.harvests[source.harvest_id].outputs
+	var spots: Array[Vector3] = []
+	var sockets := {}
+	for point in source.anchors:
+		var at := origin + Vector3(point[0], point[1], point[2])
+		match source.renewal:
+			"contested":
+				_view.patch(plant, at, "")
+			"shared_quota":
+				var patch: Node3D = _view.patch(plant, at - Vector3.UP * 0.16, _bag.item_label("berry"))
+				var bush := patch.get_node("Bush")
+				for i in int(outputs.berry):
+					var spot := at + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / outputs.berry) * 0.22
+					spots.append(spot)
+					var t: float = float(i) / (outputs.berry - 1) if outputs.berry > 1 else 0.5
+					var socket: MeshInstance3D = bush.items[roundi(t * (bush.items.size() - 1))]
+					sockets[spot] = socket.to_global(socket.mesh.get_aabb().get_center())
+			"individual":
+				plant_plot(source, at, true)
+	if not spots.is_empty():
+		quotas.append({"spots": spots, "sockets": sockets, "period": source.regrow_seconds, "wait": 0.0})
+
+
+func plant_plot(source: Dictionary, at: Vector3, ripe: bool) -> Dictionary:
+	var plant: Dictionary = _catalog.plants[source.plant_id]
+	var harvest: Dictionary = _catalog.harvests[source.harvest_id]
+	var primary: String = harvest.primary_item_id
+	var order: Array = harvest.outputs.keys()
+	order.erase(primary)
+	order.sort()
+	order.push_front(primary)
+	var kinds := []
+	for kind in order:
+		for i in int(harvest.outputs[kind]):
+			kinds.append(kind)
+	var title: String = _bag.item_label(primary) if ripe else ""
+	var plot := {
+		"id": source.id, "at": at, "primary": primary, "kinds": kinds, "items": [],
+		"cluster": plant.shape == "cluster",
+		"period": source.regrow_seconds, "duration": plant.growth_seconds,
+		"wait": 0.0 if ripe else plant.growth_seconds,
+		"visual": _view.patch(plant, at, title),
+	}
+	plots.append(plot)
+	_show_harvest(plot)
+	_update(plot, 0.0)
+	return plot
+
+
+func _fruit(kind: String, at: Vector3) -> RigidBody3D:
+	var pickup: RigidBody3D = _bag.add_item(kind, at)
+	pickup.freeze = true
+	return pickup
+
+
+func step(delta: float) -> void:
+	for group in quotas:
+		group.wait -= delta
+		if group.wait <= 0.0:
+			_refill_group(group)
+	for plot in plots:
+		_update(plot, delta)
+
+
+func _update(plot: Dictionary, delta: float) -> void:
+	if not plot.items.is_empty():
+		var before: int = plot.items.size()
+		for i in range(plot.items.size() - 1, -1, -1):
+			var item: Variant = plot.items[i]
+			if not is_instance_valid(item) or item not in _bag.loose or not item.freeze:
+				plot.items.remove_at(i)
+		if before != plot.items.size():
+			_show_harvest(plot)
+		if not plot.items.is_empty():
+			return
+		plot.wait = plot.period
+		plot.duration = plot.period
+		delta = 0.0
+	plot.wait = maxf(0.0, plot.wait - delta)
+	var growth: float = 1.0 - plot.wait / plot.duration
+	_view.growth(plot.visual, growth, plot.cluster)
+	if plot.wait > 0.0:
+		return
+	for i in plot.kinds.size():
+		var x: float = (i - (plot.kinds.size() - 1) * 0.5) * 0.38
+		var pickup := _fruit(plot.kinds[i], plot.at + Vector3(x, 0.32, 0))
+		if pickup.cargo_tile > 0 and plot.visual.has_node("Heads"):
+			_view.seat_pickup(pickup, plot.at)
+		plot.items.append(pickup)
+	_show_harvest(plot)
+
+
+func _show_harvest(plot: Dictionary) -> void:
+	var heads: Node3D = plot.visual.get_node_or_null("Heads")
+	if heads == null:
+		return
+	var available := PackedStringArray()
+	heads.visible = false
+	for item in plot.items:
+		heads.visible = heads.visible or item.kind == plot.primary
+		var label: String = _bag.item_label(item.kind)
+		if label not in available:
+			available.append(label)
+	plot.visual.get_node("Harvest").text = " + ".join(available)
+
+
+func refill() -> void:
+	for group in quotas:
+		_refill_group(group)
+
+
+func _refill_group(group: Dictionary) -> void:
+	group.wait = group.period
+	var available: Array = group.spots.duplicate()
+	var count := 0
+	for item in _bag.loose:
+		if item.kind != "berry" or item == _race.fruit or item == _race.reserve:
+			continue
+		# Released fruit counts immediately, even before its old plot updates.
+		if item.freeze and plots.any(func(plot): return item in plot.items):
+			continue
+		count += 1
+		for spot in available:
+			if item.position.distance_squared_to(spot) < 0.04:
+				available.erase(spot)
+				break
+	for spot in available:
+		if count >= group.spots.size():
+			break
+		var berry := _fruit("berry", spot)
+		berry.get_child(1).global_position = group.sockets[spot]
+		count += 1
