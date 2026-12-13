@@ -1,0 +1,19 @@
+[
+  {"id": "item_stone","representation": "shared","item_id": "stone"},
+  {"id": "item_clay","representation": "shared","item_id": "clay"},
+  {"id": "item_fired_shell","representation": "shared","item_id": "fired_shell"},
+  {"id": "item_berry","representation": "pickup","meshes": {"berry":"berry"},"color": "#ff953d"},
+  {"id": "item_seed","representation": "pickup","meshes": {"grain":"grain","chia_seed":"chia_seed"},"color": "#e9ba55"},
+  {"id": "item_mycelium","representation": "pickup","meshes": {"mycelium":"mycelium","substrate":"mycelium"},"color": "#fff1cd"},
+  {"id": "item_mushroom","representation": "pickup","meshes": {"mushroom":"mushroom"},"color": "#dca268"},
+  {"id": "material_blob","representation": "primitive","shape": "blob","color": "#ff6816"},
+  {"id": "item_flour","representation": "primitive","shape": "sphere","color": "#ffe3a5"},
+  {"id": "plant_berry_bush","representation": "harvest","shape": "bush","color": "#70a950"},
+  {"id": "plant_wheat","representation": "harvest","shape": "stalk","color": "#e6b951"},
+  {"id": "plant_chia","representation": "harvest","shape": "flower","color": "#879fe5"},
+  {"id": "plant_fungi","representation": "harvest","shape": "cluster","color": "#bd8052"},
+  {"id": "home_gel_nest","representation": "primitive","shape": "lining","color": "#77d9bb94"},
+  {"id": "home_storage_sac","representation": "primitive","shape": "sac","color": "#77d9bb94"},
+  {"id": "home_nutrient_pool","representation": "primitive","shape": "pool","color": "#77d9bb94"},
+  {"id": "home_mycelium_bed","representation": "primitive","shape": "bed","color": "#79503b"}
+]
