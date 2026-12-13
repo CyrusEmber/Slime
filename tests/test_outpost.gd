@@ -1,0 +1,67 @@
+extends "res://tests/test_phase_three.gd"
+
+
+func _run() -> void:
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	root.add_child(entry)
+	current_scene = entry
+	await _ticks(5)
+	var island := entry.get_node("Islet")
+	var route: Node3D = island.course
+	route.camera.set_process_input(false)
+	route.camera.reset_orbit()
+	var camp := route.get_node("Outpost")
+	var guard: Dictionary = camp.people[0]
+	await _ticks(44)
+	_check("camp", camp.people.size() == 3 and guard.state == "patrol")
+	await _check_brains("residents", camp.people.map(func(person): return person.body))
+	await _shot("village")
+	await _ticks(1150)
+	_check("patrol", guard.laps > 0 and guard.state == "patrol")
+	var player: Node3D = route.player_state
+	player.spawn("water", route.origin + Vector3(0, 0.55, -4.45))
+	await _ticks(120)
+	_check("safe_berries", not camp._ring.visible and player.volume_ratio == 1.0)
+	player.spawn("water", camp.global_position + Vector3(0, 0.55, 0.35))
+	await _ticks(90)
+	_check("safe_gate", not camp._ring.visible and player.volume_ratio == 1.0)
+	var yard: Vector3 = camp.global_position + Vector3(-1.05, 0.55, -1.7)
+	player.spawn("water", yard)
+	await _ticks(32)
+	_check("alert", camp._ring.visible and player.volume_ratio == 1.0)
+	await _shot("alert")
+	player.spawn("water", camp.global_position + Vector3(0, 0.55, 0.35))
+	await _ticks(65)
+	_check("cancel", not camp._ring.visible and player.volume_ratio == 1.0)
+	player.spawn("water", yard)
+	await _ticks(75)
+	_check("single_hit", is_equal_approx(player.volume_ratio, 0.9))
+	player.spawn("water", player.checkpoint)
+	await _ticks(125)
+	_check("leave", not camp._ring.visible and not guard.sign.visible and is_equal_approx(player.volume_ratio, 0.9))
+	var lap: int = guard.laps
+	await _ticks(950)
+	_check("return", guard.laps > lap and guard.state == "patrol")
+	# Both hearth residents can see the middle of the yard. A second guard
+	# must not inherit the interrupted caster's pending warning.
+	player.spawn("water", camp.global_position + Vector3(0, 0.55, -2.1))
+	await _ticks(12)
+	var watching: Array = camp.people.filter(func(p): return p.state == "alert")
+	_check("shared_warning", watching.size() >= 2 and camp._caster == watching[0])
+	if not camp._caster.is_empty():
+		var caster: Dictionary = camp._caster
+		_check("alert_health", caster.sign.text == "!  ●●●")
+		caster.body.water_hit(1, Vector3.ZERO)
+		await _ticks(1)
+		_check("alert_hit", caster.sign.text == "!  ●●")
+		caster.body.water_hit(2, Vector3.ZERO)
+		await _ticks(1)
+		_check("interrupted", caster.state == "rest" and camp._caster.is_empty()
+				and not camp._ring.visible and camp._cooldown == 0.0)
+		await _ticks(10)
+		_check("new_warning", camp._ring.visible and camp._caster != caster)
+		player.spawn("water", yard)
+		await _ticks(55)
+		_check("dodge", camp._cooldown > 0.0 and not camp._ring.visible
+				and is_equal_approx(player.volume_ratio, 0.9))
+	quit(0 if _passed else 1)

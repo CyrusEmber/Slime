@@ -2,11 +2,10 @@ extends "res://tests/test_phase_two_kiln.gd"
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var island := preload("res://tests/shore_fixture.gd").new()
+	root.add_child(island)
+	current_scene = island
 	await _ticks(5)
-	var island := entry.get_node("Islet")
 	await _key(KEY_9)
 	var course: Node3D = island.course
 	if not course.active or island.height_at(course.origin.x, course.origin.z) <= 0.0:
@@ -17,19 +16,20 @@ func _run() -> void:
 		await _ticks(45)
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://screenshots/islet/west_play.png")
-	await _key(KEY_B)
+	await _key(KEY_Z)
 	var slime := course.player.get_node("Slime") as SoftBody3D
 	var mobility: bool = slime.anchor_crawl_enabled and course.has_node("TunnelRoof")
 	mobility = mobility and course.has_node("UphillRamp") and course.has_node("Step")
 	mobility = mobility and course.get_node_or_null("Box") is RigidBody3D
-	await _key(KEY_B)
+	await _key(KEY_Z)
 	mobility = mobility and not slime.anchor_crawl_enabled
 	print("PASS_island_mobility=", mobility)
 	var cycle := await _kiln_trip(course, origin)
 	var state: Node3D = course.player_state
-	await _key(KEY_TAB)
-	var inventory: bool = paused and course.get_node("InventoryHUD").visible
-	await _key(KEY_TAB)
+	await _key(KEY_B)
+	var inventory: bool = paused and course.get_node("InventoryHUD/InventoryMenu").visible
+	inventory = inventory and not slime.anchor_crawl_enabled
+	await _key(KEY_B)
 	if paused:
 		quit(1)
 		return

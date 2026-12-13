@@ -50,6 +50,9 @@ func _start_course(route: Dictionary, spawn: Vector3, origin := Vector3.ZERO) ->
 	if not player_state.setup(config.forms, {} if slot_fixture else route.lake, config.switch):
 		return
 	add_child(player_state)
+	if route.has("physics_menu"):
+		route.physics_menu.bind_water(player_state)
+		add_child(route.physics_menu)
 	player_state.form_changed.connect(_on_form_changed)
 	player_state.checkpoint = spawn
 	player_state.spawn(config.forms[0], spawn)
@@ -114,7 +117,9 @@ func _add_resources(route: Dictionary) -> void:
 	resources = Resources.new()
 	resources.show_backpack = phase_two
 	add_child(resources)
-	resources.setup(player_state, route.lake)
+	resources.setup(player_state, route.lake, route.get("items", {}))
+	if not phase_two:
+		resources.settings.carry_slots = config.carry_slots
 	for preset: Dictionary in route.resources:
 		for row in int(preset.rows):
 			for column in int(preset.columns):
@@ -297,14 +302,14 @@ func _add_view() -> void:
 	_status.position = Vector2(18.0, 12.0)
 	hud.add_child(_status)
 	add_child(hud)
-	_add_inventory()
+	_add_inventory(hud)
 
 
-func _add_inventory() -> void:
+func _add_inventory(game_hud: CanvasLayer) -> void:
 	if phase_two and resources != null:
 		var inventory := preload("res://scripts/slime_forms/inventory_hud.gd").new()
 		inventory.name = "InventoryHUD"
-		inventory.setup(player_state, resources)
+		inventory.setup(player_state, resources, game_hud)
 		add_child(inventory)
 
 

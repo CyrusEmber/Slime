@@ -12,10 +12,13 @@ extends Camera3D
 @export var water_ramp_m := 0.5
 
 const COLLISION_MARGIN := 0.18
+const CLEARANCE_RETURN_SPEED := 12.0
 const ORBIT_SENSITIVITY := 0.008
 const MIN_ELEVATION := PI / 18.0
 const MAX_ELEVATION := PI * 4.0 / 9.0
 
+var collision_exceptions: Array[RID] = []
+var _clearance := INF
 var _target: Node3D
 var _form_target := false
 var _seed_form_center := false
@@ -32,6 +35,7 @@ func _ready() -> void:
 	_capture_mouse.call_deferred()
 
 func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
+	_clearance = INF
 	_target = body
 	_form_target = false
 	_seed_form_center = false
@@ -41,6 +45,7 @@ func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
 
 ## Align station shortcuts with the forward approach to the trials.
 func reset_orbit() -> void:
+	_clearance = INF
 	_orbit_yaw = 0.0
 	_orbit_pitch = 0.0
 	_follow_velocity = Vector3.ZERO
@@ -141,7 +146,7 @@ func _physics_process(delta: float) -> void:
 	var desired := _follow_center + orbit + shoulder
 	desired = _ramp_above_water(desired)
 	var pivot := c + Vector3.UP * look_height
-	global_position = _clear_camera_position(pivot, desired)
+	global_position = _clear_camera_position(pivot, desired, delta)
 	var look_center := _follow_center if _form_target else c
 	look_at(look_center + Vector3.UP * look_height + shoulder, Vector3.UP)
 
@@ -159,7 +164,7 @@ func _ramp_above_water(position: Vector3) -> Vector3:
 	position.y = lerpf(position.y, ceiling, t)
 	return position
 
-func _clear_camera_position(pivot: Vector3, desired: Vector3) -> Vector3:
+func _clear_camera_position(pivot: Vector3, desired: Vector3, delta: float) -> Vector3:
 	var mask: int
 	var rid: RID
 	if _form_target:
@@ -170,9 +175,14 @@ func _clear_camera_position(pivot: Vector3, desired: Vector3) -> Vector3:
 		mask = slime.collision_mask
 		rid = slime.get_physics_rid()
 	var query := PhysicsRayQueryParameters3D.create(pivot, desired, mask)
-	query.exclude = [rid]
+	query.exclude = collision_exceptions + [rid]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
+	# Pull in immediately, but ease back out when the ray clears an edge.
+	var limit := INF
+	if not hit.is_empty():
+		limit = maxf(0.0, pivot.distance_to(hit.position) - COLLISION_MARGIN)
+	_clearance = minf(limit, _clearance + CLEARANCE_RETURN_SPEED * delta)
+	if _clearance >= pivot.distance_to(desired):
+		_clearance = INF
 		return desired
-	var contact: Vector3 = hit["position"]
-	return contact.move_toward(pivot, COLLISION_MARGIN)
+	return pivot.move_toward(desired, _clearance)
