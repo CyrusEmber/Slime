@@ -2,6 +2,15 @@
 
 Godot 4.7.2 · Forward+ · Jolt Physics
 
+## 协作方式
+
+- 一次专注一件事，只有用户明确要求时才并行推进多个任务。
+- 围绕当前体验慢慢打磨，不主动扩展新功能或系统。
+- 想法可以只聊聊，不必把每个想法都变成开发计划。
+- 多和用户讨论背后的原理、设计取舍和实际玩起来的感受。
+- 给用户留出自己思考、尝试和发现的空间。
+- 调手感时，每次只改一点。完成验证后，等用户亲自玩过、说说感受，再一起决定下一步。
+
 ## Everyday workflow
 
 1. Search the relevant code and module guide. Respect existing work. Skip `docs/archive/`.
@@ -15,7 +24,7 @@ Use OpenSpec for complex, long-running changes when it helps coordination. Defin
 ## Running Slime on Windows
 
 Use approved desktop execution for Godot in Codex. Sandboxed Mono can report missing assemblies.
-Use `./run-slime.ps1` for the island, or select `-Pcg`, `-Playground`, `-CrawlPlayground`, `-AlpineLake`, `-Phase1`, `-Phase2` or `-Phase3` (island survival).
+F5 or `./run-slime.ps1` opens `play_test` directly in gameplay on the PCG island. Use F6 on `pcg_test` for generation review. Keep both entries single-purpose and free of mode-selection arguments.
 Godot defaults to the 4.7.2 Mono installation under D:\Godot or E:\Godot. Set `GODOT` to override the executable. Use the console executable for headless checks with `--path` set to this repository.
 
 | Goal | Command |

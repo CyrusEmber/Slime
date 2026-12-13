@@ -16,7 +16,9 @@ Tone reference: 04/08 "Dawn" — pink-cream sand, teal water going deep blue, ol
 
 ## Metric targets
 
-Numeric targets live in `data/metric_targets.json`. `python tools/round.py` reads them and prints `PASS`/`FAIL` per key after every capture. The eye is still the judge; the numbers are the floor.
+The PC inspection island targets 2,000,000 primitives per frame across all passes. Higher loads up to 3,000,000 produce a review warning. Above that ceiling the check fails. The 12 ms frame and 120 draw call limits apply in both ranges. Validate on target hardware before adopting these provisional limits for gameplay.
+
+Numeric targets live in `data/metric_targets.json`. `python tools/round.py` reads them and prints `PASS`, `WARN` or `FAIL` per key after every capture. Review the matched images even when the numbers pass.
 
 Reference-delta keys (`delta_luma`, `delta_hue_hist`, `delta_sat`, `delta_edge`) are in the `reference` section of that file and apply only when `--reference ref/ref.png` is passed to the measure step.
 
