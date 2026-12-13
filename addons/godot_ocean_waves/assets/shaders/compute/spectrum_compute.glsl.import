@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://3hy3ae2nt2vk"
+path="res://.godot/imported/spectrum_compute.glsl-a4f9731086ccbd638efa3c09781241cf.res"
+
+[deps]
+
+source_file="res://addons/godot_ocean_waves/assets/shaders/compute/spectrum_compute.glsl"
+dest_files=["res://.godot/imported/spectrum_compute.glsl-a4f9731086ccbd638efa3c09781241cf.res"]
+
+[params]
+

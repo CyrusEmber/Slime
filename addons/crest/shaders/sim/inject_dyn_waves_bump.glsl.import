@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://by3obm44nl7p1"
+path="res://.godot/imported/inject_dyn_waves_bump.glsl-1e31d0ac2f99d971bf4a0b7cb0151694.res"
+
+[deps]
+
+source_file="res://addons/crest/shaders/sim/inject_dyn_waves_bump.glsl"
+dest_files=["res://.godot/imported/inject_dyn_waves_bump.glsl-1e31d0ac2f99d971bf4a0b7cb0151694.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c3hwycxijmsn0"
+path="res://.godot/imported/interaction.glsl-bd0d5c0f70837ccc35c4a77e77bcf279.res"
+
+[deps]
+
+source_file="res://addons/crest_dynamic_waves/interaction.glsl"
+dest_files=["res://.godot/imported/interaction.glsl-bd0d5c0f70837ccc35c4a77e77bcf279.res"]
+
+[params]
+
