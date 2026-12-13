@@ -9,15 +9,12 @@ uniform float wind_strength = 0.06;
 uniform sampler2D noise_tex : repeat_enable;
 uniform float alpha_feather = 0.12;
 
-varying vec3 tint;
-varying vec3 wpos_v;
+varying vec2 root_xz;
 
 void vertex() {
-	tint   = COLOR.rgb;
-	vec3 wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wpos_v = wpos;
-	float w = sin(TIME * 1.6 + wpos.x * 0.8 + wpos.z * 0.6) * wind_strength * UV.y;
-	w += sin(TIME * 0.59 + wpos.x * 0.31 + wpos.z * 0.24) * wind_strength * 0.45 * UV.y;
+	root_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	float w = sin(TIME * 1.6 + root_xz.x * 0.8 + root_xz.y * 0.6) * wind_strength * UV.y;
+	w += sin(TIME * 0.59 + root_xz.x * 0.31 + root_xz.y * 0.24) * wind_strength * 0.45 * UV.y;
 	VERTEX.x += w;
 	VERTEX.z += w * 0.35;
 }
@@ -31,13 +28,13 @@ void fragment() {
 	if (a < 0.5) { discard; }
 
 	vec3 col = mix(base_color, tip_color, smoothstep(0.0, 1.0, UV.y));
-	col *= tint;
+	col *= COLOR.rgb;
 
 	// contact shadow at the root, so the meadow grounds itself
 	col *= mix(root_shadow, 1.0, smoothstep(0.0, 0.55, UV.y));
 
 	// world-space mottling kills the "one flat green" read
-	float n = texture(noise_tex, wpos_v.xz * 0.35).r;
+	float n = texture(noise_tex, root_xz * 0.35).r;
 	col *= 0.90 + 0.20 * n;
 
 	// warm rim on the sunward tip

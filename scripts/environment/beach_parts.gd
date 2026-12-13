@@ -1,81 +1,248 @@
 extends RefCounted
 
 ## Build each recipe variant once from Blender's indexed parts, in Godot metres.
+const ShoreRock = preload("res://scripts/environment/shore_rock.gd")
 const SOURCE := "res://assets/models/beach_parts.json"
-const TYPES := {"stone": ["ledge", "split", "worn"], "grass": ["fan"], "palm": ["palm"]}
+const TYPES := {"stone": ["rock", "ledge", "split", "worn"], "grass": ["fan"], "palm": ["palm"], "shell": ["shell"]}
 const RANGES := {
+	"shell": {"width": [0.01, 0.5], "length": [0.01, 0.5], "height": [0.003, 0.2]},
 	"stone": {"width": [0.05, 8], "height": [0.05, 8], "depth": [0.05, 8], "roughness": [0, 0.15]},
-	"ledge": {"beds": [2, 6], "rise": [0, 0.75], "dip": [-0.35, 0.35]},
-	"split": {"gap": [0.01, 0.35], "lean": [-0.4, 0.55], "shard_height": [0.4, 1.25]},
-	"worn": {"roundness": [0, 1], "waist": [0, 0.32]},
 	"palm": {"height": [0.4, 12], "radius": [0.02, 1], "lean": [-1, 1], "bow": [-1, 1],
 			"fronds": [5, 28], "span": [0.2, 5], "droop": [0, 0.8]},
 	"fan": {"height": [0.03, 1.5], "width": [0.003, 0.25], "arch": [0.01, 1.5]},
 }
+const ROCK_OPTIONS := {
+	"beds": [1, 6], "rise": [0, 0.75], "dip": [-0.35, 0.35],
+	"gap": [0, 0.35], "lean": [-0.4, 0.55], "shard_height": [0.4, 1.25],
+	"roundness": [0, 1], "waist": [0, 0.32], "moss": [0, 1], "joint_depth": [0, 0.16],
+	"edge_chips": [0, 1],
+}
 
 var _parts: Dictionary
 var _rng := RandomNumberGenerator.new()
-var _surface := SurfaceTool.new()
+var _surfaces: Array[SurfaceTool] = []
+var _saturation := 1.0
 
 
 static func invalid_field(kind: String, shape: Variant) -> String:
 	if not shape is Dictionary or shape.get("type") not in TYPES[kind]:
 		return "type"
-	var limits: Dictionary = RANGES[shape.type].duplicate()
+	var limits: Dictionary = RANGES["stone" if kind == "stone" else shape.type].duplicate()
 	limits["value"] = [0.2, 1.5]
+	if shape.has("saturation"):
+		limits["saturation"] = [0.0, 1.0]
+	if kind == "grass":
+		if shape.has("blooms"):
+			limits["blooms"] = [0, 4]
+		if shape.has("droop"):
+			limits["droop"] = [0.0, 1.0]
+		if shape.has("bloom_size"):
+			limits["bloom_size"] = [0.05, 0.30]
+	if kind == "palm":
+		if shape.has("fibres"):
+			limits["fibres"] = [0.0, 1.0]
+		if shape.has("bark_relief"):
+			limits["bark_relief"] = [0.0, 1.5]
+		if shape.has("root_span"):
+			limits["root_span"] = [0.06, 2.0]
+		if shape.has("leaflet_span"):
+			limits["leaflet_span"] = [0.4, 1.8]
 	if kind == "stone":
-		limits.merge(RANGES.stone)
+		# Old names remain valid. All rock controls compose on any preset.
+		for key: String in ROCK_OPTIONS:
+			if shape.has(key):
+				limits[key] = ROCK_OPTIONS[key]
 	for key: String in shape:
 		if key != "type" and not limits.has(key):
 			return key
 	for key: String in limits:
 		var number: Variant = shape.get(key)
-		if typeof(number) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(number):
+		if not _is_number(number):
 			return key
 		if number < limits[key][0] or number > limits[key][1]:
 			return key
-		if key in ["beds", "fronds"] and floorf(number) != number:
+		if key in ["beds", "fronds", "blooms"] and floorf(number) != number:
 			return key
 	return ""
 
 
 func load_parts() -> bool:
-	var source: Variant = JSON.parse_string(FileAccess.get_file_as_string(SOURCE))
-	if not source is Dictionary:
+	var field := decode_parts(JSON.parse_string(FileAccess.get_file_as_string(SOURCE)))
+	if not field.is_empty():
+		push_error("%s: invalid %s" % [SOURCE, field])
 		return false
-	for id: String in ["bed", "scarp", "shard", "worn", "bark", "root", "frond", "blade"]:
-		if not source.has(id):
-			return false
-		var vertices := PackedVector3Array()
-		for point: Array in source[id].points:
-			vertices.append(Vector3(point[0], point[1], point[2]))
-		_parts[id] = {"vertices": vertices, "indices": PackedInt32Array(source[id].indices)}
 	return true
 
 
-func build(entry: Dictionary, seed_value: int) -> Dictionary:
+# Check the exported channels before packing them. Packing would truncate fractional indices.
+# Return the first broken field and keep the last complete set on a failed reload.
+func decode_parts(source: Variant) -> String:
+	if not source is Dictionary:
+		return "part table"
+	var parts := {}
+	for id: String in ["rock", "bark", "fibres", "root", "frond", "blade", "daisy", "shell"]:
+		var part: Variant = source.get(id)
+		if not part is Dictionary:
+			return id
+		var vertices := _vectors(part.get("points"))
+		if vertices.is_empty():
+			return id + ".points"
+		var indices: Variant = part.get("indices")
+		if not indices is Array or indices.is_empty() or indices.size() % 3 != 0:
+			return id + ".indices"
+		for index in indices:
+			if not _is_number(index) or index < 0 or index >= vertices.size() or floorf(index) != index:
+				return id + ".indices"
+		parts[id] = {"vertices": vertices, "indices": PackedInt32Array(indices)}
+		if id not in ["rock", "shell"]:
+			var levels: Variant = part.get("lods")
+			if not levels is Array or levels.size() != 2:
+				return id + ".lods"
+			var previous: int = indices.size()
+			var lower: Array[PackedInt32Array] = []
+			for level in levels:
+				if not level is Array or level.is_empty() or level.size() >= previous or level.size() % 3 != 0:
+					return id + ".lods"
+				for index in level:
+					if not _is_number(index) or index < 0 or index >= vertices.size() or floorf(index) != index:
+						return id + ".lods"
+				lower.append(PackedInt32Array(level))
+				previous = level.size()
+			parts[id]["lods"] = lower
+		if id in ["blade", "frond"]:
+			var leaf := _vectors(part.get("leaf"))
+			if leaf.size() != vertices.size():
+				return id + ".leaf"
+			parts[id]["leaf"] = leaf
+
+	var count: Variant = source.fibres.get("strand_count")
+	var index_count: int = parts.fibres.indices.size()
+	if not _is_number(count) or count < 1 or count > index_count or floorf(count) != count:
+		return "fibres.strand_count"
+	if index_count % (int(count) * 3) != 0:
+		return "fibres.strand_count"
+	parts.fibres["strand_count"] = int(count)
+	for level in parts.fibres.lods:
+		if level.size() % (int(count) * 3) != 0:
+			return "fibres.lods"
+
+	var size := 6 * ShoreRock.STRIDE * ShoreRock.STRIDE
+	var triangles := 6 * ShoreRock.GRID * ShoreRock.GRID * 2
+	if parts.rock.vertices.size() != size or parts.rock.indices.size() != triangles * 3:
+		return "rock grid"
+	var coords: Variant = source.rock.get("uv")
+	var chips: Variant = source.rock.get("chips")
+	if not coords is Array or coords.size() != size:
+		return "rock.uv"
+	if not chips is Array or chips.size() != size:
+		return "rock.chips"
+	var uv := PackedVector2Array()
+	for pair in coords:
+		if not _valid_row(pair, 2) or pair[0] < 0 or pair[0] > 1 or pair[1] < 0 or pair[1] > 1:
+			return "rock.uv"
+		uv.append(Vector2(pair[0], pair[1]))
+	for chip in chips:
+		if not _is_number(chip) or chip < 0 or chip >= 1:
+			return "rock.chips"
+	parts.rock["uv"] = uv
+	parts.rock["chips"] = PackedFloat32Array(chips)
+	_parts = parts
+	return ""
+
+
+static func _vectors(rows: Variant) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	if rows is Array:
+		for row in rows:
+			if not _valid_row(row, 3):
+				return PackedVector3Array()
+			var point := Vector3(row[0], row[1], row[2])
+			if not point.is_finite():
+				return PackedVector3Array()
+			result.append(point)
+	return result
+
+
+static func _valid_row(row: Variant, size: int) -> bool:
+	if not row is Array or row.size() != size:
+		return false
+	for value in row:
+		if not _is_number(value):
+			return false
+	return true
+
+
+static func _is_number(value: Variant) -> bool:
+	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and is_finite(value)
+
+
+func _begin(levels: int) -> void:
+	_surfaces.clear()
+	for i in levels:
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_surfaces.append(surface)
+
+
+func _commit(tangents := false) -> Array[ArrayMesh]:
+	var meshes: Array[ArrayMesh] = []
+	for surface in _surfaces:
+		if tangents:
+			surface.generate_tangents()
+		meshes.append(surface.commit())
+	return meshes
+
+
+func build(entry: Dictionary, seed_value: int, index: int) -> Dictionary:
 	_rng.seed = seed_value
-	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_saturation = entry.shape.get("saturation", 1.0)
+	if entry.kind == "stone":
+		return {"body": ShoreRock.new().build(_parts.rock, entry.shape, seed_value)}
+	_begin(1 if entry.kind == "shell" else 3)
 	match entry.kind:
-		"stone":
-			_rock(entry.shape)
+		"shell":
+			_shell(entry.shape)
 		"grass":
 			_grass(entry.shape, int(entry.blades))
+			if index == 0:
+				var heading := _rng.randf() * TAU
+				for i in int(entry.shape.get("blooms", 0)):
+					_daisy(entry.shape, heading + 2.39996 * i, i)
 		"palm":
 			return _palm(entry.shape)
-	return {"body": _surface.commit()}
+	return {"body": _commit()}
 
 
-func _add(id: String, deform: Callable, paint: Callable, smoothness: float) -> void:
+func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grain := -1.0) -> void:
 	var points: PackedVector3Array = _parts[id].vertices
 	var indices: PackedInt32Array = _parts[id].indices
+	if id == "fibres":
+		var count: int = _parts.fibres.strand_count
+		indices = indices.slice(0, roundi(count * grain) * (indices.size() / count))
+		if indices.is_empty():
+			return
 	var vertices := PackedVector3Array()
+	var uvs := PackedVector2Array()
 	var colors := PackedColorArray()
 	var normals := PackedVector3Array()
+	var leaf: PackedVector3Array = _parts[id].get("leaf", PackedVector3Array())
 	normals.resize(points.size())
-	for p in points:
+	for i in points.size():
+		var p := points[i]
 		vertices.append(deform.call(p))
-		colors.append(paint.call(p))
+		var color: Color = paint.call(p)
+		if not leaf.is_empty() and leaf[i].z > 0.0:
+			color *= leaf[i].z * lerpf(0.83, 1.24, leaf[i].x)
+		var gray := color.get_luminance()
+		color = Color(gray, gray, gray).lerp(color, _saturation)
+		if grain >= 0.0:
+			color.a = grain
+			# Unbent coordinates keep the grain running along a curved stem or root.
+			if id == "root":
+				uvs.append(Vector2(p.z * 0.65, -p.x * 0.5))
+			else:
+				uvs.append(Vector2(atan2(-p.z, p.x) / TAU, -p.y * 1.65))
+		colors.append(color)
 	var faces := PackedVector3Array()
 	for i in range(0, indices.size(), 3):
 		var a := vertices[indices[i]]
@@ -85,105 +252,160 @@ func _add(id: String, deform: Callable, paint: Callable, smoothness: float) -> v
 		faces.append(normal)
 		for j in 3:
 			normals[indices[i + j]] += normal
+	# Share the deformation and smooth normals across LODs. Recompute the wrap
+	# per emitted triangle so coarser bark rings still cross the short UV arc.
+	for level in _surfaces.size():
+		var selected: PackedInt32Array = indices if level == 0 else _parts[id].lods[level - 1]
+		if level > 0 and id == "fibres":
+			var count: int = _parts.fibres.strand_count
+			selected = selected.slice(0, roundi(count * grain) * (selected.size() / count))
+		_emit(_surfaces[level], selected, vertices, uvs, colors, leaf, normals,
+				faces if level == 0 else PackedVector3Array(), smoothness, id == "daisy")
+
+
+func _emit(surface: SurfaceTool, indices: PackedInt32Array, vertices: PackedVector3Array,
+		uvs: PackedVector2Array, colors: PackedColorArray, leaf: PackedVector3Array,
+		normals: PackedVector3Array, faces: PackedVector3Array, smoothness: float, flower: bool) -> void:
 	for i in indices.size():
 		var k := indices[i]
-		_surface.set_normal(faces[i / 3].lerp(normals[k].normalized(), smoothness).normalized())
-		_surface.set_color(colors[k])
-		_surface.add_vertex(vertices[k])
-
-
-func _rock(s: Dictionary) -> void:
-	var size := Vector3(s.width, s.height, s.depth)
-	var phase := _rng.randf_range(0, TAU)
-	var slope := _rng.randf_range(-0.13, 0.13)
-	var paint := func(p: Vector3) -> Color:
-		return Color("736354").srgb_to_linear().lerp(
-				Color("c7b39a").srgb_to_linear(), smoothstep(-0.05, 0.84, p.y)) * float(s.value)
-	# The fracture halves share the same shear. Open the seam only after shaping.
-	var warp := func(p: Vector3) -> Vector3:
-		var wave := sin(p.x * 7.0 + phase) * cos(p.z * 5.0 + phase + p.y * 3.0)
-		p.y += p.z * slope + wave * float(s.roughness)
-		p.x += p.y * slope * 0.65
-		return p * size
-	match s.type:
-		"ledge":
-			var beds := int(s.beds)
-			for i in beds:
-				var u := float(i) / (beds - 1)
-				var depth := _rng.randf_range(0.86, 1.12)
-				var shift := _rng.randf_range(-0.09, 0.09)
-				var step := func(p: Vector3) -> Vector3:
-					p.x = (i + 0.5 + p.x * 1.18) / beds - 0.5
-					p.z = p.z * depth + shift
-					p.y = p.y * (1.0 - s.rise * (1.0 - u)) + p.x * s.dip
-					return warp.call(p)
-				_add("bed", step, paint, 0.16)
-		"split":
-			var lean := float(s.lean) + _rng.randf_range(-0.07, 0.07)
-			for id in ["scarp", "shard"]:
-				var cut := func(p: Vector3) -> Vector3:
-					if id == "shard":
-						p.y *= s.shard_height
-					p.x += lean * (p.y - 0.3) + (0.5 if id == "shard" else -0.5) * s.gap
-					return warp.call(p)
-				_add(id, cut, paint, 0.16)
-		"worn":
-			var shoulder := _rng.randf_range(0.26, 0.46)
-			var erode := func(p: Vector3) -> Vector3:
-				var v := p - Vector3.UP * 0.36
-				var box := v / (2.0 * v.abs()[v.abs().max_axis_index()])
-				v = box.lerp(v, s.roundness)
-				var band := 1.0 - float(s.waist) * exp(-55.0 * pow(p.y - shoulder, 2))
-				return warp.call(Vector3(v.x * band, v.y + 0.36, v.z * band))
-			_add("worn", erode, paint, 0.64)
+		if not uvs.is_empty():
+			var uv := uvs[k]
+			# Cross the repeating angle seam along the short arc of each triangle.
+			uv.x -= roundf(uv.x - uvs[indices[i - i % 3]].x)
+			surface.set_uv(uv)
+		elif flower:
+			surface.set_uv(Vector2(-1, 0))
+		elif not leaf.is_empty():
+			surface.set_uv(Vector2(leaf[k].x, leaf[k].y) if leaf[k].z > 0.0 else Vector2(-1, 0))
+		var normal := normals[k].normalized()
+		if not faces.is_empty():
+			normal = faces[i / 3].lerp(normal, smoothness).normalized()
+		surface.set_normal(normal)
+		surface.set_color(colors[k])
+		surface.add_vertex(vertices[k])
 
 
 func _palm(s: Dictionary) -> Dictionary:
+	var relief := float(s.get("bark_relief", 1.0))
 	var spine := func(t: float) -> Vector3:
 		return Vector3(t * s.lean + 4.0 * t * (1.0 - t) * s.bow, t * s.height, 0)
 	var stem := func(p: Vector3) -> Vector3:
-		return spine.call(p.y) + Vector3(p.x, 0, p.z) * float(s.radius)
+		var slope: float = (s.lean + 4.0 * s.bow * (1.0 - 2.0 * p.y)) / s.height
+		var normal := Vector3(1.0, -slope, 0).normalized()
+		var projection := 1.0 + (relief - 1.0) * maxf(0, _bark_ridge(p) - 0.45) * 0.55
+		return spine.call(p.y) + (normal * p.x + Vector3.BACK * p.z) * float(s.radius) * projection
 	var bark := func(p: Vector3) -> Color:
-		var ridge := clampf((Vector2(p.x, p.z).length() - 0.85 + 0.25*p.y) * 3.2, 0, 1)
-		return Color("67422d").srgb_to_linear().lerp(Color("b48a59").srgb_to_linear(), ridge)
-	_add("bark", stem, bark, 0.42)
+		var ridge := _bark_ridge(p)
+		var a := atan2(p.x, p.z)
+		var fibre := 0.91 + 0.09 * sin(a * 17.0 + 8.0 * p.y)
+		var wood := Color("52362a").srgb_to_linear().lerp(Color("b98355").srgb_to_linear(), ridge)
+		var moss := smoothstep(0.17, 0.83, sin(5.0 * a + 8.0 * p.y) + 0.5 * cos(a * 13))
+		moss *= 1.0 - smoothstep(0.085, 0.32, p.y)
+		return wood.lerp(Color("647024").srgb_to_linear(), moss) * fibre
+	var grain := float(s.get("fibres", 0.0))
+	_add("bark", stem, bark, 0.56, grain)
+	var straw := func(p: Vector3) -> Color:
+		return bark.call(p).lerp(Color("d39a62").srgb_to_linear(), 0.48)
+	_add("fibres", stem, straw, 0.38, grain)
+	var root_paint := func(p: Vector3) -> Color:
+		var top := smoothstep(0.02, 0.26, p.y) + 0.12 * cos(27 * p.z)
+		return Color("533324").srgb_to_linear().lerp(Color("aa744b").srgb_to_linear(), top)
 	for i in 9:
-		var length := float(s.radius) * _rng.randf_range(2.9, 4.9)
+		var length := float(s.get("root_span", s.radius * 4.3)) * _rng.randf_range(0.58, 1.18)
 		var basis := Basis(Vector3.UP, i * TAU / 9.0 + _rng.randf_range(-0.2, 0.2))
 		var root := func(p: Vector3) -> Vector3:
-			return basis * p * length + spine.call(p.y * length / s.height) * Vector3(1, 0, 1)
-		_add("root", root, bark, 0.55)
-	var trunk := _surface.commit()
-	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var cross_section := float(s.radius) * 4.1
+			var offset := p * Vector3(length, cross_section, cross_section)
+			offset.y += cross_section * 0.13 * sin(PI * p.x)
+			return basis * offset + spine.call(offset.y / s.height) * Vector3(1, 0, 1)
+		_add("root", root, root_paint, 0.65, grain * 0.64)
+	var trunk := _commit(true)
+	_begin(3)
 	var origin: Vector3 = spine.call(1.0)
+	var spread := float(s.get("leaflet_span", 1.0))
 	for i in int(s.fronds):
 		var tier := float(i) / (int(s.fronds) - 1)
 		var yaw := i * 2.39996 + _rng.randf_range(-0.14, 0.14)
-		var length := float(s.span) * (1.1 - 0.38 * tier) * _rng.randf_range(0.88, 1.13)
-		var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, -0.19 + tier * 0.98)
-		var light := float(s.value) * _rng.randf_range(0.83, 1.17) * (0.78 + 0.42 * tier)
+		var length := float(s.span) * (0.89 + 0.19 * sin(PI * tier) - 0.19 * tier) * _rng.randf_range(0.88, 1.13)
+		var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, -0.20 + tier * 0.91)
+		var light := float(s.value) * _rng.randf_range(0.82, 1.18) * (0.65 + 0.61 * tier)
+		var curl := 0.36 * sin(i * 4.6)
 		var leaf := func(p: Vector3) -> Vector3:
+			p.z = (p.z + 0.036 * sin(p.x * 4.0)) * spread - 0.036 * sin(p.x * 4.0)
+			p.y += curl * p.z * p.x
 			p.y -= s.droop * (1.0 - tier) * p.x * p.x
 			return origin + basis * p * length
 		var pigment := func(p: Vector3) -> Color:
-			return Color("34592b").srgb_to_linear().lerp(
-					Color("a6b44c").srgb_to_linear(), clampf(p.x, 0, 1)) * light
-		_add("frond", leaf, pigment, 0.72)
-	return {"trunk": trunk, "crown": _surface.commit()}
+			return Color("21461f").srgb_to_linear().lerp(
+					Color("8da63b").srgb_to_linear(), smoothstep(0.11, 1.12, p.x)) * light
+		_add("frond", leaf, pigment, 0.82)
+	return {"trunk": trunk, "crown": _commit()}
+
+
+func _bark_ridge(p: Vector3) -> float:
+	var taper := 1.0 - 0.29 * p.y + 0.68 * pow(maxf(0.0, 1.0 - 5.0 * p.y), 2)
+	return smoothstep(0.85, 1.18, Vector2(p.x, p.z).length() / taper)
 
 
 func _grass(s: Dictionary, blades: int) -> void:
+	var droop := float(s.get("droop", 0.74))
 	for i in blades:
 		var u := float(i) / blades
 		var axis := Basis(Vector3.UP, i * 2.39996 + _rng.randf_range(-0.24, 0.24))
-		var height := float(s.height) * (1.0 - u * 0.48) * _rng.randf_range(0.7, 1.25)
-		var light := float(s.value) * _rng.randf_range(0.72, 1.24)
+		var height := float(s.height) * (1.0 - u * 0.48) * _rng.randf_range(0.72, 1.12)
+		var width := float(s.width) * _rng.randf_range(0.32, 0.58)
+		var straw := smoothstep(0.78, 1.0, u)
+		height *= 1.0 - straw * 0.57
+		width *= 1.0 - straw * 0.55
+		var light := float(s.value) * _rng.randf_range(0.69, 1.19)
+		var twist := _rng.randf_range(-1.25, 1.25)
+		var upright := 1.0 - smoothstep(0.0, 0.56, u)
+		var reach := _rng.randf_range(0.76, 1.20) * (1.0 - straw * 0.43)
 		var curve := func(p: Vector3) -> Vector3:
-			p.y = height * (p.y - u * p.x * 0.46)
-			p.x = s.arch * (u * 0.2 + (0.18 + u) * p.x)
-			p.z *= 0.5 * s.width
+			var t := p.x
+			var lift := (0.52 - droop * (0.33 + 0.54 * u)) * t * t
+			var roll := twist * t * 1.29
+			var spine := lerpf(p.y + lift, sqrt(t) * (1.16 - droop * 0.13), upright)
+			p.y = height * spine + width * p.z * sin(roll)
+			p.x = s.arch * (0.16 * u + (0.27 + u) * lerpf(t, sqrt(t), 0.61)) * reach
+			p.z = width * p.z * cos(roll) + 0.19 * twist * t * t * s.arch
 			return axis * p
 		var pigment := func(p: Vector3) -> Color:
-			return Color("253d1c").srgb_to_linear().lerp(
-					Color("9cae43").srgb_to_linear(), p.y * p.y) * light
-		_add("blade", curve, pigment, 0.65)
+			var base := Color("725127").srgb_to_linear()
+			var green := Color("42591c").srgb_to_linear()
+			var tip := Color("9dae39").srgb_to_linear()
+			var c := base.lerp(green, smoothstep(0.0, 0.38, p.y))
+			c = c.lerp(tip, smoothstep(0.31, 1.02, p.x + p.y * 0.43))
+			return c.lerp(Color("a07c3a").srgb_to_linear(), straw) * light
+		_add("blade", curve, pigment, 0.72)
+
+
+func _shell(s: Dictionary) -> void:
+	var scale := Vector3(s.width, s.height, s.length)
+	var stretch := func(p: Vector3) -> Vector3: return p * scale
+	var base := Color("d6b4a1").srgb_to_linear()
+	var rim := Color("ede2c8").srgb_to_linear()
+	var pigment := func(p: Vector3) -> Color:
+		return base.lerp(rim, smoothstep(0.0, 0.84, Vector2(p.x, p.z - 0.39).length())) * s.value
+	_add("shell", stretch, pigment, 0.34)
+
+
+func _daisy(s: Dictionary, angle: float, index: int) -> void:
+	var height := float(s.height) * (1.23 - 0.12 * index) * _rng.randf_range(0.96, 1.07)
+	var radius := float(s.height) * float(s.get("bloom_size", 0.15)) * _rng.randf_range(0.8, 1.12)
+	var axis := Basis(Vector3.UP, angle + _rng.randf_range(-0.25, 0.25))
+	var head := axis * Vector3(_rng.randf_range(0.18, 0.39), 1.0, 0.0) * height
+	var tilt := axis * Basis(Vector3.BACK, _rng.randf_range(-0.89, -0.26))
+	var flower := func(p: Vector3) -> Vector3:
+		if p.y < 0.0:
+			var t := 1.0 + p.y
+			return head * t + axis * Vector3(p.x * radius, 0, p.z * radius + height * sin(t * PI) * 0.09)
+		return head + tilt * p * radius
+	var pigment := func(p: Vector3) -> Color:
+		if p.y < 0:
+			return Color("53662a").srgb_to_linear()
+		var r := Vector2(p.x, p.z).length()
+		if r < 0.36:
+			return Color("a6631e").srgb_to_linear().lerp(Color("f5b537").srgb_to_linear(), p.y * 4)
+		return Color("d4bda1").srgb_to_linear().lerp(Color("fff8df").srgb_to_linear(), r)
+	_add("daisy", flower, pigment, 0.7)

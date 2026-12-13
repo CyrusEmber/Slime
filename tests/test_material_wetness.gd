@@ -13,15 +13,15 @@ func _run() -> void:
 	if not library.load_config():
 		quit(1)
 		return
-	var grass := library.get_material("grass")
-	var rock := library.get_material("stone")
-	var ok := grass != null and rock != null and grass == library.get_material("grass")
+	var grass := library.get_material("beach_sedge")
+	var rock := library.get_material("beach_stone")
+	var ok := grass != null and rock != null and grass == library.get_material("beach_sedge")
 	ok = library.get_material("missing") == null and ok
 	ok = not _accepts(library, {"typo": 0.5}) and ok
 	ok = not _accepts(library, {"rim_lift": 0.5}) and ok
 	ok = not _accepts(library, {"roughness_dry": "0.5"}) and ok
 	ok = not _accepts(library, {"roughness_dry": 0.5, "roughness_wet": 0.6}) and ok
-	ok = grass == library.get_material("grass") and ok
+	ok = grass == library.get_material("beach_sedge") and ok
 	ok = _check_selected_materials() and ok
 	ok = is_equal_approx(grass.get_shader_parameter("roughness_dry"), 0.86) and ok
 	ok = _response_is_monotonic(grass) and _response_is_monotonic(rock) and ok
@@ -39,7 +39,7 @@ func _run() -> void:
 	library = MaterialLibrary.new()
 	ok = library.load_config() and ok
 	ok = state.get_wetness() == 0.7 and ok
-	ok = library.get_material("grass").get_instance_id() != previous_id and ok
+	ok = library.get_material("beach_sedge").get_instance_id() != previous_id and ok
 	print("PASS_MATERIAL_WETNESS=", ok)
 	quit(0 if ok else 1)
 

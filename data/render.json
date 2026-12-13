@@ -48,7 +48,8 @@
       { "name": "palm_detail", "target_xz": [-0.66, 0.64], "target_height_m": 1.44, "distance_m": 3.4, "pitch_deg": 22 },
       { "name": "wall_detail", "target_xz": [-3.37, 0.42], "target_height_m": 0.21, "distance_m": 2.9, "pitch_deg": 23 },
       { "name": "cloud_bank", "target_xz": [0, 0], "target_height_m": 8, "distance_m": 4, "pitch_deg": -17, "yaw_deg": -72 },
-      { "name": "beach_props", "target_xz": [-0.28, -0.45], "target_height_m": 0.38, "distance_m": 5.25, "pitch_deg": 22, "yaw_deg": -12 }
+      { "name": "beach_props", "target_xz": [-0.28, -0.45], "target_height_m": 0.38, "distance_m": 5.25, "pitch_deg": 22, "yaw_deg": -12 },
+      { "name": "shore_side", "target_xz": [0.08, -0.62], "target_height_m": 0.35, "distance_m": 5.8, "pitch_deg": 35, "yaw_deg": 22 }
     ]
   }
 }

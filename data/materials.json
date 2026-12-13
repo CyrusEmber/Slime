@@ -6,28 +6,22 @@
   "islet_grass": {
     "shader": "res://assets/shaders/environment/islet_grass.gdshader"
   },
-  "grass": {
-    "shader": "res://assets/shaders/environment/islet_grass.gdshader",
-    "uniforms": {
-      "roughness_dry": 0.86, "roughness_wet": 0.74,
-      "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.95
-    }
+  "beach_frond": {
+    "shader": "res://assets/shaders/environment/beach_foliage.gdshader",
+    "uniforms": { "roughness_dry": 0.85, "roughness_wet": 0.54, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.86 }
+  },
+  "beach_sedge": {
+    "shader": "res://assets/shaders/environment/beach_foliage.gdshader",
+    "uniforms": { "roughness_dry": 0.86, "roughness_wet": 0.74, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.95 }
+  },
+  "beach_bark": {
+    "shader": "res://assets/shaders/environment/beach_bark.gdshader"
   },
   "beach_stone": {
-    "shader": "res://assets/shaders/environment/beach_stone.gdshader"
+    "shader": "res://assets/shaders/environment/beach_stone.gdshader",
+    "uniforms": { "roughness_dry": 0.83, "roughness_wet": 0.21, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.43 }
   },
-  "stone": {
-    "shader": "res://assets/shaders/environment/prop_rock.gdshader",
-    "uniforms": {
-      "roughness_dry": 1.0, "roughness_wet": 0.58,
-      "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.78
-    }
-  },
-  "palm_trunk": {
-    "shader": "res://assets/shaders/environment/prop_rock.gdshader",
-    "uniforms": { "roughness_dry": 0.95, "roughness_wet": 0.95 }
-  },
-  "palm_crown": {
-    "shader": "res://assets/shaders/environment/prop_crown.gdshader"
+  "beach_shell": {
+    "shader": "res://assets/shaders/environment/beach_shell.gdshader"
   }
 }

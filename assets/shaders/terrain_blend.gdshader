@@ -8,9 +8,14 @@ uniform sampler2D noise_tex : repeat_enable;
 uniform float blend_scale = 0.22;
 uniform float wet_z = 9.0;
 
+varying vec2 world_xz;
+
+void vertex() {
+	world_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+}
+
 void fragment() {
-	vec3 wp  = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 wuv = wp.xz * blend_scale;
+	vec2 wuv = world_xz * blend_scale;
 
 	float n_low  = texture(noise_tex, wuv).r;
 	float n_mid  = texture(noise_tex, wuv * 2.7).r;
@@ -22,7 +27,7 @@ void fragment() {
 	float m = clamp(COLOR.r + wobble * COLOR.r * (1.0 - COLOR.r) * 2.4, 0.0, 1.0);
 	m = smoothstep(0.30, 0.70, m);
 
-	float wet  = smoothstep(wet_z, wet_z + 3.0, wp.z);
+	float wet  = smoothstep(wet_z, wet_z + 3.0, world_xz.y);
 	vec3  sand = mix(sand_color, sand_wet_color, wet);
 	sand *= 0.93 + 0.14 * n_fine;
 	sand += vec3(0.035, 0.030, 0.018) * smoothstep(0.62, 1.0, n_low);
@@ -44,7 +49,7 @@ void fragment() {
 	vec3 perturb = vec3((nx0 + nx1) * 0.10, 0.0, (nz0 + nz1) * 0.10);
 
 	ALBEDO    = col;
-	NORMAL    = normalize(NORMAL + perturb * mix(1.0, 0.55, m));
+	NORMAL    = normalize(NORMAL + mat3(VIEW_MATRIX) * perturb * mix(1.0, 0.55, m));
 	ROUGHNESS = mix(0.92, 0.70, wet) - 0.10 * m;
 	SPECULAR  = 0.08;
 }

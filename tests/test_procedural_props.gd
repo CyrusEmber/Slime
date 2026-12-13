@@ -25,6 +25,9 @@ func _run() -> void:
 	entries["tuft"]["variant_count"] = 17
 	ok = not recipes.configure(entries, library) and ok
 	entries["tuft"]["variant_count"] = 2
+	var shell: Dictionary = entries["shell"].duplicate(true)
+	shell.erase("shape")
+	ok = not recipes.configure({"shell": shell}, library) and ok
 	entries["palm"]["materials"]["crown"] = "missing"
 	ok = not recipes.configure(entries, library) and ok
 	for id: String in ["tuft", "stone", "palm"]:
@@ -65,8 +68,8 @@ func _check_batches(recipes: PropRecipes, library: MaterialLibrary) -> bool:
 	ok = grass["tints"] == PackedColorArray([tint, Color.WHITE]) and ok
 	ok = grass["custom_data"] == PackedColorArray([Color(0, 0, 0, 0), custom]) and ok
 	ok = groups[1]["transforms"] == groups[2]["transforms"] and ok
-	ok = groups[1]["material"] == library.get_material("palm_trunk") and ok
-	ok = groups[2]["material"] == library.get_material("palm_crown") and ok
+	ok = groups[1]["material"] == library.get_material("beach_bark") and ok
+	ok = groups[2]["material"] == library.get_material("beach_frond") and ok
 	for group in groups:
 		var instance := MeshBatch.build_group(group)
 		ok = instance.get_child_count() == 0 and instance.multimesh.instance_count == 2 and ok
