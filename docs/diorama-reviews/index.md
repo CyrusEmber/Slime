@@ -73,6 +73,54 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-12 | spin_review | bf8887b | | hero luma_p50=0.467 clip_high=0 saturation_mean=0.511 shadow_hue_deg=124.3 frame_ms=1.429 draw_calls=76 | pending |
 | 2026-12-12 | beach_parts_01 | bf8887b | | hero luma_p50=0.4635 clip_high=0 saturation_mean=0.5182 shadow_hue_deg=114.9 frame_ms=7.09 draw_calls=74 | pending |
 | 2026-12-12 | beach_parts_02 | bf8887b | | hero luma_p50=0.457 clip_high=0 saturation_mean=0.5192 shadow_hue_deg=116.1 frame_ms=1.564 draw_calls=74 | pending |
+| 2026-12-12 | roll_base | f6feb4f | | hero luma_p50=0.457 clip_high=0 saturation_mean=0.5192 shadow_hue_deg=116.1 frame_ms=1.512 draw_calls=74 | pending |
+| 2026-12-12 | beach_parts_03 | f6feb4f | | hero luma_p50=0.4562 clip_high=0 saturation_mean=0.5192 shadow_hue_deg=114.3 frame_ms=1.519 draw_calls=74 | pending |
+| 2026-12-12 | beach_parts_04 | f6feb4f | | hero luma_p50=0.4512 clip_high=0 saturation_mean=0.5194 shadow_hue_deg=104.8 frame_ms=1.546 draw_calls=74 | pending |
+| 2026-12-12 | roll_review | f6feb4f | | hero luma_p50=0.4512 clip_high=0 saturation_mean=0.5194 shadow_hue_deg=104.8 frame_ms=1.468 draw_calls=74 | pending |
+| 2026-12-12 | rock_core_01 | f6feb4f | | hero luma_p50=0.4505 clip_high=0 saturation_mean=0.5203 shadow_hue_deg=98.01 frame_ms=1.863 draw_calls=74 | pending |
+| 2026-12-12 | rock_core_02 | f6feb4f | | hero luma_p50=0.4497 clip_high=0 saturation_mean=0.521 shadow_hue_deg=102.4 frame_ms=1.787 draw_calls=74 | pending |
+| 2026-12-12 | rock_core_03 | f6feb4f | | hero luma_p50=0.4512 clip_high=0 saturation_mean=0.5206 shadow_hue_deg=96.77 frame_ms=1.958 draw_calls=74 | pending |
+| 2026-12-12 | rock_core_04 | f6feb4f | | hero luma_p50=0.4512 clip_high=0 saturation_mean=0.5207 shadow_hue_deg=96.5 frame_ms=1.485 draw_calls=74 | pending |
+| 2026-12-12 | rock_core_05 | f6feb4f | | hero luma_p50=0.4511 clip_high=0 saturation_mean=0.5207 shadow_hue_deg=96.69 frame_ms=1.469 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_01 | f6feb4f | | hero luma_p50=0.4502 clip_high=2.17e-06 saturation_mean=0.5203 shadow_hue_deg=92.16 frame_ms=1.458 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_02 | f6feb4f | | hero luma_p50=0.4504 clip_high=2.17e-06 saturation_mean=0.5204 shadow_hue_deg=97.68 frame_ms=1.477 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_03 | f6feb4f | | hero luma_p50=0.4502 clip_high=2.17e-06 saturation_mean=0.5207 shadow_hue_deg=102 frame_ms=1.77 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_04 | f6feb4f | | hero luma_p50=0.4476 clip_high=2.17e-06 saturation_mean=0.5252 shadow_hue_deg=98.31 frame_ms=1.505 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_05 | f6feb4f | | hero luma_p50=0.4459 clip_high=2.17e-06 saturation_mean=0.5232 shadow_hue_deg=95.71 frame_ms=1.483 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_06 | f6feb4f | | hero luma_p50=0.4476 clip_high=2.17e-06 saturation_mean=0.5241 shadow_hue_deg=96.78 frame_ms=1.5 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_07 | f6feb4f | | hero luma_p50=0.4458 clip_high=2.17e-06 saturation_mean=0.524 shadow_hue_deg=95.33 frame_ms=1.476 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_08 | f6feb4f | | hero luma_p50=0.4454 clip_high=2.17e-06 saturation_mean=0.524 shadow_hue_deg=94.02 frame_ms=1.477 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_09 | f6feb4f | | hero luma_p50=0.4436 clip_high=2.17e-06 saturation_mean=0.5244 shadow_hue_deg=89.47 frame_ms=1.485 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_10 | f6feb4f | | hero luma_p50=0.4447 clip_high=4.34e-06 saturation_mean=0.5243 shadow_hue_deg=93.82 frame_ms=1.491 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_11 | f6feb4f | | hero luma_p50=0.4447 clip_high=4.34e-06 saturation_mean=0.5244 shadow_hue_deg=93.38 frame_ms=1.496 draw_calls=74 | pending |
+| 2026-12-12 | coast_form_12 | f6feb4f | | hero luma_p50=0.4439 clip_high=5.425e-06 saturation_mean=0.5248 shadow_hue_deg=94.4 frame_ms=1.518 draw_calls=74 | pending |
+| 2026-12-12 | grain_pass_01 | f6feb4f | | hero luma_p50=0.4439 clip_high=5.425e-06 saturation_mean=0.5247 shadow_hue_deg=93.47 frame_ms=1.52 draw_calls=74 | pending |
+| 2026-12-12 | grain_pass_02 | f6feb4f | | hero luma_p50=0.4434 clip_high=0 saturation_mean=0.5251 shadow_hue_deg=87.81 frame_ms=1.598 draw_calls=74 | pending |
+| 2026-12-12 | grain_pass_03 | f6feb4f | | hero luma_p50=0.4436 clip_high=0 saturation_mean=0.525 shadow_hue_deg=90.5 frame_ms=1.539 draw_calls=74 | pending |
+| 2026-12-12 | grain_pass_04 | f6feb4f | | hero luma_p50=0.4436 clip_high=0 saturation_mean=0.525 shadow_hue_deg=90.35 frame_ms=1.591 draw_calls=74 | pending |
+| 2026-12-12 | coast_island_01 | f6feb4f | Fixed mesh reduction withdrawn | hero luma_p50=0.4427 clip_high=3.255e-06 saturation_mean=0.5355 shadow_hue_deg=92.75 frame_ms=1.786 draw_calls=78 | superseded |
+| 2026-12-12 | coast_island_full | f6feb4f | Repeated after dependency became available | hero luma_p50=0.4424 clip_high=3.255e-06 saturation_mean=0.5356 shadow_hue_deg=91.05 frame_ms=1.855 draw_calls=78 | superseded |
+| 2026-12-12 | coast_island_restored | f6feb4f | Full PCG meshes and [LOD study](../design/iterations/2026-12-12-pcg-lod.md) | hero luma_p50=0.4424 clip_high=3.255e-06 saturation_mean=0.5356 shadow_hue_deg=91.05 frame_ms=4.201 draw_calls=78 | pending |
+| 2026-12-13 | prop_lod_regions_01 | f6feb4f | Three mesh levels per region and part | hero luma_p50=0.4427 clip_high=5.425e-06 saturation_mean=0.5356 shadow_hue_deg=90.67 frame_ms=12.1 draw_calls=78 | pending |
+| 2026-12-13 | prop_lod_visibility_02 | f6feb4f | Cull placements with shadow and mirror bounds | hero luma_p50=0.4427 clip_high=5.425e-06 saturation_mean=0.5356 shadow_hue_deg=90.67 frame_ms=1.897 draw_calls=64 | pending |
+| 2026-12-13 | prop_tight_depth_01 | f6feb4f | Camera depth and compact rock buffers | hero luma_p50=0.4427 clip_high=5.425e-06 saturation_mean=0.5355 shadow_hue_deg=90.71 frame_ms=2.548 draw_calls=64 | pending |
+| 2026-12-13 | prop_tight_shelves_02 | f6feb4f | Separate seabed shelves and debris | hero luma_p50=0.4427 clip_high=5.425e-06 saturation_mean=0.5355 shadow_hue_deg=90.71 frame_ms=11.13 draw_calls=68 | pending |
+| 2026-12-13 | prop_tight_dry_grass_03 | f6feb4f | Batch dry tufts across meadow and shore | hero luma_p50=0.4427 clip_high=5.425e-06 saturation_mean=0.5355 shadow_hue_deg=90.71 frame_ms=8.302 draw_calls=64 | pending |
+| 2026-12-13 | opt1_b | f6feb4f | | hero luma_p50=0.4425 clip_high=5.425e-06 saturation_mean=0.5338 shadow_hue_deg=90.43 frame_ms=1.461 draw_calls=64 | pending |
+| 2026-12-13 | opt2_b | f6feb4f | | hero luma_p50=0.4423 clip_high=5.425e-06 saturation_mean=0.5338 shadow_hue_deg=90.43 frame_ms=7.114 draw_calls=64 | pending |
+| 2026-12-13 | opt3_d | f6feb4f | | hero luma_p50=0.4422 clip_high=5.425e-06 saturation_mean=0.5338 shadow_hue_deg=90.49 frame_ms=5.054 draw_calls=64 | pending |
+| 2026-12-13 | opt4_c | f6feb4f | | hero luma_p50=0.4378 clip_high=5.425e-06 saturation_mean=0.5357 shadow_hue_deg=94.07 frame_ms=5.079 draw_calls=64 | pending |
+| 2026-12-13 | opt4_d | f6feb4f | | hero luma_p50=0.4422 clip_high=5.425e-06 saturation_mean=0.5339 shadow_hue_deg=90.64 frame_ms=5.074 draw_calls=64 | pending |
+| 2026-12-13 | opt5_e | f6feb4f | | hero luma_p50=0.4415 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=99.91 frame_ms=1.539 draw_calls=64 | pending |
+| 2026-12-13 | opt6_b | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=4.132 draw_calls=64 | pending |
+| 2026-12-13 | opt6_c | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=4.15 draw_calls=64 | pending |
+| 2026-12-13 | opt7_a | f6feb4f | | hero luma_p50=0.3566 clip_high=5.425e-06 saturation_mean=0.3744 shadow_hue_deg=148 frame_ms=3.934 draw_calls=64 | pending |
+| 2026-12-13 | opt8_a | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=7.875 draw_calls=64 | pending |
+| 2026-12-14 | crest_a | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=8.852 draw_calls=64 | pending |
+| 2026-12-14 | crest_b | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=9.251 draw_calls=64 | pending |
+| 2026-12-14 | crest_native | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=1.473 draw_calls=64 | pending |
+| 2026-12-14 | island_restored | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=1.687 draw_calls=64 | pending |
+| 2026-12-14 | island_native_motion | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=1.449 draw_calls=64 | pending |
 
 ## Phase 1 character reviews
 
