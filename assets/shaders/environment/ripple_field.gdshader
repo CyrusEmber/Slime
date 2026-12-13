@@ -16,6 +16,8 @@ uniform vec4 bow_sites[4]; // center XZ, wetted radius, pressure
 uniform vec2 bow_headings[4];
 uniform vec2 bow_feet[100]; // radius and local head, 25 samples per sheet
 uniform sampler2D flow_field : filter_nearest, repeat_disable;
+uniform sampler2D dynamic_waves : filter_linear, repeat_disable;
+uniform bool dynamic_waves_enabled = false;
 uniform vec2 flow_origin;
 uniform bool flow_active = false;
 
@@ -110,6 +112,24 @@ float wake(vec2 offset, float age, vec4 shape) {
 	return cos(PI * gap) * exp(-2.0 * gap * gap - 2.0 * trail * trail);
 }
 
+// Short gravity waves from the two shoulders. Reconstruct the time the
+// body passed this point so adjacent samples agree on the phase. The
+// crests move through their envelope at twice the group speed.
+float flank_ripples(vec2 offset, float age, vec4 shape) {
+	float speed = max(0.01, length(shape.yz));
+	vec2 heading = shape.yz / speed;
+	float along = dot(offset, heading);
+	float passed = age - along / speed;
+	if (abs(along) > 0.60 || passed < 0.0) {
+		return 0.0;
+	}
+	float side = abs(dot(offset, vec2(-heading.y, heading.x))) - 1.10 * shape.x;
+	float gap = side - 0.385 * passed;
+	float envelope = exp(-15.0 * along * along - 7.2 * gap * gap);
+	float phase = (side - 0.77 * passed) * (TAU / 0.38);
+	return cos(phase) * envelope * smoothstep(0.0, 0.13, passed) * smoothstep(0.0, 0.10, age);
+}
+
 // A moving contact leaves two diverging packets. At a given point on the
 // path, adjacent samples agree on when the body passed it, even as it turns.
 // Each sample retains its own world-space origin and launch velocity.
@@ -183,6 +203,9 @@ void fragment() {
 				+ texture(flow_field, cell+dx.yx).x + texture(flow_field, cell-dx.yx).x;
 		float bend = flow.x - 0.25 * adjacent;
 		height = 0.19 * displacement + clamp(bend * 1.65, -0.006, 0.006) + 0.003 * breaking;
+		if (dynamic_waves_enabled && all(greaterThanEqual(cell, vec2(0.0))) && all(lessThan(cell, vec2(1.0)))) {
+			height += texture(dynamic_waves, cell).r;
+		}
 	}
 	for (int i = 0; i < bow_count; i++) {
 		vec4 site = bow_sites[i];
@@ -226,7 +249,9 @@ void fragment() {
 		if (dot(offset, offset) > 25.0) {
 			continue;
 		}
-		if (shape.w == 5.0) {
+		if (shape.w == 6.0) {
+			height += source.w * flank_ripples(offset, source.z, shape);
+		} else if (shape.w == 5.0) {
 			vec3 push = source.w * push_wave(offset, source.z, shape, footprints[i].x);
 			displacement += push.x;
 			height += push.y;

@@ -10,6 +10,9 @@ func _initialize() -> void:
 	var spectrum_ok := _check_bands(cfg)
 	print("PASS_directional_bands=", spectrum_ok)
 	ok = ok and spectrum_ok
+	var short_ok := _check_short_spectrum(cfg)
+	print("PASS_short_spectrum=", short_ok)
+	ok = ok and short_ok
 
 	var sum_t0 := 0.0
 	var p := Vector2(0.0, 0.0)
@@ -59,6 +62,9 @@ func _check_bands(cfg: Dictionary) -> bool:
 		var right := false
 		for j in 4:
 			var wave := waves[i * 4 + j]
+			var crest: float = spectrum.shapes[i * 4 + j].w
+			if crest <= 0.0 or crest >= 0.5:
+				return false
 			var cross := direction.cross(Vector2(wave.x, wave.y))
 			left = left or cross < 0.0
 			right = right or cross > 0.0
@@ -69,3 +75,30 @@ func _check_bands(cfg: Dictionary) -> bool:
 	var calm := cfg.duplicate(true)
 	calm.wave_amp_scale = 0.0
 	return WW.normal(calm, Vector2.ONE, 1.0).is_equal_approx(Vector3.UP)
+
+
+func _check_short_spectrum(cfg: Dictionary) -> bool:
+	var field := WW.spectrum(cfg)
+	var wind := deg_to_rad(float(cfg.wave_set[1].dir_deg))
+	var total := 0.0
+	var shortest := 0.0
+	for band in 4:
+		var sectors := {}
+		for j in 3:
+			var wave: Vector4 = field.waves[WW.SWELL_COUNT + 3 * band + j]
+			var k := Vector2(wave.x, wave.y)
+			var wavelength := TAU / k.length()
+			if not (wavelength >= 0.018 and wavelength <= 0.48 and wave.z > 0.0):
+				return false
+			var angle := angle_difference(wind, k.angle())
+			sectors[roundi(angle / (PI / 3.0))] = true
+			var variance := 0.5 * k.length_squared() * wave.z * wave.z
+			total += variance
+			if band == 3:
+				shortest += variance
+		if not sectors.has_all([-1, 0, 1]):
+			return false
+	# Match the previous surface's total slope variance at full strength.
+	# Shortest wavelengths now carry more than one quarter of that budget.
+	var gain := minf(1.0, float(cfg.wave_set[1].amp_m) * float(cfg.wave_amp_scale) * 40.0)
+	return absf(total - 0.0017532 * gain * gain) < 0.000001 and shortest > total * 0.25

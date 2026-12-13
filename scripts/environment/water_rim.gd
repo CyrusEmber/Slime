@@ -12,6 +12,7 @@ var velocities := PackedVector3Array()
 var strain := PackedFloat32Array()
 var pinch := -1
 var breaking_load := 0.0
+var crest_driven := false
 var falling_tips := PackedInt32Array()
 var _forces := PackedVector3Array()
 var _drive := PackedVector3Array()
@@ -78,9 +79,12 @@ func _sample(crest: PackedFloat32Array, angle: float) -> Vector4:
 func load_water(bow, crest: PackedFloat32Array, speed: float, axis_offset: float) -> void:
 	pinch = -1
 	breaking_load = 0.0
-	# The source strip follows the contact. The water beyond it has inertia.
-	# Use the impact head as a predictor while the async samples arrive.
+	# On the Crest path incident kinetic head bounds the local run-up.
+	# A flat or pending sample cannot launch a sheet.
 	var head := minf(speed * speed / (2.0 * GRAVITY), bow.radius * 0.64)
+	if crest_driven and crest.is_empty():
+		_drive.fill(Vector3.ZERO)
+		return
 	var surge := smoothstep(1.15, 2.10, speed)
 	for i in COUNT:
 		var angle := i * SPACING - HALF_ARC
@@ -96,6 +100,11 @@ func load_water(bow, crest: PackedFloat32Array, speed: float, axis_offset: float
 			breaking_load = maxf(breaking_load, breaking)
 		var current := Vector2(flow.y, flow.z)
 		var load_factor: float = front * sqrt(bow.strength) * smoothstep(0.0, 0.48, bow.strength)
+		var phase: float = 14.0 * absf(angle) - bow.age * 11.0 + bow.fold_phase + 1.3 * sin(5.0 * angle)
+		var fingers := pow(0.5 + 0.5 * sin(phase), 4.0)
+		if crest_driven:
+			_drive[i] = load_factor * _crest_offset(flow, normal, angle, head, breaking, fingers)
+			continue
 		var lift := head * (0.61 + 0.39 * breaking) + maxf(0.0, flow.x)
 		# The resting root sits below the surface. Lift it with the measured
 		# pile-up at the nose so a small bow clears the displaced surface.
@@ -107,8 +116,6 @@ func load_water(bow, crest: PackedFloat32Array, speed: float, axis_offset: float
 		var balance: float = 0.83 - 0.23 * side * sin(2.8 * bow.age + 0.4 + bow.fold_phase)
 		var shoulder := balance * (0.53 * exp(-7.0 * gap * gap) + 0.86 * exp(-106.0 * gap * gap))
 		var wing := (1.50 - balance) * (0.48 * exp(-5.0 * flank * flank) + 0.82 * exp(-115.0 * flank * flank))
-		var phase: float = 14.0 * absf(angle) - bow.age * 11.0 + bow.fold_phase + 1.3 * sin(5.0 * angle)
-		var fingers := pow(0.5 + 0.5 * sin(phase), 4.0)
 		# A rolled tip carries part of the lifted water beyond the sheet.
 		var rise := lift * (0.69 + 0.75 * shoulder + 0.82 * wing + 0.33 * fingers) + support
 		var reach := lift * (0.90 + 0.75 * shoulder + 0.40 * wing + 0.21 * fingers)
@@ -120,6 +127,23 @@ func load_water(bow, crest: PackedFloat32Array, speed: float, axis_offset: float
 		reach += spill * (1.18 + 0.32 * fingers)
 		var drift := 0.11 * current.dot(normal.orthogonal()) + 0.09 * side * wing
 		_drive[i] = load_factor * Vector3(reach, rise, drift)
+
+
+func _crest_offset(
+		flow: Vector4, normal: Vector2, angle: float, head: float,
+		breaking: float, fingers: float) -> Vector3:
+	# gather_rim rates each crest using elevation, outward speed and the
+	# slope of its leading face. A steep face redirects more water upward.
+	var pile := maxf(0.0, flow.x)
+	var runup := minf(head, pile * (3.0 + 6.0 * breaking))
+	var current := Vector2(flow.y, flow.z)
+	var flight := sqrt(2.0 * runup / GRAVITY)
+	var flank := absf(sin(angle))
+	# Stretch only the breaking edge into fingers. Unbroken water stays low.
+	var jet := breaking * fingers
+	var rise := pile + runup * (0.64 + 0.56 * flank + 0.95 * jet)
+	var reach := runup * (0.72 + 0.46 * flank + 0.58 * jet) + flight * maxf(0.0, current.dot(normal))
+	return Vector3(reach, rise, flight * current.dot(normal.orthogonal()))
 
 
 func advance(dt: float, radius: float) -> void:

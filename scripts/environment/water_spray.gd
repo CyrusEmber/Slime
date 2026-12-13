@@ -12,7 +12,7 @@ const WASH_RELEASE := 0.208
 const EXIT_RELEASE := 0.065
 const SHEET_WATER_PARAMETERS := [
 	&"bed_height", &"height_field", &"water_extent", &"water_level", &"tint",
-	&"wave_band", &"wave_shape",
+	&"wave_band", &"wave_shape", &"ocean_waves", &"displacements", &"map_scales",
 ]
 const SHEET_WATER_FRAME_PARAMETERS := [&"water_phase", &"ripple_enabled", &"ripple_rect"]
 
@@ -37,18 +37,22 @@ var _crowns: Array[Crown] = []
 var _bow: Crown
 var _fold_phase := 0.0
 var crest := PackedFloat32Array()
+var crest_driven := false
 var returns := PackedVector4Array()
 var _released_bows: Array[Crown] = []
 var _fans: Array[SpinFan] = []
 var _spin_rng := RandomNumberGenerator.new()
 var _travel_to_fan := 0.08
 var _spin_angle := 0.0
+var _rising_bank := Vector2.ZERO
+var _peel_next := false
 var _rng := RandomNumberGenerator.new()
 var _mesh: MultiMesh
 var _crown_mesh: MeshInstance3D
 var _surface: ShaderMaterial
 var _sheet: ShaderMaterial
 var _level := 0.0
+var _geometry_dirty := true
 
 
 func _init() -> void:
@@ -57,6 +61,7 @@ func _init() -> void:
 
 
 func bind(parent: Node, surface: ShaderMaterial) -> void:
+	_geometry_dirty = true
 	var droplet := SphereMesh.new()
 	droplet.radial_segments = 12
 	droplet.rings = 6
@@ -95,6 +100,7 @@ func bind(parent: Node, surface: ShaderMaterial) -> void:
 func crossing(
 		at: Vector2, radius: float, speed: float, motion: Vector2,
 		level: float, leaving: bool) -> void:
+	_geometry_dirty = true
 	_level = level
 	_bow = null
 	_crowns.append(Crown.new(at, radius, speed, motion, level, leaving))
@@ -205,17 +211,23 @@ func _release_exit(crown: Crown) -> void:
 
 
 func clear_push() -> void:
+	_geometry_dirty = true
 	_bow = null
 	_fold_phase = 0.0
 	_fans.clear()
 	_travel_to_fan = 0.08
 	_spin_angle = 0.0
+	_rising_bank = Vector2.ZERO
 	crest.clear()
 	_released_bows.clear()
 
 
-func update_push(delta: float, at: Vector2, radius: float, motion: Vector2, level: float) -> Crown:
-	var speed := motion.length()
+func update_push(
+		delta: float, at: Vector2, radius: float, motion: Vector2, level: float,
+		spray_scale := 1.0) -> Crown:
+	_geometry_dirty = true
+	# Keep the waterline moving with the body even as the lip loses lift.
+	var speed := motion.length() * spray_scale
 	var drive := smoothstep(0.42, 2.45, speed) if _crowns.is_empty() else 0.0
 	var heading := motion.normalized()
 	var released: Crown
@@ -241,13 +253,14 @@ func update_push(delta: float, at: Vector2, radius: float, motion: Vector2, leve
 		if drive < 0.01:
 			return released
 		_bow = Crown.new(at, radius, 0.0, motion, level, false, true)
+		_bow.rim.crest_driven = crest_driven
 		_bow.bias = heading
 		_bow.fold_phase = _fold_phase
 		_bow.front_velocity = motion
 	_bow.strength = move_toward(_bow.strength, drive, 3.6 * delta)
 	if drive > 0.0:
-		_bow.feed_front(at, radius, motion, delta)
-	var measured := crest if _bow.age > 0.05 else PackedFloat32Array()
+		_bow.feed_front(at, radius, motion, delta, spray_scale)
+	var measured := crest if _bow.rim.crest_driven or _bow.age > 0.05 else PackedFloat32Array()
 	var steps := maxi(1, ceili(delta * 60.0))
 	_bow.rim.load_water(_bow, measured, speed, heading.angle_to(_bow.bias))
 	for i in steps:
@@ -313,6 +326,7 @@ func sides(at: Vector2, radius: float, motion: Vector2, level: float) -> void:
 	# Only the initial contact uses a burst. Developed jets shed independently.
 	if _bow != null and not _bow.jets.is_empty():
 		return
+	_geometry_dirty = true
 	_level = level
 	var forward := motion.normalized()
 	for sign_value: float in [-1.0, 1.0]:
@@ -361,25 +375,27 @@ func spin_water(
 	# lifts one bank. Yaw sweeps successive launch sites around the rim.
 	var speed := minf(3.4, spin.length())
 	var feed := speed * smoothstep(0.42, 1.16, speed)
+	var up_bank := Vector2(spin.z, -spin.x)
+	var rolling := up_bank.length() > absf(spin.y) and feed > 0.0
+	if rolling and up_bank.dot(_rising_bank) <= 0.0:
+		_peel_next = false
+		_travel_to_fan = 0.055
+	_rising_bank = up_bank.normalized() if rolling else Vector2.ZERO
 	if feed <= 0.0:
 		_travel_to_fan = 0.08
 		return
 	_travel_to_fan -= feed * delta
 	if _travel_to_fan > 0.0:
 		return
-	_travel_to_fan += _spin_rng.randf_range(0.19, 0.31)
+	_geometry_dirty = true
 	_level = level
-	var up_bank := Vector2(spin.z, -spin.x)
+	if rolling:
+		_roll_splash(at, radius, motion, spin, minf(3.4, up_bank.length()))
+		return
+	_travel_to_fan += _spin_rng.randf_range(0.19, 0.31)
 	_spin_angle = wrapf(_spin_angle - signf(spin.y) * _spin_rng.randf_range(1.55, 2.45), -PI, PI)
 	var normal := Vector2.from_angle(_spin_angle)
-	if up_bank.length() > absf(spin.y):
-		# A forward roll meets the bow. Shed the lifted water out past
-		# its shoulders instead of hiding the spray inside the front.
-		var angle := _spin_rng.randf_range(-0.91, 0.91)
-		var overlap := smoothstep(0.45, 1.5, motion.dot(up_bank.normalized()))
-		angle += signf(angle) * overlap * (0.76 - 0.45 * absf(angle))
-		normal = up_bank.normalized().rotated(angle)
-	elif motion.length() > 0.55:
+	if motion.length() > 0.55:
 		# Keep the rotating fans outside the forward bow. Alternate banks
 		# according to the advancing phase of the skin.
 		var side := 1.0 if normal.y >= 0.0 else -1.0
@@ -396,6 +412,34 @@ func spin_water(
 	_fans.append(fan)
 
 
+func _roll_splash(at: Vector2, radius: float, motion: Vector2, spin: Vector3, speed: float) -> void:
+	# Start with the descending side. The opposite sheet needs some more
+	# travel to draw water up the skin before its free edge can break away.
+	var fan := SpinFan.new()
+	fan.kind = SpinFan.Kind.PEEL if _peel_next else SpinFan.Kind.IMPACT
+	var bank := _rising_bank if _peel_next else -_rising_bank
+	var angle := _spin_rng.randf_range(-0.62, 0.62)
+	# The bow occupies the forward arc. Spread a forward stroke around
+	# the shoulders and let a rear stroke escape the closing wake.
+	var overlap := smoothstep(0.45, 1.5, motion.dot(bank))
+	angle += signf(angle) * overlap * (0.80 - 0.32 * absf(angle))
+	fan.normal = bank.rotated(angle)
+	fan.center = at
+	fan.radius = radius + 0.055
+	fan.level = _level
+	fan.carry = motion * (0.87 if _peel_next else 0.58)
+	fan.swirl = clampf(spin.y, -3.4, 3.4) * 0.64
+	fan.phase = _spin_rng.randf_range(0.0, TAU)
+	if _peel_next:
+		fan.lift = minf(2.58, 0.78 + 0.75 * speed)
+		_travel_to_fan += radius * _spin_rng.randf_range(0.54, 0.81)
+	else:
+		fan.lift = minf(1.93, 0.64 + 0.54 * speed)
+		_travel_to_fan += radius * _spin_rng.randf_range(0.34, 0.55)
+	_peel_next = not _peel_next
+	_fans.append(fan)
+
+
 func _advance_spin(delta: float) -> void:
 	for i in range(_fans.size() - 1, -1, -1):
 		var fan := _fans[i]
@@ -406,14 +450,19 @@ func _advance_spin(delta: float) -> void:
 		fan.age += delta
 		if fan.age >= fan.lifetime():
 			_fans.remove_at(i)
-		elif not fan.sprayed and fan.age >= 0.16 * fan.lifetime():
+		elif not fan.sprayed and fan.age >= (0.34 if fan.kind == SpinFan.Kind.PEEL else 0.16) * fan.lifetime():
 			fan.sprayed = true
-			for j in roundi(2.7 * fan.lift):
+			var impact := fan.kind == SpinFan.Kind.IMPACT
+			for j in roundi((4.9 if impact else 2.7) * fan.lift):
 				# Leave room in the shared batch for the bow and its end beads.
 				if _drops.size() >= MAX_DROPS - 24:
 					break
 				var u := _spin_rng.randf_range(-0.53, 0.53)
 				var v := fan.launch(u)
+				if fan.kind == SpinFan.Kind.PEEL:
+					v.y -= GRAVITY * fan.age
+				elif impact:
+					v += Vector3.UP * _spin_rng.randf_range(0.08, 0.53)
 				v.y *= _spin_rng.randf_range(0.70, 1.20)
 				v *= _spin_rng.randf_range(0.74, 1.15)
 				var bead := Drop.new(fan.lip(u), v, _spin_rng.randf_range(0.013, 0.037))
@@ -422,6 +471,7 @@ func _advance_spin(delta: float) -> void:
 
 
 func advance(delta: float) -> void:
+	_geometry_dirty = true
 	for i in range(_released_bows.size() - 1, -1, -1):
 		var sheet := _released_bows[i]
 		sheet.drift_push(delta)
@@ -451,8 +501,10 @@ func advance(delta: float) -> void:
 			if not jet.sprayed and jet.fill > 0.19 and jet.root.y > _bow.level + 0.16:
 				_spray_fine_drops(jet)
 				jet.sprayed = true
+	var existing := _drops.size()
 	_advance_spin(delta)
-	for i in range(_drops.size() - 1, -1, -1):
+	# Spin drops are already on the new lip. Integrate them from next tick.
+	for i in range(existing - 1, -1, -1):
 		var drop := _drops[i]
 		drop.age += delta
 		drop.position += drop.velocity * delta - Vector3.UP * (0.5 * GRAVITY * delta * delta)
@@ -488,7 +540,17 @@ func advance(delta: float) -> void:
 func draw() -> void:
 	if _mesh == null:
 		return
-	_draw_crowns()
+	# Water can move between physics steps even when the spray geometry is unchanged.
+	if _geometry_dirty:
+		_draw_crowns()
+	if _crown_mesh.mesh != null:
+		for parameter in SHEET_WATER_FRAME_PARAMETERS:
+			var value: Variant = _surface.get_shader_parameter(parameter)
+			if value != null:
+				_sheet.set_shader_parameter(parameter, value)
+	if not _geometry_dirty:
+		return
+	_geometry_dirty = false
 	for i in _drops.size():
 		var drop := _drops[i]
 		var size := drop.diameter * smoothstep(0.0, 0.055, drop.position.y - _level)
@@ -543,10 +605,6 @@ func _draw_crowns() -> void:
 	if _crowns.is_empty() and _bow == null and _released_bows.is_empty() and _fans.is_empty():
 		_crown_mesh.mesh = null
 		return
-	for parameter in SHEET_WATER_FRAME_PARAMETERS:
-		var value: Variant = _surface.get_shader_parameter(parameter)
-		if value != null:
-			_sheet.set_shader_parameter(parameter, value)
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()

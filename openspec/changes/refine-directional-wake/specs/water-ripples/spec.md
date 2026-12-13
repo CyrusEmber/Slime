@@ -126,3 +126,19 @@ A partly immersed slime SHALL shed side spray as it spins or rolls fast enough t
 
 - **WHEN** all points on an uneven waterline move by the same translation and vertical rise
 - **THEN** this motion alone produces no rotation spray
+
+### Requirement: Roll displaces water on both sides
+
+During a sustained roll at the waterline the descending skin SHALL push a crest out through the Forward+ water field and throw low spray. The rising side SHALL pull up a taller film that thins, opens and drains. Both effects SHALL coexist with the bow during a swim.
+
+#### Scenario: Roll forward, backward or sideways while swimming
+
+- **WHEN** the partly immersed slime swims at 2 m/s and rolls at 4.6 rad/s
+- **THEN** the descending side strikes first and the rising film follows as the skin travels
+- **AND** free droplets separate at the moving edge and return to the lake
+
+#### Scenario: Reverse a roll in place
+
+- **WHEN** the slime rolls in place and then reverses
+- **THEN** the larger near-body pressure crest shifts to the new descending side
+- **AND** previously released sheets finish along their original arcs
