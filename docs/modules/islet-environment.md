@@ -5,10 +5,12 @@ owner_files:
   - scripts/gen/props.gd
   - scripts/gen/islet.gd
   - scripts/gen/island_course.gd
+  - scripts/gen/island_outpost.gd
   - scripts/island_playground.gd
   - scripts/environment/islet_graybox.gd
   - scripts/environment/beach_parts.gd
   - scripts/environment/beach_patch.gd
+  - scripts/environment/island_props.gd
   - scripts/environment/islet_assets.gd
   - scripts/gen/terrace_wall.gd
   - scripts/environment/islet_seabed.gd
@@ -20,6 +22,8 @@ owner_files:
 
 # Islet environment (terrain, water, vegetation, props)
 
+The Phase 3 course builds a stilt outpost beyond the berry terrace. The gate, three residents and patrol paths share a local origin from `data/phase_three.json#outpost`. Only residents and players inside the fence can engage. One shared warning circle precedes a pulse. Leaving the yard cancels it immediately. Run `./verify.ps1 outpost` to check the boundary, damage and patrol recovery.
+
 ## 1. One-line role
 
 Builds the island world: terrain height + colour bands, water, grass clumps, flowers, rocks, reef, palms, shore wall.
@@ -28,16 +32,22 @@ Builds the island world: terrain height + colour bands, water, grass clumps, flo
 
 - Orchestrator: `scripts/gen/islet.gd` — loads `data/environment.json` + `data/render.json`, builds the environment, then applies rendering settings.
 - Terrain API: `height_at(x, z)` used by tests and spawn logic.
-- Sand and grass use the scene's material library. See [Environment materials](materials.md) and [Procedural props](procedural-props.md).
+- Sand and vegetation use the scene's material library. See [Environment materials](materials.md) and [Procedural props](procedural-props.md).
 - [Water, reflections and ripples](water.md) covers water settings, motion and probes.
 
 ### Island playground
 
-Open `scenes/pcg_test.tscn` with F6 or run `./run-slime.ps1 -Pcg` to inspect
+Open `scenes/pcg_test.tscn` with F6 to inspect
 the island from the first configured camera shot without spawning the slime.
-Both entries use `scripts/gen/islet.gd` and the same environment settings.
+Use 1–4 for inspection views and R to reload.
 
-Run the project with F5 or open `scenes/play_test.tscn` with F6. Both reach the playable island. Use the on-screen controls to try different conditions without editing the scene.
+F5, F6 on `scenes/play_test.tscn` and `./run-slime.ps1` start the [survival game](inventory.md#island-survival) at the west terrace den. The island validates the catalog and builds the [PCG recipes](procedural-props.md#beach-recipes) directly. Open the GM panel with Tab for forms, anchor crawling, weather, HUD visibility and restart. Click Restart twice to confirm.
+
+The survival generator uses `beach_seed` for the terrain props and a separate random stream per habitat for ground cover. It keeps the existing plant anchors, reserves the outpost deck and ramp footprints and builds static contacts from the same placed rock and trunk meshes at LOD2. The demo displays [source meshes](procedural-props.md#survival-demo-source-meshes) at all distances. The collision proxies stay fixed. Verify with `./verify.ps1 island_playground slime_cargo survival_transactions phase_three_loop homestead`.
+
+### Shore physics fixture
+
+Only automated tests instantiate `tests/shore_fixture.gd`. These controls exercise the original meshes and colliders in that fixture.
 
 | Key | Action |
 |---|---|
@@ -50,14 +60,13 @@ Run the project with F5 or open `scenes/play_test.tscn` with F6. Both reach the 
 | E / Q | Swallow the nearest reachable ball / spit in the look direction |
 | 8 | Repeat the same dry drop with the current cargo |
 | 9 | Start the west terrace route or return to its den with inventory intact |
-| P | Start [Phase 3A survival](inventory.md#island-survival) on the same west terrace from the shore |
-| R / F1 | Reset the island / toggle the controls |
+| F1 | Toggle the controls |
 
 ### West terrace
 
-Press 9 to switch from shoreline ball trials to the [forms](forms.md) and [inventory](inventory.md) on the same island. This clears the test balls. R resets the island and returns to shoreline trials. T and F1 work in both modes.
+The `island_cycle` test uses 9 in the shore fixture to exercise [forms](forms.md) and [inventory](inventory.md). This clears the test balls.
 
-Hold W and Ctrl as water through the gap. Take clay with E, reverse through the gap and approach the kiln on the right. G fires one clay in 2.5 seconds. E collects the shell. Tab pauses for inventory, Q releases an item and C eats matching food. Use F to change form. Run at the left wall as armored stone, sink offshore as either rigid form and float or dive as water. Further left, push the box, squeeze under the tunnel roof or try the ramp and step. B toggles anchor crawling in water form. Hold Shift to roll while it is enabled. Use 0 for a fall above the den. The 9 shortcut returns to the den without restoring energy.
+Hold W and Ctrl as water through the gap. Take clay with E, reverse through the gap and approach the kiln on the right. G fires one clay in 2.5 seconds. E collects the shell. B pauses for inventory, Q releases an item and C eats matching food. Use F to change form. Run at the left wall as armored stone, sink offshore as either rigid form and float or dive as water. Further left, push the box, squeeze under the tunnel roof or try the ramp and step. Z toggles anchor crawling in water form. Hold Shift to roll while it is enabled. Use 0 for a fall above the den. The 9 shortcut returns to the den without restoring energy.
 
 The west stretch, terrace origin and drop height live in `data/environment.json#west`. Run `./verify.ps1 island_cycle island_playground` for both sets of controls.
 

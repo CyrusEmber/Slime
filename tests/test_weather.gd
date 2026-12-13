@@ -51,8 +51,16 @@ func _check() -> void:
 	var play_water: ShaderMaterial = play.get_node("Water").material_override
 	play.set_weather("sunset")
 	var clear_caustics: float = play_water.get_shader_parameter("caustic_overcast")
+	var clear_radius: float = play_water.get_shader_parameter("sun_radius_rad")
+	var sun_ok := is_equal_approx(clear_radius, deg_to_rad(play_rig._sun.light_angular_distance) * 0.5)
+	var clear_direction: Vector3 = play_water.get_shader_parameter("sun_direction_world")
+	sun_ok = sun_ok and clear_direction.is_equal_approx(play_rig._sun.global_basis.z)
 	play.set_weather("rainy")
 	var rainy_caustics: float = play_water.get_shader_parameter("caustic_overcast")
+	var rainy_radius: float = play_water.get_shader_parameter("sun_radius_rad")
+	sun_ok = sun_ok and is_equal_approx(rainy_radius, deg_to_rad(play_rig._sun.light_angular_distance) * 0.5)
+	var rainy_direction: Vector3 = play_water.get_shader_parameter("sun_direction_world")
+	sun_ok = sun_ok and rainy_direction.is_equal_approx(play_rig._sun.global_basis.z)
 	var caustics_ok := is_zero_approx(clear_caustics) and is_equal_approx(rainy_caustics, intensity)
 	print("rain_intensity=%.2f review_drops=%d live_drops=%d" % [
 		intensity, frozen_count, field._waves.size(),
@@ -61,4 +69,5 @@ func _check() -> void:
 	print("PASS_rainy_capture=", wet_ok)
 	print("PASS_rainy_play=", play_ok)
 	print("PASS_caustic_weather_switch=", caustics_ok)
-	quit(0 if clear_ok and wet_ok and play_ok and caustics_ok else 1)
+	print("PASS_water_sun_radius=", sun_ok)
+	quit(0 if clear_ok and wet_ok and play_ok and caustics_ok and sun_ok else 1)

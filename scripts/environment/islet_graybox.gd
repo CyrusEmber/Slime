@@ -5,8 +5,14 @@ const IsletAssets = preload("res://scripts/environment/islet_assets.gd")
 const Reflection = preload("res://scripts/environment/water_reflection.gd")
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
 const MeshBatch = preload("res://scripts/environment/mesh_batch.gd")
+const IslandProps = preload("res://scripts/environment/island_props.gd")
+const REEFS := [Vector2(3.67, -0.46), Vector2(2.02, -2.52)]
+const REEF_OFFSETS := [Vector2.ZERO, Vector2(0.62, 0.20), Vector2(-0.41, -0.36)]
+const HEADLANDS := [Vector2(-4.65, -4.70), Vector2(-6.32, -5.03)]
 const ORIGIN := Vector2(-3.2, 2.8)
 const RADII := Vector2(7.3, 5.5)
+const TERRACE_OFFSET := Vector2(-3.4, 0.0)
+const TERRACE_HALF := Vector2(6.4, 6.0)
 const SEGMENTS := 96
 # Radius relative to the waterline, elevation in metres and dry bed colour.
 const RINGS := [
@@ -23,30 +29,29 @@ var _material_library := MaterialLibrary.new()
 
 
 func build_environment(environment: Dictionary, animate_water: bool, rain_rate: float,
-		beach_patch := false) -> bool:
-	var ids: Array[String] = ["islet_sand", "islet_grass"]
-	if beach_patch:
-		ids.append_array(["grass", "beach_stone", "palm_trunk", "palm_crown"])
+		shore_trials: bool, layout: Dictionary) -> bool:
+	var ids: Array[String] = ["islet_sand", "beach_sedge", "beach_stone", "beach_bark",
+			"beach_frond", "beach_shell"]
+	if shore_trials:
+		ids.append("islet_grass")
 	if not _material_library.load_config(MaterialLibrary.CONFIG_PATH, ids):
 		return false
 	var sand := _material_library.get_material("islet_sand")
-	var grass := _material_library.get_material("islet_grass")
 	var stretch: Array = environment["west"]["stretch"]
 	_stretch = Vector2(stretch[0], stretch[1])
 	var den: Array = environment.west.den_origin
 	_terrace = Vector3(den[0], den[1], den[2])
 	_build_land(environment, sand)
 	_build_water(animate_water, environment, rain_rate)
-	_build_grass(environment["grass_patches"], grass)
+	if not shore_trials:
+		return IslandProps.new().build(self, environment, _material_library, layout)
+	# The shore trials and the forms course keep their original spawn clearances.
+	_build_grass(environment["grass_patches"], _material_library.get_material("islet_grass"))
 	var clipped_rock := ShaderMaterial.new()
 	clipped_rock.shader = preload("res://assets/shaders/environment/shore_rock.gdshader")
 	clipped_rock.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
 	_build_dune_details(environment, clipped_rock)
-	if beach_patch:
-		if not preload("res://scripts/environment/beach_patch.gd").build(self, environment, _material_library):
-			return false
-	else:
-		_build_palm(environment)
+	_build_palm(environment)
 	_build_wall(clipped_rock)
 	_build_reef(clipped_rock)
 	add_child(preload("res://scripts/environment/islet_seabed.gd").build(self))
@@ -89,7 +94,8 @@ func _expand(point: Vector2) -> Vector2:
 
 
 func _terrace_distance(x: float, z: float) -> float:
-	return maxf(absf(x - _terrace.x + 3.4) - 6.4, absf(z - _terrace.z) - 6.0)
+	return maxf(absf(x - _terrace.x - TERRACE_OFFSET.x) - TERRACE_HALF.x,
+			absf(z - _terrace.z - TERRACE_OFFSET.y) - TERRACE_HALF.y)
 
 
 func _terrace_height(x: float, z: float, ground: float) -> float:
@@ -181,6 +187,16 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 	material.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
 	land.create_trimesh_collision()
 
+func _bed_texture(size: Vector2) -> ImageTexture:
+	var bed := Image.create_empty(512, 512, false, Image.FORMAT_RF)
+	for row in bed.get_height():
+		var z := ((row + 0.5) / bed.get_height() - 0.5) * size.y
+		for col in bed.get_width():
+			var x := ((col + 0.5) / bed.get_width() - 0.5) * size.x
+			bed.set_pixel(col, row, Color(height_at(x, z), 0, 0))
+	return ImageTexture.create_from_image(bed)
+
+
 func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float) -> void:
 	var wcfg: Dictionary = environment.get("water", {})
 	var ripple: Dictionary = wcfg.get("ripple", {})
@@ -191,15 +207,9 @@ func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float
 	var cells := 320 if animate_water and ripples_enabled else 64
 	plane.subdivide_width = cells - 1
 	plane.subdivide_depth = cells - 1
-	var bed := Image.create_empty(512, 512, false, Image.FORMAT_RF)
-	for row in bed.get_height():
-		var z := ((row + 0.5) / bed.get_height() - 0.5) * plane.size.y
-		for col in bed.get_width():
-			var x := ((col + 0.5) / bed.get_width() - 0.5) * plane.size.x
-			bed.set_pixel(col, row, Color(height_at(x, z), 0, 0))
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/environment/islet_water.gdshader")
-	material.set_shader_parameter("bed_height", ImageTexture.create_from_image(bed))
+	material.set_shader_parameter("bed_height", _bed_texture(plane.size))
 	material.set_shader_parameter("water_extent", plane.size.x)
 
 	if not wcfg.is_empty():
@@ -234,7 +244,7 @@ func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float
 				func(at: Vector2) -> bool: return height_at(at.x, at.y) < level,
 				func(at: Vector2) -> float: return level - height_at(at.x, at.y))
 		add_child(field)
-		field.bind_surface(material)
+		field.bind_surface(material, has_node("NativeCrest"))
 		field.set_rain(rain_rate)
 		if not animate_water:
 			field.set_process(false)
@@ -327,6 +337,15 @@ func _build_wall(clipped: ShaderMaterial) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
+	each_wall_stone(rng, func(center: Vector3, yaw: float, size: Vector3) -> void:
+		IsletAssets.add_wall_stone(st, center, yaw, size, rng))
+	var wall := _place_mesh(st.commit(), Vector3.ZERO, material)
+	wall.name = "Wall"
+	_add_mirror_rock(wall, clipped)
+	wall.create_trimesh_collision()
+
+
+func each_wall_stone(rng: RandomNumberGenerator, emit: Callable) -> void:
 	for course in 3:
 		var start := -10.70 + course * 0.28
 		var end := -2.32 - course * 0.30
@@ -337,20 +356,16 @@ func _build_wall(clipped: ShaderMaterial) -> void:
 			var yaw := -atan(0.27 * cos(x * 0.9)) + rng.randf_range(-0.07, 0.07)
 			var size := Vector3(width + 0.012, rng.randf_range(0.15, 0.18), rng.randf_range(0.31, 0.40))
 			var center := Vector3(x, height_at(x, z) + 0.055 + course * 0.133, z)
-			IsletAssets.add_wall_stone(st, center, yaw, size, rng)
+			emit.call(center, yaw, size)
 			start += width
-	var wall := _place_mesh(st.commit(), Vector3.ZERO, material)
-	wall.name = "Wall"
-	_add_mirror_rock(wall, clipped)
-	wall.create_trimesh_collision()
 
 func _build_reef(clipped: ShaderMaterial) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 824
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
-	for center in [Vector2(3.67, -0.46), Vector2(2.02, -2.52)]:
-		for offset in [Vector2.ZERO, Vector2(0.62, 0.20), Vector2(-0.41, -0.36)]:
+	for center in REEFS:
+		for offset in REEF_OFFSETS:
 			var point: Vector2 = center + offset
 			var rock := _place_mesh(PropsGen.make_shore_stone(rng), Vector3(point.x, height_at(point.x, point.y), point.y), material)
 			_add_mirror_rock(rock, clipped)
@@ -360,7 +375,7 @@ func _build_reef(clipped: ShaderMaterial) -> void:
 	var stacks := SurfaceTool.new()
 	stacks.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# A headland beyond the reef establishes a second depth plane in the beach view.
-	for cluster in [Vector2(-4.65,-4.70), Vector2(-6.32,-5.03)]:
+	for cluster in HEADLANDS:
 		for i in 5:
 			var radial := Vector2.from_angle(i*2.40)*sqrt(i)*0.49
 			var point: Vector2 = cluster + radial

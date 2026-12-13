@@ -68,6 +68,10 @@ func configure(settings: Dictionary, animate: bool, streak_speed: float) -> void
 	set_process(animate)
 
 
+func sun_direction() -> Vector3:
+	return _sun.global_basis.z.normalized()
+
+
 func apply_profile(settings: Dictionary) -> void:
 	_rain_intensity = clampf(float(settings.get("rain_intensity", 0.0)), 0.0, 1.0)
 	sky_material.set_shader_parameter("overcast", _rain_intensity)

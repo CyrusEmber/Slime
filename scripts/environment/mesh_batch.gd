@@ -16,7 +16,7 @@ static func group_placements(
 		for part in parts:
 			var mesh: Mesh = part["mesh"]
 			var material_id: String = part["material_id"]
-			var key := [mesh, material_id]
+			var key := [mesh, material_id, placement.get("lod_group", "")]
 			if not group_indices.has(key):
 				var material := library.get_material(material_id)
 				if material == null:
@@ -24,6 +24,8 @@ static func group_placements(
 				group_indices[key] = groups.size()
 				groups.append({
 					"mesh": mesh,
+					"levels": part["levels"],
+					"lod_role": part.lod_role,
 					"material": material,
 					"transforms": [] as Array[Transform3D],
 					"tints": PackedColorArray(),

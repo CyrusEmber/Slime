@@ -86,6 +86,7 @@ func _build_props() -> bool:
 	var recipes := PropRecipes.new()
 	if not library.load_config() or not recipes.load_config(library):
 		return false
+	preload("res://scripts/environment/beach_patch.gd").bind_textures(library, 0.0)
 	var groups := MeshBatch.group_placements([
 		{"asset": "tuft", "seed": 0, "transform": Transform3D(Basis.IDENTITY, Vector3(-0.62, 0, 0)),
 			"tint": Color.WHITE, "custom_data": Color(0, 0, 0, 0)},

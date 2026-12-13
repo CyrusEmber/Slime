@@ -1,14 +1,28 @@
 {
   "tuft": {
     "kind": "grass", "seed": 9182, "variant_count": 2, "blades": 12,
-    "materials": { "body": "grass" }
+    "materials": {"body": "beach_sedge"},
+    "shape": {"type": "fan", "height": 0.26, "width": 0.042, "arch": 0.20,
+      "droop": 0.84, "saturation": 0.90, "value": 0.91}
   },
   "stone": {
     "kind": "stone", "seed": 824, "variant_count": 2,
-    "materials": { "body": "stone" }
+    "materials": {"body": "beach_stone"},
+    "shape": {"type": "rock", "width": 1.0, "depth": 1.0, "height": 1.0,
+      "roundness": 0.17, "moss": 0.16, "edge_chips": 0.76, "joint_depth": 0.045,
+      "roughness": 0.023, "value": 0.86}
   },
   "palm": {
     "kind": "palm", "seed": 824, "variant_count": 2,
-    "materials": { "trunk": "palm_trunk", "crown": "palm_crown" }
+    "materials": {"trunk": "beach_bark", "crown": "beach_frond"},
+    "shape": {"type": "palm", "height": 1.63, "radius": 0.095, "lean": 0.34,
+      "bow": -0.22, "bark_relief": 1.08, "fibres": 0.40, "root_span": 0.45,
+      "fronds": 11, "span": 1.12, "leaflet_span": 1.08, "droop": 0.32,
+      "saturation": 0.95, "value": 0.88}
+  },
+  "shell": {
+    "kind": "shell", "seed": 4396, "variant_count": 1,
+    "materials": {"body": "beach_shell"},
+    "shape": {"type": "shell", "width": 0.056, "length": 0.062, "height": 0.048, "value": 0.89}
   }
 }

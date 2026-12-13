@@ -1,20 +1,23 @@
 extends RefCounted
 
 const BeachParts = preload("res://scripts/environment/beach_parts.gd")
-const IsletAssets = preload("res://scripts/environment/islet_assets.gd")
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
-const PropsGen = preload("res://scripts/gen/props.gd")
 const CONFIG_PATH := "res://data/props.json"
+const HIGH_ROCK := "res://assets/models/demo_high/%s_%d.res"
 const SAFE_INTEGER := 9007199254740991
 const INTEGER_RANGES := {
 	"seed": [-SAFE_INTEGER, SAFE_INTEGER],
 	"variant_count": [1, 16],
 	"blades": [1, 64],
 }
-const PARTS_BY_KIND := {"grass": ["body"], "stone": ["body"], "palm": ["trunk", "crown"]}
+const PARTS_BY_KIND := {"grass": ["body"], "stone": ["body"], "palm": ["trunk", "crown"], "shell": ["body"]}
 
 var _variants: Dictionary[String, Array] = {}
 var _beach: BeachParts
+
+
+static func variant_seed(id: String, seed_number: int, index: int) -> int:
+	return ("%s|%d|%d" % [id, seed_number, index]).hash()
 
 
 func load_config(library: MaterialLibrary, path := CONFIG_PATH) -> bool:
@@ -27,21 +30,23 @@ func configure(entries: Variant, library: MaterialLibrary) -> bool:
 	for id: String in entries:
 		if not _validate(id, entries[id], library):
 			return false
-		if entries[id].has("shape") and _beach == null:
+		if _beach == null:
 			var beach := BeachParts.new()
 			if not beach.load_parts():
-				return _invalid(id, "missing Blender mesh parts")
+				return _invalid(id, "could not load Blender mesh parts")
 			_beach = beach
 	var variants: Dictionary[String, Array] = {}
 	for id: String in entries:
 		var entry: Dictionary = entries[id]
 		var recipe_variants: Array[Array] = []
 		for index in int(entry["variant_count"]):
-			var seed_value := ("%s|%d|%d" % [id, int(entry["seed"]), index]).hash()
-			var meshes := _make_variant(entry, seed_value)
+			var seed_value := variant_seed(id, int(entry["seed"]), index)
+			var meshes := _beach.build(entry, seed_value, index)
 			var parts: Array[Dictionary] = []
 			for part: String in PARTS_BY_KIND[entry["kind"]]:
-				parts.append({"mesh": meshes[part], "material_id": entry["materials"][part]})
+				parts.append({"mesh": meshes[part][0], "levels": meshes[part],
+						"lod_role": entry.kind if part == "body" else part,
+						"material_id": entry["materials"][part]})
 			recipe_variants.append(parts)
 		variants[id] = recipe_variants
 	_variants = variants
@@ -65,11 +70,10 @@ func _validate(id: String, entry: Variant, library: MaterialLibrary) -> bool:
 		return _invalid(id, "expected an object")
 	var kind: Variant = entry.get("kind")
 	if not kind is String or not PARTS_BY_KIND.has(kind):
-		return _invalid(id, "kind: expected grass, stone or palm")
-	if entry.has("shape"):
-		var field := BeachParts.invalid_field(kind, entry.shape)
-		if not field.is_empty():
-			return _invalid(id, "invalid shape." + field)
+		return _invalid(id, "kind: expected grass, stone, palm or shell")
+	var shape_field := BeachParts.invalid_field(kind, entry.get("shape"))
+	if not shape_field.is_empty():
+		return _invalid(id, "invalid shape." + shape_field)
 	for field: String in INTEGER_RANGES:
 		if field == "blades" and kind != "grass":
 			continue
@@ -95,21 +99,6 @@ func _is_whole_number(value: Variant, min_value: int, max_value: int) -> bool:
 		return false
 	var number := float(value)
 	return is_finite(number) and number >= min_value and number <= max_value and floorf(number) == number
-
-
-func _make_variant(entry: Dictionary, seed_value: int) -> Dictionary:
-	if entry.has("shape"):
-		return _beach.build(entry, seed_value)
-	match entry["kind"]:
-		"grass":
-			return {"body": IsletAssets.grass_tuft(int(entry["blades"]), seed_value)}
-		"stone":
-			var rng := RandomNumberGenerator.new()
-			rng.seed = seed_value
-			return {"body": PropsGen.make_shore_stone(rng)}
-		"palm":
-			return PropsGen.make_palm_parts(seed_value)
-	return {}
 
 
 func _invalid(id: String, reason: String) -> bool:

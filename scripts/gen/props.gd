@@ -1,7 +1,6 @@
 class_name Props
 extends RefCounted
 
-const IsletAssets = preload("res://scripts/environment/islet_assets.gd")
 const PALM_FROND_COUNT := 11
 
 
@@ -74,42 +73,6 @@ static func build_palms(field, cfg: Dictionary, seed_value: int, frond_builder :
 		root.add_child(palm)
 
 	return root
-
-
-static func make_palm_parts(variant_seed: int) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = variant_seed
-	var height := rng.randf_range(3.8, 4.6)
-	var lean := rng.randf_range(7.0, 12.0)
-	var trunk := _make_trunk_mesh(height, lean, rng)
-	var crown_offset := Vector3(0.0, height, -height * tan(deg_to_rad(lean)))
-	var length := rng.randf_range(2.3, 2.7)
-	var droop := rng.randf_range(0.95, 1.25)
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	for index in PALM_FROND_COUNT:
-		var basis := Basis.from_euler(_frond_rotation(index, rng))
-		var frond := IsletAssets.palm_frond(length, droop, rng)
-		var arrays := frond.surface_get_arrays(0)
-		var frond_vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var frond_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var frond_colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-		var brightness := rng.randf_range(0.78, 1.12)
-		for vertex in frond_vertices.size():
-			vertices.append(crown_offset + basis * frond_vertices[vertex])
-			normals.append(basis * frond_normals[vertex])
-			var color := frond_colors[vertex]
-			colors.append(Color(color.r * brightness, color.g * brightness, color.b * brightness))
-
-	var crown := ArrayMesh.new()
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	crown.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return {"trunk": trunk, "crown": crown}
 
 
 static func _frond_rotation(index: int, rng: RandomNumberGenerator) -> Vector3:

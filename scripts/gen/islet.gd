@@ -15,7 +15,9 @@ var restart_pending := false
 var _render_settings: Dictionary
 var _environment_settings: Dictionary
 var _weather_rig: Node3D
-@export var playable := false
+var _crest: Node3D
+var playable := false
+var shore_trials := false # Only the isolated physics tests use the old shoreline.
 @export var weather_preset := ""
 # Lets a probe run the animated water path without starting the player.
 @export var force_ripples := false
@@ -40,47 +42,96 @@ func _ready() -> void:
 			get_node("/root/WetnessState").set_wetness(float(wetness))
 		else:
 			push_error("environment.weather.wetness: expected a number")
-	if not build_environment(environment, playable or force_ripples, _rain_rate(look), not playable):
-		return
-	_apply_water_weather(look)
-	_weather_rig = RenderRig.new()
-	_weather_rig.name = "WeatherRig"
-	add_child(_weather_rig)
-	_weather_rig.configure(look, playable, float(rain.get("streak_speed", 1.0)))
+	var layout := {}
 	if playable:
-		_start_player(environment["player_spawn_xz"], float(environment["water"]["level"]))
-		_spawn_driftwood(environment)
 		course = preload("res://scripts/gen/island_course.gd").new()
 		course.name = "WestTerrace"
 		course.configure(environment.west, environment.water)
 		add_child(course)
-		if environment.has("slime_cargo"):
-			cargo = SlimeCargo.new()
-			cargo.name = "SlimeCargo"
-			add_child(cargo)
-			cargo.attach_player(player, player.body_center())
-			cargo.configure(self, environment["slime_cargo"], environment["water"])
+		if not shore_trials:
+			if not course.prepare_survival():
+				return
+			layout = course.survival_layout()
+	if not build_environment(environment, playable or force_ripples, _rain_rate(look), shore_trials, layout):
+		return
+	_weather_rig = RenderRig.new()
+	_weather_rig.name = "WeatherRig"
+	add_child(_weather_rig)
+	_weather_rig.configure(look, playable, float(rain.get("streak_speed", 1.0)))
+	_apply_water_weather(look)
+	if playable:
+		if shore_trials:
+			_start_shore_trials(environment)
+		else:
+			camera = FollowCamera.new()
+			camera.shoulder_offset = 0.0
+			camera.look_height = 0.0
+			camera.critically_damped = true
+			add_child(camera)
+			camera.make_current()
+			course.start(camera, true)
+		_spawn_driftwood(environment)
 	else:
 		camera = Camera3D.new()
 		add_child(camera)
 		camera.make_current()
 		aim_camera(camera_settings["shots"][0])
-	set_physics_process(playable)
-	set_process_unhandled_input(playable)
+	set_physics_process(shore_trials)
 	camera.cull_mask &= ~Reflection.SHORE_MASK
-	_add_underwater(camera, environment.get("water", {}))
+	if _crest != null:
+		course.player_state.form_changed.connect(_track_crest_contact)
+		_track_crest_contact(course.player_state.form_id, course.player)
+	if has_node("Water"):
+		_add_underwater(camera, environment.get("water", {}))
 	_weather_rig.track_camera(camera, float(environment["water"]["level"]))
-	if DisplayServer.get_name() != "headless":
+	if has_node("Water") and DisplayServer.get_name() != "headless":
 		var reflection := preload("res://scripts/environment/water_reflection.gd").new()
 		reflection.name = "WaterReflection"
 		add_child(reflection)
 		reflection.setup(camera, $Water.material_override, environment["water"])
 
-	if playable and environment.has("playground"):
+	if shore_trials and environment.has("playground"):
 		var tools := preload("res://scripts/island_playground.gd").new()
 		tools.name = "PlaygroundTools"
 		tools.configure(self, environment)
 		add_child(tools)
+
+
+func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float) -> void:
+	var native_ocean := OS.get_environment("SLIME_ISLAND_WATER") == "0"
+	var ripples_enabled := bool(environment.water.get("ripple", {}).get("enabled", false))
+	var native_contact := ripples_enabled and OS.get_environment("SLIME_LEGACY_FLANKS") != "1"
+	if playable and not shore_trials and DisplayServer.get_name() != "headless" \
+			and (native_ocean or native_contact):
+		_crest = _create_crest()
+		if _crest != null:
+			_crest.name = "NativeCrest"
+			add_child(_crest)
+			if native_ocean:
+				_crest.Setup(_bed_texture(Vector2(64, 64)), 64.0, environment.water.level,
+						Reflection.SHORE_MASK, null, ripples_enabled)
+				return
+		else:
+			push_warning("Build SlimeGame.csproj for Crest. Using the island fallback.")
+	super(animate_water, environment, rain_rate)
+	if playable and not shore_trials and has_node("Ripples"):
+		# Keep entry waves and wake simulation when falling back to island water.
+		$Ripples.spray_enabled = false
+	if _crest != null:
+		var surface: ShaderMaterial = $Water.material_override
+		_crest.Setup(surface.get_shader_parameter("bed_height"), surface.get_shader_parameter("water_extent"),
+				environment.water.level, Reflection.SHORE_MASK, surface, ripples_enabled)
+
+
+func _create_crest() -> Node3D:
+	var script := load("res://scripts/environment/CrestIsland.cs") as Script
+	return script.new() if script != null and script.can_instantiate() else null
+
+
+func _track_crest_contact(id: String, body: Node3D) -> void:
+	var state = course.player_state
+	var radius := float(state.profiles[id].body.radius_m) * pow(state.volume_ratio, 1.0 / 3.0)
+	_crest.Track(body, radius)
 
 
 func set_weather(preset: String) -> void:
@@ -99,9 +150,14 @@ func set_weather(preset: String) -> void:
 
 
 func _apply_water_weather(look: Dictionary) -> void:
+	if not has_node("Water"):
+		return
 	var material: ShaderMaterial = $Water.material_override
 	var intensity := clampf(float(look.get("rain_intensity", 0.0)), 0.0, 1.0)
 	material.set_shader_parameter("caustic_overcast", intensity)
+	material.set_shader_parameter("sun_direction_world", _weather_rig.sun_direction())
+	var diameter := float(look.get("sun_angular_deg", 0.78))
+	material.set_shader_parameter("sun_radius_rad", deg_to_rad(diameter) * 0.5)
 
 
 func _rain_rate(look: Dictionary) -> float:
@@ -120,9 +176,10 @@ func _add_underwater(host: Camera3D, water: Dictionary) -> void:
 	host.add_child(pass_node)
 	pass_node.configure(water)
 
-func _start_player(spawn: Array, water_level: float) -> void:
+func _start_shore_trials(environment: Dictionary) -> void:
+	var spawn: Array = environment.player_spawn_xz
 	var at := Vector3(spawn[0], height_at(spawn[0], spawn[1]) + 0.65, spawn[1])
-	var slime := respawn_slime(at, 0.0, water_level)
+	var slime := respawn_slime(at, 0.0, environment.water.level)
 	var follow := FollowCamera.new()
 	var pitch := deg_to_rad(float(camera_settings["pitch_deg"]))
 	var offset := Vector3(0, sin(pitch), cos(pitch)) * float(camera_settings["distance_m"])
@@ -137,6 +194,12 @@ func _start_player(spawn: Array, water_level: float) -> void:
 	camera.fov = camera_settings["fov_deg"]
 	add_child(camera)
 	camera.make_current()
+	if environment.has("slime_cargo"):
+		cargo = SlimeCargo.new()
+		cargo.name = "SlimeCargo"
+		add_child(cargo)
+		cargo.attach_player(player, player.body_center())
+		cargo.configure(self, environment.slime_cargo, environment.water)
 
 
 static func create_player_slime() -> SoftBody3D:
@@ -195,7 +258,7 @@ func _spawn_driftwood(environment: Dictionary) -> void:
 	log.queue_free()
 	push_error("Could not find water deep enough for the driftwood near its anchor.")
 
-func start_course(survival := false) -> void:
+func start_course() -> void:
 	if course.active:
 		return
 	if cargo != null:
@@ -206,7 +269,7 @@ func start_course(survival := false) -> void:
 	var field := get_node_or_null("Ripples")
 	if field != null:
 		field.follow_player = true
-	course.start(camera, survival)
+	course.start(camera)
 
 
 func _physics_process(_delta: float) -> void:
@@ -216,7 +279,14 @@ func _physics_process(_delta: float) -> void:
 		_restart()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("reset_playground"):
+	if not playable and event is InputEventKey and event.pressed and not event.echo:
+		var views := {KEY_1: "hero", KEY_2: "beach_props", KEY_3: "palm_detail", KEY_4: "shore_side"}
+		for shot: Dictionary in camera_settings.shots:
+			if shot.name == views.get(event.keycode):
+				aim_camera(shot)
+				get_viewport().set_input_as_handled()
+				return
+	if (not playable or shore_trials) and event.is_action_pressed("reset_playground"):
 		get_viewport().set_input_as_handled()
 		_restart()
 
