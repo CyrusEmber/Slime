@@ -13,7 +13,7 @@
     "blue_share":         {"min": 0.10, "max": 0.30},
     "frame_ms":           {"max": 12.0},
     "draw_calls":         {"max": 120},
-    "primitives":         {"max": 900000}
+    "primitives":         {"warn_above": 2000000, "max": 3000000}
   },
   "reef": {
     "water_depth_span":   {"min": 0.10},

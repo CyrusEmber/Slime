@@ -35,7 +35,10 @@ try {
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     }
     if ($Quick) { $Tests = @('--quick') }
-    else { $env:GODOT = & ./tools/godot-path.ps1 -Console }
+    else {
+        $env:GODOT = & ./tools/godot-path.ps1 -Console
+        & ./tools/ensure-limboai.ps1
+    }
     & $python -B -u tests/run.py @Tests
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 } finally {

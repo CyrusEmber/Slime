@@ -69,7 +69,11 @@ def check_targets(metrics, *, reference=None):
                 else:
                     bound_str = f"<= {hi}"
                 label = "PASS" if ok else "FAIL"
-                print(f"{label}  {shot_name}.{key}={val:.4g}  target={bound_str}")
+                if ok and "warn_above" in bounds and val > bounds["warn_above"]:
+                    label = "WARN"
+                    bound_str += f" (normal <= {bounds['warn_above']})"
+                measured = f"{val:.0f}" if key == "primitives" else f"{val:.4g}"
+                print(f"{label}  {shot_name}.{key}={measured}  target={bound_str}")
                 if not ok:
                     all_pass = False
     return all_pass
