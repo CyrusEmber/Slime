@@ -1,6 +1,5 @@
 extends CanvasLayer
 
-const PROFILE_PATH := "user://slime_physics.cfg"
 const ENGINE_SETTING := "3d/physics_engine"
 const TICKS_SETTING := "common/physics_ticks_per_second"
 const ENGINES := ["Jolt Physics", "GodotPhysics3D"]
@@ -35,9 +34,20 @@ const JUMP_PARAMETERS := {
 		"地面探测射线越过最低顶点的距离，也会影响落地和爬行的判定。"],
 }
 
+const WATER_BODY := {
+	"simulation_precision": "simulation_precision", "linear_stiffness": "linear_stiffness",
+	"pressure_coefficient": "pressure", "damping_coefficient": "damping", "total_mass": "mass_kg",
+}
+const WATER_JUMP := {
+	"jump_charge_time": "jump_charge_s", "min_jump_speed": "jump_min_speed_mps",
+	"max_jump_speed": "jump_max_speed_mps", "jump_squeeze_acceleration": "jump_squeeze_accel_mps2",
+	"jump_charge_exponent": "jump_charge_exponent", "ground_contact_margin": "ground_margin_m",
+	"jump_support_margin": "jump_support_margin_m", "jump_max_rising_speed": "jump_max_rising_speed_mps",
+}
+
 @export var slime_path: NodePath
 
-@onready var _slime: SoftBody3D = get_node(slime_path)
+@onready var _slime: SoftBody3D = get_node_or_null(slime_path)
 @onready var _overlay: ColorRect = $Overlay
 @onready var _hint: Label = $Hint
 @onready var _fields: GridContainer = %Fields
@@ -59,6 +69,38 @@ var _previous_pause: bool
 var _menu_camera: Camera3D
 var _camera_was_processing_input: bool
 var _showing_jump := false
+var _player: Node3D
+var _gm: Node
+var _section := "slime"
+var profile_path := "user://slime_physics.cfg"
+
+
+func bind_water(player: Node3D) -> void:
+	_player = player
+	player.menu_forms = true
+	_section = "water_slime"
+	layer = 3
+	var profile: Dictionary = player.profiles.water
+	for property in WATER_BODY:
+		_body_defaults[property] = profile.body[WATER_BODY[property]]
+		_restore_setting(profile.body, WATER_BODY[property], property, BODY_PARAMETERS[property])
+	for property in WATER_JUMP:
+		_restore_setting(profile.control, WATER_JUMP[property], property, JUMP_PARAMETERS[property])
+	player.form_changed.connect(_on_form_changed)
+
+
+func _restore_setting(target: Dictionary, key: String, property: String, limits: Array) -> void:
+	var value: Variant = ProjectSettings.get_setting(_section + "/" + property)
+	if value is float or value is int:
+		target[key] = clampf(float(value), limits[1], limits[2])
+
+
+func _on_form_changed(id: String, body: Node3D) -> void:
+	_slime = body.get_node("Slime") if id == "water" else null
+	if _gm != null:
+		if _showing_jump and _slime == null:
+			_show_page(false)
+		_gm.refresh()
 
 func configure_slime() -> void:
 	# Run from the scene root before the body enters the physics world. Jolt
@@ -76,6 +118,8 @@ func configure_slime() -> void:
 			slime.set(property, clampf(float(setting), limits[1], limits[2]))
 
 func _ready() -> void:
+	if _player != null:
+		_hint.hide()
 	for property in BODY_PARAMETERS:
 		var parameter: Array = BODY_PARAMETERS[property]
 		_body_fields[property] = _add_field(_fields, property, parameter, parameter[5])
@@ -100,6 +144,10 @@ func _ready() -> void:
 	# SpinBox commits the edited text on a deferred focus change.
 	%SaveJump.pressed.connect(_save_jump, CONNECT_DEFERRED)
 	_apply_button.pressed.connect(_apply)
+	if _player != null:
+		_gm = preload("res://scripts/slime_gm.gd").new()
+		add_child(_gm)
+		_gm.setup(self, _player)
 
 func _add_field(container: GridContainer, field_name: String, limits: Array, hover_help: String) -> SpinBox:
 	var label := Label.new()
@@ -120,9 +168,14 @@ func _add_field(container: GridContainer, field_name: String, limits: Array, hov
 	return field
 
 func _input(event: InputEvent) -> void:
-	var toggle: bool = event is InputEventKey and event.is_pressed() and not event.is_echo() and event.keycode == KEY_TAB
+	if get_tree().paused and _gm != null:
+		return
+	if not _overlay.visible and (get_tree().paused or (_gm == null and not is_instance_valid(_slime))):
+		return
+	var toggle: bool = event is InputEventKey and event.is_pressed() and not event.is_echo() \
+			and (event.keycode == KEY_TAB or event.physical_keycode == KEY_TAB)
 	if not toggle and not (_overlay.visible and event.is_action_pressed("ui_cancel")):
-		if _overlay.visible and _showing_jump and event.is_action("jump"):
+		if _overlay.visible and (_showing_jump or _gm != null) and event.is_action("jump"):
 			# Space still reaches the Input action without activating the focused button.
 			get_viewport().set_input_as_handled()
 		return
@@ -134,7 +187,11 @@ func _input(event: InputEvent) -> void:
 
 func _open() -> void:
 	for property in _body_fields:
-		_body_fields[property].value = _slime.configured_pressure() if property == "pressure_coefficient" else _slime.get(property)
+		if _player != null:
+			# Base mass excludes growth and cargo, which are applied again on spawn.
+			_body_fields[property].set_value_no_signal(_player.profiles.water.body[WATER_BODY[property]])
+		else:
+			_body_fields[property].value = _slime.configured_pressure() if property == "pressure_coefficient" else _slime.get(property)
 	_ticks.value = Engine.physics_ticks_per_second
 	_engine.select(ENGINES.find(_active_engine))
 	_status.hide()
@@ -148,25 +205,28 @@ func _open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_hint.hide()
 	_overlay.show()
-	_show_page(_showing_jump)
+	if _gm != null:
+		_gm.refresh()
+	_show_page(_showing_jump and _gm == null)
 
 func _show_page(show_jump: bool) -> void:
 	_showing_jump = show_jump
 	_physics_page.visible = not show_jump
 	_jump_page.visible = show_jump
-	_overlay.self_modulate.a = 0.0 if show_jump else 1.0
-	get_tree().paused = _previous_pause or not show_jump
+	_overlay.self_modulate.a = 0.0 if show_jump or _gm != null else 1.0
+	get_tree().paused = _previous_pause or (_gm == null and not show_jump)
 	if show_jump:
 		for property in _jump_fields:
 			_jump_fields[property].set_value_no_signal(_slime.get(property))
 		_jump_status.hide()
-	else:
+	elif is_instance_valid(_slime):
 		_slime.cancel_jump_charge()
 
 func _close() -> void:
 	_overlay.hide()
-	_hint.show()
-	get_tree().paused = _previous_pause
+	_hint.visible = _player == null
+	if _gm == null:
+		get_tree().paused = _previous_pause
 	Input.mouse_mode = _previous_mouse_mode
 	if is_instance_valid(_menu_camera):
 		_menu_camera.set_process_input(_camera_was_processing_input)
@@ -178,7 +238,16 @@ func _exit_tree() -> void:
 
 func _update_apply_button(_index: int) -> void:
 	var engine_changes := _engine.get_item_text(_engine.selected) != _active_engine
-	_apply_button.text = "Apply & Restart Game" if engine_changes else "Apply & Reset Slime"
+	_apply_button.text = "Save & Restart Game" if engine_changes else "Save & Reset Slime"
+	if _gm != null and not engine_changes:
+		_apply_button.text = "Save & Reset Slime" if _needs_rebuild() else "Save Settings"
+
+
+func _needs_rebuild() -> bool:
+	for property in ["simulation_precision", "linear_stiffness", "total_mass"]:
+		if not is_equal_approx(_body_fields[property].value, _player.profiles.water.body[WATER_BODY[property]]):
+			return true
+	return false
 
 func _load_preset(test_values: bool) -> void:
 	for property in _body_fields:
@@ -189,7 +258,10 @@ func _load_preset(test_values: bool) -> void:
 
 func _change_jump_parameter(value: float, property: String) -> void:
 	_slime.set(property, value)
-	ProjectSettings.set_setting("slime/" + property, value)
+	if _player != null:
+		_player.profiles.water.control[WATER_JUMP[property]] = value
+	else:
+		ProjectSettings.set_setting(_section + "/" + property, value)
 	if property == "min_jump_speed" and value > _jump_fields["max_jump_speed"].value:
 		_jump_fields["max_jump_speed"].value = value
 	elif property == "max_jump_speed" and value < _jump_fields["min_jump_speed"].value:
@@ -201,16 +273,16 @@ func _save_jump() -> void:
 	if config == null:
 		return
 	for property in _jump_fields:
-		config.set_value("slime", property, _slime.get(property))
+		config.set_value(_section, property, _slime.get(property))
 	if _save_profile(config, _jump_status):
 		for property in _jump_fields:
-			ProjectSettings.set_setting("slime/" + property, config.get_value("slime", property))
+			ProjectSettings.set_setting(_section + "/" + property, config.get_value(_section, property))
 		_jump_status.text = "Jump settings saved."
 		_jump_status.show()
 
 func _load_profile(status: Label) -> ConfigFile:
 	var config := ConfigFile.new()
-	var error := config.load(PROFILE_PATH)
+	var error := config.load(profile_path)
 	if error == OK or error == ERR_FILE_NOT_FOUND:
 		return config
 	status.text = "Could not read settings (%s)." % error_string(error)
@@ -218,7 +290,7 @@ func _load_profile(status: Label) -> ConfigFile:
 	return null
 
 func _save_profile(config: ConfigFile, status: Label) -> bool:
-	var error := config.save(PROFILE_PATH)
+	var error := config.save(profile_path)
 	if error == OK:
 		return true
 	status.text = "Could not save settings (%s)." % error_string(error)
@@ -240,21 +312,27 @@ func _apply() -> void:
 		var value: Variant = field.value
 		if property == "simulation_precision":
 			value = int(field.value)
-		config.set_value("slime", property, value)
+		config.set_value(_section, property, value)
 	if not _save_profile(config, _status):
 		return
+	var rebuild := _gm != null and _needs_rebuild()
 	if engine != _active_engine:
-		var args := OS.get_cmdline_args()
-		var user_args := OS.get_cmdline_user_args()
-		if not user_args.is_empty():
-			args.append("--")
-			args.append_array(user_args)
-		OS.set_restart_on_exit(true, args)
+		OS.set_restart_on_exit(true, OS.get_cmdline_args())
 		get_tree().quit()
 		return
 	Engine.physics_ticks_per_second = ticks
 	for property in _body_fields:
-		ProjectSettings.set_setting("slime/" + property, config.get_value("slime", property))
+		var setting: Variant = config.get_value(_section, property)
+		ProjectSettings.set_setting(_section + "/" + property, setting)
+		if _player != null:
+			_player.profiles.water.body[WATER_BODY[property]] = setting
+	if _player != null:
+		if rebuild:
+			_player.spawn("water", _player.body.body_center())
+		_status.text = "Settings saved."
+		_status.show()
+		_update_apply_button(_engine.selected)
+		return
 	var error := get_tree().reload_current_scene()
 	if error != OK:
 		_status.text = "Could not reset the scene (%s)." % error_string(error)

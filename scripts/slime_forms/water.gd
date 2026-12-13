@@ -4,6 +4,7 @@ signal landed(impact_speed_mps: float)
 signal water_surface_crossed(at: Vector2, velocity: Vector3)
 
 const Preset := preload("res://scripts/gen/preset.gd")
+const REST_MESH := preload("res://assets/models/slime_soft.obj")
 
 var _slime: SoftBody3D
 var _spawn_center := Vector3.ZERO
@@ -17,7 +18,8 @@ func setup(
 	_slime = Preset.build("tunable_slime") as SoftBody3D
 	var body: Dictionary = profile.body
 	_slime.collision_layer = int(body.collision_layer)
-	_slime.mesh = _rest_mesh(_slime.mesh, _radius(profile, volume_ratio))
+	_slime.mesh = _rest_mesh(REST_MESH, _radius(profile, volume_ratio))
+	_slime.resist_folds = true
 	_slime.total_mass = float(body.mass_kg) * volume_ratio
 	_slime.simulation_precision = int(body.simulation_precision)
 	_slime.linear_stiffness = float(body.linear_stiffness)
@@ -54,6 +56,16 @@ func setup(
 
 func _enter_tree() -> void:
 	_slime.position = to_local(_spawn_center)
+
+
+func _ready() -> void:
+	# Godot 4.7.2 Jolt copies the configured point radius when leaving a space.
+	# Reattach before the first step, before the launch impulse or crawl pins.
+	if ProjectSettings.get_setting("physics/3d/physics_engine") == "Jolt Physics":
+		var rid := _slime.get_physics_rid()
+		var space := PhysicsServer3D.soft_body_get_space(rid)
+		PhysicsServer3D.soft_body_set_space(rid, RID())
+		PhysicsServer3D.soft_body_set_space(rid, space)
 
 
 func body_center() -> Vector3:

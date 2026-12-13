@@ -1,0 +1,114 @@
+extends "res://tests/test_phase_three.gd"
+
+const Cap := preload("res://scripts/slime_forms/practice_cap.gd")
+
+
+func _attack(action: StringName) -> void:
+	if DisplayServer.get_name() == "headless":
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = true
+		root.push_input(event, true)
+	else:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT if action == &"water_whip" else MOUSE_BUTTON_RIGHT
+		click.pressed = true
+		root.push_input(click, true)
+		click.pressed = false
+		root.push_input(click, true)
+	await _ticks(2)
+
+
+func _run() -> void:
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	root.add_child(entry)
+	current_scene = entry
+	await _ticks(5)
+	var island := entry.get_node("Islet")
+	var route: Node3D = island.course
+	# Keep desktop mouse motion out of the fixed lane while replaying button events.
+	route.camera.set_process_input(false)
+	route.camera.reset_orbit()
+	var combat := route.get_node("WaterCombat")
+	var state: Node3D = route.player_state
+	var caps := combat.get_children().filter(func(item): return item is Cap)
+	var cap: Area3D = caps.front()
+	var base := cap.global_position
+	await _ticks(45)
+	for button in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		var click := InputEventMouseButton.new()
+		click.button_index = button
+		click.pressed = true
+		var action := &"water_whip" if button == MOUSE_BUTTON_LEFT else &"water_marble"
+		_check(String(action), click.is_action_pressed(action))
+	_check("no_poke", not state.body.get_node("Slime/Interaction").is_processing_unhandled_input())
+	await _shot("combat_start")
+	# Face the first cap from outside whip reach, then close the gap.
+	state.spawn("water", base + Vector3(0, 0.54, 3.75))
+	await _ticks(52)
+	await _attack(&"water_whip")
+	await _ticks(30)
+	_check("short_reach", cap.health == 4)
+	await _attack(&"water_marble")
+	await _ticks(12)
+	_check("travel", cap.health == 4 and combat._marbles.size() == 1)
+	await _shot("marble")
+	await _attack(&"water_marble")
+	await _ticks(22)
+	_check("marble_once", cap.health == 3 and caps.back().health == 4 and combat._marbles.is_empty())
+	state.spawn("water", base + Vector3(0, 0.54, 1.8))
+	await _ticks(48)
+	await _attack(&"water_whip")
+	await _ticks(7)
+	await _shot("whip")
+	await _ticks(6)
+	await _shot("whip_hit")
+	await _ticks(15)
+	_check("whip_once", cap.health == 1 and not combat._swing)
+	await _attack(&"water_marble")
+	await _ticks(25)
+	_check("flattened", cap.health == 0)
+	await _ticks(130)
+	_check("regrown", cap.health == 4 and cap.collision_layer == Cap.LAYER)
+	_check("no_cost", is_equal_approx(state.volume_ratio, 1.0) and route.resources.carried.is_empty())
+	# A solid obstacle must block both actions even if the cap is in range.
+	var obstacle := route.add_box("TestWall", base + Vector3(0, 0.6, 0.9),
+			Vector3(3, 1.2, 0.15), Color.WHITE) as StaticBody3D
+	await _ticks(4)
+	for action in [&"water_whip", &"water_marble"]:
+		await _attack(action)
+		await _ticks(32)
+		_check("blocked_" + String(action), cap.health == 4 and combat._marbles.is_empty())
+	obstacle.queue_free()
+	await _ticks(4)
+	await _gm_action("stone")
+	await _attack(&"water_marble")
+	_check("stone_locked", state.form_id == "stone" and combat._marbles.is_empty())
+	state.spawn("water", state.checkpoint)
+	await _ticks(45)
+	await _key(KEY_B)
+	var was_paused := paused
+	var click := InputEventAction.new()
+	click.action = &"water_whip"
+	click.pressed = true
+	root.push_input(click, true)
+	await _key(KEY_B)
+	await _ticks(3)
+	_check("pause", was_paused and not paused and not combat._swing)
+	state.resize(1.2)
+	await _ticks(35)
+	await _press(&"core_interact")
+	await _press(&"core_interact")
+	await _attack(&"water_whip")
+	_check("preview_locked", route.colony.preview and not combat._swing)
+	await _press(&"split_later")
+	var middle := base.lerp(caps.back().global_position, 0.5)
+	state.spawn("water", middle + Vector3(0, 0.56, 1.55))
+	await _ticks(50)
+	await _attack(&"water_whip")
+	await _ticks(16)
+	await _shot("sweep")
+	await _ticks(12)
+	_check("both_caps", cap.health == 2 and caps.back().health == 2)
+	await _shot("sweep_pair")
+	quit(0 if _passed else 1)
