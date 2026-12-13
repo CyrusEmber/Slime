@@ -1,0 +1,60 @@
+[gd_resource type="BehaviorTree" format=3]
+
+[ext_resource type="Script" path="res://scripts/ai/resident_condition.gd" id="1_condition"]
+[ext_resource type="Script" path="res://scripts/ai/resident_action.gd" id="2_action"]
+
+[sub_resource type="BlackboardPlan" id="Plan"]
+
+[sub_resource type="BTCondition" id="Incapacitated"]
+script = ExtResource("1_condition")
+custom_name = "Incapacitated"
+check = "Incapacitated"
+
+[sub_resource type="BTAction" id="Recover"]
+script = ExtResource("2_action")
+custom_name = "Recover"
+action = "Recover"
+
+[sub_resource type="BTSequence" id="IfIncapacitated"]
+custom_name = "Incapacitated → Recover"
+children = [SubResource("Incapacitated"), SubResource("Recover")]
+
+[sub_resource type="BTCondition" id="SeesPlayer"]
+script = ExtResource("1_condition")
+custom_name = "SeesPlayer"
+check = "SeesPlayer"
+
+[sub_resource type="BTAction" id="Alert"]
+script = ExtResource("2_action")
+custom_name = "Alert"
+action = "Alert"
+
+[sub_resource type="BTSequence" id="IfSeesPlayer"]
+custom_name = "SeesPlayer → Alert"
+children = [SubResource("SeesPlayer"), SubResource("Alert")]
+
+[sub_resource type="BTCondition" id="OffPatrol"]
+script = ExtResource("1_condition")
+custom_name = "OffPatrol"
+check = "OffPatrol"
+
+[sub_resource type="BTAction" id="Return"]
+script = ExtResource("2_action")
+custom_name = "Return"
+action = "Return"
+
+[sub_resource type="BTSequence" id="IfOffPatrol"]
+custom_name = "OffPatrol → Return"
+children = [SubResource("OffPatrol"), SubResource("Return")]
+
+[sub_resource type="BTAction" id="Patrol"]
+script = ExtResource("2_action")
+custom_name = "Patrol"
+action = "Patrol"
+
+[sub_resource type="BTDynamicSelector" id="Priority"]
+children = [SubResource("IfIncapacitated"), SubResource("IfSeesPlayer"), SubResource("IfOffPatrol"), SubResource("Patrol")]
+
+[resource]
+blackboard_plan = SubResource("Plan")
+root_task = SubResource("Priority")
