@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://j1wo5litvhkx"
+path="res://.godot/imported/inject_shadow_override.glsl-4325a8f775c7b366d356c7ca293cc416.res"
+
+[deps]
+
+source_file="res://addons/crest/shaders/sim/inject_shadow_override.glsl"
+dest_files=["res://.godot/imported/inject_shadow_override.glsl-4325a8f775c7b366d356c7ca293cc416.res"]
+
+[params]
+
