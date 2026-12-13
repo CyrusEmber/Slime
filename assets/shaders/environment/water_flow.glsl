@@ -13,12 +13,13 @@ layout(set=0,binding=4,std430) buffer Crest { vec4 samples[]; };
 layout(set=0,binding=5) uniform sampler2D history_in;
 layout(set=0,binding=6,rgba16f) uniform writeonly image2D history_out;
 layout(push_constant, std430) uniform Params {
-	vec4 grid;       // origin, cell spacing, substep
-	vec4 lake;       // extent, level, active layer depth, RK stage (2 gathers the rim)
+	vec4 grid;       // origin, cell spacing, signed substep (-predict, +correct, 0 gather)
+	vec3 lake;       // extent, level, active layer depth
+	uint following;  // trailing current in m/s, packed half2
 	vec4 body;       // centre, radius, positive load or negative sleep damping (1/s)
 	vec2 motion;
 	int shift;       // signed 16-bit texel shifts, X then Z
-	float swirl;     // signed tangential speed at the contact radius
+	int rotation;    // signed 10-bit speeds down XZ and yaw, bit 30 enables Crest bow
 	vec4 returns[4]; // landing position, horizontal impulse
 } p;
 
@@ -111,14 +112,30 @@ void gather_rim(int k) {
 	samples[k] = best;
 }
 
+// Mean height and first angular harmonic at the floating skin. The mean
+// lifts the gel, differences across the ring raise one side first.
+void gather_support() {
+	vec3 support = vec3(0);
+	for (int k=0; k<16; ++k) {
+		float a = 6.2831853 * float(k) / 16.0;
+		vec2 dir = vec2(cos(a),sin(a));
+		vec2 world = p.body.xy + dir*(p.body.z + p.grid.z);
+		ivec2 cell = ivec2(floor((world - p.grid.xy)/p.grid.z));
+		float level = 0.064 * tanh(1.52 * read_cell(cell).x / 0.064);
+		support += vec3(2.0*dir.x,1.0,2.0*dir.y)*level;
+	}
+	samples[32] = vec4(support/16.0,0.0);
+}
+
 void main() {
 	ivec2 i=ivec2(gl_GlobalInvocationID.xy);
-	if (p.lake.w > 1.5) {
-		if (i.y==0 && i.x<32) gather_rim(i.x);
+	if (p.grid.w == 0.0) {
+		if (i.y==0 && p.body.w>0.0) gather_rim(i.x);
+		if (i.y==1 && i.x==0) gather_support();
 		return;
 	}
 	if (outside(i)) return;
-	bool predictor = p.lake.w < 0.5;
+	bool predictor = p.grid.w < 0.0;
 	float d=depth_at(i);
 	if (d<dry) {
 		imageStore(state_out,i,vec4(0));
@@ -129,7 +146,7 @@ void main() {
 	ivec2 old = i + ivec2(bitfieldExtract(p.shift, 0, 16), p.shift >> 16);
 	ivec2 j = predictor ? old : i;
 	vec4 q=read_cell(j);
-	float dt=p.grid.w;
+	float dt=abs(p.grid.w);
 	vec4 div = divergence(i,j,X,q,d)+divergence(i,j,Z,q,d);
 	vec4 next = q - (dt/p.grid.z)*div;
 	float h = max(dry,d+q.x);
@@ -151,16 +168,52 @@ void main() {
 		next.yz += dt*h*strength*vec2(normal.y,-normal.x);
 		breaking += smoothstep(1.0,4.0,abs(spin))*smoothstep(0.15,0.75,compression)*0.54;
 	}
-	if (p.swirl != 0.0 && r < 1.8*p.body.z) {
-		// Drag the wet band towards the skin's angular speed. The rotating
-		// current survives a stop and can meet a new, opposing stream.
+	if ((p.rotation & 0x3fffffff) != 0 && r < 1.8*p.body.z) {
 		vec2 n = offset / max(r, 0.001);
-		vec2 tangent = vec2(n.y, -n.x);
-		float slip = p.swirl - dot(u,tangent);
 		float gap = (r - p.body.z) / max(0.08, 0.22*p.body.z);
 		float band = exp(-gap*gap);
-		next.yz += dt*h*band*(1.28*slip*tangent + 0.20*abs(slip)*n);
-		breaking += band*smoothstep(0.4,2.2,abs(slip))*(0.24 + 0.50*breaking);
+		float swirl = float(bitfieldExtract(p.rotation,20,10))/128.0;
+		if (swirl != 0.0) {
+			vec2 tangent = vec2(n.y, -n.x);
+			float slip = swirl - dot(u,tangent);
+			next.yz += dt*h*band*(1.28*slip*tangent + 0.20*abs(slip)*n);
+			breaking += band*smoothstep(0.4,2.2,abs(slip))*(0.24 + 0.50*breaking);
+		}
+		// Convert the descending skin's dynamic pressure to radial momentum.
+		// The flux builds the crest outside the footprint without adding mass.
+		vec2 down = vec2(bitfieldExtract(p.rotation,0,10),bitfieldExtract(p.rotation,10,10))/128.0;
+		float plunge = max(0.0,dot(down,n));
+		// On the receding side, entrainment carries the falling water
+		// forward. Its sideways momentum still spreads the two shoulders.
+		float retreat = smoothstep(0.0,sqrt(g*d),-dot(p.motion,n));
+		vec2 carry = p.motion / max(1.5, length(p.motion));
+		vec2 jet = n + 1.62*retreat*carry;
+		float pressure = min(5.0,1.08*plunge*plunge);
+		float reaction = max(0.0,pressure - 2.3*max(0.0,dot(u,jet)));
+		next.yz += dt*h*band*reaction*jet;
+		breaking += band*smoothstep(0.4,2.1,plunge)*0.83;
+	}
+	if (p.following != 0u && r < 3.0*p.body.z) {
+		// Momentum shed by the two flank streams converges astern.
+		// Apply it upstream of the skin, without adding any water.
+		vec2 current = unpackHalf2x16(p.following);
+		vec2 axis = current / max(0.001,length(current));
+		vec2 side = vec2(-axis.y,axis.x);
+		vec2 arm = vec2(dot(offset,axis),dot(offset,side))/p.body.z;
+		vec2 gap = (arm + vec2(1.88,0.0)) / vec2(0.46,0.74);
+		float weight = exp(-dot(gap,gap));
+		vec2 jet = current - 0.78*length(current)*arm.y*side;
+		next.yz += dt*h*weight*8.0*(jet-u);
+	}
+	if (p.body.w < 1.0 && r < 1.3*p.body.z) {
+		// As the push unloads the skin still intercepts incoming water.
+		// Remove inward discharge, leaving tangential flow free to go
+		// around the body. Continuity piles the returning wake up outside.
+		vec2 n = offset / max(r,0.001);
+		float gap = (r - 0.865*p.body.z) / max(p.grid.z,0.15*p.body.z);
+		float band = exp(-gap*gap)*(1.0-max(0.0,p.body.w));
+		float inward = max(0.0,-dot(u,n));
+		next.yz += dt*h*band*42.0*inward*n;
 	}
 	if (p.body.w>0.0 && r<1.8*p.body.z) {
 		// Push the wetted strip, letting the continuity flux displace the water.
@@ -179,7 +232,9 @@ void main() {
 		float behind = smoothstep(0.05, 0.80, -dot(normal,heading));
 		// The displaced side streams turn into the opening behind the body.
 		outward -= behind * 1.55 * shoulder;
-		next.yz += dt*h*wet*(normal*outward+0.82*tangent);
+		// Crest replaces the radial drive. Keep tangential transport and spin.
+		if ((p.rotation & (1 << 30)) == 0) next.yz += dt*h*wet*normal*outward;
+		next.yz += dt*h*wet*0.82*tangent;
 		// Roll the two separated streams in opposite directions at the
 		// trailing shoulders. Only the contact injects angular momentum.
 		vec2 side = vec2(-heading.y, heading.x);

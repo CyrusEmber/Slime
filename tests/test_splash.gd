@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Ripples := preload("res://scripts/environment/water_ripples.gd")
+const SpinFan := preload("res://scripts/environment/water_spin.gd")
 const Island := preload("res://scripts/gen/islet.gd")
 const SLIME_WATER_SHADER := preload("res://assets/shaders/slime_jelly_water.gdshader")
 const DROPS := [0.02, 1.00, 1.00]
@@ -83,6 +84,8 @@ func _physics_process(_delta: float) -> bool:
 	var front_ok := _check_moving_front()
 	var spin_ok := _check_spin()
 	print("PASS_swimming_spin=", spin_ok)
+	var reuse_ok := _check_spray_redraw()
+	print("PASS_spray_redraw=", reuse_ok)
 	print("PASS_independent_front=", front_ok)
 	print("PASS_impact_spray=", _impacts_ok)
 	print("PASS_wade_spray=", wade_ok)
@@ -91,8 +94,36 @@ func _physics_process(_delta: float) -> bool:
 			slow == 0 and fires_once and ring_ok and _color_buffer_ok
 			and _size_ok and _entered_at_skin)
 	_check_exit_and_return.call_deferred(
-			entry_ok and _impacts_ok and wade_ok and rim_ok and jet_ok and front_ok and spin_ok)
+			entry_ok and _impacts_ok and wade_ok and rim_ok and jet_ok and front_ok and spin_ok and reuse_ok)
 	return false
+
+
+func _check_spray_redraw() -> bool:
+	var host := Node3D.new()
+	var water := ShaderMaterial.new()
+	water.shader = preload("res://assets/shaders/environment/islet_water.gdshader")
+	var spray := preload("res://scripts/environment/water_spray.gd").new()
+	spray.bind(host, water)
+	spray.update_push(STEP, Vector2.ZERO, 0.42, Vector2.RIGHT * 2.2, 0.0)
+	spray.draw()
+	var first := spray._crown_mesh.mesh
+	# A second render of the same simulation state still follows the water.
+	water.set_shader_parameter("water_phase", 2.25)
+	spray.draw()
+	var reused := first != null and spray._crown_mesh.mesh == first
+	var synced: bool = spray._sheet.get_shader_parameter("water_phase") == 2.25
+	spray.advance(STEP)
+	spray.draw()
+	var rebuilt := spray._crown_mesh.mesh != null and spray._crown_mesh.mesh != first
+	# Clearing or launching a splash can happen before the next fixed step.
+	spray.clear_push()
+	spray.draw()
+	var cleared := spray._crown_mesh.mesh == null
+	spray.spin_water(0.1, Vector2.ZERO, 0.42, Vector2.ZERO, Vector3.UP * 2.2, 0.0)
+	spray.draw()
+	var emitted := spray._crown_mesh.mesh != null
+	host.free()
+	return reused and synced and rebuilt and cleared and emitted
 
 
 func _check_impact() -> bool:
@@ -206,7 +237,35 @@ func _check_exit_and_return(other_checks_passed: bool) -> void:
 	print("PASS_exit_splash=", exit_at_skin and exit_once and drops == 5 and cleared)
 	print("PASS_return_rearmed=", returned)
 	var exit_ok := resting_quiet and exit_at_skin and exit_once and drops == 5 and cleared and returned
-	quit(0 if other_checks_passed and exit_ok else 1)
+	var dense_ok := await _check_dense_swim(slime, field)
+	print("PASS_dense_swim=", dense_ok)
+	quit(0 if other_checks_passed and exit_ok and dense_ok else 1)
+
+
+func _check_dense_swim(slime: SoftBody3D, field: Ripples) -> bool:
+	slime.relative_density = 0.90
+	for tick in 300:
+		await physics_frame
+	field.step(5.0)
+	var height := 0.0
+	var reach := 0.0
+	var sprayed := false
+	Input.action_press("move_right")
+	for tick in 90:
+		await physics_frame
+		field._sample_player(STEP)
+		field.step(STEP)
+		sprayed = sprayed or not field._spray._drops.is_empty()
+		var bow = field._spray._bow
+		if bow == null:
+			continue
+		for point: Vector3 in bow.rim.positions:
+			height = maxf(height, point.y)
+			reach = maxf(reach, bow.radius + point.x)
+	Input.action_release("move_right")
+	print("dense_swim_height=%.3f reach=%.3f" % [height, reach])
+	var wake := field._waves.any(func(w): return w.kind == Ripples.Kind.WAKE)
+	return wake and not sprayed and height < 0.18 and reach > 0.0 and reach < 0.60
 
 
 func _check_wading() -> bool:
@@ -271,11 +330,17 @@ func _spin_contact(field: Node) -> bool:
 		points.append(Vector3(0.46 * cos(angle), 0.04 * cos(angle), 0.5 * sin(angle)))
 	points.append(points[3])
 	var spray = field._spray
-	for axis: Vector3 in [Vector3.ZERO, Vector3.UP, Vector3.DOWN, Vector3.BACK]:
+	for axis: Vector3 in [Vector3.ZERO, Vector3.UP, Vector3.DOWN, Vector3.BACK,
+			Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT]:
+		spray.clear_push()
+		field._skin_spin = Vector3.ZERO
 		var prior := PackedVector3Array()
 		for point in points:
 			prior.append(point - (Vector3(2.0, 0.35, 0.0) + (axis * 4.0).cross(point)) * STEP)
 		var start := Vector2.ZERO
+		var impact: SpinFan
+		var peel: SpinFan
+		var opened := false
 		for tick in 28:
 			var patch: Vector4 = field._waterline_contact(
 					Vector2.ZERO, Vector2.RIGHT * 2.0, STEP, points, prior)
@@ -283,6 +348,20 @@ func _spin_contact(field: Node) -> bool:
 			field._step_wade_spray(STEP, start, Vector2.RIGHT * patch.w, true, patch.z)
 			spray.advance(STEP)
 			spray.returns.clear()
+			for sheet: SpinFan in spray._fans:
+				var bank := Vector2(axis.z, -axis.x)
+				if sheet.kind == SpinFan.Kind.IMPACT:
+					if sheet.normal.dot(bank) >= 0.0 or axis.y != 0.0:
+						return false
+					if impact == null:
+						impact = sheet
+				elif sheet.kind == SpinFan.Kind.PEEL:
+					if impact == null or sheet.normal.dot(bank) <= 0.0:
+						return false
+					peel = sheet
+					for i in SpinFan.COLUMNS:
+						var u := 2.0 * i / (SpinFan.COLUMNS - 1) - 1.0
+						opened = opened or sheet.strain(u) > 0.8
 		if spray._bow == null or field._skin_spin.distance_to(axis * 4.0) > 0.02:
 			return false
 		if axis == Vector3.ZERO:
@@ -294,8 +373,12 @@ func _spin_contact(field: Node) -> bool:
 		var fan = spray._fans.back()
 		if axis.y != 0.0 and fan.swirl * axis.y <= 0.0:
 			return false
-		if axis.z > 0.0 and fan.normal.x <= 0.0:
-			return false
+		if axis.y == 0.0:
+			if impact == null or peel == null or not opened or impact.lift >= peel.lift:
+				return false
+			var v := impact.launch(0.0)
+			if (Vector2(v.x, v.z) - impact.carry).dot(impact.normal) <= 0.0 or not impact.sprayed:
+				return false
 	field._step_wade_spray(STEP, Vector2.ZERO, Vector2.ZERO, false)
 	field.step(1.5)
 	return spray._fans.is_empty() and spray._drops.is_empty()

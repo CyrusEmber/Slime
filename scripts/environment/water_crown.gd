@@ -10,6 +10,23 @@ const NECK_SEGMENTS := 8
 const NECK_ROWS := 6
 const Rim := preload("res://scripts/environment/water_rim.gd")
 
+# Only the regular mesh samples have fixed angles. Off-grid contact and
+# droplet queries still evaluate their exact rise.
+static var _rise_sines := PackedFloat64Array()
+static var _ring_cosines := PackedFloat64Array()
+static var _ring_sines := PackedFloat64Array()
+
+
+static func _static_init() -> void:
+	for row in RISE_STEPS + 1:
+		var rise := float(row) / RISE_STEPS
+		_rise_sines.append(sin(PI * rise))
+	for col in NECK_SEGMENTS:
+		var angle := TAU * col / NECK_SEGMENTS
+		_ring_cosines.append(cos(angle))
+		_ring_sines.append(sin(angle))
+
+
 class BowJet:
 	var fill := 0.0
 	var sprayed := false
@@ -146,6 +163,10 @@ func point(lobe: int, side: float, rise: float) -> Vector3:
 	var outward := direction(lobe, side)
 	if pushing:
 		return bow_point(outward, rise)
+	return _crown_point(lobe, side, rise, outward, sin(PI * rise))
+
+
+func _crown_point(lobe: int, side: float, rise: float, outward: Vector2, arc: float) -> Vector3:
 	var lead := outward.dot(bias)
 	var petal := pow(0.5 + 0.5 * cos(side * PI), 3.0)
 	var uneven := 0.78 + 0.22 * sin(lobe * 2.4 + 1.0)
@@ -210,15 +231,15 @@ func point(lobe: int, side: float, rise: float) -> Vector3:
 	var flare := thickening * skirt * apron_profile
 	var folds := 0.043 * sin(9.0 * angle + rise * 2.0 + age * 4.2)
 	folds += 0.019 * sin(17.0 * angle - 3.1 * rise)
-	var pleat := thickening * sin(PI * rise) * folds
-	var rolled_wall := roll * roll_arc * sin(PI * rise) * 0.135
+	var pleat := thickening * arc * folds
+	var rolled_wall := roll * roll_arc * arc * 0.135
 	var distance := radius * (foot + foot_fan + flare + pleat
 			+ wall * smoothstep(0.0, 1.0, rise) + curl * pow(rise, 3.6) + rolled_wall)
 	var xz := center + outward * distance
 	if not leaving:
 		xz += radius * (bias * (0.075 * rollout * rise * lift) + outward.orthogonal() * lip_sweep)
 	# During collapse the shoulder stays briefly buoyed while the lip falls.
-	var shoulder := sin(PI * rise) * lift * (0.025 + 0.067 * fall)
+	var shoulder := arc * lift * (0.025 + 0.067 * fall)
 	var skirt_m := lerpf(-0.024, -0.021, thickening)
 	var belly := sin(PI * clampf(rise / 0.68, 0.0, 1.0)) * thickening * 0.164
 	belly *= 0.86 + 0.14 * sin(angle * 5.0 + 0.7)
@@ -232,7 +253,7 @@ func point(lobe: int, side: float, rise: float) -> Vector3:
 	y = lerpf(level - 0.035, y, exposure)
 	if not leaving:
 		var front := maxf(0.0, lead) * lift
-		y += radius * front * (0.21 * rise + 0.29 * sin(PI * rise))
+		y += radius * front * (0.21 * rise + 0.29 * arc)
 	return Vector3(xz.x, y, xz.y)
 
 
@@ -279,7 +300,7 @@ func update_jets(delta: float) -> void:
 			jet.diameter = minf(radius * 0.135, 0.023 + 0.10 * head) * pool
 
 
-func feed_front(at: Vector2, footprint: float, motion: Vector2, delta: float) -> void:
+func feed_front(at: Vector2, footprint: float, motion: Vector2, delta: float, spray_scale: float) -> void:
 	# Only the low foot of a forming wave follows the waterline. Once the
 	# crest rises, its axis is fixed and the front advances in world space.
 	if age < 0.075 or strength < 0.20:
@@ -297,7 +318,8 @@ func feed_front(at: Vector2, footprint: float, motion: Vector2, delta: float) ->
 		radius = lerpf(radius, footprint, 1.0 - exp(-7.0 * delta))
 		# Integrate the run of supercritical flow through this particular
 		# crest. A slow pressure ridge stays low and never cycles on a timer.
-		var feed := smoothstep(1.42, 2.08, incident) * (0.45 + 0.55 * rim.breaking_load)
+		var load_fraction := rim.breaking_load if rim.crest_driven else 0.45 + 0.55 * rim.breaking_load
+		var feed := smoothstep(1.42, 2.08, incident * spray_scale) * load_fraction
 		break_distance += incident * feed * delta
 		break_distance = maxf(0.0, break_distance - 0.35 * (1.0 - feed) * delta)
 
@@ -322,17 +344,16 @@ func drift_push(delta: float) -> void:
 
 func bow_point(outward: Vector2, rise: float) -> Vector3:
 	var angle := bias.angle_to(outward)
-	return _section(outward, rim.offset(angle), _fold_phase_at(angle), rise)
+	return _section(outward, rim.offset(angle), _fold_phase_at(angle), rise, sin(PI * rise))
 
 
 func _fold_phase_at(angle: float) -> float:
 	return 19.0 * angle + 2.3 * sin(7.0 * angle) + age * 7.0
 
 
-func _section(outward: Vector2, tip: Vector3, phase: float, rise: float) -> Vector3:
+func _section(outward: Vector2, tip: Vector3, phase: float, rise: float, curl: float) -> Vector3:
 	# Interpolate from the wetted root to the connected particles. Keep
 	# both endpoints fixed when corrugating the interior of the sheet.
-	var curl := sin(PI * rise)
 	var fold := sin(phase - 6.0 * rise)
 	# Roll the base out into the receiving surface, then turn up into
 	# the thin wall. The high rim and its droplet launches stay fixed.
@@ -341,6 +362,10 @@ func _section(outward: Vector2, tip: Vector3, phase: float, rise: float) -> Vect
 	var span := radius + apron + tip.x * rise * rise + tip.y * curl * (0.14 + 0.11 * fold)
 	var xz := center + outward * span + outward.orthogonal() * tip.z * rise
 	var y := level - 0.022 + tip.y * rise * (1.0 + 0.14 * curl * fold)
+	if rim.crest_driven:
+		# Roll the upper film forward and down into its moving particle edge.
+		# The root and the droplet launch point stay on the same curve.
+		y += tip.y * 0.62 * rise * rise * curl
 	return Vector3(xz.x, y, xz.y)
 
 
@@ -359,6 +384,10 @@ func append_mesh(
 	var start := vertices.size()
 	var end := start + columns * (RISE_STEPS + 1)
 	vertices.resize(end)
+	normals.resize(end)
+	var write := indices.size()
+	var spans := columns - 1 if pushing else columns
+	indices.resize(write + 6 * spans * RISE_STEPS)
 	colors.resize(end)
 	uvs.resize(end)
 	# Reuse the same rim sample and material coordinates up the entire
@@ -400,22 +429,30 @@ func append_mesh(
 			var i := start + row * columns + column
 			var rise := float(row) / RISE_STEPS
 			if pushing:
-				vertices[i] = _section(outward, tip, fold_phase_at_root, rise)
+				vertices[i] = _section(outward, tip, fold_phase_at_root, rise, _rise_sines[row])
 			else:
-				vertices[i] = point(lobe, side, rise)
+				vertices[i] = _crown_point(lobe, side, rise, outward, _rise_sines[row])
 			colors[i] = Color(rise, detail, lip_strength, opacity * coverage * (1.0 - drain * rise))
 			uvs[i] = uv
 	for row in RISE_STEPS + 1:
 		var row_start := start + row * columns
+		var row_above := start + mini(row + 1, RISE_STEPS) * columns
+		var row_below := start + maxi(row - 1, 0) * columns
 		for column in columns:
 			var i := row_start + column
 			var next := row_start + (column + 1) % columns
 			var around := vertices[next] - vertices[row_start + posmod(column - 1, columns)]
-			var up_sheet := vertices[start + mini(row + 1, RISE_STEPS) * columns + column]
-			up_sheet -= vertices[start + maxi(row - 1, 0) * columns + column]
-			normals.append(up_sheet.cross(around).normalized())
-			if row < RISE_STEPS and (not pushing or column < columns - 1):
-				indices.append_array([i, next, i + columns, next, next + columns, i + columns])
+			var up_sheet := vertices[row_above + column]
+			up_sheet -= vertices[row_below + column]
+			normals[i] = up_sheet.cross(around).normalized()
+			if row < RISE_STEPS and column < spans:
+				indices[write] = i
+				indices[write + 1] = next
+				indices[write + 2] = i + columns
+				indices[write + 3] = next
+				indices[write + 4] = next + columns
+				indices[write + 5] = i + columns
+				write += 6
 	for jet in jets:
 		if jet.diameter < 0.004:
 			continue
@@ -460,15 +497,27 @@ func _append_ring(
 		uvs: PackedVector2Array, indices: PackedInt32Array, start: int, row: int,
 		stem: Vector3, cross_a: Vector3, cross_b: Vector3, tube_radius: float, growth: float) -> void:
 	var rise := float(row) / NECK_ROWS
+	if row == 0:
+		var end := start + (NECK_ROWS + 1) * NECK_SEGMENTS
+		vertices.resize(end)
+		normals.resize(end)
+		colors.resize(end)
+		uvs.resize(end)
+		indices.resize(indices.size() + 6 * NECK_ROWS * NECK_SEGMENTS)
+	var write := indices.size() - 6 * (NECK_ROWS - row) * NECK_SEGMENTS
 	for col in NECK_SEGMENTS:
-		var angle := TAU * col / NECK_SEGMENTS
-		var normal := cross_a * cos(angle) + cross_b * sin(angle)
-		vertices.append(stem + normal * tube_radius)
-		normals.append(normal)
-		colors.append(Color(1.0, 0.72 + 0.16 * rise, 0.80, growth))
-		uvs.append(Vector2(0.0, -3.0 if pushing else 1.0))
+		var i := start + row * NECK_SEGMENTS + col
+		var normal := cross_a * _ring_cosines[col] + cross_b * _ring_sines[col]
+		vertices[i] = stem + normal * tube_radius
+		normals[i] = normal
+		colors[i] = Color(1.0, 0.72 + 0.16 * rise, 0.80, growth)
+		uvs[i] = Vector2(0.0, -3.0 if pushing else 1.0)
 		if row < NECK_ROWS:
-			var i := start + row * NECK_SEGMENTS + col
 			var next := start + row * NECK_SEGMENTS + (col + 1) % NECK_SEGMENTS
-			indices.append_array([i, next, i + NECK_SEGMENTS,
-					next, next + NECK_SEGMENTS, i + NECK_SEGMENTS])
+			indices[write] = i
+			indices[write + 1] = next
+			indices[write + 2] = i + NECK_SEGMENTS
+			indices[write + 3] = next
+			indices[write + 4] = next + NECK_SEGMENTS
+			indices[write + 5] = i + NECK_SEGMENTS
+			write += 6

@@ -60,6 +60,7 @@ func _initialize() -> void:
 	field.set_rain(0.0)
 	field.step(2.0)
 	rain_ok = rain_ok and field._waves.is_empty()
+	var return_ok := _check_return(field)
 
 	print("impact_amplitude_ratio=%.3f wake_samples=%d live_rain_drops=%d" % [
 		ratio, wake_count, rain_count,
@@ -68,5 +69,34 @@ func _initialize() -> void:
 	print("PASS_anchored=", anchored and expires)
 	print("PASS_wake=", wake_ok)
 	print("PASS_rain=", rain_ok)
+	print("PASS_following_current=", return_ok)
 	field.free()
-	quit(0 if quiet and scales and anchored and expires and wake_ok and rain_ok else 1)
+	quit(0 if quiet and scales and anchored and expires and wake_ok and rain_ok and return_ok else 1)
+
+
+func _check_return(field: Ripples) -> bool:
+	var heading := Vector2(0.6, -0.8)
+	field._drive = Vector4(0.0, 0.0, 0.4, 1.0)
+	field._last_motion = heading * 2.2
+	for tick in 30:
+		if not field._following_current().is_zero_approx():
+			return false
+	field._last_motion = Vector2.ZERO
+	field._drive.w = 0.0
+	var current := field._following_current()
+	if current.dot(heading) < 0.5 or absf(current.cross(heading)) > 0.001:
+		return false
+	for tick in 90:
+		current = field._following_current()
+	if not current.is_zero_approx():
+		return false
+	# Losing contact instead of slowing down must not create a return on re-entry.
+	field._last_motion = heading * 2.2
+	field._drive.w = 1.0
+	for tick in 30:
+		field._following_current()
+	field._drive = Vector4.ZERO
+	field._last_motion = Vector2.ZERO
+	field._following_current()
+	field._drive.z = 0.4
+	return field._following_current().is_zero_approx()

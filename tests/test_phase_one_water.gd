@@ -47,7 +47,41 @@ func _run() -> void:
 	_check(depth >= 0.3 and depth <= 0.7, "water_lake_equilibrium")
 	_check(absf(floating_water.body_velocity().y) < 0.08, "water_equilibrium_is_stable")
 	print("water_depth_m=%.3f water_impact_mps=%.3f" % [depth, _impact])
+	floating_water.queue_free()
+	await process_frame
+	await _check_floor_seam(profile)
 	quit(1 if _failed else 0)
+
+
+func _check_floor_seam(profile: Dictionary) -> void:
+	# Drop astride a 3 cm seam, roll clear, then charge a jump on solid ground.
+	for side in [-1, 1]:
+		_add_floor(Vector3(0, -0.5, side * 5.015), Vector3(6, 1, 10))
+	var water := WaterForm.new()
+	water.setup(profile, Vector3(0, 1.5, 0), Vector3.ZERO, 1.0, {})
+	root.add_child(water)
+	await _ticks(60)
+	var penetration := 0.0
+	for tick in 60:
+		await physics_frame
+		for point in water.body_surface_points():
+			penetration = maxf(penetration, -point.y)
+	_check(penetration < 0.01, "water_bridges_floor_seam")
+	Input.action_press("move_forward")
+	await _ticks(60)
+	Input.action_release("move_forward")
+	_check(water.body_center().z < -1.0, "water_leaves_floor_seam")
+	await _ticks(90)
+	var rest := water.body_center().y
+	Input.action_press("jump")
+	await _ticks(45)
+	Input.action_release("jump")
+	var rise := 0.0
+	for tick in 60:
+		await physics_frame
+		rise = maxf(rise, water.body_center().y - rest)
+	_check(rise > 0.35, "water_jump_after_seam")
+	print("seam_penetration_m=%.3f charged_rise_m=%.3f" % [penetration, rise])
 
 
 func _add_floor(center: Vector3, size: Vector3) -> void:

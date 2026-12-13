@@ -14,6 +14,7 @@ The centre of a released bow travelled forward while the visible tip slid back. 
 - Let the two flank currents curl back toward the trail. Carry the foam pattern with those currents across shifts of the simulation window. Match the small rise at the base of the film to the shape of the draining sheet.
 - Extend the outgoing wave after braking. Widen the moving sheet at speed and let the falling tips throw small fans of spray as they hit the water.
 - Measure rotation at the waterline. Keep the leading wave during a rotating swim and let the sides throw additional spray. Carry the current through reversals of spin.
+- During pitch and roll, push a crest and low spray out of the descending side. Let the opposite side stretch a film that breaks up and falls back.
 
 ## Impact
 

@@ -15,7 +15,8 @@ A released crown keeps its launch dimensions, direction and elapsed drift time. 
 - [x] 9. Match the lower film to the waterline. Carry the foam through the returning currents and check the direction of rotation, persistence after braking and continuity across window shifts.
 - [x] 10. Compare the outgoing wave in a wide, six-second stop. Check the wider bow and the secondary spray on landing in a low view and a turn.
 - [x] 11. Measure rotation at the waterline. Check side spray alongside a swimming bow, a straight control and the current after reversing a spin in place.
-- [ ] 12. Promote the selected round and archive after visual acceptance.
+- [x] 12. Couple pitch and roll to the descending crest and rising film. Compare forward, backward and sideways rolls, then reverse the roll in place.
+- [ ] 13. Promote the selected round and archive after visual acceptance.
 
 ## Earlier fixed-camera review
 
@@ -154,3 +155,23 @@ The first sheets in `twist_fan` stretched into flat triangles. `twist_flow` adde
 `SwimSpin.blend` replays 120 ticks of deformed skin, local water and spray. The study uses simplified colours and omits terrain, ambient swell and in-game optics. See `geometry.json` for the file hash. Both island views retain the same seven missed targets as `tide_review`. Visual acceptance is pending.
 
 The evidence hashes verified against the capture. The project hash then changed during separate work on `assets/models/make_beach.py`. The water sources were unchanged. Capture fresh island views before promotion.
+
+## Rolling waterline review
+
+`roll_review` compares `dip_control` and `roll_motion`. Beach assets changed during the first pass. The control was recaptured with the same beach and the five water runtime files from `f6feb4f` in a separate copy. The 14 runs across roll, spin, steering and coast matched in camera settings, requested motion and sampled body positions. The video opens with the in-place reversal and ends with three half-speed views.
+
+| Mean peak on the descending side | Previous | Revised |
+|---|---:|---:|
+| Forward roll at 2 m/s | 67.6 mm | 96.1 mm |
+| Backward roll at 2 m/s | 8.7 mm | 14.4 mm |
+| Sideways roll at 2 m/s | 41.1 mm | 59.4 mm |
+| In place before reversal | <0.1 mm | 22.8 mm |
+| In place after reversal, opposite bank | <0.1 mm | 11.1 mm |
+
+These are five-ray averages on the raw solver grid before height packing and shading. The swimming windows span ticks 30–60. The in-place windows span ticks 21–39 and 69–84. All three swims showed overlapping impact and peeling sheets with a bow above 10 cm and detached spin drops at all 11 samples. A high strain reading identifies a potential opening. Occluded spray and fading film may be hard to see.
+
+`dip_pressure` raised a crest during the in-place roll but dug a trough behind a fast backward roll. `dip_sheets` staggered low spray and lifted film. `dip_spread` softened the sharp film edges. `dip_carry` restored forward motion to the receding impact. The final pass increased this carry, rounded the lifted lobes and kept newly shed drops on the lip for their first frame.
+
+The longer in-place run in `settling.json` applied 4.6 rad/s for three seconds in each direction. It produced 24 low splashes and 23 raised sheets, peaking at 33 free drops. The last input was tick 390. The field slept at tick 677 and all spray cleared.
+
+`RollSurface.blend` contains 120 editable ticks of forward roll on a local 5 × 4 m water patch. Colours approximate the body, water and breaking tracer. The study omits terrain, ambient swell and in-game optics. See `geometry.json` for its hash and `motion.json` for the sampled traces. Both fixed island views have the same seven missed targets as the control. Separate course and form edits changed the project hash after capture. Refresh the views before promotion. Visual acceptance is pending.
