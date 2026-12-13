@@ -2,15 +2,20 @@ extends "res://scripts/gen/phase_one.gd"
 
 ## The west terrace shares the island's water, weather, camera and collision world.
 const Preset := preload("res://scripts/gen/preset.gd")
+const Outpost := preload("res://scripts/gen/island_outpost.gd")
+const Colony := preload("res://scripts/slime_forms/colony.gd")
 
 var origin: Vector3
 var anchor_crawl := false
 var active := false
 var colony: Node3D
+var catalog: Dictionary
+var _survival_settings: Dictionary
 var _drop_height: float
 var _water: Dictionary
 var _crossing := false
 var _entry_sign: Label3D
+var _mobility_signs: Array[Label3D] = []
 
 
 func configure(settings: Dictionary, water: Dictionary) -> void:
@@ -124,13 +129,35 @@ func _sign(title: String, at: Vector3, host: Node3D) -> Label3D:
 	label.pixel_size = 0.004
 	label.visibility_range_end = 15.0
 	host.add_child(label)
+	if host == self:
+		_mobility_signs.append(label)
 	return label
+
+
+func prepare_survival() -> bool:
+	var loader := preload("res://scripts/slime_forms/survival_catalog.gd").new()
+	if not loader.build(loader.read_tables()):
+		push_error(loader.error)
+		return false
+	catalog = loader.data
+	_survival_settings = JSON.parse_string(FileAccess.get_file_as_string(Colony.CONFIG))
+	return true
+
+
+func survival_layout() -> Dictionary:
+	var ramp := get_node("UphillRamp/Surface") as MeshInstance3D
+	var bounds := ramp.global_transform * ramp.get_aabb()
+	return {"habitats": catalog.habitats,
+			"ramp": Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z),
+			"outpost": Outpost.footprint(origin, _survival_settings.outpost.gate_z)}
 
 
 func start(follow: Camera3D, survival := false) -> void:
 	active = true
 	_entry_sign.queue_free()
 	camera = follow
+	# The transparent ceiling constrains the slime but leaves it visible.
+	camera.collision_exceptions.assign([$TunnelRoof.get_rid()])
 	camera.water_ramp_m = 0.0
 	camera.set_physics_process(true)
 	var route := {
@@ -143,14 +170,28 @@ func start(follow: Camera3D, survival := false) -> void:
 		]
 	}
 	if survival:
+		route["items"] = catalog.items
+		route["physics_menu"] = Preset.build("slime_physics_menu")
 		route.resources.pop_front() # No water-drop healing in survival.
 	_start_course(route, origin + _vector(_den.spawn), origin)
 	if survival:
-		colony = preload("res://scripts/slime_forms/colony.gd").new()
+		colony = Colony.new()
 		colony.name = "Colony"
 		add_child(colony)
-		colony.setup(player_state, resources, origin, _vector(_den.spawn))
-	_add_inventory()
+		colony.setup(player_state, resources, origin, _vector(_den.spawn), catalog, _survival_settings)
+		var combat := preload("res://scripts/slime_forms/water_combat.gd").new()
+		combat.name = "WaterCombat"
+		add_child(combat)
+		combat.setup(player_state, colony, camera, Vector3(wall.global_position.x, origin.y, origin.z))
+		var village := Outpost.new()
+		village.name = "Outpost"
+		add_child(village)
+		village.setup(player_state, colony.settings.outpost, origin, resources)
+		var progress := preload("res://scripts/slime_forms/resonance.gd").new()
+		progress.name = "Resonance"
+		add_child(progress)
+		progress.setup(colony, village, origin)
+	_add_inventory(colony.hud if survival else get_node_or_null("../PlaygroundTools"))
 	set_physics_process(true)
 
 
@@ -170,6 +211,10 @@ func _on_form_changed(id: String, body: Node3D) -> void:
 
 func _physics_process(_delta: float) -> void:
 	var center: Vector3 = player.body_center()
+	if colony != null:
+		for sign in _mobility_signs:
+			if is_instance_valid(sign):
+				sign.visible = sign.global_position.distance_squared_to(center) > 2.25
 	if absf(center.x) > 30.0 or absf(center.z) > 30.0 or center.y < -5.0:
 		resources.respawn()
 		return

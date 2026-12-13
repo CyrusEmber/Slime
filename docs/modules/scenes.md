@@ -10,12 +10,13 @@ owner_files:
   - scripts/gen/gen_scene.gd
   - scripts/debug_hud.gd
   - scripts/slime_physics_menu.gd
+  - scripts/slime_gm.gd
 ---
 
 # Entries and presets
 
 `data/entries.json` defines the two scene roots. Regenerate with `python tools/generate_entries.py`.
-`pcg_test` inspects the [island](islet-environment.md). `play_test` starts the playable island or chooses the crawl and alpine presets from the user arguments. The legacy meadow uses a generator. The [phase courses](forms.md) use a SceneTree script.
+F6 on `pcg_test` inspects the [island](islet-environment.md) without a player. F5, F6 on `play_test` and `./run-slime.ps1` start [survival gameplay](inventory.md#island-survival) directly on the PCG island. Neither scene accepts mode-selection arguments. Automated tests instantiate the shore, crawl and [phase](forms.md) fixtures independently.
 
 Use ordered rows in `data/presets/`. Declare a resource before its references and a parent before its children. Use one root and unique sibling names. A node uses a Godot type or a nested preset. Properties can use `asset`, `ref` or `variant` descriptors. Each build owns its resources. Script, shader and mesh properties load before dependent fields.
 

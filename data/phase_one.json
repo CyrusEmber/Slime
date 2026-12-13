@@ -1,6 +1,7 @@
 {
   "spawn": [0.0, 0.53, 2.0],
   "floor": {"center": [0.0, -0.25, 0.0], "size": [12.0, 0.5, 24.0]},
+  "carry_slots": 5,
   "forms": ["water", "stone", "rock"],
   "switch": {"support_clearance_m": 0.025},
   "route": {

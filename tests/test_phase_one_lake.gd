@@ -65,8 +65,13 @@ func _check_water_dive(course: Node3D, lake: Dictionary, start_z: float) -> bool
 	course.player_state.spawn("water", Vector3(0.0, level - 0.4, start_z))
 	var water: Node3D = course.player
 	var ticks_per_second := Engine.physics_ticks_per_second
+	var launch_speed := 0.0
 	for i in 3 * ticks_per_second:
 		await physics_frame
+		if i < 3:
+			launch_speed = maxf(launch_speed, water.body_velocity().length())
+	var stable_launch := launch_speed < 1.0
+	print("PASS_water_spawn_at_rest=", stable_launch, " peak_mps=", launch_speed)
 	var start_depth := level - float(water.body_center().y)
 	_press_ctrl(true)
 	var dive_ticks := 0
@@ -88,7 +93,7 @@ func _check_water_dive(course: Node3D, lake: Dictionary, start_z: float) -> bool
 		if depth >= 0.3 and depth <= 0.7 and absf(water.body_velocity().y) < 0.1:
 			resurfaced = true
 			break
-	var passed := start_depth >= 0.3 and start_depth <= 0.7 and reached_bed and resurfaced
+	var passed := stable_launch and start_depth >= 0.3 and start_depth <= 0.7 and reached_bed and resurfaced
 	print("water_dive_depth_m=%.3f dive_s=%.2f rise_s=%.2f water_resurfaced=%s"
 			% [dive_depth, float(dive_ticks) / ticks_per_second, float(rise_ticks) / ticks_per_second, resurfaced])
 	print("PASS_phase_one_water_dive=", passed)

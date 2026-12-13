@@ -15,20 +15,59 @@ func _check() -> void:
 	root.add_child(review)
 	var clean := (
 		not review.has_node("PlaygroundTools") and not review.has_node("Slime")
-		and review.has_node("Water") and root.get_camera_3d() != null
+		and review.has_node("Water") and _has_inspection_props(review) and root.get_camera_3d() != null
 	)
+	var first_view: Transform3D = review.camera.transform
+	var key := InputEventKey.new()
+	key.pressed = true
+	for view in [KEY_2, KEY_3, KEY_4, KEY_1]:
+		key.keycode = view
+		var before: Transform3D = review.camera.transform
+		review._unhandled_input(key)
+		clean = clean and not before.is_equal_approx(review.camera.transform)
+	clean = clean and first_view.is_equal_approx(review.camera.transform)
 	review.free()
 
 	var entry := PLAYGROUND.instantiate()
 	root.add_child(entry)
 	current_scene = entry
 	await process_frame
-	var island := entry.get_node_or_null("Islet")
-	if island == null or not island.has_node("PlaygroundTools"):
-		push_error("The playground did not open the playable island.")
+	if not _is_gameplay(entry):
+		push_error("play_test must start directly in survival on the PCG island.")
 		quit(1)
 		return
-	var entry_ok := not entry.has_node("Course") and island.has_node("Water")
+	if "--capture" in OS.get_cmdline_user_args():
+		for frame in 40:
+			await physics_frame
+		await RenderingServer.frame_post_draw
+		var folder := "res://screenshots/islet/island_playground"
+		if DirAccess.make_dir_recursive_absolute(folder) != OK or root.get_texture().get_image().save_png(
+				folder.path_join("start.png")) != OK:
+			quit(1)
+			return
+	await _press(KEY_TAB)
+	var gm := entry.get_node("Islet/WestTerrace/SlimePhysics")
+	gm.find_child("Weather", true, false).pressed.emit()
+	var entry_ok: bool = entry.get_node("Islet").weather_preset == "rainy"
+	var restart := gm.find_child("Restart", true, false) as Button
+	restart.pressed.emit()
+	entry_ok = entry_ok and not entry.get_node("Islet").restart_pending
+	restart.pressed.emit()
+	await process_frame
+	await process_frame
+	await process_frame
+	entry_ok = entry_ok and not is_instance_valid(entry) and _is_gameplay(current_scene)
+	var restarted := current_scene
+	current_scene = null
+	if restarted != null:
+		restarted.free()
+
+	var island := preload("res://tests/shore_fixture.gd").new()
+	root.add_child(island)
+	current_scene = island
+	await process_frame
+	entry_ok = entry_ok and island.has_node("Water") and island.has_node("PlaygroundTools")
+	entry_ok = entry_ok and not island.has_node("BeachPatch") and island.has_node("Palms")
 	await _press(KEY_T)
 	var field := island.get_node("Ripples")
 	var rainy: bool = island.weather_preset == "rainy" and field._rain_rate > 0.0
@@ -81,6 +120,37 @@ func _check() -> void:
 	if passed and OS.get_cmdline_user_args().has("--capture"):
 		passed = await _capture()
 	quit(0 if passed else 1)
+
+
+func _is_gameplay(entry: Node) -> bool:
+	if entry == null or entry.has_node("Course") or not entry.has_node("Islet"):
+		return false
+	var island := entry.get_node("Islet")
+	return (
+		island.has_node("SurvivalLandscape/BeachPatch") and island.has_node("Water")
+		and island.has_node("WestTerrace/Colony") and island.course.active
+		and island.course.player_state.form_id == "water" and island.camera._target == island.course.player
+		and not island.has_node("Palms") and not island.has_node("SlimeCargo") and not island.has_node("Slime")
+	)
+
+
+func _has_inspection_props(island: Node) -> bool:
+	if island.has_node("Palms"):
+		return false
+	for label in ["BeachPatch", "Meadow", "Strandline", "Wall", "Reef", "SeabedDetail"]:
+		var region := island.get_node_or_null(label)
+		if region == null or region.get_child_count() == 0:
+			return false
+		for child in region.get_children():
+			var batch := child as MultiMeshInstance3D
+			if batch == null or batch.multimesh == null or batch.multimesh.instance_count == 0:
+				return false
+			var material := batch.material_override as ShaderMaterial
+			if material == null or material.shader == null:
+				return false
+			if not material.shader.resource_path.get_file().begins_with("beach_"):
+				return false
+	return true
 
 
 func _is_blue_player(slime: SoftBody3D) -> bool:
