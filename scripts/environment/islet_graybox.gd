@@ -404,4 +404,3 @@ func _place_mesh(mesh: Mesh, pos: Vector3, material: Material) -> MeshInstance3D
 	node.position = pos
 	add_child(node)
 	return node
-
