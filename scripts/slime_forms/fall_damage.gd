@@ -4,6 +4,10 @@ var _fall_speed := 0.0
 var _pending_damage := 0.0
 
 
+func record_damage(amount: float) -> void:
+	_pending_damage += maxf(amount, 0.0)
+
+
 func record_landing(speed: float) -> void:
 	_fall_speed = maxf(_fall_speed, speed)
 

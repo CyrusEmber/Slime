@@ -1,0 +1,86 @@
+extends Area3D
+
+## Practice targets receive water hits without obstructing the original forage path.
+const LAYER := 1 << 9
+const HEALTH := 4
+
+var health := HEALTH
+var _stem := Node3D.new()
+var _cap_material: StandardMaterial3D
+var _status := Label3D.new()
+var _spring: Tween
+
+
+func _ready() -> void:
+	collision_layer = LAYER
+	collision_mask = 0
+	monitoring = false
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.46
+	shape.shape = sphere
+	shape.position.y = 0.55
+	add_child(shape)
+	add_child(_stem)
+	_oval(Vector3.UP * 0.31, Vector3(0.22, 0.38, 0.22), Color("ffdc9d"))
+	_oval(Vector3.UP * 0.52, Vector3(0.47, 0.11, 0.47), Color("ffb761"))
+	_cap_material = _oval(Vector3.UP * 0.64, Vector3(0.5, 0.31, 0.5), Color("d36c32"))
+	for i in 7:
+		var axis := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 7.0)
+		var spot := axis * 0.345 + Vector3.UP * 0.847
+		_oval(spot, Vector3.ONE * (0.055 if i % 2 else 0.075), Color("fff0c7"))
+	_oval(Vector3.UP * 0.942, Vector3(0.11, 0.034, 0.11), Color("fff0c7"))
+	_status.position.y = 1.21
+	_status.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_status.font_size = 34
+	_status.pixel_size = 0.003
+	_status.visibility_range_end = 12.0
+	add_child(_status)
+
+
+func _oval(at: Vector3, radii: Vector3, tint: Color) -> StandardMaterial3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	mesh.radial_segments = 24
+	mesh.rings = 12
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = at
+	part.scale = radii
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.46
+	part.material_override = material
+	_stem.add_child(part)
+	return material
+
+
+func water_hit(amount: int, direction: Vector3) -> void:
+	if health == 0:
+		return
+	health = maxi(0, health - amount)
+	_status.text = "●".repeat(health) + "○".repeat(HEALTH - health)
+	_status.modulate = Color("ffdc9d")
+	_cap_material.albedo_color = Color("fff0c7")
+	if _spring:
+		_spring.kill()
+	_spring = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	var bend := Vector3(direction.z, 0, -direction.x) * (0.28 * amount)
+	_spring.tween_property(_stem, "rotation", bend, 0.07)
+	_spring.parallel().tween_property(_cap_material, "albedo_color", Color("d36c32"), 0.23)
+	if health == 0:
+		collision_layer = 0
+		_spring.parallel().tween_property(_stem, "scale", Vector3(1.1, 0.1, 1.1), 0.14)
+		_spring.tween_interval(1.6)
+		_spring.tween_callback(_recover)
+	_spring.tween_property(_stem, "rotation", Vector3.ZERO, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_spring.parallel().tween_property(_stem, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_spring.tween_interval(1.2)
+	_spring.tween_property(_status, "modulate:a", 0.0, 0.3)
+
+
+func _recover() -> void:
+	health = HEALTH
+	collision_layer = LAYER
+	_status.text = ""

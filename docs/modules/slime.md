@@ -23,7 +23,8 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - `scripts/slime_controller.gd` — physics loop, exposes `body_center() -> Vector3`.
 - `scripts/slime_interaction.gd` — mouse poke via raycast.
 - `scripts/camera_follow.gd` — follows `body_center()`, not node position.
-- `scripts/gen/islet.gd::create_player_slime()` — creates the blue protagonist with the island physics profile for gameplay, probes and physics tests.
+- The island camera ignores the transparent tunnel roof for visibility only. Solid obstacles shorten the camera distance immediately. After clearing an edge, the camera recovers up to 12 m/s. Check the box-to-tunnel approach with `./verify.ps1 tunnel_camera`.
+- `scripts/gen/islet.gd::create_player_slime()` — creates the blue slime for the shore fixture and physics probes. Gameplay uses `scripts/slime_forms/water.gd` with `data/slime_forms/water.json#body.pressure`.
 
 ## 3. Invariants
 
@@ -32,11 +33,16 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - Directional movement uses horizontal impulses. Phase 1 adds a downward force while the water form dives.
 - Control is a velocity-target impulse, never a continuous force: fixed forces below 6 N are locked by ground static friction, above 6 N they over-penetrate.
 - The controller applies movement impulses. Separate water forces handle buoyancy, drag and diving.
+- In Forward+ a returning wake can lift and shear the visible floating gel through the per-instance `wake_plane` shader parameter. The measured soft-body points, camera target and movement impulses stay independent of this effect. See [Water](water.md#ripples-and-motion).
 - No free acceleration in mid-air; gravity and solver own vertical motion.
 - Poke impulse scaled by per-vertex mass (`total_mass / point_count`). Skipping this throws vertices ~153 m.
 - Landing absorption is a controller impulse, not solver damping; squash depth on ordinary landings is unaffected.
 - `get_point_transform(i)` returns **world** space. `body_center()` averages it and falls back to `global_position` only when the mesh has no points.
-- The island spawns the blue slime from `data/presets/tunable_slime.json`. Its opaque water-facing shader shares the face, bubbles and gel highlights with the lakeshore shader. The water pass reads the blue slime from the opaque scene buffer and applies its own tint and refraction below the waterline.
+- The playable water form uses `assets/models/slime_soft.obj`, one subdivision below the original ball (642 positions, 729 render vertices, 1,280 triangles). The shore and test-room presets keep the original ball. During simulation, count the cached surface weights including UV seams. Reading the whole deforming mesh each tick can stall the physics loop.
+- The playable water profile starts at pressure 7.5. Each of the 1,920 welded edges resists inward bends beyond 20 degrees. This impulse remains active in narrow passages. During Ctrl squeeze the lateral width controls pressure and crawl smoothing. Between 100% and 75% of resting diameter the pressure cap falls to 3.25 and smoothing returns to its original strength. Releasing Ctrl restores the configured pressure. Check `./verify.ps1 water_folds phase_one_slot tunnel_camera phase_three_loop` after tuning. Repeat the tunnel run in Forward+ because the exact fold counts can differ from headless.
+- Under a low static roof, Ctrl keeps crawl speed while the added compression fades. Steering into a static side wall slows the approach and spreads the contact side along the wall. Releasing input lets the shell round out. Run `./verify.ps1 tunnel_side` to check contact span, lateral travel, reversal and volume retention.
+- Jolt uses a project-wide soft body point radius of 0.029 m. On Godot 4.7.2 the water form reattaches to its space once before its first step to apply that radius. Recheck this workaround on engine upgrades with `phase_one_water` (3 cm floor seam and jump) and `phase_one_slot` (intentional squeeze).
+- The shore fixture spawns the blue slime from `data/presets/tunable_slime.json`. Its opaque water-facing shader shares the face, bubbles and gel highlights with the lakeshore shader. The water pass reads the blue slime from the opaque scene buffer and applies its own tint and refraction below the waterline.
 - `water_surface_crossed(at, velocity)` uses the lowest sampled mesh point. Entry latches at 6.5 cm below mean water level and exit at 2.5 cm below it. The event carries the contact XZ and signed body velocity for crossings faster than 0.8 m/s.
 
 ## 4. Tunables (project physics settings + scene parameters)
@@ -80,7 +86,9 @@ Mesh: Ico Sphere subdiv 5 → 2562 vertices (`assets/models/make_slime.py`). Vol
 
 See [Forms and courses](forms.md) for switching, diving and stone behavior. See [Inventory](inventory.md) for the backpack, energy and kiln.
 
-Run the main island for the cargo prototype. E swallows the nearest reachable ball. Turn or land to see it shift inside the gel and press against the shell. Compare the stone and wood balls. Q releases the ball in the horizontal look direction with a slight upward lift. 8 repeats the same dry drop with the current cargo. `python tests/run.py slime_cargo` checks the playable entry, two-way impacts inside the deforming shell, inertia, underwater release and repeatable drops.
+In `play_test`, Tab opens the right-hand GM panel in any form without pausing movement or jumps. Choose an unlocked form directly. Pressure and damping preview live, and Reset restores the profile pressure. Save Settings persists the body values. Changing precision, stiffness or base mass also rebuilds the water body. Jump has its own save button. The base mass excludes volume and cargo. Water overrides persist in the `water_slime` section of `user://slime_physics.cfg` across form changes and restarts. Engine and tick rate remain project-wide. Run `./verify.ps1 water_menu` to check the menu with a temporary save file.
+
+The shore fixture exercises the cargo prototype. E swallows the nearest reachable ball. Turn or land to see it shift inside the gel and press against the shell. Compare the stone and wood balls. Q releases the ball in the horizontal look direction with a slight upward lift. 8 repeats the same dry drop with the current cargo. `python tests/run.py slime_cargo` checks the shore fixture, two-way impacts inside the deforming shell, inertia, underwater release and repeatable drops.
 
 The lakeshore demo and crawl playground use the tunable slime. Hold Space
 to compress the body, then release to jump. The default charge takes 0.65 s
@@ -89,7 +97,7 @@ panel. Its Jump page applies adjustments immediately and can save them for
 the next launch. On the obstacle course, movement uses dual-anchor crawling
 by default, Ctrl squeezes the body, and Shift switches to rolling while held.
 
-The island uses its own stiffness and damping, an immediate jump and the water physics described above. The gameplay and water probe both spawn the character through the island generator.
+The shore fixture uses its own stiffness and damping, an immediate jump and the water physics described above. See [Forms](forms.md) for the playable island.
 
 ```
 python tests/run.py bounce movement landing poke push camera buoyancy splash

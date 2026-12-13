@@ -1,6 +1,6 @@
 extends SceneTree
 
-const MAIN := preload("res://scenes/play_test.tscn")
+const ShoreFixture := preload("res://tests/shore_fixture.gd")
 const CargoMotion := preload("res://scripts/slime_cargo_motion.gd")
 const STILL_WATER := Vector2(5.5, -4.7)
 const LEVEL_GROUND := Vector3(22.0, 2.0, 16.0)
@@ -30,10 +30,9 @@ func _physics_process(_delta: float) -> bool:
 
 func _run() -> void:
 	_check_surface_motion()
-	var entry := MAIN.instantiate()
-	root.add_child(entry)
-	current_scene = entry
-	_island = entry.get_node("Islet")
+	_island = ShoreFixture.new()
+	root.add_child(_island)
+	current_scene = _island
 	_cargo = _island.get_node_or_null("SlimeCargo")
 	if _cargo == null or _cargo.balls.size() != 3:
 		_check("shoreline_entry", false)

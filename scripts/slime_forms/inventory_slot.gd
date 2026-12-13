@@ -1,0 +1,86 @@
+extends Control
+
+## All drawing coordinates are relative to a 100-unit square.
+const CARGO := preload("res://assets/models/pickups/cargo.res")
+
+var is_core := false
+var kind := ""
+var _tile := 0
+var _color: Color
+var _panel := StyleBoxFlat.new()
+
+
+func _ready() -> void:
+	_panel.bg_color = Color("365c73c4")
+	_panel.border_color = Color("c8f3ff66")
+	_panel.set_border_width_all(1)
+	_panel.set_corner_radius_all(13)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
+func set_item(id: String, spec: Dictionary) -> void:
+	if id == kind:
+		return
+	kind = id
+	_color = Color(spec.get("color", "#ffffff"))
+	var mesh: Mesh = spec.get("pickup_mesh")
+	_tile = mesh.get_meta("cargo_tile", 0) if mesh else 0
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_set_transform(size * 0.5, 0.0, size / 100.0)
+	draw_style_box(_panel, Rect2(-50, -50, 100, 100))
+	if is_core:
+		for i in 12:
+			draw_circle(Vector2.ZERO, 36 - i, Color("ffc24b0a"))
+		_orb(Color("ffbf3e"))
+	elif _tile > 0:
+		var side := CARGO.get_height()
+		var source := Rect2((_tile - 1) * side, 0, side, side)
+		var tint := _color if kind == "substrate" else Color.WHITE
+		draw_texture_rect_region(CARGO, Rect2(-36, -36, 72, 72), source, tint)
+	elif not kind.is_empty():
+		_material()
+
+
+func _orb(tint: Color) -> void:
+	draw_circle(Vector2.ZERO, 22, tint.darkened(0.12), true, -1.0, true)
+	draw_circle(Vector2(-3, -3), 18, tint, true, -1.0, true)
+	if is_core:
+		draw_circle(Vector2.ZERO, 1.7, Color("fff9d6"), true, -1.0, true)
+	draw_set_transform(size * 0.406, -0.75, size * Vector2(0.01, 0.0055))
+	draw_circle(Vector2.ZERO, 7, Color("fff9cebb"), true, -1.0, true)
+
+
+func _material() -> void:
+	match kind:
+		"stone":
+			var top := Vector2(6, -21)
+			var mid := Vector2(3, 3)
+			var left := Vector2(-21, -10)
+			var right := Vector2(25, -5)
+			draw_colored_polygon([left, top, right, Vector2(29, 12), Vector2(9, 22),
+					Vector2(-24, 19), Vector2(-30, 10)], _color.darkened(0.2))
+			draw_colored_polygon([left, top, right, mid], _color.lightened(0.26))
+			draw_colored_polygon([mid, right, Vector2(29, 12), Vector2(9, 22)], _color)
+		"clay":
+			for layer in [6, -6]:
+				draw_rect(Rect2(-25, layer - 6, 50, 13), _color)
+				draw_rect(Rect2(-25, layer - 6, 50, 3), _color.darkened(0.24))
+			draw_colored_polygon([Vector2(-25, -12), Vector2(-14, -22),
+					Vector2(28, -22), Vector2(25, -12)], _color.lightened(0.3))
+		"flour":
+			for mound in [Vector2(-12, 7), Vector2(0, -4), Vector2(12, 7)]:
+				draw_circle(mound, 15, _color, true, -1.0, true)
+			draw_arc(Vector2(0, -4), 13, PI, TAU, 24, _color.lightened(0.6), 4, true)
+			draw_circle(Vector2(-30, 17), 3, _color, true, -1.0, true)
+		"fired_shell":
+			draw_circle(Vector2.ZERO, 20, _color, false, 14, true)
+			draw_arc(Vector2.ZERO, 20, PI, TAU, 32, _color.lightened(0.3), 11, true)
+		"water":
+			draw_colored_polygon([Vector2(0, -30), Vector2(18, 0), Vector2(-18, 0)], _color)
+			draw_circle(Vector2(0, 8), 20, _color, true, -1.0, true)
+			draw_circle(Vector2(-8, 5), 5, _color.lightened(0.6), true, -1.0, true)
+		_:
+			_orb(_color)

@@ -1,0 +1,227 @@
+extends "res://tests/test_phase_three.gd"
+
+## Ordinary inputs only. Use --fixed-fps 60 to replay long growth cycles.
+var route: Node3D
+var bag: Node3D
+var state: Node3D
+var garden: Node3D
+
+
+func _run() -> void:
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	root.add_child(entry)
+	current_scene = entry
+	await _ticks(8)
+	route = entry.get_node("Islet").course
+	state = route.player_state
+	bag = route.resources
+	garden = route.colony.garden
+	route.camera.set_process_input(false)
+	route.camera.reset_orbit()
+	_check("kiln", await _kiln_trip(route, route.origin))
+	await _go(-0.6, 3.8)
+	await _press(&"bowl_interact")
+	_check("bowl", route.colony.bowl_ready)
+	await _go(1.92, 1.45)
+	await _go(1.92, -4.85)
+	await _go(0.96, -4.85)
+	for i in 2:
+		await _press(&"cargo_eat")
+		await _ticks(25)
+	_check("ate", is_equal_approx(state.volume_ratio, 1.2))
+	await _go(1.92, -4.85)
+	await _go(1.92, 1.45)
+	await _go(-0.6, 3.8)
+	for i in 3:
+		await _press(&"core_interact")
+	await _ticks(30)
+	_check("split", is_instance_valid(route.colony.home))
+	await _mill_berries()
+	await _go(-0.6, 3.8)
+	await _press(&"bowl_interact")
+	await _ticks(120)
+	_check("pulp_fed", is_instance_valid(route.colony.home)
+			and is_equal_approx(route.colony.home.volume, 0.65))
+	if not _passed:
+		quit(1)
+		return
+	await _storage_trip()
+	await _garden_trip()
+	await _second_hill()
+	print("home=", route.colony.home.volume, " remaining=", garden.nutrition)
+	quit(0 if _passed else 1)
+
+
+func _gel_trip() -> void:
+	await _go(2.25, 0.1)
+	await _wait_for("chia")
+	await _press(&"cargo_collect")
+	_check("seed", _count("chia_seed") == 1)
+	await _go(-0.6, 3.8)
+	await _ticks(90)
+	_check("gel", _count("gel") == 1)
+
+
+func _wait_for(id: String) -> void:
+	for plot in garden.crops.plots:
+		if plot.id == id:
+			for tick in 2400:
+				if not plot.items.is_empty():
+					return
+				await physics_frame
+	_check("maturity_" + id, false)
+
+
+func _storage_trip() -> void:
+	await _gel_trip()
+	await _press(&"nest_use")
+	await _gel_trip()
+	await _press(&"nest_use")
+	_check("lined_and_built", garden.installed.has("storage_sac"))
+	var held: Array = bag.carried.duplicate()
+	await _press(&"nest_use")
+	await _go(1.92, 1.45)
+	await _go(1.92, -4.85)
+	await _go(0.96, -4.85)
+	await _press(&"cargo_collect")
+	held.append_array(bag.carried)
+	await _go(1.92, -4.85)
+	await _go(1.92, 1.45)
+	await _go(-0.6, 3.8)
+	await _press(&"nest_use")
+	_check("deposited", garden.storage == held and held.size() == 2)
+	await _go(-3.6, 3.8)
+	await _go(-0.6, 3.8)
+	for i in 2:
+		await _press(&"nest_take")
+	held.reverse()
+	_check("same_cargo", bag.carried == held and _count("berry") == 1 and _count("stone") == 1)
+	await _press(&"cargo_eat")
+	await _ticks(24)
+
+
+func _garden_trip() -> void:
+	await _gel_trip()
+	await _go(2.25, 0.1)
+	await _go(2.57, -2.7)
+	await _press(&"cargo_collect")
+	_check("wild", _count("mycelium") == 1)
+	await _go(2.25, 0.6)
+	await _go(-0.6, 3.8)
+	_check("substrate", _count("substrate") == 1)
+	await _press(&"bed_plant")
+	_check("planted", garden.installed.has("mycelium_bed"))
+	await _gel_trip()
+	await _press(&"pool_build")
+	_check("pool", garden.installed.has("nutrient_pool"))
+	for i in 2:
+		await _wait_for("mycelium_bed")
+		await _go(-2.7, 5.34)
+		await _press(&"cargo_collect")
+		_check("harvest", _count("mushroom") == 1)
+		await _go(-0.6, 3.8)
+		await _press(&"bowl_interact")
+		await _ticks(90)
+	_check("two_meals", is_equal_approx(route.colony.home.volume, 0.85))
+
+
+func _second_hill() -> void:
+	await _go(-4.7, 5.55)
+	await _go(-7.55, 5.55)
+	await _gm_action("stone")
+	await _ticks(26)
+	_check("stone_before_wheat", state.form_id == "stone")
+	await _go(-7.37, 1.9)
+	await _press(&"cargo_collect")
+	_check("grain", _count("grain") == 1)
+	await _go(-7.55, 5.55)
+	await _hill()
+	_check("flour", _count("flour") == 1)
+	await _go(-0.6, 3.8)
+	for i in 2:
+		await _press(&"nest_use")
+	await _mill_berries()
+	await _go(-0.6, 3.8)
+	for i in 2:
+		await _press(&"nest_take")
+	await _go(-3.5, 4.2)
+	await _go(-0.6, 3.8)
+	_check("mash", _count("mash") == 1)
+	await _press(&"bowl_interact")
+	await _ticks(90)
+	_check("last_meal", route.colony._home_grown() and garden.nutrition == 5)
+
+
+func _mill_berries() -> void:
+	await _go(-1.7, 1.6)
+	await _go(-1.7, -4.1)
+	await _go(-3.38, -3.55)
+	for i in 3:
+		await _press(&"cargo_collect")
+	_check("berries", _count("berry") == 3)
+	await _go(-3.4, -4.45)
+	await _gm_action("stone")
+	await _ticks(28)
+	await _press(&"cargo_collect")
+	_check("tool", _count("stone") == 1)
+	await _go(-1.7, -4.35)
+	await _go(-1.7, 5.6)
+	await _hill()
+	_check("pulp", _count("pulp") == 1 and _count("stone") == 1)
+
+
+func _hill() -> void:
+	await _go(-9.8, 5.6)
+	await _go(-9.8, -1.42)
+	_check("climbed", _at().y > 1.0)
+	_check("intact_at_top", _count("berry") == 3 or _count("grain") == 1)
+	for id in ["rock", "water"]:
+		await _gm_action(id)
+		await _ticks(15)
+	_check("water", state.form_id == "water")
+	await _go(-9.8, 5.55)
+	_check("milled_at_bottom", _count("flour") == 1 or _count("pulp") == 1)
+	await _go(-4.7, 5.55)
+
+
+func _count(kind: String) -> int:
+	return bag.inventory_summary().counts.get(kind, 0)
+
+
+func _at() -> Vector3:
+	return state.body.body_center() - route.origin
+
+
+func _go(x: float, z: float) -> void:
+	var target := Vector2(x, z)
+	var rigid: bool = state.form_id != "water"
+	for tick in 750:
+		var pos := _at()
+		var offset := target - Vector2(pos.x, pos.z)
+		var velocity: Vector3 = state.body.body_velocity()
+		var speed := Vector2(velocity.x, velocity.z)
+		if offset.length() < (0.29 if rigid else 0.17):
+			break
+		var axis := offset.normalized()
+		if rigid:
+			var desired := axis * minf(2.4, sqrt(2.0 * offset.length()))
+			axis = (desired - speed * 0.5).normalized() * (0.22 + desired.length() * 0.16)
+		_drive(axis)
+		await physics_frame
+	_drive(Vector2.ZERO)
+	await _ticks(36 if rigid else 12)
+	var end := _at()
+	print("target=", target, " actual=", end, " ", state.form_id, " ", bag.inventory_summary().counts)
+	if target.distance_to(Vector2(end.x, end.z)) > 0.62:
+		printerr("Missed waypoint ", target)
+		quit(1)
+		await process_frame
+
+
+func _drive(axis: Vector2) -> void:
+	for key in [&"move_left", &"move_right", &"move_forward", &"move_back"]:
+		Input.action_release(key)
+	if absf(axis.x) > 0.001:
+		Input.action_press("move_left" if axis.x < 0 else "move_right", absf(axis.x))
+	if absf(axis.y) > 0.001:
+		Input.action_press("move_forward" if axis.y < 0 else "move_back", absf(axis.y))
