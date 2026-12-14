@@ -1,6 +1,6 @@
 # Simulation data port
 
-The task numbers show dependency order. The source files and shared data are listed in the [design](design.md#source-map). Each task records the relevant source settings and the Godot bindings it creates.
+These tasks measure reference fidelity only. Their numbering and dependencies apply within the reference port. Unfinished examples and camera matching do not block island gameplay. The source files and shared data are listed in the [design](design.md#source-map). Each task records the relevant source settings and the Godot bindings it creates.
 
 See the [runtime record](implementation.md) for the implemented portion of each open task. Open items include input adapters, format and timing differences.
 
@@ -29,7 +29,7 @@ See the [runtime record](implementation.md) for the implemented portion of each 
 - [x] 4.1 Render owner — after 3.2 use the main device in crest_simulation.gd, publish shared arrays through crest_publish.glsl, and bind them in crest_host.gd. Check the driver, sample callbacks and both launch modes with tools/check_crest_panel.gd. The original matched views predate isolation.
 - [x] 4.2 UI owner — after 4.1 connect crest_panel.gd to crest_preview.gd through the GM Sea button. Verify live wind, octave edits and Wakes reset with tools/check_crest_panel.gd on D3D12.
 
-## 5. Restore source features before art direction
+## 5. Restore source features for reference comparisons
 
 - [x] 5.1 Host owner — after 4.2, isolate the graphical launch in islet_graybox.gd and gen/islet.gd. Check the generator, active material and camera nodes with tools/check_crest_panel.gd.
 - [x] 5.2 Import owner — after 1.1, resolve inherited Water.shadergraph properties and package textures in tools/import_crest_data.py. Import locally and check the Wakes overrides.

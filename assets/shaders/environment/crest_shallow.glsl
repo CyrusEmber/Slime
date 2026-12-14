@@ -1,0 +1,184 @@
+#[compute]
+#version 450
+// Shallow Water 1.4.7. H at centres, u and v on the east and north faces.
+// Positions used for advection are in cells. Surface and bed use world metres.
+layout(local_size_x=8,local_size_y=8) in;
+layout(set=0,binding=0) uniform sampler2D state;
+layout(set=0,binding=1,rgba32f) uniform writeonly image2D target;
+layout(set=0,binding=2) uniform sampler2D ground;
+layout(set=0,binding=3) uniform sampler2DArray incident;
+layout(set=0,binding=4,std430) buffer Budget { vec4 balance[]; };
+layout(push_constant,std430) uniform Settings {
+	int pass;
+	float dx;
+	float dt;
+	float gravity;
+	float level;
+	float depth;
+	float friction;
+	float courant;
+	float overshoot;
+	float drain;
+	float evaporation;
+	float push_up;
+	float minimum_depth;
+	float blend_range;
+	float extra;
+	float injectLevel;
+} p;
+
+const ivec2 X=ivec2(1,0), Z=ivec2(0,1);
+const float DRY=0.001;
+int side(){return imageSize(target).x;}
+bool outside(ivec2 i){return any(lessThan(i,ivec2(0))) || any(greaterThanEqual(i,ivec2(side())));}
+bool edge(ivec2 i){return outside(i-1) || outside(i+1);}
+bool river(){return p.injectLevel>0.0;}
+float terrain(ivec2 i){
+	// InitializeGroundHeight: the direct depth probe uses id / resolution.
+	if(river()) return textureLod(ground,vec2(i)/float(side()),0.0).x;
+	return texelFetch(ground,i,0).x;
+}
+float bed(ivec2 i){return max(p.level-p.depth,terrain(i));}
+vec4 cell(ivec2 i){return texelFetch(state,i,0);}
+vec2 uv(vec2 at){return (at+0.5)/float(side());}
+float levelInput(ivec2 i){return textureLod(incident,vec3(uv(vec2(i)),0),0.0).y;}
+float height(vec2 at){return textureLod(state,uv(at),0.0).x;}
+vec2 velocity(vec2 at){
+	return vec2(textureLod(state,uv(at-0.5*X),0.0).y,textureLod(state,uv(at-0.5*Z),0.0).z);
+}
+
+// Advect: backtrace, reverse the prediction and correct the departure point.
+float advect(vec2 at,int channel){
+	float step_size=p.dt/p.dx;
+	vec2 prediction=at-step_size*velocity(at);
+	vec2 predicted_velocity=velocity(prediction);
+	vec2 corrected=prediction-0.5*(prediction+step_size*predicted_velocity-at);
+	if(channel==0) return height(corrected);
+	vec2 face=channel==1?vec2(0.5,0.0):vec2(0.0,0.5);
+	float v=textureLod(state,uv(corrected-face),0.0)[channel];
+	vec4 stencil=channel==1?textureGather(state,uv(at-face),1):textureGather(state,uv(at-face),2);
+	float low=min(min(stencil.x,stencil.y),min(stencil.z,stencil.w));
+	float high=max(max(stencil.x,stencil.y),max(stencil.z,stencil.w));
+	if(v<low || v>high) v=predicted_velocity[channel-1];
+	float drag=p.friction*p.dt/max(0.001,pow(abs(height(corrected)),1.333333));
+	float limit=p.courant*p.dx/p.dt;
+	return clamp(v-abs(v)*v*drag,-limit,limit);
+}
+
+float update_height(ivec2 i,vec4 q,int index){
+	if(edge(i)) return q.x;
+	float pump=0.0,drain=0.0;
+	if(q.x>0.01){
+		vec2 border=abs(vec2(i)/float(side())-0.5);
+		drain=p.drain*smoothstep(0.4,0.5,max(border.x,border.y));
+		float wave=levelInput(i);
+		float weight=river()?1.0:4.0*q.w*(1.0-q.w);
+		pump=p.push_up*weight*max(0.0,p.level+wave-(q.x+bed(i)));
+	}
+	vec4 west=cell(i-X),south=cell(i-Z);
+	float east=cell(i+X).x,north=cell(i+Z).x;
+	float avg=0.25*(west.x+east+south.x+north);
+	float adjustment=max(0.0,avg-2.0*p.dx/(p.gravity*p.dt));
+	vec2 hx=(q.y<=0.0?vec2(q.x,east):vec2(west.x,q.x))-adjustment;
+	vec2 hz=(q.z<=0.0?vec2(q.x,north):vec2(south.x,q.x))-adjustment;
+	float change=-(q.y*hx.y-west.y*hx.x+q.z*hz.y-south.z*hz.x)*p.dt/p.dx;
+	float h=q.x+change+pump+drain-p.evaporation;
+	balance[index]+=vec4(pump,drain,-p.evaporation,max(0.0,-h));
+	return max(0.0,h);
+}
+
+float reduce_peak(ivec2 i,float h){
+	if(edge(i)) return h;
+	float y=h+bed(i);
+	for(int axis=0;axis<2;axis++){
+		ivec2 d=axis==0?X:Z;
+		float a=cell(i-d).x,b=cell(i+d).x;
+		float lo=a+bed(i-d),hi=b+bed(i+d);
+		if(y-lo>2.0*p.dx && y>hi) h+=p.overshoot*(max(0.0,0.5*(h+b))-h);
+		if(y-hi>2.0*p.dx && y>lo) h+=p.overshoot*(max(0.0,0.5*(h+a))-h);
+	}
+	return h;
+}
+
+float accelerate(ivec2 i,ivec2 d,float v,float h){
+	float other=cell(i+d).x;
+	float a=-p.gravity*((other+bed(i+d))-(h+bed(i)))/p.dx;
+	if((h<DRY && other<DRY) || (a<0.0 && other<DRY) || (a>0.0 && h<DRY)) return 0.0;
+	return v+a*p.dt;
+}
+
+// Beach render passes. Keep the MAC state intact for the next substep.
+// ShallowWaterSimulation.compute:34 uses positive FLT_MIN.
+const float EMPTY=1.175494351e-38;
+vec4 display(ivec2 i,vec4 q){
+	float sum=0.0,n=0.0;
+	if(q.x>=DRY){
+		for(int z=-1;z<=1;z++) for(int x=-1;x<=1;x++){
+			ivec2 j=clamp(i+ivec2(x,z),ivec2(0),ivec2(side()-1));
+			if(cell(j).x>=DRY){sum+=cell(j).x+bed(j);n++;}
+		}
+	}
+	return vec4(n>0.0?max(0.0,sum/n-bed(i)):0.0,bed(i)-p.level+p.depth,river()?levelInput(i):0.0,q.w);
+}
+float margin(ivec2 i,float h){
+	float g=bed(i)-p.level;
+	bool mask=p.pass==7;
+	if(mask && h>0.0) return h+g;
+	if(!mask && h>EMPTY) return h;
+	float sum=0.0,n=0.0;
+	for(int z=-1;z<=1;z++) for(int x=-1;x<=1;x++){
+		ivec2 j=i+ivec2(x,z);
+		if(outside(j)) continue;
+		float a=cell(j).x;
+		if(mask){
+			if(a>0.0 && a+bed(j)>bed(i)) return g;
+		}else if(a>EMPTY && a<g){sum+=a;n++;}
+	}
+	return n>0.0?sum/n:EMPTY;
+}
+
+void main(){
+	ivec2 i=ivec2(gl_GlobalInvocationID.xy);
+	if(outside(i)) return;
+	int index=i.y*side()+i.x;
+	// RenderTextureDescriptor.mipCount = 2. Preserve the previous Flow inputs
+	// while Animated Waves advances the state for this frame.
+	if(p.pass==10){
+		imageStore(target,i,cell(i));
+		return;
+	}
+	if(p.pass==11){
+		imageStore(target,i,textureLod(state,uv(vec2(i)),0.0));
+		return;
+	}
+	if(p.pass==0){
+		float depth=p.level-terrain(i);
+		float mask=1.0-clamp((depth-p.minimum_depth)/p.blend_range,0.0,1.0);
+		float h=max(0.0,p.level+(river()?levelInput(i):0.0)-bed(i));
+		imageStore(target,i,vec4(h+p.extra,0,0,mask));
+		balance[index]=vec4(0);
+		return;
+	}
+	vec4 q=cell(i);
+	if(p.pass==1){
+		float sum=0.0,n=0.0;
+		for(int z=-1;z<=1;z++) for(int x=-1;x<=1;x++){
+			ivec2 j=i+ivec2(x,z);
+			if(!outside(j)){sum+=cell(j).w;n++;}
+		}
+		q.w=sum/n;
+	}else if(p.pass==2){
+		q.xyz=vec3(advect(vec2(i),0),advect(vec2(i)+0.5*X,1),advect(vec2(i)+0.5*Z,2));
+	}else if(p.pass==3){
+		q.x=update_height(i,q,index);
+	}else if(p.pass==4){
+		q.x=reduce_peak(i,q.x);
+	}else if(p.pass==5){
+		q.yz=edge(i)?vec2(0):vec2(accelerate(i,X,q.y,q.x),accelerate(i,Z,q.z,q.x));
+	}else if(p.pass==6){
+		q=display(i,q);
+	}else if(p.pass>=7){
+		q.x=margin(i,q.x);
+	}
+	imageStore(target,i,q);
+}

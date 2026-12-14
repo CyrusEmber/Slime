@@ -1,6 +1,6 @@
 # How Crest simulation data moves through a frame
 
-See the [Godot bindings and implementation status](implementation.md).
+This data map governs explicit Crest 5.10 reference runs. Gameplay can reuse kernels without importing the reference configuration. See the [Godot bindings and implementation status](implementation.md).
 
 ## Source map
 
@@ -22,7 +22,7 @@ All paths start at `Packages/com.waveharmonic.crest/Runtime/` in the supplied 5.
 
 ## Shared data before the first pass
 
-Read the package settings, serialized assets and their references together. Track each value back to its class default, asset or scene override. Preserve the source configuration before authoring any island presets. Keep the package and extracted Unity sources outside version control.
+Read the package settings, serialized assets and their references together. Track each value back to its class default, asset or scene override. Preserve the source configuration in reference fixtures. Keep the package and extracted Unity sources outside version control.
 
 Use `Scripts/Data/Lod.cs`, `Scripts/Data/PersistentLod.cs` and `Shaders/Library/Cascade.hlsl` for grid layout and lifetime. Each layer needs its resolution, format, slice count, snapped origin, texel size, scale and sampling rules. Track previous transforms and buffers only where the source uses them. Preserve the source behavior for a disabled layer.
 

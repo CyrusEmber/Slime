@@ -1,10 +1,10 @@
 # Port Crest 5.10.0 simulation data to Godot
 
-**Source port first**
+**Crest 5.10 reference and comparison only.** The [gameplay proposal](../adapt-crest-for-slime/proposal.md) owns the default island. The reference tracks source fidelity, including unfinished example work. Its task list does not gate gameplay. The separate legacy renderer remains an explicit comparison.
 
 ## Why
 
-Waves, foam, buoyancy and rendering all read water data. If we change what a channel means, every system that reads it can produce a different result. Our first step is to bring the complete Crest simulation data pipeline into Godot.
+Waves, foam, buoyancy and rendering all read water data. If we change what a channel means, every system that reads it can produce a different result. The reference captures the Crest simulation pipeline for comparison in Godot.
 
 ## What Changes
 
@@ -18,13 +18,13 @@ Start with the [data map](design.md#source-map). The [tasks](tasks.md) follow th
 
 ## Scope
 
-**Now.** Port the data needed for waves, interaction, currents, foam, shoreline color, shadows and water queries. Include the source input and sampling code that makes those fields work.
+**Reference data.** Port the data needed for waves, interaction, currents, foam, shoreline color, shadows and water queries. Include the source input and sampling code that makes those fields work.
 
-**Feature restoration.** Use the original 5.10.0 algorithms and settings for slime and hull interactions, floating objects, spectrum editing, lake and storm configurations, physically based shading, bioluminescence, planar and internal reflections and underwater rendering. Retain the separate Shallow Water Simulation deferral. Keep the island terrain, body shapes and controls as host inputs. Isolate all earlier water implementations behind comparison mode. A missing port must stay visibly unsupported. No style tuning or custom presets until the functional port is complete.
+**Feature restoration.** Use the original 5.10.0 algorithms and settings for slime and hull interactions, floating objects, spectrum editing, lake and storm configurations, physically based shading, bioluminescence, planar and internal reflections and underwater rendering. Retain the separate Shallow Water Simulation deferral. Keep the island terrain, body shapes and controls as host inputs. Isolate all earlier water implementations behind comparison mode. A missing port must stay visibly unsupported. Keep source defaults intact in reference captures. Gameplay presets and shallow domains have separate acceptance.
 
 ## Impact
 
-Keep the previous renderer available for comparison. Do not use it to fill gaps in Crest data. On Windows, prefer Direct3D 12 for Forward+. Use Crest by default in the graphical island. Require an explicit comparison launch to run earlier water. The headless test harness keeps its existing fixtures. The [earlier trial](trial.md) is a historical record only.
+Keep the previous renderer available for comparison. Do not use it to fill gaps in Crest data. On Windows, prefer Direct3D 12 for Forward+. Use the imported configuration only in the explicit source preview and its fixtures. Require an explicit comparison launch to run earlier water. The headless test harness keeps its existing fixtures. The [earlier trial](trial.md) is a historical record only.
 
 ## Vocabulary
 

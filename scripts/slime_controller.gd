@@ -83,6 +83,9 @@ var _volume := 0.0
 var _water: Dictionary = {}
 var _in_water := false
 var water_sampler: Node
+var _water_recovering := false
+var _water_support := Vector3.ZERO
+var _water_generation := -1
 var _water_lift := 0.0
 var water_force := Vector3.ZERO
 var _water_slope := Vector2.ZERO
@@ -246,6 +249,7 @@ func _physics_process(delta: float) -> void:
 	_absorb_rebound(vel, delta)
 	if resist_folds:
 		_resist_folds(delta)
+	var confirm_contact := true
 	if water_enabled and is_instance_valid(water_sampler):
 		var at := Vector2(_center.x, _center.z)
 		var water: Dictionary = water_sampler.sample(self, at, pow(3.0 * _volume / (4.0 * PI), 1.0 / 3.0))
@@ -255,8 +259,25 @@ func _physics_process(delta: float) -> void:
 			var floating := preload("res://scripts/environment/crest_floating.gd")
 			var acceleration := floating.slime_acceleration(water_sampler.crest_preview.floating_box,
 					water, _center, pow(3.0 * _volume / (4.0 * PI), 1.0 / 3.0), float(_water.level), vel)
+			confirm_contact = water.status != "unavailable"
+			if water.has("generation") and _water_generation != water.generation:
+				_water_generation = water.generation
+				_water_recovering = false
+				_in_water = water.valid and float(_water.level) + water.height - _lowest_point.y > WATER_ENTRY_DEPTH
+				confirm_contact = false
+			if water.status == "dry":
+				_in_water = false
+				confirm_contact = false
+				_water_recovering = false
+			if water.status == "unavailable" and not water.get("estimate", false):
+				_water_recovering = true
+			if _water_recovering:
+				var recovered := _water_support.move_toward(acceleration, 120.0 * delta)
+				_water_recovering = not confirm_contact or not recovered.is_equal_approx(acceleration)
+				acceleration = recovered
+			_water_support = acceleration
 			water_force = acceleration * total_mass
-			if diving and not acceleration.is_zero_approx():
+			if diving and not acceleration.is_zero_approx() and (water.valid or water.get("estimate", false)):
 				water_force.y -= (total_mass - _cargo_mass) * float(_water.dive_accel_mps2)
 			for i in _points.size():
 				apply_force(i, water_force / _points.size())
@@ -267,7 +288,8 @@ func _physics_process(delta: float) -> void:
 		_water_lift = 0.0
 		_water_slope = Vector2.ZERO
 		_apply_water_forces(vel, diving)
-	_check_water_contact(vel)
+	if confirm_contact:
+		_check_water_contact(vel)
 	_prev_center = c
 
 func _can_dive(center: Vector3) -> bool:

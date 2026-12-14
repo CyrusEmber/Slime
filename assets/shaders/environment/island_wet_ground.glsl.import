@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bum5a0ehe5vjm"
+path="res://.godot/imported/island_wet_ground.glsl-9e5ea49e658274cd62676f2cc949e1af.res"
+
+[deps]
+
+source_file="res://assets/shaders/environment/island_wet_ground.glsl"
+dest_files=["res://.godot/imported/island_wet_ground.glsl-9e5ea49e658274cd62676f2cc949e1af.res"]
+
+[params]
+

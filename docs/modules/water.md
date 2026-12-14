@@ -7,8 +7,14 @@ owner_files:
   - scripts/environment/rigid_water_body.gd
   - assets/shaders/environment/water_clip.gdshaderinc
   - scripts/environment/water_animate.gd
+  - scripts/environment/water_domains.gd
   - scripts/environment/crest_data.gd
   - scripts/environment/crest_simulation.gd
+  - scripts/environment/crest_shallow.gd
+  - scripts/environment/island_shallows.gd
+  - scripts/environment/island_stream.gd
+  - assets/shaders/environment/island_wet_ground.glsl
+  - assets/shaders/environment/crest_shallow.glsl
   - assets/shaders/environment/crest_fft.glsl
   - assets/shaders/environment/crest_fields.glsl
   - assets/shaders/environment/crest_publish.glsl
@@ -22,6 +28,7 @@ owner_files:
   - scripts/gen/crest_scene.gd
   - scripts/environment/crest_visibility.gd
   - scripts/environment/crest_host.gd
+  - scripts/environment/crest_mesh.gd
   - scripts/environment/crest_contacts.gd
   - scripts/environment/crest_floating.gd
   - scripts/environment/crest_camera.gd
@@ -61,13 +68,47 @@ owner_files:
 
 The [island generator](islet-environment.md) creates the water and binds it to the camera and player.
 
-The graphical island defaults to the Crest 5.10 source port. The legacy renderer and wake solver remain available with `./run-slime.ps1 -LegacyWater`. Headless fixtures use the earlier analytic controls. Shallow Water Simulation is deferred.
+The graphical island defaults to the Crest 5.10 source port. The legacy renderer and wake solver remain available with `./run-slime.ps1 -LegacyWater`. Headless fixtures use the earlier analytic controls. The island ocean uses the Beach solver from Shallow Water 1.4.7.
 
 ## DX12 island preview
 
-Run the importer below before F5 or `./run-slime.ps1`. A missing package does not select a fallback. The launcher log under `screenshots/islet/crest510/preview-<pid>.log` identifies the graphics driver and reports `CREST_LIVE` when the arrays are published. See the [implementation record](../../openspec/changes/add-parametric-water/implementation.md#direct3d-12-preview) for the remaining differences.
+F5 and `./run-slime.ps1` use the island profile and three pattern textures in `data/island_water/`. An unresolved spectrum stops startup. Only explicit reference previews require the imported data below. The launcher log under `screenshots/islet/crest510/preview-<pid>.log` identifies the graphics driver and reports `CREST_LIVE` when the arrays are published. See the [implementation record](../../openspec/changes/add-parametric-water/implementation.md#direct3d-12-preview) for the remaining differences.
 
-Use `./run-slime.ps1 -CrestSample Waterfall` to run a package water configuration on the island. Other choices are Wakes, Storm, Main, Boat, Boats, Ripples and Stylized. These use the sample layer switches. Island keeps all eleven layers active. Terrain, props and camera belong to the island.
+Use `./run-slime.ps1 -CrestSample Waterfall` to run a package water configuration on the island. Other choices are Wakes, Storm, Main, Boat, Boats, Ripples and Stylized. These use the sample layer switches. The ocean island keeps all eleven layers active. The isolated quiet test uses depth, dynamic waves and wave composition only. Terrain, props and camera belong to the island.
+
+Run the GPU fixture with `python tools/capture.py --script res://tests/test_crest_data.gd -- --island-only` and the matched play check with `python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- fresh_label`. The latter uses the current desktop size. Use a dedicated query owner for diagnostics. Changing an active probe’s width resets its contact generation.
+
+### Island coverage
+
+The island uses the 512² terrain and reef raster at 0.125 m per cell. Four-connected wet cells reaching the boundary share the ocean. Enclosed components start with zero ambient gain. The coverage texture masks the displaced surface and the underwater near plane in world coordinates. A provider revision invalidates previous samples. After replacing the existing bed texture contents, call `crest_preview.refresh_bed()`. Resizing the raster or adding the first regional forcing map requires a new provider. Rebuilding currently clears persistent GPU histories for the whole island.
+
+Before startup, `crest_host.regions` can supply region dictionaries containing a name, row-major cell weights, a level offset in metres, a world XZ current in m/s, wave gain and an extinction multiplier. Weights at each authored cell must sum to one. Regional current settings supply prescribed motion separately from the River solver.
+
+Run `./verify.ps1 water_domains crest_data` for connectivity and configuration. Use `python tools/capture.py --script res://tests/test_water_domains.gd` for GPU checks and `python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- domaincheck --domains` for the temporary gate fixture. See [domain review](../../openspec/changes/adapt-crest-for-slime/domains-review.md).
+
+### Island shallows
+
+The ocean samples incoming cascades before dynamic wakes and advances at 0.01 s per step on the terrain raster. The Beach preset pumps at the depth transition and drains near the open perimeter. The Slime adapter excludes closed lakes from the ocean depth probe and output. Flow uses the previous two-level velocity texture and the original additive injection. A separate terrain pass reads the solver state for sand wetness. Calm clears the shallow overlay. Camera and contact views share one simulation. The surface and volume read current inundation, while sand retains a drying mark after retreat. Bed replacement clears that history. See the [comparison and remaining limits](../../openspec/changes/adapt-crest-for-slime/shallows-review.md).
+
+The island query exposes shallow_depth (m), shallow_discharge (m²/s, XZ) and shallow_weight (shape blend). Divide discharge by positive shallow depth for passive tracing. Gameplay continues to use the existing composed flow. Run the island measurement script with a label and --transport for a passive marker and a dry control on a temporary 10% slope.
+
+### Island stream
+
+F5 uses both simulation inputs. Island generation cuts the stream into the southeast slope using the same height function for terrain, collision and the PCG bed. The head is downhill from the island centre. The Level input fills the source and gravity drives the flow toward the coast. IslandStream supplies a 16 m local domain at 0.0625 m spacing using the River preset. Above the sea datum, wet stream cells supply height, current, foam and the wet mark. Beach owns the ocean. There is no second contact impulse or return-wave source. Calm suspends both domains.
+
+For a separate package-terrain review, prepare local inputs with Python and NumPy using tools/crest_river.py and the path to the supplied 1.4.7 unitypackage. Run Godot with --script res://tools/review_crest_river.gd. The review uses a 70 m domain and two lake inputs. It is independent of F5.
+
+### Island contact waves
+
+The active camera supplies the corrected XZ centre and height for simulation, surface and underwater sampling. The mesh combines a central patch and twelve rotated tiles per ring. Each ring doubles in size. The shader snaps the tiles, moves alternate vertices to the coarser grid and blends the displacement at the same time. Terrain and domain coverage stay fixed in world space. Foam uses its own 256² slices at 30 Hz. Each slice samples its own snapped grid and can fetch history from the next coarser slice. The island preset leaves prewarming off.
+
+Island soft and rigid bodies in water use additional simulation viewpoints. Nearby bodies share the finest region. The nearest covering viewpoint supplies depth, level, flow and wave queries at the minimum base scale. The rendering camera supplies visual fields. The views share spectrum, forcing, clock and scratch storage. Each extra view costs 20.25 MiB of dynamic history at nine 384² float4 slices and repeats the passes through wave composition. Views retire when their hosts leave the query batch or terrain changes.
+
+The 16 ocean bands feed nine view cascades. Dynamic Waves maintains nine 384² slices and reprojects their history when the view moves or changes scale. At base scale 4 the finest slice spans 16 m at 1/24 m per cell. After the ambient query, contact displacement combines from coarse to fine and is added once before foam, full queries and rendering. Horizontal and Clamp control the lateral displacement. The island player uses the 0.5 m wake profile with game weight 0.35 and Crest component damping 0.05.
+
+Island player buoyancy uses Crest's AfterAnimatedWaves collision layer (floating box layer 1). It retains ambient waves and level offsets. Drag uses the smallest wave velocity by magnitude from three samples plus flow once. History belongs to the probe generation. The full surface still drives contact placement, crossing events and rendering. The layer excludes all dynamic contacts from player support, including other wakes. Distinguishing returning waves requires the later body coupling work.
+
+Run `python tools/capture.py --script res://tests/test_water_surface.gd` for simultaneous impacts. Append `--surface` or `--contact-entry` to the matched play command for optics or a six-second drop. The separate `--calm-entry` check still requires a peak of at most 0.1 mm. See the [surface review](../../openspec/changes/adapt-crest-for-slime/surface-review.md).
 
 ### Standalone package scenes
 
@@ -77,7 +118,7 @@ Run `./run-slime.ps1 -CrestSample Examples` for the 22 entries listed by Example
 
 ### Editing
 
-Press Tab and select Sea. Island starts with the imported spectrum and wind. Selecting a spectrum changes the FFT asset and removes any Storm swell. **Storm (FFT + swell)** loads both wave sources and Storm wind controls. It leaves the island camera, terrain, lighting and material in place. **Reset** followed by the renderer name restores the starting wave settings. **Advanced FFT** provides manual and Pierson-Moskowitz power, per-band chop, time and attenuation. Reset FFT reloads the selected asset.
+Press Tab and select Sea. On the island, toggle **Calm water** beside the spectrum selector to suspend wind waves and swell across the island. Local contact ripples, buoyancy and currents stay active. Untick to resume the selected spectrum. Reset Island and restart clear the toggle. This diagnostic is excluded from saved presets. Selecting a spectrum changes the FFT asset and removes any Storm swell. **Storm (FFT + swell)** loads both wave sources and Storm wind controls. It leaves the island camera, terrain, lighting and material in place. **Reset** followed by the renderer name restores the starting wave settings. **Advanced FFT** provides manual and Pierson-Moskowitz power, per-band chop, time and attenuation. Reset FFT reloads the selected asset.
 
 Interactions lists the five Wakes sphere settings. The slime supplies its actual radius. Hulls use the separate Boats_Probes bow and stern transforms. The remaining pages cover foam, fields, shadows, camera, optics and buoyancy. Buoyancy model 0 uses probes and model 1 aligns to the filtered normal.
 

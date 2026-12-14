@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dc1fxcc6w0ubc"
+path="res://.godot/imported/crest_shallow.glsl-b0b59dde25869f05adc70d3edcbd08af.res"
+
+[deps]
+
+source_file="res://assets/shaders/environment/crest_shallow.glsl"
+dest_files=["res://.godot/imported/crest_shallow.glsl-b0b59dde25869f05adc70d3edcbd08af.res"]
+
+[params]
+

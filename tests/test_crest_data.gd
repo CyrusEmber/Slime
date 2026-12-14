@@ -17,6 +17,21 @@ func _check(ok: bool, message: String) -> void:
 
 
 func _run() -> void:
+	var island: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Data.ISLAND_PATH))
+	if OS.get_cmdline_user_args().has("--missing-spectrum"):
+		island.spectra.erase(island.selected)
+		var refused := not Data.new().configure_island(island)
+		print("MISSING_SPECTRUM_REFUSED ", refused)
+		quit(int(not refused))
+		return
+	_check(Data.new().configure_island(island), "Island profile")
+	_check_queries()
+	if DisplayServer.get_name() != "headless":
+		_check_quiet(island)
+	if OS.get_cmdline_user_args().has("--island-only"):
+		print("ISLAND_RUNTIME_PASS ", not failed)
+		quit(int(failed))
+		return
 	var path := Data.DEFAULT_PATH
 	# A clean checkout has no proprietary package. Exercise the scheduling
 	# contract there as well, without manufacturing sample assets.
@@ -27,7 +42,7 @@ func _run() -> void:
 	_check(fixture.steps(0, 0.1) == 3, "Catch-up substeps")
 	_check(fixture.cascade(0, 2, Vector2(-0.1, 0.4), 4) == Vector4(-0.25, 0.25, 0.25, 64), "Cascade")
 	if not FileAccess.file_exists(path):
-		print("Local package absent. Only scheduling and cascade checks ran.")
+		print("Local package absent. Island and scheduling checks ran.")
 		quit(int(failed))
 		return
 	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -151,3 +166,97 @@ func _exercise(data: Data, all: bool) -> void:
 			else:
 				_check(q.FlowLod.is_zero_approx() and q.ShadowLod.is_zero_approx(), "Disabled input")
 	sim.close()
+
+
+func _check_queries() -> void:
+	const Preview := preload("res://scripts/environment/crest_preview.gd")
+	const Host := preload("res://scripts/environment/crest_host.gd")
+	var preview := Preview.new()
+	var owner := Node3D.new()
+	var id := owner.get_instance_id()
+	preview.sample_fields(owner, Vector2.ZERO, 0.2)
+	var result: Dictionary = preview._requests[id].duplicate()
+	result.merge({"tick": 0, "time": 1.0, "FlowLod": Vector4.ZERO, "DepthLod": Vector4(1, 0, 0, 0),
+			"AnimatedWavesLod": Vector4(0, 0.2, 0, 0.1), "ClipLod": Vector4.ZERO,
+			"anchor_time": 0.9, "anchor_wave": Vector4.ZERO, "normal": Vector3.UP, "slope": Vector2.ZERO})
+	Preview.set_motion(result, Vector4.ZERO)
+	_check(result.wave_velocity.length() < 0.0001, "Frozen slope")
+	result.after_animated = result.AnimatedWavesLod
+	result.incident_velocity = Vector3.ZERO
+	var probe := {}
+	var motion := {"time": 0.0, "flow_velocity": Vector3.RIGHT, "incident_velocity": Vector3.UP}
+	for speed in [2.0, 1.0, 8.0]:
+		motion.time += 1.0
+		motion.incident_velocity = Vector3.UP * speed
+		Host.support_velocity(motion, probe)
+	_check(Host.support_velocity(motion, probe) == Vector3(1, 1, 0), "Filter before flow")
+	_check(probe.velocities[1] == Vector3.UP, "Repeated sample advanced drag history")
+	const Floating := preload("res://scripts/environment/crest_floating.gd")
+	var box := {"_CenterToBottomOffset": -1.0, "_MaximumBuoyancyForce": 100.0,
+			"_BuoyancyForceStrength": 10.0, "_Drag": {"x": 2.0, "y": 3.0, "z": 1.0}}
+	var water := {"valid": true, "height": 0.4, "surface_velocity": Vector3.UP * 9,
+			"support_height": 0.1, "support_velocity": Vector3.RIGHT}
+	var force := Floating.slime_acceleration(box, water, Vector3.ZERO, 0.5, 0.0, Vector3.ZERO)
+	_check(force.is_equal_approx(Vector3(2, 17.28, 0)), "Ambient buoyancy and current without wake feedback")
+	result.FlowLod.x = 2.0
+	Preview.set_motion(result, Vector4.ZERO)
+	_check(result.surface_velocity.distance_to(Vector3(2, 0, 0)) < 0.0001, "Drift")
+	var state := {}
+	var first := Host.describe(result, state, 0, 0.3, 2)
+	_check(first.status == "wet" and not first.immersed and is_equal_approx(first.depth, 1.2), "Column")
+	var gap := Host.describe(result, state, 0, 0, 5)
+	_check(gap.estimate and gap.status == "unavailable" and gap.crossing == "", "Missing readback")
+	result.time += 0.1
+	result.tick = 6
+	_check(Host.describe(result, state, 0, 0, 7).crossing == "entry", "Net entry")
+	_check(Host.describe(result, state, 0, 0, 8).crossing == "", "Duplicate entry")
+	result.time += 0.1
+	result.AnimatedWavesLod.y = -0.1
+	_check(Host.describe(result, state, 0, 0, 9).crossing == "exit", "Moving surface")
+	result.ClipLod.x = 1
+	_check(Host.describe(result, state, 0, 0, 9).status == "dry", "Clip")
+	var fields := {}
+	fields[id] = result
+	preview._accept(6, fields)
+	_check(preview._samples.has(id), "Accepted sample")
+	var earlier := result.duplicate()
+	earlier.time -= 0.1
+	fields[id] = earlier
+	preview._accept(5, fields)
+	_check(preview.rejected == 1 and preview._samples[id].time == result.time, "Out of order")
+	fields[id] = result
+	preview.forget_body(owner)
+	preview.sample_fields(owner, Vector2.ZERO, 0.2)
+	preview._accept(6, fields)
+	_check(preview._samples.is_empty() and preview.rejected == 2, "Delayed generation")
+	owner.free()
+
+
+func _check_quiet(profile: Dictionary) -> void:
+	for cycle in 3:
+		var data := Data.new()
+		_check(data.configure_island(profile, true), "Quiet setup")
+		_check(data.history_texels == 9 * 384 * 384, "Dynamic wave history")
+		var sim := Simulation.new()
+		if not sim.start(data):
+			_check(false, "Quiet GPU setup")
+			sim.close()
+			return
+		sim.constants.DepthLod = Vector4(-2, 2, 0, 0)
+		var query := PackedVector4Array([Vector4(0.25, 0, 0, 0)])
+		var sphere := [{"position": Vector3.ZERO, "radius": 0.36, "velocity": Vector3(1, -1, 0)}]
+		var peak := 0.0
+		for frame in 8:
+			_check(sim.submit(1.0 / 60, Vector2.ZERO, 4.0, query, sphere if frame in [1, 2] else []), "Quiet submit")
+			var fields := sim.fetch()
+			if fields.size() != 1:
+				_check(false, "Quiet readback")
+				break
+			var height: float = fields[0].AnimatedWavesLod.y
+			if frame == 0:
+				_check(is_zero_approx(height), "Quiet at rest")
+			peak = maxf(peak, absf(height))
+		print("QUIET peak=", peak, " fft=", sim.fft_dispatches, " buffer_bytes=", sim.buffer_bytes)
+		_check(peak > 0 and sim.fft_dispatches == 0, "Quiet interaction")
+		sim.close()
+		_check(sim.buffer_bytes == 0 and sim._buffers.is_empty(), "Buffer retirement")

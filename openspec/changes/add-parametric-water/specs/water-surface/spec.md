@@ -2,7 +2,7 @@
 
 ### Requirement: Simulation layers and composed fields
 
-The port SHALL support the eleven simulation layers registered by Crest 5.10.0. It SHALL preserve their order, enabled states, channel definitions and history dependencies. Animated Waves SHALL use the source spectrum, FFT, composition and level packing passes.
+The explicit Crest 5.10 reference port SHALL support the eleven simulation layers registered by Crest 5.10.0. It SHALL preserve their order, enabled states, channel definitions and history dependencies. Animated Waves SHALL use the source spectrum, FFT, composition and level packing passes.
 
 #### Scenario: Pack the level offset
 - **WHEN** a configuration enables local water level and wave displacement
@@ -19,10 +19,10 @@ Windows SHALL prefer Direct3D 12. The explicit Crest preview SHALL draw the comp
 
 ### Requirement: Isolated source port
 
-Graphical island launches SHALL use the Crest source port by default. Prior water renderers, interaction kernels, buoyancy forces and camera effects SHALL remain inactive outside explicit comparison mode. The port SHALL restore source functionality before any aesthetic adjustment.
+An explicit source preview SHALL use the imported Crest 5.10 configuration in isolation. It SHALL preserve source defaults and report unsupported bindings. Legacy comparison, source preview and game-owned island water SHALL remain mutually exclusive.
 
 #### Scenario: Start the island with the imported package
-- **WHEN** the graphical island starts without a comparison flag
+- **WHEN** a reference run requests the imported island configuration
 - **THEN** the Crest host supplies displacement, contact waves, optical fields, body queries and camera bindings
 - **AND** unresolved required inputs produce an error without activating an earlier implementation
 

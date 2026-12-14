@@ -71,6 +71,12 @@ func _create() -> void:
 	_rd = RenderingServer.get_rendering_device()
 	if _rd == null:
 		return
+	_allocate(RenderingServer.texture_get_rd_texture(_bed.get_rid()))
+	if _sets.size() == 4:
+		_publish.call_deferred(_states[0], _history[0])
+
+
+func _allocate(bed_rid: RID) -> void:
 	_shader = _rd.shader_create_from_spirv(KERNEL.get_spirv())
 	if not _shader.is_valid():
 		return
@@ -107,7 +113,6 @@ func _create() -> void:
 	format.width = 1
 	format.height = 1
 	_empty = _rd.texture_create(format, RDTextureView.new())
-	var bed_rid := RenderingServer.texture_get_rd_texture(_bed.get_rid())
 	_samples = _rd.storage_buffer_create((SECTORS + 1) * 16)
 	_contacts = _rd.storage_buffer_create(16 * 4 + 16 + 8 * 64)
 	if not (_sampler.is_valid() and bed_rid.is_valid() and _samples.is_valid()):
@@ -128,7 +133,6 @@ func _create() -> void:
 		if not uniforms.is_valid():
 			return
 		_sets.append(uniforms)
-	_publish.call_deferred(_states[0], _history[0])
 
 
 func _publish(rid: RID, history: RID) -> void:

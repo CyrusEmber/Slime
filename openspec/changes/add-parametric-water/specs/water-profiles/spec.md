@@ -2,7 +2,7 @@
 
 ### Requirement: Crest simulation inputs
 
-The data port SHALL preserve the source configuration, asset references, defaults, overrides and per-layer settings from Crest 5.10.0. Spectrum inputs SHALL retain their original units and octave order.
+The explicit Crest 5.10 reference port SHALL preserve the source configuration, asset references, defaults, overrides and per-layer settings from Crest 5.10.0. Spectrum inputs SHALL retain their original units and octave order.
 
 #### Scenario: Resolve source values
 - **WHEN** a source configuration supplies an override and leaves another setting unset
@@ -10,17 +10,17 @@ The data port SHALL preserve the source configuration, asset references, default
 
 ### Requirement: Live Crest preview controls
 
-The island Crest preview SHALL allow live wind and spectrum edits without changing the imported assets or comparison modes.
+The explicit Crest reference preview SHALL allow live wind and spectrum edits without changing the imported assets or comparison modes.
 
 #### Scenario: Restore package settings
-- **WHEN** a player opens Sea in a fresh island
+- **WHEN** a reviewer opens Sea in a fresh Wakes reference preview
 - **THEN** the 14 power values and switches, wind and foam settings come from Wakes
 - **AND** selecting another imported spectrum changes its wave settings without overwriting the package
 - **AND** the renderer reset restores the original spectrum and wind
 
 ### Requirement: Source renderer selection
 
-The preview SHALL use the selected sample's resolved water components and enabled layers on the island.
+The reference preview SHALL use the selected sample's resolved water components and enabled layers on the island.
 
 #### Scenario: Waterfall mesh inputs
 - **WHEN** Waterfall is selected
@@ -29,7 +29,7 @@ The preview SHALL use the selected sample's resolved water components and enable
 
 ### Requirement: Local water edits
 
-The preview SHALL store tuning and editable areas in explicit local slots scoped to the source package and renderer.
+The reference preview SHALL store tuning and editable areas in explicit local slots scoped to the source package and renderer.
 
 #### Scenario: Restore an area
 - **WHEN** the player saves a flow area, clears it and loads the slot
@@ -41,7 +41,7 @@ The preview SHALL store tuning and editable areas in explicit local slots scoped
 
 ### Requirement: Standalone source scenes
 
-The launcher SHALL offer independent source scenes and preserve the default island entry.
+Reference tools SHALL support independent source scenes without changing the default island entry or requiring sample content for gameplay.
 
 #### Scenario: Exercise package examples
 - **WHEN** the player selects Examples

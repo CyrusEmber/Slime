@@ -247,13 +247,6 @@ func _water() -> void:
 	surface.set_shader_parameter("water_extent", extent)
 	surface.set_shader_parameter("water_level", level)
 	var water := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	# Preserve a fine central grid and expand the outer cells to the camera horizon.
-	surface.set_shader_parameter("crest_horizon", camera.far)
-	plane.size = Vector2.ONE * 64.0
-	plane.subdivide_width = 511
-	plane.subdivide_depth = 511
-	water.mesh = plane
 	water.material_override = surface
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.extra_cull_margin = camera.far
