@@ -5,6 +5,7 @@ extends RefCounted
 const GRID := 6
 const ENTRY_RESET_M := 0.025
 
+var _crest: RefCounted
 var _body: RigidBody3D
 var _collider: CollisionShape3D
 var _ripple_field: Node
@@ -15,6 +16,9 @@ var _axis_index := 1
 var _samples := PackedVector3Array()
 var _point_fraction: float
 var _level: float
+var _lift := 0.0
+var _slope := Vector2.ZERO
+var flow_velocity := Vector3.ZERO
 var _gravity: float
 var _density: float
 var _gain: float
@@ -55,6 +59,11 @@ func configure(
 		push_error("Water buoyancy supports cylinder, box and sphere colliders.")
 		return
 
+	_crest = null
+	_samples.clear()
+	_resolve_crest()
+	if _crest:
+		return
 	for z in GRID:
 		for y in GRID:
 			for x in GRID:
@@ -72,6 +81,8 @@ func lowest_height() -> float:
 
 
 func submerged_fraction() -> float:
+	if _crest:
+		return _crest.fraction
 	var pose := _collider.global_transform
 	var half_cell := _half_cell_height(pose.basis)
 	var fraction := 0.0
@@ -80,11 +91,37 @@ func submerged_fraction() -> float:
 	return fraction * _point_fraction
 
 
+func _resolve_crest() -> void:
+	var field := _ripple_field
+	var host := _body.get_parent()
+	while host and not field:
+		field = host.get_node_or_null("Ripples")
+		host = host.get_parent()
+	if field and field.has_method("submit_body"):
+		_ripple_field = field
+		_crest = preload("res://scripts/environment/crest_floating.gd").new()
+
+
 func step(delta: float) -> bool:
+	# Inventory items can be configured before they enter the island tree.
+	if not _ripple_field and _body.is_inside_tree():
+		_resolve_crest()
+	if _crest:
+		if not is_instance_valid(_ripple_field):
+			return false
+		var afloat: bool = _crest.step(_body, _collider, _size, _volume, _density, _ripple_field, _gravity)
+		flow_velocity = _crest.flow_velocity
+		return afloat
 	if _samples.is_empty():
 		return false
 	var pose := _collider.global_transform
-	var clearance := pose.origin.y - _vertical_half_extent(pose.basis) - _level
+	if is_instance_valid(_ripple_field) and "sea" in _ripple_field and is_instance_valid(_ripple_field.sea):
+		var sample: Dictionary = _ripple_field.sea.sample(_body, Vector2(pose.origin.x, pose.origin.z), _size[_axis_index] * 0.34)
+		var blend := 1.0 - exp(-delta * 18.0)
+		_lift = lerpf(_lift, sample.height, blend)
+		_slope = _slope.lerp(sample.slope, blend)
+		flow_velocity = flow_velocity.lerp(Vector3(sample.velocity.x, 0, sample.velocity.y), blend)
+	var clearance := pose.origin.y - _vertical_half_extent(pose.basis) - _level - _lift - _slope.length() * _size.length() * 0.5
 	if clearance > ENTRY_RESET_M:
 		_entry_armed = true
 	if clearance > 0.0:
@@ -99,11 +136,17 @@ func step(delta: float) -> bool:
 	var weighted_offset := Vector3.ZERO
 	for local in _samples:
 		var point := pose * local
-		var wet := _wet_fraction(point.y, half_cell)
+		var arm := point - pose.origin
+		var wet := _wet_fraction(point.y - _lift - _slope.dot(Vector2(arm.x, arm.z)), half_cell)
 		if wet <= 0.0:
 			continue
 		var offset := point - center
-		var velocity := _body.linear_velocity + _body.angular_velocity.cross(offset)
+		var velocity := _body.linear_velocity + _body.angular_velocity.cross(offset) - flow_velocity
+		if _shape is BoxShape3D:
+			var projected := Vector3(_size.y * _size.z, _size.x * _size.z, _size.x * _size.y)
+			var resistance := projected / maxf(0.001, projected.y)
+			resistance.y = 1.0
+			velocity = pose.basis * ((velocity * pose.basis) * resistance)
 		_body.apply_force(-velocity * drag_per_sample * wet, offset)
 		weighted_offset += (point - pose.origin) * wet
 		wet_fraction += wet
@@ -114,6 +157,8 @@ func step(delta: float) -> bool:
 				Vector3.UP * lift_per_sample * wet_fraction,
 				pose.origin - center + buoyancy_offset)
 	wet_fraction *= _point_fraction
+	if wet_fraction > 0.0 and is_instance_valid(_ripple_field) and _ripple_field.has_method("submit_hull"):
+		_ripple_field.submit_hull(_body, pose, _size, smoothstep(0.0, 0.4, wet_fraction))
 
 	var area := _surface_area(pose.basis)
 	var downward_speed := -_body.linear_velocity.y
@@ -125,7 +170,7 @@ func step(delta: float) -> bool:
 		force *= downward_speed * downward_speed
 		var stop_force := downward_speed * _body.mass * 0.70 / delta
 		_body.apply_central_force(Vector3.UP * minf(force, stop_force))
-	if _entry_armed:
+	if _entry_armed and wet_fraction > 0.0:
 		_entry_armed = false
 		if _ripple_field != null and downward_speed > 0.8:
 			_emit_ripple(pose, area, downward_speed)

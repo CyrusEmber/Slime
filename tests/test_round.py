@@ -48,7 +48,8 @@ class ReviewRoundTest(unittest.TestCase):
         if stage == self.fail_at:
             raise subprocess.CalledProcessError(1, cmd)
         if stage == "shoot":
-            shutil.copytree(self.baseline, self.captures / cmd[6], dirs_exist_ok=True)
+            self.assertEqual(Path(cmd[1]).name, "capture.py")
+            shutil.copytree(self.baseline, self.captures / cmd[cmd.index("--") + 1], dirs_exist_ok=True)
         else:
             subprocess.run(cmd, check=True, capture_output=True)
 

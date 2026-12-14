@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cgwbj5ebewjj1"
+path="res://.godot/imported/crest_fields.glsl-0f7239481f50db9493f65e09049717a2.res"
+
+[deps]
+
+source_file="res://assets/shaders/environment/crest_fields.glsl"
+dest_files=["res://.godot/imported/crest_fields.glsl-0f7239481f50db9493f65e09049717a2.res"]
+
+[params]
+

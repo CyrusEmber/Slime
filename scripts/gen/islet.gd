@@ -15,7 +15,6 @@ var restart_pending := false
 var _render_settings: Dictionary
 var _environment_settings: Dictionary
 var _weather_rig: Node3D
-var _crest: Node3D
 var playable := false
 var shore_trials := false # Only the isolated physics tests use the old shoreline.
 @export var weather_preset := ""
@@ -78,13 +77,10 @@ func _ready() -> void:
 		aim_camera(camera_settings["shots"][0])
 	set_physics_process(shore_trials)
 	camera.cull_mask &= ~Reflection.SHORE_MASK
-	if _crest != null:
-		course.player_state.form_changed.connect(_track_crest_contact)
-		_track_crest_contact(course.player_state.form_id, course.player)
-	if has_node("Water"):
+	if has_node("Water") and not _crest_active():
 		_add_underwater(camera, environment.get("water", {}))
 	_weather_rig.track_camera(camera, float(environment["water"]["level"]))
-	if has_node("Water") and DisplayServer.get_name() != "headless":
+	if has_node("Water") and not _crest_active() and DisplayServer.get_name() != "headless":
 		var reflection := preload("res://scripts/environment/water_reflection.gd").new()
 		reflection.name = "WaterReflection"
 		add_child(reflection)
@@ -98,40 +94,9 @@ func _ready() -> void:
 
 
 func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float) -> void:
-	var native_ocean := OS.get_environment("SLIME_ISLAND_WATER") == "0"
-	var ripples_enabled := bool(environment.water.get("ripple", {}).get("enabled", false))
-	var native_contact := ripples_enabled and OS.get_environment("SLIME_LEGACY_FLANKS") != "1"
-	if playable and not shore_trials and DisplayServer.get_name() != "headless" \
-			and (native_ocean or native_contact):
-		_crest = _create_crest()
-		if _crest != null:
-			_crest.name = "NativeCrest"
-			add_child(_crest)
-			if native_ocean:
-				_crest.Setup(_bed_texture(Vector2(64, 64)), 64.0, environment.water.level,
-						Reflection.SHORE_MASK, null, ripples_enabled)
-				return
-		else:
-			push_warning("Build SlimeGame.csproj for Crest. Using the island fallback.")
 	super(animate_water, environment, rain_rate)
-	if playable and not shore_trials and has_node("Ripples"):
-		# Keep entry waves and wake simulation when falling back to island water.
+	if not _crest_active() and playable and not shore_trials and has_node("Ripples"):
 		$Ripples.spray_enabled = false
-	if _crest != null:
-		var surface: ShaderMaterial = $Water.material_override
-		_crest.Setup(surface.get_shader_parameter("bed_height"), surface.get_shader_parameter("water_extent"),
-				environment.water.level, Reflection.SHORE_MASK, surface, ripples_enabled)
-
-
-func _create_crest() -> Node3D:
-	var script := load("res://scripts/environment/CrestIsland.cs") as Script
-	return script.new() if script != null and script.can_instantiate() else null
-
-
-func _track_crest_contact(id: String, body: Node3D) -> void:
-	var state = course.player_state
-	var radius := float(state.profiles[id].body.radius_m) * pow(state.volume_ratio, 1.0 / 3.0)
-	_crest.Track(body, radius)
 
 
 func set_weather(preset: String) -> void:
@@ -142,7 +107,7 @@ func set_weather(preset: String) -> void:
 	_weather_rig.apply_profile(look)
 	_apply_water_weather(look)
 	var ripples := get_node_or_null("Ripples")
-	if ripples != null:
+	if ripples != null and not _crest_active():
 		ripples.set_rain(_rain_rate(look))
 	var reflection := get_node_or_null("WaterReflection")
 	if reflection != null:
@@ -150,7 +115,7 @@ func set_weather(preset: String) -> void:
 
 
 func _apply_water_weather(look: Dictionary) -> void:
-	if not has_node("Water"):
+	if not has_node("Water") or _crest_active():
 		return
 	var material: ShaderMaterial = $Water.material_override
 	var intensity := clampf(float(look.get("rain_intensity", 0.0)), 0.0, 1.0)
@@ -175,6 +140,8 @@ func _add_underwater(host: Camera3D, water: Dictionary) -> void:
 	pass_node.name = "UnderwaterPost"
 	host.add_child(pass_node)
 	pass_node.configure(water)
+	if has_node("Water/Sea"):
+		$Water/Sea.underwater = pass_node.material_override
 
 func _start_shore_trials(environment: Dictionary) -> void:
 	var spawn: Array = environment.player_spawn_xz
@@ -267,7 +234,7 @@ func start_course() -> void:
 	player.free()
 	player = null
 	var field := get_node_or_null("Ripples")
-	if field != null:
+	if field != null and not _crest_active():
 		field.follow_player = true
 	course.start(camera)
 

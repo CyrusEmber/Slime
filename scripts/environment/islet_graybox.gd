@@ -197,7 +197,75 @@ func _bed_texture(size: Vector2) -> ImageTexture:
 	return ImageTexture.create_from_image(bed)
 
 
+func include_reef_bed(faces: PackedVector3Array) -> void:
+	# Project the fixed collision proxies into the existing bed, independent of LOD.
+	var surface: ShaderMaterial = $Water.material_override
+	var texture: ImageTexture = surface.get_shader_parameter("bed_height")
+	rasterize_bed(texture, faces, surface.get_shader_parameter("water_extent"))
+
+
+static func rasterize_bed(texture: ImageTexture, faces: PackedVector3Array, extent: float) -> void:
+	var image := texture.get_image()
+	var side := image.get_width()
+	var cell := extent / side
+	for i in range(0, faces.size(), 3):
+		var a := faces[i]
+		var b := faces[i + 1]
+		var c := faces[i + 2]
+		var xz := Vector2(a.x, a.z)
+		var ab := Vector2(b.x, b.z) - xz
+		var ac := Vector2(c.x, c.z) - xz
+		var det := ab.cross(ac)
+		if absf(det) < 0.000001:
+			continue
+		var first := ((xz + ab.min(ac).min(Vector2.ZERO)) / cell + Vector2.ONE * (side * 0.5 - 0.5)).ceil()
+		var last := ((xz + ab.max(ac).max(Vector2.ZERO)) / cell + Vector2.ONE * (side * 0.5 - 0.5)).floor()
+		for row in range(maxi(0, int(first.y)), mini(side, int(last.y) + 1)):
+			for col in range(maxi(0, int(first.x)), mini(side, int(last.x) + 1)):
+				var p := (Vector2(col, row) + Vector2.ONE * (0.5 - side * 0.5)) * cell - xz
+				var u := p.cross(ac) / det
+				var v := ab.cross(p) / det
+				if u >= 0 and v >= 0 and u + v <= 1:
+					var y := a.y + u * (b.y - a.y) + v * (c.y - a.y)
+					if y > image.get_pixel(col, row).r:
+						image.set_pixel(col, row, Color(y, 0, 0))
+	texture.update(image)
+
+
+func _crest_active() -> bool:
+	var flags := OS.get_cmdline_user_args()
+	return not flags.has("--legacy-water") and (flags.has("--crest-water") or DisplayServer.get_name() != "headless")
+
+
+func _build_crest(level: float) -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(64, 64)
+	plane.subdivide_width = 319
+	plane.subdivide_depth = 319
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/environment/crest_surface.gdshader")
+	material.set_shader_parameter("bed_height", _bed_texture(plane.size))
+	material.set_shader_parameter("water_extent", plane.size.x)
+	material.set_shader_parameter("water_level", level)
+	var water := _place_mesh(plane, Vector3.ZERO, material)
+	water.name = "Water"
+	water.visible = false
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.extra_cull_margin = 2.0
+	var contacts := preload("res://scripts/environment/crest_contacts.gd").new()
+	contacts.name = "Ripples"
+	add_child(contacts)
+	var host := preload("res://scripts/environment/crest_host.gd").new()
+	host.name = "Sea"
+	host.contacts = contacts
+	contacts.sea = host
+	water.add_child(host)
+
+
 func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float) -> void:
+	if _crest_active():
+		_build_crest(float(environment.water.level))
+		return
 	var wcfg: Dictionary = environment.get("water", {})
 	var ripple: Dictionary = wcfg.get("ripple", {})
 	var ripples_enabled := bool(ripple.get("enabled", false))
@@ -235,7 +303,7 @@ func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float
 	water.name = "Water"
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if ripples_enabled and (animate_water or rain_rate > 0.0):
-		water.extra_cull_margin = 0.13
+		water.extra_cull_margin = 2.0
 		var field := preload("res://scripts/environment/water_ripples.gd").new()
 		field.name = "Ripples"
 		var level := float(wcfg["level"])
@@ -244,12 +312,14 @@ func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float
 				func(at: Vector2) -> bool: return height_at(at.x, at.y) < level,
 				func(at: Vector2) -> float: return level - height_at(at.x, at.y))
 		add_child(field)
-		field.bind_surface(material, has_node("NativeCrest"))
+		field.bind_surface(material)
 		field.set_rain(rain_rate)
 		if not animate_water:
 			field.set_process(false)
 			field.step(2.6)
 	var anim := preload("res://scripts/environment/water_animate.gd").new()
+	anim.name = "Sea"
+	anim.config = wcfg.get("sea", {})
 	anim.animate = animate_water
 	water.add_child(anim)
 

@@ -2,14 +2,20 @@
 
 Godot 4.7.2 · Forward+ · Jolt Physics
 
-## 协作方式
+## Collaboration
 
-- 一次专注一件事，只有用户明确要求时才并行推进多个任务。
-- 围绕当前体验慢慢打磨，不主动扩展新功能或系统。
-- 想法可以只聊聊，不必把每个想法都变成开发计划。
-- 多和用户讨论背后的原理、设计取舍和实际玩起来的感受。
-- 给用户留出自己思考、尝试和发现的空间。
-- 调手感时，每次只改一点。完成验证后，等用户亲自玩过、说说感受，再一起决定下一步。
+- Focus on one task at a time. Work on multiple tasks in parallel only when the user explicitly asks.
+- Refine the current experience in small steps. Add features or systems only when requested.
+- Leave room to discuss ideas without turning each one into a development plan.
+- Discuss how things work, the design tradeoffs, and how the game feels to play.
+- Give the user space to think, experiment, and discover things independently.
+- When tuning game feel, make one small change at a time. After verification, wait for the user to play and share feedback before deciding together what to try next.
+
+## Visual design and verification
+
+- Before adding or substantially changing a visual effect, check it in game, research proven approaches, and favor reuse.
+- Consider **physical realism → optical realism → stylization** in that order. For small changes, address only the affected parts.
+- Judge the result by what players notice during normal play. Choose the simplest approach that meets the goal. Avoid building systems for hypothetical needs.
 
 ## Everyday workflow
 
@@ -22,6 +28,8 @@ Proceed with reversible work. Ask when a consequential choice needs the user's j
 Use OpenSpec for complex, long-running changes when it helps coordination. Define interfaces and file ownership when splitting work. Keep implementation, verification and acceptance distinct. Validate changed specs with `openspec validate <name> --strict` and archive after acceptance.
 
 ## Running Slime on Windows
+
+Keep automated checks in the background. Use `--headless` for logic tests and hide console windows. For GPU checks on Windows, use `python tools/capture.py --script res://tools/shoot.gd -- label hero` (substitute the relevant script and arguments) or `tools/round.py`. Ask before opening a visible window unless the user explicitly requests it.
 
 Use approved desktop execution for Godot in Codex. Sandboxed Mono can report missing assemblies.
 F5 or `./run-slime.ps1` opens `play_test` directly in gameplay on the PCG island. Use F6 on `pcg_test` for generation review. Keep both entries single-purpose and free of mode-selection arguments.

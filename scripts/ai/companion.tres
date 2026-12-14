@@ -1,23 +1,23 @@
-[gd_resource type="BehaviorTree" format=3]
+[gd_resource type="BehaviorTree" format=3 uid="uid://bpgtj0tas6q1h"]
 
-[ext_resource type="Script" path="res://scripts/ai/companion_condition.gd" id="1_condition"]
-[ext_resource type="Script" path="res://scripts/ai/companion_action.gd" id="2_action"]
+[ext_resource type="Script" uid="uid://bw55xbfi6c0c8" path="res://scripts/ai/companion_condition.gd" id="1_condition"]
+[ext_resource type="Script" uid="uid://l5qiueh01yjn" path="res://scripts/ai/companion_action.gd" id="2_action"]
 
 [sub_resource type="BlackboardPlan" id="Plan"]
 
 [sub_resource type="BTAction" id="Follow"]
-script = ExtResource("2_action")
 custom_name = "Follower → Follow"
+script = ExtResource("2_action")
 action = "Follow"
 
 [sub_resource type="BTCondition" id="Hungry"]
-script = ExtResource("1_condition")
 custom_name = "Hungry"
+script = ExtResource("1_condition")
 check = "Hungry"
 
 [sub_resource type="BTAction" id="Eat"]
-script = ExtResource("2_action")
 custom_name = "Eat"
+script = ExtResource("2_action")
 action = "Eat"
 
 [sub_resource type="BTSequence" id="IfHungry"]
@@ -25,13 +25,13 @@ custom_name = "Hungry → Eat"
 children = [SubResource("Hungry"), SubResource("Eat")]
 
 [sub_resource type="BTCondition" id="Juvenile"]
-script = ExtResource("1_condition")
 custom_name = "Juvenile"
+script = ExtResource("1_condition")
 check = "Juvenile"
 
 [sub_resource type="BTAction" id="Roam"]
-script = ExtResource("2_action")
 custom_name = "Roam"
+script = ExtResource("2_action")
 action = "Roam"
 
 [sub_resource type="BTSequence" id="IfJuvenile"]
@@ -39,13 +39,13 @@ custom_name = "Juvenile → Roam"
 children = [SubResource("Juvenile"), SubResource("Roam")]
 
 [sub_resource type="BTCondition" id="FruitReady"]
-script = ExtResource("1_condition")
 custom_name = "FruitReady"
+script = ExtResource("1_condition")
 check = "FruitReady"
 
 [sub_resource type="BTAction" id="Gather"]
-script = ExtResource("2_action")
 custom_name = "Gather"
+script = ExtResource("2_action")
 action = "Gather"
 
 [sub_resource type="BTSequence" id="IfFruitReady"]
@@ -53,8 +53,8 @@ custom_name = "FruitReady → Gather"
 children = [SubResource("FruitReady"), SubResource("Gather")]
 
 [sub_resource type="BTAction" id="ReturnHome"]
-script = ExtResource("2_action")
 custom_name = "ReturnHome"
+script = ExtResource("2_action")
 action = "ReturnHome"
 
 [sub_resource type="BTDynamicSelector" id="Priority"]

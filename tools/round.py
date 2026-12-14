@@ -275,7 +275,7 @@ def capture(folder, baseline, shots):
         raise ValueError("round and baseline must have distinct labels")
     if not (baseline / "shots.json").is_file():
         raise ValueError(f"baseline missing: {baseline}. On the chosen base revision, capture it first with "
-                         f"godot --path . --script res://tools/shoot.gd -- {baseline.name} [shots...]")
+                         f"python tools/capture.py --script res://tools/shoot.gd -- {baseline.name} [shots...]")
     godot = os.getenv("GODOT") or shutil.which("godot") or shutil.which("godot4")
     if not godot:
         raise ValueError("set GODOT to the Godot executable")
@@ -288,7 +288,7 @@ def capture(folder, baseline, shots):
                          + " render=" + digest(ROOT / "data/render.json")[:8]}
     folder.mkdir(exist_ok=False)
     try:
-        run([godot, "--path", ROOT, "--script", "res://tools/shoot.gd", "--", folder.name, *shots], "shoot")
+        run([sys.executable, ROOT / "tools/capture.py", "--script", "res://tools/shoot.gd", "--", folder.name, *shots], "shoot")
         compare = [sys.executable, ROOT / "tools/compare_islet.py", baseline, folder, folder / "compare.png", "--diff"]
         if shots:
             compare.extend(["--shots", *shots])

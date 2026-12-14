@@ -212,7 +212,7 @@ func _set_view(index: int) -> void:
 	var field := _island.get_node_or_null("Ripples")
 	camera.fov = float(_island.camera_settings["fov_deg"])
 	camera.set_physics_process(_view == 0)
-	if field != null:
+	if field != null and "follow_player" in field:
 		field.follow_player = _view == 0
 		if _view != 0:
 			field.follow(_station)

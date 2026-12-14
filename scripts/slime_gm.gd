@@ -40,6 +40,7 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_button(_tools, "Crawl", "Crawl", _course.toggle_crawl)
 	_tools.get_node("Crawl").toggle_mode = true
 	_button(_tools, "Weather", "Weather", _weather)
+	_button(_tools, "Sea", "Sea", _toggle_sea)
 	_button(_tools, "HUD", "HUD", _toggle_hud)
 	_restart = _button(_tools, "Restart", "Restart", _confirm_restart)
 	_insert(content, HSeparator.new(), 3)
@@ -71,6 +72,9 @@ func _fit() -> void:
 	var overlay := _menu.get_node("Overlay") as Control
 	overlay.pivot_offset = Vector2(size.x, 0)
 	overlay.scale = Vector2.ONE * clampf(minf(size.y / 850.0, size.x / 1380.0), 0.6, 2.0)
+	var panel := overlay.get_node_or_null("SeaPanel") as Control
+	if panel:
+		panel.position.x = size.x - 1320
 
 
 func _insert(content: VBoxContainer, control: Control, index: int) -> void:
@@ -117,6 +121,29 @@ func _select(id: String) -> void:
 func _blocked(_id: String) -> void:
 	_menu._status.text = "Not enough space to change form."
 	_menu._status.show()
+
+
+func _toggle_sea() -> void:
+	var overlay := _menu.get_node("Overlay")
+	var panel := overlay.get_node_or_null("SeaPanel")
+	if panel == null:
+		var sea = _island.get_node_or_null("Water/Sea")
+		if not sea or (not sea.profile and not (sea.crest_preview and sea.crest_preview.ready)):
+			_menu._status.text = "Sea controls require an active FFT simulation."
+			_menu._status.show()
+			return
+		var editor: Control
+		if sea.crest_preview:
+			editor = preload("res://scripts/crest_panel.gd").new()
+			editor.setup_crest(sea.crest_preview)
+		else:
+			editor = preload("res://scripts/sea_panel.gd").new()
+			editor.setup(sea.profile, sea.get_parent().material_override)
+		editor.name = "SeaPanel"
+		overlay.add_child(editor)
+		editor.position.x = overlay.pivot_offset.x - 1320
+	else:
+		panel.visible = not panel.visible
 
 
 func _weather() -> void:

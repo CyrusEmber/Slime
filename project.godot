@@ -166,6 +166,10 @@ bowl_interact={
 3d/physics_engine="Jolt Physics"
 jolt_physics_3d/simulation/soft_body_point_radius=0.029
 
+[rendering]
+
+rendering_device/driver.windows="d3d12"
+
 [shader_globals]
 
 world_wetness={

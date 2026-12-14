@@ -26,6 +26,10 @@ def generate(check=False):
     if check:
         scenes = set()
         for folder, dirs, files in os.walk(ROOT):
+            # Review captures can contain whole comparison projects outside the resource tree.
+            if Path(folder) == ROOT / "screenshots" and ".gdignore" in files:
+                dirs.clear()
+                continue
             dirs[:] = [d for d in dirs if not d.startswith(".") and d != "docs"]
             scenes.update(Path(folder) / f for f in files if f.lower().endswith((".tscn", ".scn")))
         for path in scenes ^ outputs.keys():

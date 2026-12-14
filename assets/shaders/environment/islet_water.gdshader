@@ -5,14 +5,20 @@ render_mode blend_mix, cull_disabled, depth_draw_always, fog_disabled;
 #include "res://assets/shaders/environment/water_surface_height.gdshaderinc"
 #include "res://addons/godot_ocean_waves/assets/shaders/spatial/filter.gdshaderinc"
 #include "res://assets/shaders/environment/splash_crest.gdshaderinc"
-#include "res://assets/shaders/environment/crest_contact.gdshaderinc"
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D reflect_tex : filter_linear, repeat_disable;
 uniform sampler2DArray wave_normals : filter_linear, repeat_enable;
+uniform sampler2DArray crest_absorption : filter_linear, repeat_enable;
+uniform sampler2DArray crest_scattering : filter_linear, repeat_enable;
+uniform sampler2DArray crest_albedo : filter_linear, repeat_enable;
 
 uniform float clarity_m = 6.0;
+uniform bool native_sea = false;
+uniform sampler2D crest_foam_pattern : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float sea_whitecaps = 0.0;
+uniform float sea_glow = 0.0;
 uniform vec3  absorption_ratio = vec3(1.0, 0.62, 0.50);
 uniform float scatter = 0.55;
 // WaterSpray copies this tint to the splash sheet material.
@@ -52,6 +58,11 @@ varying float clear_fraction;
 varying float local_f0;
 varying float sunset_weight;
 varying float reflected_elevation;
+uniform int sea_debug = 0;
+uniform vec4 sea_body;
+uniform vec3 sea_force;
+uniform vec3 sea_stream;
+varying float ambient_height;
 
 vec2 splash_crest_surface(vec2 at) {
 	// The texture localizes foam patches. Evaluate the narrow edge in world space
@@ -104,6 +115,25 @@ float foam_noise(vec2 p) {
 	return mix(a,b,f.y);
 }
 
+// Distance to a bubble centre and to the closest film between cells.
+// Sample only within aerated water. The coordinates travel with the local current.
+vec2 foam_cells(vec2 p) {
+	vec2 base = floor(p);
+	vec2 f = fract(p);
+	vec2 nearest = vec2(8.0);
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 cell = vec2(float(i), float(j));
+			float seed = wash_fleck_seed(base + cell);
+			vec2 delta = cell + 0.18 + 0.64 * fract(vec2(seed, seed*317.0)) - f;
+			float d = dot(delta, delta);
+			nearest = vec2(min(nearest.x, d), min(nearest.y, max(nearest.x, d)));
+		}
+	}
+	nearest = sqrt(nearest);
+	return vec2(nearest.x, nearest.y - nearest.x);
+}
+
 // Evaluate fine bubbles in the coordinates carried by the surface current.
 vec3 wake_detail(vec2 p, vec2 fresh) {
 	float large = foam_noise(p * 6.7);
@@ -152,15 +182,13 @@ void vertex() {
 	swell_xz = xz;
 	float bed_h = surface_bed_depth(xz);
 	VERTEX += ambient_water_offset(xz, bed_h);
+	ambient_height = VERTEX.y - water_level;
 	xz = VERTEX.xz;
 	sea_xz = xz;
 	VERTEX.y += crossing_water_offset(xz, bed_h);
-	if (slice_count >= 2.0 && ocean_scale > 0.0) {
-		VERTEX += contact_displacement(xz);
-	}
 }
 
-vec3 screen_space_reflect(vec3 view_pos, vec3 refl_dir, mat4 proj, mat4 inv_proj) {
+vec3 screen_space_reflect(vec3 view_pos, vec3 refl_dir, mat4 proj, mat4 inv_proj, vec3 fallback) {
 	vec3 ray = view_pos;
 	for (int i = 0; i < 12; i++) {
 		ray += refl_dir * 0.25;
@@ -171,10 +199,10 @@ vec3 screen_space_reflect(vec3 view_pos, vec3 refl_dir, mat4 proj, mat4 inv_proj
 		float sd = textureLod(depth_tex, suv, 0.0).r;
 		float scene_z = position_from_depth(suv, sd, inv_proj).z;
 		if (ray.z < scene_z - 0.05) {
-			return mix(sky_reflection.rgb, texture(screen_tex, suv).rgb, 0.85);
+			return mix(fallback, texture(screen_tex, suv).rgb, 0.85);
 		}
 	}
-	return sky_reflection.rgb;
+	return fallback;
 }
 
 vec3 caustic_cell_distances(vec2 p) {
@@ -237,6 +265,16 @@ float water_fresnel(float cosine) {
 void fragment() {
 	vec2 xz = sea_xz;
 	float h = surface_bed_depth(xz);
+	vec4 extinction = vec4(0.0);
+	vec4 scatter_field = vec4(0.0);
+	vec4 paint = vec4(0.0);
+	if (crest_live) {
+		h += crest_sample(displacements, swell_xz).w;
+		extinction = crest_sample(crest_absorption, swell_xz);
+		scatter_field = crest_sample(crest_scattering, swell_xz);
+		paint = crest_sample(crest_albedo, swell_xz);
+		if (paint.a < -0.5) { discard; }
+	}
 
 	// Filter each band against the pixel footprint. Subpixel slopes broaden
 	// the specular lobe instead of producing stripes at grazing angles.
@@ -250,14 +288,43 @@ void fragment() {
 	vec2 du = dFdx(xz);
 	vec2 dv = dFdy(xz);
 	float distant = smoothstep(0.025, 0.12, max(length(du), length(dv)));
-	if (ocean_waves) {
+	float breaking_foam = 0.0;
+	if (crest_live) {
+		vec4 detail = crest_sample(wave_normals, swell_xz);
+		ambient_slope = detail.xy;
+		breaking_foam = detail.w;
+		rise = crest_sample(displacements, swell_xz + toward_sun).y - crest_sample(displacements, swell_xz).y;
+	} else if (native_sea && ocean_waves) {
+		// Filter each octave at its own projected footprint. Carry the energy
+		// lost at grazing angles into the specular lobe instead of flattening all waves.
+		float footprint = max(length(du), length(dv));
+		for (int i = 0; i < 3; i++) {
+			vec4 scales = map_scales[i];
+			if (scales.w <= 0.0) continue;
+			vec3 uv = vec3(swell_xz * scales.xy, float(i));
+			vec4 wave = texture(wave_normals, uv);
+			float shortest = i == 0 ? 1.0 : (i == 1 ? 0.25 : 0.0625);
+			float resolved = 1.0 - smoothstep(0.17, 0.68, footprint / shortest);
+			ambient_slope += wave.xy * resolved;
+			unresolved += 0.18 * dot(wave.xy, wave.xy) * (1.0 - resolved * resolved);
+			if (scales.z > 0.0) {
+				breaking_foam = max(breaking_foam, wave.a * resolved);
+				float elevation = texture(displacements, uv).y;
+				vec3 ahead = uv + vec3(toward_sun * scales.xy, 0.0);
+				rise += texture(displacements, ahead).y - elevation;
+			}
+		}
+	} else if (ocean_waves) {
 		// GodotOceanWaves normal maps contain horizontal-displacement-corrected gradients.
 		float map_size = float(textureSize(wave_normals, 0).x);
 		for (int i = 0; i < 3; i++) {
 			vec4 scales = map_scales[i];
 			vec3 uvw = vec3(swell_xz * scales.xy, float(i));
 			float ppm = map_size * min(scales.x, scales.y);
-			vec2 gradient = texture(wave_normals, uvw).xy;
+			if (scales.w == 0.0) { continue; }
+			vec4 wave_sample = texture(wave_normals, uvw);
+			vec2 gradient = wave_sample.xy;
+			breaking_foam = max(breaking_foam, wave_sample.a * scales.z);
 			if (ppm < 10.0) {
 				gradient = mix(texture_bicubic(wave_normals, uvw).xy, gradient, ppm * 0.1);
 			}
@@ -328,6 +395,7 @@ void fragment() {
 	float clearance = sun_direction_world.y - depth_weight * rise / reach;
 	float penumbra = max(0.001, sun_radius_rad + sqrt(unresolved));
 	sun_visibility = smoothstep(-penumbra, penumbra, clearance);
+	if (crest_live) { sun_visibility *= 1.0 - scatter_field.a; }
 	vec3 n = normalize(vec3(-ambient_slope.x, 1.0, -ambient_slope.y));
 	n = normalize(mix(vec3(0.0, 1.0, 0.0), n, depth_weight));
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -339,19 +407,6 @@ void fragment() {
 	float wake_fleck = 0.0;
 	float wake_sheen = 0.0;
 	float contact_load = 0.0;
-	if (slice_count >= 2.0 && ocean_scale > 0.0) {
-		float blend;
-		int lod = contact_lod(xz, blend);
-		float jacobian = 0.0;
-		vec2 tilt = crest_sample_normal(xz, lod, 1.0 - blend, jacobian);
-		float bubbles = textureLod(ld_foam, crest_world_to_safe_uv(xz, lod), 0.0).r;
-		if (blend > 0.0) {
-			tilt += crest_sample_normal(xz, lod + 1, blend, jacobian);
-			bubbles = mix(bubbles, textureLod(ld_foam, crest_world_to_safe_uv(xz, lod + 1), 0.0).r, blend);
-		}
-		view_n = normalize(view_n + (VIEW_MATRIX * vec4(tilt.x, 0.0, tilt.y, 0.0)).xyz);
-		wake_fleck = clamp(bubbles, 0.0, 1.0);
-	}
 	if (ripple_enabled) {
 		vec2 ruv = (xz - ripple_rect.xy) / ripple_rect.zw;
 		vec2 texel = 1.0 / vec2(textureSize(height_field, 0));
@@ -364,7 +419,7 @@ void fragment() {
 			float fine_weight = smoothstep(0.035, 0.22, h) * ripple_gain;
 			vec2 slope = vec2(dx.r, dz.r) / (50.0 * texel_m) * fine_weight;
 			float depth_weight = entry_depth_weight(h);
-			vec2 entry_slope = vec2(dx.g, dz.g) * 0.064 / texel_m * depth_weight;
+			vec2 entry_slope = vec2(dx.g, dz.g) * 0.128 / texel_m * depth_weight;
 			if (splash_foam_count > 0) {
 				entry_focus = smoothstep(0.024, 0.135, length(entry_slope));
 			}
@@ -374,13 +429,45 @@ void fragment() {
 			float crest = (ripple_sample.r - 0.5) * 0.04 * fine_weight;
 			transient_foam = (ripple_sample.b - 0.5) * 2.0;
 			float breaking = (1.0 - ripple_sample.a) * 2.0 * depth_weight;
-			if (flow_active) {
+			if (native_sea && flow_active) {
+				vec2 uv = (xz - flow_origin) / ripple_rect.zw;
+				vec4 q = texture(flow_field, uv);
+				vec4 transport = texture(flow_transport, uv);
+				float water = max(0.025, min(h, active_depth) + q.x);
+				float air = clamp(q.a / water, 0.0, 1.0) * depth_weight;
+				vec2 velocity = q.yz / water;
+				float steep = smoothstep(0.06, 0.36, length(entry_slope));
+				float fold = smoothstep(0.24, 2.6, transport.w);
+				float shear = smoothstep(0.4, 3.5, abs(transport.z));
+				contact_load = smoothstep(0.008, 0.08, air);
+				if (air > 0.003) {
+					vec2 advected = xz - transport.xy;
+					vec2 warp = vec2(foam_noise(advected * 5.5), foam_noise(advected * 5.5 + 9.7)) - 0.5;
+					vec2 cells = foam_cells((advected + 0.052 * warp) * 11.0);
+					float film = 1.0 - smoothstep(0.028, 0.17, cells.y);
+					float pores = foam_noise((advected + 0.011 * warp) * 64.0);
+					float mask = foam_noise(advected * 8.5 + warp + 0.1 * velocity);
+					// Separate the two aerated side streams from the clear return flow.
+					float pocket = foam_noise(advected * 3.8 + 0.62 * warp);
+					float density = air * (0.5 + 0.85 * shear + 0.65 * fold);
+					float breakup = smoothstep(0.39, 0.63, 0.57 * pocket + 0.43 * mask + 0.12 * shear);
+					float coverage = smoothstep(0.03, 0.35, density) * breakup;
+					float fresh = smoothstep(0.27, 0.62, air) * (0.48 + 0.52 * fold);
+					float edges = film * (0.28 + 0.54 * shear);
+					float froth = smoothstep(0.54, 0.79, pores + 0.24 * steep);
+					wake_fleck = coverage * (0.32 + edges + 0.77 * froth) + fresh * (0.09 + 0.54 * breakup);
+					vec2 capillary = 0.12 * coverage * warp;
+					view_n = normalize(view_n + VIEW_MATRIX[0].xyz * capillary.x + VIEW_MATRIX[2].xyz * capillary.y);
+					wake_sheen = 0.07 * coverage * (shear + fold);
+					entry_focus = max(entry_focus, coverage * steep);
+				}
+			} else if (flow_active) {
 				float face = dot(entry_slope, vec2(-0.54,0.84));
 				float crest_edge = smoothstep(0.03,0.19,length(entry_slope));
-				float raised = smoothstep(0.46,0.68,ripple_sample.g);
+				float raised = smoothstep(0.48,0.59,ripple_sample.g);
 				wake_sheen = clamp(face * 0.86, -0.18, 0.17) + 0.062 * raised * crest_edge;
 			}
-			if (breaking > 0.005) {
+			if (!native_sea && breaking > 0.005) {
 				vec2 uv = (xz - flow_origin) / ripple_rect.zw;
 				vec4 drift = flow_active ? texture(flow_transport, uv) : vec4(0.0);
 				vec3 q = flow_active ? texture(flow_field, uv).xyz : vec3(0.0);
@@ -413,7 +500,7 @@ void fragment() {
 				view_n = normalize(view_n + (VIEW_MATRIX * vec4(tilt.x, 0.0, tilt.y, 0.0)).xyz);
 				entry_focus = max(entry_focus, breaking * steep);
 			}
-			ripple_light = clamp(dot(slope, vec2(0.60, -0.80)) + max(0.0, crest) * 16.0,
+			ripple_light = native_sea ? 0.0 : clamp(dot(slope, vec2(0.60, -0.80)) + max(0.0, crest) * 16.0,
 				-0.09, 0.19);
 		}
 	}
@@ -432,10 +519,32 @@ void fragment() {
 	sunset_weight = 0.0;
 	reflected_elevation = 0.0;
 	if (!FRONT_FACING) {
-		// From below only the transmission window needs the perturbed normal.
-		float edge_noise = 0.5 + 0.5 * sin(xz.x * 3.1 + 1.7) * sin(xz.y * 2.7 - 0.4);
-		float win = smoothstep(0.640 + edge_noise * 0.012, 0.694 + edge_noise * 0.012, cos_theta);
-		ALBEDO = mix(deep_tint.rgb, sky_reflection.rgb, win);
+		float critical = sqrt(1.0 - 1.0 / (1.333 * 1.333));
+		float width = max(0.003, fwidth(cos_theta));
+		float win = smoothstep(critical - width, critical + width, cos_theta);
+		vec3 internal = deep_tint.rgb;
+		if (win < 1.0) {
+			internal = screen_space_reflect(VERTEX, reflect(view_dir, view_n),
+					PROJECTION_MATRIX, INV_PROJECTION_MATRIX, deep_tint.rgb);
+		}
+		// Trace the ray leaving water. Use the sky when the refracted
+		// direction leaves the captured image or intersects a submerged object.
+		vec3 transmitted = sky_reflection.rgb;
+		if (win > 0.0) {
+			vec3 ray = refract(view_dir, -view_n, 1.333);
+			vec4 clip = PROJECTION_MATRIX * vec4(VERTEX + 12.0 * ray, 1.0);
+			vec2 uv = 0.5 + 0.5 * clip.xy / max(0.001, clip.w);
+			vec2 edge = min(uv, 1.0 - uv);
+			float blend = smoothstep(0.0, 0.08, min(edge.x, edge.y));
+			if (blend > 0.0) {
+				float depth = textureLod(depth_tex, uv, 0.0).r;
+				vec3 scene = position_from_depth(uv, depth, INV_PROJECTION_MATRIX);
+				float y = (INV_VIEW_MATRIX * vec4(scene, 1.0)).y;
+				transmitted = mix(transmitted, texture(screen_tex, uv).rgb, blend * step(water_level, y));
+			}
+		}
+		ALBEDO = vec3(0.0);
+		EMISSION = mix(internal, transmitted, win);
 		ROUGHNESS = mix(0.05, 0.3, win);
 		SPECULAR = 0.0;
 	} else {
@@ -444,9 +553,14 @@ void fragment() {
 		float L = length(scene_v - VERTEX);
 
 		vec3 k = absorption_ratio * (2.3 / clarity_m);
+		if (crest_live) { k = extinction.rgb + scatter_field.rgb; }
 		vec3 T = exp(-k * L);
 		vec3 body = mix(lagoon.rgb, channel.rgb, smoothstep(0.15, 0.90, h));
 		body = mix(body, offshore.rgb, smoothstep(0.90, 1.85, h));
+		if (crest_live) {
+			body = mix(body, scatter_field.rgb / max(k, vec3(0.0001)), 0.5) * (1.0 - extinction.a);
+			body = mix(body, paint.rgb, max(0.0, paint.a));
+		}
 
 		vec3 flat_normal = VIEW_MATRIX[1].xyz;
 		vec2 screen_tilt = (view_n.xy - flat_normal.xy) * vec2(1.0, -1.0);
@@ -507,7 +621,7 @@ void fragment() {
 					+ 0.18 * (texture(reflect_tex, ruv+a).rgb + texture(reflect_tex, ruv-a).rgb
 							+ texture(reflect_tex, ruv+b).rgb + texture(reflect_tex, ruv-b).rgb);
 		} else {
-			refl = screen_space_reflect(VERTEX, reflected, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+			refl = screen_space_reflect(VERTEX, reflected, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, sky_reflection.rgb);
 		}
 
 		col = mix(col, refl * fill, clamp(F * reflection_strength, 0.0, 1.0));
@@ -524,10 +638,9 @@ void fragment() {
 		float erosion = 0.62 + 0.38 * (0.5 + 0.5 * sin(xz.x * 21.0 + xz.y * 17.0)
 			* sin(xz.y * 13.0 - 2.1));
 		float contact_foam = (1.0 - smoothstep(0.02, 0.10, L)) * smoothstep(0.08, 0.12, h);
-		if (slice_count >= 2.0) {
-			contact_foam = 0.0;
-		}
-		if (flow_active && contact_load > 0.0 && contact_foam > 0.0) {
+		if (native_sea && flow_active) {
+			contact_foam *= mix(0.24, 0.86, contact_load);
+		} else if (flow_active && contact_load > 0.0 && contact_foam > 0.0) {
 			// A thin wetted edge remains between the thicker fragments of foam.
 			float patches = foam_noise(xz * 10.8);
 			float wet = 1.0 - smoothstep(0.005, 0.042, L);
@@ -547,7 +660,18 @@ void fragment() {
 			wash_foam = return_wash_foam(xz) * smoothstep(0.06, 0.23, h) * foam_strength;
 		}
 		float foam = max(max(lip * lip_gain + arc * 0.45, contact_foam), crest_foam);
+		foam = max(foam, breaking_foam * sea_whitecaps);
 		foam = clamp(foam * erosion, 0.0, 1.0) * foam_strength;
+		if (crest_live) {
+			// Crest WhiteFoamTexture with the Water shader graph's scale and feather.
+			float lod = clamp(log2(max(1.0, max(abs(swell_xz.x), abs(swell_xz.y)) / 4.0)), 0.0, 7.0);
+			float scale = 2.0 * exp2(floor(lod));
+			float blend = clamp((fract(lod) - 0.15) / 0.7, 0.0, 1.0);
+			float black = clamp(1.0 - breaking_foam, 0.0, 1.0);
+			float near_tex = texture(crest_foam_pattern, swell_xz / scale).r;
+			float far_tex = texture(crest_foam_pattern, swell_xz / (2.0 * scale)).r;
+			foam = smoothstep(black, black + 0.75, mix(near_tex, far_tex, blend)) * foam_strength;
+		}
 
 		float vista = smoothstep(14.0, 62.0, length(VERTEX));
 		col = mix(col, horizon_haze.rgb, vista * 0.42);
@@ -560,9 +684,34 @@ void fragment() {
 		RADIANCE = vec4(0.0, 0.0, 0.0, 1.0 - foam_amount);
 		clear_fraction = 1.0 - foam_amount;
 		ALBEDO = front_col;
+		EMISSION = vec3(0.04, 0.85, 1.0) * sea_glow * max(crest_foam, wash_foam);
 		ROUGHNESS = mix(0.14 + min(0.18, 2.6 * sqrt(unresolved)), 0.55, foam_amount);
 		SPECULAR = mix(0.14, 0.18, foam_amount);
 		local_f0 = 0.16 * SPECULAR * SPECULAR;
+		if (sea_debug > 0) {
+			vec2 uv = (xz - flow_origin) / ripple_rect.zw;
+			vec4 q = vec4(0.0);
+			if (flow_active && all(greaterThanEqual(uv, vec2(0))) && all(lessThan(uv, vec2(1)))) {
+				q = texture(flow_field, uv);
+			}
+			float signal = sea_debug == 1 ? ambient_height * 5.0 : q.x * 12.0;
+			vec3 debug_color = vec3(max(0.0, -signal), 0.08, max(0.0, signal));
+			if (sea_debug == 3) {
+				vec2 v = q.yz / max(0.025, min(h, sea_stream.z) + q.x);
+				debug_color = vec3(0.25 + v * 0.25, length(v));
+			} else if (sea_debug == 4) {
+				debug_color = vec3(sea_body.w, contact_load, 0.0) *
+					(1.0 - smoothstep(0.0, 0.1, abs(length(xz - sea_body.xy) - sea_body.z)));
+			} else if (sea_debug == 5) {
+				debug_color = abs(sea_force) * (1.0 - smoothstep(sea_body.z, sea_body.z + 0.1, length(xz - sea_body.xy)));
+			} else if (sea_debug == 6) {
+				debug_color = vec3(foam_amount);
+			}
+			ALBEDO = vec3(0.0);
+			EMISSION = debug_color;
+			SPECULAR = 0.0;
+			clear_fraction = 0.0;
+		}
 	}
 }
 

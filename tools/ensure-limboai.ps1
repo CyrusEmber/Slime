@@ -6,8 +6,8 @@ if ((Test-Path -LiteralPath $list) -and (Get-Content -LiteralPath $list) -contai
     return
 }
 $console = & "$PSScriptRoot/godot-path.ps1" -Console
-& $console --headless --path $root --import
-if ($LASTEXITCODE -or !(Test-Path -LiteralPath $list) -or
+$import = Start-Process -FilePath $console -ArgumentList '--headless', '--path', ('"{0}"' -f $root), '--import' -NoNewWindow -Wait -PassThru
+if ($import.ExitCode -or !(Test-Path -LiteralPath $list) -or
         (Get-Content -LiteralPath $list) -notcontains $extension) {
     throw 'Godot did not register LimboAI. Check the editor import log.'
 }

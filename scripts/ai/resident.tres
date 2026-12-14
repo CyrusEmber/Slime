@@ -1,18 +1,18 @@
-[gd_resource type="BehaviorTree" format=3]
+[gd_resource type="BehaviorTree" format=3 uid="uid://d10ie8scjtxo0"]
 
-[ext_resource type="Script" path="res://scripts/ai/resident_condition.gd" id="1_condition"]
-[ext_resource type="Script" path="res://scripts/ai/resident_action.gd" id="2_action"]
+[ext_resource type="Script" uid="uid://u232nbbpqghp" path="res://scripts/ai/resident_condition.gd" id="1_condition"]
+[ext_resource type="Script" uid="uid://dx8hqt5lyqwk5" path="res://scripts/ai/resident_action.gd" id="2_action"]
 
 [sub_resource type="BlackboardPlan" id="Plan"]
 
 [sub_resource type="BTCondition" id="Incapacitated"]
-script = ExtResource("1_condition")
 custom_name = "Incapacitated"
+script = ExtResource("1_condition")
 check = "Incapacitated"
 
 [sub_resource type="BTAction" id="Recover"]
-script = ExtResource("2_action")
 custom_name = "Recover"
+script = ExtResource("2_action")
 action = "Recover"
 
 [sub_resource type="BTSequence" id="IfIncapacitated"]
@@ -20,13 +20,13 @@ custom_name = "Incapacitated → Recover"
 children = [SubResource("Incapacitated"), SubResource("Recover")]
 
 [sub_resource type="BTCondition" id="SeesPlayer"]
-script = ExtResource("1_condition")
 custom_name = "SeesPlayer"
+script = ExtResource("1_condition")
 check = "SeesPlayer"
 
 [sub_resource type="BTAction" id="Alert"]
-script = ExtResource("2_action")
 custom_name = "Alert"
+script = ExtResource("2_action")
 action = "Alert"
 
 [sub_resource type="BTSequence" id="IfSeesPlayer"]
@@ -34,13 +34,13 @@ custom_name = "SeesPlayer → Alert"
 children = [SubResource("SeesPlayer"), SubResource("Alert")]
 
 [sub_resource type="BTCondition" id="OffPatrol"]
-script = ExtResource("1_condition")
 custom_name = "OffPatrol"
+script = ExtResource("1_condition")
 check = "OffPatrol"
 
 [sub_resource type="BTAction" id="Return"]
-script = ExtResource("2_action")
 custom_name = "Return"
+script = ExtResource("2_action")
 action = "Return"
 
 [sub_resource type="BTSequence" id="IfOffPatrol"]
@@ -48,8 +48,8 @@ custom_name = "OffPatrol → Return"
 children = [SubResource("OffPatrol"), SubResource("Return")]
 
 [sub_resource type="BTAction" id="Patrol"]
-script = ExtResource("2_action")
 custom_name = "Patrol"
+script = ExtResource("2_action")
 action = "Patrol"
 
 [sub_resource type="BTDynamicSelector" id="Priority"]

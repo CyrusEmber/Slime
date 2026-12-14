@@ -37,7 +37,6 @@ var _crowns: Array[Crown] = []
 var _bow: Crown
 var _fold_phase := 0.0
 var crest := PackedFloat32Array()
-var crest_driven := false
 var returns := PackedVector4Array()
 var _released_bows: Array[Crown] = []
 var _fans: Array[SpinFan] = []
@@ -253,14 +252,13 @@ func update_push(
 		if drive < 0.01:
 			return released
 		_bow = Crown.new(at, radius, 0.0, motion, level, false, true)
-		_bow.rim.crest_driven = crest_driven
 		_bow.bias = heading
 		_bow.fold_phase = _fold_phase
 		_bow.front_velocity = motion
 	_bow.strength = move_toward(_bow.strength, drive, 3.6 * delta)
 	if drive > 0.0:
 		_bow.feed_front(at, radius, motion, delta, spray_scale)
-	var measured := crest if _bow.rim.crest_driven or _bow.age > 0.05 else PackedFloat32Array()
+	var measured := crest if _bow.age > 0.05 else PackedFloat32Array()
 	var steps := maxi(1, ceili(delta * 60.0))
 	_bow.rim.load_water(_bow, measured, speed, heading.angle_to(_bow.bias))
 	for i in steps:

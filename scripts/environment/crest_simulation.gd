@@ -1,0 +1,462 @@
+extends RefCounted
+## Independent RenderingDevice provider. Step and fetch are separate so an
+## outstanding query remains associated with its original frame and positions.
+const Data := preload("res://scripts/environment/crest_data.gd")
+const FFT := preload("res://assets/shaders/environment/crest_fft.glsl")
+const FIELDS := preload("res://assets/shaders/environment/crest_fields.glsl")
+const MAX_SPHERES := 64
+const MAX_INPUTS := 64
+const INPUT_STRIDE := 6
+const MAX_QUERIES := 4096
+
+var config: Data
+var frame := 0
+var time := 0.0
+var level := 0.0
+var constants := {}
+var maps := {}
+var _inputs: Array = []
+var _rd: RenderingDevice
+var _buffers: Array[RID] = []
+var _programs: Array[Array] = []
+var _before := PackedVector4Array()
+var _scale := 0.0
+var _pending := false
+var _requests := PackedVector4Array()
+var _map_capacity := 1
+var _shared := false
+var _textures: Array[RID] = []
+var _static_maps_uploaded := false
+var visibility_texture := RID()
+var visibility_extent := 0.0
+var _visibility_sampler := RID()
+var _dummy := RID()
+var _shore_level := INF
+
+
+func _program(file: RDShaderFile, buffers: Array, images := []) -> bool:
+	var spirv := file.get_spirv()
+	if not spirv.compile_error_compute.is_empty():
+		push_error(spirv.compile_error_compute)
+		return false
+	var shader := _rd.shader_create_from_spirv(spirv)
+	var pipeline := _rd.compute_pipeline_create(shader)
+	var bindings: Array[RDUniform] = []
+	for slot in buffers.size():
+		var binding := RDUniform.new()
+		binding.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+		binding.binding = slot
+		binding.add_id(_buffers[buffers[slot]])
+		bindings.append(binding)
+	for image in images:
+		var binding := RDUniform.new()
+		binding.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+		binding.binding = bindings.size()
+		binding.add_id(image)
+		bindings.append(binding)
+	if file == FIELDS:
+		var texture := RenderingServer.texture_get_rd_texture(visibility_texture) if visibility_texture.is_valid() else RID()
+		if not texture.is_valid():
+			if visibility_extent > 0:
+				push_error("Crest light visibility target is missing.")
+				return false
+			var format := RDTextureFormat.new()
+			format.width = 1
+			format.height = 1
+			format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+			_dummy = _rd.texture_create(format, RDTextureView.new())
+			texture = _dummy
+		_visibility_sampler = _rd.sampler_create(RDSamplerState.new())
+		var sampler := RDUniform.new()
+		sampler.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		sampler.binding = 7
+		sampler.add_id(_visibility_sampler)
+		sampler.add_id(texture)
+		bindings.append(sampler)
+	var uniforms := _rd.uniform_set_create(bindings, shader, 0)
+	_programs.append([shader, pipeline, uniforms])
+	return pipeline.is_valid() and uniforms.is_valid()
+
+
+func start(data: Data, map_capacity := 1, shared := false) -> bool:
+	if _rd != null or data.layers.size() != 11:
+		return false
+	config = data
+	_shared = shared
+	_rd = RenderingServer.get_rendering_device() if shared else RenderingServer.create_local_rendering_device()
+	if not _rd:
+		return false
+	_map_capacity = maxi(1, map_capacity)
+	var scratch := 1
+	if _shared and maps.has("DepthLod"):
+		scratch = 2 * maps.DepthLod.pixels.size()
+	for layer in config.layers:
+		if layer._Enabled and layer._Blur:
+			scratch = maxi(scratch, mini(4, config.slices) * layer.size_px * layer.size_px)
+	var extra_size: int = config.local_fft.fft_size if config.local_fft else 0
+	var counts := [423 + 4 * MAX_SPHERES + INPUT_STRIDE * MAX_INPUTS + 14 + 2 * 1024, config.texels, config.history_texels,
+			32 * (config.fft_size * config.fft_size + extra_size * extra_size), 12 * MAX_QUERIES, _map_capacity, scratch]
+	for count in counts:
+		var bytes := maxi(1, count) * 16
+		var buffer := _rd.storage_buffer_create(bytes)
+		if not buffer.is_valid():
+			return false
+		_buffers.append(buffer)
+		_rd.buffer_clear(buffer, 0, bytes)
+	return _program(FFT, [0, 3]) and _program(FIELDS, [0, 1, 2, 3, 4, 5, 6])
+
+
+func create_surface() -> Array[RID]:
+	var format := RDTextureFormat.new()
+	format.width = config.layers[Data.WAVES].size_px
+	format.height = format.width
+	format.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY
+	format.array_layers = config.slices
+	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	for i in 6:
+		if i == 5:
+			format.format = RenderingDevice.DATA_FORMAT_R16G16_SFLOAT
+		var rid := _rd.texture_create(format, RDTextureView.new())
+		if not rid.is_valid():
+			return []
+		_textures.append(rid)
+	if not _program(preload("res://assets/shaders/environment/crest_publish.glsl"), [0, 1], _textures):
+		return []
+	return _textures.duplicate()
+
+
+func update_foam_map(pixels: PackedVector4Array) -> void:
+	if not _rd or _before.is_empty() or not maps.has("FoamLod") or pixels.size() != maps.FoamLod.pixels.size():
+		return
+	var offset := int(_before[389 + Data.FOAM].x) * 16
+	var bytes := pixels.to_byte_array()
+	_rd.buffer_update(_buffers[5], offset, bytes.size(), bytes)
+
+
+func _write(slot: int, data: PackedVector4Array) -> void:
+	if not data.is_empty():
+		var bytes := data.to_byte_array()
+		_rd.buffer_update(_buffers[slot], 0, bytes.size(), bytes)
+
+
+func _color(value: Dictionary, absorption := false) -> Vector4:
+	if value.is_empty():
+		return Vector4.ZERO
+	if absorption:
+		var k: float = -value.a * 32.0 / 5.0
+		return Vector4(k * log(maxf(value.r, 0.0001)), k * log(maxf(value.g, 0.0001)),
+				k * log(maxf(value.b, 0.0001)), 0.0)
+	var c := Color(value.r, value.g, value.b).srgb_to_linear()
+	return Vector4(c.r, c.g, c.b, 0.0)
+
+
+func _precision(i: int, layer: Dictionary) -> float:
+	var mode := int(layer._TextureFormatMode)
+	if i in [6, 7, 8, 9, 10]:
+		return 65535.0 if mode == 200 and i != 9 else 255.0
+	if mode == 300 and i in [1, Data.DYNAMIC]:
+		mode = int(config.layers[Data.WAVES]._TextureFormatMode)
+	return 0.0 if mode == 200 else -1.0
+
+
+func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4Array:
+	var params := PackedVector4Array()
+	params.resize(400)
+	var pixels := PackedVector4Array()
+	for i in config.layers.size():
+		var layer := config.layers[i]
+		params[i] = Vector4(layer.size_px, layer.base, layer.history, layer._Enabled)
+		for s in config.slices:
+			var index := 11 + i * Data.MAX_SLICES + s
+			params[index] = config.cascade(i, s, center, scale)
+			params[index + 165] = params[index] if _before.is_empty() else _before[index]
+		var fallback := Vector4.ZERO
+		if i == 0:
+			fallback = Vector4(-65504.0, 65504.0, 0, 0)
+		elif i == 6:
+			var absorb: Dictionary = config.material.get("_Crest_Absorption", {})
+			if not absorb.is_empty():
+				fallback = Vector4(absorb.r, absorb.g, absorb.b, 0)
+		elif i == 7:
+			fallback = _color(config.material.get("_Crest_Scattering", {}))
+		elif i == 8 and layer.get("_DefaultClippingState", 0):
+			fallback = Vector4.ONE
+		params[363 + i] = constants.get(Data.ORDER[i], fallback)
+		if maps.has(Data.ORDER[i]):
+			var map: Dictionary = maps[Data.ORDER[i]]
+			var side := int(sqrt(map.pixels.size()))
+			if side * side != map.pixels.size() or pixels.size() + side * side > _map_capacity or map.width <= 0:
+				push_error("Invalid Crest layer map or insufficient map capacity")
+				return PackedVector4Array()
+			params[378 + i] = Vector4(map.center.x, map.center.y, map.width, side)
+			params[389 + i] = Vector4(_before[389 + i].x if _static_maps_uploaded else pixels.size(), 0, 0, 0)
+			if not _static_maps_uploaded:
+				pixels.append_array(map.pixels)
+		params[389 + i].y = _precision(i, layer)
+	_write(5, pixels)
+	_static_maps_uploaded = _shared
+	var fft := config.fft_parameters()
+	for i in fft.size():
+		params[341 + i] = fft[i]
+	var dyn := config.layers[Data.DYNAMIC]
+	var d: Dictionary = dyn.settings
+	params[358] = Vector4(d.get("_Damping", 0.05), d.get("_CourantNumber", 0.7),
+			d.get("_GravityMultiplier", 1.0), dyn.get("_AttenuationInShallows", 1.0))
+	params[359] = Vector4(d.get("_HorizontalDisplace", 3.0), d.get("_DisplaceClamp", 0.3), 0, 0)
+	var foam: Dictionary = config.layers[Data.FOAM].settings
+	var limit = foam.get("_Maximum", 10.0)
+	params[360] = Vector4(foam.get("_FoamFadeRate", 0.8), foam.get("_WaveFoamStrength", 1.0),
+			foam.get("_WaveFoamCoverage", 0.55), 1e20 if str(limit) == "Infinity" else float(limit))
+	params[361] = Vector4(foam.get("_ShorelineFoamMaximumDepth", 0.65),
+			foam.get("_ShorelineFoamStrength", 2), foam.get("_ShorelineFoamPriming", 5),
+			foam.get("_ShorelineFoamEnabled", 1))
+	var shadow := config.layers[Data.SHADOW]
+	params[362] = Vector4(shadow._CurrentFrameWeightSoft, shadow._CurrentFrameWeightHard,
+			shadow._JitterDiameterSoft, shadow._JitterDiameterHard)
+	params[359].z = shadow._DynamicSoftShadows
+	params[359].w = shadow._SoftJitterExtinctionFactor
+	for i in 2:
+		var layer := config.layers[6 + i]
+		var c: Dictionary = layer._ShorelineColor
+		params[374 + i * 2] = _color(c, i == 0)
+		params[375 + i * 2] = Vector4(layer._ShorelineColorSource,
+				layer._ShorelineColorMaximumDistance, layer._ShorelineColorFalloff, 0)
+	for body in spheres:
+		var position: Vector3 = body.position
+		var v: Vector3 = body.velocity
+		var radius: float = body.radius
+		if radius <= 0.0:
+			return PackedVector4Array()
+		var ratio: float = (body.get("water_height", level) - position.y) / radius
+		var immersion := exp(-0.25 * ratio * ratio) if ratio >= 0 else sqrt(maxf(0, 1.0 + ratio))
+		if v.length() * 3.6 > body.get("_TeleportSpeed", 500.0):
+			v = Vector3.ZERO
+		var travel := Vector2(v.x, v.z)
+		v = v.limit_length(body.get("_MaximumSpeed", 100.0) / 3.6)
+		var shift: Vector2 = body.get("displacement_xz", Vector2.ZERO) * body.get("_CompensateForWaveMotion", 0.45)
+		params.append(Vector4(position.x - shift.x, position.z - shift.y, 1.1 * radius, immersion))
+		params.append(Vector4(v.x, v.y, v.z, 0.75 * sqrt(params[358].z) * body.get("_Weight", 1.0)))
+		params.append(Vector4(body.get("_VelocityOffset", 0.04), body.get("_WeightVerticalMultiplier", 0.5),
+				body.get("_InnerSphereOffset", 0.109), body.get("_InnerSphereMultiplier", 1.55)))
+		params.append(Vector4(travel.x, travel.y, 2.0 if body.get("_BoostLargeWaves", false) else 1.0, 0))
+	for i in Data.ORDER.size():
+		params[389 + i].z = params.size()
+		for item in _inputs:
+			if item.layer != Data.ORDER[i]:
+				continue
+			params[389 + i].w += 1
+			var pose: Transform3D = item.transform
+			var loc := pose.affine_inverse()
+			var rows := loc.basis.transposed()
+			for j in 3:
+				var row := rows[j]
+				params.append(Vector4(row.x, row.y, row.z, loc.origin[j]))
+			params.append(item.get("value", Vector4.ZERO))
+			params.append(Vector4(item.get("_Weight", 1.0), item.get("_FeatherWidth", 0),
+					item.get("_Blend", 0), item.get("_Primitive", 3)))
+			var size := pose.basis.get_scale().abs()
+			params.append(Vector4(pose.origin.x, pose.origin.z, size[size.max_axis_index()],
+					float(item.get("_Inverted", false))))
+	if not config.swell_waves.is_empty():
+		# Animated Waves is always composed. Its fallback W stores the table offset.
+		params[363 + Data.WAVES].w = params.size()
+		params.append_array(config.swell_waves)
+	return params
+
+
+func set_inputs(items: Array) -> void:
+	_inputs = items
+
+
+func _bind(list: int, program: int) -> void:
+	_rd.compute_list_bind_compute_pipeline(list, _programs[program][1])
+	_rd.compute_list_bind_uniform_set(list, _programs[program][2], 0)
+
+
+func _dispatch(list: int, push: PackedByteArray, x: int, y: int, z: int) -> void:
+	_rd.compute_list_set_push_constant(list, push, push.size())
+	_rd.compute_list_dispatch(list, x, y, z)
+	_rd.compute_list_add_barrier(list)
+
+
+func _shore_distance(list: int, push: PackedByteArray, side: int) -> void:
+	var groups := ceili(side / 8.0)
+	push.encode_s32(8, 5)
+	_dispatch(list, push, groups, groups, 1)
+	var source := 0
+	var jump := side >> 1
+	var steps := []
+	while jump > 0:
+		steps.append(jump)
+		jump >>= 1
+	for i in 7:
+		steps.append(1 << i)
+	for size in steps:
+		push.encode_s32(4, size)
+		push.encode_s32(8, 6)
+		push.encode_s32(12, source)
+		_dispatch(list, push, groups, groups, 1)
+		source = 1 - source
+	push.encode_s32(8, 7)
+	push.encode_s32(12, source)
+	_dispatch(list, push, groups, groups, 1)
+
+
+func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4Array,
+		spheres := [], blend := 0.0, view := PackedVector4Array()) -> bool:
+	if not _rd or _pending or delta < 0 or scale <= 0 or spheres.size() > MAX_SPHERES or requests.size() > MAX_QUERIES:
+		return false
+	if not is_finite(delta) or not center.is_finite() or not is_finite(scale):
+		return false
+	for request in requests:
+		if not request.is_finite() or request.z < 0:
+			return false
+	var params := _parameters(center, scale, spheres)
+	if params.is_empty():
+		return false
+	var view_index := 0
+	if view.size() == 6:
+		view_index = params.size()
+		params.append_array(view)
+	var extra_index := params.size()
+	if config.local_fft:
+		params.append_array(config.local_fft.fft_parameters())
+	_write(0, params)
+	_requests = requests.duplicate()
+	var queries := PackedVector4Array()
+	queries.resize(requests.size() * 12)
+	for i in requests.size():
+		queries[i * 12] = requests[i]
+	_write(4, queries)
+	frame += 1
+	time += delta
+	var list := _rd.compute_list_begin()
+	var n := config.fft_size
+	if n or config.local_fft:
+		_bind(list, 0)
+		for index in (2 if config.local_fft else 1):
+			var side: int = n if index == 0 else config.local_fft.fft_size
+			if not side:
+				continue
+			var start := 0 if index == 0 else 32 * n * n
+			for stage in 2:
+				var fft := PackedInt32Array([side, stage]).to_byte_array()
+				fft.append_array(PackedFloat32Array([time, config.gravity]).to_byte_array())
+				fft.append_array(PackedInt32Array([341 if index == 0 else extra_index, start, 0, 0]).to_byte_array())
+				_dispatch(list, fft, side, 16, 1)
+	_bind(list, 1)
+	var shift := 0 if _scale == 0.0 else roundi(log(scale / _scale) / log(2.0))
+	var foam := config.layers[Data.FOAM]
+	var filter := mini(config.slices - 2, int(foam.settings.get("_FilterWaves", 2)))
+	var push := PackedInt32Array([0, -1, 0, 0, config.slices, n, spheres.size(), requests.size()]).to_byte_array()
+	push.append_array(PackedFloat32Array([delta, time, config.gravity, level, center.x, center.y,
+			scale, blend, 0, 0, filter, config.layers[Data.WAVES]._ShallowsMaximumDepth,
+			0, visibility_extent, view_index, float(config.swell.get("_Mode") == 3)]).to_byte_array())
+	if _shared and params[378].w > 0 and _shore_level != level + params[364].x:
+		_shore_level = level + params[364].x
+		_shore_distance(list, push.duplicate(), int(params[378].w))
+	for i in config.layers.size():
+		var layer := config.layers[i]
+		if not layer._Enabled:
+			continue
+		var persistent := i in Data.PERSISTENT
+		var count := config.steps(i, delta) if persistent else 1
+		var groups := ceili(layer.size_px / 8.0)
+		for step in maxi(1, count):
+			push.encode_s32(0, i)
+			push.encode_s32(4, -1)
+			push.encode_s32(8, 0)
+			push.encode_s32(12, int(step == 0))
+			var dt := delta
+			if persistent:
+				dt = 1.0 / layer._SimulationFrequency if count else 0.0
+			push.encode_float(32, dt)
+			push.encode_float(64, shift if step == 0 else 0)
+			var warm := 0
+			if step == 0 and layer.get("_Prewarm", false):
+				warm = 1 if layer.fresh else 2
+			push.encode_float(68, warm)
+			push.encode_float(80, layer.elapsed + maxf(0, count - step - 1) * dt)
+			if i == Data.WAVES:
+				for slice in range(config.slices - 1, -1, -1):
+					push.encode_s32(4, slice)
+					_dispatch(list, push, groups, groups, 1)
+				if params[389 + Data.WAVES].w > 0:
+					push.encode_s32(4, -1)
+					push.encode_s32(8, -1)
+					_dispatch(list, push, groups, groups, config.slices)
+			else:
+				_dispatch(list, push, groups, groups, config.slices)
+			if layer._Blur and scale < 32.0 and step + 1 == maxi(1, count):
+				push.encode_s32(4, -1)
+				for iteration in int(layer._BlurIterations):
+					var depth := maxi(1, mini(config.slices, 4) - iteration)
+					for mode in [3, 4]:
+						push.encode_s32(8, mode)
+						_dispatch(list, push, groups, groups, depth)
+			if persistent:
+				push.encode_s32(8, 1)
+				_dispatch(list, push, groups, groups, config.slices)
+			layer.fresh = false
+	if not requests.is_empty():
+		push.encode_s32(8, 2)
+		_dispatch(list, push, ceili(requests.size() / 8.0), 1, 1)
+	if _shared:
+		_bind(list, 2)
+		var groups := ceili(config.layers[Data.WAVES].size_px / 8.0)
+		_rd.compute_list_dispatch(list, groups, groups, config.slices)
+	_rd.compute_list_end()
+	if not _shared:
+		_rd.submit()
+	_before = params
+	_scale = scale
+	_pending = not _shared
+	return true
+
+
+func request_readback(callback: Callable) -> void:
+	if not _requests.is_empty():
+		_rd.buffer_get_data_async(_buffers[4], callback, 0, _requests.size() * 192)
+
+
+func fetch() -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	if not _pending:
+		return results
+	_rd.sync()
+	_pending = false
+	if _requests.is_empty():
+		return results
+	var raw := _rd.buffer_get_data(_buffers[4], 0, _requests.size() * 192).to_float32_array()
+	for i in _requests.size():
+		var item := {"frame": frame, "request": _requests[i]}
+		for j in Data.ORDER.size():
+			var k := (12 * i + j + 1) * 4
+			item[Data.ORDER[j]] = Vector4(raw[k], raw[k + 1], raw[k + 2], raw[k + 3])
+		results.append(item)
+	return results
+
+
+func close() -> void:
+	if not _rd:
+		return
+	if _pending:
+		fetch()
+	for program in _programs:
+		for i in [2, 1, 0]:
+			if i != 2 or _rd.uniform_set_is_valid(program[i]):
+				_rd.free_rid(program[i])
+	for rid in [_dummy, _visibility_sampler]:
+		if rid.is_valid():
+			_rd.free_rid(rid)
+	for rid in _textures:
+		_rd.free_rid(rid)
+	_textures.clear()
+	for buffer in _buffers:
+		_rd.free_rid(buffer)
+	_programs.clear()
+	_buffers.clear()
+	if not _shared:
+		_rd.free()
+	_rd = null

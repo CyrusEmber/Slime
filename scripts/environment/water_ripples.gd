@@ -47,6 +47,8 @@ class Wave:
 var target: SoftBody3D
 var follow_player := true
 var spray_enabled := true
+var sea: Node
+var _surface_offset := 0.0
 var _waves: Array[Wave] = []
 var _rng := RandomNumberGenerator.new()
 var _rain_rate := 0.0
@@ -63,7 +65,6 @@ var _dirty := false
 var _view: SubViewport
 var _surface: ShaderMaterial
 var _field: ShaderMaterial
-var _native_contact := false
 var _flow: WaterFlow
 var _drive := Vector4.ZERO
 var _flow_left := 0.0
@@ -79,6 +80,7 @@ var _bend_rate := 0.0
 var _wade_cooldown := 0.0
 var _player_radius := 0.0
 var _previous_center: Vector2
+var _previous_height := 0.0
 var _has_previous_center := false
 var _level: float
 var _wake_config: Dictionary
@@ -98,8 +100,7 @@ func configure(
 	follow(Vector2.ZERO)
 
 
-func bind_surface(material: ShaderMaterial, native_contact := false) -> void:
-	_native_contact = native_contact
+func bind_surface(material: ShaderMaterial) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	_surface = material
@@ -118,9 +119,6 @@ func bind_surface(material: ShaderMaterial, native_contact := false) -> void:
 	add_child(_view)
 	_surface.set_shader_parameter("height_field", _view.get_texture())
 	_surface.set_shader_parameter("ripple_enabled", false)
-	if _native_contact:
-		# Keep rain and driftwood in this field. The player only excites Crest.
-		return
 	_flow = WaterFlow.new()
 	_flow.initialize(material, _resolution, _extent, _wave_speed)
 
@@ -132,13 +130,12 @@ func _exit_tree() -> void:
 
 
 func track_player(slime: SoftBody3D, level: float) -> void:
-	if _native_contact:
-		target = slime
-		return
 	_clear_sway()
 	if is_instance_valid(target):
 		target.water_surface_crossed.disconnect(_on_player_crossing)
 	target = slime
+	if is_instance_valid(sea) and "water_sampler" in slime:
+		slime.water_sampler = sea
 	_has_previous_center = false
 	_last_motion = Vector2.ZERO
 	_trailing_motion = Vector2.ZERO
@@ -183,7 +180,7 @@ func add_impact(
 		at: Vector2, radius: float, mass: float, speed: float,
 		half_span: Vector2 = Vector2.ZERO, strength: float = 1.0,
 		kind: Kind = Kind.IMPACT) -> Wave:
-	if speed <= 0.8 or not _wet(at):
+	if is_instance_valid(sea) or speed <= 0.8 or not _wet(at):
 		return null
 	var height := minf(0.009, 0.0018 * speed * pow(mass, 1.0 / 3.0) * strength)
 	var expansion := clampf(speed * 0.5, 0.4, 3.0) * (_wave_speed / 1.35)
@@ -196,7 +193,7 @@ func add_impact(
 
 
 func add_wake(at: Vector2, motion: Vector2, radius: float, amplitude: float) -> void:
-	if not _wet(at):
+	if is_instance_valid(sea) or not _wet(at):
 		return
 	_add(Wave.new(at, radius, amplitude * 0.010, WAKE_LIFETIME, motion, Kind.WAKE))
 
@@ -230,15 +227,23 @@ func _waterline_contact(
 	var step_sum := Vector3.ZERO
 	var moment := Vector3.ZERO
 	var front_sum := 0.0
+	var contour := PackedFloat32Array()
+	var weights := PackedFloat32Array()
+	contour.resize(16)
+	weights.resize(16)
 	var outward_flux := 0.0
 	var heading := motion.normalized()
-	var origin := Vector3(center.x, _level, center.y)
+	var origin := Vector3(center.x, _level + _surface_offset, center.y)
 	for i in points.size():
 		var point := points[i]
-		var weight := 1.0 - smoothstep(0.0, 0.34 * _player_radius, absf(point.y - _level))
+		var weight := 1.0 - smoothstep(0.0, 0.34 * _player_radius, absf(point.y - origin.y))
 		if weight <= 0.0:
 			continue
 		var r := point - origin
+		var radial := Vector2(r.x, r.z)
+		var sector := roundi(radial.angle() * 16.0 / TAU) & 15
+		contour[sector] += weight * radial.length()
+		weights[sector] += weight
 		offset_sum += r * weight
 		squares += r * r * weight
 		products += Vector3(r.y * r.z, r.z * r.x, r.x * r.y) * weight
@@ -262,6 +267,12 @@ func _waterline_contact(
 	var inertia := Basis(Vector3(s.y + s.z, -p.z, -p.y), Vector3(-p.z, s.x + s.z, -p.x),
 			Vector3(-p.y, -p.x, s.x + s.y))
 	var radius := sqrt(maxf(0.0, s.x + s.z))
+	if _flow != null:
+		for i in 16:
+			contour[i] = contour[i] / weights[i] if weights[i] > 0.001 else radius
+		_flow.contour.resize(16)
+		for i in 16:
+			_flow.contour[i] = (contour[(i + 15) & 15] + 2.0 * contour[i] + contour[(i + 1) & 15]) * 0.25
 	if prior.size() == points.size() and inertia.determinant() > 0.000001:
 		var spin := inertia.inverse() * (moment - mean.cross(step_sum)) / (weight_sum * delta)
 		_skin_spin = _skin_spin.lerp(spin.limit_length(12.0), 1.0 - exp(-28.0 * delta))
@@ -338,6 +349,9 @@ func _step_sway() -> void:
 	# Follow returning waves, not the high crest we are currently pushing.
 	# This damped displacement belongs to the visible gel only.
 	var goal := _flow.support.limit_length(0.026) * (1.0 - _drive.w)
+	# The volume response already carries slow heave. Let the residual skin
+	# deformation relax once the flow has caught up with the body.
+	goal.y *= lerpf(0.5, 1.0, smoothstep(0.02, 0.24, _last_motion.length()))
 	_sway_velocity += ((goal - _sway) * 144.0 - _sway_velocity * 16.0) * STEP
 	_sway += _sway_velocity * STEP
 	var tilt := Vector2(_sway.x, _sway.z) / maxf(0.1, _drive.z + _extent / _resolution)
@@ -345,14 +359,51 @@ func _step_sway() -> void:
 	target.set_instance_shader_parameter("wake_plane", Vector3(tilt.x, offset, tilt.y))
 
 
+func submit_hull(body: RigidBody3D, pose: Transform3D, size: Vector3, wet: float) -> void:
+	if not _flow or not is_instance_valid(sea):
+		return
+	var at := Vector2(pose.origin.x, pose.origin.z)
+	# Crest subtracts the sampled current in the interaction kernel.
+	var drift: Vector2 = Vector2.ZERO if sea.crest_preview else sea.current
+	var velocity := Vector2(body.linear_velocity.x, body.linear_velocity.z) - drift
+	if not Rect2(_origin, Vector2.ONE * _extent).has_point(at):
+		return
+	var axis := pose.basis[size.max_axis_index()]
+	var heading := Vector2(axis.x, axis.z).normalized()
+	if heading.is_zero_approx():
+		heading = Vector2.RIGHT
+	var side := Vector3(-heading.y, 0, heading.x)
+	var width := 0.0
+	for i in 3:
+		width += absf(side.dot(pose.basis[i])) * size[i]
+	_flow.hulls[body.get_instance_id()] = PackedFloat32Array([
+		at.x, at.y, maxf(0.08, size[size.max_axis_index()] * 0.5), maxf(0.06, width * 0.5),
+		heading.x, heading.y, velocity.x, velocity.y])
+	var packet: PackedFloat32Array = _flow.hulls[body.get_instance_id()]
+	packet.append_array(PackedFloat32Array([
+		body.linear_velocity.y, body.angular_velocity.x, body.angular_velocity.y, body.angular_velocity.z,
+		_level - pose.origin.y, axis.y, wet, 0.0]))
+	_flow.hulls[body.get_instance_id()] = packet
+
+
 func _step_flow() -> void:
+	if is_instance_valid(sea) and sea.crest_preview:
+		return
+	if is_instance_valid(sea):
+		_flow.native_sea = true
+		_flow.drift = sea.current
+		if _surface.get_shader_parameter("sea_debug") and is_instance_valid(target):
+			_surface.set_shader_parameter("sea_body", _drive)
+			_surface.set_shader_parameter("sea_stream", Vector3(sea.current.x, sea.current.y, _flow._depth))
+			_surface.set_shader_parameter("sea_force", target.water_force / (target.total_mass * 9.81))
 	# At azimuth n the downward component of omega cross r is dot(down, n).
 	var down := (Vector2(-_skin_spin.z, _skin_spin.x) * _drive.z).limit_length(3.4)
 	down *= smoothstep(0.42, 1.16, down.length())
 	var swirl := clampf(_skin_spin.y * _drive.z, -3.4, 3.4)
 	swirl *= smoothstep(0.42, 1.16, absf(swirl))
 	var rotation := Vector3(down.x, down.y, swirl)
-	if _drive.w > 0.0 or not rotation.is_zero_approx() or not _spray.returns.is_empty():
+	if _drive.w > 0.0 or not rotation.is_zero_approx() or not _spray.returns.is_empty() \
+			or not _flow.hulls.is_empty() or not _flow.drift.is_zero_approx() or _flow.incident.is_valid():
 		_flow_left = FLOW_LIFETIME
 	if _flow_left <= 0.0:
 		return
@@ -370,6 +421,7 @@ func _step_flow() -> void:
 		contact.w = -8.0 * (1.0 - smoothstep(0.0, 1.25, _flow_left))
 	_step_sway()
 	_flow.advance(_origin, contact, _last_motion, _spray.returns, rotation, _following_current())
+	_flow.hulls.clear()
 
 
 func _process(_delta: float) -> void:
@@ -393,25 +445,50 @@ func _sample_player(delta: float) -> void:
 	var at := Vector2(center.x, center.z)
 	if follow_player and is_processing():
 		follow(at)
-	if _native_contact:
-		return
 	if _has_previous_center:
 		# A wading slime can still push water while in contact with the bed.
 		var motion := (at - _previous_center) / delta
+		var drift := Vector2.ZERO
+		if is_instance_valid(sea):
+			drift = sea.current
+			var water: Dictionary = sea.sample(target, at, _player_radius)
+			_surface_offset = lerpf(_surface_offset, water.height, 1.0 - exp(-delta * 18.0))
 		var patch := _waterline_contact(at, motion, delta,
 				target.body_surface_points(), target.body_surface_points(true))
-		var wetted := patch.z > _player_radius * 0.28 and absf(center.y - _level) < _player_radius
+		var wetted := patch.z > _player_radius * 0.28 and absf(center.y - _level - _surface_offset) < _player_radius
 		var location := Vector2(patch.x, patch.y)
 		var exposure := 1.0
 		if wetted and center.y < _level:
 			var height: float = center.y + target.body_extent(Vector3.UP) - _level
 			exposure = smoothstep(0.0, 0.8 * _player_radius, height)
-		_step_wade_spray(delta, location, motion.normalized() * patch.w, wetted, patch.z, exposure)
-		# Crest injects the measured footprint every step instead of stamping packets.
-		if _flow == null or _flow.dynamic_waves == null:
-			_player_wake.step(delta, location, motion, wetted)
+		if not is_instance_valid(sea):
+			_step_wade_spray(delta, location, motion.normalized() * patch.w - drift, wetted, patch.z, exposure)
+		if is_instance_valid(sea) and _flow:
+			var vertical := (center.y - _previous_height) / delta
+			var relative := Vector3(motion.x, vertical, motion.y)
+			if relative.length() > 500.0 / 3.6:
+				relative = Vector3.ZERO
+			relative = relative.limit_length(100.0 / 3.6)
+			var depth_ratio := (_level + _surface_offset - center.y) / _player_radius
+			_flow.sphere_weight = immersion_weight(depth_ratio)
+			_flow.sphere_velocity = relative.y * 0.5
+			_last_motion = Vector2(relative.x, relative.z) - drift
+			var r := patch.z if wetted else _player_radius
+			var origin := location if wetted else at
+			var moving := _last_motion.length_squared() > 0.000001 or absf(vertical) > 0.001
+			_drive = Vector4(origin.x, origin.y, r, _flow.sphere_weight if moving else 0.0)
+		else:
+			_player_wake.step(delta, location, motion - drift, wetted)
+	_previous_height = center.y
 	_previous_center = at
 	_has_previous_center = true
+
+
+# SphereWaterInteraction.LateUpdateSphereWeight with unit gravity and input weight.
+static func immersion_weight(depth_over_radius: float) -> float:
+	if depth_over_radius >= 0.0:
+		return 0.75 * exp(-0.25 * depth_over_radius * depth_over_radius)
+	return 0.75 * sqrt(maxf(0.0, 1.0 + depth_over_radius))
 
 
 func _on_player_crossing(at: Vector2, velocity: Vector3) -> void:
@@ -471,7 +548,6 @@ func _step_wade_spray(
 	_spray.spin_water(delta, at, radius, motion, spin * radius * spray_scale, _level)
 	var relative := motion
 	if simulated:
-		_spray.crest_driven = _flow.crest_bow
 		_spray.crest = _flow.crest
 		if not _spray.crest.is_empty() and speed > 0.01:
 			var k := (WaterFlow.SECTORS >> 1) * 4
@@ -539,6 +615,8 @@ func _add(wave: Wave) -> void:
 
 
 func _draw() -> void:
+	if is_instance_valid(sea) and sea.crest_preview:
+		return
 	if _surface == null:
 		return
 	var attached := int(_spray._bow != null)
@@ -550,15 +628,14 @@ func _draw() -> void:
 	_surface.set_shader_parameter("ripple_enabled", active)
 	if not active:
 		_surface.set_shader_parameter("splash_foam_count", 0)
+		_surface.set_shader_parameter("flow_active", false)
 		return
+	_field.set_shader_parameter("dynamic_waves", is_instance_valid(sea))
 	_field.set_shader_parameter("bow_count", face_count)
 	_field.set_shader_parameter("flow_active", _flow_left > 0.0)
 	_surface.set_shader_parameter("flow_active", _flow_left > 0.0)
 	if _flow_left > 0.0:
 		_field.set_shader_parameter("flow_field", _flow.texture)
-		if _flow.dynamic_waves != null:
-			_field.set_shader_parameter("dynamic_waves", _flow.dynamic_waves)
-			_field.set_shader_parameter("dynamic_waves_enabled", true)
 		_field.set_shader_parameter("flow_origin", _flow.tile_origin)
 		_surface.set_shader_parameter("flow_field", _flow.texture)
 		_surface.set_shader_parameter("flow_transport", _flow.transport)
