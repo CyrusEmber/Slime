@@ -9,6 +9,8 @@ var hulls := {}
 
 
 func track_player(slime: SoftBody3D, height: float) -> void:
+	if is_instance_valid(target):
+		sea.crest_preview.forget_body(target)
 	target = slime
 	level = height
 	lift = 0.0

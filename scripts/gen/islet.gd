@@ -115,10 +115,13 @@ func set_weather(preset: String) -> void:
 
 
 func _apply_water_weather(look: Dictionary) -> void:
-	if not has_node("Water") or _crest_active():
+	if not has_node("Water"):
 		return
 	var material: ShaderMaterial = $Water.material_override
 	var intensity := clampf(float(look.get("rain_intensity", 0.0)), 0.0, 1.0)
+	if _crest_active():
+		material.set_shader_parameter("crest_overcast", intensity)
+		return
 	material.set_shader_parameter("caustic_overcast", intensity)
 	material.set_shader_parameter("sun_direction_world", _weather_rig.sun_direction())
 	var diameter := float(look.get("sun_angular_deg", 0.78))

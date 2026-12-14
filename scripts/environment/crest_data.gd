@@ -1,6 +1,7 @@
 extends RefCounted
-## Standalone data provider. No island profile or legacy textures are read.
+## Normalize the island profile and explicit sample configurations into the same GPU layout.
 
+const ISLAND_PATH := "res://data/island_water/settings.json"
 const DEFAULT_PATH := "res://screenshots/islet/crest510/settings.json"
 const ORDER := ["DepthLod", "LevelLod", "FlowLod", "DynamicWavesLod", "AnimatedWavesLod",
 	"FoamLod", "AbsorptionLod", "ScatteringLod", "ClipLod", "AlbedoLod", "ShadowLod"]
@@ -70,6 +71,39 @@ func configure(data: Dictionary, scene: String, overrides := {}) -> bool:
 		return false
 	material = data.get("surface_defaults", {}).duplicate(true)
 	material.merge(data.get("materials", {}).get(renderer.get("_Material", {}).get("guid", ""), {}), true)
+	return _configure_layers(data, overrides) and _configure_fft(data)
+
+
+func configure_island(profile: Dictionary, quiet := false) -> bool:
+	if profile.get("version") != "5.10.0" or not profile.has("renderer"):
+		return false
+	var selected: String = profile.get("selected", "")
+	if not quiet and not profile.get("spectra", {}).has(selected):
+		push_error("Unresolved island FFT spectrum: " + selected)
+		return false
+	source_path = ISLAND_PATH
+	renderer = profile.renderer.duplicate(true)
+	material = profile.material.duplicate(true)
+	records = []
+	local_fft = null
+	swell = {}
+	swell_spectrum = {}
+	swell_waves.clear()
+	fft_size = 0
+	shape = {} if quiet else profile.shape.duplicate(true)
+	spectrum = {} if quiet else profile.spectra[selected].duplicate(true)
+	if quiet:
+		for layer in ORDER:
+			renderer["_" + layer]._Enabled = int(layer in ["DepthLod", "DynamicWavesLod", "AnimatedWavesLod"])
+	layers.clear()
+	texels = 0
+	history_texels = 0
+	if not _configure_layers({}, {}):
+		return false
+	return quiet or _valid_fft()
+
+
+func _configure_layers(data: Dictionary, overrides: Dictionary) -> bool:
 	var absorption: Dictionary = material.get("_Crest_Absorption", {})
 	if absorption.has("x"):
 		material._Crest_Absorption = {"r": absorption.x, "g": absorption.y, "b": absorption.z}
@@ -85,7 +119,7 @@ func configure(data: Dictionary, scene: String, overrides := {}) -> bool:
 		if not ref.is_empty() and not data.assets.has(ref):
 			push_error("Missing Crest settings " + ref)
 			return false
-		layer.settings = data.assets[ref].settings.duplicate(true) if not ref.is_empty() else {}
+		layer.settings = data.assets[ref].settings.duplicate(true) if not ref.is_empty() else layer.get("settings", {})
 		if i == DYNAMIC:
 			layer.settings.merge({"_Damping": 0.05, "_CourantNumber": 0.7, "_HorizontalDisplace": 3.0,
 					"_DisplaceClamp": 0.3, "_GravityMultiplier": 1.0})
@@ -113,16 +147,24 @@ func configure(data: Dictionary, scene: String, overrides := {}) -> bool:
 		local_fft.renderer = renderer
 	if not swell.is_empty():
 		generate_swell(renderer._WindSpeed, renderer._WindDirection)
+	return true
+
+
+func _configure_fft(data: Dictionary) -> bool:
 	if shape.is_empty():
 		return true
 	var guid: String = shape._Spectrum.get("guid", "")
 	if guid.is_empty() and data.has("default_spectrum"):
 		spectrum = data.default_spectrum.duplicate(true)
 	elif not data.assets.has(guid) or data.assets[guid]["class"] != "WaveSpectrum":
-		push_error("Unresolved FFT spectrum for " + scene)
+		push_error("Unresolved FFT spectrum for " + source_path)
 		return false
 	else:
 		spectrum = data.assets[guid].settings
+	return _valid_fft()
+
+
+func _valid_fft() -> bool:
 	fft_size = int(shape._Resolution)
 	return fft_size in [32, 64, 128, 256, 512] and spectrum._PowerLogarithmicScales.size() == 14
 
@@ -178,6 +220,26 @@ func generate_swell(speed: float, heading: float) -> void:
 				swell_waves.append(pair[1])
 		swell_waves[i] = Vector4(start, swell_waves.size(), swell._Weight,
 				swell._RespectShallowWaterAttenuation * spectrum_data._Attenuation[i])
+
+
+# ShapeFFT.ReportMaxDisplacement and ShapeGerstner.ReportMaxDisplacement.
+func reported_height() -> float:
+	var height := 0.0
+	if not shape.is_empty() and shape.get("_Mode", 5) == 5:
+		var weight := float(shape._Weight)
+		if shape.get("_OverrideCulling", false):
+			height = shape._MaximumVerticalDisplacement * weight
+		else:
+			var power := 0.0
+			for i in 14:
+				if not spectrum._PowerDisabled[i]:
+					power += pow(10.0, spectrum._PowerLogarithmicScales[i]) * pow(spectrum._Multiplier, 2)
+			var wind: float = shape._WindSpeed if shape._OverrideGlobalWindSpeed else renderer._WindSpeed
+			height = sqrt(power) * 5.0 * weight * clampf(wind / 150.0, 0.0, 1.0)
+	if not swell_waves.is_empty() and swell.get("_Mode", 5) == 5:
+		for i in range(15, swell_waves.size(), 2):
+			height += swell_waves[i].x * swell._Weight
+	return height
 
 
 func cascade(layer: int, slice: int, center: Vector2, scale: float) -> Vector4:

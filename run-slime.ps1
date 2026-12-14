@@ -10,8 +10,11 @@ if ($LegacyWater -and $CrestSample -ne 'Island') { throw 'Sample renderers requi
 if ($LegacyWater -and $CrestWater) { throw 'Select one water renderer.' }
 if (!$LegacyWater) { $CrestWater = $true }
 if ($CrestWater) {
+    $island = $CrestSample -eq 'Island'
+    $folder = if ($island) { 'data/island_water' } else { 'screenshots/islet/crest510' }
     foreach ($file in 'settings.json', 'foam.png', 'normals.png', 'caustics.png') {
-        if (!(Test-Path -LiteralPath "$PSScriptRoot/screenshots/islet/crest510/$file" -PathType Leaf)) {
+        if (!(Test-Path -LiteralPath "$PSScriptRoot/$folder/$file" -PathType Leaf)) {
+            if ($island) { throw "Missing game resource $folder/$file" }
             throw "Missing $file. Import the local Crest 5.10.0 package with tools/import_crest_data.py first."
         }
     }
@@ -24,6 +27,7 @@ $godotArguments = @('--path', ('"{0}"' -f $PSScriptRoot))
 
 if ($CrestScene) { $godotArguments += @('--script', 'res://scripts/gen/crest_scene.gd') }
 if ($CrestWater) {
+    New-Item -ItemType Directory -Force -Path "$PSScriptRoot/screenshots/islet/crest510" | Out-Null
     $previewLog = Join-Path $PSScriptRoot "screenshots/islet/crest510/preview-$PID.log"
     $godotArguments += @('--log-file', ('"{0}"' -f $previewLog), '--', '--crest-water', "--crest-sample=$CrestSample")
 }

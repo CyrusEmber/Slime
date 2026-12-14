@@ -58,7 +58,7 @@ func _run() -> void:
 					push_error("Missing live Crest surface")
 					quit(1)
 					return
-				var sample: Dictionary = sea.sample(slime, Vector2(pos.x, pos.z), 0.3)
+				var sample: Dictionary = sea.sample(camera, Vector2(pos.x, pos.z), 0.3)
 				if sample.valid:
 					high = maxf(high, sample.height)
 					low = minf(low, sample.height)

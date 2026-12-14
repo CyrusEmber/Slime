@@ -23,6 +23,8 @@ const RINGS := [
 	[2.0, -1.55, "#597e80"], [7.0, -2.0, "#526f76"]
 ]
 
+const Stream := preload("res://scripts/environment/island_stream.gd")
+var _stream: Stream
 var _stretch := Vector2.ONE
 var _terrace: Vector3
 var _material_library := MaterialLibrary.new()
@@ -41,6 +43,17 @@ func build_environment(environment: Dictionary, animate_water: bool, rain_rate: 
 	_stretch = Vector2(stretch[0], stretch[1])
 	var den: Array = environment.west.den_origin
 	_terrace = Vector3(den[0], den[1], den[2])
+	var island_water := _crest_active() and not shore_trials
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--crest-scene" or (arg.begins_with("--crest-sample=") and arg != "--crest-sample=Island"):
+			island_water = false
+	if island_water:
+		var radial := Stream.AXIS / RADII
+		var reach := _coast_radius(radial.angle()) / radial.length()
+		var head := ORIGIN + Stream.AXIS * (reach * 0.24)
+		var high := height_at(head.x, head.y)
+		_stream = Stream.new()
+		_stream.configure(ORIGIN, reach, high)
 	_build_land(environment, sand)
 	_build_water(animate_water, environment, rain_rate)
 	if not shore_trials:
@@ -100,7 +113,8 @@ func _terrace_distance(x: float, z: float) -> float:
 
 func _terrace_height(x: float, z: float, ground: float) -> float:
 	var apron := 1.0 - smoothstep(1.15, 2.65, _terrace_distance(x, z))
-	return lerpf(ground, _terrace.y, apron)
+	var height := lerpf(ground, _terrace.y, apron)
+	return _stream.carve(Vector2(x, z), height) if _stream else height
 
 
 func height_at(x: float, z: float) -> float:
@@ -202,6 +216,9 @@ func include_reef_bed(faces: PackedVector3Array) -> void:
 	var surface: ShaderMaterial = $Water.material_override
 	var texture: ImageTexture = surface.get_shader_parameter("bed_height")
 	rasterize_bed(texture, faces, surface.get_shader_parameter("water_extent"))
+	var sea := get_node_or_null("Water/Sea")
+	if sea and "crest_preview" in sea and sea.crest_preview and sea.crest_preview.ready:
+		sea.crest_preview.refresh_bed()
 
 
 static func rasterize_bed(texture: ImageTexture, faces: PackedVector3Array, extent: float) -> void:
@@ -238,16 +255,13 @@ func _crest_active() -> bool:
 
 
 func _build_crest(level: float) -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(64, 64)
-	plane.subdivide_width = 319
-	plane.subdivide_depth = 319
+	var extent := Vector2(64, 64)
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/environment/crest_surface.gdshader")
-	material.set_shader_parameter("bed_height", _bed_texture(plane.size))
-	material.set_shader_parameter("water_extent", plane.size.x)
+	material.set_shader_parameter("bed_height", _bed_texture(extent))
+	material.set_shader_parameter("water_extent", extent.x)
 	material.set_shader_parameter("water_level", level)
-	var water := _place_mesh(plane, Vector3.ZERO, material)
+	var water := _place_mesh(null, Vector3.ZERO, material)
 	water.name = "Water"
 	water.visible = false
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -257,6 +271,7 @@ func _build_crest(level: float) -> void:
 	add_child(contacts)
 	var host := preload("res://scripts/environment/crest_host.gd").new()
 	host.name = "Sea"
+	host.stream = _stream
 	host.contacts = contacts
 	contacts.sea = host
 	water.add_child(host)

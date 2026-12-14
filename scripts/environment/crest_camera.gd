@@ -80,7 +80,7 @@ func update_view(camera: Camera3D, controls: Dictionary) -> void:
 		if value != null:
 			_volume.set_shader_parameter(key, value)
 			_meniscus.set_shader_parameter(key, value)
-	for key in ["sun_direction", "sun_radiance", "crest_center"]:
+	for key in ["sun_direction", "sun_radiance", "crest_center", "crest_base_scale", "crest_mesh_alpha", "crest_overcast"]:
 		_volume.set_shader_parameter(key, _surface.get_shader_parameter(key))
 		_meniscus.set_shader_parameter(key, _surface.get_shader_parameter(key))
 	var environment := camera.get_world_3d().environment
@@ -89,7 +89,7 @@ func update_view(camera: Camera3D, controls: Dictionary) -> void:
 		_volume.set_shader_parameter("ambient_radiance", Vector3(c.r, c.g, c.b) * environment.ambient_light_energy)
 		_surface.set_shader_parameter("ambient_radiance", _volume.get_shader_parameter("ambient_radiance"))
 		_meniscus.set_shader_parameter("ambient_radiance", _volume.get_shader_parameter("ambient_radiance"))
-	var height: float = _level + controls.level
+	var height: float = controls.get("surface_y", _level + controls.level)
 	var below := camera.global_position.y < height
 	var enabled: bool = bool(controls.mirror) and (controls.side == 0 or controls.side == (2 if below else 1))
 	_surface.set_shader_parameter("reflection_active", enabled)

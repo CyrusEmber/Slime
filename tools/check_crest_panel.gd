@@ -2,6 +2,10 @@ extends SceneTree
 
 signal inspected(ok: bool)
 
+var _swell_before := PackedVector4Array()
+var _wind_before := Vector4.ZERO
+var _clock_before := 0.0
+
 
 func _initialize() -> void:
 	create_timer(60.0).timeout.connect(func(): quit(1))
@@ -118,6 +122,15 @@ func _run() -> void:
 	RenderingServer.call_on_render_thread(_inspect_swell.bind(preview, true))
 	var combined: bool = await inspected
 	ok = ok and combined
+	if not _swell_before.is_empty():
+		preview.tuning.heading = rad_to_deg(atan2(_wind_before.y, _wind_before.x)) + 90.0
+		preview.tuning.speed = _wind_before.z * 3.6 + 12.0
+		preview.apply_tuning()
+		for frame in 8:
+			await process_frame
+		RenderingServer.call_on_render_thread(_inspect_wind.bind(preview))
+		var wind_ok: bool = await inspected
+		ok = ok and wind_ok
 	preview.select_spectrum("Storm_FFT")
 	RenderingServer.call_on_render_thread(_inspect_swell.bind(preview, false))
 	var fft_only: bool = await inspected
@@ -191,6 +204,32 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	ok = ok and sea.get_parent().material_override.get_shader_parameter("reflection_active") == false
+	var calm_test := OS.get_cmdline_user_args().has("--calm-test")
+	var fft_before := 0
+	if calm_test:
+		preview.select_spectrum(preview.STORM_WAVES)
+		panel._select_page(0)
+		var calm := panel.find_child("CalmWater", true, false) as CheckBox
+		if not calm or calm.button_pressed:
+			quit(1)
+			return
+		calm.button_pressed = true
+		for i in 6:
+			await process_frame
+		fft_before = preview._sim.fft_dispatches
+		var still := 0.0
+		var samples := 0
+		for i in 20:
+			await process_frame
+			var point: Dictionary = preview.sample_fields(sea.get_parent(), Vector2(12, 12), 0.2)
+			if not point.is_empty():
+				samples += 1
+				still = maxf(still, absf(point.AnimatedWavesLod.y))
+		print("CALM_WATER samples=", samples, " max_height=", still)
+		ok = ok and samples > 10 and still < 0.001 and preview.calm_water
+		var picture := root.get_texture().get_image()
+		picture.resize(960, 540)
+		picture.save_png("res://.godot/calm-panel.png")
 	var probes := []
 	for i in 20:
 		var probe := Node3D.new()
@@ -229,6 +268,14 @@ func _run() -> void:
 	preview.tuning.lift.model = 1
 	var normal_ok := await _check_hull(island, level, sea.contacts)
 	ok = ok and hull_ok and normal_ok
+	if calm_test:
+		var skipped: bool = preview._sim.fft_dispatches == fft_before
+		panel.find_child("CalmWater", true, false).button_pressed = false
+		for i in 6:
+			await process_frame
+		var resumed: bool = preview._sim.fft_dispatches > fft_before and preview.selected == preview.STORM_WAVES
+		print("CALM_FFT skipped=", skipped, " resumed=", resumed)
+		ok = ok and skipped and resumed and not preview.calm_water
 	print("CREST_PANEL_PASS ", ok)
 	quit(int(not ok))
 
@@ -300,8 +347,21 @@ func _check_hull(island: Node, level: float, contacts: Node) -> bool:
 
 func _inspect_swell(preview: RefCounted, enabled: bool) -> void:
 	var waves: PackedVector4Array = preview._sim.config.swell_waves
+	if enabled and preview._sim.config.source_path == preview.Data.ISLAND_PATH:
+		_swell_before = waves.duplicate()
+		_wind_before = preview._sim._before[341]
+		_clock_before = preview._sim.time
 	print("CREST_SWELL packed=", waves.size())
 	inspected.emit.call_deferred(waves.size() > 14 if enabled else waves.is_empty())
+
+
+func _inspect_wind(preview: RefCounted) -> void:
+	var wind: Vector4 = preview._sim._before[341]
+	var turn := wrapf(atan2(wind.y, wind.x) - atan2(_wind_before.y, _wind_before.x), -PI, PI)
+	var stable: bool = preview._sim.config.swell_waves == _swell_before
+	print("CREST_WIND degrees=", rad_to_deg(turn), " swell_stable=", stable)
+	inspected.emit.call_deferred(stable and preview._sim.time > _clock_before
+			and turn > 0.0 and turn < PI / 2 and wind.z > _wind_before.z and wind.z < _wind_before.z + 12.0 / 3.6)
 
 
 func _inspect_advanced(preview: RefCounted) -> void:

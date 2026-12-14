@@ -72,7 +72,17 @@ func _build_controls() -> void:
 		_preview.select_spectrum(selector.get_item_text(index))
 		_select_page(0)
 	)
-	_box.add_child(selector)
+	var waves := _row()
+	selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	waves.add_child(selector)
+	if _preview.sample_name == "Island":
+		var calm := CheckBox.new()
+		calm.name = "CalmWater"
+		calm.text = "Calm water"
+		calm.tooltip_text = "Pause wind waves and swell. Keep buoyancy and contact ripples."
+		calm.button_pressed = _preview.calm_water
+		calm.toggled.connect(_preview.set_calm_water)
+		waves.add_child(calm)
 	_box.add_theme_constant_override("separation", 2)
 	var values := _preview.tuning
 	var spectrum: Dictionary = values.spectrum

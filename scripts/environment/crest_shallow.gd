@@ -1,0 +1,183 @@
+extends RefCounted
+## Beach and River presets from Crest Shallow Water 1.4.7. The caller owns the device,
+## bed and incident arrays. One complete step always returns to state[0].
+const KERNEL := preload("res://assets/shaders/environment/crest_shallow.glsl")
+const DT := 0.01
+const MASK_BLURS := 10
+const ADVECT := 2
+const VELOCITY := 5
+const RIVER_MAX := 768
+const RIVER_TEXEL := 0.0625
+const RIVER_DT := 0.01666667
+var _dt := DT
+var _river := false
+var state: Array[RID] = []
+var balance: RID
+var flow: RID
+var _flow_views: Array[RID] = []
+var _time_to_simulate := 0.0
+var _rd: RenderingDevice
+var _pipeline: RID
+var _shader: RID
+var _sampler: RID
+var _groups: int
+var _params: PackedByteArray
+var _sets := {}
+var _bed: RID
+
+
+func _binding(slot: int, kind: RenderingDevice.UniformType, resources: Array) -> RDUniform:
+	var u := RDUniform.new()
+	u.binding = slot
+	u.uniform_type = kind
+	for rid in resources:
+		u.add_id(rid)
+	return u
+
+
+static func river_resolution(width: float) -> int:
+	return mini(RIVER_MAX, ceili(width / RIVER_TEXEL))
+
+
+func start(rd: RenderingDevice, bed: RID, width: float, level: float, drain := -0.01, river := false) -> bool:
+	_rd = rd
+	var size := rd.texture_get_format(bed)
+	if size.width != size.height or width <= 0.0:
+		return false
+	_river = river
+	_dt = RIVER_DT if river else DT
+	var side := river_resolution(width) if river else size.width
+	_groups = ceili(side / 8.0)
+	_params = PackedFloat32Array([0, width / side, DT, 9.81, level, 2.0, 0.02, 0.5,
+			0.25, drain, 0, 0.1, 0, 3.0, 0, 0]).to_byte_array()
+	if river:
+		# River_Scene.prefab 957-994. The last scalar selects Level injection.
+		_params = PackedFloat32Array([0, width / side, _dt, 9.81, level, 1.0, 0.1, 0.475,
+				0.25, 0, 0, 1.0, 0, 4.0, 0, 1]).to_byte_array()
+	var code := KERNEL.get_spirv()
+	if not code.compile_error_compute.is_empty():
+		push_error(code.compile_error_compute)
+		return false
+	_shader = rd.shader_create_from_spirv(code)
+	if not _shader.is_valid():
+		return false
+	_pipeline = rd.compute_pipeline_create(_shader)
+	var linear := RDSamplerState.new()
+	linear.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	linear.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	linear.mip_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	_sampler = rd.sampler_create(linear)
+	var format := RDTextureFormat.new()
+	format.width = side
+	format.height = side
+	format.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT \
+			| RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
+	for i in 2:
+		state.append(rd.texture_create(format, RDTextureView.new()))
+	balance = rd.storage_buffer_create(side * side * 16)
+	_bed = bed
+	return _pipeline.is_valid() and _sampler.is_valid() and balance.is_valid() and state[0].is_valid() and state[1].is_valid()
+
+
+func create_render_targets() -> bool:
+	var format := _rd.texture_get_format(state[0])
+	state.append(_rd.texture_create(format, RDTextureView.new()))
+	format.mipmaps = 2
+	flow = _rd.texture_create(format, RDTextureView.new())
+	if not flow.is_valid() or not state[2].is_valid():
+		return false
+	for mip in 2:
+		var slice := _rd.texture_create_shared_from_slice(RDTextureView.new(), flow, 0, mip, 1)
+		if not slice.is_valid():
+			return false
+		_flow_views.append(slice)
+	return true
+
+
+func step(incident: RID, delta: float, level: float, initialize: bool) -> void:
+	_params.encode_float(16, level)
+	if initialize:
+		_time_to_simulate = 0.0
+	_time_to_simulate += delta
+	var steps := maxi(0, ceili(_time_to_simulate / _dt))
+	_time_to_simulate -= steps * _dt
+	advance(incident, steps, initialize)
+
+
+func sample_binding(slot: int, texture: RID) -> RDUniform:
+	return _binding(slot, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, texture])
+
+
+func bind_incident(incident: RID) -> bool:
+	if _sets.has(incident):
+		return true
+	var pair: Array[RID] = []
+	var routes := [[state[0], state[1]], [state[1], state[0]]]
+	if flow.is_valid():
+		routes.append_array([[state[1], state[2]], [state[2], state[1]],
+				[state[0], _flow_views[0]], [_flow_views[0], _flow_views[1]]])
+	for route in routes:
+		var bindings: Array[RDUniform] = [
+			_binding(0, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, route[0]]),
+			_binding(1, RenderingDevice.UNIFORM_TYPE_IMAGE, [route[1]]),
+			_binding(2, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, _bed]),
+			_binding(3, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, incident]),
+			_binding(4, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, [balance]),
+		]
+		var rid := _rd.uniform_set_create(bindings, _shader, 0)
+		if not rid.is_valid():
+			for previous in pair:
+				_rd.free_rid(previous)
+			return false
+		pair.append(rid)
+	_sets[incident] = pair
+	return true
+
+
+func _dispatch(list: int, pair: Array, source: int, stage: int) -> void:
+	_params.encode_s32(0, stage)
+	_rd.compute_list_bind_uniform_set(list, pair[source], 0)
+	_rd.compute_list_set_push_constant(list, _params, _params.size())
+	var groups := ceili(_groups / 2.0) if stage == 11 else _groups
+	_rd.compute_list_dispatch(list, groups, groups, 1)
+	_rd.compute_list_add_barrier(list)
+
+
+func prepare_flow(incident: RID) -> void:
+	var list := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(list, _pipeline)
+	_dispatch(list, _sets[incident], 4, 10)
+	_dispatch(list, _sets[incident], 5, 11)
+	_rd.compute_list_end()
+
+
+func advance(incident: RID, steps: int, initialize := false) -> void:
+	var pair: Array = _sets[incident]
+	var list := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(list, _pipeline)
+	if initialize:
+		_dispatch(list, pair, 1, 0)
+		for i in (0 if _river else MASK_BLURS):
+			_dispatch(list, pair, i % 2, 1)
+	for step in steps:
+		for stage in range(ADVECT, VELOCITY + 1):
+			_dispatch(list, pair, stage % 2, stage)
+	if flow.is_valid():
+		_dispatch(list, pair, 0, 6) # BlurHeight
+		_dispatch(list, pair, 2, 7) # MaskEdge
+		for i in (8 if _river else 4):
+			_dispatch(list, pair, 3 - i % 2, 8)
+	_rd.compute_list_end()
+
+
+func close() -> void:
+	for pair in _sets.values():
+		for rid in pair:
+			if _rd.uniform_set_is_valid(rid):
+				_rd.free_rid(rid)
+	_sets.clear()
+	for rid in _flow_views + state + [flow, balance, _sampler, _pipeline, _shader]:
+		if rid.is_valid():
+			_rd.free_rid(rid)
+	state.clear()
