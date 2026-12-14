@@ -107,9 +107,14 @@ func _attach(label: String, samples: Array[Dictionary], submerged := false) -> b
 	region.name = label
 	_regions.add_child(region)
 	var faces := PackedVector3Array()
+	var reef := PackedVector3Array()
 	for group in groups:
 		# Keep the original placement bounds and rigid contacts independent of render detail.
 		var proxy_mesh: ArrayMesh = group.levels.back()
+		if label == "Reef" and _host.has_node("Water"):
+			var surface_faces := proxy_mesh.get_faces()
+			for placement: Transform3D in group.transforms:
+				reef.append_array(placement * surface_faces)
 		if _collision != null:
 			if group.lod_role == "stone":
 				group.mesh = _demo_rocks[group.mesh]
@@ -127,6 +132,8 @@ func _attach(label: String, samples: Array[Dictionary], submerged := false) -> b
 			var proxy := proxy_mesh.get_faces()
 			for placement: Transform3D in group.transforms:
 				faces.append_array(placement * proxy)
+	if not reef.is_empty():
+		_host.include_reef_bed(reef)
 	if not faces.is_empty():
 		var shape := ConcavePolygonShape3D.new()
 		shape.set_faces(faces)

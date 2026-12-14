@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cm633lh3u843g"
+path="res://.godot/imported/crest_fft.glsl-0e311fa411e8348a029a19de4da37c1f.res"
+
+[deps]
+
+source_file="res://assets/shaders/environment/crest_fft.glsl"
+dest_files=["res://.godot/imported/crest_fft.glsl-0e311fa411e8348a029a19de4da37c1f.res"]
+
+[params]
+

@@ -35,9 +35,9 @@ func _capture() -> void:
 	if (
 			args.is_empty() or args.size() > 2 or not args[0].is_valid_filename()
 			or args[0] in [".", ".."]
-			or (args.size() == 2 and args[1] not in ["impact", "impact-replay", "contact", "directional", "steering", "waterline", "swell", "cruise", "coast", "dense", "release", "horizon", "sunset", "spin", "roll"])
+			or (args.size() == 2 and args[1] not in ["impact", "impact-replay", "contact", "directional", "steering", "waterline", "swell", "cruise", "coast", "dense", "release", "horizon", "sunset", "spin", "roll", "hull", "shelf", "river"])
 	):
-		push_error("Supply a fresh label and optionally impact, impact-replay, contact, directional, steering, waterline, swell, cruise, coast, dense, release, horizon, sunset, spin or roll.")
+		push_error("Supply a fresh label and optionally impact, impact-replay, contact, directional, steering, waterline, swell, cruise, coast, dense, release, horizon, sunset, spin, roll, hull, shelf or river.")
 		quit(1)
 		return
 	_replay = args.size() == 2 and args[1] == "impact-replay"
@@ -58,9 +58,23 @@ func _capture() -> void:
 	_view.add_child(_scene)
 	_field = _scene.get_node("Ripples")
 	_field.set_process(false)
+	if OS.get_environment("SLIME_PLAY_WATER_REVIEW") == "1":
+		_field.spray_enabled = false
+		_metrics.gameplay_spray = false
 	var water: MeshInstance3D = _scene.get_node("Water")
 	water.get_child(0).set("animate", false)
 	_surface = water.material_override
+	var sea = water.get_node("Sea")
+	if sea.profile != null:
+		for frame in 12:
+			await RenderingServer.frame_post_draw
+			if _surface.get_shader_parameter("ocean_waves") == true:
+				break
+		if _surface.get_shader_parameter("ocean_waves") != true:
+			push_error("FFT did not publish its water textures")
+			quit(1)
+			return
+		_metrics["sea_profile"] = sea.profile.active
 	_metrics["ocean_waves"] = _surface.get_shader_parameter("ocean_waves") == true
 	_metrics["water_shader"] = _surface.shader.resource_path
 	var environment: Dictionary = JSON.parse_string(
@@ -71,7 +85,7 @@ func _capture() -> void:
 	var level := float(settings["level"])
 	if args.size() == 2:
 		_field.set_physics_process(false)
-		var site := OPEN_WATER if args[1] in ["dense", "release", "spin", "roll"] else REVIEW_POINT
+		var site := OPEN_WATER if args[1] in ["dense", "release", "spin", "roll", "hull"] else REVIEW_POINT
 		_field.follow(site)
 		var focus := Vector3(site.x + 0.18, level + 0.02, site.y)
 		var offset := Vector3(0.35, 2.2, 3.6)
@@ -105,6 +119,9 @@ func _capture() -> void:
 		_metrics["camera_position_m"] = [camera_position.x, camera_position.y, camera_position.z]
 		_metrics["camera_fov_deg"] = _scene.camera.fov
 		var plane := water.mesh as PlaneMesh
+		if OS.get_environment("SLIME_FINE_GRID") == "1":
+			plane.subdivide_width = 639
+			plane.subdivide_depth = 639
 		_metrics["water_grid_spacing_m"] = plane.size.x / (plane.subdivide_width + 1)
 		if _replay:
 			var aim: Vector3 = _scene.camera.global_basis.z
@@ -131,6 +148,12 @@ func _capture() -> void:
 						_failed = true
 				if frame.save_jpg(path, 0.97) != OK:
 					_failed = true
+		elif args[1] == "river":
+			await _river_review(sea)
+		elif args[1] == "shelf":
+			await _shelf_review(sea)
+		elif args[1] == "hull":
+			await _hull_review(settings, sea)
 		elif args[1] == "release":
 			var form := preload("res://scripts/slime_forms/water.gd").new()
 			var profile := preload("res://scripts/slime_forms/profile.gd").load_form("water")
@@ -178,6 +201,178 @@ func _capture() -> void:
 		return
 	output.store_string(JSON.stringify(_metrics, "  "))
 	quit(1 if _failed else 0)
+
+
+func _river_review(sea: Node) -> void:
+	sea.profile.select("River", 0.0, true)
+	_metrics.sea_profile = "River"
+	_field.set_rain(0.0)
+	var at: Vector2 = _scene.HEADLANDS[0]
+	_field.follow(at)
+	var aim := Vector3(at.x, 0, at.y)
+	_scene.camera.look_at_from_position(aim + Vector3(0.0, 6.0, 1.5), aim)
+	for tick in 180:
+		await physics_frame
+		_field.step(STEP)
+	await RenderingServer.frame_post_draw
+	var state: Image = _field._flow.texture.get_image()
+	var bed: Image = _surface.get_shader_parameter("bed_height").get_image()
+	var dry := 0
+	var blocked := 0.0
+	var lateral := 0.0
+	var forward := 0.0
+	var cell: float = _field._flow._cell
+	var extent: float = _surface.get_shader_parameter("water_extent")
+	for j in range(96, 160):
+		for i in range(96, 160):
+			var pos: Vector2 = _field._flow.tile_origin + (Vector2(i, j) + Vector2.ONE * 0.5) * cell
+			var uv := (pos / extent + Vector2.ONE * 0.5) * bed.get_width() - Vector2.ONE * 0.5
+			var x := floori(uv.x)
+			var y := floori(uv.y)
+			var top := lerpf(bed.get_pixel(x, y).r, bed.get_pixel(x+1, y).r, uv.x-x)
+			var bottom := lerpf(bed.get_pixel(x, y+1).r, bed.get_pixel(x+1, y+1).r, uv.x-x)
+			var depth: float = _field._flow._level - lerpf(top, bottom, uv.y-y)
+			var q := state.get_pixel(i, j)
+			if depth < 0:
+				dry += 1
+				blocked = maxf(blocked, absf(q.g) + absf(q.b) + absf(q.a))
+			elif depth > 0.08:
+				var water := maxf(0.025, minf(depth, _field._flow._depth) + q.r)
+				lateral = maxf(lateral, absf(q.b) / water)
+				forward = maxf(forward, q.g / water)
+	_metrics.river = [dry, blocked, lateral, forward]
+	if dry == 0 or blocked > 0.00001 or lateral < 0.01 or forward <= 0.0:
+		push_error("Missing current diversion around the dry headland")
+		_failed = true
+	for mode in [0, 3, 6]:
+		_surface.set_shader_parameter("sea_debug", mode)
+		_surface.set_shader_parameter("sea_stream", Vector3(0, 0, _field._flow._depth))
+		await RenderingServer.frame_post_draw
+		if _view.get_texture().get_image().save_png(_directory.path_join("river_%d.png" % mode)) != OK:
+			_failed = true
+
+
+func _shelf_review(sea: Node) -> void:
+	_field.set_rain(0.0)
+	sea.animate = true
+	var at := Vector2(4.5, 2.8)
+	var aim := Vector3(at.x, 0.0, at.y)
+	_scene.camera.look_at_from_position(aim + Vector3(1.1, 1.65, 3.4), aim)
+	var samples := []
+	for tick in 420:
+		await physics_frame
+		_field.follow(at + Vector2(0.25 * sin(tick * STEP) if tick > 180 else 0.0, 0))
+		if tick == 240:
+			sea.profile.change("wind", 0.1)
+		_field.step(STEP)
+		if tick % 10 != 0:
+			continue
+		await RenderingServer.frame_post_draw
+		var state: Image = _field._flow.texture.get_image()
+		var peak := 0.0
+		var volume := 0.0
+		var cell: float = _field._flow._cell
+		for i in state.get_width():
+			var x: float = _field._flow.tile_origin.x + (i + 0.5) * cell
+			var y: float = _scene.height_at(x, at.y + 0.5 * cell)
+			var excess := state.get_pixel(i, state.get_height() >> 1).r
+			if not is_finite(excess):
+				_failed = true
+			if y > 0.0 and excess > 0.001:
+				peak = maxf(peak, y)
+				volume += cell * excess
+		samples.append([tick, peak, volume])
+		if tick % 60 == 0 and _view.get_texture().get_image().save_png(
+				_directory.path_join("shelf_%d.png" % tick)) != OK:
+			_failed = true
+	_metrics.shelf = samples
+	_metrics.shore_trial = _field._flow.incident.is_valid()
+
+
+func _hull_mirror(level: float) -> ShaderMaterial:
+	var mirror := ShaderMaterial.new()
+	mirror.shader = preload("res://assets/shaders/environment/shore_rock.gdshader")
+	mirror.set_shader_parameter("water_clip_y", level)
+	return mirror
+
+
+func _hull_review(settings: Dictionary, sea: Node) -> void:
+	var hull := RigidBody3D.new()
+	hull.position = Vector3(OPEN_WATER.x - 1.2, settings.level + 0.22, OPEN_WATER.y)
+	hull.rotation.z = 0.18
+	hull.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	hull.center_of_mass = Vector3(0.09, -0.045, 0)
+	hull.linear_velocity = Vector3(1.8, -0.6, 0)
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.26, 0.26, 0.58)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	hull.add_child(collider)
+	var model := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = shape.size
+	model.mesh = box
+	_scene._add_mirror_rock(model, _hull_mirror(settings.level))
+	hull.add_child(model)
+	_scene.add_child(hull)
+	var support := preload("res://scripts/environment/rigid_water_body.gd").new()
+	support.configure(hull, collider, settings, 0.55, 4.0, _field)
+	sea.animate = true
+	var swimmer: SoftBody3D
+	var track := []
+	var passive := OS.get_environment("SLIME_PASSIVE_HULL") == "1"
+	_metrics.passive_hull = passive
+	if OS.get_environment("SLIME_CROSS_WAKE") == "1":
+		_field.spray_enabled = false
+		swimmer = _scene.respawn_slime(Vector3(5.0, settings.level - 0.1, OPEN_WATER.y + 3.9), 0.62, settings.level)
+	var samples := []
+	var contacts := 0
+	var ages := []
+	for tick in 300:
+		await physics_frame
+		if swimmer:
+			var v: Vector3 = swimmer.body_center()
+			if tick < 160:
+				swimmer.apply_central_impulse(Vector3.FORWARD * swimmer.total_mass * STEP * 4.4)
+			_field._physics_process(STEP)
+			if tick % 10 == 0:
+				track.append([tick, v.x, v.y, v.z, swimmer._water_lift, v.distance_to(hull.global_position)])
+		support.step(STEP)
+		var pos := hull.global_position
+		var at := Vector2(pos.x, pos.z)
+		_scene.camera.look_at_from_position(Vector3(pos.x + 0.4, 1.5, pos.z + 3.1), Vector3(pos.x, 0, pos.z))
+		if swimmer:
+			_scene.camera.look_at_from_position(Vector3(6.5, 5.6, -2.5), Vector3(6.5, 0, -7.5))
+		if tick == 100:
+			hull.apply_impulse(Vector3.DOWN * 0.35, Vector3(-0.5, 0, 0))
+		_field.follow(at)
+		if not _field._flow.hulls.is_empty():
+			contacts += 1
+		if passive:
+			_field._flow.hulls.clear()
+		_field.step(STEP)
+		var sample: Dictionary = sea.sample(hull, at, 0.43)
+		if sample.valid:
+			ages.append(Engine.get_physics_frames() - sample.tick)
+		if tick % 10 == 0:
+			samples.append([tick, pos.x, pos.y, hull.rotation.z, sample.height, sample.velocity.length()])
+		if tick in [30, 105, 299]:
+			await RenderingServer.frame_post_draw
+			if _view.get_texture().get_image().save_png(_directory.path_join("hull_%d.png" % tick)) != OK:
+				_failed = true
+	ages.sort()
+	_metrics.hull = samples
+	if swimmer:
+		_metrics.swimmer = track
+		if swimmer.body_center().z >= OPEN_WATER.y:
+			push_error("Swimmer did not reach the hull track")
+			_failed = true
+	_metrics.contact_ticks = contacts
+	_metrics.query_age_ticks = ages
+	if ages.is_empty() or not contacts or not hull.global_transform.is_finite() or hull.global_basis.y.y < 0.0 or not support.submerged_fraction() > 0.0:
+		push_error("Missing hull contact, water samples or floating support")
+		_failed = true
+	hull.free()
 
 
 func _wake(settings: Dictionary, log_config: Dictionary) -> void:
@@ -370,6 +565,10 @@ func _ocean_offset(patch: Vector2) -> Vector3:
 
 func _swell_review(settings: Dictionary, seabed: Dictionary, shots: Array) -> void:
 	_field.set_rain(0.0)
+	var shelf := []
+	for i in 128:
+		shelf.append(_scene.height_at(9.0 - (i + 0.5) / 16.0, 2.8) - float(settings.level))
+	_metrics.shelf_m = shelf
 	for label: String in ["rock", "beach"]:
 		if label == "rock":
 			var focus := Vector3(-4.72, 0.08, -4.55)
@@ -388,7 +587,7 @@ func _swell_review(settings: Dictionary, seabed: Dictionary, shots: Array) -> vo
 				_failed = true
 			var offset := _ocean_offset(patch) if _metrics.ocean_waves else WaterWaves.offset(settings, patch, phase)
 			offset *= smoothstep(0.05, 0.45, depth)
-			frames.append({"tick": tick, "phase": phase, "model_y_m": offset.limit_length(0.06).y})
+			frames.append({"tick": tick, "phase": phase, "model_y_m": offset.y})
 		_metrics[label] = frames
 
 
@@ -419,6 +618,23 @@ func _steering_review(action: String, level: float, coast := false) -> void:
 		"swim_forward": axis = Vector3.FORWARD
 		"swim_roll": axis = Vector3.BACK
 		"swim_side", "rock": axis = Vector3.RIGHT
+	if OS.get_environment("SLIME_NIGHT_REVIEW") == "1":
+		_field.spray_enabled = false
+		for light: Light3D in _scene.find_children("*", "Light3D", true, false):
+			light.light_energy *= 0.075
+		var world: Environment = _scene.camera.get_world_3d().environment
+		world.background_energy_multiplier = 0.08
+		world.ambient_light_energy = 0.08
+		if OS.get_environment("SLIME_NO_GLOW") == "1":
+			_scene.get_node("Water/Sea").profile.change("glow", 0.0)
+		_metrics.glow_disabled = true
+	if OS.get_environment("SLIME_BARE_WAKE") == "1":
+		_field.spray_enabled = false
+		_surface.set_shader_parameter("foam_strength", 0.0)
+		_surface.set_shader_parameter("reflection_strength", 0.0)
+		_metrics.bare_wake = true
+	var radial := OS.get_environment("SLIME_RADIAL") == "1"
+	_metrics.radial = radial
 	var release := action == "release"
 	var dense := action == "dense" or release
 	# The shore track can give the straight control a real roll from bed friction.
@@ -437,8 +653,6 @@ func _steering_review(action: String, level: float, coast := false) -> void:
 	var start_tick := Engine.get_physics_frames()
 	var saw_crest := false
 	var saw_return_flow := false
-	var saw_dynamic_wave := false
-	var saw_crest_bow := false
 	var duration_ticks := 360 if coast else 120
 	if dense:
 		duration_ticks = 180
@@ -480,6 +694,8 @@ func _steering_review(action: String, level: float, coast := false) -> void:
 			slime.apply_central_impulse((desired - velocity).limit_length(0.30) * slime.total_mass)
 		await physics_frame
 		_field._physics_process(STEP)
+		if radial:
+			_field._flow.contour.fill(_field._drive.z)
 		_field.step(STEP)
 		_surface.set_shader_parameter("water_phase", 1.75 + tick * STEP)
 		if tick % 3 != 0:
@@ -565,11 +781,6 @@ func _steering_review(action: String, level: float, coast := false) -> void:
 		_measure_wash(record, img, area, anchor, coast)
 		if action in ["stop", "cruise"] or dense:
 			_record_wake_profile(record, img, area, Vector2(position.x, position.z))
-			if action == "cruise" and record.has("crest_fine_mm"):
-				for height in record.crest_fine_mm:
-					saw_dynamic_wave = saw_dynamic_wave or absf(height) > 0.0
-				for height in record.crest_bow_mm:
-					saw_crest_bow = saw_crest_bow or height > 0.0
 			var sway: Vector3 = _field._sway
 			record["gel_mm"] = [sway.x * 1000.0, sway.y * 1000.0, sway.z * 1000.0]
 			record["grounded"] = slime.is_grounded()
@@ -586,7 +797,7 @@ func _steering_review(action: String, level: float, coast := false) -> void:
 				push_error("Wake did not settle after braking")
 				_failed = true
 		var sample := _sample_field(img, uv * Vector2(img.get_size()) - Vector2(0.5, 0.5))
-		record["path_height_mm"] = (sample.g - 0.5) * 128.0
+		record["path_height_mm"] = (sample.g - 0.5) * 256.0
 		var pixel: Vector2 = _scene.camera.unproject_position(Vector3(path_patch.x, level, path_patch.y))
 		record["patch_px"] = [pixel.x, pixel.y]
 		for peak in record["forward_crests"]:
@@ -598,17 +809,6 @@ func _steering_review(action: String, level: float, coast := false) -> void:
 		Input.action_release("move_right")
 	if action == "cruise" and not saw_return_flow:
 		push_error("No counter-rotating wake during straight swimming")
-		_failed = true
-	var expect_dynamic := OS.get_environment("SLIME_LEGACY_FLANKS") != "1"
-	if action == "cruise" and not expect_dynamic and _field._flow.dynamic_waves != null:
-		push_error("Unexpected Crest wave textures in the island wake")
-		_failed = true
-	if action == "cruise" and expect_dynamic and not saw_dynamic_wave:
-		push_error("No Crest ripples behind the swimmer")
-		_failed = true
-	if action == "cruise" and expect_dynamic \
-			and OS.get_environment("SLIME_LEGACY_BOW") != "1" and not saw_crest_bow:
-		push_error("No Crest bow wave ahead of the swimmer")
 		_failed = true
 	if dense:
 		_check_dense_return(frames)
@@ -784,7 +984,7 @@ func _measure_wash(record: Dictionary, img: Image, area: Vector4, anchor: Vector
 		var count := 0
 		for y in img.get_height():
 			for x in img.get_width():
-				var height := absf(img.get_pixel(x, y).g - 0.5) * 128.0
+				var height := absf(img.get_pixel(x, y).g - 0.5) * 256.0
 				count += int(height >= 5.0)
 		record["area_over_5mm_m2"] = count * cell * cell
 	var center := (anchor - Vector2(area.x, area.y)) / cell - Vector2(0.5, 0.5)
@@ -793,7 +993,7 @@ func _measure_wash(record: Dictionary, img: Image, area: Vector4, anchor: Vector
 	steps = mini(steps, floori((img.get_width() - 2.0 - center.x) * 2.0))
 	for i in steps + 1:
 		var sample := _sample_field(img, center + Vector2(i * 0.5, 0.0))
-		forward.append((sample.g - 0.5) * 128.0)
+		forward.append((sample.g - 0.5) * 256.0)
 	record["patch_mm"] = forward[0]
 	record["forward_crests"] = _crest_peaks(forward, cell * 0.5)
 
@@ -807,7 +1007,7 @@ func _record_wake_profile(record: Dictionary, img: Image, area: Vector4, center:
 	var stern := PackedFloat32Array()
 	for i in 9:
 		var point := pixel - Vector2(radius / cell + i, 0.0)
-		stern.append((_sample_field(img, point).g - 0.5) * 128.0)
+		stern.append((_sample_field(img, point).g - 0.5) * 256.0)
 	record["stern_mm"] = stern
 	record["radius_m"] = radius
 	var fine := PackedFloat32Array()
@@ -815,32 +1015,9 @@ func _record_wake_profile(record: Dictionary, img: Image, area: Vector4, center:
 	for i in 33:
 		var sample := _sample_field(img, pixel + Vector2(-1.0 / cell, i))
 		fine.append((sample.r - 0.5) * 40.0)
-		broad.append((sample.g - 0.5) * 128.0)
+		broad.append((sample.g - 0.5) * 256.0)
 	record["flank_fine_mm"] = fine
 	record["flank_broad_mm"] = broad
-	if _field._flow.dynamic_waves != null:
-		var waves: Image = _field._flow.dynamic_waves.get_image()
-		if waves == null or waves.is_empty():
-			push_error("Missing Crest wave texture")
-			_failed = true
-			return
-		var wave_pixel: Vector2 = (center - _field._flow.tile_origin) / cell - Vector2(0.5, 0.5)
-		var detail := PackedFloat32Array()
-		for i in 33:
-			var height := _sample_field(waves, wave_pixel + Vector2(-1.0 / cell, i)).r
-			if not is_finite(height):
-				push_error("Non-finite Crest wave at tick %d" % record.tick)
-				_failed = true
-			detail.append(height * 1000.0)
-		record["crest_fine_mm"] = detail
-		var bow := PackedFloat32Array()
-		for i in 9:
-			var height := _sample_field(waves, wave_pixel + Vector2(radius / cell + i, 0.0)).b
-			if not is_finite(height):
-				push_error("Non-finite Crest bow at tick %d" % record.tick)
-				_failed = true
-			bow.append(height * 1000.0)
-		record["crest_bow_mm"] = bow
 
 
 func _record_transport(record: Dictionary, body: Vector3, path_patch: Vector2) -> void:
@@ -1052,7 +1229,7 @@ func _ripple_profile(center: Vector2) -> Dictionary:
 			var point := center + Vector2.from_angle(TAU * angle / foam_max_by_angle.size()) * radius
 			var uv := (point - Vector2(area.x, area.y)) / area.z
 			var water := _sample_field(field_image, uv * size - Vector2(0.5, 0.5))
-			var height := (water.g - 0.5) * 128.0
+			var height := (water.g - 0.5) * 256.0
 			var foam := maxf(0.0, (water.b - 0.5) * 2.0)
 			foam_max_by_angle[angle] = maxf(foam_max_by_angle[angle], foam)
 			if angle % 3 == 0:

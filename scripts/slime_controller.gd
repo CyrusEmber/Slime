@@ -82,6 +82,12 @@ var _areas := PackedFloat32Array()
 var _volume := 0.0
 var _water: Dictionary = {}
 var _in_water := false
+var water_sampler: Node
+var _water_lift := 0.0
+var water_force := Vector3.ZERO
+var _water_slope := Vector2.ZERO
+var _water_faces := PackedInt32Array()
+var _depths := PackedFloat32Array()
 var _cargo_mass := 0.0
 var _cargo_volume := 0.0
 var _cargo_restitution := 0.0
@@ -127,6 +133,8 @@ func _cache_surface_weights() -> void:
 	var arrays := mesh.surface_get_arrays(0)
 	var verts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	_water_faces = indices
+	_depths.resize(verts.size())
 	_areas.resize(verts.size())
 	_areas.fill(0.0)
 	var signed_volume := 0.0
@@ -238,7 +246,27 @@ func _physics_process(delta: float) -> void:
 	_absorb_rebound(vel, delta)
 	if resist_folds:
 		_resist_folds(delta)
-	_apply_water_forces(vel, diving)
+	if water_enabled and is_instance_valid(water_sampler):
+		var at := Vector2(_center.x, _center.z)
+		var water: Dictionary = water_sampler.sample(self, at, pow(3.0 * _volume / (4.0 * PI), 1.0 / 3.0))
+		_water_lift = lerpf(_water_lift, water.height, 1.0 - exp(-delta * 18.0))
+		_water_slope = _water_slope.lerp(water.slope, 1.0 - exp(-delta * 18.0))
+		if "crest_preview" in water_sampler and water_sampler.crest_preview:
+			var floating := preload("res://scripts/environment/crest_floating.gd")
+			var acceleration := floating.slime_acceleration(water_sampler.crest_preview.floating_box,
+					water, _center, pow(3.0 * _volume / (4.0 * PI), 1.0 / 3.0), float(_water.level), vel)
+			water_force = acceleration * total_mass
+			if diving and not acceleration.is_zero_approx():
+				water_force.y -= (total_mass - _cargo_mass) * float(_water.dive_accel_mps2)
+			for i in _points.size():
+				apply_force(i, water_force / _points.size())
+		else:
+			var flow: Vector2 = water_sampler.current
+			_apply_water_forces(vel - Vector3(flow.x, 0.0, flow.y), diving)
+	else:
+		_water_lift = 0.0
+		_water_slope = Vector2.ZERO
+		_apply_water_forces(vel, diving)
 	_check_water_contact(vel)
 	_prev_center = c
 
@@ -247,19 +275,60 @@ func _can_dive(center: Vector3) -> bool:
 	return area.has_point(Vector2(center.x, center.z)) and center.y <= float(_water.get("level", 0.0))
 
 
+func _submerged_fraction(level: float) -> float:
+	# Integrate positive depth over each oriented triangle projected onto XZ.
+	# The cut at the waterline has zero depth. Normalizing by the whole mesh
+	# preserves displaced mass when the pressure solver temporarily compresses it.
+	var plane := Vector3(_water_slope.x, -1, _water_slope.y)
+	var low := INF
+	var high := -INF
+	for i in _points.size():
+		var depth := level - _center.y + plane.dot(_points[i] - _center)
+		_depths[i] = depth
+		low = minf(low, depth)
+		high = maxf(high, depth)
+	if high <= 0.0 or low >= 0.0:
+		return float(low >= 0.0)
+	var wet := 0.0
+	var whole := 0.0
+	for i in range(0, _water_faces.size(), 3):
+		var a := _water_faces[i]
+		var b := _water_faces[i + 1]
+		var c := _water_faces[i + 2]
+		var area := (_points[b] - _points[a]).cross(_points[c] - _points[a]).y
+		var sum := _depths[a] + _depths[b] + _depths[c]
+		whole += area * sum
+		var hi := maxf(_depths[a], maxf(_depths[b], _depths[c]))
+		if hi <= 0.0:
+			continue
+		var lo := minf(_depths[a], minf(_depths[b], _depths[c]))
+		if lo >= 0.0:
+			wet += area * sum
+			continue
+		var mid := sum - hi - lo
+		if mid <= 0.0:
+			wet += area * hi * hi * hi / ((hi - lo) * (hi - mid))
+		else:
+			wet += area * (sum - lo * lo * lo / ((lo - hi) * (lo - mid)))
+	return clampf(wet / whole, 0.0, 1.0) if absf(whole) > 0.000001 else 0.0
+
+
 func _apply_water_forces(vel: Vector3, diving: bool) -> void:
+	water_force = Vector3.ZERO
 	if _water.is_empty() or _points.is_empty():
 		return
 	var level := float(_water.get("level", 0.0))
 	var displaced_volume := _volume + _cargo_volume
-	var radius := pow(3.0 * displaced_volume / (4.0 * PI), 1.0 / 3.0)
-	if radius <= 0.0:
+	if displaced_volume <= 0.0 or _depths.size() != _points.size():
 		return
-	var depth := level - _center.y
-	var fraction := clampf((depth + radius) / (2.0 * radius), 0.0, 1.0)
+	var radius := pow(3.0 * displaced_volume / (4.0 * PI), 1.0 / 3.0)
+	# Courses and analytic water use the original calibrated flat-water model.
+	var resolved := is_instance_valid(water_sampler)
+	var fraction := _submerged_fraction(level + _water_lift) if resolved else clampf(
+			(level - _center.y + radius) / (2.0 * radius), 0.0, 1.0)
 	if fraction <= 0.0:
 		return
-	# Archimedes on the equivalent sphere, then spread evenly over every point.
+	# Spread the net buoyancy evenly over every point.
 	# An even spread translates the body without deforming it; per-point
 	# hydrostatic forces stretch a soft body to about twice its rest height and
 	# the stretch feeds back into the displaced volume.
@@ -274,8 +343,14 @@ func _apply_water_forces(vel: Vector3, diving: bool) -> void:
 	var wet_mass := water_density * displaced_volume * fraction
 	var buoyancy := GRAVITY * wet_mass * float(_water.get("buoyancy_gain", 1.0))
 	var damp := float(_water.get("drag", 1.8)) * wet_mass
+	# Additional form drag on the immersed frontal area at swimming speed.
+	var lateral := Vector3(vel.x, 0, vel.z)
+	var form_drag := Vector3.ZERO
+	if resolved:
+		form_drag = 0.5 * water_density * PI * radius * radius * fraction * 0.12 * lateral.length() * lateral
 	var dive_force := (total_mass - _cargo_mass) * float(_water.dive_accel_mps2) if diving else 0.0
-	var bias := (Vector3.UP * (buoyancy - dive_force) - vel * damp) / float(_points.size())
+	water_force = Vector3.UP * (buoyancy - dive_force) - vel * damp - form_drag
+	var bias := water_force / float(_points.size())
 	for i in _points.size():
 		apply_force(i, bias)
 
@@ -297,7 +372,7 @@ func _check_water_contact(velocity: Vector3) -> void:
 		return
 	var level := float(_water.get("level", 0.0))
 	# A small gap between the two thresholds keeps the deforming skin from retriggering.
-	var depth := level - _lowest_point.y
+	var depth := level + _water_lift - _lowest_point.y
 	var in_water := depth > (WATER_EXIT_DEPTH if _in_water else WATER_ENTRY_DEPTH)
 	if in_water == _in_water:
 		return

@@ -318,7 +318,7 @@ func feed_front(at: Vector2, footprint: float, motion: Vector2, delta: float, sp
 		radius = lerpf(radius, footprint, 1.0 - exp(-7.0 * delta))
 		# Integrate the run of supercritical flow through this particular
 		# crest. A slow pressure ridge stays low and never cycles on a timer.
-		var load_fraction := rim.breaking_load if rim.crest_driven else 0.45 + 0.55 * rim.breaking_load
+		var load_fraction := 0.45 + 0.55 * rim.breaking_load
 		var feed := smoothstep(1.42, 2.08, incident * spray_scale) * load_fraction
 		break_distance += incident * feed * delta
 		break_distance = maxf(0.0, break_distance - 0.35 * (1.0 - feed) * delta)
@@ -362,10 +362,6 @@ func _section(outward: Vector2, tip: Vector3, phase: float, rise: float, curl: f
 	var span := radius + apron + tip.x * rise * rise + tip.y * curl * (0.14 + 0.11 * fold)
 	var xz := center + outward * span + outward.orthogonal() * tip.z * rise
 	var y := level - 0.022 + tip.y * rise * (1.0 + 0.14 * curl * fold)
-	if rim.crest_driven:
-		# Roll the upper film forward and down into its moving particle edge.
-		# The root and the droplet launch point stay on the same curve.
-		y += tip.y * 0.62 * rise * rise * curl
 	return Vector3(xz.x, y, xz.y)
 
 

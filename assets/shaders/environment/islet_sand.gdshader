@@ -16,6 +16,8 @@ uniform vec2 wall_x_range = vec2(-10.7, -2.32);
 uniform float facet : hint_range(0.0, 1.0) = 1.0;
 uniform float sand_darkening : hint_range(0.0, 1.0) = 0.0;
 global uniform float world_wetness;
+uniform sampler2D shore_history : filter_linear, repeat_disable;
+uniform vec4 shore_rect = vec4(0.0);
 
 varying vec3 world_pos;
 
@@ -80,6 +82,14 @@ void fragment() {
 	}
 	float height_wet = 1.0 - smoothstep(0.03, 0.17, y);
 	float wet = max(height_wet, world_wetness);
+	if (shore_rect.z > 0.0 && y > 0.0) {
+		vec2 uv = (xz - shore_rect.xy) / shore_rect.zw;
+		if (all(greaterThan(uv, vec2(0))) && all(lessThan(uv, vec2(1)))) {
+			float recent = clamp(texture(shore_history, uv).z, 0.0, 1.0);
+			wet = max(wet, recent);
+			col *= 1.0 - 0.15 * recent;
+		}
+	}
 	ALBEDO = col * mix(1.0, occlusion, 0.7) * (1.0 - sand_darkening * (wet - height_wet));
 	AO = occlusion;
 

@@ -1,6 +1,5 @@
 ---
 owner_files:
-  - scripts/environment/CrestIsland.cs
   - scripts/environment/water_settings.gd
   - scripts/environment/water_waves.gd
   - scripts/environment/water_reflection.gd
@@ -8,6 +7,37 @@ owner_files:
   - scripts/environment/rigid_water_body.gd
   - assets/shaders/environment/water_clip.gdshaderinc
   - scripts/environment/water_animate.gd
+  - scripts/environment/crest_data.gd
+  - scripts/environment/crest_simulation.gd
+  - assets/shaders/environment/crest_fft.glsl
+  - assets/shaders/environment/crest_fields.glsl
+  - assets/shaders/environment/crest_publish.glsl
+  - scripts/environment/crest_preview.gd
+  - scripts/environment/crest_presets.gd
+  - scripts/environment/crest_source_inputs.gd
+  - scripts/environment/crest_scene_body.gd
+  - scripts/environment/crest_scene_events.gd
+  - scripts/environment/crest_foam_emitter.gd
+  - scripts/environment/crest_water_preset.gd
+  - scripts/gen/crest_scene.gd
+  - scripts/environment/crest_visibility.gd
+  - scripts/environment/crest_host.gd
+  - scripts/environment/crest_contacts.gd
+  - scripts/environment/crest_floating.gd
+  - scripts/environment/crest_camera.gd
+  - assets/shaders/environment/crest_caustics.gdshaderinc
+  - assets/shaders/environment/crest_surface.gdshader
+  - assets/shaders/environment/crest_cascade.gdshaderinc
+  - assets/shaders/environment/crest_volume.gdshader
+  - assets/shaders/environment/crest_visibility.gdshader
+  - scripts/environment/sea_fft.gd
+  - scripts/environment/sea_profile.gd
+  - scripts/environment/sea_query.gd
+  - scripts/sea_panel.gd
+  - scripts/water_panel_layout.gd
+  - scripts/crest_panel.gd
+  - assets/shaders/environment/sea_fft.glsl
+  - assets/shaders/environment/sea_query.glsl
   - scripts/environment/water_ripples.gd
   - scripts/environment/water_flow.gd
   - assets/shaders/environment/water_flow.glsl
@@ -24,34 +54,92 @@ owner_files:
   - assets/shaders/environment/water_common.gdshaderinc
   - assets/shaders/environment/water_surface_height.gdshaderinc
   - scripts/environment/underwater_post.gd
+  - assets/shaders/environment/underwater.gdshader
 ---
 
 # Water, reflections and ripples
 
 The [island generator](islet-environment.md) creates the water and binds it to the camera and player.
 
-F5 combines the island sunset, water material and transparency with GodotOceanWaves for ambient waves. The [native Crest addon](../../addons/crest/SLIME.md) supplies player displacement, surface normals and foam. Its sphere drives the entry ring and wake. F5 skips the separate sheet and airborne drops, including when the native addon is unavailable. Set `water.ripple.enabled` to `false` to skip player contact, rain ripples and prop wakes while keeping ambient waves. Rain and driftwood still use the island ripple field. Build `SlimeGame.csproj` with the .NET 10 SDK for native contact.
+The graphical island defaults to the Crest 5.10 source port. The legacy renderer and wake solver remain available with `./run-slime.ps1 -LegacyWater`. Headless fixtures use the earlier analytic controls. Shallow Water Simulation is deferred.
 
-## Optional Crest comparisons
+## DX12 island preview
 
-Set `SLIME_ISLAND_WATER=0` to try the full Crest ocean in the playable scene. Set `SLIME_LEGACY_FLANKS=1` on island water to test the older player flow. The native ocean receives the island bed and player sphere. It replaces the entire island water pass, including its wake and spray. PCG previews, headless checks and isolated shore trials retain island water.
+Run the importer below before F5 or `./run-slime.ps1`. A missing package does not select a fallback. The launcher log under `screenshots/islet/crest510/preview-<pid>.log` identifies the graphics driver and reports `CREST_LIVE` when the arrays are published. See the [implementation record](../../openspec/changes/add-parametric-water/implementation.md#direct3d-12-preview) for the remaining differences.
 
-Run `tools/probe_crest.gd` with `--fixed-fps 60`, a fresh label after `--` and optionally `cruise` or `shore`. The default uses gameplay density. The other two runs use the low-density control. Use `disabled` to turn off ripples in memory or `fallback` to simulate missing Crest. Both use the cruise trajectory. The probe checks that sheets and airborne drops stay off during gameplay.
+Use `./run-slime.ps1 -CrestSample Waterfall` to run a package water configuration on the island. Other choices are Wakes, Storm, Main, Boat, Boats, Ripples and Stylized. These use the sample layer switches. Island keeps all eleven layers active. Terrain, props and camera belong to the island.
 
-For the fixed 1280×720 open-water view, the probe measures the far edge of the entry ring at ticks 78, 90 and 105. It samples every third column in x = 270–429, scans rows 310–373 for the strongest luminance rise relative to six pixels above and below, then takes the median peak. Native interaction must clear 0.13 in at least two frames. The disabled control must stay below that pass condition. The shore view contains rocks in that region and uses visual inspection.
+### Standalone package scenes
+
+Reimport the archive after upgrading the converter. Run `./run-slime.ps1 -CrestScene -CrestSample Boats` to generate the selected world directly from the imported package. The same eight sample names work here. Use W/S for thrust and A/D for steering in Boat. The Boats scene uses the source FixedControl values. Tab toggles the water panel. F5 keeps the island entry.
+
+Run `./run-slime.ps1 -CrestSample Examples` for the 22 entries listed by ExamplesController. Use N for previous and M for next. The last two entries have audio. The [implementation record](../../openspec/changes/add-parametric-water/implementation.md#standalone-scenes) distinguishes loaded configurations from unconverted effects.
+
+### Editing
+
+Press Tab and select Sea. Island starts with the imported spectrum and wind. Selecting a spectrum changes the FFT asset and removes any Storm swell. **Storm (FFT + swell)** loads both wave sources and Storm wind controls. It leaves the island camera, terrain, lighting and material in place. **Reset** followed by the renderer name restores the starting wave settings. **Advanced FFT** provides manual and Pierson-Moskowitz power, per-band chop, time and attenuation. Reset FFT reloads the selected asset.
+
+Interactions lists the five Wakes sphere settings. The slime supplies its actual radius. Hulls use the separate Boats_Probes bow and stern transforms. The remaining pages cover foam, fields, shadows, camera, optics and buoyancy. Buoyancy model 0 uses probes and model 1 aligns to the filtered normal.
+
+**Areas** adds local inputs to enabled layers. Pick a layer and press Add. Set the footprint in metres, yaw in degrees, queue and channel values. Flow uses world X and Z in metres per second. Clip supports a sphere, cube or rectangle. Imported inputs stay read-only.
+
+**Presets** provides five local slots per renderer. Save captures tuning and local areas. Load checks the package hash, renderer and data shape before applying. Restore defaults clears local areas and resets the renderer without deleting slots. Changes stay in memory until explicitly saved.
+
+For native editing, save a slot, create a **CrestWaterPreset** resource in Godot, select its renderer and slot and click **Read local slot**. Edit the generated properties in the Inspector. **Write local slot** replaces that slot. Load it from Sea to apply. The resource stores the imported snapshot, so keep local resources out of version control.
+
+## Crest data provider
+
+The independent [Crest 5.10 data provider](../../openspec/changes/add-parametric-water/implementation.md) runs without F5 or the island renderer. Its sample data is local. With PyYAML installed (plus `imageio-ffmpeg` for the two FLAC examples), run the importer from the repository root and supply the original package path.
+
+```powershell
+python tools/import_crest_data.py "D:\BaiduNetdiskDownload\Crest Water 5 Oceans Rivers Lakes 5.10.0.unitypackage"
+python tests/run.py crest_data
+& (./tools/godot-path.ps1 -Console) --path . --script res://tests/test_crest_data.gd
+& (./tools/godot-path.ps1 -Console) --path . --script res://tools/check_crest_panel.gd -- --crest-water
+```
+
+The importer writes `settings.json`, surface textures, the Albedo logo, Island FBX and example WAV files under `screenshots/islet/crest510/`. Headless checks cover registration, settings and scheduling. Without the package they exercise only scheduling and grid snapping. The desktop command also runs all nine sample configurations, the Wakes replay and the all-layer fixture when the local data is present.
+
+Create `crest_data.gd` and call `configure` with the imported dictionary and a package-relative path such as `Samples~/Wakes/Prefabs/Wakes_Scene.prefab`. Pass it to `crest_simulation.gd` with `start`. Set the map capacity to the total input pixel count. Inputs are keyed by layer name. A map supplies a world XZ center, width in metres and a square PackedVector4Array in row order. The shadow map stores soft and hard light visibility, distance fade and frustum coverage. Constants provide each map's outside value.
+
+The graphical host accepts up to 64 ordered inputs through `crest_preview.set_inputs(items)`. Each dictionary supplies a layer name, world Transform3D and optional `_Queue`. For a uniform area supply a Vector4 value, weight, feather width and blend using the source property names. ClipLod accepts sphere (0), cube (3) and rectangle (5) in `_Primitive` with optional `_Inverted`. Passing an empty array clears local inputs and retains imported inputs. See the [live test](../../tools/check_crest_panel.gd) for a compact example.
+
+Use `submit` with seconds, center, scale, requests and optional moving spheres. A request stores X, Z, minimum slice and a caller tag. Use `fetch` to read that batch before submitting another. Results include the request, frame and eleven fields. Animated wave Y includes the W level offset. Do not add it twice. Call `close` to release local GPU resources.
+
+## Sea controls
+
+The following sections document earlier water implementations for comparison. Use the DX12 section above for the active Crest host.
+
+Open Tab → Sea in play. Lagoon is the island default. Choose Lake, Lagoon, Ocean, Storm, River or Bioluminescent Bay. Select a preset for a three-second transition. Reset restores the authored profile. Save writes the selected profile and overrides to `user://sea_profiles.json`. The source presets are in `data/environment.json#water.sea`. A band label is the lower wavelength in metres. Gain changes power in dB, Chop changes horizontal displacement. The shortest two octaves affect shading only. Grey rows are outside the active tile range.
+
+The Godot implementation follows the spectral controls in Crest 5.10.0. Compute passes generate seeded travelling waves, transform rows and columns, then measure slopes and horizontal compression. The three 256² tiles span 64, 8 and 2 metres. Their wavelength ranges meet at 1 m and 0.25 m. Each profile controls ambient energy without a fixed height clamp. The local ripple encoding has a separate range.
+
+Run `./run-slime.ps1` for the native sea. Run `./run-slime.ps1 -LegacyWater` for the comparison renderer. This changes only that process. In tools use `SLIME_SEA_PROFILE=Storm` for a named capture, `SLIME_BASELINE_FFT=1` for the comparison path or `SLIME_ANALYTIC_WATER=1` for analytic checks. Missing profile data is an error in the native path. Run `tools/review_sea.gd` at fixed 60 fps with a fresh label to capture the panel and viewport timings. The viewport timer excludes work outside that viewport.
+
+The earlier prototype (see the [trial](../../openspec/changes/add-parametric-water/trial.md)) transforms slopes through the full displacement Jacobian. It filters each tile against the pixel footprint and transfers unresolved slope energy to roughness. At the immersed contour the pressure and tangential shear use relative flow. The transported air concentration determines where films and bubbles appear. The comparison mode retains the older normal filtering, shoulder vortices and wake noise. Both paths share the island geometry, base flow grid and lighting.
+
+The view menu isolates swell, local height, velocity, the equivalent contact ring, net slime force and foam. The contact ring is a proxy. Body forces show the absolute XYZ components divided by body weight. Select Rendered to restore normal shading.
+
+## Interaction and shoreline trials
+
+The native renderer batches up to 32 body requests per frame. Five points around each footprint supply height and slope. The solver also returns local velocity, bed depth and the sampling tick. Responses fade after six physics ticks and expire at eighteen. A large position jump invalidates the sample. The fallback is mean water level with prescribed drift.
+
+The slime displaces water along 16 smoothed sectors of its wet skin. Its resistance uses the incoming stream so that its own wake cannot sustain forward motion. Hull contacts submit an oriented footprint and relative velocity. The rigid body integrates buoyancy over its collider against a locally tilted water plane. This approximates short waves and does not conserve momentum exactly across body and grid.
+
+Run `tools/probe_wake.gd` at fixed 60 fps with a fresh label followed by `hull`, `river` or `shelf`. The first uses an offset centre of mass on a box. The river probe checks dry cells and lateral discharge around the generated headland. For the shelf, set `SLIME_SHORE_TRIAL=1` to enable the experimental wet front. It uses signed depth, hydrostatic reconstruction with a local Lax–Friedrichs flux, offshore FFT forcing and a decaying wetness history on sand. Leave the switch off for normal play until the full two-dimensional flux budget is measured. Run `python tools/review_shelf.py screenshots/islet/<swell_label>/metrics.json` for the separate one-dimensional volume trial.
 
 ## Island renderer
 
-The [island material](../../assets/shaders/environment/islet_water.gdshader) handles water color, refraction, absorption and reflections. GodotOceanWaves supplies displacement and gradients. The shader samples the scene behind the surface and attenuates it by the distance through water. Increase `water.clarity_m` in `data/environment.json` for clearer water, or decrease it to hide submerged objects sooner. The current value is 0.885 m.
+The [island material](../../assets/shaders/environment/islet_water.gdshader) handles water color, refraction, absorption and reflections. The shader samples the scene behind the surface and attenuates it by the distance through water. Higher profile clarity reveals more of the bed.
 
-- Water bed: `islet_graybox.gd::_build_water` bakes a 512×512 R32F height texture and passes it as `bed_height`. The texture stores the analytic `height_at` value, which is negative below the waterline, so depth is `water_level - sample`, not `-sample`.
-- The current Forward+ trial uses [GodotOceanWaves](../../addons/godot_ocean_waves/README.md) with three 256² cascades. `water_animate.gd` requests updates at 50 Hz and leaves cascade scheduling to the generator. The island samples displacement from the 32 m and 8 m layers and gradients from all three, including the 1.6 m layer. The existing spray material can sample the same displacement texture. The local ripple field, shoreline attenuation and 6 cm cap stay in place.
+- Water bed: `islet_graybox.gd::_build_water` bakes a 512×512 R32F height texture and passes it as `bed_height`. The texture stores the analytic terrain and the top of the projected reef collision proxies. Values below mean water level are negative, so depth is `water_level - sample`, not `-sample`.
+- The [migration baseline](../../addons/godot_ocean_waves/README.md) uses 32 m and 8 m displacement layers plus a 1.6 m normal layer. The native renderer and baseline share material bindings and shoreline attenuation.
 - Frozen captures start at 1.75 seconds. The sunset, horizon and swell probes allow time for all three cascade updates at each requested phase. Only the offline swell probe reads back FFT displacement to record `model_y_m`.
 - Headless and `SLIME_ANALYTIC_WATER=1` runs use the previous analytic waves for checks and comparisons. `WaterSettings` reads `data/environment.json` once. `WaterWaves.spectrum` expands the three `wave_set` entries into twelve seeded components.
 - Caustics: The above-water pass reconstructs the refracted receiver's world position from scene depth. Slowly moving pools supply the main light variation. Warped cells add short strands and brighter junctions. The combined light modulates the visible sand, rock and plant colours before absorption and reflection. Bed depth and depth at both screen samples keep the light below the shoreline. The weather preset's `rain_intensity` softens the pools and dims the network on load and when switching weather in the GM panel.
 - On the analytic path, twelve Gerstner components displace the mesh and sheet roots. Twelve shorter gravity and capillary waves (1.8–48 cm) affect shading only. Four logarithmic wavenumber bands each sample three headings. A simplified Elfouhaily short-wave spectrum distributes a total slope variance of 0.0017532 at full strength before local gusts.
 - In that model, moving gusts vary each train's strength by direction. Patches travelling along the longest short wave's heading modulate all twelve short slopes together, including their contribution to roughness. This variation fades as the pixel footprint grows. Wake gradients and foam remain independent. Slime and rigid-body buoyancy still sample the flat `water.level`.
-- Underwater pass: `scripts/gen/islet.gd::_add_underwater` parents one `underwater_post.gd` to the camera. Set `SLIME_NO_UNDERWATER=1` to skip it, which is how the above-water no-op is verified. The shader discards every fragment while the camera is at or above `water_level`, because the water shader already absorbs along its own path on those pixels.
+- Underwater pass: `scripts/gen/islet.gd::_add_underwater` parents one `underwater_post.gd` to the camera. Set `SLIME_NO_UNDERWATER=1` to skip it, which is how the above-water no-op is verified. The native pass samples the displaced camera waterline. Below the surface it integrates the submerged ray segment. The underside uses screen-space reflection outside the transmission window, with a deep-water fallback.
 - Underwater probe: `tools/probe_underwater.gd` captures `(4.0, -6.0)` from `y = -0.4` at pitch 0 and 50°, plus `y = 0.5` as the dry control.
 
 - A half-resolution mirror camera renders the sky, palms and exposed shore on layer 2. The main camera keeps the original rock materials. Mirror-only rock instances share those meshes and clip at the waterline. Sand uses the same clip plane. The seabed, grass, water and underwater quad are excluded from the mirror.
@@ -83,14 +171,10 @@ The [island material](../../assets/shaders/environment/islet_water.gdshader) han
 
 ## Ripples and motion
 
-In F5, `CrestIsland.cs` publishes Crest’s animated displacement and foam arrays directly to the island shader. `crest_contact.gdshaderinc` blends adjacent cascades on the island plane. The Crest tiles stay hidden and its FFT is absent. The island field follows the player for rain and prop disturbances only.
-
-### Island fallback and isolated probes
-
 - `water_ripples.gd` advances once per 1/60 s contact step. A 256×256 SubViewport combines the moving water with crossing, rain and rigid-body waves. The 16 m window snaps to whole cells. The solver shifts its old cells by the same amount so the overlapping water stays fixed relative to the seabed.
-- In Forward+, `water_flow.gd` and `water_flow.glsl` evolve surface elevation, horizontal discharge and a breaking-water tracer. The solver reconstructs the free surface with limited MUSCL slopes, uses HLL face fluxes and advances with two-stage Runge–Kutta. The bed limits the active depth up to `speed² / 9.81`. Dry cells exclude flow and a damped border absorbs outgoing waves. The broad ambient waves and flat gameplay buoyancy remain independent.
-- Drag increases with current speed so the trailing wave travels farther than the breaking foam. The ripple shader amplifies low crests and smoothly limits the packed displacement to ±64 mm. The field sleeps 4.8 s after the last push or return. During its final 1.25 s it damps the stored state so restarting does not restore a faded wave.
-- During swimming the [single-band adapter](../../addons/crest_dynamic_waves/README.md) drives the bow and short shoulder waves from the measured waterline. Local currents still carry rotation, braking, foam and spray impacts. The mesh, rim and support probes share the combined surface. Set `SLIME_LEGACY_BOW=1` for Crest detail only or `SLIME_LEGACY_FLANKS=1` for the original radial push and shoulder packets. The straight swim probe checks that the selected solver ran.
+- In Forward+, `water_flow.gd` and `water_flow.glsl` evolve surface elevation, horizontal discharge and a breaking-water tracer. The solver reconstructs the free surface with limited MUSCL slopes, uses HLL face fluxes and advances with two-stage Runge–Kutta. The bed limits the active depth up to `speed² / 9.81`. Dry cells exclude flow and a damped border absorbs outgoing waves. The solver carries total discharge in River. Body contacts use motion relative to the prescribed current.
+- Drag increases with current speed so the trailing wave travels farther than the breaking foam. The ripple shader amplifies low crests and packs local displacement into ±128 mm. Strong peaks approach the raw solver height. The field sleeps 4.8 s after the last push or return. During its final 1.25 s it damps the stored state so restarting does not restore a faded wave.
+- During swimming, the measured waterline drives radial flow and the wake sampler emits shoulder waves. The local current carries rotation, braking and foam.
 - The trailing current tracks contact velocity independently of bow pressure. Its response time depends on the contact radius and wave speed. As the slime slows, water carried along the sides overtakes it and converges behind it. Leaving the surface clears the stored motion.
 - While the flow is active, the solver also samples 16 points around the contact and returns the mean height and first angular harmonic as one vector. At rest only this 16-byte sample is read back. A damped vertical offset and shear move the floating gel in the water shader. Grounded or detached bodies receive no offset. The solver never moves the collision mesh, camera or buoyancy plane.
 - The field stores fine ripples and broad slime crossing displacement in separate channels. Both bend the water normals and refraction per fragment. The playable water mesh samples the broad displacement every 0.20 m and fades it out over shallow ground.

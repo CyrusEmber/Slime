@@ -13,7 +13,11 @@ func _check() -> void:
 		push_error("Project entry did not launch the islet.")
 		quit(1)
 		return
-	var slime := islet.get_node("Slime") as SoftBody3D
+	var slime := islet.course.player.get_node_or_null("Slime") as SoftBody3D
+	if not slime:
+		push_error("Expected the active water form at island spawn.")
+		quit(1)
+		return
 	var spawn_origin := slime.global_position
 	var camera := root.get_camera_3d()
 	if camera == null or not camera.has_method("movement_basis"):
@@ -64,7 +68,8 @@ func _check() -> void:
 		await physics_frame
 	var jump_start: Vector3 = slime.body_center()
 	Input.action_press("jump")
-	await physics_frame
+	for frame in ceili(slime.jump_charge_time * Engine.physics_ticks_per_second) + 1:
+		await physics_frame
 	Input.action_release("jump")
 	var apex := jump_start.y
 	for frame in 100:
@@ -82,17 +87,16 @@ func _check() -> void:
 		quit(1)
 		return
 	var old_id := current_scene.get_instance_id()
-	var reset := InputEventAction.new()
-	reset.action = "reset_playground"
-	reset.pressed = true
-	root.push_input(reset, true)
+	var restart := islet.get_node("WestTerrace/SlimePhysics").find_child("Restart", true, false) as Button
+	restart.pressed.emit()
+	restart.pressed.emit()
 	for frame in 30:
 		await physics_frame
 	if not current_scene or current_scene.get_instance_id() == old_id:
 		push_error("Restart did not reload the playable scene.")
 		quit(1)
 		return
-	var fresh: SoftBody3D = current_scene.get_node("Islet/Slime")
+	var fresh: SoftBody3D = current_scene.get_node("Islet").course.player.get_node("Slime")
 	var spawn: Vector3 = fresh.body_center()
 	print("ISLET_SPAWN start=", spawn_origin, " restart=", spawn)
 	if Vector2(spawn.x-spawn_origin.x, spawn.z-spawn_origin.z).length() > 0.5:

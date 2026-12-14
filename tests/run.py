@@ -36,6 +36,7 @@ def run_one(godot: str, name: str, args=()) -> tuple[bool, str, str]:
         proc = subprocess.run(
             [godot, "--headless", "--path", str(ROOT), "--script", script, *args],
             capture_output=True, text=True, timeout=TIMEOUT_S, errors="replace",
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
     except subprocess.TimeoutExpired:
         return False, "", "timeout"

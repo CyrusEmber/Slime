@@ -10,12 +10,21 @@ const MAX_RISE := 0.11
 
 var texture := Texture2DRD.new()
 var transport := Texture2DRD.new()
-var dynamic_waves: Texture2DRD
-var crest_bow := false
 var crest := PackedFloat32Array()
 var support := Vector3.ZERO
 var ready := false
 var tile_origin: Vector2
+var contour := PackedFloat32Array()
+var drift := Vector2.ZERO
+var native_sea := false
+var sphere_velocity := 0.0
+var sphere_weight := 0.0
+var hulls := {}
+var incident: RID
+var _source: RID
+var _source_set: RID
+var _empty: RID
+var _contacts: RID
 
 var _size: int
 var _cell: float
@@ -33,18 +42,9 @@ var _sets: Array[RID] = []
 var _sampler: RID
 var _samples: RID
 var _epoch := 0
-var _wave_source: RDShaderFile
-var _wave_shader: RID
-var _wave_pipeline: RID
-var _wave_states: Array[RID] = []
-var _wave_sets: Array[RID] = []
-var _wave_maps: Array[Texture2DRD] = []
-var _wave_index := 0
 
 
 func initialize(material: ShaderMaterial, size: int, extent: float, speed: float) -> void:
-	if OS.get_environment("SLIME_LEGACY_FLANKS") != "1":
-		_wave_source = load("res://addons/crest_dynamic_waves/interaction.glsl")
 	_bed = material.get_shader_parameter("bed_height")
 	_water_extent = material.get_shader_parameter("water_extent")
 	_level = material.get_shader_parameter("water_level")
@@ -102,8 +102,14 @@ func _create() -> void:
 	sampler.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
 	sampler.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
 	_sampler = _rd.sampler_create(sampler)
+	format.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY
+	format.array_layers = 2
+	format.width = 1
+	format.height = 1
+	_empty = _rd.texture_create(format, RDTextureView.new())
 	var bed_rid := RenderingServer.texture_get_rd_texture(_bed.get_rid())
 	_samples = _rd.storage_buffer_create((SECTORS + 1) * 16)
+	_contacts = _rd.storage_buffer_create(16 * 4 + 16 + 8 * 64)
 	if not (_sampler.is_valid() and bed_rid.is_valid() and _samples.is_valid()):
 		return
 	# A -> predictor -> B, B -> predictor -> A.
@@ -117,55 +123,18 @@ func _create() -> void:
 		bindings.append(_binding(5, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE,
 				[_sampler, _history[previous]]))
 		bindings.append(_binding(6, RenderingDevice.UNIFORM_TYPE_IMAGE, [_history[1 - previous]]))
+		bindings.append(_binding(7, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, [_contacts]))
 		var uniforms := _rd.uniform_set_create(bindings, _shader, 0)
 		if not uniforms.is_valid():
 			return
 		_sets.append(uniforms)
-	if _wave_source != null:
-		_create_dynamic_waves(format, bed_rid)
-	crest_bow = _wave_sets.size() == 2 and OS.get_environment("SLIME_LEGACY_BOW") != "1"
-	# After the corrector the predictor is free for the combined surface.
-	# Keep the next tick's flow input separate so Crest never feeds back twice.
-	_publish.call_deferred(_states[2 if crest_bow else 0], _history[0])
-
-
-func _create_dynamic_waves(format: RDTextureFormat, bed_rid: RID) -> void:
-	_wave_shader = _rd.shader_create_from_spirv(_wave_source.get_spirv())
-	if not _wave_shader.is_valid():
-		return
-	_wave_pipeline = _rd.compute_pipeline_create(_wave_shader)
-	if not _wave_pipeline.is_valid():
-		return
-	for i in 2:
-		var wave := _rd.texture_create(format, RDTextureView.new())
-		if not wave.is_valid():
-			return
-		_wave_states.append(wave)
-		_rd.texture_clear(wave, Color(0, 0, 0, 0), 0, 1, 0, 1)
-	for i in 2:
-		var bindings: Array[RDUniform] = [
-			_binding(0, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, _wave_states[1 - i]]),
-			_binding(1, RenderingDevice.UNIFORM_TYPE_IMAGE, [_wave_states[i]]),
-			_binding(2, RenderingDevice.UNIFORM_TYPE_IMAGE, [_states[0]]),
-			_binding(3, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, bed_rid]),
-			_binding(4, RenderingDevice.UNIFORM_TYPE_IMAGE, [_states[2]]),
-		]
-		var uniforms := _rd.uniform_set_create(bindings, _wave_shader, 0)
-		if not uniforms.is_valid():
-			return
-		_wave_sets.append(uniforms)
+	_publish.call_deferred(_states[0], _history[0])
 
 
 func _publish(rid: RID, history: RID) -> void:
 	if texture != null:
 		texture.texture_rd_rid = rid
 		transport.texture_rd_rid = history
-		if _wave_sets.size() == 2:
-			for wave in _wave_states:
-				var map := Texture2DRD.new()
-				map.texture_rd_rid = wave
-				_wave_maps.append(map)
-			dynamic_waves = _wave_maps[_wave_index]
 		ready = true
 
 
@@ -174,28 +143,42 @@ func advance(
 		rotation: Vector3, following: Vector2) -> void:
 	# Three signed 10-bit rim speeds at 1/128 m/s leave all four return
 	# impulses available in the 128-byte push constant.
-	var packed := (1 << 30) if crest_bow else 0
+	var packed := (1 << 30) if native_sea else 0
 	for i in 3:
 		packed |= (roundi(rotation[i] * 128.0) & 1023) << (10 * i)
 	var shift := Vector2i(((origin - tile_origin) / _cell).round()).clampi(-_size, _size)
 	tile_origin = origin
 	var params := PackedFloat32Array([
-		origin.x, origin.y, _cell, STEP / _substeps, _water_extent, _level, _depth, 0.0,
+		origin.x, origin.y, _cell, STEP / (2 if native_sea else _substeps), _water_extent, _level, _depth, 0.0,
 		body.x, body.y, body.z, body.w, motion.x, motion.y, 0.0, 0.0,
 	])
 	params.resize(32)
 	for i in mini(4, hits.size()):
 		for j in 4:
 			params[16 + 4 * i + j] = hits[i][j]
-	if dynamic_waves != null:
-		_wave_index = 1 - _wave_index
-		dynamic_waves = _wave_maps[_wave_index]
-	RenderingServer.call_on_render_thread(_dispatch.bind(params, shift, packed, following, _epoch, _wave_index))
+	var contacts := contour.duplicate()
+	contacts.resize(16)
+	if native_sea:
+		contacts[0] = sphere_velocity
+		contacts[1] = sphere_weight
+	contacts.append_array(PackedFloat32Array([drift.x, drift.y, mini(hulls.size(), 8), float(incident.is_valid())]))
+	for id in hulls.keys().slice(0, 8):
+		contacts.append_array(hulls[id])
+	RenderingServer.call_on_render_thread(_dispatch.bind(params, shift, packed, following, _epoch,
+			contacts.to_byte_array(), incident))
 
 
 func _dispatch(
 		params: PackedFloat32Array, shift: Vector2i, packed: int, following: Vector2,
-		epoch: int, wave_index: int) -> void:
+		epoch: int, contacts: PackedByteArray, source: RID) -> void:
+	if not source.is_valid():
+		source = _empty
+	if source != _source:
+		if _rd.uniform_set_is_valid(_source_set):
+			_rd.free_rid(_source_set)
+		var binding := _binding(0, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, source])
+		_source_set = _rd.uniform_set_create([binding], _shader, 1)
+		_source = source
 	var groups := ceili(_size / 8.0)
 	var sample_rim := params[10] > 0.0
 	var data := params.to_byte_array()
@@ -204,9 +187,13 @@ func _dispatch(
 	data.encode_s16(56, shift.x)
 	data.encode_s16(58, shift.y)
 	data.encode_u32(60, packed)
+	_rd.buffer_update(_contacts, 0, contacts.size(), contacts)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _pipeline)
-	for i in _substeps * 2:
+	_rd.compute_list_bind_uniform_set(list, _source_set, 1)
+	# Two Dynamic Waves steps return the ping-pong pair to the published RID.
+	var passes := 4 if (packed & (1 << 30)) != 0 else _substeps * 2
+	for i in passes:
 		# Signed step distinguishes predictor and corrector. Zero gathers samples.
 		data.encode_float(12, -params[3] if i % 2 == 0 else params[3])
 		if i == 2:
@@ -216,24 +203,11 @@ func _dispatch(
 		_rd.compute_list_bind_uniform_set(list, _sets[i % 4], 0)
 		_rd.compute_list_set_push_constant(list, data, 128)
 		_rd.compute_list_dispatch(list, groups, groups, 1)
-	if _wave_sets.size() == 2:
-		# One Crest step per contact tick, after the last corrector. Restore the
-		# original window shift which the RK loop consumes on its first substep.
-		data.encode_float(12, STEP)
-		data.encode_s16(56, shift.x)
-		data.encode_s16(58, shift.y)
-		_rd.compute_list_add_barrier(list)
-		_rd.compute_list_bind_compute_pipeline(list, _wave_pipeline)
-		_rd.compute_list_bind_uniform_set(list, _wave_sets[wave_index], 0)
-		_rd.compute_list_set_push_constant(list, data.slice(0, 64), 64)
-		_rd.compute_list_dispatch(list, groups, groups, 1)
 	if sample_rim:
 		data.encode_float(12, 0.0)
 		data.encode_u32(56, 0)
 		_rd.compute_list_add_barrier(list)
-		_rd.compute_list_bind_compute_pipeline(list, _pipeline)
-		# Set 1 reads the predictor, set 0 reads the unmodified current.
-		_rd.compute_list_bind_uniform_set(list, _sets[1 if crest_bow else 0], 0)
+		_rd.compute_list_bind_uniform_set(list, _sets[0], 0)
 		_rd.compute_list_set_push_constant(list, data, 128)
 		_rd.compute_list_dispatch(list, 4, 1, 1)
 	_rd.compute_list_end()
@@ -268,16 +242,12 @@ func reset() -> void:
 
 
 func _clear() -> void:
-	for rid in _states + _history + _wave_states:
+	for rid in _states + _history:
 		_rd.texture_clear(rid, Color(0, 0, 0, 0), 0, 1, 0, 1)
 
 
 func close() -> void:
 	ready = false
-	for map in _wave_maps:
-		map.texture_rd_rid = RID()
-	_wave_maps.clear()
-	dynamic_waves = null
 	texture.texture_rd_rid = RID()
 	texture = null
 	transport.texture_rd_rid = RID()
@@ -288,11 +258,11 @@ func close() -> void:
 func _free() -> void:
 	if _rd == null:
 		return
-	for rid in _sets + _wave_sets:
+	for rid in _sets + [_source_set]:
 		if _rd.uniform_set_is_valid(rid):
 			_rd.free_rid(rid)
-	for rid in _states + _history + _wave_states:
+	for rid in _states + _history:
 		_rd.free_rid(rid)
-	for rid in [_samples, _sampler, _pipeline, _shader, _wave_pipeline, _wave_shader]:
+	for rid in [_empty, _contacts, _samples, _sampler, _pipeline, _shader]:
 		if rid.is_valid():
 			_rd.free_rid(rid)

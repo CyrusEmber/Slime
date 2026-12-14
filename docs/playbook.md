@@ -13,9 +13,11 @@ Record a design decision only if it will help a future contributor choose betwee
 
 ## Visual rounds
 
+On Windows, install pywin32 for GPU captures and set ` = & ./tools/godot-path.ps1 -Console`. Use `python tools/capture.py --script res://tools/shoot.gd -- label hero` or the same wrapper with other render scripts. It runs Godot on a separate desktop without switching focus.
+
 For a small adjustment inspect the affected view. For a significant change use the [visual contract](contract.md) and the following loop.
 
-1. Define what should be visible. On the chosen base revision capture the relevant views before editing, e.g. `godot --path . --script res://tools/shoot.gd -- base_9e0c97c hero reef`.
+1. Define what should be visible. On the chosen base revision capture the relevant views before editing, e.g. `python tools/capture.py --script res://tools/shoot.gd -- base_9e0c97c hero reef`.
 2. Use fresh labels. Run `python tools/round.py candidate_01 base_9e0c97c hero reef`. Compare the reference, baseline and candidate at the same camera settings and playback speed. Fix clear misses and repeat against the same baseline.
 3. If a decision relies on extra files, put them in the candidate folder and run `python tools/round.py candidate_01 --attach jump.gif face.png gel_metrics.json` with the actual filenames. This locks their hashes for promotion.
 4. Record results and any tradeoffs. Use `./verify.ps1` before handoff. A measured miss stays pending for a decision. After acceptance use `python tools/round.py candidate_01 --promote`.
@@ -25,8 +27,8 @@ For a small adjustment inspect the affected view. For a significant change use t
 Run the first command on the chosen baseline build before editing and the second on the candidate with the same Godot and data setup. On Windows in Codex, run Godot through approved desktop execution as described in [AGENTS.md](../AGENTS.md#running-slime-on-windows).
 
 ```sh
-godot --path . --fixed-fps 60 --script res://tools/probe_wake.gd -- splash_base impact-replay
-godot --path . --fixed-fps 60 --script res://tools/probe_wake.gd -- splash_try_01 impact-replay
+python tools/capture.py --fixed-fps 60 --script res://tools/probe_wake.gd -- splash_base impact-replay
+python tools/capture.py --fixed-fps 60 --script res://tools/probe_wake.gd -- splash_try_01 impact-replay
 python tools/review_splash.py splash_base splash_try_01 splash_review_01
 ```
 

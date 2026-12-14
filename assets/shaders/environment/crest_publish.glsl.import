@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dvhhw5bbr0ea"
+path="res://.godot/imported/crest_publish.glsl-ae01d2e5967eeedc3644271fd533b3b5.res"
+
+[deps]
+
+source_file="res://assets/shaders/environment/crest_publish.glsl"
+dest_files=["res://.godot/imported/crest_publish.glsl-ae01d2e5967eeedc3644271fd533b3b5.res"]
+
+[params]
+

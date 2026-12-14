@@ -13,7 +13,7 @@ var _wake: RefCounted
 
 func setup(xz: Vector2, water: Dictionary, ripple_field, driftwood_cfg: Dictionary = {}) -> void:
 	var level := float(water.get("level", 0.0))
-	if ripple_field != null:
+	if ripple_field != null and not ripple_field.has_method("submit_body"):
 		var ripple: Dictionary = water.get("ripple", {})
 		var wake_cfg: Dictionary = ripple.get("wake", {})
 		_wake = preload("res://scripts/environment/ripple_wake.gd").new(ripple_field, wake_cfg)
@@ -52,5 +52,6 @@ func emit_wake(delta: float, afloat: bool) -> void:
 	if _wake == null:
 		return
 	var at := Vector2(global_position.x, global_position.z)
-	var motion := Vector2(linear_velocity.x, linear_velocity.z)
+	var relative := linear_velocity - water_body.flow_velocity
+	var motion := Vector2(relative.x, relative.z)
 	_wake.step(delta, at, motion, afloat)

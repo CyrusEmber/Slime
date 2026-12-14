@@ -32,7 +32,7 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - The empty body's movement impulse scales with its solver mass. A swallowed ball adds solver mass while the movement impulse keeps using the unloaded mass, so cargo changes acceleration.
 - Directional movement uses horizontal impulses. Phase 1 adds a downward force while the water form dives.
 - Control is a velocity-target impulse, never a continuous force: fixed forces below 6 N are locked by ground static friction, above 6 N they over-penetrate.
-- The controller applies movement impulses. Separate water forces handle buoyancy, drag and diving.
+- The controller applies movement impulses. On a graphical island the [Crest binding](../../scripts/environment/crest_floating.gd) samples water height and velocity, evaluates FloatingBox lift and distributes the resulting force over the soft body. The game still supplies dive input. Headless and comparison fixtures retain the earlier equivalent-sphere model.
 - In Forward+ a returning wake can lift and shear the visible floating gel through the per-instance `wake_plane` shader parameter. The measured soft-body points, camera target and movement impulses stay independent of this effect. See [Water](water.md#ripples-and-motion).
 - No free acceleration in mid-air; gravity and solver own vertical motion.
 - Poke impulse scaled by per-vertex mass (`total_mass / point_count`). Skipping this throws vertices ~153 m.
@@ -43,7 +43,7 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - Under a low static roof, Ctrl keeps crawl speed while the added compression fades. Steering into a static side wall slows the approach and spreads the contact side along the wall. Releasing input lets the shell round out. Run `./verify.ps1 tunnel_side` to check contact span, lateral travel, reversal and volume retention.
 - Jolt uses a project-wide soft body point radius of 0.029 m. On Godot 4.7.2 the water form reattaches to its space once before its first step to apply that radius. Recheck this workaround on engine upgrades with `phase_one_water` (3 cm floor seam and jump) and `phase_one_slot` (intentional squeeze).
 - The shore fixture spawns the blue slime from `data/presets/tunable_slime.json`. Its opaque water-facing shader shares the face, bubbles and gel highlights with the lakeshore shader. The water pass reads the blue slime from the opaque scene buffer and applies its own tint and refraction below the waterline.
-- `water_surface_crossed(at, velocity)` uses the lowest sampled mesh point. Entry latches at 6.5 cm below mean water level and exit at 2.5 cm below it. The event carries the contact XZ and signed body velocity for crossings faster than 0.8 m/s.
+- `water_surface_crossed(at, velocity)` uses the lowest sampled mesh point. Entry latches at 6.5 cm below the sampled water level and exit at 2.5 cm below it. The event carries the contact XZ and signed body velocity for crossings faster than 0.8 m/s.
 
 ## 4. Tunables (project physics settings + scene parameters)
 
@@ -68,11 +68,11 @@ Water interaction (`data/environment.json` → `water`):
 |---|---|---|
 | `level` | 0.0 | Surface height; the slime floats at it |
 | `density` | 0.62 | Default slime density relative to water. Each slime can set its own `relative_density`. A value of zero on the node uses the default. |
-| `buoyancy_gain` | 1.0 | Multiplier on the Archimedes force |
+| `buoyancy_gain` | 1.0 | Legacy multiplier on the Archimedes force |
 | `drag` | 1.8 | Linear drag, applied per unit of submerged volume |
 | `pressure` | 4.0 | Forced onto `pressure_coefficient` in `_ready()`; must stay at the scene value or poke/push regress |
 
-Buoyancy uses the density ratio independently of solver mass. At unit gain, a higher ratio gives a lower float height and ratios above 1.0 sink. The headless density check compares independently configured slimes at the same solver mass.
+On the native island the water form integrates submerged volume from the deformed mesh clipped against a slope-filtered water plane. Net lift is spread over all points to avoid pressure feedback. Flat courses and the analytic fallback retain equivalent-radius immersion. Buoyancy uses the density ratio independently of solver mass. At unit gain, a higher ratio gives a lower float height and ratios above 1.0 sink. The headless density check compares independently configured slimes at the same solver mass.
 
 The island cargo prototype uses one equivalent displaced volume for the loaded body. The ball's mass and volume each contribute once while it is carried. After release, the ball's own rigid-body water forces resume. Elastic cargo raises the first-impact rebound allowance.
 

@@ -116,11 +116,8 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-13 | opt6_c | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=4.15 draw_calls=64 | pending |
 | 2026-12-13 | opt7_a | f6feb4f | | hero luma_p50=0.3566 clip_high=5.425e-06 saturation_mean=0.3744 shadow_hue_deg=148 frame_ms=3.934 draw_calls=64 | pending |
 | 2026-12-13 | opt8_a | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=7.875 draw_calls=64 | pending |
-| 2026-12-14 | crest_a | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=8.852 draw_calls=64 | pending |
-| 2026-12-14 | crest_b | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=9.251 draw_calls=64 | pending |
-| 2026-12-14 | crest_native | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=1.473 draw_calls=64 | pending |
-| 2026-12-14 | island_restored | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=1.687 draw_calls=64 | pending |
-| 2026-12-14 | island_native_motion | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=1.449 draw_calls=64 | pending |
+| 2026-12-14 | [Parametric water trial](../../openspec/changes/add-parametric-water/trial.md) | c4a95e5 + working tree | Native FFT, contact, shoreline trial | hero luma_p50=0.4441 draw_calls=64 reef foam_contrast=0.2132 | pending |
+| 2026-12-14 | [Native water comparison](../../openspec/changes/add-parametric-water/trial.md#native-water-comparison) | c4a95e5 + working tree | Matched ocean and swim | hero luma_p50=0.4437 draw_calls=64 reef foam_contrast=0.2132 | pending |
 
 ## Phase 1 character reviews
 

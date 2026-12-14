@@ -16,9 +16,8 @@ uniform vec4 bow_sites[4]; // center XZ, wetted radius, pressure
 uniform vec2 bow_headings[4];
 uniform vec2 bow_feet[100]; // radius and local head, 25 samples per sheet
 uniform sampler2D flow_field : filter_nearest, repeat_disable;
-uniform sampler2D dynamic_waves : filter_linear, repeat_disable;
-uniform bool dynamic_waves_enabled = false;
 uniform vec2 flow_origin;
+uniform bool dynamic_waves = false;
 uniform bool flow_active = false;
 
 float ring(vec2 offset, float age, vec4 shape, vec2 half_span) {
@@ -191,9 +190,10 @@ void fragment() {
 		if (any(lessThan(cell, vec2(0.0))) || any(greaterThanEqual(cell, vec2(1.0)))) {
 			flow = vec4(0.0);
 		}
-		// Preserve the shape of a shallow travelling crest against the swell.
-		// Compress the bow smoothly into the displacement channel's ±64 mm.
-		displacement = 0.064 * tanh(1.52 * flow.x / 0.064);
+		// Leave room for the full solver rise and overlapping short impacts.
+		// Retain the visible low-wave response while leaving strong peaks linear.
+		float scaled = flow.x / 0.04;
+		displacement = flow.x * (1.0 + 0.52 * exp(-scaled * scaled));
 		// The tracer is transported by the shallow-water flux. A smooth,
 		// fast current alone does not produce a train of white crests.
 		breaking = smoothstep(0.002, 0.042, flow.w);
@@ -203,8 +203,10 @@ void fragment() {
 				+ texture(flow_field, cell+dx.yx).x + texture(flow_field, cell-dx.yx).x;
 		float bend = flow.x - 0.25 * adjacent;
 		height = 0.19 * displacement + clamp(bend * 1.65, -0.006, 0.006) + 0.003 * breaking;
-		if (dynamic_waves_enabled && all(greaterThanEqual(cell, vec2(0.0))) && all(lessThan(cell, vec2(1.0)))) {
-			height += texture(dynamic_waves, cell).r;
+		if (dynamic_waves) {
+			displacement = flow.x;
+			height = 0.0;
+			breaking = 0.0;
 		}
 	}
 	for (int i = 0; i < bow_count; i++) {
@@ -271,8 +273,8 @@ void fragment() {
 	}
 	vec2 edge = min(UV, vec2(1.0) - UV);
 	float window = smoothstep(0.0, 0.04, min(edge.x, edge.y));
-	// R encodes fine ripples in ±0.02 m. G encodes mesh displacement in ±0.064 m.
-	vec2 stored = clamp(0.5 + vec2(height * 25.0, displacement / 0.128) * window, 0.0, 1.0);
+	// R encodes fine ripples in ±0.02 m. G encodes mesh displacement in ±0.128 m.
+	vec2 stored = clamp(0.5 + vec2(height * 25.0, displacement / 0.256) * window, 0.0, 1.0);
 	// B encodes contact foam suppression below 0.5 and crest foam above it.
 	COLOR = vec4(stored, 0.5 + 0.5 * clamp(foam * window, -1.0, 1.0),
 			1.0 - 0.5 * clamp(breaking * window, 0.0, 1.0));
