@@ -22,8 +22,13 @@ static func slime_acceleration(state: Dictionary, surface: Dictionary, center: V
 	return Vector3.UP * lift + drag(Basis.IDENTITY, velocity - surface.get("support_velocity", surface.surface_velocity), state._Drag)
 
 
+static func sphere_fraction(depth: float, radius: float) -> float:
+	var h := clampf(1.0 + depth / radius, 0.0, 2.0)
+	return 0.25 * h * h * (3.0 - h)
+
+
 func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: float,
-		density: float, field: Node, gravity: float) -> bool:
+		density: float, field: Node, gravity: float, projected_area: float) -> bool:
 	var preview = field.sea.crest_preview
 	if not preview.ready:
 		return false
@@ -42,6 +47,21 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 		dims = Vector3(size.x, size.z, size.y)
 	var main: Dictionary = field.sea.sample(body, center, dims.x * 0.5)
 	flow_velocity = main.surface_velocity if main.valid or main.get("estimate", false) else Vector3.ZERO
+	var island: bool = preview.sample_name == "Island" and not preview.tuning.lift.model
+	if island and collider.shape is SphereShape3D:
+		fraction = 0.0
+		if not main.valid and not main.get("estimate", false):
+			return false
+		var radius := dims.x * 0.5
+		var depth: float = (main.surface_y - pose.origin.y) * main.normal.y
+		fraction = sphere_fraction(depth, radius)
+		if main.valid and absf(depth) < radius:
+			field.submit_sphere(body, pose.origin, radius)
+		if fraction > 0:
+			var relative: Vector3 = body.linear_velocity - flow_velocity
+			var resistance := drag(Basis.IDENTITY, relative, preview.floating_box._Drag)
+			body.apply_central_force((Vector3.UP * gravity / density + resistance) * fraction * body.mass)
+		return fraction > 0
 	if main.valid:
 		field.submit_body(body, Transform3D(axes, pose.origin), dims)
 	if preview.tuning.lift.model:
@@ -63,6 +83,8 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 		if sample.is_empty() or sample.ClipLod.x >= 0.5 or sample.DepthLod.x + sample.AnimatedWavesLod.y <= 0.0:
 			continue
 		var difference: float = field.level + sample.AnimatedWavesLod.y - point.y
+		if island:
+			difference = clampf(difference + 0.5 * dims.y, 0.0, dims.y)
 		if difference <= 0.0:
 			continue
 		wet = true
@@ -75,6 +97,9 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 	fraction = immersion
 	if wet and (main.valid or main.get("estimate", false)):
 		var acceleration := drag(axes, body.linear_velocity - flow_velocity, state._Drag)
+		if island:
+			acceleration *= immersion
+			acceleration.y *= projected_area / (volume / dims.y)
 		body.apply_force(acceleration * body.mass, Vector3.UP * state._ForceHeightOffset)
 	return wet
 

@@ -1,5 +1,7 @@
 # Island playground
 
+> Archived as history only on 2026-12-15. Current entry behavior follows [scene layout](../../../specs/scene-layout/spec.md).
+
 ## Why
 
 Use the playable island as the place to try water, weather and slime interactions. Opening the old playground scene should provide the same tools as running the project.

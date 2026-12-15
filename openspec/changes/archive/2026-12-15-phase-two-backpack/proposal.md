@@ -18,4 +18,4 @@
 
 ## Impact
 
-新增 `-Phase2` 预览入口。基地制作见[简易窑提案](../prototype-slime-kiln/proposal.md)。
+新增 `-Phase2` 预览入口。基地制作见[简易窑提案](../../prototype-slime-kiln/proposal.md)。

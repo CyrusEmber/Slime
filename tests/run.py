@@ -16,6 +16,8 @@ from pathlib import Path
 TESTS = Path(__file__).parent
 ROOT = TESTS.parent
 TIMEOUT_S = 180
+sys.path.insert(0, str(ROOT / "tools"))
+import godot_process
 
 
 def godot_bin() -> str:
@@ -33,17 +35,14 @@ def run_one(godot: str, name: str, args=()) -> tuple[bool, str, str]:
     stem = name if name.startswith("test_") else f"test_{name}"
     script = f"res://tests/{stem}.gd"
     try:
-        proc = subprocess.run(
-            [godot, "--headless", "--path", str(ROOT), "--script", script, *args],
-            capture_output=True, text=True, timeout=TIMEOUT_S, errors="replace",
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-        )
-    except subprocess.TimeoutExpired:
-        return False, "", "timeout"
+        proc = godot_process.run(
+            [godot, "--headless", "--path", str(ROOT), "--script", script, *args], ROOT, TIMEOUT_S)
+    except subprocess.TimeoutExpired as error:
+        return False, "", "timeout " + (error.output or b"").decode(errors="replace")
     except FileNotFoundError:
         sys.exit(f"cannot execute {godot}")
 
-    text = proc.stdout + proc.stderr
+    text = proc.stdout.decode(errors="replace")
     failed_checks = [
         line.strip() for line in text.splitlines()
         if re.match(r"\s*(?:\w+_)?PASS_\w+=false\b", line)
@@ -58,7 +57,7 @@ def run_one(godot: str, name: str, args=()) -> tuple[bool, str, str]:
             metric = stripped
     detail = " ".join(failed_checks)
     if not ok and not detail:
-        detail = proc.stderr.strip() or f"Godot exit {proc.returncode}"
+        detail = text.strip()[-4096:] or f"Godot exit {proc.returncode}"
     return ok, metric, detail
 
 

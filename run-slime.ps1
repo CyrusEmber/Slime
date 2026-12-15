@@ -27,9 +27,7 @@ $godotArguments = @('--path', ('"{0}"' -f $PSScriptRoot))
 
 if ($CrestScene) { $godotArguments += @('--script', 'res://scripts/gen/crest_scene.gd') }
 if ($CrestWater) {
-    New-Item -ItemType Directory -Force -Path "$PSScriptRoot/screenshots/islet/crest510" | Out-Null
-    $previewLog = Join-Path $PSScriptRoot "screenshots/islet/crest510/preview-$PID.log"
-    $godotArguments += @('--log-file', ('"{0}"' -f $previewLog), '--', '--crest-water', "--crest-sample=$CrestSample")
+    $godotArguments += @('--', '--crest-water', "--crest-sample=$CrestSample")
 }
 if ($CrestScene) { $godotArguments += '--crest-scene' }
 if ($LegacyWater) { $godotArguments += @('--', '--legacy-water') }

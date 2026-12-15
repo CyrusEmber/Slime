@@ -110,23 +110,16 @@
 
 ### 沿用的验收基线
 
-下表仅摘录已有场景的判据，完整适用条件和其他阈值以链接原文为准。它们不代表本次已经实测通过。
-
-| 依据 | 保留的判据示例 |
-|---|---|
-| [阶段 1](../phase1/acceptance.md) | 指定湖泊内水形态平衡位置 −0.5 m ± 0.2 m，石形态沉底并能沿坡回岸 |
-| [浸没与浮力](../../../openspec/specs/water-immersion/spec.md) | 相对密度 0.62 的软体静置 5 秒后浸没体积约 62%，沿用 10% 容差。物理频率加倍时浮稳时间和最终高度差异在 10% 内 |
-| [水面](../../../openspec/specs/water-surface/spec.md) | 静水总垂直位移不超过 0.06 m。礁石视角 water_depth_span ≥ 0.10，foam_contrast ≥ 0.13。另用匹配回放检查外海起伏与近岸衰减 |
-| [涟漪与水花](../../../openspec/specs/water-ripples/spec.md) | 指定冲击中水冠和冲击水滴在 0.55 秒内消退，外波越过两个身体半径。保留原有水冠比例、粒数、方向与转向判据 |
-
-验收同时看[实际玩法和匹配回放](../../playbook.md#visual-rounds)。无头物理检查能验证特定规则，无法单独证明图形模式中的 Crest 交互已经达标。
+按原场景核对[阶段 1 湖泊](../phase1/acceptance.md#形态差异)、[浸没与浮力](../../../openspec/specs/water-immersion/spec.md)、[水面与礁石视角](../../../openspec/specs/water-surface/spec.md)和[涟漪与水花](../../../openspec/specs/water-ripples/spec.md)的完整判据。沿用各自的阈值、分辨率和容差。图形模式下的 Crest 交互还要核对[实际玩法和匹配回放](../../playbook.md#visual-rounds)。
 
 ## 8. 技术核对记录
+
+以下是 2026-12-14 讨论时的观察。现行实现和验证入口见[水体模块](../../modules/water.md)，待验内容见[小岛适配任务](../../../openspec/changes/adapt-crest-for-slime/tasks.md)。
 
 | 对照来源 | 核对结果及对需求的影响 |
 |---|---|
 | Crest Water 5.10.0 主包 | WaterBody 区分水面、体积和物理范围。DepthProbe 支持岸线距离。Query 区分异步返回状态和采样尺度。SphereWaterInteraction 处理相对速度、波面位移补偿和瞬移。对应水域一致性、岸线稳定与真实触水时刻 |
 | Crest Shallow Water 1.4.7 | 包内 Beach 与 Stream 示例、ShallowWaterSimulation 组件和计算着色器覆盖床面采样、水深与流速更新、摩擦、边界排水、过冲控制、深度混合及形状、流速、泡沫输出。浅水区域有独立网格，输出可送入主水体级联。软体局部排水仍属 Slime 的需求 |
 | 版本边界 | 浅水包 package.json 声明依赖 com.waveharmonic.crest 5.11.0，项目主包为 5.10.0。这里对照行为与数据含义，尚未验证两版本直接集成。可查[浅水手册](https://docs.crest.waveharmonic.com/Packages/ShallowWater/Manual.html)和[组件说明](https://docs.crest.waveharmonic.com/Components/Inputs/ShallowWaterSimulation.html) |
-| 当前 Slime 小岛 | [FFT](../../../assets/shaders/environment/crest_fft.glsl) 的 16 个周期尺度与[空间级联](../../../scripts/environment/crest_data.gd)分开。小岛预设为 9 层空间级联，[中心跟随](../../../scripts/environment/crest_host.gd)仅用于独立示例。岸边近身精度需要单独验证 |
-| 当前角色交互 | [接触输入](../../../scripts/environment/crest_preview.gd)按中心和等体积球近似，[受力](../../../scripts/slime_controller.gd)将合力均分到软体点。单侧触水、压扁与局部浮力是明确的体验差距。参照[水体模块](../../modules/water.md)区分图形小岛、早期试验与无头检查 |
+| 当时的小岛 | [FFT](../../../assets/shaders/environment/crest_fft.glsl) 的 16 个周期尺度与[空间级联](../../../scripts/environment/crest_data.gd)分开。小岛预设为 9 层空间级联，[中心跟随](../../../scripts/environment/crest_host.gd)仅用于独立示例。岸边近身精度需要单独验证 |
+| 当时的角色交互 | [接触输入](../../../scripts/environment/crest_preview.gd)按中心和等体积球近似，[受力](../../../scripts/slime_controller.gd)将合力均分到软体点。单侧触水、压扁与局部浮力是明确的体验差距。参照[水体模块](../../modules/water.md)区分图形小岛、早期试验与无头检查 |

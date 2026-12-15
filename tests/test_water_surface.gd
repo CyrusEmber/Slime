@@ -30,6 +30,8 @@ func _run() -> void:
 	_check(data.layers[Data.WAVES].size_px == 384 and data.slices == 9, "Ocean cascades")
 	if DisplayServer.get_name() != "headless":
 		_replay(data)
+		if OS.get_cmdline_user_args().has("--packets"):
+			_packets(data)
 	print("PASS_water_surface=", not failed)
 	quit(int(failed))
 
@@ -71,6 +73,40 @@ func _replay(data: Data) -> void:
 			print("CONTACT tick=", tick, " near=", near, " far=", far)
 			_check(near.x > 0.00001 and absf(far.x - near.x) <= 0.1 * near.x, "Peak mismatch")
 			_check(absf(near.y - far.y) <= 2 * DX and absf(near.z - far.z) <= 2 * DX, "Footprint mismatch")
+	sim.close()
+
+
+func _packets(data: Data) -> void:
+	var sim := Solver.new()
+	if not sim.start(data):
+		_check(false, "Packet startup")
+		sim.close()
+		return
+	sim.constants.DepthLod = Vector4(-2, 0, 0, 0)
+	var points := PackedVector4Array()
+	for slice in [0, 2]:
+		for i in range(13, 97):
+			points.append(Vector4(i * DX, 0, slice, 0))
+	var pulse := [{"position": Vector3.ZERO, "velocity": Vector3.DOWN * 2, "radius": 0.5}]
+	for tick in range(1, 91):
+		if not sim.submit(1.0 / 60, Vector2.ZERO, 4.0, points, pulse if tick <= 3 else []):
+			_check(false, "Packet submission")
+			break
+		var values := sim.fetch()
+		if values.size() != points.size():
+			_check(false, "Packet readback")
+			break
+		if tick not in [60, 90]:
+			continue
+		var peaks := [Vector2.ZERO, Vector2.ZERO]
+		for item in values:
+			var k := int(item.request.z) >> 1
+			var height := absf(item.DynamicWavesLod.x)
+			if height > peaks[k].y:
+				peaks[k] = Vector2(item.request.x, height)
+		print("PACKETS tick=", tick, " short/long (m,m)=", peaks)
+		if tick == 90:
+			_check(peaks[0].y > 0 and peaks[1].y > 0 and peaks[1].x - peaks[0].x > 5 * DX, "Packet separation")
 	sim.close()
 
 

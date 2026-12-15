@@ -32,7 +32,7 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - The empty body's movement impulse scales with its solver mass. A swallowed ball adds solver mass while the movement impulse keeps using the unloaded mass, so cargo changes acceleration.
 - Directional movement uses horizontal impulses. Phase 1 adds a downward force while the water form dives.
 - Control is a velocity-target impulse, never a continuous force: fixed forces below 6 N are locked by ground static friction, above 6 N they over-penetrate.
-- The controller applies movement impulses. On a graphical island the [Crest binding](../../scripts/environment/crest_floating.gd) samples water height and velocity, evaluates FloatingBox lift and distributes the resulting force over the soft body. The game still supplies dive input. Headless and comparison fixtures retain the earlier equivalent-sphere model.
+- The controller applies movement impulses. On the graphical island [Crest skin contact](../../scripts/environment/crest_skin.gd) clips the deformed mesh against an incident plane fitted from the centre and waterline. It distributes lift through the buoyancy centre, applies drag on the wet skin and measures dive input separately. Headless and comparison fixtures retain their existing force paths.
 - In Forward+ a returning wake can lift and shear the visible floating gel through the per-instance `wake_plane` shader parameter. The measured soft-body points, camera target and movement impulses stay independent of this effect. See [Water](water.md#ripples-and-motion).
 - No free acceleration in mid-air; gravity and solver own vertical motion.
 - Poke impulse scaled by per-vertex mass (`total_mass / point_count`). Skipping this throws vertices ~153 m.
@@ -72,7 +72,7 @@ Water interaction (`data/environment.json` → `water`):
 | `drag` | 1.8 | Linear drag, applied per unit of submerged volume |
 | `pressure` | 4.0 | Forced onto `pressure_coefficient` in `_ready()`; must stay at the scene value or poke/push regress |
 
-On the native island the water form integrates submerged volume from the deformed mesh clipped against a slope-filtered water plane. Net lift is spread over all points to avoid pressure feedback. Flat courses and the analytic fallback retain equivalent-radius immersion. Buoyancy uses the density ratio independently of solver mass. At unit gain, a higher ratio gives a lower float height and ratios above 1.0 sink. The headless density check compares independently configured slimes at the same solver mass.
+The graphical island uses the signed volume and first moment of clipped triangles. A uniform vertical load with a linear correction preserves the roll and pitch moments without applying normal pressure to the gel. Full immersion retains lift and drag with no waterline. Cargo adds its volume times the measured wet fraction. The solver mass already includes its mass. Flat courses and the analytic fallback retain equivalent-radius immersion. The headless density check compares independently configured slimes at the same solver mass.
 
 The island cargo prototype uses one equivalent displaced volume for the loaded body. The ball's mass and volume each contribute once while it is carried. After release, the ball's own rigid-body water forces resume. Elastic cargo raises the first-impact rebound allowance.
 

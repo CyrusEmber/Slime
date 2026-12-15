@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -15,6 +16,44 @@ import generate_entries
 
 
 class VerificationTests(unittest.TestCase):
+    def test_assertion_with_zero_exit_still_fails(self):
+        result = subprocess.CompletedProcess([], 0, b"PASS_water=false\n")
+        with patch.object(run.godot_process, "run", return_value=result):
+            self.assertFalse(run.run_one("mock", "water")[0])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows process tree")
+    def test_output_limit_stops_noisy_process(self):
+        with patch.object(run.godot_process, "OUTPUT_LIMIT", 8192):
+            result = run.godot_process.run(
+                [sys.executable, "-c", "print('x' * 65536)"], run.ROOT, 5)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"output limit exceeded", result.stdout)
+        self.assertLess(len(result.stdout), 8192)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows process tree")
+    def test_timeout_stops_descendant(self):
+        import win32api
+        import win32con
+        import win32event
+
+        launcher = (
+            "import subprocess, sys; "
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(15)']); "
+            "print(child.pid, flush=True); child.wait()"
+        )
+        with self.assertRaises(subprocess.TimeoutExpired) as caught:
+            run.godot_process.run([sys.executable, "-c", launcher], run.ROOT, 2)
+        pid = int(caught.exception.output.strip())
+        try:
+            process = win32api.OpenProcess(win32con.SYNCHRONIZE, False, pid)
+        except win32api.error as error:
+            self.assertEqual(error.winerror, 87)  # PID already gone.
+        else:
+            try:
+                self.assertEqual(win32event.WaitForSingleObject(process, 2000), win32event.WAIT_OBJECT_0)
+            finally:
+                process.Close()
+
     def test_stale_scene_check_never_writes(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(generate_entries, "ROOT", Path(tmp)):
             root = Path(tmp)

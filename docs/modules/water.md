@@ -30,6 +30,7 @@ owner_files:
   - scripts/environment/crest_host.gd
   - scripts/environment/crest_mesh.gd
   - scripts/environment/crest_contacts.gd
+  - scripts/environment/crest_skin.gd
   - scripts/environment/crest_floating.gd
   - scripts/environment/crest_camera.gd
   - assets/shaders/environment/crest_caustics.gdshaderinc
@@ -66,13 +67,17 @@ owner_files:
 
 # Water, reflections and ripples
 
-The [island generator](islet-environment.md) creates the water and binds it to the camera and player.
+The [island generator](islet-environment.md) binds water to the camera and player.
 
-The graphical island defaults to the Crest 5.10 source port. The legacy renderer and wake solver remain available with `./run-slime.ps1 -LegacyWater`. Headless fixtures use the earlier analytic controls. The island ocean uses the Beach solver from Shallow Water 1.4.7.
+| Scope | Entry and evidence |
+|---|---|
+| Playable island | [Crest 5.10](#dx12-island-preview) with Beach 1.4.7, [streams](#island-stream) and [contacts](#island-contact-waves). Use the [gameplay change](../../openspec/changes/adapt-crest-for-slime/proposal.md) for pending work. |
+| Package fidelity | [Standalone scenes](#standalone-package-scenes) and [data provider](#crest-data-provider). Imported samples are for comparison. |
+| Earlier renderer | `./run-slime.ps1 -LegacyWater` for [sea profiles](#sea-controls), [settings](#water-settings) and [wake behavior](#ripples-and-motion). Headless fixtures use analytic controls by default. |
 
 ## DX12 island preview
 
-F5 and `./run-slime.ps1` use the island profile and three pattern textures in `data/island_water/`. An unresolved spectrum stops startup. Only explicit reference previews require the imported data below. The launcher log under `screenshots/islet/crest510/preview-<pid>.log` identifies the graphics driver and reports `CREST_LIVE` when the arrays are published. See the [implementation record](../../openspec/changes/add-parametric-water/implementation.md#direct3d-12-preview) for the remaining differences.
+F5 and `./run-slime.ps1` use the island profile and three pattern textures in `data/island_water/`. An unresolved spectrum stops startup. Only explicit reference previews require the imported data below. The Godot console identifies the graphics driver and reports `CREST_LIVE` when the arrays are published. See the [implementation record](../../openspec/changes/add-parametric-water/implementation.md#direct3d-12-preview) for the remaining differences.
 
 Use `./run-slime.ps1 -CrestSample Waterfall` to run a package water configuration on the island. Other choices are Wakes, Storm, Main, Boat, Boats, Ripples and Stylized. These use the sample layer switches. The ocean island keeps all eleven layers active. The isolated quiet test uses depth, dynamic waves and wave composition only. Terrain, props and camera belong to the island.
 
@@ -106,7 +111,13 @@ Island soft and rigid bodies in water use additional simulation viewpoints. Near
 
 The 16 ocean bands feed nine view cascades. Dynamic Waves maintains nine 384² slices and reprojects their history when the view moves or changes scale. At base scale 4 the finest slice spans 16 m at 1/24 m per cell. After the ambient query, contact displacement combines from coarse to fine and is added once before foam, full queries and rendering. Horizontal and Clamp control the lateral displacement. The island player uses the 0.5 m wake profile with game weight 0.35 and Crest component damping 0.05.
 
-Island player buoyancy uses Crest's AfterAnimatedWaves collision layer (floating box layer 1). It retains ambient waves and level offsets. Drag uses the smallest wave velocity by magnitude from three samples plus flow once. History belongs to the probe generation. The full surface still drives contact placement, crossing events and rendering. The layer excludes all dynamic contacts from player support, including other wakes. Distinguishing returning waves requires the later body coupling work.
+Island player buoyancy uses Crest's AfterAnimatedWaves collision layer (floating box layer 1). It retains ambient waves and level offsets. Drag uses the smallest wave velocity by magnitude from three samples plus flow once. History belongs to the probe generation. The full surface drives crossing events, crown roots and returning drops. Layer 1 excludes all dynamic contacts from player support, including other wakes. Separate return feedback remains open.
+
+The skin adapter clips each triangle once and groups the waterline into eight sectors by projected length. Each sphere carries a share of the player weight. The vertical mean comes from signed volume change divided by time and mean waterline area. The solver subtracts horizontal flow. Tangential speed relative to flow feeds temporary additive foam inputs. Only the primary skin motion drives the initial disturbance. Entry and exit above the existing spray threshold use the shared crown mesh. Returning beads at least 4 cm across submit a single secondary input. Bubbles follow local flow up to the sampled surface. A 5×5 patch tests rising compressed crests for ambient spray.
+
+Each frame permits 1,024 query groups of four taps and 64 sphere inputs. On overflow, player probes have priority. Rigid bodies retain a representative socket before extra sockets. Nearby contacts precede distant ones. Merging preserves input weight and weighted velocity within a body and domain. Inspect `crest_preview.overflow`, `merged` and `dropped` for the affected IDs and counts. The 64 area input slots serve authored inputs first.
+
+Run `./verify.ps1 crest_skin crest_data buoyancy slime_cargo`. For island measurements add `--contact-entry --skin --entry-views`, `--loads`, `--steering` or `--recovery` to separate fixed-rate runs of measure_island_water.gd. Add `-- --packets` to the water surface GPU fixture for component separation. See the [contact measurements and limitations](../../openspec/changes/adapt-crest-for-slime/contact-review.md).
 
 Run `python tools/capture.py --script res://tests/test_water_surface.gd` for simultaneous impacts. Append `--surface` or `--contact-entry` to the matched play command for optics or a six-second drop. The separate `--calm-entry` check still requires a peak of at most 0.1 mm. See the [surface review](../../openspec/changes/adapt-crest-for-slime/surface-review.md).
 
@@ -134,12 +145,12 @@ The independent [Crest 5.10 data provider](../../openspec/changes/add-parametric
 
 ```powershell
 python tools/import_crest_data.py "D:\BaiduNetdiskDownload\Crest Water 5 Oceans Rivers Lakes 5.10.0.unitypackage"
-python tests/run.py crest_data
-& (./tools/godot-path.ps1 -Console) --path . --script res://tests/test_crest_data.gd
-& (./tools/godot-path.ps1 -Console) --path . --script res://tools/check_crest_panel.gd -- --crest-water
+./verify.ps1 crest_data
+python tools/capture.py --script res://tests/test_crest_data.gd
+python tools/capture.py --script res://tools/check_crest_panel.gd -- --crest-water
 ```
 
-The importer writes `settings.json`, surface textures, the Albedo logo, Island FBX and example WAV files under `screenshots/islet/crest510/`. Headless checks cover registration, settings and scheduling. Without the package they exercise only scheduling and grid snapping. The desktop command also runs all nine sample configurations, the Wakes replay and the all-layer fixture when the local data is present.
+The importer writes `settings.json`, surface textures, the Albedo logo, Island FBX and example WAV files under `screenshots/islet/crest510/`. Headless checks cover registration, settings and scheduling. Without the package they exercise only scheduling and grid snapping. The graphical data test also runs all nine sample configurations, the Wakes replay and the all-layer fixture when the local data is present.
 
 Create `crest_data.gd` and call `configure` with the imported dictionary and a package-relative path such as `Samples~/Wakes/Prefabs/Wakes_Scene.prefab`. Pass it to `crest_simulation.gd` with `start`. Set the map capacity to the total input pixel count. Inputs are keyed by layer name. A map supplies a world XZ center, width in metres and a square PackedVector4Array in row order. The shadow map stores soft and hard light visibility, distance fade and frustum coverage. Constants provide each map's outside value.
 
@@ -149,13 +160,13 @@ Use `submit` with seconds, center, scale, requests and optional moving spheres. 
 
 ## Sea controls
 
-The following sections document earlier water implementations for comparison. Use the DX12 section above for the active Crest host.
+The remaining sections cover the earlier renderer. For F5 see [island controls](#editing).
 
-Open Tab → Sea in play. Lagoon is the island default. Choose Lake, Lagoon, Ocean, Storm, River or Bioluminescent Bay. Select a preset for a three-second transition. Reset restores the authored profile. Save writes the selected profile and overrides to `user://sea_profiles.json`. The source presets are in `data/environment.json#water.sea`. A band label is the lower wavelength in metres. Gain changes power in dB, Chop changes horizontal displacement. The shortest two octaves affect shading only. Grey rows are outside the active tile range.
+Open Tab → Sea in the comparison build. Lagoon is the default. Choose Lake, Lagoon, Ocean, Storm, River or Bioluminescent Bay. Select a preset for a three-second transition. Reset restores the authored profile. Save writes the selected profile and overrides to `user://sea_profiles.json`. The source presets are in `data/environment.json#water.sea`. A band label is the lower wavelength in metres. Gain changes power in dB, Chop changes horizontal displacement. The shortest two octaves affect shading only. Grey rows are outside the active tile range.
 
 The Godot implementation follows the spectral controls in Crest 5.10.0. Compute passes generate seeded travelling waves, transform rows and columns, then measure slopes and horizontal compression. The three 256² tiles span 64, 8 and 2 metres. Their wavelength ranges meet at 1 m and 0.25 m. Each profile controls ambient energy without a fixed height clamp. The local ripple encoding has a separate range.
 
-Run `./run-slime.ps1` for the native sea. Run `./run-slime.ps1 -LegacyWater` for the comparison renderer. This changes only that process. In tools use `SLIME_SEA_PROFILE=Storm` for a named capture, `SLIME_BASELINE_FFT=1` for the comparison path or `SLIME_ANALYTIC_WATER=1` for analytic checks. Missing profile data is an error in the native path. Run `tools/review_sea.gd` at fixed 60 fps with a fresh label to capture the panel and viewport timings. The viewport timer excludes work outside that viewport.
+For tools using the earlier renderer, `SLIME_SEA_PROFILE=Storm` selects a named profile, `SLIME_BASELINE_FFT=1` selects the baseline FFT and `SLIME_ANALYTIC_WATER=1` selects analytic waves. These settings do not switch the island away from Crest. A missing native profile is an error. Run `tools/review_sea.gd` at fixed 60 fps with a fresh label to capture the panel and viewport timings. The viewport timer excludes work outside that viewport.
 
 The earlier prototype (see the [trial](../../openspec/changes/add-parametric-water/trial.md)) transforms slopes through the full displacement Jacobian. It filters each tile against the pixel footprint and transfers unresolved slope energy to roughness. At the immersed contour the pressure and tangential shear use relative flow. The transported air concentration determines where films and bubbles appear. The comparison mode retains the older normal filtering, shoulder vortices and wake noise. Both paths share the island geometry, base flow grid and lighting.
 
@@ -251,15 +262,17 @@ The depth-banded body palette (`lagoon`, `channel`, `offshore`) and the haze col
 
 ## How to verify
 
-Run `godot --path . --script res://tools/probe_planar.gd -- <fresh_label>` with Forward+ for matched 35° and 50° reef views. The probe checks the reflection mode and viewport size, records frame times and saves the mirror views for visual inspection of shoreline reflections and submerged geometry.
+For the active island, start with the [GPU fixture and matched play capture](#dx12-island-preview). Use the [background capture setup](../playbook.md#visual-rounds) on Windows.
 
-Run `godot --path . --script res://tools/probe_wake.gd -- <fresh_label>` to review 0.6 m/s driftwood, a real slime drop at several splash ages, window recentering, rain on/off and the partly submerged slime viewed from two angles. The probe uses the configured wake settings. The rain view uses 60 drop attempts per second to make the rings easy to inspect.
+The [35° and 50° reef probe](../../tools/probe_planar.gd) needs the earlier renderer’s [WaterReflection](../../scripts/gen/islet.gd). It takes a single label, so appending `--legacy-water` cannot enable it on the default island.
 
-Run `godot --path . --fixed-fps 60 --script res://tools/probe_wake.gd -- <fresh_label> impact` for matched vertical and oblique 1 m drops. The probe holds the camera and wave phase fixed and captures ten times from 17 ms to 1 s after entry. It records crown reach and height, skirt spread, attached beads and detached small drops within 15 cm of the lip. The profiles cover mesh displacement, fine waves and outer foam-mask coverage before shoreline damping.
+Run `python tools/capture.py --script res://tools/probe_wake.gd -- <fresh_label>` to review 0.6 m/s driftwood, a real slime drop at several splash ages, window recentering, rain on/off and the partly submerged slime viewed from two angles. The probe uses the configured wake settings. The rain view uses 60 drop attempts per second to make the rings easy to inspect.
+
+Run `python tools/capture.py --fixed-fps 60 --script res://tools/probe_wake.gd -- <fresh_label> impact` for matched vertical and oblique 1 m drops. The probe holds the camera and wave phase fixed and captures ten times from 17 ms to 1 s after entry. It records crown reach and height, skirt spread, attached beads and detached small drops within 15 cm of the lip. The profiles cover mesh displacement, fine waves and outer foam-mask coverage before shoreline damping.
 
 For reference comparisons and paired slow replay, use `impact-replay` on both builds and follow [Splash motion](../playbook.md#splash-motion).
 
-Use `sunset` at 60 Hz for a 25° view from 0.65 m above the water, looking just past the key light. The probe requires the planar mirror, saves a PNG at phase 1.75 and records two seconds of motion every third tick. Compare the same regions away from the direct highlight and check distant reflections in motion.
+On a build with the earlier planar mirror, use `sunset` at 60 Hz for a 25° view from 0.65 m above the water, looking just past the key light. The probe requires the planar mirror, saves a PNG at phase 1.75 and records two seconds of motion every third tick. Compare the same regions away from the direct highlight and check distant reflections in motion.
 
 Use `contact` in place of `impact` to compare a 1 m drop and a jump out of the water at matched lower-skin crossings. The capture records the crown, drops and surface profile through the first 600 ms.
 
@@ -275,11 +288,11 @@ Use `release` at 60 Hz to swim with the water form in open water and release `mo
 
 Use `coast` with the same 60 Hz command for a six-second wide view. Braking starts after tick 30. The probe samples the forward profile out to 6.75 m and counts cells with at least 5 mm of absolute displacement in `area_over_5mm_m2`. Both measurements use the packed surface before shoreline attenuation and exclude the ambient swell. Check for a travelling crest two seconds after braking and a settled field by the last frame.
 
-Run `godot --path . --fixed-fps 60 --script res://tools/probe_wake.gd -- <fresh_label> spin` in Forward+ for two seconds each of straight swimming, swimming with yaw, swimming with roll and reversing a spin in place. Both `spin` and `roll` use the open-water track and fail on bed contact. Only the probe applies a controlled torque. Check for extra side spray alongside the bow in both rotating swims and none in the straight control. For the reversal, the probe averages tangential discharge (`swirl_discharge_m2_s`) and damped foam displacement (`swirl_offset_m`) at 32 points around the body, 1.1 contact radii from the centre. The current changes sign before the accumulated offset.
+Use `spin` in place of `impact` at 60 Hz in Forward+ for two seconds each of straight swimming, swimming with yaw, swimming with roll and reversing a spin in place. Both `spin` and `roll` use the open-water track and fail on bed contact. Only the probe applies a controlled torque. Check for extra side spray alongside the bow in both rotating swims and none in the straight control. For the reversal, the probe averages tangential discharge (`swirl_discharge_m2_s`) and damped foam displacement (`swirl_offset_m`) at 32 points around the body, 1.1 contact radii from the centre. The current changes sign before the accumulated offset.
 
 Use `roll` in place of `spin` for forward and backward rolls, a sideways roll while swimming and a reversal in place. Check that the bow survives both strokes, the lower splash spreads first and the raised film breaks up as it falls. The probe averages five radial crest maxima in each of two fixed sectors. `down_crest_mm` and `up_crest_mm` refer to the initial descending and rising sides, so their roles swap on reversal. They measure solver height before packing, shallow-water attenuation and ambient waves. `opening_strands` counts stretched columns above 5 cm before shading.
 
-Run `./verify.ps1 splash ripples water_entry water_waves buoyancy driftwood` for the crest, wave, crossing and density checks. To capture the matched drops over the seabed, run `godot --path . --script res://tests/test_water_entry.gd -- <fresh_label>` with Forward+.
+Run `./verify.ps1 splash ripples water_entry water_waves buoyancy driftwood` for the crest, wave, crossing and density checks. To capture the matched drops over the seabed, run `python tools/capture.py --script res://tests/test_water_entry.gd -- <fresh_label>` with Forward+.
 
 Reef transect readings come from `tools/measure_islet.py`: column band `140:189`, water rows `24:294`, foam rows `318:342`. The foam window was recalibrated in `docs/decisions/0003-reef-foam-transect.md`; reef baselines before that change are not comparable.
 

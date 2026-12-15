@@ -55,6 +55,8 @@ func _process(delta: float) -> void:
 		water.show()
 		add_child(_camera)
 		_camera.setup(_surface, crest_preview)
+		if crest_preview.sample_name == "Island":
+			contacts.bind_surface(_surface)
 	var controls: Dictionary = crest_preview.tuning.camera.duplicate()
 	controls.level = crest_preview.tuning.fields.level
 	_surface.set_shader_parameter("_Crest_FoamBioluminescenceEnabled", bool(controls.glow))
@@ -78,6 +80,8 @@ func _process(delta: float) -> void:
 	current = Vector2(crest_preview.tuning.fields.flow_x, crest_preview.tuning.fields.flow_z)
 	if is_instance_valid(contacts.target):
 		contacts.radius = pow(3.0 * contacts.target.volume() / (4.0 * PI), 1.0 / 3.0)
+	if crest_preview.sample_name == "Island":
+		contacts.advance(delta)
 	crest_preview.step(delta, contacts)
 
 
