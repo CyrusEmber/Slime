@@ -23,7 +23,7 @@ func _bake() -> bool:
 		if row.representation == "pickup":
 			colors[row.id] = row.color
 	var items := {}
-	for row in JSON.parse_string(FileAccess.get_file_as_string("res://data/tables/items.json")):
+	for row in preload("res://scripts/slime_forms/item_table.gd").read_rows():
 		if colors.has(row.model_id):
 			items[row.id] = Color(row.get("tint", colors[row.model_id]))
 	var count := 0

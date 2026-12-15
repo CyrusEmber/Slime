@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "clay"
+label = "Lake clay"
+category = "Material"
+description = "Fire it in the kiln to make a shell, or keep it for the resonance form."
+tags = PackedStringArray("material")
+mass_kg = 0.2
+radius_m = 0.1
+buoyancy_density = 1.9
+nutrition = 0
+model_id = "item_clay"
+tint = Color(0.52156863, 0.34901961, 0.2745098, 1)

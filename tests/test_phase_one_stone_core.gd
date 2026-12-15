@@ -1,7 +1,7 @@
 extends SceneTree
 
 const StoneCore := preload("res://scripts/slime_forms/stone_core.gd")
-const StoneProfilePath := "res://data/slime_forms/stone.json"
+const Profiles := preload("res://scripts/slime_forms/profile.gd")
 
 
 func _initialize() -> void:
@@ -9,7 +9,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var profile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(StoneProfilePath))
+	var profile := Profiles.load_form("stone")
 	var visual: Dictionary = profile.visual
 	var blink: Dictionary = visual.blink.duplicate()
 	var impact: Dictionary = visual.impact.duplicate()

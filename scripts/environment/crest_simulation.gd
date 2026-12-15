@@ -1,6 +1,7 @@
 extends RefCounted
 ## Independent RenderingDevice provider. Step and fetch are separate so an
 ## outstanding query remains associated with its original frame and positions.
+const Shallows := preload("res://scripts/environment/island_shallows.gd")
 const Data := preload("res://scripts/environment/crest_data.gd")
 const FFT := preload("res://assets/shaders/environment/crest_fft.glsl")
 const FIELDS := preload("res://assets/shaders/environment/crest_fields.glsl")
@@ -12,21 +13,15 @@ const MAX_QUERIES := 4096
 var config: Data
 var buffer_bytes := 0
 var fft_dispatches := 0
-var suppress_ambient := false
-var has_domains := false
-var multiple_domains := false
 var frame := 0
 var time := 0.0
 var level := 0.0
 var constants := {}
 var maps := {}
 var _inputs: Array = []
-var _returns := 0
 var _rd: RenderingDevice
 var _buffers: Array[RID] = []
 var _programs: Array[Array] = []
-var _field_bindings: Array[RDUniform] = []
-var _views := {}
 var _before := PackedVector4Array()
 var _scale := 0.0
 var _pending := false
@@ -39,14 +34,17 @@ var visibility_texture := RID()
 var visibility_extent := 0.0
 var _visibility_sampler := RID()
 var _dummy := RID()
-const Stream := preload("res://scripts/environment/island_stream.gd")
-var stream: Stream
-var shallow := preload("res://scripts/environment/island_shallows.gd").new()
-# Keep native requests and their eleven field results contiguous.
-# Island readback appends one transport vector per request after the native block.
 const NATIVE_BYTES := 192
-const TRANSPORT_BYTES := 16
+var shallow := Shallows.new()
 var _beach := false
+var reach := {}
+var beds: Array[Dictionary] = []
+var _bed_offset := 0
+var river: Shallows
+var shallow_foam_gain := 1.0
+var shallow_shore_share := 0.0
+var lake := Vector4.ZERO
+var _river_rect := Vector4.ZERO
 var _shore_level := INF
 
 
@@ -97,30 +95,30 @@ func _program(file: RDShaderFile, buffers: Array, images := []) -> bool:
 		if _beach:
 			var solver := shallow.solver
 			bindings.append(solver.sample_binding(9, solver.state[2]))
-			bindings.append(solver.sample_binding(10, shallow.shore))
 			bindings.append(solver.sample_binding(11, solver.state[0]))
 			bindings.append(solver.sample_binding(12, solver.flow))
 		else:
-			for slot in [9, 10, 11, 12]:
+			for slot in [9, 11, 12]:
 				var fallback := RDUniform.new()
 				fallback.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 				fallback.binding = slot
 				fallback.add_id(_visibility_sampler)
 				fallback.add_id(texture)
 				bindings.append(fallback)
-		if stream:
-			bindings.append(stream.solver.sample_binding(13, stream.solver.state[0]))
-			bindings.append(stream.solver.sample_binding(14, stream.solver.state[2]))
-			bindings.append(stream.solver.sample_binding(15, stream.solver.flow))
+		if _river_rect.z > 0.0:
+			var channel := river.solver
+			bindings.append(channel.sample_binding(13, channel.state[0]))
+			bindings.append(channel.sample_binding(14, channel.state[2]))
+			bindings.append(channel.sample_binding(15, channel.flow))
+			bindings.append(channel.sample_binding(16, river._bed))
 		else:
-			for slot in [13, 14, 15]:
-				var unused := RDUniform.new()
-				unused.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-				unused.binding = slot
-				unused.add_id(_visibility_sampler)
-				unused.add_id(texture)
-				bindings.append(unused)
-		_field_bindings = bindings
+			for slot in range(13, 17):
+				var blank := RDUniform.new()
+				blank.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+				blank.binding = slot
+				blank.add_id(_visibility_sampler)
+				blank.add_id(texture)
+				bindings.append(blank)
 	var uniforms := _rd.uniform_set_create(bindings, shader, 0)
 	_programs.append([shader, pipeline, uniforms])
 	return pipeline.is_valid() and uniforms.is_valid()
@@ -138,9 +136,19 @@ func start(data: Data, map_capacity := 1, shared := false) -> bool:
 	_rd = RenderingServer.get_rendering_device() if shared else RenderingServer.create_local_rendering_device()
 	if not _rd:
 		return false
+	_beach = shared and maps.has("DepthLod") and (config.source_path == Data.ISLAND_PATH or not reach.is_empty())
+	if not reach.is_empty():
+		_river_rect = Vector4(reach.center.x, reach.center.y, reach.width, beds.size())
+		if not river.incoming.is_valid():
+			river.river_levels = reach.levels
+			if not river.create_input(_rd, reach.pixels, reach.width):
+				return false
+	if not shallow.create_input(_rd, maps.DepthLod.pixels if _beach else PackedVector4Array(),
+			maps.DepthLod.width if _beach else 0.0):
+		return false
 	_map_capacity = maxi(1, map_capacity)
 	var scratch := 1
-	if (_shared or has_domains) and maps.has("DepthLod"):
+	if _shared and maps.has("DepthLod"):
 		scratch = 2 * maps.DepthLod.pixels.size()
 	# Crest's temporary DynamicWavesTarget has the Animated Waves layout.
 	if _separate_dynamic():
@@ -151,7 +159,7 @@ func start(data: Data, map_capacity := 1, shared := false) -> bool:
 			scratch = maxi(scratch, mini(4, config.slices) * layer.size_px * layer.size_px)
 	var extra_size: int = config.local_fft.fft_size if config.local_fft else 0
 	var counts := [424 + 4 * MAX_SPHERES + INPUT_STRIDE * MAX_INPUTS + 14 + 2 * 1024, config.texels, config.history_texels,
-			32 * (config.fft_size * config.fft_size + extra_size * extra_size), (13 if shared and has_domains else 12) * MAX_QUERIES, _map_capacity, scratch]
+			32 * (config.fft_size * config.fft_size + extra_size * extra_size), 12 * MAX_QUERIES, _map_capacity, scratch]
 	for count in counts:
 		var bytes := maxi(1, count) * 16
 		var buffer := _rd.storage_buffer_create(bytes)
@@ -160,15 +168,6 @@ func start(data: Data, map_capacity := 1, shared := false) -> bool:
 		buffer_bytes += bytes
 		_buffers.append(buffer)
 		_rd.buffer_clear(buffer, 0, bytes)
-	_beach = shared and has_domains and config.source_path == Data.ISLAND_PATH
-	if stream:
-		if not _beach or shallow.is_river() or not stream.attach(_rd, maps.DepthLod.pixels, maps.DepthLod.width):
-			return false
-		shallow.stream_liquid = stream.solver.state[0]
-		shallow.stream_rect = Vector4(stream.center.x, stream.center.y, Stream.WIDTH, maps.DepthLod.width)
-	if not shallow.create_input(_rd, maps.DepthLod.pixels if _beach else PackedVector4Array(),
-			maps.DepthLod.width if _beach else 0.0):
-		return false
 	return _program(FFT, [0, 3]) and _program(FIELDS, [0, 1, 2, 3, 4, 5, 6])
 
 
@@ -181,6 +180,10 @@ func create_surface() -> Array[RID]:
 	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
 	for i in 6:
+		if i in [1, 2] and config.layers[Data.SHADOW]._Enabled:
+			format.usage_bits |= RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
+		else:
+			format.usage_bits &= ~RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
 		if i == 4:
 			format.format = RenderingDevice.DATA_FORMAT_R16G16_SFLOAT
 		elif i == 5:
@@ -195,27 +198,6 @@ func create_surface() -> Array[RID]:
 	if not _program(preload("res://assets/shaders/environment/crest_publish.glsl"), [0, 1], _textures):
 		return []
 	return _textures.duplicate()
-
-
-func replace_domains(pixels: PackedVector4Array, forcing: PackedVector4Array, multiple: bool) -> void:
-	if not has_domains or not _rd:
-		return
-	multiple_domains = multiple
-	maps.DepthLod.pixels = pixels
-	if _beach:
-		shallow.replace_bed(pixels)
-		if stream:
-			stream.refresh(pixels, maps.DepthLod.width)
-	if not forcing.is_empty():
-		maps.FlowLod.pixels = forcing
-	_static_maps_uploaded = false
-	_shore_level = INF
-	_retire_views({})
-	# Retire waves and foam before a new bed can expose previously dry cells.
-	if config.history_texels:
-		_rd.buffer_clear(_buffers[2], 0, config.history_texels * 16)
-	for i in Data.PERSISTENT:
-		config.layers[i].fresh = true
 
 
 func update_foam_map(pixels: PackedVector4Array) -> void:
@@ -275,10 +257,6 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 		elif i == 8 and layer.get("_DefaultClippingState", 0):
 			fallback = Vector4.ONE
 		params[363 + i] = constants.get(Data.ORDER[i], fallback)
-		if has_domains and i == 0:
-			params[363] = Vector4(-65504, 65504, 1, -2 if multiple_domains else -1)
-		if multiple_domains and i == 2:
-			params[365].z = -1.0
 		if maps.has(Data.ORDER[i]):
 			var map: Dictionary = maps[Data.ORDER[i]]
 			var side := int(sqrt(map.pixels.size()))
@@ -290,9 +268,16 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 			if not _static_maps_uploaded:
 				pixels.append_array(map.pixels)
 		params[389 + i].y = _precision(i, layer)
+	if not _static_maps_uploaded:
+		_bed_offset = pixels.size()
+		for bed in beds:
+			pixels.append_array(bed.pixels)
 	_write(5, pixels)
-	_static_maps_uploaded = _shared or has_domains
+	_static_maps_uploaded = _shared
 	params[363 + Data.DYNAMIC].w = float(_separate_dynamic())
+	# Foam input uses XY. Z scales solver injection and W retains depth-based shoreline foam.
+	params[363 + Data.FOAM].z = shallow_foam_gain
+	params[363 + Data.FOAM].w = shallow_shore_share
 	var fft := config.fft_parameters()
 	for i in fft.size():
 		params[341 + i] = fft[i]
@@ -331,18 +316,25 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 			v = Vector3.ZERO
 		var travel := Vector2(v.x, v.z)
 		v = v.limit_length(body.get("_MaximumSpeed", 100.0) / 3.6)
+		# SphereWaterInteraction samples flow at the sphere before wave compensation.
+		v -= body.get("flow_velocity", Vector3.ZERO)
 		var shift: Vector2 = body.get("displacement_xz", Vector2.ZERO) * body.get("_CompensateForWaveMotion", 0.45)
 		params.append(Vector4(position.x - shift.x, position.z - shift.y, 1.1 * radius, immersion))
 		params.append(Vector4(v.x, v.y, v.z, 0.75 * sqrt(params[358].z) * body.get("_Weight", 1.0)))
 		params.append(Vector4(body.get("_VelocityOffset", 0.04), body.get("_WeightVerticalMultiplier", 0.5),
 				body.get("_InnerSphereOffset", 0.109), body.get("_InnerSphereMultiplier", 1.55)))
-		params.append(Vector4(travel.x, travel.y, 2.0 if body.get("_BoostLargeWaves", false) else 1.0, body.get("owner", 0)))
-	var inputs := _inputs
-	if config.source_path == Data.ISLAND_PATH and config.layers[Data.FOAM]._Enabled:
-		inputs = _inputs + contact_foam(spheres, MAX_INPUTS - _inputs.size())
+		params.append(Vector4(travel.x, travel.y, 2.0 if body.get("_BoostLargeWaves", false) else 1.0, 0.0))
+	# The region descriptor follows the variable-length array of sphere records.
+	params.append(_river_rect)
+	params.append(lake)
+	var start := _bed_offset
+	for bed in beds:
+		params.append(Vector4(bed.center.x, bed.center.y, bed.width, bed.side))
+		params.append(Vector4(start, 0, 0, 0))
+		start += bed.pixels.size()
 	for i in Data.ORDER.size():
 		params[389 + i].z = params.size()
-		for item in inputs:
+		for item in _inputs:
 			if item.layer != Data.ORDER[i]:
 				continue
 			params[389 + i].w += 1
@@ -358,28 +350,11 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 			var size := pose.basis.get_scale().abs()
 			params.append(Vector4(pose.origin.x, pose.origin.z, size[size.max_axis_index()],
 					float(item.get("_Inverted", false))))
-	if not suppress_ambient and not config.swell_waves.is_empty():
+	if not config.swell_waves.is_empty():
 		# Animated Waves is always composed. Its fallback W stores the table offset.
 		params[363 + Data.WAVES].w = params.size()
 		params.append_array(config.swell_waves)
 	return params
-
-
-## Transient additive FoamLod inputs. Do not invalidate the domain or
-## persist these in a preset. The foam pass owns advection and decay.
-static func contact_foam(spheres: Array, capacity: int) -> Array:
-	var result := []
-	for sphere in spheres:
-		if result.size() >= capacity:
-			break
-		var speed: float = sphere.get("shear", 0.0)
-		if speed <= 0.0 or sphere._Weight <= 0.0:
-			continue
-		var diameter: float = 2.0 * sphere.radius
-		var pose := Transform3D(Basis.from_scale(Vector3.ONE * diameter), sphere.position)
-		result.append({"layer": "FoamLod", "transform": pose, "_Blend": 1, "_FeatherWidth": 0.25,
-				"value": Vector4(speed * sphere._Weight / diameter, 0, 0, 0)})
-	return result
 
 
 func set_inputs(items: Array) -> void:
@@ -450,149 +425,41 @@ func _shore_distance(list: int, push: PackedByteArray, side: int) -> void:
 	_dispatch(list, push, groups, groups, 1)
 
 
-# PersistentLod.LoadCameraData. The FFT, input maps and temporary fields are
-# shared. Only the dynamic wave history survives between physics view updates.
-func _retire_views(active: Dictionary) -> void:
-	for id in _views.keys():
-		if active.has(id):
-			continue
-		var state: Dictionary = _views[id]
-		_rd.free_rid(state.bindings)
-		_rd.free_rid(state.history)
-		buffer_bytes -= state.bytes
-		_views.erase(id)
-
-
-func _create_view(id: int, center: Vector2) -> bool:
-	var side: int = config.layers[Data.DYNAMIC].size_px
-	var bytes := config.slices * side * side * 16
-	var history := _rd.storage_buffer_create(bytes)
-	if not history.is_valid():
-		return false
-	_rd.buffer_clear(history, 0, bytes)
-	var bindings := _field_bindings.duplicate()
-	var slot := RDUniform.new()
-	slot.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
-	slot.binding = 2
-	slot.add_id(history)
-	bindings[2] = slot
-	var uniforms := _rd.uniform_set_create(bindings, _programs[1][0], 0)
-	if not uniforms.is_valid():
-		_rd.free_rid(history)
-		return false
-	buffer_bytes += bytes
-	_views[id] = {"history": history, "bindings": uniforms, "bytes": bytes, "center": center}
-	return true
-
-
-# GetClosestViewpoint: nearby bodies share the full-detail region of LOD 0.
-# Keep prior hosts first so a change of request order cannot move their grids.
-func _contact_views(owners: PackedInt64Array, queries: PackedVector4Array) -> Array:
-	var anchors := {}
-	for i in owners.size():
-		var id := owners[i]
-		if id != 0 and not anchors.has(id):
-			anchors[id] = Vector2(_requests[i].x, _requests[i].y)
-	var centers := {}
-	var priority := _views.keys()
-	for id in anchors:
-		if not _views.has(id):
-			priority.append(id)
-	var radius: float = config.renderer._ScaleRange.x
-	for id in priority:
-		if not anchors.has(id):
-			continue
-		var at: Vector2 = anchors[id]
-		var covered := false
-		for pos: Vector2 in centers.values():
-			var distance := (pos - at).abs()
-			if maxf(distance.x, distance.y) <= radius:
-				covered = true
-				break
-		if not covered:
-			centers[id] = at
-	_retire_views(centers)
-	var views := []
-	for id in centers:
-		if not _views.has(id) and not _create_view(id, centers[id]):
-			return []
-		views.append({"state": _views[id], "position": centers[id]})
-	var routes := {}
-	for id in anchors:
-		var nearest := INF
-		for index in views.size():
-			var offset: Vector2 = (anchors[id] - views[index].position).abs()
-			var distance := offset.length_squared()
-			if maxf(offset.x, offset.y) <= radius and distance < nearest:
-				routes[id] = index + 1
-				nearest = distance
-	for i in owners.size():
-		queries[i * 12 + 11].w = routes.get(owners[i], 0)
-	return views
-
-
 func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4Array,
-		spheres := [], blend := 0.0, view := PackedVector4Array(),
-		owners := PackedInt64Array()) -> bool:
+		spheres := [], blend := 0.0, view := PackedVector4Array()) -> bool:
 	if not _rd or _pending or delta < 0 or scale <= 0 or spheres.size() > MAX_SPHERES or requests.size() > MAX_QUERIES:
 		return false
 	if not is_finite(delta) or not center.is_finite() or not is_finite(scale):
 		return false
-	if not owners.is_empty() and (owners.size() != requests.size() or not _separate_dynamic()):
-		return false
 	for request in requests:
 		if not request.is_finite() or request.z < 0:
 			return false
-	# A delayed frame can run several wave steps. Keep ballistic impacts
-	# at the end of the buffer so only the first step in each view sees them.
-	_returns = 0
-	if config.source_path == Data.ISLAND_PATH and spheres.any(func(item): return item.get("secondary", false)):
-		var hits := spheres.filter(func(item): return item.get("secondary", false))
-		_returns = hits.size()
-		spheres = spheres.filter(func(item): return not item.get("secondary", false)) + hits
 	var params := _parameters(center, scale, spheres)
 	if params.is_empty():
 		return false
 	var view_index := 0
-	if view.size() == 6:
+	if view.size() == 7:
 		view_index = params.size()
 		params.append_array(view)
 	var extra_index := params.size()
 	if config.local_fft:
 		params.append_array(config.local_fft.fft_parameters())
-	# Rotate the ocean spectrum without restarting its phase clock or changing swell.
-	if config.source_path == Data.ISLAND_PATH and config.fft_size and not _before.is_empty():
-		var previous := _before[341]
-		var wind := params[341]
-		var blend_wind := 1.0 - exp(-delta * 4.0)
-		var angle := lerp_angle(atan2(previous.y, previous.x), atan2(wind.y, wind.x), blend_wind)
-		params[341] = Vector4(cos(angle), sin(angle), lerpf(previous.z, wind.z, blend_wind),
-				lerpf(previous.w, wind.w, blend_wind))
-	params[375].w = 2.0 if _beach and shallow.is_river() else float(_beach and not suppress_ambient)
+	if _river_rect.z > 0.0:
+		river.prepare(level + params[364].x, true, delta)
+	params[375].w = 2.0 if _beach and shallow.is_river() else float(_beach)
 	if _beach:
-		params[377].w = float(shallow.prepare(level + params[364].x, params[375].w > 0.0, delta))
-	var stream_index := 0
-	if stream and not suppress_ambient:
-		stream.prepare(level + params[364].x, true, delta)
-		stream_index = params.size()
-		params.append(shallow.stream_rect)
-	elif stream:
-		stream.prepare(level + params[364].x, false, delta)
-		stream.step(0)
+		params[377].w = float(shallow.prepare(level + params[364].x, true, delta))
 	_write(0, params)
 	_requests = requests.duplicate()
 	var queries := PackedVector4Array()
 	queries.resize(requests.size() * 12)
 	for i in requests.size():
 		queries[i * 12] = requests[i]
-	var contacts := _contact_views(owners, queries)
-	if contacts.is_empty() and owners.count(0) != owners.size():
-		return false
 	_write(4, queries)
 	frame += 1
 	time += delta
 	var list := _rd.compute_list_begin()
-	var n := 0 if suppress_ambient else config.fft_size
+	var n := config.fft_size
 	if n or config.local_fft:
 		_bind(list, 0)
 		for index in (2 if config.local_fft else 1):
@@ -614,40 +481,21 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 	push.append_array(PackedFloat32Array([delta, time, config.gravity, level, center.x, center.y,
 			scale, blend, 0, 0, filter, config.layers[Data.WAVES]._ShallowsMaximumDepth,
 			0, visibility_extent, view_index, float(config.swell.get("_Mode") == 3)]).to_byte_array())
-	push.resize(128)
-	push.encode_float(124, stream_index)
+	push.resize(112)
 	var prewarm := _foam_prewarm(params, push)
-	if (_shared or has_domains) and params[378].w > 0 and _shore_level != level + params[364].x:
+	if _shared and params[378].w > 0 and _shore_level != level + params[364].x:
 		_shore_level = level + params[364].x
 		_shore_distance(list, push.duplicate(), int(params[378].w))
 	var counts := PackedInt32Array()
 	for i in config.layers.size():
 		counts.append(config.steps(i, delta) if i in Data.PERSISTENT and config.layers[i]._Enabled else 1)
-	list = _dispatch_layers(list, push, params, counts, scale, delta, shift, prewarm, false)
+	list = _dispatch_layers(list, push, params, counts, scale, delta, shift, prewarm)
 	if _shared:
 		_bind(list, 2)
 		var side: int = config.layers[Data.WAVES].size_px
 		var groups := ceili(maxi(side, foam.size_px if foam._Enabled else 1) / 8.0)
 		_rd.compute_list_dispatch(list, groups, groups, config.slices)
 	_rd.compute_list_end()
-	# The published camera arrays are independent of the scratch fields below.
-	for index in contacts.size():
-		var state: Dictionary = contacts[index].state
-		var at: Vector2 = contacts[index].position
-		var base: float = config.renderer._ScaleRange.x
-		list = _rd.compute_list_begin()
-		_rd.compute_list_bind_compute_pipeline(list, _programs[1][1])
-		_rd.compute_list_bind_uniform_set(list, state.bindings, 0)
-		push.encode_float(48, at.x)
-		push.encode_float(52, at.y)
-		push.encode_float(56, base)
-		push.encode_float(60, 0.0)
-		push.encode_float(112, state.center.x)
-		push.encode_float(116, state.center.y)
-		push.encode_float(120, index + 1)
-		list = _dispatch_layers(list, push, params, counts, base, delta, 0, 0, true)
-		_rd.compute_list_end()
-		state.center = at
 	if not _shared:
 		_rd.submit()
 	_before = params
@@ -657,18 +505,15 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 
 
 func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Array, counts: PackedInt32Array,
-		scale: float, delta: float, shift: int, prewarm: int, physics: bool) -> int:
+		scale: float, delta: float, shift: int, prewarm: int) -> int:
 	for i in config.layers.size():
 		var layer := config.layers[i]
-		if not layer._Enabled or (physics and i > Data.WAVES):
+		if not layer._Enabled:
 			continue
 		var persistent := i in Data.PERSISTENT
 		var count := counts[i]
 		var groups := ceili(layer.size_px / 8.0)
-		var sphere_count := push.decode_s32(24)
 		for step in maxi(1, count):
-			if i == Data.DYNAMIC and _returns:
-				push.encode_s32(24, sphere_count if step == 0 else sphere_count - _returns)
 			push.encode_s32(0, i)
 			push.encode_s32(4, -1)
 			push.encode_s32(8, 0)
@@ -689,20 +534,17 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 					push.encode_s32(8, -1)
 					_dispatch(list, push, groups, groups, config.slices)
 				if _beach and not shallow.is_river():
-					# Gather only the camera's incident waves. All views reuse the same beach.
+					# Beach consumes incident waves before the separate Wakes contribution.
+					var tiles := ceili(params[378].w / 8.0)
 					push.encode_s32(4, -1)
-					if not physics:
-						var tiles := ceili(params[378].w / 8.0)
-						if not suppress_ambient:
-							push.encode_s32(8, -5)
-							_dispatch(list, push, tiles, tiles, 1)
-						_rd.compute_list_end()
-						shallow.step(delta)
-						list = _rd.compute_list_begin()
-						_bind(list, 1)
-					if not suppress_ambient:
-						push.encode_s32(8, -6)
-						_dispatch(list, push, groups, groups, config.slices)
+					push.encode_s32(8, -5)
+					_dispatch(list, push, tiles, tiles, 1)
+					_rd.compute_list_end()
+					shallow.step(delta)
+					list = _rd.compute_list_begin()
+					_bind(list, 1)
+					push.encode_s32(8, -6)
+					_dispatch(list, push, groups, groups, config.slices)
 				if _separate_dynamic():
 					# AnimatedWavesLod: query AfterAnimatedWaves before adding wakes.
 					if not _requests.is_empty():
@@ -727,22 +569,16 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 			if persistent:
 				push.encode_s32(8, 1)
 				_dispatch(list, push, groups, groups, config.slices)
-		push.encode_s32(24, sphere_count)
-		layer.fresh = false
+			layer.fresh = false
 	if not _requests.is_empty():
 		push.encode_s32(8, 2)
 		_dispatch(list, push, ceili(_requests.size() / 8.0), 1, 1)
 	return list
 
 
-func has_transport() -> bool:
-	return _beach and (shallow.is_river() or not suppress_ambient)
-
-
 func request_readback(callback: Callable) -> void:
 	if not _requests.is_empty():
-		var stride := NATIVE_BYTES + (TRANSPORT_BYTES if has_transport() else 0)
-		_rd.buffer_get_data_async(_buffers[4], callback, 0, _requests.size() * stride)
+		_rd.buffer_get_data_async(_buffers[4], callback, 0, _requests.size() * NATIVE_BYTES)
 
 
 func fetch() -> Array[Dictionary]:
@@ -770,15 +606,11 @@ func close() -> void:
 		return
 	if _pending:
 		fetch()
-	_retire_views({})
-	_field_bindings.clear()
 	for program in _programs:
 		for i in [2, 1, 0]:
 			if i != 2 or _rd.uniform_set_is_valid(program[i]):
 				_rd.free_rid(program[i])
 	shallow.close()
-	if stream:
-		stream.close()
 	for rid in [_dummy, _visibility_sampler]:
 		if rid.is_valid():
 			_rd.free_rid(rid)

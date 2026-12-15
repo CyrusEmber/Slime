@@ -16,6 +16,17 @@ var _vertices := PackedVector3Array()
 var _centers := PackedVector2Array()
 var _slices := PackedVector2Array()
 var _indices := PackedInt32Array()
+var _ends := PackedInt32Array()
+var _bounds: Array[AABB] = []
+var _full: ArrayMesh
+var _visible := PackedByteArray()
+var _partial: ArrayMesh
+var culled := 0
+
+
+func interior_indices(density: int) -> PackedInt32Array:
+	_patch(0, Vector2.ZERO, Vector2i.ZERO, density, 0.0)
+	return _indices
 
 
 func build(renderer: Dictionary) -> ArrayMesh:
@@ -30,12 +41,44 @@ func build(renderer: Dictionary) -> ArrayMesh:
 			var corner := absf(offset.x) == absf(offset.y)
 			var skirt: Vector2i = Vector2i(1, int(corner)) if outer else SKIRTS[i]
 			_patch(level, offset, skirt, density, extent if outer else 0.0)
+	_full = _mesh(_indices)
+	return _full
+
+
+# UnderwaterRenderer.UpdateChunkCulling measures to the nearest point of
+# each expanded tile. Keep the single draw and omit invisible index ranges.
+func visible_mesh(eye: Vector3, scale: float, margin: Vector3, distance: float) -> ArrayMesh:
+	culled = 0
+	if is_inf(distance):
+		return _full
+	var mask := PackedByteArray()
+	for tile in _bounds:
+		var low := tile.position * scale - margin
+		var high := tile.end * scale + margin
+		var hide := eye.distance_squared_to(eye.clamp(low, high)) >= distance * distance
+		mask.append(int(not hide))
+		culled += int(hide)
+	if culled == 0:
+		return _full
+	if mask != _visible:
+		_visible = mask
+		var indices := PackedInt32Array()
+		var start := 0
+		for i in mask.size():
+			if mask[i]:
+				indices.append_array(_indices.slice(start, _ends[i]))
+			start = _ends[i]
+		_partial = _mesh(indices) if not indices.is_empty() else null
+	return _partial
+
+
+func _mesh(indices: PackedInt32Array) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _vertices
 	arrays[Mesh.ARRAY_TEX_UV] = _centers
 	arrays[Mesh.ARRAY_TEX_UV2] = _slices
-	arrays[Mesh.ARRAY_INDEX] = _indices
+	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
@@ -81,3 +124,13 @@ func _patch(level: int, offset: Vector2, skirt: Vector2i, density: int, extent: 
 			_indices.append(a)
 			_indices.append(a + 1 if flip else b + 1)
 			_indices.append(b)
+
+	_ends.append(_indices.size())
+	var origin := Vector3(offset.x, 0, offset.y)
+	var box := AABB(origin, Vector3.ZERO)
+	for index in [base, base + count.x, base + count.y * stride, _vertices.size() - 1]:
+		box = box.expand(origin + _vertices[index])
+	# Allow for grid snapping and the transition to the coarser slice.
+	var pad := Vector3(1, 0, 1) * ((4.0 if interior else 1.0) / density)
+	var scale := float(1 << level)
+	_bounds.append(AABB((box.position - pad) * scale, (box.size + 2.0 * pad) * scale))

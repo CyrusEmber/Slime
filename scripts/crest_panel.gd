@@ -72,17 +72,7 @@ func _build_controls() -> void:
 		_preview.select_spectrum(selector.get_item_text(index))
 		_select_page(0)
 	)
-	var waves := _row()
-	selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	waves.add_child(selector)
-	if _preview.sample_name == "Island":
-		var calm := CheckBox.new()
-		calm.name = "CalmWater"
-		calm.text = "Calm water"
-		calm.tooltip_text = "Pause wind waves and swell. Keep buoyancy and contact ripples."
-		calm.button_pressed = _preview.calm_water
-		calm.toggled.connect(_preview.set_calm_water)
-		waves.add_child(calm)
+	_box.add_child(selector)
 	_box.add_theme_constant_override("separation", 2)
 	var values := _preview.tuning
 	var spectrum: Dictionary = values.spectrum
@@ -309,6 +299,7 @@ func _control(title: String, target: Dictionary, key: String, low: float, high: 
 
 func _range_control(row: Control, initial: float, low: float, high: float, step: float) -> HSlider:
 	var bar := HSlider.new()
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.min_value = low
 	bar.max_value = high
 	bar.step = step
@@ -317,6 +308,7 @@ func _range_control(row: Control, initial: float, low: float, high: float, step:
 	row.add_child(bar)
 	var label := _text(row, str(bar.value), 70)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.add_theme_color_override("font_color", Color("edf5ff"))
 	bar.value_changed.connect(func(value: float): label.text = str(value))
 	return bar
 
@@ -353,7 +345,7 @@ func _build_fields() -> void:
 			_control("Gravity", v.dynamic, "_GravityMultiplier", 0, 64, 0.01)
 			_control("Horizontal", v.dynamic, "_HorizontalDisplace", 0, 20, 0.01)
 			_control("Clamp", v.dynamic, "_DisplaceClamp", 0, 1, 0.01)
-			_text(_row(), "Slime interaction  /  collider radius", 340)
+			_text(_row(), "Slime interaction  /  wake sphere", 340)
 			var inputs := OptionButton.new()
 			inputs.name = "WakeInputs"
 			for id in _preview.wakes:
@@ -406,6 +398,10 @@ func _build_fields() -> void:
 			_control("Hard weight", v.shadow, "_CurrentFrameWeightHard", 0, 1, 0.01)
 		5:
 			_control("Underwater", v.camera, "volume", 0, 1, 1)
+			_control("Environment", v.camera, "environment", 0, 1, 1)
+			_control("Light weight", v.camera, "weight", 0, 3, 0.01)
+			_control("Cull tiles", v.camera, "culling", 0, 1, 1)
+			_control("Visibility limit", v.camera, "limit", 0.000001, 0.01, 0.000001)
 			_control("Meniscus", v.camera, "meniscus", 0, 1, 1)
 			_control("Radius · m", v.camera, "radius", 0.001, 0.1, 0.001)
 			_control("Refraction", v.camera, "refraction", 0, 1, 0.01)

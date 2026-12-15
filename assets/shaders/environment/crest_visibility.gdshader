@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled, fog_disabled, depth_test_disabled, depth_draw_never;
+render_mode ambient_light_disabled, specular_disabled, fog_disabled, depth_test_disabled, depth_draw_never;
 
 void vertex() {
 	// Other cameras can share the world without seeing the receiver.

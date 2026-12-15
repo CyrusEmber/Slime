@@ -68,6 +68,8 @@ func _run() -> void:
 	course.player_state.spawn("water", Vector3(0.0, 0.53, 11.5))
 	await physics_frame
 	await physics_frame
+	var organized := await _check_drag(course.resources, hud, grid)
+	print("PASS_INVENTORY_DRAG=", organized)
 	var expanded: bool = course.resources.carry_slot_limit() == 8
 	var loadout := ["clay", "water", "stone", "fired_shell", "water", "stone", "water", "clay"]
 	for kind in loadout:
@@ -95,7 +97,70 @@ func _run() -> void:
 	if not switched or not counted:
 		print("form=", course.player_state.form_id, " switched=", switched, " counted=", counted)
 	print("PASS_ENERGY_UPDATES=", updated)
-	quit(0 if expanded and opened and collected and switched and counted and updated else 1)
+	quit(0 if expanded and opened and collected and switched and counted and updated and organized else 1)
+
+
+func _check_drag(bag: Node, hud: Node, grid: GridContainer) -> bool:
+	for kind in ["clay", "stone", "clay"]:
+		bag.collect_item(bag.add_item(kind, bag.player.body.body_center()))
+	var original: Dictionary = bag.inventory_summary()
+	await _key(KEY_B)
+	var first := grid.get_child(0) as Control
+	var stone := grid.get_child(1) as Control
+	var core := grid.get_child(4) as Control
+	var last := grid.get_child(8) as Control
+	await _hover(first)
+	var ok: bool = hud._details.visible and hud._title.text == "Lake clay" and hud._stats.text.contains("200 g")
+	ok = ok and hud._description.text == bag.settings.types.clay.description and original.ids.is_read_only()
+	await _drag(first, last)
+	ok = ok and first.kind == "" and last.kind == "clay"
+	await _drag(stone, last)
+	ok = ok and stone.kind == "clay" and last.kind == "stone"
+	await _drag(last, core)
+	ok = ok and not hud._details.visible and last.kind == "stone" and core.kind == ""
+	await _key(KEY_B)
+	await _key(KEY_B)
+	ok = ok and last.kind == "stone" and original == bag.inventory_summary()
+	await _hover(last)
+	await _button(last, true)
+	await _hover(first, true)
+	ok = ok and root.gui_is_dragging()
+	await _key(KEY_ESCAPE)
+	await _button(first, false)
+	ok = ok and not root.gui_is_dragging() and not paused and not hud._details.visible
+	bag.consume_carried("clay", 1)
+	ok = ok and stone.kind == "" and grid.get_child(2).kind == "clay" and last.kind == "stone"
+	bag.collect_item(bag.add_item("water", bag.player.body.body_center()))
+	ok = ok and first.kind == "water" and last.kind == "stone"
+	bag.consume_items(bag.carried.duplicate())
+	return ok and _matches(grid, [])
+
+
+func _drag(source: Control, target: Control) -> void:
+	await _hover(source)
+	await _button(source, true)
+	await _hover(target, true)
+	await _button(target, false)
+
+
+func _hover(cell: Control, held := false) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = cell.get_global_rect().get_center()
+	motion.relative = motion.position - root.get_mouse_position()
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	root.push_input(motion, true)
+	await process_frame
+	await process_frame
+
+
+func _button(cell: Control, pressed: bool) -> void:
+	var click := InputEventMouseButton.new()
+	click.position = cell.get_global_rect().get_center()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = pressed
+	root.push_input(click, true)
+	await process_frame
+	await process_frame
 
 
 func _matches(grid: GridContainer, items: Array) -> bool:

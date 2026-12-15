@@ -6,6 +6,8 @@ owner_files:
   - scripts/slime_forms/fall_damage.gd
   - scripts/slime_forms/inventory_hud.gd
   - scripts/slime_forms/inventory_slot.gd
+  - scripts/slime_forms/item_data.gd
+  - scripts/slime_forms/item_table.gd
   - scripts/slime_forms/colony.gd
   - scripts/slime_forms/colony_view.gd
   - scripts/slime_forms/companion.gd
@@ -20,7 +22,6 @@ owner_files:
   - data/slime_resources.json
   - data/phase_two.json
   - data/phase_three.json
-  - data/tables/items.json
   - data/tables/plants.json
   - data/tables/harvests.json
   - data/tables/habitats.json
@@ -35,11 +36,19 @@ owner_files:
 
 `data/slime_resources.json#carry_slots` allows eight items from Phase 2. Phase 1 retains its five-item limit from `data/phase_one.json#carry_slots`. All courses still check `data/slime_resources.json#capacity_ratio`. Cargo physics includes every item. The gel shader draws up to eight individual items or one backpack. Fall damage retries a blocked resize. Death drops the load and restores the default volume at the checkpoint.
 
-In the Phase 2 inventory fixture, B pauses play and opens the transparent 3×3 grid. B or Esc resumes play. The center is the life core. The other eight cells show one icon per item in pickup order from the read-only `summary.kinds` array. Placement has no effect on processing. G uses the kiln. Energy is current and maximum volume multiplied by 100. Run `./verify.ps1 phase_one_resources phase_two_inventory phase_two_kiln`.
+In Phase 2 and survival, B pauses play and opens the transparent 3×3 grid. Hover over an item for its details and direct recipe outputs. Drag between outer slots to move or swap. The life core stays fixed. B or Esc cancels a drag and resumes play. The grid packs in pickup order until the first manual move. The HUD then tracks positions using `summary.ids` until the bag empties. New pickups fill the first gap. The original pickup order still governs processing, release and storage. G uses the kiln. Energy is current and maximum volume multiplied by 100. Run `./verify.ps1 phase_one_resources phase_two_inventory phase_two_kiln`.
 
 The [island cargo prototype](slime.md) has its own single-ball interaction.
 
+The [form table](forms.md) supplies the outer slots' background color and
+slot limit. The lower of the course and form limits wins. Existing overflow
+stays accessible. Empty slots beyond the limit are dimmed and reject drops.
+Cargo volume counts against storage space. Only its mass affects displacement
+physics because the cargo is inside the body.
+
 ## Island survival
+
+The survival course enables eight fixed positions in `resources.space_bag` before building the HUD. B shows these silver slots next to the player grid. Each item stays in exactly one bag. `exchange_space_item` checks incoming capacity after accounting for the outgoing item, then updates the load once. Only `carried` feeds player physics, recipes and death drops. Run `./verify.ps1 space_bag form_inventory phase_two_inventory survival_transactions`.
 
 F5 or `./run-slime.ps1` starts at the west terrace den in `play_test`. In survival the teleport and test drop shortcuts are disabled.
 
@@ -73,11 +82,15 @@ Processing uses relative cargo motion. Each mixing batch measures turns during c
 
 ### Catalog ownership
 
-Before the island is generated, `survival_catalog.gd` validates the seven JSON arrays and freezes the resolved definitions. Use `data/tables/` for items, plants, harvests, habitats, recipes and structures. Model IDs refer to `data/visuals/models.json`. Each `pickup` binding maps its item IDs to native meshes under `assets/models/pickups/`. Grain and chia share `item_seed` with different piles. Substrate tints the mycelium mesh. Shared stone, clay and fired shell physical values come from `data/slime_resources.json`. Survival installs the item adapter before pickups and HUD creation. Earlier courses keep their food and display rules.
+Duplicate [berry.tres](../../data/items/berry.tres) or create a `SlimeItemData` Resource in Godot. Save it under `data/items/` with a unique ASCII ID. Set the label, category, description, positive physical values and nutrition in the Inspector. The optional icon overrides the generated bag icon. Model IDs refer to `data/visuals/models.json`. For pickup models, keep the mesh key when reusing a model. A transparent tint inherits the model color. The four basic course assets under `data/items/shared/` supply their own tint and also work without the survival catalog.
+
+On island startup `item_table.gd` recursively collects the item resources. `survival_catalog.gd` validates the item rows together with the model, plant, harvest, habitat, recipe and structure tables, derives direct recipe outputs for hover cards and publishes read-only definitions keyed by ID. Adding a definition does not place it on the island. Reference its ID in a harvest or recipe to make it obtainable. Run `./verify.ps1 survival_catalog survival_transactions phase_two_inventory`.
 
 ### High-poly pickup preview
 
-The survival island uses the five full meshes for intact items. The four plant bindings use the [original high-poly meshes](procedural-props.md#survival-demo-source-meshes) at all distances. The shared bushes hide decorative fruit and use their sockets to display the actual quota berries. Picking a mushroom removes the visible cluster. Picking mycelium first leaves the cluster available. Harvest markers keep their interaction positions while the visible piles sit on the soil. Low piles and stored items receive light without casting shadows. Inside the opaque gel, a five-cell atlas rendered from the same models follows the simulated cargo until processing replaces it. Each pile occupies one slot.
+The survival island uses the five full meshes for intact items. The four plant bindings use the [original high-poly meshes](procedural-props.md#survival-demo-source-meshes) at all distances. The shared bushes hide decorative fruit and use their sockets to display the actual quota berries. Picking a mushroom removes the visible cluster. Picking mycelium first leaves the cluster available. Harvest markers keep their interaction positions while the visible piles sit on the soil. Low piles and stored items receive light without casting shadows. Each pile occupies one slot.
+
+Inside the water body, small soft-edged patches of color follow the simulated items. The five-cell atlas contributes pigment only. Stone has three visible cube faces. Grinding brings the berries together and the resulting pulp inherits their mean display offset. The maximum displayed radius is 0.078 m and the trail is limited to 0.8 displayed radii. Set `cargo_sway` in `data/slime_resources.json` before starting play. Zero holds the settled arrangement, 1 follows the full filtered motion and 0.55 is the default. This setting does not change mass, collisions or recipe progress.
 
 Rebuild from the existing `assets/models/source/pickups.blend` with `blender --factory-startup -b --python-exit-code 1 -P assets/models/export_pickups.py`, then use the Godot console with `--headless --path . --script res://tools/bake_pickups.gd`. The intermediate binary and atlas are under `screenshots/harvest/pickups/`. Ship the resulting six `.res` files together. After changing a source mesh, check the triangle counts, pivot and contact before updating the expected values in `test_survival_transactions.gd`.
 

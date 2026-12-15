@@ -1,25 +1,32 @@
-# Island contact review, stages 5 and 6
+# Island player contact with Crest 5.10
 
-## Comparison registered before implementation
+## Crest component defaults, 2026-12-15
 
-Use the current d01cda9 workspace with its local Windows runner changes. Seed 2485, play_test, default desktop and weather, D3D12 RTX 3060 Ti, fixed 60 fps, calm water after startup, ten physics ticks before the drop at (4, level + 0.75, -7). Keep measure_island_water.gd --contact-entry limits over 360 ticks including the final 120. Inspect frames 45 and 330 at 960×540. Check the first 0.2 s of contact separately for the crown. Keep --calm-entry's separate 0.1 mm limit. Replay --recovery with the original 2.0001 m/s² step limit. Baseline peak 24.048 mm, late 2.273 mm, late body range 1.524 mm, peak total water force 27.666 N, incident height and speed zero.
+The island uses a 1 m sphere with weight 1 and wave compensation 0.45. FloatingObject samples AfterAnimatedWaves at 3 m width. Dynamic Waves remains enabled for interaction. The Wakes measurements below are historical.
 
-Use closed unit boxes in metres, cut at the centre, shifted, tilted, compressed and fully immersed. Compare volumes, force sums, moments and sector shares with analytic values to 0.0001 absolute. Repeat with twice the contour sectors. Require opposed drag, zero co-drift drag and no displacement on submerged translation. Compare wood and stone at equal volume and verify release. Run the repository density checks at both rates. Compare 64 sphere and 1024 probe budgets in both input orders with identical selections and force sums. Check the 1.35 m/s energetic splash threshold, one return per large falling bead, and rising bubble removal. Other visual and performance acceptance limits remain open.
+At 60 Hz on the same D3D12 device, the turn and release replay passed. Peak foam at the player fell from 3.114 to 0.0604. Outside displacement reached 182.72 mm during motion and 255.10 mm after release. Frames 119 and 220 show a clear silhouette without the broad white trail. Local captures use the prefixes `.godot/foam_before_1215` and `.godot/foam_final_1215`.
 
-## Source and adaptation
+The quiet contact entry still failed. Peak height was 58.83 mm against 60 mm. Late height was 15.80 mm against 10 mm. Late body range was 1.16 mm. Support height and filtered speed on AfterAnimatedWaves both peaked at zero. The configuration, buoyancy and cargo checks passed.
 
-The local 5.10.0 Runtime/Scripts/Interaction/FloatingObject.cs 252–267, 280–294 and 381–388 supply filtered water velocity (m/s), weighted lift at probes (N) and axis drag. The Island FloatingBox layer 1 has no deforming geometry. Replace only the island player's simple cube law in slime_controller with signed clipped volumes and first moments. Use solver mass scaled by form density and account for load once. Keep dive separate. Retain the existing rigid and example paths as comparison controls.
+## Previous Wakes source and scope
 
-Runtime/Scripts/Data/Input/SphereWaterInteraction.cs 135–156, 164–197, 248–267 and Shaders/Data/Input/Hidden/SphereWaterInteraction.compute 78–126 supply the velocity and displacement conventions. The island uses the Wakes profile with game weight 0.35. Send weighted absolute contour motion through crest_preview and crest_simulation to crest_fields acceleration. The kernel subtracts Flow once. A changing immersed volume supplies the vertical channel in place of centre speed. No separate crossing pulse or Beach injection.
+Use the settings from the imported Wakes_Scene Wake 0.5m sphere and Examples_FloatingBox FloatingObject. The graphical island reads local copies. The crest_data test compares both dictionaries with the local package when available and checks the packed sphere input independently of the package.
 
-Shaders/Data/UpdateFoam.compute 62–113 supplies advection and compression. Keep the solver and its cadence. Use additive FoamLod inputs for shear. The package has no slime skin, cargo, crown or entrained bubble implementation. Reuse WaterSpray and the shared inverse displacement lookup for those effects. Preserve the package examples and the legacy renderer.
+- Runtime/Scripts/Data/Input/SphereWaterInteraction.cs and Runtime/Shaders/Data/Input/Hidden/SphereWaterInteraction.compute define the single sphere. Centre motion drives it at radius 0.5 m, weight 6 and vertical multiplier 0.5. Sample displacement and flow at 1 m diameter. Subtract sampled flow once after the speed clamp. Reconstruct substep positions with absolute motion. The shader receives radius 0.55 m and weight 4.5 before immersion at unit gravity multiplier.
+- Runtime/Scripts/Interaction/FloatingObject.cs defines the simple lift and drag model. The sample selects Everything (layer 0) at 3 m width. The component default AfterAnimatedWaves differs from this preset. The bottom offset is −1 m, lift strength 10, cap 100 and drag factors (2, 3, 1). Filter the three wave velocities before adding current once.
+- Godot distributes translational force over SoftBody3D points. The port does not apply Unity rigid orientation torque to the soft body. No separate volume, sector, cargo, particle, contact foam or return model runs on the player. The island uses Wakes damping 0 and the original three enabled layers. The reference renderer and headless comparison remain separate.
 
-## Additional load fixture
+## Island results
 
-In the same calm reach, compare the carrier after 180 ticks empty, then 180 ticks each with 0.05 m³ at relative densities 0.4 and 5.8. Release before the next 240 ticks. Require wood above stone and recovered above loaded, zero remaining load, positive full-dive lift and no continuous contact sources while submerged. Switch to stone in water, check sinking over 60 ticks, and respawn water at depth without an extra crown. The original FloatingObject.cs 280–294 probe depth is unbounded, which can make a dense sphere float at several diameters of immersion. Use the analytic spherical cap for island spheres and bounded probe columns on other island colliders. Keep the example probes unmodified. Use rigid_water_body.gd's projected entry area for orientation.
+Forward+ D3D12 on RTX 3060 Ti at a fixed 60 Hz, 2026-12-15. Run tools/measure_island_water.gd with one mode per capture. The matched views are in screenshots/islet/crest_wakes_1215 locally.
 
-## Additional propagation and motion fixtures
+| Run | Result |
+|---|---|
+| `--contact-entry --entry-views` | Failed. 357 samples. Peak 435.70 mm exceeds 60 mm and late peak 41.37 mm exceeds 10 mm. Late body range 1.16 mm. No comparison resources were cached. |
+| `--calm-entry` | Failed. Peak 435.29 mm exceeds the separate 0.1 mm limit. |
+| `--wake-views` | Passed motion checks. Peak displacement relative to the incident layer at probes outside the player reached 504.04 mm in motion and 492.51 mm after release. A prominent foamy wake follows the turn and can obscure the body after stopping. |
+| `--steering` | Passed. Calm horizontal speeds were 2.13 m/s and 2.16 m/s before slowing to 0.27 m/s. |
+| `--surface` | Passed the camera and waterline replay. The base scale moved from 4 to 16 and back to 4. |
+| test_water_surface.gd `--packets` | The near/far check failed. At tick 12 the two impacts peaked at 7.41 and 1.73 mm. Their footprints differed beyond the two-cell limit. Both share the Wakes camera. At tick 90 the short and long components peaked at 1.04 m and 1.42 m from the source. |
 
-Use the quiet island GPU fixture at scale 4 over 2 m depth. Submit a 0.5 m radius, 2 m/s vertical sphere for three ticks at 60 Hz. Compare absolute peak positions outside the source radius on cascades 0 and 2 along +X out to 4 m at ticks 60 and 90. Require two nonzero amplitudes and separation exceeding the sum of grid spacings (5/24 m) by tick 90. This is a deep-water control. A sloping shelf remains a separate case.
-
-Spawn at equilibrium in the same calm reach. Hold right then forward for 45 ticks each, release for 120 ticks. Require both headings to produce moving contacts, lower final speed, no energetic entry and a nonzero foam sample. Measure a live reach using the generated stream centreline at 1/8 intervals for 240 ticks. With measured current, compare the drag component for ±1 m/s along the flow. This isolates resistance from player input and ground friction.
+The earlier runtime, domains, surface and shallow-water reviews document the previous experimental configuration. The existing acceptance thresholds remain unchanged. Player acceptance remains open.

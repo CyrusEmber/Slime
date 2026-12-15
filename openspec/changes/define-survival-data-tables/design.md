@@ -2,11 +2,11 @@
 
 ## Source of truth
 
-Use JSON arrays as editable data tables. Each row has a stable ID. Arrays preserve duplicate IDs for diagnostics. Resolve references once at survival startup. Validate before replacing the shore player. A failed load leaves the earlier routes available.
+Collect item resources from `data/items/` and read the other tables from JSON arrays. Each row has a stable ID. Arrays preserve duplicate IDs for diagnostics. Resolve references once at survival startup. Validate before replacing the shore player. A failed load leaves the earlier routes available.
 
-| Table under `data/tables/` | Key fields in addition to ID | Owns |
+| Source relative to `data/tables/` | Key fields in addition to ID | Owns |
 |---|---|---|
-| `items.json` | label, tags, mass_kg, radius_m, buoyancy_density, nutrition, model_id | Physical and feeding properties |
+| `../items/**/*.tres` | label, category, description, tags, mass_kg, radius_m, buoyancy_density, nutrition, model_id, mesh_key, icon, tint | Item properties and inventory presentation |
 | `plants.json` | model_id, harvest_id, growth_seconds, regrow_seconds | Growth cycle and yield reference |
 | `harvests.json` | outputs keyed by item ID with integer counts, primary_item_id for multiple outputs, collection rule | Display, grant and depletion behavior |
 | `habitats.json` | plant_id, anchors, renewal, optional harvest_id and regrow_seconds | Distribution on the existing island |
@@ -17,15 +17,15 @@ Use JSON arrays as editable data tables. Each row has a stable ID. Arrays preser
 
 ### Example join
 
-Two illustrative rows from separate tables. The full inventory of planned rows is in [content.md](content.md).
+The normalized item row and its model binding illustrate the runtime join. Edit the item in [berry.tres](../../../data/items/berry.tres). The full inventory of planned rows is in [content.md](content.md).
 
 ```json
 {
   "items": [
-    {"id":"berry","label":"Sunberry","tags":["organic","fruit"],"mass_kg":0.05,"radius_m":0.145,"buoyancy_density":0.72,"nutrition":10,"model_id":"item_berry"}
+    {"id":"berry","label":"Sunberry","category":"Fruit","description":"Eat it to grow or leave it in the bowl for a young slime.","tags":["organic","fruit","bowl"],"mass_kg":0.05,"radius_m":0.145,"buoyancy_density":0.72,"nutrition":10,"model_id":"item_berry","mesh_key":"berry"}
   ],
   "models": [
-    {"id":"item_berry","representation":"primitive","shape":"sphere","color":"#ff953d"}
+    {"id":"item_berry","representation":"pickup","meshes":{"berry":"berry"},"color":"#ff953d"}
   ]
 }
 ```

@@ -14,7 +14,8 @@ func _check() -> void:
 	var review := REVIEW.instantiate()
 	root.add_child(review)
 	var clean := (
-		not review.has_node("PlaygroundTools") and not review.has_node("Slime")
+		review.find_child("SpaceSlime", true, false) == null
+		and not review.has_node("PlaygroundTools") and not review.has_node("Slime")
 		and review.has_node("Water") and _has_inspection_props(review) and root.get_camera_3d() != null
 	)
 	var first_view: Transform3D = review.camera.transform
@@ -49,6 +50,9 @@ func _check() -> void:
 	var gm := entry.get_node("Islet/WestTerrace/SlimePhysics")
 	gm.find_child("Weather", true, false).pressed.emit()
 	var entry_ok: bool = entry.get_node("Islet").weather_preset == "rainy"
+	var slope_ok := _check_sand_slope(entry.get_node("Islet"))
+	print("PASS_sand_slope=", slope_ok)
+	entry_ok = entry_ok and slope_ok
 	var restart := gm.find_child("Restart", true, false) as Button
 	restart.pressed.emit()
 	entry_ok = entry_ok and not entry.get_node("Islet").restart_pending
@@ -120,6 +124,36 @@ func _check() -> void:
 	if passed and OS.get_cmdline_user_args().has("--capture"):
 		passed = await _capture()
 	quit(0 if passed else 1)
+
+
+func _check_sand_slope(island: Node3D) -> bool:
+	# Follow the open sand beyond the reef, where the old shelf was nearly flat.
+	var space := island.get_world_3d().direct_space_state
+	var center: Vector2 = island.ORIGIN
+	if island.height_at(center.x, center.y) >= -1.0:
+		return false
+	for axis in [Vector2(3.65, 0), Vector2(0, 2.75), Vector2(-3.65, 0), Vector2(0, -2.75)]:
+		var shore: Vector2 = center + axis
+		var bank: Vector2 = center + 1.5 * axis
+		if absf(island.height_at(shore.x, shore.y)) > 0.01 or island.height_at(bank.x, bank.y) < 0.5:
+			return false
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				Vector3(shore.x, 2, shore.y), Vector3(shore.x, -2, shore.y)))
+		if hit.is_empty() or absf(hit.position.y) > 0.1:
+			return false
+	var previous := 0.0
+	for z in [-8, -12, -16, -20]:
+		var point: Vector2 = island.scale_point(Vector2(4, z))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				Vector3(point.x, 0, point.y), Vector3(point.x, -12, point.y)))
+		if hit.is_empty() or not island.get_node("SandPoint").is_ancestor_of(hit.collider):
+			return false
+		var y: float = hit.position.y
+		print("Sand z=", z, " collision=", y, " bed=", island.height_at(point.x, point.y))
+		if y > previous - 0.5 or absf(y - island.height_at(point.x, point.y)) > 0.1:
+			return false
+		previous = y
+	return true
 
 
 func _is_gameplay(entry: Node) -> bool:

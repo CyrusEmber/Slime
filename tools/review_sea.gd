@@ -32,12 +32,13 @@ func _run() -> void:
 		return
 	if native:
 		menu.get_node("Overlay").show()
-		menu.find_child("Sea", true, false).pressed.emit()
+		menu.find_child("WaterPanel", true, false).pressed.emit()
 		for i in 4:
 			await RenderingServer.frame_post_draw
-		if not menu.has_node("Overlay/SeaPanel") or root.get_texture().get_image().save_png(folder.path_join("panel.png")) != OK:
+		if not menu._gm._water_window.visible or menu._gm._water_window.get_texture().get_image().save_png(folder.path_join("panel.png")) != OK:
 			quit(1)
 			return
+		menu._gm._water_window.hide()
 		menu.get_node("Overlay").hide()
 	var island = entry.get_node("Islet")
 	var camera: Camera3D = island.camera

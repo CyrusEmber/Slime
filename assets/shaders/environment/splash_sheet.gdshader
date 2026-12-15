@@ -2,9 +2,6 @@ shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, fog_disabled;
 
 #include "res://assets/shaders/environment/water_surface_height.gdshaderinc"
-#include "res://assets/shaders/environment/crest_cascade.gdshaderinc"
-uniform bool island_sheet = false;
-uniform sampler2DArray crest_displacement : filter_linear, repeat_disable;
 
 uniform vec4 tint : source_color = vec4(0.12, 0.44, 0.42, 1.0);
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
@@ -20,22 +17,13 @@ void vertex() {
 
 	// The lower wall follows the displaced surface. The lip stays on the
 	// authored curve, where the CPU also launches droplets.
-	float displacement;
-	float base = water_level;
-	if (island_sheet) {
-		base = UV2.x;
-		displacement = water_boundary(crest_displacement, sheet_xz, water_level).y - base;
-		water_depth = water_coverage(sheet_xz) * max(0.0, base + displacement
-			- textureLod(bed_height, sheet_xz / water_extent + 0.5, 0.0).r);
-	} else {
-		vec3 ambient = ambient_water_offset(sheet_xz, water_depth);
-		displacement = ambient_water_offset(sheet_xz - ambient.xz, water_depth).y
-			+ crossing_water_offset(sheet_xz, water_depth);
-	}
+	vec3 ambient = ambient_water_offset(sheet_xz, water_depth);
+	float displacement = ambient_water_offset(sheet_xz - ambient.xz, water_depth).y
+		+ crossing_water_offset(sheet_xz, water_depth);
 	float follow = 1.0 - smoothstep(0.22, 0.72, COLOR.r);
 	float lift = displacement * follow;
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, lift, 0.0);
-	surface_gap = world.y + lift - (base + displacement);
+	surface_gap = world.y + lift - (water_level + displacement);
 }
 
 void fragment() {

@@ -17,6 +17,7 @@ uniform vec4 cargo_color : source_color;
 uniform int carried_count = 0;
 uniform vec4 carried_spheres[8];
 uniform vec4 carried_colors[8];
+uniform vec4 carried_trails[8]; // Relative tail displacement, w enables survival styling.
 uniform int carried_tiles[8];
 uniform sampler2D cargo_atlas : source_color, repeat_disable, filter_linear_mipmap;
 uniform vec4 backpack = vec4(0.0);
@@ -237,25 +238,51 @@ void fragment() {
 		float along = dot(to_item, -VIEW);
 		float radial = length(to_item + VIEW * along) / max(sphere.w, 0.0001);
 		float pulp = carried_colors[i].a;
+		if (carried_trails[i].w > 0.0) {
+			if (along <= 0.0 || radial > 1.85) {
+				continue;
+			}
+			vec2 p = -(to_item + VIEW * along).xy / sphere.w;
+			vec2 tail = (mat3(VIEW_MATRIX) * carried_trails[i].xyz).xy / sphere.w;
+			vec3 dye = carried_colors[i].rgb;
+			float shade = 1.0;
+			float density;
+			if (carried_tiles[i] < 0) {
+				// Isometric cube with a softly bevelled silhouette and three lit faces.
+				float edge = max(abs(p.x), dot(abs(p), vec2(0.5, 0.866)));
+				float top = smoothstep(-0.08, 0.08, p.y - abs(p.x) * 0.577);
+				shade = mix(mix(0.48, 0.85, smoothstep(-0.07, 0.07, p.x)), 1.55, top);
+				density = 1.0 - smoothstep(0.72, 0.99, edge);
+			} else {
+				if (carried_tiles[i] > 0) {
+					vec2 uv = vec2(0.5) + p * vec2(0.2, -0.2);
+					uv.x = (uv.x + float(carried_tiles[i] - 1)) / 5.0;
+					vec4 pigment = textureLod(cargo_atlas, uv, 2.0);
+					dye = mix(dye, pigment.rgb, 0.2 * pigment.a * (1.0 - pulp));
+				}
+				float dist = length(p * mix(vec2(1.0), vec2(0.90, 1.12), pulp));
+				density = 1.0 - smoothstep(0.32, 1.13, dist);
+				shade = 1.25 - 0.32 * dist;
+			}
+			float wake = 0.32 * length(tail) * (1.0 - smoothstep(0.0, 0.95, length(p - tail)));
+			float coverage = max(density, wake) * (0.87 - 0.4 * fresnel);
+			if (coverage > 0.001) {
+				// Keep the grinding tool legible through the translucent fruit.
+				float layer = carried_tiles[i] < 0 ? -1.0 / along : along;
+				float visible = layer < cargo_depth ? coverage : coverage * (1.0 - cargo_coverage);
+				float combined = cargo_coverage + coverage * (1.0 - cargo_coverage);
+				cargo_tint = mix(cargo_tint, dye * shade, visible / combined);
+				cargo_coverage = combined;
+				cargo_depth = min(cargo_depth, layer);
+			}
+			continue;
+		}
 		if (pulp > 0.0) {
 			vec2 p = (to_item + VIEW * along).xy / max(sphere.w, 0.0001);
 			float wave = sin(5.0 * p.x + TIME * 2.6) * cos(4.0 * p.y - TIME * 1.9);
 			radial = mix(radial, length(p * vec2(0.83, 1.17)) + 0.085 * wave, pulp);
 		}
-		// Intact harvest items use the same Blender silhouettes as the outside meshes.
-		// The opaque body still writes depth for the water receiver.
-		if (carried_tiles[i] > 0 && along > 0.0 && along < cargo_depth && radial < 1.25) {
-			vec2 local = (to_item + VIEW * along).xy / max(sphere.w, 0.0001);
-			vec2 uv = vec2(0.5) + local * vec2(-0.4, 0.4);
-			uv.x = (uv.x + float(carried_tiles[i] - 1)) / 5.0;
-			vec4 sample_color = textureLod(cargo_atlas, uv, 0.0);
-			float silhouette = mix(sample_color.a, 1.0 - smoothstep(0.78, 1.02, radial), pulp);
-			if (silhouette > 0.01) {
-				cargo_depth = along;
-				cargo_tint = mix(sample_color.rgb * 1.35, carried_colors[i].rgb * 1.35, pulp);
-				cargo_coverage = silhouette * (0.92 - 0.45 * fresnel);
-			}
-		} else if (along > 0.0 && along < cargo_depth && radial < 1.02) {
+		if (along > 0.0 && along < cargo_depth && radial < 1.02) {
 			cargo_depth = along;
 			cargo_coverage = (1.0 - smoothstep(0.90, 1.02, radial)) * (0.88 - 0.5 * fresnel);
 			float item_light = 0.52 + 0.48 * sqrt(max(1.0 - radial * radial, 0.0));
@@ -275,6 +302,22 @@ void fragment() {
 
 #ifdef SLIME_WATER_RECEIVER
 	vec3 body_color = base_color.rgb * depth_tint * mix(0.52, 0.86, optical_length) + gel_tint;
+#ifdef SLIME_FIRE
+	vec3 local_point = (world_point - fire_origin) / fire_extent;
+	body_color = vec3(0.21 + 0.32 * burn, 0.009 + 0.019 * burn, 0.008) * (0.55 + 0.45 * thickness);
+	internal_light = inner_fire(local_point, detail_ray);
+	// A translucent skin catches the rolling reaction front even on the underside.
+	float fold = fire_flow(local_point * 1.3);
+	float tongue = smoothstep(0.08, 0.34, fold) * (1.0 - smoothstep(0.36, 0.48, fold));
+	internal_light += vec3(1.0, 0.24, 0.016) * burn * tongue * (0.32 + 1.6 * fresnel);
+	float upper = smoothstep(-0.45, 0.95, local_point.y);
+	float warmth = burn * flicker * (0.18 + upper * 0.65);
+	internal_light += vec3(1.0, 0.36, 0.025) * warmth * (0.25 + 1.4 * fresnel);
+	shell_light += vec3(0.96, 0.42, 0.04) * warmth * pow(1.0 - facing, 1.6);
+	internal_light += vec3(0.9, 0.061, 0.005) * (0.09 + burn) * (0.18 + fresnel);
+	shell_light *= vec3(0.75, 0.44, 0.33);
+	internal_light += vec3(1.7, 0.19, 0.012) * burn * smoothstep(0.74, 1.0, -local_point.y);
+#endif
 	if (cargo_sphere.w > 0.0) {
 		vec3 to_cargo = (VIEW_MATRIX * vec4(cargo_sphere.xyz, 1.0)).xyz - VERTEX;
 		float along = dot(to_cargo, -VIEW);
@@ -287,6 +330,9 @@ void fragment() {
 	}
 	ALBEDO = mix(mix(body_color, cargo_tint, cargo_coverage), face.rgb * 0.88, face.a);
 	SSS_STRENGTH = 0.45 * (1.0 - face.a);
+#ifdef SLIME_FIRE
+	SSS_STRENGTH = 0.0;
+#endif
 	EMISSION = base_color.rgb * (0.055 + 0.07 * fresnel) * (1.0 - face.a);
 	EMISSION += internal_light * (1.0 - face.a) * (1.0 - cargo_coverage);
 	if (carried_count > 0 && cargo_sphere.w > 0.0) {

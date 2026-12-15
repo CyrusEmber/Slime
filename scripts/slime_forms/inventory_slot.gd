@@ -1,31 +1,91 @@
 extends Control
 
+signal moved(source: Control, target: Control)
+
 ## All drawing coordinates are relative to a 100-unit square.
 const CARGO := preload("res://assets/models/pickups/cargo.res")
 
 var is_core := false
+var drag_group: Control
+var background := Color("365c73c4")
+var _locked := false
 var kind := ""
 var _tile := 0
 var _color: Color
 var _panel := StyleBoxFlat.new()
+var _icon: Texture2D
 
 
 func _ready() -> void:
-	_panel.bg_color = Color("365c73c4")
+	_panel.bg_color = background
 	_panel.border_color = Color("c8f3ff66")
 	_panel.set_border_width_all(1)
 	_panel.set_corner_radius_all(13)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mouse_entered.connect(_highlight.bind(true))
+	mouse_exited.connect(_highlight.bind(false))
+
+
+func set_locked(locked: bool) -> void:
+	_locked = locked
+	mouse_filter = MOUSE_FILTER_IGNORE if locked else MOUSE_FILTER_STOP
+	_highlight(not locked and get_viewport().gui_get_hovered_control() == self)
+
+
+func _highlight(active: bool) -> void:
+	if is_core:
+		return
+	_panel.border_color = Color("b8efff") if active else Color("c8f3ff66")
+	_panel.bg_color = background.lightened(0.16) if active else background
+	if _locked:
+		_panel.bg_color = background.darkened(0.65)
+	queue_redraw()
 
 
 func set_item(id: String, spec: Dictionary) -> void:
 	if id == kind:
 		return
 	kind = id
+	_icon = spec.get("icon")
+	mouse_default_cursor_shape = CURSOR_ARROW if kind.is_empty() else CURSOR_DRAG
 	_color = Color(spec.get("color", "#ffffff"))
 	var mesh: Mesh = spec.get("pickup_mesh")
 	_tile = mesh.get_meta("cargo_tile", 0) if mesh else 0
 	queue_redraw()
+
+
+func _get_drag_data(_position: Vector2) -> Variant:
+	if is_core or kind.is_empty():
+		return null
+	var preview := Control.new()
+	var ghost := new()
+	ghost.background = background
+	ghost.kind = kind
+	ghost._color = _color
+	ghost._icon = _icon
+	ghost._tile = _tile
+	ghost.size = size * 0.9
+	ghost.position = -ghost.size * 0.5
+	ghost.mouse_filter = MOUSE_FILTER_IGNORE
+	preview.add_child(ghost)
+	set_drag_preview(preview)
+	modulate.a = 0.35
+	return self
+
+
+func _can_drop_data(_position: Vector2, data: Variant) -> bool:
+	return not is_core and not _locked and data is Control and data != self and data.get_script() == get_script() \
+			and drag_group != null and data.drag_group == drag_group and not data.is_core and not data.kind.is_empty()
+
+
+func _drop_data(at: Vector2, data: Variant) -> void:
+	if _can_drop_data(at, data):
+		moved.emit(data, self)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_END:
+		modulate.a = 1.0
 
 
 func _draw() -> void:
@@ -35,6 +95,10 @@ func _draw() -> void:
 		for i in 12:
 			draw_circle(Vector2.ZERO, 36 - i, Color("ffc24b0a"))
 		_orb(Color("ffbf3e"))
+	elif _icon != null:
+		var pixels := _icon.get_size()
+		var extent := pixels * (72.0 / maxf(pixels.x, pixels.y))
+		draw_texture_rect(_icon, Rect2(-extent * 0.5, extent), false)
 	elif _tile > 0:
 		var side := CARGO.get_height()
 		var source := Rect2((_tile - 1) * side, 0, side, side)

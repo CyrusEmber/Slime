@@ -12,9 +12,13 @@ func _run() -> void:
 		return
 	seed(2485)
 	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	var lighting := OS.get_cmdline_user_args().has("--lighting")
 	root.add_child(entry)
 	current_scene = entry
 	var sea := entry.get_node("Islet/Water/Sea")
+	if not sea:
+		quit(1)
+		return
 	var preview = sea.crest_preview
 	var viewport := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
@@ -25,32 +29,41 @@ func _run() -> void:
 	if not preview.ready:
 		quit(1)
 		return
-	if OS.get_cmdline_user_args().has("--surface"):
-		var ok := await _surface(entry.get_node("Islet"), sea, label)
+	print("ISLAND_LIVE damping=", preview.tuning.dynamic._Damping, " horizontal=",
+			preview.tuning.dynamic._HorizontalDisplace, " foam=", preview.tuning.foam._WaveFoamStrength)
+	var layers := ["DepthLod", "FlowLod", "DynamicWavesLod", "AnimatedWavesLod", "FoamLod"]
+	if lighting:
+		preview.tuning.camera.environment = 1.0
+		sea.island_shadows = true
+		if not await sea.switch_water("Island", null, ""):
+			quit(1)
+			return
+		preview = sea.crest_preview
+		layers.append("ShadowLod")
+	if preview.enabled_layers != layers \
+			or preview.tuning.dynamic._Damping != 0.05 or preview.tuning.dynamic._HorizontalDisplace != 3.0 \
+			or preview.tuning.foam._WaveFoamStrength != 1.0 or preview.tuning.speed != 10.0 \
+			or preview.tuning.interaction._Radius != 1.0 or preview.tuning.interaction._Weight != 1.0:
+		quit(1)
+		return
+	if OS.get_cmdline_user_args().has("--dive"):
+		var ok := await _dive(entry.get_node("Islet"), sea, label)
 		quit(int(not ok))
 		return
-	if OS.get_cmdline_user_args().has("--transport"):
-		var transported := await _transport(sea)
-		quit(int(not transported))
-		return
-	if OS.get_cmdline_user_args().has("--domains"):
-		var isolated := await _domains(sea, label)
-		quit(int(not isolated))
+	if OS.get_cmdline_user_args().has("--surface"):
+		var ok := await _surface(entry.get_node("Islet"), sea, label)
+		await process_frame
+		entry.queue_free()
+		await process_frame
+		await process_frame
+		quit(int(not ok))
 		return
 	if OS.get_cmdline_user_args().has("--calm-entry") or OS.get_cmdline_user_args().has("--contact-entry"):
 		var stable := await _calm_entry(entry.get_node("Islet"), sea)
 		quit(int(not stable))
 		return
-	if OS.get_cmdline_user_args().has("--recovery"):
-		var passed := await _recovery(entry.get_node("Islet"), sea)
-		quit(int(not passed))
-		return
-	if OS.get_cmdline_user_args().has("--loads"):
-		var passed := await _loads(entry.get_node("Islet"), sea)
-		quit(int(not passed))
-		return
-	if OS.get_cmdline_user_args().has("--steering"):
-		var passed := await _steering(entry.get_node("Islet"), sea)
+	if OS.get_cmdline_user_args().has("--steering") or OS.get_cmdline_user_args().has("--wake-views"):
+		var passed := await _steering(entry.get_node("Islet"), sea, label)
 		quit(int(not passed))
 		return
 	var cpu := []
@@ -83,35 +96,96 @@ func _run() -> void:
 	quit(int(saved != OK or ages.size() != 120))
 
 
-func _steering(island: Node, sea: Node) -> bool:
+func _dive(island: Node, sea: Node, label: String) -> bool:
+	var level: float = sea.contacts.level
+	island.course.player_state.spawn("water", Vector3(11.2, level - 0.2, -16.8))
+	var slime: SoftBody3D = sea.contacts.target
+	var camera: Camera3D = island.camera
+	for i in 150:
+		await physics_frame
+	var start: float = slime.body_center().y
+	var ctrl := InputEventKey.new()
+	ctrl.physical_keycode = KEY_CTRL
+	ctrl.pressed = true
+	Input.parse_input_event(ctrl)
+	Input.flush_buffered_events()
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(0, -150)
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+	var grounded := 0
+	var saved := true
+	for frame in 180:
+		await physics_frame
+		if slime.is_grounded():
+			grounded += 1
+		if frame in [15, 179]:
+			await RenderingServer.frame_post_draw
+			var image := root.get_texture().get_image()
+			image.resize(800, 450, Image.INTERPOLATE_LANCZOS)
+			if image.save_png("res://.godot/%s-%d.png" % [label, frame]) != OK:
+				saved = false
+	var bottom: float = slime.body_center().y
+	var up := -camera.global_basis.z.y
+	var distance := camera.global_position.distance_to(slime.body_center())
+	print("DIVE start=", start, " bottom=", bottom, " grounded=", grounded,
+			" camera=", camera.global_position, " up=", up, " held=", Input.is_action_pressed("crawl"))
+	ctrl = ctrl.duplicate()
+	ctrl.pressed = false
+	Input.parse_input_event(ctrl)
+	Input.flush_buffered_events()
+	for i in 180:
+		await physics_frame
+	var center: Vector3 = slime.body_center()
+	var water: Dictionary = sea.sample(slime, Vector2(center.x, center.z), sea.crest_preview.floating_box._ObjectWidth * 0.5)
+	print("DIVE released=", center.y, " support=", water.get("support_height"), " distance=", distance)
+	return saved and grounded > 0 and bottom < level - 0.5 and up > 0.0 and distance > 0.5 \
+			and water.valid and absf(center.y - level - water.support_height) < 0.2
+
+
+func _quiet_fixture(preview: RefCounted) -> void:
+	preview._sim.config.shape._Weight = 0.0
+
+
+func _steering(island: Node, sea: Node, label: String) -> bool:
 	var preview = sea.crest_preview
-	var stream = sea.stream
-	var currents := 0.0
-	var observations := 0
+	var views := OS.get_cmdline_user_args().has("--wake-views")
 	for frame in 240:
 		await process_frame
-		for i in range(1, 8):
-			var t := i / 8.0
-			var at: Vector2 = stream._head + stream.AXIS * (t * stream._length) + stream.AXIS.orthogonal() * 0.32 * sin(t * TAU)
-			var sample: Dictionary = preview.sample_fields(sea.get_parent(), at, 0.5, 500 + i)
-			if frame >= 120 and not sample.is_empty() and sample.shallow_depth > 0 and sample.ClipLod.x < 0.5:
-				currents += Vector2(sample.flow_velocity.x, sample.flow_velocity.z).dot(stream.AXIS)
-				observations += 1
-	var flow: Vector3 = Vector3(stream.AXIS.x, 0, stream.AXIS.y) * currents / maxi(1, observations)
-	var direction := flow.normalized()
-	var floating := preload("res://scripts/environment/crest_floating.gd")
-	var factors: Dictionary = preview.floating_box._Drag
-	var upstream := floating.drag(Basis.IDENTITY, -direction - flow, factors).dot(direction)
-	var downstream := floating.drag(Basis.IDENTITY, direction - flow, factors).dot(-direction)
-	print("REACH count=", observations, " current=", flow, " effort=", upstream, "/", downstream)
-	preview.set_calm_water(true)
-	island.course.player_state.spawn("water", Vector3(4, sea.contacts.level - 0.215, -7))
+	if not views:
+		RenderingServer.call_on_render_thread(_quiet_fixture.bind(preview))
+	island.course.player_state.spawn("water", Vector3(11.2, sea.contacts.level - 0.215, -16.8))
 	var slime: SoftBody3D = sea.contacts.target
 	var headings := PackedVector3Array()
 	var foam := 0.0
 	var wake := 0.0
+	var outside := 0.0
+	var released := 0.0
+	var slope := 0.0
 	for frame in 240:
 		await physics_frame
+		if views:
+			var center: Vector3 = slime.body_center()
+			var at := Vector2(center.x, center.z)
+			# Sample the same camera cascades outside the player.
+			for i in 24:
+				var offset := Vector2.RIGHT.rotated(i * TAU / 12.0) * (0.85 if i < 12 else 1.4)
+				var point: Dictionary = preview.sample_fields(sea.get_parent(), at + offset, 0.04, 600 + i)
+				if frame < 45 or point.is_empty() or point.ClipLod.x >= 0.5:
+					continue
+				var height := absf(point.AnimatedWavesLod.y - point.after_animated.y)
+				if frame >= 150:
+					released = maxf(released, height)
+				else:
+					outside = maxf(outside, height)
+				slope = maxf(slope, point.slope.length())
+			if frame in [74, 119, 160, 220]:
+				print("WAKE frame=", frame, " view_offset=", at - preview.view_center,
+						" scale=", preview.base_scale, " outside=", outside, " released=", released, " slope=", slope)
+				var image := root.get_texture().get_image()
+				image.resize(1280, 720, Image.INTERPOLATE_LANCZOS)
+				if image.save_png("res://.godot/%s-%d.png" % [label, frame]) != OK:
+					return false
 		if frame == 30:
 			Input.action_press("move_right")
 		if frame == 75:
@@ -122,117 +196,32 @@ func _steering(island: Node, sea: Node) -> bool:
 		if frame in [74, 119, 239]:
 			var motion: Vector3 = slime.body_velocity()
 			headings.append(Vector3(motion.x, 0, motion.z))
-		for source in slime.water_skin.sources:
-			var sample: Dictionary = preview._samples.get(source.query_id, {})
-			if not sample.is_empty():
-				foam = maxf(foam, sample.FoamLod.x)
-				wake = maxf(wake, absf(sample.DynamicWavesLod.x))
-	print("STEERING velocities=", headings, " foam=", foam, " wake=", wake, " crowns=", sea.contacts.crossings)
-	return observations > 0 and currents > 0 and upstream > downstream and headings[0].length() > 0.0 \
-			and headings[1].length() > headings[2].length() and headings[0].dot(headings[1].normalized()) < 0.5 \
-			and foam > 0 and wake > 0 and sea.contacts.crossings == 0
-
-
-func _loads(island: Node, sea: Node) -> bool:
-	var level: float = sea.contacts.level
-	var player = island.course.player_state
-	sea.crest_preview.set_calm_water(true)
-	player.spawn("water", Vector3(4, level - 0.1, -7))
-	var slime: SoftBody3D = sea.contacts.target
-	var dry_mass := slime.total_mass
-	var density: float = dry_mass / (slime.buoyancy_density() * slime.volume())
-	var heights := PackedFloat32Array()
-	var full := 0
-	for ratio in [0.0, 0.4, 5.8, 0.0]:
-		var volume := 0.05 if ratio > 0 else 0.0
-		var load_mass: float = density * ratio * volume
-		player.apply_load(load_mass, volume)
-		if not is_equal_approx(slime.total_mass, dry_mass + load_mass) or slime._cargo_volume != volume:
-			return false
-		for frame in (240 if heights.size() == 3 else 180):
-			await physics_frame
-			if not is_instance_valid(slime) or not slime.body_center().is_finite():
-				return false
-			var skin = slime.water_skin
-			if skin.submerged > 0.0 and skin.area == 0.0:
-				if not skin.sources.is_empty() or absf(skin.lift - density * 9.81 * (skin.submerged + volume)) > 0.0001:
-					return false
-				full += 1
-		heights.append(slime.body_center().y - level)
-	print("LOADS empty/wood/stone/released=", heights, " full=", full)
-	if heights[1] <= heights[2] or heights[3] <= heights[2] or full == 0:
+		var sample: Dictionary = preview._samples.get(slime.get_instance_id(), {})
+		if not sample.is_empty():
+			foam = maxf(foam, sample.FoamLod.x)
+			wake = maxf(wake, absf(sample.DynamicWavesLod.x))
+	print("STEERING velocities=", headings, " foam=", foam, " wake=", wake)
+	if views and (outside <= 0.0 or released <= 0.0):
 		return false
-	var start := Vector3(4, level - 0.55, -7)
-	var old_id := slime.get_instance_id()
-	player.spawn("stone", start)
-	for frame in 60:
-		await physics_frame
-	var stone: Vector3 = player.body.body_center()
-	var before: int = sea.contacts.crossings
-	var retired: bool = not sea.crest_preview._samples.has(old_id)
-	player.spawn("water", stone)
-	for frame in 240:
-		await physics_frame
-	var end: Vector3 = player.body.body_center()
-	print("FORM stone=", stone.y, " water=", end.y, " retired=", retired, " crowns=", sea.contacts.crossings - before)
-	return retired and stone.y < start.y and end.y > stone.y and sea.contacts.crossings == before
-
-
-func _recovery(island: Node, sea: Node) -> bool:
-	var level: float = sea.contacts.level
-	island.course.player_state.spawn("water", Vector3(4, level - 0.1, -7))
-	var slime: SoftBody3D = sea.contacts.target
-	var peak := 0.0
-	var dive_ticks := 0
-	var previous := Vector3.ZERO
-	var held := false
-	var expired := false
-	var recovered := false
-	var max_change := 0.0
-	for frame in 240:
-		await physics_frame
-		if frame == 60:
-			Input.action_press("crawl")
-		if frame == 120:
-			Input.action_release("crawl")
-		if frame == 150:
-			sea.set_process(false)
-		if frame == 174:
-			sea.set_process(true)
-		var center: Vector3 = slime.body_center()
-		var support: Vector3 = slime._water_support
-		if not center.is_finite() or not support.is_finite():
-			return false
-		if frame < 60:
-			peak = maxf(peak, support.y)
-		if frame > 60 and frame < 120 and support.y - slime.water_force.y / slime.total_mass > 0.01:
-			dive_ticks += 1
-		if frame == 160:
-			held = not slime._water_recovering and support.y > 0
-		if frame >= 150 and slime._water_recovering:
-			expired = true
-		if frame >= 174 and expired and not recovered:
-			max_change = maxf(max_change, support.distance_to(previous))
-			recovered = not slime._water_recovering and support.y > 0
-		previous = support
-	print("LIVE_RECOVERY peak=", peak, " dive_ticks=", dive_ticks, " held=", held, " expired=", expired,
-			" recovered=", recovered, " max_change=", max_change)
-	return peak > 0 and dive_ticks > 0 and held and expired and recovered and max_change <= 2.0001
+	return headings[0].length() > 0.0 \
+			and headings[1].length() > headings[2].length() and headings[0].dot(headings[1].normalized()) < 0.5 \
+			and foam > 0 and wake > 0
 
 
 func _calm_entry(island: Node, sea: Node) -> bool:
 	var preview = sea.crest_preview
 	var level: float = sea.contacts.level
-	preview.set_calm_water(true)
-	if OS.get_cmdline_user_args().has("--source-weight"):
-		# One-variable diagnostic. Leave the island solver and damping unchanged.
-		var profile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/island_water/settings.json"))
-		var source_weight: float = preview.wakes[profile.player_interaction]._Weight
-		print("SOURCE_WEIGHT ", preview.tuning.interaction._Weight, " -> ", source_weight)
-		preview.tuning.interaction._Weight = source_weight
+	RenderingServer.call_on_render_thread(_quiet_fixture.bind(preview))
+	var profile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/island_water/settings.json"))
+	var wake: Dictionary = profile.wakes[profile.player_interaction]
+	if preview.tuning.interaction != wake or preview.floating_box != profile.floating_box:
+		push_error("Island contact parameters differ from the island profile")
+		return false
+	print("CREST_CONTACT preset=", profile.player_interaction, " radius=", wake._Radius,
+			" weight=", wake._Weight, " support_width=", preview.floating_box._ObjectWidth)
 	for i in 10:
 		await physics_frame
-	island.course.player_state.spawn("water", Vector3(4, level + 0.75, -7))
+	island.course.player_state.spawn("water", Vector3(11.2, level + 0.75, -16.8))
 	var slime: SoftBody3D = sea.contacts.target
 	var peak := 0.0
 	var late := 0.0
@@ -247,22 +236,11 @@ func _calm_entry(island: Node, sea: Node) -> bool:
 	var last_tick := -1
 	var observations := 0
 	var player_width := 0.0
-	var max_sources := 0
-	var max_drops := 0
-	var max_bubbles := 0
-	var max_submerged := 0.0
-	var max_foam := 0.0
-	var first_crown := -1
+	var support_id := Vector2i(slime.get_instance_id() & 0x7fffffff, 0)
+	var support_observations := 0
 	for frame in 360:
 		await physics_frame
-		var spray = sea.contacts.spray
-		if first_crown < 0 and not spray._crowns.is_empty():
-			first_crown = frame
-		max_sources = maxi(max_sources, slime.water_skin.sources.size())
-		max_submerged = maxf(max_submerged, slime.water_skin.submerged)
-		max_drops = maxi(max_drops, spray.active_count())
-		max_bubbles = maxi(max_bubbles, spray._drops.filter(func(drop): return drop.bubble).size())
-		if (frame in [45, 330] or (first_crown >= 0 and frame - first_crown in [6, 12])) and OS.get_cmdline_user_args().has("--entry-views"):
+		if frame in [22, 28, 45, 330] and OS.get_cmdline_user_args().has("--entry-views"):
 			var view := root.get_texture().get_image()
 			view.resize(960, 540, Image.INTERPOLATE_LANCZOS)
 			if view.save_png("res://.godot/entry-%d.png" % frame) != OK:
@@ -276,13 +254,16 @@ func _calm_entry(island: Node, sea: Node) -> bool:
 			observations += 1
 			player_width = player.width
 			raw_peak = maxf(raw_peak, absf(player.DynamicWavesLod.x))
-			max_foam = maxf(max_foam, player.FoamLod.x)
-			var state: Dictionary = preview._probes[slime.get_instance_id()]
-			if state.has("support_velocity"):
-				support_peak = maxf(support_peak, absf(player.after_animated.y))
+			var state: Dictionary = preview._probes.get(support_id, {})
+			var support: Dictionary = preview._samples.get(support_id, {})
+			if state.has("support_velocity") and not support.is_empty():
+				if not is_equal_approx(2.0 * support.width, preview.floating_box._ObjectWidth):
+					return false
+				support_observations += 1
+				var incident: bool = preview.floating_box._Layer == preload("res://scripts/environment/crest_host.gd").AFTER_ANIMATED_WAVES
+				var support_wave: Vector4 = support.after_animated if incident else support.AnimatedWavesLod
+				support_peak = maxf(support_peak, absf(support_wave.y))
 				filtered_speed_peak = maxf(filtered_speed_peak, state.support_velocity.length())
-			else:
-				support_peak = maxf(support_peak, absf(player.AnimatedWavesLod.y))
 			speed_peak = maxf(speed_peak, player.wave_velocity.length())
 		var sample: Dictionary = preview.sample_fields(sea.get_parent(), point, 0.2)
 		if sample.is_empty():
@@ -298,111 +279,22 @@ func _calm_entry(island: Node, sea: Node) -> bool:
 	print("CALM_ENTRY samples=", samples, " peak=", peak, " late=", late, " body_range=", high-low, " lift=", lift)
 	print("CALM_PLAYER observations=", observations, " width=", player_width, " raw_peak=", raw_peak,
 			" support_peak=", support_peak, " speed_peak=", speed_peak, " support_speed=", filtered_speed_peak)
-	print("CONTACT_SKIN volume=", max_submerged, " sources=", max_sources, " crowns=", sea.contacts.crossings,
-			" first=", first_crown, " drops=", max_drops, " bubbles=", max_bubbles, " returned=", sea.contacts.returned,
-			" foam=", max_foam, " remaining=", sea.contacts.spray.active_count(), " overflow=", preview.dropped)
-	if OS.get_cmdline_user_args().has("--skin") and not (max_sources > 1 and max_submerged > 0.0 \
-			and sea.contacts.crossings == 1 and max_drops > max_bubbles and max_bubbles > 0 \
-			and sea.contacts.returned > 0 and sea.contacts.spray.active_count() == 0 and preview.dropped == 0):
+	if preview.dropped or support_observations < 350 or not is_equal_approx(player_width, wake._Radius):
 		return false
 	if OS.get_cmdline_user_args().has("--contact-entry"):
+		for path in ["scripts/environment/water_comparison.gd", "scripts/environment/water_waves.gd",
+				"scripts/environment/water_reflection.gd", "scripts/environment/underwater_post.gd",
+				"scripts/environment/water_spin.gd", "scripts/environment/water_rim.gd",
+				"scripts/environment/water_ripples.gd", "scripts/environment/water_spray.gd",
+				"scripts/environment/water_crown.gd", "scripts/environment/water_animate.gd",
+				"assets/shaders/environment/splash_sheet.gdshader", "assets/shaders/environment/splash_drop.gdshader",
+				"assets/shaders/environment/islet_water.gdshader"]:
+			if ResourceLoader.has_cached("res://" + path):
+				push_error("Comparison resource loaded on Crest island: " + path)
+				return false
 		return samples >= 350 and peak > 0 and peak <= 0.06 and late < 0.01 and lift > 0 and high-low < 0.01 \
 				and observations >= 350 and raw_peak > 0 and support_peak <= 0.0001 and filtered_speed_peak <= 0.0001
 	return samples >= 350 and peak <= 0.0001 and lift > 0.0 and high-low < 0.01
-
-
-## Temporary water-bed fixture only. No authored objects or collision changes.
-# A passive marker on a temporary 10% beach. Only query the solver.
-func _transport(sea: Node) -> bool:
-	var preview = sea.crest_preview
-	var surface: ShaderMaterial = sea.get_parent().material_override
-	var bed: ImageTexture = surface.get_shader_parameter("bed_height")
-	var image := bed.get_image()
-	var width: float = surface.get_shader_parameter("water_extent")
-	var side := image.get_width()
-	for x in side:
-		var y := 0.1 * width * ((x + 0.5) / side - 0.5)
-		image.fill_rect(Rect2i(x, 0, 1, side), Color(y, 0, 0))
-	bed.update(image)
-	if not preview.refresh_bed():
-		return false
-	var marker := Node3D.new()
-	root.add_child(marker)
-	var start := Vector2(-8.0625, -2.0625)
-	var at := start
-	var last := -1.0
-	var path := 0.0
-	var peak := 0.0
-	var samples := 0
-	for frame in 120:
-		await process_frame
-		var sample: Dictionary = preview.sample_fields(marker, at, 0.125, 1)
-		var bank: Dictionary = preview.sample_fields(marker, Vector2(8, -2), 0.125, 2)
-		if sample.is_empty() or bank.is_empty() or sample.time <= last:
-			continue
-		if bank.shallow_depth != 0.0 or bank.shallow_discharge != Vector2.ZERO:
-			return false
-		var h: float = sample.shallow_depth
-		var q: Vector2 = sample.shallow_discharge
-		if h <= 0.0 or not q.is_finite() or not (sample.shallow_weight > 0 and sample.shallow_weight < 1):
-			return false
-		if last >= 0.0:
-			var travel: Vector2 = q / h * (sample.time - last)
-			at += travel
-			path += travel.length()
-		last = sample.time
-		peak = maxf(peak, q.length())
-		samples += 1
-	print("SHALLOW_TRANSPORT samples=", samples, " path_m=", path, " offset_m=", at-start, " peak_m2_s=", peak)
-	return samples > 1 and path > 0.0 and at.is_finite()
-
-
-func _domains(sea: Node, label: String) -> bool:
-	var preview = sea.crest_preview
-	var surface: ShaderMaterial = sea.get_parent().material_override
-	var bed: ImageTexture = surface.get_shader_parameter("bed_height")
-	var image := bed.get_image()
-	var camera := Camera3D.new()
-	root.add_child(camera)
-	camera.make_current()
-	var lake := Vector2(4.0625, -6.9375)
-	var gate := Vector2(2.0625, -6.9375)
-	var ocean := Vector2(1.5625, -6.9375)
-	var passed := true
-	var probe := Node3D.new()
-	root.add_child(probe)
-	image.fill_rect(Rect2i(272, 184, 33, 33), Color(0.3, 0, 0))
-	image.fill_rect(Rect2i(273, 185, 31, 31), Color(-1, 0, 0))
-	for distance in [5, 16]:
-		camera.look_at_from_position(Vector3(4, distance, -4), Vector3(4, 0, -7))
-		for phase in 3:
-			var opened := phase == 1
-			image.set_pixel(272, 200, Color(-1 if opened else 0.3, 0, 0))
-			bed.update(image)
-			if not preview.refresh_bed():
-				return false
-			var peak := 0.0
-			var outer := 0.0
-			var readings := 0
-			for frame in 14:
-				await process_frame
-				var a: Dictionary = preview.sample_fields(probe, lake, 0.15, 1)
-				var b: Dictionary = preview.sample_fields(probe, gate, 0.15, 2)
-				var c: Dictionary = preview.sample_fields(probe, ocean, 0.15, 3)
-				if a.is_empty() or b.is_empty() or c.is_empty():
-					continue
-				readings += 1
-				peak = maxf(peak, absf(a.AnimatedWavesLod.y))
-				outer = maxf(outer, absf(c.AnimatedWavesLod.y))
-				passed = passed and (a.domain == c.domain) == opened and (b.ClipLod.x < 0.5) == opened
-				passed = passed and (b.DepthLod.y > 0) == opened and a.revision == preview.revision
-			print("DOMAIN_LIVE distance=", distance, " phase=", phase, " lake=", peak, " ocean=", outer, " samples=", readings)
-			passed = passed and readings > 6 and outer > 0.001 and (peak > 0.001 if opened else peak < 0.001)
-			if distance == 5 and phase < 2:
-				var view := root.get_texture().get_image()
-				view.resize(640, 360)
-				view.save_png("res://.godot/%s-%d.png" % [label, phase])
-	return passed
 
 
 func _surface(island: Node, sea: Node, label: String) -> bool:
@@ -411,25 +303,35 @@ func _surface(island: Node, sea: Node, label: String) -> bool:
 	var path := ProjectSettings.globalize_path(directory)
 	if DirAccess.dir_exists_absolute(path) or DirAccess.make_dir_recursive_absolute(path) != OK:
 		return false
-	island.course.player_state.spawn("water", Vector3(4, level, -7))
+	island.course.player_state.spawn("water", Vector3(11.2, level, -16.8))
 	var body: SoftBody3D = sea.contacts.target
 	var gel := body.get_surface_override_material(0) as ShaderMaterial
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.make_current()
 	camera.fov = 42
+	camera.near = island.camera.near
 	var heights := [0.85, 0.16, 0.0, -0.24, 0.85, 8.0, 0.85, 8.0, 24.0, 0.85]
+	var underwater := OS.get_cmdline_user_args().has("--underwater")
+	if underwater:
+		heights = [0.85, 0.16, 0.0, -0.24, -0.8, -1.1, -1.1, -1.1, -0.45, 0.85]
+	var line_min := INF
+	var line_max := -INF
+	var deep := Color.BLACK
+	var shallow := Color.BLACK
 	var samples := 0
 	for frame in 12 * (heights.size() + 1):
 		await physics_frame
 		var center: Vector3 = body.body_center()
 		var index := clampi((frame - 12) / 12, 0, heights.size() - 1)
 		var y: float = heights[index]
-		var at := Vector3(4.0, level + y, -7.0 + (10.0 if y > 2 else 2.3))
-		camera.look_at_from_position(at, Vector3(4, level, -7))
+		var at := Vector3(11.2, level + y, -16.8 + (10.0 if y > 2 else 2.3))
+		camera.look_at_from_position(at, Vector3(11.2, level, -16.8))
+		if underwater and index in [5, 6, 7, 8]:
+			camera.rotation_degrees.x = [0.0, 30.0, 65.0, 65.0][index - 5]
 		gel.set_shader_parameter("cargo_sphere", Vector4(center.x + 0.15, center.y - 0.1, center.z, 0.12))
 		gel.set_shader_parameter("cargo_color", Color("ffc04e"))
-		if frame == 84:
+		if frame == 84 and not underwater:
 			island.set_weather("rainy")
 		var sample: Dictionary = sea.crest_preview.sample_fields(island, Vector2(center.x, center.z), 0.2)
 		if not sample.is_empty() and sample.AnimatedWavesLod.is_finite():
@@ -440,6 +342,132 @@ func _surface(island: Node, sea: Node, label: String) -> bool:
 			view.resize(960, 540, Image.INTERPOLATE_LANCZOS)
 			if view.save_png(directory.path_join("%d.png" % index)) != OK:
 				return false
+			if underwater:
+				var line: Image = sea.crest_preview.waterline.texture.get_image()
+				if not line or line.get_format() != Image.FORMAT_RF:
+					push_error("Missing R32F waterline")
+					return false
+				var h := line.get_pixelv(line.get_size() / 2).r
+				line_min = minf(line_min, h)
+				line_max = maxf(line_max, h)
+				if index == 2:
+					var lower := view.get_region(Rect2i(200, 345, 560, 75))
+					lower.resize(1, 1, Image.INTERPOLATE_LANCZOS)
+					var submerged := lower.get_pixel(0, 0)
+					print("WATER_SPLIT near=", camera.near, " lower=", submerged)
+					if submerged.b <= submerged.r:
+						push_error("Meniscus obscures the submerged part of the split view")
+						return false
+				if index == 5:
+					# At 1.1 m depth with a level camera the distant water is
+					# optically opaque. Warm sky reflections must not leak through.
+					var leaks := 0
+					for row in range(250, 285):
+						for col in range(300, 660):
+							if view.get_pixel(col, row).r > 0.2:
+								leaks += 1
+					print("WATER_HORIZON bright_pixels=", leaks)
+					if leaks > 0:
+						push_error("Sky reflection visible through opaque water fog")
+						return false
+				if index in [7, 8]:
+					var sky := view.get_region(Rect2i(200, 80, 560, 320))
+					sky.resize(1, 1, Image.INTERPOLATE_LANCZOS)
+					if index == 7:
+						deep = sky.get_pixel(0, 0)
+					else:
+						shallow = sky.get_pixel(0, 0)
 			print("SURFACE ", index, " camera=", y, " scale=", sea.crest_preview.base_scale,
 					" body=", center, " weather=", island.weather_preset)
+	if underwater:
+		var surface: ShaderMaterial = sea.get_parent().material_override
+		var ambient: Vector3 = surface.get_shader_parameter("crest_underwater_ambient")
+		var limit: float = surface.get_shader_parameter("crest_extinction_length")
+		print("WATER_LIGHT ambient=", ambient, " extinction_length=", limit)
+		var environment := camera.get_world_3d().environment
+		var fill := environment.ambient_light_color.srgb_to_linear()
+		var fixed := Vector3(fill.r, fill.g, fill.b) * environment.ambient_light_energy \
+				* (1.0 - environment.ambient_light_sky_contribution)
+		if not ambient.is_finite() or ambient.x <= fixed.x or ambient.y <= fixed.y or ambient.z <= fixed.z \
+				or not is_finite(limit) or limit <= 0.0:
+			push_error("Missing sky contribution to water lighting or invalid extinction length")
+			return false
+		print("WATERLINE range=", line_min, "..", line_max, " deep=", deep, " shallow=", shallow)
+		if not (line_min < 0.0 and line_max > 0.0 and deep.r < shallow.r and deep.b > deep.r):
+			push_error("Expected a moving signed waterline and stronger red absorption at depth")
+			return false
+	if OS.get_cmdline_user_args().has("--lighting"):
+		if not await _check_lighting(sea, camera, level, directory):
+			return false
 	return samples > 100
+
+
+func _check_lighting(sea: Node, camera: Camera3D, level: float, directory: String) -> bool:
+	var preview = sea.crest_preview
+	var surface: ShaderMaterial = sea.get_parent().material_override
+	var energy: float = sea._sun.light_energy
+	var env := camera.get_world_3d().environment
+	var original := Vector3(env.ambient_light_energy, env.background_energy_multiplier, env.fog_density)
+	camera.look_at(Vector3(0, level, 0))
+	for i in 12:
+		await RenderingServer.frame_post_draw
+	var receiver: Image = preview.visibility.get_texture().get_image()
+	if not receiver:
+		return false
+	receiver.save_png(directory.path_join("visibility.png"))
+	var soft: Image = preview.absorption.get_layer_data(2)
+	var hard: Image = preview.scattering.get_layer_data(2)
+	if not soft or not hard:
+		return false
+	var peak := Vector2.ZERO
+	for y in soft.get_height():
+		for x in soft.get_width():
+			peak = peak.max(Vector2(soft.get_pixel(x, y).a, hard.get_pixel(x, y).a))
+	print("WATER_SHADOW max=", peak)
+	camera.position.y = level - 6.0
+	camera.rotation_degrees = Vector3(75, 0, 0)
+	for i in 8:
+		await RenderingServer.frame_post_draw
+	var weight: float = surface.get_shader_parameter("crest_environment_weight")
+	var count: int = sea._tiles.culled
+	print("WATER_CULL deep=", count, " weight=", weight)
+	if count == 0 or count >= sea._tiles._bounds.size() or weight <= 0.0 or weight >= 1.0:
+		return false
+	if not original.is_equal_approx(Vector3(env.ambient_light_energy, env.background_energy_multiplier, env.fog_density)) \
+			or not is_equal_approx(energy, sea._sun.light_energy):
+		push_error("Underwater lighting leaked past frame_post_draw")
+		return false
+	root.get_texture().get_image().save_png(directory.path_join("deep.png"))
+	camera.position.y = level + 1.0
+	camera.rotation_degrees.x = -45
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	if sea._tiles.culled or surface.get_shader_parameter("crest_environment_weight") != 0.0:
+		return false
+	# Freeze water and isolate the additional term from ordinary GGX and foam lighting.
+	sea.set_process(false)
+	var lamp := OmniLight3D.new()
+	lamp.light_cull_mask = sea._camera.WATER_LAYER
+	lamp.light_energy = 10
+	lamp.omni_range = 6
+	root.add_child(lamp)
+	lamp.global_position = camera.global_position - camera.global_basis.z * 1.2 + Vector3.UP
+	var intensity := []
+	for term in [0.0, 1.0]:
+		surface.set_shader_parameter("_Crest_DirectTermAdditional", term)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var view := root.get_texture().get_image()
+		view.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+		view.save_png(directory.path_join("lamp%d.png" % int(term)))
+		var sample := view.get_region(Rect2i(370, 210, 220, 120))
+		sample.resize(1, 1, Image.INTERPOLATE_LANCZOS)
+		intensity.append(sample.get_pixel(0, 0).b)
+	lamp.queue_free()
+	sea.set_process(true)
+	print("WATER_ADDITIONAL blue=", intensity)
+	sea.island_shadows = false
+	if not await sea.switch_water("Island", null, ""):
+		return false
+	return not sea.crest_preview.enabled_layers.has("ShadowLod") and intensity[1] > intensity[0] \
+			and peak.x > 0.0 and peak.y > 0.0

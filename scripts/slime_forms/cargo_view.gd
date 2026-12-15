@@ -37,7 +37,7 @@ static func pickup_mesh(kind: String, spec: Dictionary) -> Mesh:
 
 
 static func draw(material: ShaderMaterial, body: Node3D, carried: Array,
-		show_backpack: bool, volume_ratio: float) -> void:
+		show_backpack: bool, volume_ratio: float, sway: float, delta: float) -> void:
 	if show_backpack:
 		material.set_shader_parameter("carried_count", 0)
 		var scale := pow(volume_ratio, 1.0 / 3.0)
@@ -48,6 +48,11 @@ static func draw(material: ShaderMaterial, body: Node3D, carried: Array,
 	var spheres := PackedVector4Array()
 	var colors := PackedVector4Array()
 	var tiles := PackedInt32Array()
+	var trails := PackedVector4Array()
+	var origin: Vector3 = body.body_center()
+	var scale_factor := pow(volume_ratio, 1.0 / 3.0)
+	var settle := 1.0 - exp(-14.0 * delta)
+	var follow := 1.0 - exp(-8.0 * delta)
 	var count := mini(carried.size(), MAX_VISIBLE_ITEMS)
 	var pulp_center := Vector3.ZERO
 	var pieces := 0
@@ -62,21 +67,36 @@ static func draw(material: ShaderMaterial, body: Node3D, carried: Array,
 		var at: Vector3 = item.motion.position
 		var radius: float = item.motion.visible_radius
 		var tint: Color = item.color.srgb_to_linear()
-		if item.model_id != "":
-			# Keep the projection readable when gravity presses a pickup into the bottom skin.
-			at = at.lerp(body.body_center(), 0.22)
-			radius = maxf(radius, item.radius * 0.84)
 		if item.kind == "berry" and item.crush > 0.0:
-			at = at.lerp(pulp_center.lerp(body.body_center(), 0.22), item.crush * 0.88)
-			radius = lerpf(radius, 0.19, item.crush)
+			at = at.lerp(pulp_center, item.crush)
+		var trail := Vector3.ZERO
+		if item.model_id != "":
+			# Filter in body-relative space so travel alone never leaves a streak.
+			var rest := Vector3(0.16, -0.145, 0.0).rotated(Vector3.UP, i * 2.4) * scale_factor
+			if item.kind == "berry":
+				rest.x *= 1.0 - item.crush
+				rest.z *= 1.0 - item.crush
+			var target := rest.lerp(at - origin, clampf(sway, 0.0, 1.0))
+			item.gel_offset = item.gel_offset.lerp(target, settle)
+			item.gel_tail = item.gel_tail.lerp(item.gel_offset, follow)
+			at = origin + item.gel_offset
+			radius = minf(item.radius * 0.47, 0.078)
+			if item.kind == "stone":
+				radius = 0.061
+			elif item.kind == "berry":
+				radius = lerpf(radius, 0.078, item.crush)
+			trail = (item.gel_tail - item.gel_offset).limit_length(radius * 0.8)
 		if item.crush > 0.0:
 			tint = tint.lerp(item.crush_color.srgb_to_linear(), item.crush)
 		spheres.append(Vector4(at.x, at.y, at.z, radius))
 		colors.append(Vector4(tint.r, tint.g, tint.b, item.crush))
-		tiles.append(item.cargo_tile)
+		tiles.append(-1 if item.kind == "stone" and item.model_id != "" else item.cargo_tile)
+		trails.append(Vector4(trail.x, trail.y, trail.z, float(item.model_id != "")))
 	spheres.resize(MAX_VISIBLE_ITEMS)
 	colors.resize(MAX_VISIBLE_ITEMS)
 	tiles.resize(MAX_VISIBLE_ITEMS)
+	trails.resize(MAX_VISIBLE_ITEMS)
+	material.set_shader_parameter("carried_trails", trails)
 	material.set_shader_parameter("carried_tiles", tiles)
 	material.set_shader_parameter("carried_spheres", spheres)
 	material.set_shader_parameter("carried_colors", colors)

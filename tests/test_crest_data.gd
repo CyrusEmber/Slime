@@ -25,6 +25,24 @@ func _run() -> void:
 		quit(int(not refused))
 		return
 	_check(Data.new().configure_island(island), "Island profile")
+	_check_player_input(island)
+	var actual := Data.new()
+	_check(actual.configure_island(island), "Island defaults")
+	var dynamic: Dictionary = actual.layers[Data.DYNAMIC].settings
+	var foam: Dictionary = actual.layers[Data.FOAM].settings
+	_check(dynamic._Damping == 0.05 and dynamic._CourantNumber == 0.7
+			and dynamic._HorizontalDisplace == 3 and dynamic._DisplaceClamp == 0.3, "Default dynamic waves")
+	_check(foam._Maximum == 10 and foam._FoamFadeRate == 0.8 and foam._WaveFoamStrength == 1
+			and foam._WaveFoamCoverage == 0.55 and foam._FilterWaves == 2
+			and actual.layers[Data.FOAM]._Prewarm, "Default foam")
+	_check(actual.renderer._TeleportThreshold == 100 and not actual.renderer._MultipleViewpoints
+			and actual.renderer._WindSpeed == 10 and not actual.shape._OverrideGlobalWindDirection
+			and actual.spectrum._Chop == 1.6, "Default camera and wind waves")
+	_check(island.wakes[island.player_interaction]._CompensateForWaveMotion == 0.45, "Wave compensation")
+	for layer in Data.ORDER.size():
+		_check(bool(actual.layers[layer]._Enabled) == (layer in [Data.DYNAMIC, Data.WAVES, Data.FOAM]),
+				"Island layer " + Data.ORDER[layer])
+	_check_sky_probe()
 	_check_queries()
 	if DisplayServer.get_name() != "headless":
 		_check_quiet(island)
@@ -46,6 +64,14 @@ func _run() -> void:
 		quit(int(failed))
 		return
 	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var box_path := "Samples~/Examples/Prefabs/Examples_FloatingBox.prefab"
+	var boxes: Array = source.components[source.paths.find_key(box_path)].filter(
+			func(item): return item["class"] == "FloatingObject")
+	var wakes: Array = source.components[source.paths.find_key(WAKES)].filter(
+			func(item): return item["class"] == "SphereWaterInteraction" and item.name == "Wake 0.5m")
+	_check(boxes.size() == 1 and island.floating_box == boxes[0].settings.merged({"_Layer": 1.0}, true),
+			"Default FloatingObject support")
+	_check(wakes.size() == 1 and island.wakes["Wake 0.5m"] == wakes[0].settings, "Original Wake 0.5m settings")
 	_check_examples(source)
 	var count := 0
 	for id in source.components:
@@ -61,6 +87,23 @@ func _run() -> void:
 	if not data.configure(source, WAKES):
 		quit(1)
 		return
+	for layer in Data.ORDER.size():
+		var imported := data.layers[layer].duplicate()
+		# The standalone profile embeds the resolved settings without Unity's asset reference.
+		if imported.get("_Settings", {}).has("guid"):
+			imported.erase("_Settings")
+		if layer in [Data.DYNAMIC, Data.FOAM]:
+			imported.settings = imported.settings.duplicate()
+			if layer == Data.FOAM:
+				imported._Prewarm = 1.0
+				imported.settings.merge({"_Maximum": 10.0, "_FoamFadeRate": 0.8,
+						"_WaveFoamStrength": 1.0, "_WaveFoamCoverage": 0.55, "_FilterWaves": 2.0}, true)
+			else:
+				imported.settings.merge({"_Damping": 0.05, "_CourantNumber": 0.7, "_HorizontalDisplace": 3.0}, true)
+		_check(actual.layers[layer] == imported, "Island layer settings " + Data.ORDER[layer])
+	# The runtime converts absorption from XYZ to RGB during configuration.
+	_check(island.material == source.surface_defaults, "Default surface material")
+	_check(actual.spectrum == source.default_spectrum, "Default spectrum")
 	_check(data.layers[3].size_px == 384 and data.layers[3].settings._Damping == 0, "Wakes overrides")
 	_check(data.layers[5]._SimulationFrequency == 30 and not data.layers[2]._Enabled, "Wakes flags")
 	_check(data.cascade(3, 0, Vector2(-0.01, 0), 4).x < 0, "Negative grid snapping")
@@ -168,6 +211,62 @@ func _exercise(data: Data, all: bool) -> void:
 	sim.close()
 
 
+func _check_player_input(profile: Dictionary) -> void:
+	var preview := preload("res://scripts/environment/crest_preview.gd").new()
+	var contacts := preload("res://scripts/environment/crest_contacts.gd").new()
+	var player := preload("res://scripts/slime_controller.gd").new()
+	preview.tuning = {"interaction": profile.wakes[profile.player_interaction]}
+	contacts.target = player
+	contacts.radius = preview.tuning.interaction._Radius
+	player._sample_frame = Engine.get_physics_frames()
+	player._center = Vector3(-0.05, 0.1, 0)
+	_check(preview._collect_spheres(0.05, contacts).is_empty(), "No wake before the first sample")
+	preview._samples[player.get_instance_id()] = {"position": Vector2.ZERO,
+			"tick": player._sample_frame, "ClipLod": Vector4.ZERO,
+			"DepthLod": Vector4(2, 0, 0, 0), "AnimatedWavesLod": Vector4.ZERO, "flow_velocity": Vector3.RIGHT}
+	player._center = Vector3.ZERO
+	var spheres := preview._collect_spheres(0.05, contacts)
+	_check(spheres.size() == 1, "One player sphere")
+	if spheres.size() == 1:
+		var sim := Simulation.new()
+		sim.config = Data.new()
+		_check(sim.config.configure_island(profile), "Player solver setup")
+		var params := sim._parameters(Vector2.ZERO, 4.0, spheres)
+		_check(params[400].is_equal_approx(Vector4(0, 0, 1.1, 1)), "Default sphere radius and immersion")
+		_check(params[401].is_equal_approx(Vector4(0, -2, 0, 0.75)), "Relative velocity and weight 1")
+		_check(params[402].is_equal_approx(Vector4(0.04, 0.5, 0.109, 1.55)), "Sphere interaction settings")
+		_check(is_equal_approx(params[403].x, 1.0), "Substep travel uses world velocity")
+	player.free()
+	contacts.free()
+
+
+func _check_sky_probe() -> void:
+	var camera := preload("res://scripts/environment/crest_camera.gd")
+	var sky := Image.create_empty(32, 16, false, Image.FORMAT_RGBF)
+	sky.fill(Color(0.5, 1.0, 1.5))
+	_check(camera.probe_at_zero(sky).is_equal_approx(Vector3(0.5, 1.0, 1.5)), "Uniform HDR sky")
+	# Equal solid angles at the equator. Y20 weights the Z and X directions differently.
+	sky.fill(Color.BLACK)
+	sky.set_pixel(0, 8, Color.RED)
+	sky.set_pixel(8, 8, Color.GREEN)
+	var probe: Vector3 = camera.probe_at_zero(sky)
+	_check(probe.y > probe.x and probe.x > 0.0 and probe.z == 0.0, "Zero-direction SH projection")
+	var rotated: Vector3 = camera.probe_at_zero(sky, Basis(Vector3.UP, PI * 0.5))
+	_check(rotated.x > rotated.y, "Rotated sky changes projected SH")
+	var density := Vector3(0.7, 0.2, 0.1)
+	_check(is_equal_approx(camera.environmental_multiplier(density, -6.0, 0.2, 1.0),
+			exp(-0.1)), "Environmental light uses mean absorption and quarter depth")
+	_check(camera.environmental_multiplier(density, 2.0, 0.2, 1.0) == 1.0
+			and camera.environmental_multiplier(density, -6.0, 0.2, 0.0) == 1.0, "Dry or disabled lighting")
+	var tiles := preload("res://scripts/environment/crest_mesh.gd").new()
+	var all := tiles.build({"_Slices": 3, "_Resolution": 64, "_GeometryDownSampleFactor": 1})
+	var eye := Vector3(0, -6, 0)
+	var near := tiles.visible_mesh(eye, 4, Vector3.ZERO, 10)
+	_check(tiles.culled > 0 and near != null and near.surface_get_array_index_len(0) > 6 * 32 * 32
+			and near.surface_get_array_index_len(0) < all.surface_get_array_index_len(0), "Cull by closest tile point")
+	_check(tiles.visible_mesh(eye, 4, Vector3.ZERO, INF) == all and tiles.culled == 0, "Restore water tiles")
+
+
 func _check_queries() -> void:
 	const Preview := preload("res://scripts/environment/crest_preview.gd")
 	const Host := preload("res://scripts/environment/crest_host.gd")
@@ -176,18 +275,15 @@ func _check_queries() -> void:
 	var id := owner.get_instance_id()
 	preview.sample_fields(owner, Vector2.ZERO, 0.2)
 	var result: Dictionary = preview._requests[id].duplicate()
-	result.merge({"tick": 0, "time": 1.0, "FlowLod": Vector4.ZERO, "DepthLod": Vector4(1, 0, 0, 0),
-			"AnimatedWavesLod": Vector4(0, 0.2, 0, 0.1), "ClipLod": Vector4.ZERO,
-			"anchor_time": 0.9, "anchor_wave": Vector4.ZERO, "normal": Vector3.UP, "slope": Vector2.ZERO})
-	Preview.set_motion(result, Vector4.ZERO)
-	_check(result.wave_velocity.length() < 0.0001, "Frozen slope")
-	result.after_animated = result.AnimatedWavesLod
-	result.incident_velocity = Vector3.ZERO
+	result.merge({"time": 1.0, "FlowLod": Vector4.ZERO, "AnimatedWavesLod": Vector4(0, 0.2, 0, 0),
+			"after_animated": Vector4.ZERO})
+	preview._accept({id: result})
+	_check(result.wave_velocity.is_zero_approx(), "First displacement has no prior velocity")
 	var probe := {}
-	var motion := {"time": 0.0, "flow_velocity": Vector3.RIGHT, "incident_velocity": Vector3.UP}
+	var motion := {"time": 0.0, "flow_velocity": Vector3.RIGHT, "wave_velocity": Vector3.UP}
 	for speed in [2.0, 1.0, 8.0]:
 		motion.time += 1.0
-		motion.incident_velocity = Vector3.UP * speed
+		motion.wave_velocity = Vector3.UP * speed
 		Host.support_velocity(motion, probe)
 	_check(Host.support_velocity(motion, probe) == Vector3(1, 1, 0), "Filter before flow")
 	_check(probe.velocities[1] == Vector3.UP, "Repeated sample advanced drag history")
@@ -196,38 +292,32 @@ func _check_queries() -> void:
 			"_BuoyancyForceStrength": 10.0, "_Drag": {"x": 2.0, "y": 3.0, "z": 1.0}}
 	var water := {"valid": true, "height": 0.4, "surface_velocity": Vector3.UP * 9,
 			"support_height": 0.1, "support_velocity": Vector3.RIGHT}
-	var force := Floating.slime_acceleration(box, water, Vector3.ZERO, 0.5, 0.0, Vector3.ZERO)
-	_check(force.is_equal_approx(Vector3(2, 17.28, 0)), "Ambient buoyancy and current without wake feedback")
+	var force := Floating.slime_acceleration(box, water, Vector3.ZERO, 0.0, Vector3.ZERO)
+	_check(force.is_equal_approx(Vector3(2, 13.31, 0)), "FloatingObject lift at 1.1 m depth with filtered flow")
+	_check(Floating.slime_acceleration(box, water, Vector3.UP * 1.2, 0.0, Vector3.ZERO) == Vector3.ZERO,
+			"No force above FloatingObject bottom offset")
+	_check(Floating.slime_acceleration(box, water, Vector3.DOWN * 3.0, 0.0, Vector3.RIGHT) == Vector3.UP * 100,
+			"Imported buoyancy cap and co-drift")
+	var dive := Floating.slime_acceleration(box, water, Vector3.DOWN * 3.0, 0.0, Vector3.DOWN, 9.8)
+	_check(dive.is_equal_approx(Vector3(2, 12.8, 0)), "Dive limits lift while retaining drag and current")
+	result = result.duplicate()
 	result.FlowLod.x = 2.0
-	Preview.set_motion(result, Vector4.ZERO)
-	_check(result.surface_velocity.distance_to(Vector3(2, 0, 0)) < 0.0001, "Drift")
-	var state := {}
-	var first := Host.describe(result, state, 0, 0.3, 2)
-	_check(first.status == "wet" and not first.immersed and is_equal_approx(first.depth, 1.2), "Column")
-	var gap := Host.describe(result, state, 0, 0, 5)
-	_check(gap.estimate and gap.status == "unavailable" and gap.crossing == "", "Missing readback")
+	result.position = Vector2.RIGHT
 	result.time += 0.1
-	result.tick = 6
-	_check(Host.describe(result, state, 0, 0, 7).crossing == "entry", "Net entry")
-	_check(Host.describe(result, state, 0, 0, 8).crossing == "", "Duplicate entry")
-	result.time += 0.1
-	result.AnimatedWavesLod.y = -0.1
-	_check(Host.describe(result, state, 0, 0, 9).crossing == "exit", "Moving surface")
-	result.ClipLod.x = 1
-	_check(Host.describe(result, state, 0, 0, 9).status == "dry", "Clip")
-	var fields := {}
-	fields[id] = result
-	preview._accept(6, fields)
-	_check(preview._samples.has(id), "Accepted sample")
+	result.AnimatedWavesLod.y += 0.1
+	var fields := {id: result}
+	preview._accept(fields)
+	_check(result.wave_velocity.is_equal_approx(Vector3.UP), "Consecutive displacement velocity")
+	_check(result.surface_velocity.is_equal_approx(Vector3(2, 1, 0)), "Include flow once")
 	var earlier := result.duplicate()
 	earlier.time -= 0.1
 	fields[id] = earlier
-	preview._accept(5, fields)
+	preview._accept(fields)
 	_check(preview.rejected == 1 and preview._samples[id].time == result.time, "Out of order")
 	fields[id] = result
 	preview.forget_body(owner)
 	preview.sample_fields(owner, Vector2.ZERO, 0.2)
-	preview._accept(6, fields)
+	preview._accept(fields)
 	_check(preview._samples.is_empty() and preview.rejected == 2, "Delayed generation")
 	owner.free()
 

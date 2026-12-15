@@ -22,6 +22,7 @@
 | 同一片海岸如何生成，又会留下哪些变化？ | [PCG 与环境交互](world/pcg.md) |
 | 湖、海和溪流怎样回应史莱姆的动作？ | [水体模拟需求（讨论稿）](world/water.md) |
 | 吞下、消化和分裂各改变什么？ | [体内背包](inventory/void-inventory.md) · [生命核心与体积](slime/volume.md) · [族群分工](main-loop.md#第一次分裂与同伴分工) |
+| 怎样让同伴把火种和木材一起带回家？ | [空间史莱姆与相邻反应（讨论稿）](inventory/space-slime.md) |
 | 怎样区分原型、验收和设想？ | [阶段 1 范围](phase1/scope.md) · [阶段 1 验收](phase1/acceptance.md) · [各轮记录](iterations/) · [点子库](../ideas/) |
 | 如何核对实现和画面？ | [模块指南](../modules/) · [视觉契约](../contract.md) · [视觉轮次](../playbook.md#visual-rounds) |
 

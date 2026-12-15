@@ -1,5 +1,6 @@
 extends Node
 ## Forward+ camera bindings for WaterReflections and UnderwaterRenderer.
+const Waterline := preload("res://scripts/environment/crest_waterline.gd")
 const WATER_LAYER := 1 << 4
 var _surface: ShaderMaterial
 var _volume := ShaderMaterial.new()
@@ -11,9 +12,54 @@ var _target: SubViewport
 var _settings: Dictionary
 var _copy_keys: Array[String] = []
 var _level := 0.0
+var _line_map: Waterline
+var _sky_key: Array = []
+var _sky_pending := false
+var _sky_probe := Vector3.ZERO
+var _environment: Environment
+var _sun: DirectionalLight3D
+var _multiplier := 1.0
+var _saved := Vector4.ONE
+var _restore_pending := false
+
+
+static func environmental_multiplier(absorption: Vector3, height: float, factor: float, weight: float) -> float:
+	var average := (absorption.x + absorption.y + absorption.z) / 3.0
+	return exp(average * minf(height * 0.25 * factor, 0.0) * weight)
+
+
+func _before_draw() -> void:
+	if _multiplier >= 1.0 or not _environment or _restore_pending or is_queued_for_deletion():
+		return
+	_saved = Vector4(_environment.ambient_light_energy, _environment.background_energy_multiplier,
+			_environment.fog_density, _sun.light_energy if is_instance_valid(_sun) else 0.0)
+	_restore_pending = true
+	_environment.ambient_light_energy = _saved.x * _multiplier
+	# Forward+ uses background radiance for sky reflections.
+	if _environment.reflected_light_source == Environment.REFLECTION_SOURCE_SKY or (
+			_environment.reflected_light_source == Environment.REFLECTION_SOURCE_BG
+			and _environment.background_mode == Environment.BG_SKY):
+		_environment.background_energy_multiplier = _saved.y * _multiplier
+	_environment.fog_density = _saved.z * _multiplier
+	if is_instance_valid(_sun):
+		_sun.light_energy = _saved.w * _multiplier
+
+
+func _restore_lighting() -> void:
+	if not _restore_pending:
+		return
+	_environment.ambient_light_energy = _saved.x
+	_environment.background_energy_multiplier = _saved.y
+	_environment.fog_density = _saved.z
+	if is_instance_valid(_sun):
+		_sun.light_energy = _saved.w
+	_restore_pending = false
 
 
 func setup(surface: ShaderMaterial, preview: RefCounted) -> void:
+	RenderingServer.frame_pre_draw.connect(_before_draw)
+	RenderingServer.frame_post_draw.connect(_restore_lighting)
+	tree_exiting.connect(_restore_lighting)
 	_surface = surface
 	_settings = preview.reflection
 	_level = surface.get_shader_parameter("water_level")
@@ -24,12 +70,25 @@ func setup(surface: ShaderMaterial, preview: RefCounted) -> void:
 		surface_keys[info.name] = true
 	for info in _volume.shader.get_shader_uniform_list():
 		var key: String = info.name
-		if key.begins_with("_Crest_") and surface_keys.has(key):
+		if key.begins_with("_Crest_") and surface_keys.has(key) and not preview.meniscus.has(key):
 			_copy_keys.append(key)
 		if preview.volume.has(key):
-			_volume.set_shader_parameter(key, preview.volume[key])
-		elif key.begins_with("crest_") or key == "water_level":
+			var value = preview.volume[key]
+			if key in ["_Crest_DitheringEnabled", "_Crest_CausticsEnabled"]:
+				value = bool(value)
+			_volume.set_shader_parameter(key, value)
+			if surface_keys.has(key) and not preview.properties.has(key):
+				surface.set_shader_parameter(key, value)
+		elif key.begins_with("crest_") or key in ["water_level", "bed_height", "water_extent"]:
 			_volume.set_shader_parameter(key, surface.get_shader_parameter(key))
+	_line_map = preview.waterline
+	surface.set_shader_parameter("crest_shadow_lod", preview.enabled_layers.has("ShadowLod"))
+	var shadow: Dictionary = preview.renderer._ShadowLod
+	var factor := float(shadow._SoftJitterExtinctionFactor) if shadow._Enabled and shadow._DynamicSoftShadows else 1.0
+	_surface.set_shader_parameter("crest_soft_shadow_factor", factor)
+	_volume.set_shader_parameter("crest_soft_shadow_factor", factor)
+	_surface.set_shader_parameter("crest_waterline", _line_map.texture)
+	_volume.set_shader_parameter("crest_waterline", _line_map.texture)
 	var rect := QuadMesh.new()
 	rect.size = Vector2(2, 2)
 	_quad.mesh = rect
@@ -51,6 +110,73 @@ func setup(surface: ShaderMaterial, preview: RefCounted) -> void:
 	add_child(_line)
 
 
+func draw_waterline(camera: Camera3D) -> void:
+	var width := 1.0 + 2.0 * camera.near
+	var side := mini(2048, ceili(width / Waterline.TEXEL))
+	var texel := maxf(Waterline.TEXEL, width / side)
+	var eye := Vector2(camera.global_position.x, camera.global_position.z)
+	var center := (eye / texel).floor() * texel
+	var origin: Vector2 = _surface.get_shader_parameter("crest_center")
+	var params := PackedFloat32Array([origin.x, origin.y, center.x, center.y, eye.x, eye.y,
+			_surface.get_shader_parameter("crest_base_scale"), _surface.get_shader_parameter("crest_mesh_alpha"),
+			_surface.get_shader_parameter("crest_mesh_density"), _surface.get_shader_parameter("crest_lod_black_point"),
+			_surface.get_shader_parameter("crest_last_pair"), width])
+	RenderingServer.call_on_render_thread(_line_map.draw.bind(side, params.to_byte_array()))
+	for material in [_surface, _volume, _meniscus]:
+		material.set_shader_parameter("crest_line_center", center)
+		material.set_shader_parameter("crest_line_texel", texel)
+
+
+# Unity SHEvalLinearL0L1 at direction zero returns the packed SH A.w.
+# Only Y00 and the constant part of Y20 survive. Project raw sky radiance
+# with the Lambert L2 factor 1/4, without filtering it a second time.
+static func probe_at_zero(sky: Image, rotation := Basis.IDENTITY) -> Vector3:
+	var size := sky.get_size()
+	var sum := Vector3.ZERO
+	var total := 0.0
+	for y in size.y:
+		var ring := sin(PI * (y + 0.5) / size.y)
+		for x in size.x:
+			var angle := TAU * (x + 0.5) / size.x
+			var ray := Vector3(-ring * sin(angle), cos(PI * (y + 0.5) / size.y), -ring * cos(angle))
+			var z := (rotation * ray).z
+			var weight := ring * (1.0 - (5.0 / 16.0) * (3.0 * z * z - 1.0))
+			var color := sky.get_pixel(x, y)
+			sum += Vector3(color.r, color.g, color.b) * weight
+			total += weight
+	return sum / total
+
+
+func _volume_ambient(environment: Environment, fill: Vector3, radiance: Vector3) -> Vector3:
+	if environment.ambient_light_source == Environment.AMBIENT_SOURCE_DISABLED:
+		return Vector3.ZERO
+	var use_sky := environment.ambient_light_source == Environment.AMBIENT_SOURCE_SKY or (
+			environment.ambient_light_source == Environment.AMBIENT_SOURCE_BG
+			and environment.background_mode == Environment.BG_SKY)
+	if not use_sky or not environment.sky:
+		return fill
+	var key := [environment.sky, environment.sky_rotation, environment.background_energy_multiplier, radiance,
+			_surface.get_shader_parameter("sun_direction")]
+	var material := environment.sky.sky_material as ShaderMaterial
+	if material:
+		key.append(material.get_shader_parameter("overcast"))
+		key.append(material.get_shader_parameter("cloud_coverage"))
+	# The sky texture still holds the previous lighting (black at startup)
+	# until Forward+ has drawn a frame with the new profile.
+	if _sky_key != key:
+		_sky_key = key
+		_sky_pending = true
+		return fill
+	if _sky_pending:
+		var sky := RenderingServer.sky_bake_panorama(environment.sky.get_rid(), 1.0, false, Vector2i(32, 16))
+		if not sky or sky.is_empty():
+			return fill
+		_sky_probe = probe_at_zero(sky, Basis.from_euler(environment.sky_rotation))
+		_sky_pending = false
+	var contribution := _sky_probe * environment.ambient_light_energy * environment.background_energy_multiplier
+	return fill.lerp(contribution, environment.ambient_light_sky_contribution)
+
+
 func _make_mirror() -> void:
 	_target = SubViewport.new()
 	_target.use_hdr_2d = bool(_settings._HDR)
@@ -65,9 +191,11 @@ func _make_mirror() -> void:
 	_surface.set_shader_parameter("reflection_color", _target.get_texture())
 
 
-func update_view(camera: Camera3D, controls: Dictionary) -> void:
+func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D, absorption: Vector3) -> void:
+	_multiplier = 1.0
 	if not camera:
 		return
+	_surface.set_shader_parameter("crest_underwater_enabled", bool(controls.volume))
 	_quad.visible = bool(controls.volume)
 	_quad.global_position = camera.global_position
 	_line.global_position = camera.global_position
@@ -80,16 +208,31 @@ func update_view(camera: Camera3D, controls: Dictionary) -> void:
 		if value != null:
 			_volume.set_shader_parameter(key, value)
 			_meniscus.set_shader_parameter(key, value)
-	for key in ["sun_direction", "sun_radiance", "crest_center", "crest_base_scale", "crest_mesh_alpha", "crest_overcast"]:
+	for key in ["sun_direction", "sun_radiance", "crest_soft_shadow_factor", "crest_extinction_length", "crest_center", "crest_base_scale", "crest_mesh_alpha"]:
 		_volume.set_shader_parameter(key, _surface.get_shader_parameter(key))
 		_meniscus.set_shader_parameter(key, _surface.get_shader_parameter(key))
-	var environment := camera.get_world_3d().environment
+	var height: float = controls.get("surface_y", _level + controls.level)
+	var environment := camera.environment if camera.environment else camera.get_world_3d().environment
+	_environment = environment
+	_sun = sun
+	if environment and controls.volume and controls.environment:
+		_multiplier = environmental_multiplier(absorption, camera.global_position.y - height,
+				_volume.get_shader_parameter("_Crest_OutScatteringFactor"), controls.weight)
+	var radiance: Vector3 = _surface.get_shader_parameter("sun_radiance")
+	for material in [_surface, _volume, _meniscus]:
+		material.set_shader_parameter("crest_environment_weight", 1.0 - _multiplier)
+		material.set_shader_parameter("sun_radiance", radiance * _multiplier)
 	if environment:
 		var c := environment.ambient_light_color.srgb_to_linear()
-		_volume.set_shader_parameter("ambient_radiance", Vector3(c.r, c.g, c.b) * environment.ambient_light_energy)
-		_surface.set_shader_parameter("ambient_radiance", _volume.get_shader_parameter("ambient_radiance"))
-		_meniscus.set_shader_parameter("ambient_radiance", _volume.get_shader_parameter("ambient_radiance"))
-	var height: float = controls.get("surface_y", _level + controls.level)
+		var fill := Vector3(c.r, c.g, c.b) * environment.ambient_light_energy
+		var fog := environment.fog_light_color.srgb_to_linear()
+		_surface.set_shader_parameter("crest_air_color", Vector3(fog.r, fog.g, fog.b) * environment.fog_light_energy)
+		_surface.set_shader_parameter("crest_air_depth", Vector4(environment.fog_depth_begin,
+				environment.fog_depth_end, environment.fog_depth_curve,
+				environment.fog_density * _multiplier if environment.fog_enabled else 0.0))
+		var ambient := _volume_ambient(environment, fill, radiance) * _multiplier
+		for material in [_surface, _volume, _meniscus]:
+			material.set_shader_parameter("crest_underwater_ambient", ambient)
 	var below := camera.global_position.y < height
 	var enabled: bool = bool(controls.mirror) and (controls.side == 0 or controls.side == (2 if below else 1))
 	_surface.set_shader_parameter("reflection_active", enabled)

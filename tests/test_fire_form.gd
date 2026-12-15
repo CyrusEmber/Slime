@@ -1,0 +1,39 @@
+extends "res://tests/test_phase_three.gd"
+
+
+func _run() -> void:
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	root.add_child(entry)
+	current_scene = entry
+	await _ticks(30)
+	var course: Node3D = entry.get_node("Islet").course
+	var player: Node3D = course.player_state
+	await _gm_action("fire")
+	var slider := course.find_child("BurnIntensity", true, false) as HSlider
+	if player.form_id != "fire" or slider == null:
+		quit(1)
+		return
+	var fire := player.body.get_node("Flames") as Node3D
+	var gel: ShaderMaterial = player.body.body_surface_material()
+	_check("fire_shader", gel.shader.resource_path == "res://assets/shaders/slime_fire.gdshader")
+	var bake := gel.get_shader_parameter("fire_bake") as ImageTexture3D
+	_check("fire_volume", bake != null and bake.get_width() == 64 and bake.get_height() == 88
+			and bake.get_depth() == 32 * 48 and fire._plume.get_shader_parameter("fire_bake") == bake)
+	await _key(KEY_TAB)
+	_check("burn_control", slider.is_visible_in_tree())
+	for value: float in [0.1, 0.4, 0.7, 1.0]:
+		slider.value = value
+		await _ticks(2)
+		_check("burn_target", is_equal_approx(fire.intensity, value))
+	await _key(KEY_TAB)
+	await _ticks(45)
+	_check("heat", is_equal_approx(gel.get_shader_parameter("burn"), 1.0))
+	_check("attached", fire.global_position.distance_to(player.body.body_center()) < 0.2)
+	var ground := course.get_parent().get_node("SandPoint") as GeometryInstance3D
+	_check("warm_ground", ground.get_instance_shader_parameter("fire_light").w > 0.0)
+	await _gm_action("water")
+	_check("clear_ground", ground.get_instance_shader_parameter("fire_light") == Vector4.ZERO)
+	_check("remove_fire", player.form_id == "water" and not is_instance_valid(fire))
+	await _gm_action("fire")
+	_check("restore_burn", is_equal_approx(player.body.get_node("Flames").intensity, 1.0))
+	quit(0 if _passed else 1)

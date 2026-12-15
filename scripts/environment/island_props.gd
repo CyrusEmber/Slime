@@ -7,7 +7,7 @@ const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
 const PropRecipes = preload("res://scripts/environment/prop_recipes.gd")
 const MeshBatch = preload("res://scripts/environment/mesh_batch.gd")
 const PropLod = preload("res://scripts/environment/prop_lod.gd")
-const Reflection = preload("res://scripts/environment/water_reflection.gd")
+const SHORE_MASK := 2
 
 var _host: Node3D
 var _regions: Node3D
@@ -121,7 +121,7 @@ func _attach(label: String, samples: Array[Dictionary], submerged := false) -> b
 			group.levels = [group.mesh] as Array[ArrayMesh]
 		var node := MeshBatch.build_group(group)
 		if not submerged and group.lod_role not in ["grass", "shell"]:
-			node.layers |= Reflection.SHORE_MASK
+			node.layers |= SHORE_MASK
 		if _collision != null and group.lod_role == "grass":
 			# Short ground cover receives shadows but contributes to neither secondary pass.
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -185,7 +185,7 @@ func _meadow(environment: Dictionary, center: Vector2) -> Array[Dictionary]:
 	for group: Array in environment.flower_groups_xz:
 		for i in rng.randi_range(1, 3):
 			var pos := Vector2(group[0], group[1]) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.08, 0.38)
-			if pos.distance_to(center) > 0.55:
+			if pos.distance_to(center) > 0.55 and _host.height_at(pos.x, pos.y) > _level:
 				samples.append(_at("sedge", pos, rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.64, 1.05), 0))
 	for location: Array in environment.land_stones_xz:
 		var point := Vector2(location[0], location[1])
@@ -304,12 +304,12 @@ func _reef() -> Array[Dictionary]:
 	var rng := _stream(1327)
 	for center: Vector2 in _host.REEFS:
 		for offset: Vector2 in _host.REEF_OFFSETS:
-			var point := center + offset
+			var point: Vector2 = _host.scale_point(center) + offset
 			var size := rng.randf_range(0.76, 1.14)
 			samples.append(_at("boulder", point, rng.randf() * TAU, Vector3.ONE * size, rng.randi(), -0.065))
 	for cluster: Vector2 in _host.HEADLANDS:
 		for i in 5:
-			var point := cluster + Vector2.from_angle(i * 2.4) * sqrt(i) * 0.49
+			var point: Vector2 = _host.scale_point(cluster) + Vector2.from_angle(i * 2.4) * sqrt(i) * 0.49
 			var height: float = _level - _host.height_at(point.x, point.y) + maxf(0.06, 0.97 - sqrt(i) * 0.43)
 			var scale := Vector3(rng.randf_range(0.93, 1.36), maxf(0.4, height * 1.52), rng.randf_range(0.86, 1.3))
 			samples.append(_at("fault" if i == 0 else "boulder", point, rng.randf() * TAU, scale, rng.randi(), -0.07))
@@ -320,7 +320,7 @@ func _seabed() -> Array[Dictionary]:
 	var samples: Array[Dictionary] = []
 	var rng := _stream(30319)
 	for bed in Seabed.OUTCROPS:
-		var center: Vector2 = bed[0]
+		var center: Vector2 = _host.scale_point(bed[0])
 		var radii: Vector2 = bed[1]
 		var angle: float = bed[2]
 		var scale := Vector3(radii.x * 1.85, rng.randf_range(0.13, 0.24), radii.y * 1.75)

@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Stone := preload("res://scripts/slime_forms/stone.gd")
-const StoneProfile := "res://data/slime_forms/stone.json"
+const Profiles := preload("res://scripts/slime_forms/profile.gd")
 
 var _wall: StaticBody3D
 var _wall_impact := 0.0
@@ -13,7 +13,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var profile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(StoneProfile))
+	var profile := Profiles.load_form("stone")
 	_add_box(Vector3(0.0, -0.5, 0.0), Vector3(80.0, 1.0, 20.0))
 	_wall = _add_box(Vector3(14.0, 1.0, 0.0), Vector3(0.5, 2.0, 4.0))
 	var radius: float = profile.body.radius_m

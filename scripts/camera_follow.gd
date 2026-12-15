@@ -14,14 +14,15 @@ extends Camera3D
 const COLLISION_MARGIN := 0.18
 const CLEARANCE_RETURN_SPEED := 12.0
 const ORBIT_SENSITIVITY := 0.008
-const MIN_ELEVATION := PI / 18.0
 const MAX_ELEVATION := PI * 4.0 / 9.0
+const MIN_ELEVATION := -MAX_ELEVATION
 
 var collision_exceptions: Array[RID] = []
 var _clearance := INF
 var _target: Node3D
 var _form_target := false
 var _seed_form_center := false
+var _arrival_pending := false
 var _follow_center := Vector3.ZERO
 var _follow_velocity := Vector3.ZERO
 var _orbit_yaw := 0.0
@@ -50,6 +51,18 @@ func reset_orbit() -> void:
 	_orbit_pitch = 0.0
 	_follow_velocity = Vector3.ZERO
 	_seed_form_center = _form_target
+
+
+## GM travel has a known spawn point before Jolt publishes the new body.
+func arrive(point: Vector3, focus: Vector3) -> void:
+	reset_orbit()
+	_follow_center = point
+	_arrival_pending = true
+	_seed_form_center = false
+	var back := point - focus
+	if Vector2(back.x, back.z).length_squared() > 0.001:
+		_orbit_yaw = atan2(back.x, back.z) - atan2(offset.x, offset.z)
+	reset_physics_interpolation()
 
 
 ## Keep the orbit and follow spring when swapping forms.
@@ -124,7 +137,8 @@ func _base_elevation() -> float:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_target):
 		return
-	var c: Vector3 = _target.body_center()
+	var c: Vector3 = _follow_center if _arrival_pending else _target.body_center()
+	_arrival_pending = false
 	if _seed_form_center:
 		_follow_center = c
 		_follow_velocity = Vector3.ZERO
@@ -149,6 +163,10 @@ func _physics_process(delta: float) -> void:
 	global_position = _clear_camera_position(pivot, desired, delta)
 	var look_center := _follow_center if _form_target else c
 	look_at(look_center + Vector3.UP * look_height + shoulder, Vector3.UP)
+	if elevation < 0.0 and global_position.y > desired.y:
+		# Share blocked pitch between looking up and keeping the player in frame.
+		var blocked := -elevation - asin(clampf(-global_basis.z.y, -1.0, 1.0))
+		rotate_object_local(Vector3.RIGHT, maxf(0.0, blocked) * 0.5)
 
 func _ramp_above_water(position: Vector3) -> Vector3:
 	if water_ramp_m <= 0.0:
@@ -177,6 +195,12 @@ func _clear_camera_position(pivot: Vector3, desired: Vector3, delta: float) -> V
 	var query := PhysicsRayQueryParameters3D.create(pivot, desired, mask)
 	query.exclude = collision_exceptions + [rid]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty() and desired.y < _follow_center.y and hit.normal.y > 0.7:
+		# Slide up the floor instead of pushing the camera inside the player.
+		var floor_plane := Plane(hit.normal, hit.position)
+		desired = floor_plane.project(desired) + hit.normal * COLLISION_MARGIN
+		query.to = desired
+		hit = get_world_3d().direct_space_state.intersect_ray(query)
 	# Pull in immediately, but ease back out when the ray clears an edge.
 	var limit := INF
 	if not hit.is_empty():

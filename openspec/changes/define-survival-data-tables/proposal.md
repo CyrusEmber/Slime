@@ -6,7 +6,7 @@ A player should be able to swallow berries and a stone, roll down the island slo
 
 ## What Changes
 
-- Use ID-linked JSON tables for items, models, plants, harvests, habitats, recipes and structures. Each visible type resolves to one model. Instances and states share it.
+- Collect individual Godot item resources by ID and link them to model, plant, harvest, habitat, recipe and structure tables. Each visible type resolves to one model. Instances and states share it.
 - Start with Sunberry as the reference migration. Cover the rest of the [content plan](content.md) using ordinary crops and existing placeholders.
 - Support natural grinding, soaking and mixing. Retire the experimental processing key, pressing and flax.
 - Connect the gel nest, nutrient pool, storage sac and mycelium bed to existing survival gameplay on the same island.

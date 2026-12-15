@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Water := preload("res://scripts/slime_forms/water.gd")
-const PROFILE := "res://data/slime_forms/water.json"
+const Profiles := preload("res://scripts/slime_forms/profile.gd")
 
 
 func _initialize() -> void:
@@ -17,7 +17,7 @@ func _run() -> void:
 	floor_body.position.y = -0.5
 	floor_body.add_child(collision)
 	root.add_child(floor_body)
-	var profile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PROFILE))
+	var profile := Profiles.load_form("water")
 	var water := Water.new()
 	water.setup(profile, Vector3(0, 0.65, 0), Vector3.ZERO, 1.0, {})
 	var arrays := water.body_surface_mesh().surface_get_arrays(0)

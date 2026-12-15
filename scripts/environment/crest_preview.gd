@@ -6,23 +6,27 @@ const Solver := preload("res://scripts/environment/crest_simulation.gd")
 const WAKES := "Samples~/Wakes/Prefabs/Wakes_Scene.prefab"
 const STORM := "Samples~/Storm/Prefabs/Storm_Scene.prefab"
 const STORM_WAVES := "Storm (FFT + swell)"
-const FRESH_TICKS := 4
-const EXPIRY := 18
-const MAX_TRAVEL := 0.75
+const MAX_QUERY_OWNERS := 1024 # Query.cs k_MaximumGUIDs
+const MAX_READBACKS := 7 # Query.cs k_MaximumRequests
+const REGISTRATION_FRAMES := 10 # Query.cs SegmentRegistrarRingBuffer.AcquireNew
 var base_scale := 4.0
 var sample_name := "Island"
 var package_hash := ""
 var example_guid := ""
+var region_offset := Vector3.ZERO
+var regions: Node3D
 const Emitter := preload("res://scripts/environment/crest_foam_emitter.gd")
 var has_emitter := false
 var view_center := Vector2.ZERO
+var volume_absorption := Vector3.ZERO
+var enable_island_shadows := false
 var shadow_view := PackedVector4Array()
 var area_inputs: Array = []
 var source_inputs: Array = []
 var enabled_layers: Array[String] = []
 var _default_spectrum := "Wakes_Waves"
 var has_fft := false
-var calm_water := false
+var waterline := preload("res://scripts/environment/crest_waterline.gd").new()
 var displacement := Texture2DArrayRD.new()
 var absorption := Texture2DArrayRD.new()
 var scattering := Texture2DArrayRD.new()
@@ -30,12 +34,13 @@ var flow := Texture2DArrayRD.new()
 var albedo := Texture2DArrayRD.new()
 var visibility: SubViewport
 var foam_map := Texture2DArrayRD.new()
+var _shallow_state := Texture2DRD.new()
 var renderer: Dictionary
 var _height := 0.0
 var _last_eye := Vector3.INF
 var _teleport := 0.0
 var _altitude := 0.0
-var _max_height := 0.0
+var reported_displacement := Vector2.ZERO
 var _wave_resolution := 0
 var _foam_frequency := 0.0
 var ready := false
@@ -62,17 +67,9 @@ var _last_id := 0
 var _samples := {}
 var _probes := {}
 var _generation := 0
-const Domains := preload("res://scripts/environment/water_domains.gd")
-var domains: Domains
-var shore_history := Texture2DRD.new()
-var _coverage: ImageTexture
-var _regions := []
-var _domain_level := 0.0
-var revision := 0
+var _readback_id := 0
 var rejected := 0
 var dropped := 0
-var merged := 0
-var overflow := {}
 var _time := 0.0
 var _texel := 0.0
 var _max_slice := 0
@@ -95,35 +92,19 @@ func _forget(id: Variant) -> void:
 	_requests.erase(id)
 
 
-func sample_fields(owner: Node, position: Vector2, radius: float, probe := -1, point_y := NAN) -> Dictionary:
+func sample_fields(owner: Node3D, position: Vector2, radius: float, probe := -1) -> Dictionary:
 	var body := owner.get_instance_id()
 	var id = body if probe < 0 else Vector2i(body & 0x7fffffff, probe)
-	var width := maxf(radius, 0.01)
-	var tick := Engine.get_physics_frames()
-	var domain := domains.owner_at(position) if domains else 1
-	var state: Dictionary = _probes.get(id, {})
-	if not state.is_empty() and (state.body != body or state.revision != revision or state.domain != domain \
-			or not is_equal_approx(width, state.width) or position.distance_to(state.position) > MAX_TRAVEL):
+	if not _requests.has(id) and _requests.size() >= MAX_QUERY_OWNERS:
+		dropped += 1
+		return {}
+	if not _probes.has(id) or _probes[id].body != body:
 		_forget(id)
-		state = {}
-	if state.is_empty():
 		_generation += 1
-		state = {"body": body, "probe": probe, "generation": _generation, "width": width,
-				"domain": domain, "revision": revision}
-		_probes[id] = state
-	state.position = position
-	state.requested = tick
-	_requests[id] = {"position": position, "point_y": point_y, "width": width, "body": body, "probe": probe,
-			"physical": sample_name == "Island" and enabled_layers.has("DynamicWavesLod")
-					and (domain != 0 or (_sim.stream != null and _sim.stream.contains(position)))
-					and (owner is SoftBody3D or owner is RigidBody3D),
-			"generation": state.generation, "domain": state.domain, "revision": revision}
-	var sample: Dictionary = _samples.get(id, {})
-	if sample.is_empty() or tick - sample.tick >= EXPIRY or position.distance_to(sample.position) > MAX_TRAVEL:
-		return {}
-	if domains and not domains.connected(sample.position, position):
-		return {}
-	return sample
+		_probes[id] = {"body": body, "generation": _generation}
+	_requests[id] = {"position": position, "width": radius, "body": body, "probe": probe,
+			"frame": Engine.get_process_frames(), "generation": _probes[id].generation}
+	return _samples.get(id, {})
 
 
 static func _rgba(value: Dictionary) -> Color:
@@ -209,6 +190,10 @@ func init_tuning(data: Data, source: Dictionary) -> void:
 		"alignment": data.shape.get("_WindAlignment", 0.0),
 		"camera": {"meniscus": float(meniscus.enabled), "radius": meniscus._Crest_Radius,
 			"refraction": meniscus._Crest_RefractionStrength, "mirror": float(bool(reflection._Enabled) and bool(properties._Crest_PlanarReflectionsEnabled)), "side": float(reflection._Mode),
+			"environment": float(data.renderer._Underwater.get("_EnvironmentalLightingEnable", 0)),
+			"weight": float(data.renderer._Underwater.get("_EnvironmentalLightingWeight", 1)),
+			"culling": float(data.renderer._Underwater.get("_EnableChunkCulling", 1)),
+			"limit": float(data.renderer._Underwater.get("_CullLimit", 0.001)),
 			"volume": float(volume.enabled), "glow": float(properties._Crest_FoamBioluminescenceEnabled)},
 		"foam": data.layers[Data.FOAM].settings.duplicate(true),
 		"dynamic": data.layers[Data.DYNAMIC].settings.duplicate(true),
@@ -234,7 +219,6 @@ func init_tuning(data: Data, source: Dictionary) -> void:
 		return
 	if sample_name == "Island":
 		original.interaction = wakes[source.player_interaction].duplicate(true)
-		original.interaction._Weight = source.player_weight
 	else:
 		original.interaction = wakes.values()[0].duplicate(true)
 	original.lift = {"model": 0.0, "torque": align._BuoyancyTorqueStrength, "angular_drag": align._AngularDrag,
@@ -277,8 +261,6 @@ func set_inputs(items: Array) -> bool:
 				return false
 		if item.get("_Blend", 0) not in [0, 1, 2, 3, 4]:
 			return false
-	if area_inputs != items:
-		revision += 1
 	area_inputs = items.duplicate(true)
 	_update_albedo()
 	ordered.append_array(source_inputs.duplicate(true))
@@ -324,18 +306,7 @@ func set_spectrum_model(model: int) -> void:
 	apply_tuning()
 
 
-## Session-only comparison. Leave the selected spectrum and contact history intact.
-func set_calm_water(enabled: bool) -> void:
-	if sample_name != "Island" or calm_water == enabled:
-		return
-	calm_water = enabled
-	# Never differentiate heights across a change of the background surface.
-	revision += 1
-	RenderingServer.call_on_render_thread(_sim.set.bind("suppress_ambient", enabled))
-
-
 func reset_tuning() -> void:
-	set_calm_water(false)
 	selected = STORM_WAVES if original.storm else _default_spectrum
 	for key in original:
 		if key in ["spectrum", "storm", "advanced", "speed", "heading", "turbulence", "alignment"] or not tuning.has(key):
@@ -364,20 +335,14 @@ func follow_view(camera: Camera3D, delta: float, level: float) -> float:
 			view_center[axis] += 0.002 if offset[axis] >= 0.0 else -0.002
 
 	var height := eye.y - surface
-	var terrain := bool(renderer.get("_SampleTerrainHeightForScale", true))
-	if terrain and domains and enabled_layers.has("LevelLod"):
-		var cell: int = domains.cell_at(at)
-		if cell >= 0:
-			var above: float = eye.y - domains.bed[cell].x
-			if above >= 0.0 and above < absf(height):
-				height = above
+	var terrain: bool = renderer.get("_SampleTerrainHeightForScale", true)
 	_teleport -= delta
-	if _last_eye.distance_to(eye) > renderer.get("_TeleportThreshold", 100.0):
+	if _last_eye.distance_to(eye) > renderer._TeleportThreshold:
 		_teleport = 1.0
 	_last_eye = eye
 	var smooth: bool = renderer.get("_ForceScaleChangeSmoothing", false) or (enabled_layers.has("LevelLod") and not terrain)
 	_height = lerpf(_height, height, 0.01 if smooth and _teleport <= 0.0 else 1.0)
-	var maximum := 0.0 if calm_water else _max_height
+	var maximum := reported_displacement.y
 	var distance := absf(_height + maximum * float(renderer.get("_DropDetailHeightBasedOnWaves", 0.2)))
 	var upper := INF if str(renderer._ScaleRange.y) == "Infinity" else float(renderer._ScaleRange.y)
 	var power := log(clampf(distance - 4.0, renderer._ScaleRange.x, 1.99 * upper)) / log(2.0)
@@ -390,7 +355,18 @@ func follow_view(camera: Camera3D, delta: float, level: float) -> float:
 	_material.set_shader_parameter("crest_far_normals", power - floorf(power) if base_scale > renderer._ScaleRange.x * 1.01 else 1.0)
 	_material.set_shader_parameter("crest_max_height", maximum)
 	_material.set_shader_parameter("crest_view_depth", surface - eye.y)
+	if not sample.is_empty():
+		_material.set_shader_parameter("crest_water_depth_at_viewer", sample.DepthLod.x)
 	return surface
+
+
+func set_shallow_foam_gain(value: float) -> void:
+	RenderingServer.call_on_render_thread(_sim.set.bind("shallow_foam_gain", value))
+
+
+func set_shallow_shore_share(value: float) -> void:
+	_material.set_shader_parameter("shallow_shore_share", value)
+	RenderingServer.call_on_render_thread(_sim.set.bind("shallow_shore_share", value))
 
 
 func _shoreline_foam() -> void:
@@ -409,11 +385,25 @@ func _shoreline_foam() -> void:
 			_material.set_shader_parameter(key, properties.get(key))
 
 
+# UnderwaterRenderer.cs computes one extinction sphere per material.
+func _update_extinction_length() -> void:
+	var color: Color = tuning.fields.absorption
+	var absorption: Vector4
+	if color == original.fields.absorption and properties.has("_Crest_Absorption"):
+		var a: Dictionary = properties._Crest_Absorption
+		absorption = Vector4(a.r, a.g, a.b, 0.0)
+	else:
+		absorption = _sim._color({"r": color.r, "g": color.g, "b": color.b, "a": color.a}, true)
+	var scatter: Color = tuning.fields.scattering.srgb_to_linear()
+	volume_absorption = Vector3(absorption.x, absorption.y, absorption.z) * float(volume._Crest_ExtinctionMultiplier)
+	var density := minf(absorption.x + scatter.r, minf(absorption.y + scatter.g, absorption.z + scatter.b))
+	var length_m := -log(0.000001) / maxf(0.0001, density * float(volume._Crest_ExtinctionMultiplier))
+	_material.set_shader_parameter("crest_extinction_length", length_m)
+
+
 func apply_tuning() -> void:
+	_update_extinction_length()
 	_shoreline_foam()
-	if domains and not is_equal_approx(_domain_level, tuning.fields.level):
-		if not rebuild_domains(_regions):
-			tuning.fields.level = _domain_level
 	align._BuoyancyTorqueStrength = tuning.lift.torque
 	align._AngularDrag = tuning.lift.angular_drag
 	align._AccelerateDownhill = tuning.lift.downhill
@@ -431,7 +421,7 @@ func apply_tuning() -> void:
 func _update_fields(values: Dictionary) -> void:
 	if _sim.config:
 		set_fields(_sim.config, values)
-		set_deferred("_max_height", _sim.config.reported_height())
+		set_deferred("reported_displacement", _sim.config.reported_displacement())
 
 
 func set_fields(data: Data, values: Dictionary) -> void:
@@ -482,69 +472,38 @@ func set_fields(data: Data, values: Dictionary) -> void:
 		data.layers[i]._ShorelineColorFalloff = fields.falloff
 
 
-func refresh_bed() -> bool:
-	return rebuild_domains(_regions)
-
-
-func rebuild_domains(regions: Array = []) -> bool:
-	if sample_name != "Island":
-		return false
-	var texture: Texture2D = _material.get_shader_parameter("bed_height")
-	var level: float = _material.get_shader_parameter("water_level")
-	var width: float = _material.get_shader_parameter("water_extent")
-	var raster := Domains.new()
-	if not raster.build(texture.get_image(), width, level + tuning.fields.level, regions):
-		push_error(raster.error)
-		return false
-	if ready and raster.forcing.is_empty() != domains.forcing.is_empty():
-		push_error("Recreate the water provider to change regional map capacity.")
-		return false
-	if domains and (domains.side != raster.side or domains.extent != width):
-		push_error("Recreate the water provider to resize its terrain raster.")
-		return false
-	_regions = regions.duplicate(true)
-	_domain_level = tuning.fields.level
-	if _coverage:
-		_coverage.update(raster.coverage())
-	else:
-		_coverage = ImageTexture.create_from_image(raster.coverage())
-		_material.set_shader_parameter("crest_coverage", _coverage)
-		_material.set_shader_parameter("crest_domain_extent", width)
-	domains = raster
-	revision += 1
-	if ready:
-		RenderingServer.call_on_render_thread(_sim.replace_domains.bind(raster.bed, raster.forcing, raster.lakes > 0 or not regions.is_empty()))
-	return true
-
-
-func set_river_levels(levels: PackedFloat32Array, stream = null) -> void:
-	_sim.stream = stream
-	_sim.shallow.river_levels = levels
-
-
-func start(surface: ShaderMaterial, host: Node, regions: Array = []) -> void:
+func start(surface: ShaderMaterial, host: Node) -> void:
 	_material = surface
 	if surface.shader.get_shader_uniform_list().is_empty():
 		push_error("Crest surface shader failed to compile.")
 		return
 	var data := Data.new()
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--crest-sample="):
-			sample_name = arg.get_slice("=", 1)
+	regions = host.get_node_or_null("../../OceanRegions")
+	if "shallow_shore_share" in host:
+		set_shallow_shore_share(host.shallow_shore_share)
+		set_shallow_foam_gain(host.shallow_foam_gain)
+	if regions:
+		var river: Node3D = regions.river
+		_sim.river = host.river
+		_sim.reach = {"center": river.CENTER, "width": river.WIDTH, "pixels": river.pixels, "levels": river.levels}
+		_sim.beds = regions.beds
 	var island := sample_name == "Island" and example_guid.is_empty()
 	var settings := Data.ISLAND_PATH if island else Data.DEFAULT_PATH
 	if not FileAccess.file_exists(settings):
 		push_error("Missing Crest configuration " + settings)
 		return
-	var source = JSON.parse_string(FileAccess.get_file_as_string(settings))
+	var source = regions.source if regions and not island else JSON.parse_string(FileAccess.get_file_as_string(settings))
 	if not source is Dictionary:
 		push_error("Invalid Crest configuration " + settings)
 		return
 	package_hash = source.get("sha256", "")
 	var path := ""
 	if island:
-		if _sim.shallow.is_river():
-			_sim.shallow.apply_river_profile(source)
+		# Beach uses the existing depth map and publishes velocity to FlowLod.
+		source.renderer._DepthLod._Enabled = 1
+		source.renderer._FlowLod._Enabled = 1
+		if enable_island_shadows:
+			source.renderer._ShadowLod._Enabled = 1
 		if not data.configure_island(source):
 			push_error("Could not load " + settings)
 			return
@@ -557,9 +516,8 @@ func start(surface: ShaderMaterial, host: Node, regions: Array = []) -> void:
 			if scene.ends_with("/" + sample_name + ".unity"):
 				path = scene
 				break
-	if not island:
-		_sim.stream = null
-	if not island and (path.is_empty() or not data.configure(source, path)):
+	var overrides := {"DepthLod": {"_Enabled": 1}, "FlowLod": {"_Enabled": 1}} if regions else {}
+	if not island and (path.is_empty() or not data.configure(source, path, overrides)):
 		push_error("Could not load Crest renderer " + sample_name)
 		return
 	for i in Data.ORDER.size():
@@ -587,6 +545,8 @@ func start(surface: ShaderMaterial, host: Node, regions: Array = []) -> void:
 	init_tuning(data, source)
 	if sample_name != "Island" and source.has("material_shaders"):
 		source_inputs = preload("res://scripts/environment/crest_source_inputs.gd").collect(data, source)
+		for item in source_inputs:
+			item.transform.origin += region_offset
 		if not set_inputs([]):
 			push_error("Crest sample inputs exceed the available buffer.")
 			return
@@ -598,7 +558,8 @@ func start(surface: ShaderMaterial, host: Node, regions: Array = []) -> void:
 	if original.get("interaction", {}).is_empty():
 		return
 	set_fields(data, tuning.duplicate(true))
-	_max_height = data.reported_height()
+	_update_extinction_length()
+	reported_displacement = data.reported_displacement()
 	for parameter in surface.shader.get_shader_uniform_list():
 		var key: String = parameter.name
 		if not properties.has(key):
@@ -619,33 +580,25 @@ func start(surface: ShaderMaterial, host: Node, regions: Array = []) -> void:
 			return
 		image.generate_mipmaps()
 		surface.set_shader_parameter("crest_" + key + "_pattern", ImageTexture.create_from_image(image))
-	# Include reef heights written after the water mesh is created.
-	await RenderingServer.frame_post_draw
-	if _closed:
-		return
-	var pixels := PackedVector4Array()
+	_sim.level = surface.get_shader_parameter("water_level")
+	var lake = surface.get_shader_parameter("crest_lake")
+	if lake is Vector4:
+		_sim.lake = lake
+	var width: float = surface.get_shader_parameter("water_extent")
 	var capacity := 0
-	if island:
-		if not rebuild_domains(regions):
-			return
-		pixels = domains.bed
-		_sim.has_domains = true
-		_sim.multiple_domains = domains.lakes > 0 or not _regions.is_empty()
-		# Reserve a second map only for explicitly authored regional forcing.
-		if not domains.forcing.is_empty():
-			_sim.maps.FlowLod = {"center": Vector2.ZERO, "width": domains.extent, "pixels": domains.forcing}
-			capacity += pixels.size()
-		print("WATER_DOMAINS cells=", pixels.size(), " lakes=", domains.lakes)
-	else:
+	for bed_map in _sim.beds:
+		capacity += bed_map.pixels.size()
+	if enabled_layers.has("DepthLod"):
 		var texture: Texture2D = surface.get_shader_parameter("bed_height")
 		var bed := texture.get_image()
 		bed.convert(Image.FORMAT_RGBAF)
-		pixels = bed.get_data().to_vector4_array()
-	capacity += pixels.size()
+		var pixels := bed.get_data().to_vector4_array()
+		_sim.maps.DepthLod = {"center": Vector2.ZERO, "width": width, "pixels": pixels}
+		capacity += pixels.size()
 	if has_emitter:
 		var foam_pixels := PackedVector4Array()
 		foam_pixels.resize(Emitter.SIDE * Emitter.SIDE)
-		_sim.maps.FoamLod = {"center": Vector2.ZERO, "width": Emitter.WIDTH, "pixels": foam_pixels}
+		_sim.maps.FoamLod = {"center": Vector2(region_offset.x, region_offset.z), "width": Emitter.WIDTH, "pixels": foam_pixels}
 		capacity += foam_pixels.size()
 	if source_inputs.any(func(item): return item.get("_Primitive") == 10):
 		var logo := Image.load_from_file(Data.DEFAULT_PATH.get_base_dir().path_join("Logomark.png"))
@@ -660,19 +613,16 @@ func start(surface: ShaderMaterial, host: Node, regions: Array = []) -> void:
 			colors[i] = Vector4(rgba[i*4], rgba[i*4+1], rgba[i*4+2], rgba[i*4+3])
 		_sim.maps.AlbedoLod = {"center": Vector2.ZERO, "width": 1.0, "pixels": colors}
 		capacity += colors.size()
-	_sim.level = surface.get_shader_parameter("water_level")
-	_sim.maps.DepthLod = {"center": Vector2.ZERO, "width": surface.get_shader_parameter("water_extent"),
-			"pixels": pixels}
-	visibility = preload("res://scripts/environment/crest_visibility.gd").new()
-	host.add_child(visibility)
-	visibility.world_3d = host.get_viewport().find_world_3d()
-	visibility.setup(_sim.maps.DepthLod.width, _sim.level)
-	# Resolve the viewport proxy after Godot creates the backing render target.
-	await RenderingServer.frame_post_draw
-	if _closed:
-		return
-	_sim.visibility_extent = _sim.maps.DepthLod.width
-	_sim.visibility_texture = visibility.get_texture().get_rid()
+	if enabled_layers.has("ShadowLod"):
+		visibility = preload("res://scripts/environment/crest_visibility.gd").new()
+		host.add_child(visibility)
+		visibility.world_3d = host.get_viewport().find_world_3d()
+		visibility.setup(width, _sim.level)
+		await RenderingServer.frame_post_draw
+		if _closed:
+			return
+		_sim.visibility_extent = width
+		_sim.visibility_texture = visibility.get_texture().get_rid()
 	RenderingServer.call_on_render_thread(_start.bind(data, capacity))
 
 
@@ -684,20 +634,29 @@ func _start(data: Data, capacity: int) -> void:
 	if textures.size() != 6 or not _sim.submit(0.0, Vector2.ZERO, base_scale, PackedVector4Array()):
 		push_error("Crest texture publication failed")
 		return
-	_publish.call_deferred(textures, _sim.shallow.shore)
+	var density := roundi(data.renderer._Resolution * 0.25 / data.renderer._GeometryDownSampleFactor)
+	if not waterline.setup(textures[0], density):
+		push_error("Crest waterline setup failed")
+		return
+	_publish.call_deferred(textures)
 
 
-func _publish(textures: Array[RID], shore: RID) -> void:
+func _publish(textures: Array[RID]) -> void:
 	if _closed:
 		return
-	if shore.is_valid():
-		shore_history.texture_rd_rid = shore
 	displacement.texture_rd_rid = textures[0]
 	absorption.texture_rd_rid = textures[1]
 	scattering.texture_rd_rid = textures[2]
 	albedo.texture_rd_rid = textures[3]
 	flow.texture_rd_rid = textures[4]
 	foam_map.texture_rd_rid = textures[5]
+	if not _sim.shallow.solver.state.is_empty():
+		_shallow_state.texture_rd_rid = _sim.shallow.solver.state[0]
+		_material.set_shader_parameter("shallow_state", _shallow_state)
+		_material.set_shader_parameter("shallow_width", _sim.maps.DepthLod.width)
+	if not _sim.reach.is_empty():
+		var reach := _sim.reach
+		_material.set_shader_parameter("shallow_reach", Vector3(reach.center.x, reach.center.y, reach.width))
 	ready = true
 	print("CREST_LIVE ", sample_name, " ", enabled_layers)
 
@@ -707,91 +666,17 @@ func upload_foam(pixels: PackedVector4Array) -> void:
 		RenderingServer.call_on_render_thread(_sim.update_foam_map.bind(pixels))
 
 
-func limit_queries(batch: Dictionary) -> Dictionary:
-	if batch.size() <= Solver.MAX_QUERIES / 4:
-		return batch
-	var ids := batch.keys()
-	for id in ids:
-		var request: Dictionary = batch[id]
-		var priority: int = 0 if request.body == _last_id else (1 if request.physical else 3)
-		if priority == 1 and request.probe >= 0:
-			priority = 2
-		request.rank = Vector4(priority, request.position.distance_squared_to(Vector2(_last_position.x, _last_position.z)),
-				-request.width, request.probe)
-	ids.sort_custom(func(a, b):
-		if batch[a].rank == batch[b].rank:
-			return batch[a].body < batch[b].body
-		return batch[a].rank < batch[b].rank)
-	var retained := {}
-	for id in ids.slice(0, Solver.MAX_QUERIES / 4):
-		retained[id] = batch[id]
-	overflow.queries = ids.slice(retained.size())
-	dropped += batch.size() - retained.size()
-	return retained
-
-
-func limit_contacts(items: Array) -> Array:
-	if items.size() <= Solver.MAX_SPHERES:
-		return items
-	# Order by player, proximity and footprint. Give each body a socket
-	# before filling extra sockets. Only merge within a body and domain.
-	var groups := {}
-	for item in items:
-		var key := Vector2i(item.query_id.x, item.get("owner", 0))
-		if item.get("secondary", false):
-			key = item.query_id
-		if not groups.has(key):
-			groups[key] = []
-		groups[key].append(item)
-	var ranked := []
-	for group in groups.values():
-		group.sort_custom(func(a, b): return a.query_id < b.query_id)
-		for i in group.size():
-			var item: Dictionary = group[i]
-			item.rank = Vector4(0 if item.get("player", false) else (3 if item.get("secondary", false) else 1 + mini(i, 1)),
-					item.position.distance_squared_to(_last_position), -item.radius, 0)
-			ranked.append(item)
-	ranked.sort_custom(func(a, b): return a.query_id < b.query_id if a.rank == b.rank else a.rank < b.rank)
-	var kept := ranked.slice(0, Solver.MAX_SPHERES, 1, true)
-	overflow.accepted = kept.map(func(item): return item.query_id)
-	overflow.merged = []
-	overflow.omitted = []
-	for item in ranked.slice(Solver.MAX_SPHERES):
-		var closest := {}
-		var distance := INF
-		for other in kept:
-			if item.get("secondary", false) or other.query_id.x != item.query_id.x or other.owner != item.owner:
-				continue
-			var d: float = other.position.distance_squared_to(item.position)
-			if d < distance:
-				closest = other
-				distance = d
-		if closest.is_empty():
-			overflow.omitted.append(item.query_id)
-			dropped += 1
-			continue
-		var weight: float = closest._Weight + item._Weight
-		var share: float = item._Weight / weight if weight > 0.0 else 0.5
-		closest.position = closest.position.lerp(item.position, share)
-		closest.velocity = closest.velocity.lerp(item.velocity, share)
-		closest.radius = sqrt(lerpf(closest.radius ** 2, item.radius ** 2, share))
-		closest._Weight = weight
-		overflow.merged.append(item.query_id)
-		merged += 1
-	return kept
-
-
-func step(delta: float, field: Node) -> void:
-	if not ready:
-		return
+func _collect_spheres(delta: float, field: Node) -> Array:
 	var spheres := []
 	if field and is_instance_valid(field.target) and field.radius > 0:
 		var body: SoftBody3D = field.target
 		var pos: Vector3 = field.target.body_center()
-		if sample_name == "Island":
-			spheres.append_array(body.water_skin.sources)
-		elif _last_id == body.get_instance_id() and delta > 0.0:
-			var velocity := (pos - _last_position) / delta
+		# SphereWaterInteraction samples displacement and flow at the sphere
+		# diameter, independently of FloatingObject's support width.
+		if regions or sample_name == "Island":
+			sample_fields(body, Vector2(pos.x, pos.z), field.radius)
+		if _last_id == body.get_instance_id():
+			var velocity := (pos - _last_position) / delta if delta >= 0.0001 else Vector3.ZERO
 			spheres.append({"position": pos, "radius": field.radius, "velocity": velocity,
 					"water_height": field.level + field.lift})
 		_last_id = body.get_instance_id()
@@ -799,106 +684,64 @@ func step(delta: float, field: Node) -> void:
 	if field:
 		spheres.append_array(field.hulls.values())
 		field.hulls.clear()
-	var active := []
 	for sphere in spheres:
-		var sample: Dictionary = _samples.get(sphere.get("sample_id", sphere.get("query_id", _last_id)), {})
-		var point: Vector3 = sphere.position
-		var usable: bool = not sample.is_empty() and sample.revision == revision \
-				and Engine.get_physics_frames() - sample.tick <= FRESH_TICKS
-		if usable:
-			usable = sample.position.distance_to(Vector2(point.x, point.z)) <= MAX_TRAVEL
-		if sample_name == "Island" and (not usable or sample.ClipLod.x >= 0.5 \
-				or sample.DepthLod.x + sample.AnimatedWavesLod.y <= 0.0):
-			continue
-		if domains:
-			var at := Vector2(point.x, point.z)
-			# The PCG bed above sea level is marked dry at rest. The fresh
-			# coverage/depth check above admits an actively flooded reach.
-			var stream_wet: bool = _sim.stream != null and _sim.stream.contains(at) and sample.shallow_depth > 0.0
-			if not domains.connected(sample.position, at) or (domains.owner_at(at) == 0 and not stream_wet):
-				continue
-			sphere.owner = sample.domain
-		if usable:
+		var sample: Dictionary = _samples.get(sphere.get("query_id", _last_id), {})
+		if not sample.is_empty():
 			var disp: Vector4 = sample.AnimatedWavesLod
 			sphere.displacement_xz = Vector2(disp.x, disp.z)
+			sphere.flow_velocity = sample.flow_velocity
 			sphere.water_height = field.level + disp.y
-			if sphere.get("player", false):
-				sphere.shear = Vector2(sphere.velocity.x - sample.flow_velocity.x, sphere.velocity.z - sample.flow_velocity.z).length()
 		if not sphere.has("_Weight"):
 			sphere.merge(tuning.interaction, true)
-		active.append(sphere)
-	if sample_name == "Island":
-		active = limit_contacts(active)
-	var batch := limit_queries(_requests)
-	_requests = {}
+	return spheres
+
+
+func step(delta: float, field: Node) -> void:
+	if not ready:
+		return
+	var active := _collect_spheres(delta, field)
+	# Keep registrations across render frames without a physics tick.
+	var frame := Engine.get_process_frames()
+	for id in _requests.keys():
+		if frame - _requests[id].frame >= REGISTRATION_FRAMES:
+			_forget(id)
+	var batch := _requests.duplicate(true)
 	var requests := PackedVector4Array()
-	var owners := PackedInt64Array()
 	var tick := Engine.get_physics_frames()
 	_time += delta
-	for id in _probes.keys():
-		if tick - _probes[id].requested >= EXPIRY:
-			_forget(id)
 	for id in batch:
 		var request: Dictionary = batch[id]
 		var at: Vector2 = request.position
 		request.time = _time
-		var pitch: float = 4.0 * renderer._ScaleRange.x / _wave_resolution if request.physical else _texel
-		var minimum := clampi(floori(log(maxf(1.0, request.width * 0.5 / pitch)) / log(2.0)), 0, _max_slice)
-		for i in 4:
-			owners.append(request.body if request.physical else 0)
+		var minimum := clampi(floori(log(maxf(1.0, request.width * 0.5 / _texel)) / log(2.0)), 0, _max_slice)
 		for offset in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN]:
 			var point: Vector2 = at + offset * 0.1
 			requests.append(Vector4(point.x, point.y, minimum, request.width))
-		# Revisit the previous world point so motion along a slope does not become wave speed.
-		var previous: Dictionary = _samples.get(id, {})
-		var anchor := at
-		if not previous.is_empty() and tick - previous.tick <= FRESH_TICKS \
-				and at.distance_to(previous.position) <= MAX_TRAVEL \
-				and (not domains or domains.connected(previous.position, at)):
-			anchor = previous.position
-			request.anchor_wave = previous.AnimatedWavesLod
-			request.anchor_incident = previous.after_animated
-			request.anchor_time = previous.time
-		requests.append(Vector4(anchor.x, anchor.y, minimum, request.width))
 	dropped += maxi(0, active.size() - Solver.MAX_SPHERES)
 	RenderingServer.call_on_render_thread(_step.bind(view_center, base_scale, _altitude, shadow_view, delta,
-			active.slice(0, Solver.MAX_SPHERES), requests, batch, tick, owners if owners.count(0) < owners.size() else PackedInt64Array()))
+			active.slice(0, Solver.MAX_SPHERES), requests, batch, tick))
 
 
 func _step(center: Vector2, scale: float, altitude: float, view: PackedVector4Array, delta: float,
-		spheres: Array, requests: PackedVector4Array, batch: Dictionary, tick: int, owners: PackedInt64Array) -> void:
-	if not _sim.submit(delta, center, scale, requests, spheres, altitude, view, owners):
+		spheres: Array, requests: PackedVector4Array, batch: Dictionary, tick: int) -> void:
+	if not _sim.submit(delta, center, scale, requests, spheres, altitude, view):
 		push_error("Crest live dispatch failed")
 		return
 	if not requests.is_empty():
-		_sim.request_readback(_receive.bind(batch, tick, _sim.has_transport()))
+		_readback_id += 1
+		_sim.request_readback(_receive.bind(batch, tick, _readback_id))
 
 
-func _receive(bytes: PackedByteArray, batch: Dictionary, tick: int, transport: bool) -> void:
-	var count := 4 * batch.size()
-	if bytes.size() != count * (Solver.NATIVE_BYTES + (Solver.TRANSPORT_BYTES if transport else 0)):
+func _receive(bytes: PackedByteArray, batch: Dictionary, tick: int, serial: int) -> void:
+	if _readback_id - serial >= MAX_READBACKS or bytes.size() != 3 * batch.size() * Solver.NATIVE_BYTES:
 		return
 	var values := bytes.to_float32_array()
 	var offset := 0
-	var tail := count * (Solver.NATIVE_BYTES >> 2)
 	var fields := {}
 	for id in batch:
-		var result: Dictionary = batch[id].duplicate()
+		var result: Dictionary = batch[id]
 		result.tick = tick
-		result.shallow_discharge = Vector2(values[tail], values[tail+1]) if transport else Vector2.ZERO
-		result.shallow_depth = values[tail+2] if transport else 0.0
-		result.shallow_weight = values[tail+3] if transport else 0.0
-		tail += 16 # Four probes per request, only the centre carries gameplay data.
-		result.after_animated = _collision_layer(values, offset)
-		var dx: Vector4 = (_collision_layer(values, offset + 48) - result.after_animated) * 10.0
-		var dz: Vector4 = (_collision_layer(values, offset + 96) - result.after_animated) * 10.0
-		result.compression = (1.0 + dx.x) * (1.0 + dz.z) - dx.z * dz.x
-		var elapsed: float = result.time - result.get("anchor_time", result.time)
-		result.incident_velocity = Vector3.ZERO
-		if elapsed > 0.000001:
-			var change: Vector4 = _collision_layer(values, offset + 144) - result.anchor_incident
-			result.incident_velocity = Vector3(change.x, change.y, change.z) / elapsed
-		result.erase("anchor_incident")
+		result.after_animated = Vector4(values[offset], values[offset+1], values[offset+2], values[offset+3])
 		for layer in Data.ORDER.size():
 			var j := offset + (layer + 1) * 4
 			result[Data.ORDER[layer]] = Vector4(values[j], values[j+1], values[j+2], values[j+3])
@@ -911,57 +754,44 @@ func _receive(bytes: PackedByteArray, batch: Dictionary, tick: int, transport: b
 		normal.y *= -1.0
 		result.normal = normal
 		result.slope = -Vector2(normal.x, normal.z) / maxf(0.00001, absf(normal.y))
-		var j := k + 144
-		set_motion(result, Vector4(values[j], values[j+1], values[j+2], values[j+3]))
-		offset += 192
-	_accept.call_deferred(tick, fields)
+		offset += 3 * (Solver.NATIVE_BYTES >> 2)
+	_accept.call_deferred(fields)
 
 
-static func _collision_layer(values: PackedFloat32Array, offset: int) -> Vector4:
-	return Vector4(values[offset], values[offset+1], values[offset+2], values[offset+3])
-
-
-static func set_motion(result: Dictionary, anchor: Vector4) -> void:
-	var elapsed: float = result.time - result.get("anchor_time", result.time)
-	var wave := Vector3.ZERO
-	if elapsed > 0.000001:
-		var diff: Vector4 = anchor - result.anchor_wave
-		wave = Vector3(diff.x, diff.y, diff.z) / elapsed
-	result.erase("anchor_time")
-	result.erase("anchor_wave")
-	result.wave_velocity = wave
-	result.flow_velocity = Vector3(result.FlowLod.x, 0, result.FlowLod.y)
-	result.surface_velocity = wave + result.flow_velocity
-
-
-func _accept(tick: int, fields: Dictionary) -> void:
+# Query.cs compares consecutive displacement results for the same query segment.
+func _accept(fields: Dictionary) -> void:
 	if _closed:
 		return
 	for id in fields:
 		var result: Dictionary = fields[id]
-		var state: Dictionary = _probes.get(id, {})
-		if state.get("generation") != result.generation or result.revision != revision \
-				or not result.get("shallow_discharge", Vector2.ZERO).is_finite() or not is_finite(result.get("shallow_depth", 0.0)) \
-				or not is_finite(result.get("shallow_weight", 0.0)) \
-				or not result.after_animated.is_finite() or not result.incident_velocity.is_finite() \
-				or not result.AnimatedWavesLod.is_finite() or not result.FlowLod.is_finite() \
-				or not result.DepthLod.is_finite() or not result.surface_velocity.is_finite() \
-				or state.position.distance_to(result.position) > MAX_TRAVEL \
-				or (domains and not domains.connected(state.position, result.position)) \
-				or Engine.get_physics_frames() - tick >= EXPIRY \
-				or result.time <= _samples.get(id, {}).get("time", -1.0):
+		var previous: Dictionary = _samples.get(id, {})
+		if _probes.get(id, {}).get("generation") != result.generation or result.time <= previous.get("time", -1.0):
 			rejected += 1
 			continue
+		var dt: float = result.time - previous.get("time", result.time)
+		result.wave_velocity = Vector3.ZERO
+		result.incident_velocity = Vector3.ZERO
+		if dt >= 0.0001:
+			var wave: Vector4 = result.AnimatedWavesLod - previous.AnimatedWavesLod
+			var incident: Vector4 = result.after_animated - previous.after_animated
+			result.wave_velocity = Vector3(wave.x, wave.y, wave.z) / dt
+			result.incident_velocity = Vector3(incident.x, incident.y, incident.z) / dt
+		result.flow_velocity = Vector3(result.FlowLod.x, 0, result.FlowLod.y)
+		result.surface_velocity = result.wave_velocity + result.flow_velocity
 		_samples[id] = result
 
 
 func close() -> void:
 	_closed = true
-	shore_history.texture_rd_rid = RID()
+	ready = false
+	if is_instance_valid(visibility):
+		visibility.queue_free()
 	displacement.texture_rd_rid = RID()
 	absorption.texture_rd_rid = RID()
 	scattering.texture_rd_rid = RID()
 	albedo.texture_rd_rid = RID()
 	flow.texture_rd_rid = RID()
 	foam_map.texture_rd_rid = RID()
+	_shallow_state.texture_rd_rid = RID()
+	RenderingServer.call_on_render_thread(waterline.close)
 	RenderingServer.call_on_render_thread(_sim.close)

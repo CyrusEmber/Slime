@@ -88,6 +88,24 @@ For the GPU contact fixture use a uniform 2 m depth, no wind or current and iden
 
 For optics capture the same water form with a controlled visible cargo marker near (4, −7). Review clear, rainy, above, split and below-water views. Check support and motion separately from appearance. Compare runtime wind changes against the same swell table and advancing simulation clock. A visual pass does not establish player acceptance.
 
+## Underwater review on the RTX 3060 Ti
+
+The 60 Hz sunset run in `screenshots/islet/uw510_final` uses the same ten views as `uw510_base`. The R32F centre sample ranged from −0.04568 to +0.08743 m. At 65° pitch the central 560 × 320 region averaged RGB (136.5, 169.0, 183.4) at 1.10 m depth and (174.3, 184.0, 188.9) at 0.45 m. The earlier red averages were 187.4 and 193.9. The horizontal view shows the seabed fading into blue and the final above-water view clears. Refraction still stretches the silhouette at the crossing.
+
+These are Godot before and after views. The reference for the equations and pass order is the local Crest 5.10 URP source. Forward+ supplies sky irradiance, directional shadows and material highlights. No matched Unity captures or player acceptance yet.
+
+### Lighting follow-up with the sloping seabed
+
+Compared `sand_grade_1215` with `crest_light_c` on the same 60 Hz sunset sequence. In `crest_light_b` the cached ambient (0.0682, 0.0993, 0.1542) contained only the fixed fill. Sampling after the sky renders gives (0.3528, 0.2757, 0.3080). At 1.10 m looking horizontally, the central RGB mean changed from (6.5, 38.9, 85.3) to (6.4, 46.7, 103.8). A thin bright line remains near the distant water horizon. The two upward views still show stronger red attenuation at depth. The panel check changed the extinction distance from 99.28 m to 38.37 m when increasing absorption.
+
+The surface uses the second URP refraction sample, vertical incident attenuation and the refracted segment for caustic mip selection. The ambient source remains the island sky, with a cached probe per lighting profile. Forward+ adds built-in specular after fragment outputs, so the fog on those highlights is still different from the final URP blend.
+
+### Horizon and waterline at the current island probe
+
+At (11.2, −16.8) the 60 Hz sunset sequence compares `horizon_baseline` with `horizon_near`. At 1.10 m depth, the 360 × 35 centre horizon strip had 244 pixels above 0.2 red before and zero after. Isolating the sky radiance removed the leak. The shader now applies indirect occlusion explicitly underwater and integrates fog after lighting. The common transmission factor also covers environment highlights. Nonzero indirect highlights still use Forward+ environment filtering.
+
+The Main and Wakes camera records both specify a 0.30 m near plane. Switching from 0.05 m to that distance with the same review FOV restored the split view. The lower strip mean changed from RGB (130.3, 109.6, 120.7) to (18.8, 59.8, 122.4). Ctrl dive registered 118 grounded frames and returned to 0.074 m against 0.078 m support. Close geometry within 0.30 m may clip.
+
 ## Results on the RTX 5070
 
 The fixed grid alone amplified the old 5 m wake. Switching the player to Wake 0.5m with weight 0.35 and damping 0.8 reduced the peak to 17.7 mm. Sampling over the probe footprint brought the 0.2 m query peak to 6.43 mm, late peak to 0.73 mm and late body range to 3.61 mm over 357 valid samples. These are filtered heights. The rendered surface retains local detail. The interactive drop passed. The original 0.1 mm absolute calm limit remains unmet and unchanged.
@@ -97,3 +115,11 @@ At ticks 12, 17, 30, 42 and 60 both profiles had the same sampled width and reac
 The live panel test measured 37.2 degrees after eight frames of a 90 degree turn with increasing wind speed, unchanged swell parameters and advancing time. Calm mode stopped FFT work and all 18 undisturbed samples measured zero. Swimming still produced a local response. Both hull checks, FFT resumption and the Waterfall reference passed.
 
 Local captures under `screenshots/islet/` compare `surface_baseline3`, `surface_optics3` and `surface_optics4`. At the split and submerged views (2 and 3) limiting screen-space refraction restored the eyes and reduced silhouette stretching. A dark strip still crosses the face at the split. View 4 shows no lingering haze. Views 5–7 show softened caustics in rain. The orange marker exercises the cargo shader only. Recheck glint flicker, foam continuity and the split in motion during player review. No frame-time comparison under concurrent GPU load.
+
+### Shadow and environmental light review
+
+The local Crest 5.10 URP references are UpdateShadow.compute, UnderwaterRenderer.EnvironmentalLighting.cs, UnderwaterRenderer.UpdateChunkCulling, Surface/Fragment.hlsl and Surface/VolumeLighting.hlsl. Fixed 60 Hz island captures compare crest_light_base15, crest_default_review15 and crest_lighting_review15. The last capture enables ShadowLod and environmental lighting together. All three pass the horizon and split-view checks. The default underwater sky probe was (0.353, 0.276, 0.308) and the extinction sphere was 99.28 m.
+
+With the optional features enabled, the soft and hard shadow peaks on slice 2 were 0.169 and 0.792. At 6 m the environmental weight was 0.0987 and 52 of the 109 surface patches were omitted. All returned on resurfacing. At 1.1 m the horizontal centre crop averaged (7.6, 47.9, 104.7) compared with (7.6, 48.5, 105.7) before. A separate frozen-water point light check changed only the additional direct term from 0 to 1. Mean blue in the centre sample rose from 0.424 to 0.847.
+
+Godot uses a directional visibility receiver for the previous rendered frame, a sky panorama for ambient SH and a single indexed mesh for the surviving patches. The environment is restored after each frame. Background and reflected sky energy share a Forward+ control. These checks establish behaviour in Godot. No matched Unity capture was available.

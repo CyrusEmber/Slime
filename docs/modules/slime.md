@@ -23,6 +23,7 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - `scripts/slime_controller.gd` — physics loop, exposes `body_center() -> Vector3`.
 - `scripts/slime_interaction.gd` — mouse poke via raycast.
 - `scripts/camera_follow.gd` — follows `body_center()`, not node position.
+- The follow orbit allows 80° above and below horizontal. When looking up against the seabed the camera projects its desired position onto the floor with clearance, then checks the new sightline for obstacles.
 - The island camera ignores the transparent tunnel roof for visibility only. Solid obstacles shorten the camera distance immediately. After clearing an edge, the camera recovers up to 12 m/s. Check the box-to-tunnel approach with `./verify.ps1 tunnel_camera`.
 - `scripts/gen/islet.gd::create_player_slime()` — creates the blue slime for the shore fixture and physics probes. Gameplay uses `scripts/slime_forms/water.gd` with `data/slime_forms/water.json#body.pressure`.
 
@@ -32,8 +33,9 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - The empty body's movement impulse scales with its solver mass. A swallowed ball adds solver mass while the movement impulse keeps using the unloaded mass, so cargo changes acceleration.
 - Directional movement uses horizontal impulses. Phase 1 adds a downward force while the water form dives.
 - Control is a velocity-target impulse, never a continuous force: fixed forces below 6 N are locked by ground static friction, above 6 N they over-penetrate.
-- The controller applies movement impulses. On the graphical island [Crest skin contact](../../scripts/environment/crest_skin.gd) clips the deformed mesh against an incident plane fitted from the centre and waterline. It distributes lift through the buoyancy centre, applies drag on the wet skin and measures dive input separately. Headless and comparison fixtures retain their existing force paths.
-- In Forward+ a returning wake can lift and shear the visible floating gel through the per-instance `wake_plane` shader parameter. The measured soft-body points, camera target and movement impulses stay independent of this effect. See [Water](water.md#ripples-and-motion).
+- The graphical island uses Crest's FloatingObject simple model for lift and drag. The controller distributes the resulting force evenly over the soft body and handles player dive input separately.
+- In the dive area, hold Ctrl once the water form touches the waterline. During a dive the controller caps lift at gravity before applying drag and the configured downward input. Release Ctrl to restore normal lift. Check bottom contact, the upward view and resurfacing with `python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- dive_check --dive`.
+- Only the comparison renderer drives the per-instance `wake_plane` parameter. Island support and wake queries use [separate widths](water.md#island-contact-waves).
 - No free acceleration in mid-air; gravity and solver own vertical motion.
 - Poke impulse scaled by per-vertex mass (`total_mass / point_count`). Skipping this throws vertices ~153 m.
 - Landing absorption is a controller impulse, not solver damping; squash depth on ordinary landings is unaffected.
@@ -43,7 +45,7 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - Under a low static roof, Ctrl keeps crawl speed while the added compression fades. Steering into a static side wall slows the approach and spreads the contact side along the wall. Releasing input lets the shell round out. Run `./verify.ps1 tunnel_side` to check contact span, lateral travel, reversal and volume retention.
 - Jolt uses a project-wide soft body point radius of 0.029 m. On Godot 4.7.2 the water form reattaches to its space once before its first step to apply that radius. Recheck this workaround on engine upgrades with `phase_one_water` (3 cm floor seam and jump) and `phase_one_slot` (intentional squeeze).
 - The shore fixture spawns the blue slime from `data/presets/tunable_slime.json`. Its opaque water-facing shader shares the face, bubbles and gel highlights with the lakeshore shader. The water pass reads the blue slime from the opaque scene buffer and applies its own tint and refraction below the waterline.
-- `water_surface_crossed(at, velocity)` uses the lowest sampled mesh point. Entry latches at 6.5 cm below the sampled water level and exit at 2.5 cm below it. The event carries the contact XZ and signed body velocity for crossings faster than 0.8 m/s.
+- A single Crest sphere follows the body centre. The graphical island has no custom crossing threshold, splash, droplet or entrained-air system.
 
 ## 4. Tunables (project physics settings + scene parameters)
 
@@ -72,9 +74,9 @@ Water interaction (`data/environment.json` → `water`):
 | `drag` | 1.8 | Linear drag, applied per unit of submerged volume |
 | `pressure` | 4.0 | Forced onto `pressure_coefficient` in `_ready()`; must stay at the scene value or poke/push regress |
 
-The graphical island uses the signed volume and first moment of clipped triangles. A uniform vertical load with a linear correction preserves the roll and pitch moments without applying normal pressure to the gel. Full immersion retains lift and drag with no waterline. Cargo adds its volume times the measured wet fraction. The solver mass already includes its mass. Flat courses and the analytic fallback retain equivalent-radius immersion. The headless density check compares independently configured slimes at the same solver mass.
+The graphical island uses the default FloatingObject offset and the height sampled before dynamic waves to measure depth in metres. This model has no deformable volume or cargo buoyancy correction. The density checks below apply to the separate headless and comparison fixtures.
 
-The island cargo prototype uses one equivalent displaced volume for the loaded body. The ball's mass and volume each contribute once while it is carried. After release, the ball's own rigid-body water forces resume. Elastic cargo raises the first-impact rebound allowance.
+The comparison fixture uses one equivalent displaced volume for the loaded body. The ball's mass and volume each contribute once while it is carried. After release, the ball's own rigid-body water forces resume. Elastic cargo raises the first-impact rebound allowance.
 
 After the entry animation, the carried ball has its own world-space velocity. Gravity and gel drag move it until it contacts the current soft-body triangles. The contact response uses the wall's local velocity, so a moving or deforming patch can push the ball and make it bounce. An impact also pushes the surrounding soft-body points outward. The strongest impact each tick drives that response, scaled by cargo mass and capped per point. When a squeeze leaves insufficient room, the shader draws a smaller ball until there is room again.
 

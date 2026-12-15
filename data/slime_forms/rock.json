@@ -1,16 +1,11 @@
 {
-  "id": "rock",
-  "body_type": "rigid",
-  "food_kind": "stone",
   "body": {
     "collision_layer": 4,
     "radius_m": 0.46,
-    "mass_kg": 2.6,
     "friction": 0.9,
     "bounce": 0.02,
     "linear_damp": 0.04,
     "angular_damp": 0.06,
-    "relative_density": 2.6,
     "water_drag": 0.75
   },
   "control": {

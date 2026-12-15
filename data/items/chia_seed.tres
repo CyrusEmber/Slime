@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "chia_seed"
+label = "Chia seed"
+category = "Seed"
+description = "Carry it in water form for a few seconds to let it soak."
+tags = PackedStringArray("seed")
+mass_kg = 0.06
+radius_m = 0.115
+buoyancy_density = 0.8
+nutrition = 0
+model_id = "item_seed"
+mesh_key = "chia_seed"
+tint = Color(0.7372549, 0.43921569, 0.25882353, 1)

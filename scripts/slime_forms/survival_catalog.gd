@@ -8,18 +8,21 @@ const SHAPES := {
 	"structures": ["lining", "pool", "sac", "bed"],
 }
 const SHARED := "res://data/slime_resources.json"
+const ItemTable := preload("res://scripts/slime_forms/item_table.gd")
 const Harvest := preload("res://scripts/environment/harvest_lod.gd")
 
 var error := ""
 var data: Dictionary = {}
 var _rows: Dictionary
-var _base: Dictionary
 var _carry_slots: int
 
 
 static func read_tables() -> Dictionary:
 	var tables := {}
 	for name in TABLES:
+		if name == "items":
+			tables.items = ItemTable.read_rows()
+			continue
 		var folder := "visuals" if name == "models" else "tables"
 		var path := "res://data/%s/%s.json" % [folder, name]
 		var json := JSON.new()
@@ -36,12 +39,11 @@ func build(tables: Dictionary) -> bool:
 	error = ""
 	_rows = {}
 	var shared: Variant = JSON.parse_string(FileAccess.get_file_as_string(SHARED))
-	if not shared is Dictionary or not shared.get("types") is Dictionary:
-		return _bad("items", "-", "shared", SHARED)
+	if not shared is Dictionary:
+		return _bad("slime_resources", "-", "settings", SHARED)
 	if not _count(shared.get("carry_slots")):
 		return _bad("slime_resources", "-", "carry_slots", shared.get("carry_slots"))
 	_carry_slots = int(shared.carry_slots)
-	_base = shared.types
 	for name in TABLES:
 		var rows: Variant = tables.get(name)
 		if not rows is Array or rows.is_empty():
@@ -96,11 +98,11 @@ func _models() -> bool:
 				return _invalid("models", model, key)
 		match model.get("representation"):
 			"shared":
-				if model.get("item_id") not in ["stone", "clay", "fired_shell"] or (
-						not _base.has(model.item_id) or model.has("shape") or model.has("color")):
+				if model.get("item_id") not in ItemTable.COURSE_ITEMS or (
+						not _rows.items.has(model.item_id) or model.has("shape") or model.has("color")):
 					return _invalid("models", model, "item_id")
-				model.color = _base[model.item_id].color
-				model.shape = "sphere" if model.item_id == "stone" else model.item_id
+				model.color = _rows.items[model.item_id].get("tint")
+				model.shape = "sphere" if model.item_id in ["stone", "water"] else model.item_id
 			"pickup":
 				if model.has("shape") or model.has("item_id") or (
 						not model.get("meshes") is Dictionary or model.meshes.is_empty()):
@@ -157,9 +159,9 @@ func _models() -> bool:
 					return _invalid(table, row, "model_id")
 				row.plant_model = model.plant_model
 			if model.representation == "pickup":
-				if not model.meshes.has(row.id):
+				if not model.meshes.has(row.get("mesh_key")):
 					return _invalid("models", model, "meshes")
-				row.pickup_mesh = model.meshes[row.id]
+				row.pickup_mesh = model.meshes[row.mesh_key]
 			row.shape = model.shape
 			row.color = model.color
 	return true
@@ -170,17 +172,13 @@ func _items() -> bool:
 		if not _rows.items.has(key):
 			return _bad("items", key, "id", null)
 	for row: Dictionary in _rows.items.values():
-		if not row.get("shared", false) is bool or row.get("shared", false) != _base.has(row.id):
-			return _invalid("items", row, "shared")
-		if row.get("shared", false):
+		if row.id in ItemTable.COURSE_ITEMS:
 			if _rows.models[row.model_id].get("item_id") != row.id:
 				return _invalid("items", row, "model_id")
-			for field in _base[row.id]:
-				if field != "color" and row.has(field):
-					return _invalid("items", row, field)
-			row.merge(_base[row.id])
-		if not row.get("label") is String or row.label.strip_edges().is_empty():
-			return _invalid("items", row, "label")
+		for field in ["label", "category", "description"]:
+			if not row.get(field) is String or row[field].strip_edges().is_empty():
+				return _invalid("items", row, field)
+		row.uses = []
 		if not row.get("tags") is Array or not row.tags.all(_id):
 			return _invalid("items", row, "tags")
 		if row.has("tint"):
@@ -193,7 +191,7 @@ func _items() -> bool:
 		if not _count(row.get("nutrition")) and not (
 				typeof(row.get("nutrition")) in [TYPE_INT, TYPE_FLOAT] and row.nutrition == 0):
 			return _invalid("items", row, "nutrition")
-		if row.get("shared", false) and row.nutrition != 0:
+		if row.id in ItemTable.COURSE_ITEMS and row.nutrition != 0:
 			return _invalid("items", row, "nutrition")
 		if row.id == "berry" and row.nutrition == 0:
 			return _invalid("items", row, "nutrition")
@@ -315,6 +313,8 @@ func _recipes() -> bool:
 			return _invalid("recipes", row, "inputs")
 		if points != _rows.items[row.output].nutrition:
 			return _bad("recipes", row.id, "output", "%s needs %d points" % [row.output, points])
+		for kind in row.inputs.keys() + row.tools.keys():
+			_rows.items[kind].uses.append(_rows.items[row.output].label)
 	return true
 
 

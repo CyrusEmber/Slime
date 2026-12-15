@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "berry"
+label = "Sunberry"
+category = "Fruit"
+description = "Eat it to grow or leave it in the bowl for a young slime."
+tags = PackedStringArray("organic", "fruit", "bowl")
+mass_kg = 0.05
+radius_m = 0.145
+buoyancy_density = 0.72
+nutrition = 10
+model_id = "item_berry"
+mesh_key = "berry"

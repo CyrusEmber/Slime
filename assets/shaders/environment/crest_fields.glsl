@@ -13,12 +13,12 @@ layout(set=0,binding=6,std430) buffer Scratch { vec4 blur[]; };
 layout(set=0,binding=7) uniform sampler2D light_visibility;
 layout(set=0,binding=8,rgba32f) uniform writeonly image2DArray incoming;
 layout(set=0,binding=9) uniform sampler2D beach;
-layout(set=0,binding=10) uniform sampler2D shore;
 layout(set=0,binding=11) uniform sampler2D liquid;
 layout(set=0,binding=12) uniform sampler2D previousFlow;
-layout(set=0,binding=13) uniform sampler2D streamLiquid;
-layout(set=0,binding=14) uniform sampler2D streamHeight;
-layout(set=0,binding=15) uniform sampler2D streamFlow;
+layout(set=0,binding=13) uniform sampler2D riverLiquid;
+layout(set=0,binding=14) uniform sampler2D riverHeight;
+layout(set=0,binding=15) uniform sampler2D riverFlow;
+layout(set=0,binding=16) uniform sampler2D riverBed;
 layout(push_constant,std430) uniform Pass {
 	ivec4 pass; // layer, slice (-1 for all), mode, first step
 	ivec4 sizes; // slices, FFT resolution, sphere count, query count
@@ -27,23 +27,15 @@ layout(push_constant,std430) uniform Pass {
 	vec4 state; // source LOD shift, prewarm, foam filter, wave attenuation depth
 	vec4 substep; // seconds from this input sample to the end of the frame
 	ivec4 overlap; // inclusive foam history bounds in the last slice
-	vec4 viewpoint; // previous XZ, contact view index (zero for rendering), local stream parameter index
 } p;
 const float TAU=6.28318530718;
 const int DEPTH=0, LEVEL=1, FLOW=2, DYNAMIC=3, WAVES=4, FOAM=5, ABSORB=6, SCATTER=7, CLIP=8, ALBEDO=9, SHADOW=10;
-bool inStream(vec2 at);
 bool separateDynamic(){return cfg[363+DYNAMIC].w>0.0;}
 float sat(float x){return clamp(x,0.0,1.0);}
 int sizeOf(int layer){return int(cfg[layer].x);}
 bool enabled(int layer){return cfg[layer].w>0.0;}
 vec4 grid(int layer,int slice,bool old){
 	bool previous=old && p.pass.w!=0;
-	if(p.viewpoint.z>0.0){
-		vec2 center=previous?p.viewpoint.xy:p.view.xy;
-		float width=4.0*p.view.z*float(1<<slice);
-		float dx=width/float(sizeOf(layer));
-		return vec4(floor(center/dx)*dx,dx,width);
-	}
 	return cfg[11+15*layer+slice+(previous?165:0)];
 }
 int address(int layer,int slice,ivec2 cell,bool old){
@@ -82,7 +74,9 @@ float depthAt(int s,vec2 at){
 // Optional per-layer world-space input maps supplied by the host.
 vec4 inputAt(int layer,vec2 at){
 	if(layer==SHADOW && p.substep.y>0.0){
-		vec2 coords=(at-p.view.xy)/p.substep.y+0.5;
+		int viewIndex=int(p.substep.z);
+		if(viewIndex==0 || cfg[viewIndex+5].w==0.0) return vec4(1,1,0,0);
+		vec2 coords=(at-cfg[viewIndex+6].xy)/p.substep.y+0.5;
 		if(any(greaterThan(abs(coords-0.5),vec2(0.5)))) return vec4(1,1,0,0);
 		float sun=textureLod(light_visibility,coords,0.0).r;
 		return vec4(sun,sun,0,1);
@@ -94,33 +88,22 @@ vec4 inputAt(int layer,vec2 at){
 	ivec2 pixel=clamp(ivec2(uv*n),ivec2(0),ivec2(n-1));
 	return maps[int(cfg[389+layer].x)+pixel.y*n+pixel.x];
 }
-// Only the island supplies a topology raster. Never interpolate categorical IDs.
-bool islandBed(){return cfg[363].w<0.0;}
-bool hasOwners(){return cfg[363].w< -1.5;}
-float ownerAt(vec2 at){return hasOwners()?inputAt(DEPTH,at).z:1.0;}
-vec4 forcingAt(vec2 at){
-	vec4 f=inputAt(FLOW,at);
-	if(f.z<0.0) return ownerAt(at)==1.0?vec4(cfg[365].xy,1,1):vec4(0,0,0,1);
-	return f;
-}
 float profile(float x){
 	float t=x*x;
 	return x/(1.0+t*t*t);
 }
-float acceleration(int s,vec2 at,float wl,float owner){
+float acceleration(int s,vec2 at,float wl){
 	float a=0.0;
 	for (int j=0;j<p.sizes.z;j++){
 		vec4 body=cfg[400+4*j], motion=cfg[401+4*j], params=cfg[402+4*j], travel=cfg[403+4*j];
 		if(travel.z*body.z<grid(DYNAMIC,s,false).z || motion.w<=0.0) continue;
-		if(hasOwners() && owner!=travel.w) continue;
 		vec2 offset=at-body.xy+travel.xy*(p.substep.x-params.x);
 		if(length(offset)>4.0*body.z) continue;
-		vec2 relative=motion.xz-getField(FLOW,s,body.xy).xy;
 		float r=length(offset), d=r-body.z;
 		vec2 normal=r>0.0001?offset/r:vec2(1,0);
 		float force=-motion.y*params.y*profile(1.67*d/wl);
 		if (d>0.0 || d< -params.z*body.z)
-			force+=dot(normal,relative)*profile(1.43*d/wl)*(d<0.0?params.w:1.0);
+			force+=dot(normal,motion.xz)*profile(1.43*d/wl)*(d<0.0?params.w:1.0);
 		a+=0.2*body.w*motion.w*force/wl;
 	}
 	return a;
@@ -131,14 +114,9 @@ vec4 advanceWave(int s,int prev,vec2 at,vec2 flow,float dt){
 	// SphereWaterInteraction runs on the destination cascade after propagation.
 	vec2 edgeNow=0.5-abs(at-target.xy)/target.w;
 	float inputWeight=sat(min(edgeNow.x,edgeNow.y)*10.0);
-	float owner=ownerAt(at);
-	float impulse=dt*inputWeight*acceleration(s,at,2.0*dx,owner);
+	float impulse=dt*inputWeight*acceleration(s,at,2.0*dx);
 	int sourceSlice=s+int(p.state.x);
 	float depth=depthAt(s,at);
-	if(hasOwners()){
-		// Coarse cells must not bridge an unresolved strip of land.
-		if(owner==0.0 || abs(inputAt(DEPTH,at).y)<dx || ownerAt(at-flow*dt)!=owner) return vec4(0);
-	}
 	if (depth<=0.0 || sourceSlice<0 || sourceSlice>=p.sizes.x) return vec4(0,impulse,0,0);
 	vec4 source=grid(DYNAMIC,prev,true);
 	vec2 pos=at-flow*dt;
@@ -220,19 +198,12 @@ vec4 combine(int s,vec2 at,vec2 flow){
 	float a=mod(p.clock.y,period), b=mod(p.clock.y+period*0.5,period);
 	float weight=1.0-abs(2.0*a/period-1.0);
 	vec3 result=enabled(FLOW) && any(notEqual(flow,vec2(0)))?mix(ambient(s,at-b*flow,dx),ambient(s,at-a*flow,dx),weight):ambient(s,at,dx);
-	float gain=inStream(at)?0.0:(hasOwners()?forcingAt(at).z:1.0);
-	result*=gain;
-	if(s+1<p.sizes.x){
-		// A coarse sample spans both banks near a divide. Do not import it into still water.
-		if(gain>0.0 && (!hasOwners() || ownerAt(at)==1.0))
-			result+=getField(WAVES,s+1,at).xyz;
-	}
+	if(s+1<p.sizes.x) result+=getField(WAVES,s+1,at).xyz;
 	if(enabled(DYNAMIC) && !separateDynamic()) result+=dynamicDisplacement(s,at);
 	return vec4(result,getField(LEVEL,s,at+result.xz).x);
 }
-vec4 foam(int s,int prev,vec2 at,vec2 flow,float dt){
+vec4 foam(int s,int prev,vec2 at,vec2 flow,float dt,float shoreWeight){
 	vec4 spec=cfg[360],shore=cfg[361];
-	if(hasOwners() && (ownerAt(at)==0.0 || ownerAt(at-flow*dt)!=ownerAt(at))) return vec4(0);
 	float value=sampleGrid(FOAM,prev,at-flow*dt,true).x*max(0.0,1.0-spec.x*dt);
 	int w=p.view.z<=8.0?max(s,int(p.state.z)):s;
 	vec2 d=vec2(grid(WAVES,w,false).z,0);
@@ -252,9 +223,9 @@ vec4 foam(int s,int prev,vec2 at,vec2 flow,float dt){
 	float decay=max(spec.x,1e-6);
 	float stepTime=prewarm?max(dt,min(1.0,spec.y-1.0)/decay):dt;
 	value+=5.0*stepTime*spec.y*sat(spec.z-jac);
-	if(shore.w>0.0){
+	if(shore.w>0.0 && shoreWeight>0.0){
 		float depth=p.clock.w-getField(DEPTH,s,at+wave.xz).x+wave.y+wave.w;
-		float t=prewarm?max(dt,1.0/decay):dt;
+		float t=shoreWeight*(prewarm?max(dt,1.0/decay):dt);
 		value+=shore.y*t*sat(1.0-depth/max(shore.x,0.00001));
 		if(depth<=-shore.z) value+=t;
 	}
@@ -283,19 +254,30 @@ float waterHeight(sampler2D liquidState,sampler2D shape,vec2 uv,float fallback){
 	float h=textureLod(liquidState,uv,0.0).x;
 	return h<0.001?fallback:h+textureLod(shape,uv,0.0).y;
 }
-float injectFoam(sampler2D liquidState,sampler2D shape,vec2 uv,float width,float dt,bool localStream){
+bool inLake(vec2 at){
+	vec4 lake=cfg[401+4*p.sizes.z];
+	if(lake.z<=0.0) return false;
+	vec2 offset=(at-lake.xy)/lake.zw;
+	return dot(offset,offset)<1.44;
+}
+vec4 reach(){return cfg[400+4*p.sizes.z];}
+vec2 riverUV(vec2 at){return (at-reach().xy)/reach().z+0.5;}
+bool inReach(vec2 at){
+	return reach().z>0.0 && all(lessThan(abs(at-reach().xy),vec2(reach().z*0.5-2.0)));
+}
+float injectFoam(sampler2D liquidState,sampler2D shape,vec2 uv,float width,float dt,bool channel){
 	vec4 q=textureLod(liquidState,uv,0.0);
-	float alpha=localStream?1.0:computeAlpha(uv,q.w);
+	float alpha=channel?1.0:computeAlpha(uv,q.w);
 	float h=waterHeight(liquidState,shape,uv,0.0);
 	if(alpha<=0.0 || h<=0.0) return 0.0;
 	vec2 dx=vec2(1.0/float(textureSize(liquidState,0).x),0.0);
 	float x=waterHeight(liquidState,shape,uv+dx,h)+waterHeight(liquidState,shape,uv-dx,h)-2.0*h;
 	float z=waterHeight(liquidState,shape,uv+dx.yx,h)+waterHeight(liquidState,shape,uv-dx.yx,h)-2.0*h;
 	float curvature=max(abs(x),abs(z))/(2.0*dx.x*width);
-	return 10.0*curvature*length(q.yz)*alpha*dt*((localStream || river())?0.3:0.5);
+	return cfg[363+FOAM].z*10.0*curvature*length(q.yz)*alpha*dt*((channel || river())?0.3:0.5);
 }
-vec2 injectFlow(sampler2D velocities,vec2 target,vec2 uv,float spacing,bool localStream){
-	float alpha=localStream?1.0:computeAlpha(uv,textureLod(velocities,uv,0.0).w);
+vec2 injectFlow(sampler2D velocities,vec2 target,vec2 uv,float spacing){
+	float alpha=computeAlpha(uv,textureLod(velocities,uv,0.0).w);
 	if(alpha<=0.0) return target;
 	// UVToWorld(uv + 8 / resolution) - position, on both cascade axes.
 	float mip=log2(8.0*spacing);
@@ -304,89 +286,42 @@ vec2 injectFlow(sampler2D velocities,vec2 target,vec2 uv,float spacing,bool loca
 	return target+result;
 }
 
-// Slime adapter. Keep PCG ownership and sand history outside the Beach solver.
-vec4 streamRect(){return cfg[int(p.viewpoint.w)];}
-vec2 streamUV(vec2 at){return (at-streamRect().xy)/streamRect().z+0.5;}
-bool inStream(vec2 at){
-	if(p.viewpoint.w==0.0) return false;
-	vec4 rect=streamRect();
-	if(any(greaterThan(abs(at-rect.xy),vec2(0.5*rect.z-2.0)))) return false;
-	vec4 ground=inputAt(DEPTH,at);
-	if(ground.z!=0.0 || ground.x<=p.clock.w+cfg[364].x) return false;
-	return textureLod(streamLiquid,streamUV(at),0.0).x>=0.001;
-}
 vec2 beachUV(vec2 at){return (at-cfg[378].xy)/cfg[378].z+0.5;}
 bool onBeach(vec2 at){
-	return cfg[375].w>0.0 && all(lessThan(abs(beachUV(at)-0.5),vec2(0.5))) && (river() || ownerAt(at)<2.0);
+	return cfg[375].w>0.0 && all(lessThan(abs(beachUV(at)-0.5),vec2(0.5)));
 }
-bool covered(vec2 at){
-	vec4 bed=inputAt(DEPTH,at);
-	if(!onBeach(at)) return bed.z>0.0;
-	vec4 local=texelFetch(shore,ivec2(beachUV(at)*textureSize(shore,0)),0);
-	return local.w>0.0?local.x>=0.001:bed.z>0.0;
+
+// Match shallow_coverage in crest_surface for the material's outer LOD fallback.
+// Use the simulation footprint even when a calm cell emits no foam this frame.
+float shallowCoverage(vec2 at){
+	float coverage=0.0;
+	if(onBeach(at)){
+		vec2 uv=beachUV(at);
+		coverage=smoothstep(0.0,0.75,computeAlpha(uv,textureLod(liquid,uv,0.0).w));
+	}
+	if(inReach(at)){
+		vec2 d=abs(at-reach().xy);
+		coverage=max(coverage,smoothstep(0.0,2.0,0.5*reach().z-2.0-max(d.x,d.y)));
+	}
+	return coverage;
 }
-// Slime transport sample. Reconstruct the staggered velocities at the
-// requested point using the same half-cell offsets as SampleVx0 / SampleVy0.
-// This is instantaneous specific discharge, not an integrated face budget.
-vec4 transportAt(sampler2D source,vec2 uv,bool localStream){
-	vec2 halfCell=vec2(0.5/float(textureSize(source,0).x),0);
-	vec2 velocity=vec2(textureLod(source,uv-halfCell,0.0).y,
-		textureLod(source,uv-halfCell.yx,0.0).z);
-	vec4 raw=textureLod(source,uv,0.0);
-	if(raw.x<0.001) return vec4(0);
-	float alpha=localStream?1.0:computeAlpha(uv,raw.w);
-	return vec4(raw.x*velocity,raw.x,alpha*alpha);
-}
-vec4 shallowTransport(vec2 at){
-	if(!onBeach(at)) return vec4(0);
-	vec2 uv=beachUV(at);
-	vec4 cell=texelFetch(shore,ivec2(uv*textureSize(shore,0)),0);
-	if(cell.x<0.001 || cell.w<=0.0) return vec4(0);
-	if(inStream(at)) return transportAt(streamLiquid,streamUV(at),true);
-	return transportAt(liquid,uv,false);
-}
+
 void readQuery(int id){
-	// The camera writes visual channels first. Each additional viewpoint
-	// evaluates only its own collision probes, with its own persistent history.
-	int route=int(query[id*12+SHADOW+1].w);
-	bool physics=p.viewpoint.z>0.0;
-	bool visualOnly=!physics && route!=0;
-	if((physics && route!=int(p.viewpoint.z)) || (visualOnly && p.pass.z==-2)) return;
 	vec4 request=query[id*12];
-	// The camera owns the fixed terrain solution, including routed probes.
-	if(!physics && p.pass.z==2 && cfg[375].w>0.0)
-		query[12*p.sizes.w+id]=shallowTransport(request.xy);
 	vec2 pos=request.xy;
 	for (int step=0;step<4;step++) pos=request.xy-filtered(WAVES,pos,request.z).xz;
 	bool incident=p.pass.z==-2;
 	// Save the incident result in the WAVES output until the request is consumed.
-	if(!incident && !visualOnly && separateDynamic()) query[id*12]=query[id*12+WAVES+1];
-	for(int layer=incident?WAVES:(visualOnly?FOAM:0);layer<((incident || physics)?WAVES+1:11);layer++){
+	if(!incident && separateDynamic()) query[id*12]=query[id*12+WAVES+1];
+	for(int layer=incident?WAVES:0;layer<(incident?WAVES+1:11);layer++){
 		vec4 v=filtered(layer,layer==WAVES?pos:request.xy,request.z);
-		// Terrain ownership and prescribed inputs stay at bed resolution as the view changes.
-		if(hasOwners()){
-			vec4 bed=inputAt(DEPTH,request.xy);
-			if(layer==FLOW && cfg[391].w==0.0 && !onBeach(request.xy)) v=vec4(forcingAt(request.xy).xy,0,0);
-			if(layer==CLIP && cfg[397].w==0.0) v=cfg[371];
-			if(!river() && !inStream(request.xy) && (layer==LEVEL || layer==WAVES) && cfg[390].w==0.0){
-				float level=cfg[364].x+(bed.x>-65504.0?bed.w:0.0);
-				if(layer==LEVEL) v.x=level;
-				else v.w=level;
-			}
-		}
 		if(layer==WAVES){
 			v.y+=v.w;
 			if(!separateDynamic()) query[id*12]=v;
 		}
-		if(layer==DEPTH){
-			if(islandBed()) v=inputAt(DEPTH,request.xy);
-			v.x=p.clock.w-v.x;
-		}
-		if(layer==CLIP && islandBed() && !covered(request.xy)) v.x=1.0;
-		if(visualOnly && layer==SHADOW) v.w=float(route);
+		if(layer==DEPTH) v.x=p.clock.w-v.x;
 		query[id*12+layer+1]=v;
 	}
-	if(physics && !incident) query[id*12+SHADOW+1].w=0.0;
 }
 vec2 jitter(vec2 pos){
 	uvec3 v=uvec3(abs(pos*10.0),p.clock.y*120.0);
@@ -407,11 +342,16 @@ vec2 shadowSample(int s,vec2 at){
 		diameters.x=32.0*(1.0-sat(min(ext.x,min(ext.y,ext.z))*cfg[359].w));
 	}
 	float y=p.clock.w+shift.y+shift.w;
+	// The Forward+ receiver is at base sea level. Trace the displaced
+	// sample back to that plane along the primary light, after jitter.
+	int j=int(p.substep.z);
+	vec2 projection=j>0?(y-p.clock.w)*cfg[j+5].yz:vec2(0);
+	float terrain=getField(DEPTH,s,pos).x;
 	vec2 visibility;
 	for(int i=0;i<2;i++){
 		vec2 sampleAt=pos+(i==0?diameters.x:diameters.y)*jitter(pos);
-		bool blocked=y>getField(DEPTH,s,at).x && y<getField(DEPTH,s,sampleAt).x;
-		vec2 lighting=blocked?vec2(1.0):inputAt(SHADOW,sampleAt).xy;
+		bool blocked=y>terrain && y<getField(DEPTH,s,sampleAt).x;
+		vec2 lighting=blocked?vec2(1.0):inputAt(SHADOW,sampleAt-projection).xy;
 		if(i==0) visibility.x=lighting.x;
 		else visibility.y=lighting.y;
 	}
@@ -438,7 +378,7 @@ void shoreDistance(ivec2 cell){
 	int index=int(cfg[389].x)+pixel;
 	int src=p.pass.w*side*side;
 	vec2 pos=vec2(cell);
-	bool wet=islandBed()?maps[index].z>0.0:maps[index].x<p.clock.w+cfg[364].x;
+	bool wet=maps[index].x<p.clock.w+cfg[364].x;
 	if(p.pass.z==5){
 		blur[pixel]=wet?vec4(vec2(-65504),pos):vec4(pos,vec2(-65504));
 		return;
@@ -557,7 +497,7 @@ void main(){
 	if(p.pass.z==-5){
 		if(any(greaterThanEqual(pixel,ivec2(cfg[378].w)))) return;
 		vec2 pos=cfg[378].xy+((vec2(pixel)+0.5)/cfg[378].w-0.5)*cfg[378].z;
-		imageStore(incoming,ivec3(pixel,0),filtered(WAVES,pos,0.0));
+		imageStore(incoming,ivec3(pixel,0),inLake(pos)?vec4(0):filtered(WAVES,pos,0.0));
 		return;
 	}
 	if(p.pass.z>=5){shoreDistance(pixel);return;}
@@ -587,7 +527,20 @@ void main(){
 	vec4 g=grid(layer,s,false);
 	vec2 at=g.xy+(vec2(pixel)+0.5)*g.z-0.5*g.w;
 	if(p.pass.z==-6){
-		if(!onBeach(at) || inStream(at)) return;
+		if(inLake(at)){field[index]=vec4(0);return;}
+		if(inReach(at)){
+			vec2 uv=riverUV(at);
+			vec4 source=textureLod(riverHeight,uv,0.0);
+			float bed=textureLod(riverBed,uv,0.0).x;
+			if(bed>p.clock.w || textureLod(riverLiquid,uv,0.0).x>=0.001){
+				vec4 value=field[index];
+				value.xyz=vec3(0);
+				value.w=max(value.w,cfg[364].x+max(source.x,source.z));
+				field[index]=encodeField(layer,value);
+			}
+			return;
+		}
+		if(!onBeach(at)) return;
 		vec2 uv=beachUV(at);
 		vec4 b=textureLod(beach,uv,0.0);
 		float alpha=computeAlpha(uv,b.w);
@@ -616,13 +569,6 @@ void main(){
 	}
 	vec2 flow=layer>FLOW?getField(FLOW,s,at).xy:vec2(0);
 	vec4 result=inputAt(layer,at);
-	if(hasOwners()){
-		if(layer==LEVEL){
-			vec4 bed=inputAt(DEPTH,at);
-			if(!river() && bed.x>-65504.0) result.x+=bed.w;
-		}
-		if(layer==FLOW) result=vec4(forcingAt(at).xy,0,0);
-	}
 	if(layer==ALBEDO){
 		ivec2 entries=ivec2(cfg[389+ALBEDO].zw);
 		for(int i=0;i<entries.y;i++) if(cfg[entries.x+6*i+4].w==10.0) result=cfg[363+ALBEDO];
@@ -631,8 +577,9 @@ void main(){
 	if(layer==DYNAMIC) result=advanceWave(s,prev,at,flow,dt);
 	if(layer==WAVES) result=combine(s,at,flow);
 	if(layer==FOAM){
-		result=foam(s,prev,at,flow,dt);
-		if(inStream(at)) result.x+=injectFoam(streamLiquid,streamHeight,streamUV(at),streamRect().z,dt,true);
+		float shoreWeight=mix(1.0,cfg[363+FOAM].w,shallowCoverage(at));
+		result=foam(s,prev,at,flow,dt,shoreWeight);
+		if(inReach(at)) result.x+=injectFoam(riverLiquid,riverHeight,riverUV(at),reach().z,dt,true);
 		else if(onBeach(at)) result.x+=injectFoam(liquid,beach,beachUV(at),cfg[378].z,dt,false);
 	}
 	if(layer==ABSORB || layer==SCATTER){
@@ -643,7 +590,6 @@ void main(){
 			result.rgb=mix(result.rgb,cfg[slot].rgb,pow(1.0-sat(d/max(1e-6,shore.y)),shore.z));
 		}
 	}
-	if(hasOwners() && cfg[380].w>0.0 && (layer==ABSORB || layer==SCATTER)) result.rgb*=forcingAt(at).w;
 	if(layer==SHADOW){
 		vec2 previous=sampleGrid(SHADOW,prev,at,true).xy;
 		// Camera input holds soft/hard light visibility, distance fade and frustum mask.
@@ -664,20 +610,30 @@ void main(){
 		vec2 shadow=light.w>0.0?max(vec2(0),shadowSample(s,at)-fade):previous;
 		result=vec4(mix(previous,shadow,cfg[362].xy*dt*60.0*light.w),0,0);
 	}
+	if(layer==SHADOW && p.substep.z>0.0 && cfg[int(p.substep.z)+5].w==0.0) result=vec4(0);
 	if(layer!=WAVES) result=drawInputs(layer,s,at,result,dt);
-	if(layer==LEVEL && inStream(at)){
-		vec4 source=textureLod(streamHeight,streamUV(at),0.0);
-		result.x=max(result.x,cfg[364].x+max(source.z,source.x));
-	}else if(layer==LEVEL && river() && onBeach(at)){
+	if(layer==LEVEL && river() && onBeach(at)){
 		vec2 uv=beachUV(at);
 		vec4 source=textureLod(beach,uv,0.0);
 		// Direct level geometry precedes CrestInjectLevel (weight 1).
 		result.x=max(result.x,cfg[364].x+source.z);
 		if(computeAlpha(uv,1.0)>0.0) result.x=max(result.x,cfg[364].x+source.x);
 	}
-	if(layer==FLOW && inStream(at))
-		result.xy=injectFlow(streamFlow,result.xy,streamUV(at),g.z,true);
+	if(layer==DEPTH){
+		if(inReach(at)) result.x=textureLod(riverBed,riverUV(at),0.0).x;
+		for(int i=0;i<int(reach().w);i++){
+			int j=402+4*p.sizes.z+2*i;
+			vec4 tile=cfg[j];
+			vec2 uv=(at-tile.xy)/tile.z+0.5;
+			if(any(greaterThanEqual(abs(uv-0.5),vec2(0.5)))) continue;
+			ivec2 coord=ivec2(uv*tile.w);
+			result.x=maps[int(cfg[j+1].x)+coord.y*int(tile.w)+coord.x].x;
+		}
+	}
+	if(layer==FLOW && inReach(at))
+		result.xy+=textureLod(riverFlow,riverUV(at),log2(8.0*g.z)).yz;
 	else if(layer==FLOW && cfg[377].w>0.0 && onBeach(at))
-		result.xy=injectFlow(previousFlow,result.xy,beachUV(at),g.z,false);
+		result.xy=injectFlow(previousFlow,result.xy,beachUV(at),g.z);
+	if((layer==FOAM || layer==FLOW) && inLake(at)) result=vec4(0);
 	field[index]=encodeField(layer,result);
 }

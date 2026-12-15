@@ -44,17 +44,15 @@ func _replay(data: Data) -> void:
 		return
 	sim.constants.DepthLod = Vector4(-2, 0, 0, 0)
 	var points := PackedVector4Array()
-	var owners := PackedInt64Array()
 	var pulse := []
 	for x in [0.0, 20.0]:
 		pulse.append({"position": Vector3(x, 0, 0), "velocity": Vector3.DOWN * 2, "radius": 0.36})
 		for i in N:
-			owners.append(pulse.size())
 			points.append(Vector4(x + i * DX, 0, 0, 0))
 	for tick in range(1, 61):
 		var center := Vector2(20, 0) if tick >= 17 and tick < 42 else Vector2.ZERO
 		var scale := 8.0 if tick >= 17 and tick < 42 else 4.0
-		if not sim.submit(1.0 / 60, center, scale, points, pulse if tick <= 3 else [], 0.0, PackedVector4Array(), owners):
+		if not sim.submit(1.0 / 60, center, scale, points, pulse if tick <= 3 else []):
 			_check(false, "Contact submission")
 			break
 		var results := sim.fetch()

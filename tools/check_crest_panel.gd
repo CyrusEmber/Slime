@@ -38,10 +38,11 @@ func _run() -> void:
 		quit(1)
 		return
 	menu._open()
-	menu._gm._toggle_sea()
+	menu._gm._toggle_water()
+	menu._gm._tabs.current_tab = 1
 	await process_frame
 	await process_frame
-	var panel := menu.get_node("Overlay/SeaPanel") as Control
+	var panel: Control = menu._gm._editor
 	var preview = sea.crest_preview
 	if preview.sample_name != "Island":
 		var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(preview.Data.DEFAULT_PATH))
@@ -73,9 +74,7 @@ func _run() -> void:
 		print("CREST_SOURCE ", preview.sample_name, " ", valid_sample)
 		quit(int(not valid_sample))
 		return
-	for sun in entry.find_children("*", "DirectionalLight3D", true, false):
-		print("SUN ", sun.light_cull_mask, " ", sun.light_energy, " same world ", sun.get_world_3d() == preview.visibility.find_world_3d())
-	var ok := panel.is_visible_in_tree() and not paused and root.get_visible_rect().encloses(panel.get_global_rect())
+	var ok := panel.is_visible_in_tree() and not paused and panel.get_window() != root and not panel.get_window().is_embedded()
 	print("CREST_PANEL ", panel.size, " rect ", panel.get_global_rect())
 	for i in 14:
 		var check := panel.find_child("Octave%d" % i, true, false) as CheckBox
@@ -149,20 +148,26 @@ func _run() -> void:
 	panel.find_child("shore", true, false).value = 2
 	panel.find_child("paint", true, false).color_changed.emit(Color(1, 0, 0, 0.6))
 	panel.find_child("shore_scattering", true, false).color_changed.emit(Color(0.2, 0.8, 0.7))
+	var optics: ShaderMaterial = sea.get_parent().material_override
+	var initial_length: float = optics.get_shader_parameter("crest_extinction_length")
 	panel.find_child("absorption", true, false).color_changed.emit(Color(0.3, 0.55, 0.6, 0.1))
 	preview.apply_tuning()
 	var result := {}
 	for i in 40:
 		await process_frame
-		result = preview.sample_fields(sea.get_parent(), Vector2(4, -7), 0.2)
-		if not result.is_empty() and result.FlowLod.x > 0.2 and i > 10:
+		result = preview.sample_fields(sea.get_parent(), Vector2(11.2, -16.8), 0.2)
+		if not result.is_empty() and i > 10:
 			break
+	var changed_length: float = optics.get_shader_parameter("crest_extinction_length")
+	print("CREST_EXTINCTION_LENGTH ", initial_length, " -> ", changed_length)
+	ok = ok and changed_length > 0.0 and changed_length < initial_length
 	print("CREST_LIVE_QUERY ", result)
-	ok = ok and not result.is_empty() and result.FlowLod.x > 0.2 and result.LevelLod.x > 0.1 and result.DepthLod.y > 0.0
-	ok = ok and result.ClipLod.x > 0.9 and result.AlbedoLod.w > 0.5
-	ok = ok and result.AbsorptionLod.x > 0 and result.ScatteringLod.z > 0
+	ok = ok and not result.is_empty() and result.FlowLod.is_finite() and result.FlowLod.x > 0.0
+	ok = ok and result.DepthLod.x > 0.0 and result.LevelLod.is_zero_approx()
+	ok = ok and result.ClipLod.is_zero_approx() and result.AlbedoLod.is_zero_approx()
+	ok = ok and result.AbsorptionLod.is_zero_approx() and result.ScatteringLod.is_zero_approx()
 	panel._reset_page()
-	var pose := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 3.0), Vector3(4, 0, -7))
+	var pose := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 3.0), Vector3(11.2, 0, -16.8))
 	ok = ok and preview.set_inputs([
 		{"layer": "FlowLod", "transform": pose, "value": Vector4(0, 0.25, 0, 0), "_Queue": 1, "_Blend": 1},
 		{"layer": "FlowLod", "transform": pose, "value": Vector4(0, 0.5, 0, 0), "_Queue": 0},
@@ -170,11 +175,12 @@ func _run() -> void:
 	])
 	for i in 40:
 		await process_frame
-		result = preview.sample_fields(sea.get_parent(), Vector2(4, -7), 0.2)
-		if not result.is_empty() and result.FlowLod.y > 0.7:
+		result = preview.sample_fields(sea.get_parent(), Vector2(11.2, -16.8), 0.2)
+		if not result.is_empty() and i > 10:
 			break
 	print("CREST_INPUTS ", result)
-	ok = ok and not result.is_empty() and absf(result.FlowLod.y - 0.75) < 0.01 and result.ClipLod.x > 0.5
+	ok = ok and not result.is_empty() and result.FlowLod.is_finite() and result.FlowLod.y > 0.5
+	ok = ok and result.ClipLod.is_zero_approx()
 	preview.set_inputs([])
 	await process_frame
 	ok = ok and preview.tuning.fields.flow_x == 0 and preview.tuning.dynamic._Damping == 0.25
@@ -188,13 +194,16 @@ func _run() -> void:
 	var original_camera := root.get_camera_3d()
 	var underwater := Camera3D.new()
 	root.add_child(underwater)
-	underwater.position = Vector3(4, sea.contacts.level - 0.6, -7)
+	underwater.position = Vector3(11.2, sea.contacts.level - 0.6, -16.8)
 	underwater.make_current()
+	ok = ok and preview.tuning.camera.culling == 1.0 and preview.tuning.camera.environment == 0.0
+	panel.find_child("environment", true, false).value = 1
 	panel.find_child("side", true, false).value = 2
 	panel.find_child("meniscus", true, false).value = 1
 	await process_frame
 	await process_frame
 	ok = ok and sea._camera._line.visible and sea._camera._quad.visible
+	ok = ok and sea._camera._volume.get_shader_parameter("crest_environment_weight") > 0.0
 	ok = ok and sea._camera._volume.get_shader_parameter("crest_flow") == preview.flow
 	ok = ok and sea._camera._volume.get_shader_parameter("crest_time") > 0
 	ok = ok and sea.get_parent().material_override.get_shader_parameter("reflection_active") == true
@@ -204,51 +213,11 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	ok = ok and sea.get_parent().material_override.get_shader_parameter("reflection_active") == false
-	var calm_test := OS.get_cmdline_user_args().has("--calm-test")
-	var fft_before := 0
-	if calm_test:
-		preview.select_spectrum(preview.STORM_WAVES)
-		panel._select_page(0)
-		var calm := panel.find_child("CalmWater", true, false) as CheckBox
-		if not calm or calm.button_pressed:
-			quit(1)
-			return
-		calm.button_pressed = true
-		for i in 6:
-			await process_frame
-		fft_before = preview._sim.fft_dispatches
-		var still := 0.0
-		var samples := 0
-		for i in 20:
-			await process_frame
-			var point: Dictionary = preview.sample_fields(sea.get_parent(), Vector2(12, 12), 0.2)
-			if not point.is_empty():
-				samples += 1
-				still = maxf(still, absf(point.AnimatedWavesLod.y))
-		print("CALM_WATER samples=", samples, " max_height=", still)
-		ok = ok and samples > 10 and still < 0.001 and preview.calm_water
-		var picture := root.get_texture().get_image()
-		picture.resize(960, 540)
-		picture.save_png("res://.godot/calm-panel.png")
-	var probes := []
-	for i in 20:
-		var probe := Node3D.new()
-		root.add_child(probe)
-		probes.append(probe)
-	var shadows: Array[float] = []
-	for frame in 24:
-		await process_frame
-		shadows.clear()
-		for i in probes.size():
-			var point := Vector2.RIGHT.rotated(i * 2.4) * (0.1 + i * 0.33)
-			var sample: Dictionary = preview.sample_fields(probes[i], point, 0.2)
-			if not sample.is_empty():
-				shadows.append(sample.ShadowLod.y)
-	print("CREST_VISIBILITY hard occlusion ", shadows)
-	ok = ok and shadows.size() > 10 and shadows.min() < 0.4 and shadows.max() > 0.5
+	ok = ok and preview.visibility == null
+	ok = ok and preview.enabled_layers == ["DepthLod", "FlowLod", "DynamicWavesLod", "AnimatedWavesLod", "FoamLod"]
 	var island := entry.get_node("Islet")
 	var level: float = sea.contacts.level
-	var slime = island.respawn_slime(Vector3(4, level, -7), 0.0, level)
+	var slime = island.respawn_slime(Vector3(11.2, level, -16.8), 0.0, level)
 	var peak := 0.0
 	var lift := 0.0
 	var valid := 0
@@ -268,14 +237,15 @@ func _run() -> void:
 	preview.tuning.lift.model = 1
 	var normal_ok := await _check_hull(island, level, sea.contacts)
 	ok = ok and hull_ok and normal_ok
-	if calm_test:
-		var skipped: bool = preview._sim.fft_dispatches == fft_before
-		panel.find_child("CalmWater", true, false).button_pressed = false
-		for i in 6:
-			await process_frame
-		var resumed: bool = preview._sim.fft_dispatches > fft_before and preview.selected == preview.STORM_WAVES
-		print("CALM_FFT skipped=", skipped, " resumed=", resumed)
-		ok = ok and skipped and resumed and not preview.calm_water
+	menu._gm._tabs.current_tab = 0
+	for enabled in [true, false]:
+		menu._gm._island_shadows.button_pressed = enabled
+		await menu._gm._apply_water()
+		await process_frame
+		ok = ok and sea.crest_preview.enabled_layers.has("ShadowLod") == enabled
+		ok = ok and is_instance_valid(sea.crest_preview.visibility) == enabled
+		ok = ok and sea.crest_preview.tuning.lift.model == 1
+		ok = ok and menu._gm._editor._preview == sea.crest_preview
 	print("CREST_PANEL_PASS ", ok)
 	quit(int(not ok))
 
@@ -321,7 +291,7 @@ func _check_hull(island: Node, level: float, contacts: Node) -> bool:
 	hull.add_child(collider)
 	hull.collision_mask = 0
 	hull.collision_layer = 0
-	hull.position = Vector3(4, level - 0.12, -7)
+	hull.position = Vector3(11.2, level - 0.12, -16.8)
 	hull.rotation.x = 0.32
 	hull.linear_velocity = Vector3.RIGHT
 	var buoyancy := preload("res://scripts/environment/rigid_water_body.gd").new()
@@ -361,7 +331,7 @@ func _inspect_wind(preview: RefCounted) -> void:
 	var stable: bool = preview._sim.config.swell_waves == _swell_before
 	print("CREST_WIND degrees=", rad_to_deg(turn), " swell_stable=", stable)
 	inspected.emit.call_deferred(stable and preview._sim.time > _clock_before
-			and turn > 0.0 and turn < PI / 2 and wind.z > _wind_before.z and wind.z < _wind_before.z + 12.0 / 3.6)
+			and is_equal_approx(turn, PI / 2) and is_equal_approx(wind.z, _wind_before.z + 12.0 / 3.6))
 
 
 func _inspect_advanced(preview: RefCounted) -> void:

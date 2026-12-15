@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="SlimeFormTable" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/form_table.gd" id="1_table"]
+[ext_resource type="Script" path="res://scripts/slime_forms/form_data.gd" id="2_form"]
+[ext_resource type="Resource" path="res://data/items/shared/water.tres" id="3_water"]
+[ext_resource type="Resource" path="res://data/items/shared/stone.tres" id="4_stone"]
+
+[sub_resource type="Resource" id="Form_water"]
+resource_name = "Water"
+script = ExtResource("2_form")
+id = "water"
+body_type = "soft"
+display_name = "Water"
+description = "A soft body that can squeeze through narrow gaps."
+preset_path = "res://data/slime_forms/water.json"
+base_mass_kg = 1
+base_relative_density = 0.9
+inventory_color = Color(0.211765, 0.360784, 0.45098, 0.768627)
+inventory_slots = 8
+internal_environment = "wet"
+growth_item = ExtResource("3_water")
+
+[sub_resource type="Resource" id="Form_stone"]
+resource_name = "Armored Stone"
+script = ExtResource("2_form")
+id = "stone"
+body_type = "rigid"
+display_name = "Armored Stone"
+description = "Rigid plates protect a gel core."
+preset_path = "res://data/slime_forms/stone.json"
+base_mass_kg = 2.6
+base_relative_density = 2.6
+inventory_color = Color(0.36, 0.32, 0.28, 0.768627)
+inventory_slots = 8
+internal_environment = "dry"
+growth_item = ExtResource("4_stone")
+
+[sub_resource type="Resource" id="Form_rock"]
+resource_name = "Solid Rock"
+script = ExtResource("2_form")
+id = "rock"
+body_type = "rigid"
+display_name = "Solid Rock"
+description = "A solid body that rolls without jumping."
+preset_path = "res://data/slime_forms/rock.json"
+base_mass_kg = 2.6
+base_relative_density = 2.6
+inventory_color = Color(0.30, 0.29, 0.28, 0.768627)
+inventory_slots = 8
+internal_environment = "dry"
+growth_item = ExtResource("4_stone")
+
+[sub_resource type="Resource" id="Form_fire"]
+resource_name = "Fire"
+script = ExtResource("2_form")
+id = "fire"
+body_type = "soft"
+display_name = "Fire"
+description = "A light, soft body with a hot interior."
+preset_path = "res://data/slime_forms/water.json"
+base_mass_kg = 0.3
+base_relative_density = 0.3
+inventory_color = Color(0.58, 0.25, 0.14, 0.768627)
+inventory_slots = 8
+internal_environment = "hot"
+
+[sub_resource type="Resource" id="Form_ice"]
+resource_name = "Ice"
+script = ExtResource("2_form")
+id = "ice"
+body_type = "rigid"
+display_name = "Ice"
+description = "A rigid body that floats when empty."
+preset_path = "res://data/slime_forms/rock.json"
+base_mass_kg = 0.92
+base_relative_density = 0.92
+inventory_color = Color(0.32, 0.56, 0.68, 0.768627)
+inventory_slots = 6
+internal_environment = "cold"
+
+[resource]
+script = ExtResource("1_table")
+forms = Array[ExtResource("2_form")]([SubResource("Form_water"), SubResource("Form_stone"), SubResource("Form_rock"), SubResource("Form_fire"), SubResource("Form_ice")])
