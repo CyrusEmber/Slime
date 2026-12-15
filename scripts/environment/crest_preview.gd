@@ -684,6 +684,10 @@ func _collect_spheres(delta: float, field: Node) -> Array:
 	if field:
 		spheres.append_array(field.hulls.values())
 		field.hulls.clear()
+		for bubble in field.boiling:
+			if spheres.size() >= Solver.MAX_SPHERES:
+				break
+			spheres.append(bubble.duplicate())
 	for sphere in spheres:
 		var sample: Dictionary = _samples.get(sphere.get("query_id", _last_id), {})
 		if not sample.is_empty():

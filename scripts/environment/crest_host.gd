@@ -89,6 +89,7 @@ func switch_water(sample: String, district: Node3D, guid: String) -> bool:
 	_bound = false
 	_elapsed = 0.0
 	contacts.hulls.clear()
+	contacts.wet = false
 	contacts.lift = 0.0
 	old.close()
 	return true
@@ -172,6 +173,9 @@ func sample(body: Node3D, at: Vector2, radius: float, include_clipped := false) 
 	var probe := 0 if support else -1
 	var result := crest_preview.sample_fields(body, at, radius, probe)
 	if result.is_empty():
+		if body == contacts.target:
+			contacts.wet = false
+			contacts.lift = 0.0
 		return {"valid": false, "height": 0.0, "slope": Vector2.ZERO,
 				"normal": Vector3.UP, "velocity": Vector2.ZERO, "depth": 0.0, "tick": -1}
 	var key = body.get_instance_id()
@@ -185,6 +189,7 @@ func sample(body: Node3D, at: Vector2, radius: float, include_clipped := false) 
 			"slope": result.slope, "normal": result.normal, "tick": result.tick,
 			"surface_velocity": result.surface_velocity, "velocity": Vector2(result.FlowLod.x, result.FlowLod.y)}
 	if body == contacts.target:
+		contacts.wet = wet
 		contacts.lift = sample_data.height
 		if support:
 			var incident: bool = crest_preview.floating_box._Layer == AFTER_ANIMATED_WAVES

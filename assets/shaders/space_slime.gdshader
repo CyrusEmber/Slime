@@ -3,6 +3,10 @@ render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
 
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+#include "res://assets/shaders/environment/crest_cascade.gdshaderinc"
+uniform sampler2DArray crest_displacement : filter_linear, repeat_disable;
+uniform bool has_surface = false;
+uniform float radius;
 uniform float margin;
 uniform float water_level;
 uniform float breath = 1.0;
@@ -66,8 +70,21 @@ void fragment() {
 	float light = 1.0 - smoothstep(0.047, 0.071 + aa, length(eye));
 	color += vec3(0.87, 0.95, 1.0) * eyes.x * (light * 3.5 + halo * 0.48 * eyes.y);
 	ALBEDO = color;
-	// The opaque screen copy omits the sea. Let the actual water show through.
-	float dry = smoothstep(-0.2, 0.2, NODE_POSITION_WORLD.y - water_level);
-	float transmission = mix(0.025, 0.84, dry);
-	ALPHA = coverage * clamp(transmission + rim + glint + flash + eyes.x * light, 0., 1.);
+	// Reconstruct the front of the breathing sphere, not the billboard's centre plane.
+	vec3 front = (INV_VIEW_MATRIX * vec4(VERTEX + vec3(0., 0., radius * breath * z), 1.)).xyz;
+	float surface = water_level;
+	if (has_surface) {
+		vec3 lod = cascade(front.xz);
+		vec2 rest = front.xz - sample_lod(crest_displacement, front.xz, lod).xz;
+		surface += sample_lod(crest_displacement, rest, lod).y;
+	}
+	float height = front.y - surface;
+	float dry = smoothstep(-0.014, 0.014, height);
+	// The screen copy excludes transparent water. Keep the rendered sea behind the lens.
+	vec4 hit = INV_VIEW_MATRIX * scene;
+	float above = smoothstep(-0.08, 0.08, hit.y / max(hit.w, 0.00001) - water_level);
+	float transmission = mix(0.055, 0.84, mix(1.0, above, safe));
+	float highlights = rim + glint + flash + eyes.x * light;
+	float visibility = mix(0.42 * exp(2.0 * min(height, 0.0)), 1.0, dry);
+	ALPHA = coverage * visibility * clamp(mix(0.025, transmission, dry) + highlights, 0., 1.);
 }
