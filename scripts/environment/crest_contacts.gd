@@ -93,6 +93,7 @@ func track_player(slime: SoftBody3D, height: float) -> void:
 	if is_instance_valid(target):
 		_release_player()
 	target = slime
+	target.water_skin = preload("res://scripts/environment/crest_skin.gd").new()
 	level = height
 	lift = 0.0
 	target.water_sampler = sea
@@ -108,6 +109,7 @@ func _release_player() -> void:
 	if is_instance_valid(sea):
 		sea.crest_preview.forget_body(target)
 	target.water_sampler = null
+	target.water_skin = null
 	target = null
 
 

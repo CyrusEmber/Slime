@@ -1,6 +1,7 @@
 extends SoftBody3D
 
 const AnchorCrawl = preload("res://scripts/slime_anchor_crawl.gd")
+const WaterSkin = preload("res://scripts/environment/crest_skin.gd")
 const MIN_IMPACT_SPEED := 0.8
 const LANDING_IMPACT_DAMPING := 0.65
 const ANCHOR_GRAB_SPEED := 0.85
@@ -86,7 +87,7 @@ var water_sampler: Node
 var _water_recovering := false
 var _water_support := Vector3.ZERO
 var _water_generation := -1
-var water_skin := preload("res://scripts/environment/crest_skin.gd").new()
+var water_skin: WaterSkin
 var _water_lift := 0.0
 var water_force := Vector3.ZERO
 var _water_slope := Vector2.ZERO
@@ -407,7 +408,7 @@ func _check_water_contact(velocity: Vector3) -> void:
 	# A small gap between the two thresholds keeps the deforming skin from retriggering.
 	var depth := level + _water_lift - _lowest_point.y
 	var at := Vector2(_lowest_point.x, _lowest_point.z)
-	if water_skin.area > 0.0:
+	if water_skin and water_skin.area > 0.0:
 		at = water_skin.footprint
 	var in_water := depth > (WATER_EXIT_DEPTH if _in_water else WATER_ENTRY_DEPTH)
 	if in_water == _in_water:
