@@ -45,6 +45,14 @@ func _run() -> void:
 		var passed := await _recovery(entry.get_node("Islet"), sea)
 		quit(int(not passed))
 		return
+	if OS.get_cmdline_user_args().has("--loads"):
+		var passed := await _loads(entry.get_node("Islet"), sea)
+		quit(int(not passed))
+		return
+	if OS.get_cmdline_user_args().has("--steering"):
+		var passed := await _steering(entry.get_node("Islet"), sea)
+		quit(int(not passed))
+		return
 	var cpu := []
 	var gpu := []
 	var ages := []
@@ -73,6 +81,101 @@ func _run() -> void:
 		return
 	var saved := root.get_texture().get_image().save_png(path)
 	quit(int(saved != OK or ages.size() != 120))
+
+
+func _steering(island: Node, sea: Node) -> bool:
+	var preview = sea.crest_preview
+	var stream = sea.stream
+	var currents := 0.0
+	var observations := 0
+	for frame in 240:
+		await process_frame
+		for i in range(1, 8):
+			var t := i / 8.0
+			var at: Vector2 = stream._head + stream.AXIS * (t * stream._length) + stream.AXIS.orthogonal() * 0.32 * sin(t * TAU)
+			var sample: Dictionary = preview.sample_fields(sea.get_parent(), at, 0.5, 500 + i)
+			if frame >= 120 and not sample.is_empty() and sample.shallow_depth > 0 and sample.ClipLod.x < 0.5:
+				currents += Vector2(sample.flow_velocity.x, sample.flow_velocity.z).dot(stream.AXIS)
+				observations += 1
+	var flow: Vector3 = Vector3(stream.AXIS.x, 0, stream.AXIS.y) * currents / maxi(1, observations)
+	var direction := flow.normalized()
+	var floating := preload("res://scripts/environment/crest_floating.gd")
+	var factors: Dictionary = preview.floating_box._Drag
+	var upstream := floating.drag(Basis.IDENTITY, -direction - flow, factors).dot(direction)
+	var downstream := floating.drag(Basis.IDENTITY, direction - flow, factors).dot(-direction)
+	print("REACH count=", observations, " current=", flow, " effort=", upstream, "/", downstream)
+	preview.set_calm_water(true)
+	island.course.player_state.spawn("water", Vector3(4, sea.contacts.level - 0.215, -7))
+	var slime: SoftBody3D = sea.contacts.target
+	var headings := PackedVector3Array()
+	var foam := 0.0
+	var wake := 0.0
+	for frame in 240:
+		await physics_frame
+		if frame == 30:
+			Input.action_press("move_right")
+		if frame == 75:
+			Input.action_release("move_right")
+			Input.action_press("move_forward")
+		if frame == 120:
+			Input.action_release("move_forward")
+		if frame in [74, 119, 239]:
+			var motion: Vector3 = slime.body_velocity()
+			headings.append(Vector3(motion.x, 0, motion.z))
+		for source in slime.water_skin.sources:
+			var sample: Dictionary = preview._samples.get(source.query_id, {})
+			if not sample.is_empty():
+				foam = maxf(foam, sample.FoamLod.x)
+				wake = maxf(wake, absf(sample.DynamicWavesLod.x))
+	print("STEERING velocities=", headings, " foam=", foam, " wake=", wake, " crowns=", sea.contacts.crossings)
+	return observations > 0 and currents > 0 and upstream > downstream and headings[0].length() > 0.0 \
+			and headings[1].length() > headings[2].length() and headings[0].dot(headings[1].normalized()) < 0.5 \
+			and foam > 0 and wake > 0 and sea.contacts.crossings == 0
+
+
+func _loads(island: Node, sea: Node) -> bool:
+	var level: float = sea.contacts.level
+	var player = island.course.player_state
+	sea.crest_preview.set_calm_water(true)
+	player.spawn("water", Vector3(4, level - 0.1, -7))
+	var slime: SoftBody3D = sea.contacts.target
+	var dry_mass := slime.total_mass
+	var density: float = dry_mass / (slime.buoyancy_density() * slime.volume())
+	var heights := PackedFloat32Array()
+	var full := 0
+	for ratio in [0.0, 0.4, 5.8, 0.0]:
+		var volume := 0.05 if ratio > 0 else 0.0
+		var load_mass: float = density * ratio * volume
+		player.apply_load(load_mass, volume)
+		if not is_equal_approx(slime.total_mass, dry_mass + load_mass) or slime._cargo_volume != volume:
+			return false
+		for frame in (240 if heights.size() == 3 else 180):
+			await physics_frame
+			if not is_instance_valid(slime) or not slime.body_center().is_finite():
+				return false
+			var skin = slime.water_skin
+			if skin.submerged > 0.0 and skin.area == 0.0:
+				if not skin.sources.is_empty() or absf(skin.lift - density * 9.81 * (skin.submerged + volume)) > 0.0001:
+					return false
+				full += 1
+		heights.append(slime.body_center().y - level)
+	print("LOADS empty/wood/stone/released=", heights, " full=", full)
+	if heights[1] <= heights[2] or heights[3] <= heights[2] or full == 0:
+		return false
+	var start := Vector3(4, level - 0.55, -7)
+	var old_id := slime.get_instance_id()
+	player.spawn("stone", start)
+	for frame in 60:
+		await physics_frame
+	var stone: Vector3 = player.body.body_center()
+	var before: int = sea.contacts.crossings
+	var retired: bool = not sea.crest_preview._samples.has(old_id)
+	player.spawn("water", stone)
+	for frame in 240:
+		await physics_frame
+	var end: Vector3 = player.body.body_center()
+	print("FORM stone=", stone.y, " water=", end.y, " retired=", retired, " crowns=", sea.contacts.crossings - before)
+	return retired and stone.y < start.y and end.y > stone.y and sea.contacts.crossings == before
 
 
 func _recovery(island: Node, sea: Node) -> bool:
@@ -144,9 +247,22 @@ func _calm_entry(island: Node, sea: Node) -> bool:
 	var last_tick := -1
 	var observations := 0
 	var player_width := 0.0
+	var max_sources := 0
+	var max_drops := 0
+	var max_bubbles := 0
+	var max_submerged := 0.0
+	var max_foam := 0.0
+	var first_crown := -1
 	for frame in 360:
 		await physics_frame
-		if frame in [45, 330] and OS.get_cmdline_user_args().has("--entry-views"):
+		var spray = sea.contacts.spray
+		if first_crown < 0 and not spray._crowns.is_empty():
+			first_crown = frame
+		max_sources = maxi(max_sources, slime.water_skin.sources.size())
+		max_submerged = maxf(max_submerged, slime.water_skin.submerged)
+		max_drops = maxi(max_drops, spray.active_count())
+		max_bubbles = maxi(max_bubbles, spray._drops.filter(func(drop): return drop.bubble).size())
+		if (frame in [45, 330] or (first_crown >= 0 and frame - first_crown in [6, 12])) and OS.get_cmdline_user_args().has("--entry-views"):
 			var view := root.get_texture().get_image()
 			view.resize(960, 540, Image.INTERPOLATE_LANCZOS)
 			if view.save_png("res://.godot/entry-%d.png" % frame) != OK:
@@ -160,6 +276,7 @@ func _calm_entry(island: Node, sea: Node) -> bool:
 			observations += 1
 			player_width = player.width
 			raw_peak = maxf(raw_peak, absf(player.DynamicWavesLod.x))
+			max_foam = maxf(max_foam, player.FoamLod.x)
 			var state: Dictionary = preview._probes[slime.get_instance_id()]
 			if state.has("support_velocity"):
 				support_peak = maxf(support_peak, absf(player.after_animated.y))
@@ -181,6 +298,13 @@ func _calm_entry(island: Node, sea: Node) -> bool:
 	print("CALM_ENTRY samples=", samples, " peak=", peak, " late=", late, " body_range=", high-low, " lift=", lift)
 	print("CALM_PLAYER observations=", observations, " width=", player_width, " raw_peak=", raw_peak,
 			" support_peak=", support_peak, " speed_peak=", speed_peak, " support_speed=", filtered_speed_peak)
+	print("CONTACT_SKIN volume=", max_submerged, " sources=", max_sources, " crowns=", sea.contacts.crossings,
+			" first=", first_crown, " drops=", max_drops, " bubbles=", max_bubbles, " returned=", sea.contacts.returned,
+			" foam=", max_foam, " remaining=", sea.contacts.spray.active_count(), " overflow=", preview.dropped)
+	if OS.get_cmdline_user_args().has("--skin") and not (max_sources > 1 and max_submerged > 0.0 \
+			and sea.contacts.crossings == 1 and max_drops > max_bubbles and max_bubbles > 0 \
+			and sea.contacts.returned > 0 and sea.contacts.spray.active_count() == 0 and preview.dropped == 0):
+		return false
 	if OS.get_cmdline_user_args().has("--contact-entry"):
 		return samples >= 350 and peak > 0 and peak <= 0.06 and late < 0.01 and lift > 0 and high-low < 0.01 \
 				and observations >= 350 and raw_peak > 0 and support_peak <= 0.0001 and filtered_speed_peak <= 0.0001

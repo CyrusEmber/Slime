@@ -50,17 +50,8 @@
 
 ## 通过标准
 
-全部判据通过后进入阶段 2。
+全部判据通过，才算阶段 1 验收完成。后续原型可以独立试验，进度见[路线图](../roadmap.md)。自动测试不能代替第 17–19 项的真人观察。
 
 ## 记录格式
 
-每轮记录写成 `../iterations/YYYY-MM-DD-<label>.md`，包含：
-
-```
-ITERATION <label>
-date: YYYY-MM-DD
-changed: <what changed>
-before: <metric> <value>
-after:  <metric> <value>
-verdict: keep | revert | continue
-```
+按[迭代模板](../iterations/0000-template.md)记录版本、改动、前后测量和结论。盲测另记每位玩家的耗时、操作差异回答与主动换形次数。

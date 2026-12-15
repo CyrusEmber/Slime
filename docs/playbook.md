@@ -1,21 +1,27 @@
 # Working on Slime
 
-[AGENTS.md](../AGENTS.md) is the short workflow. Keep each rule in one place.
-Use a focused regression test for a fix. Use `./verify.ps1` for integration.
-It checks module ownership, generated entries, Python tooling and headless gameplay including all folding modes.
-Use `./verify.ps1 -Quick` for just the checks that do not launch Godot.
-For Python tooling install NumPy and Pillow. Set `SLIME_PYTHON` to a Python 3.11+ executable if needed.
-OpenSpec is optional. Use `./verify.ps1 -Quick -Spec pcg-terrain` to validate a changed plan. This uses the installed CLI or a cached OpenSpec 2.4.0 through offline npm.
+[Named checks](../AGENTS.md#running-slime-on-windows) run selected gameplay tests. `-Quick` checks module ownership, generated entries and Python tooling. The full suite adds headless gameplay and all folding modes.
 
-Put current interfaces, tunable keys, verification and known pitfalls in the relevant module guide.
-List owned scripts in its `owner_files` header and use `data/file.json#nested.key` for checked settings.
-Record a design decision only if it will help a future contributor choose between significant alternatives.
+## Local setup
+
+For Python tooling install NumPy and Pillow. Set `SLIME_PYTHON` to a Python 3.11+ executable if needed.
+On Windows install pywin32 for Godot tests and captures. Desktop runs leave automatic log files off.
+The PowerShell launchers look for Godot 4.7.2 Mono under `D:\Godot` or `E:\Godot`. Set `GODOT` to override the executable.
+Windows checks keep up to 4 MiB of combined output in memory per process tree. Exceeding this limit or the timeout (180 s per test, 900 s per capture) fails the check and stops its processes.
+
+## Maintaining project docs
+
+Routine fixes need only the affected guide or contract. Keep [design intent](design/README.md), [playable scope](design/roadmap.md) and [lasting technical decisions](decisions/) separate. Link to existing evidence.
+
+[Module guides](modules/) own current interfaces, settings, checks and pitfalls. List scripts in `owner_files` and use `data/file.json#nested.key` for checked settings.
+
+For coordinated changes, keep plans in `openspec/changes/`. Use `-Spec <name>` with verification for strict validation via the installed CLI or cached OpenSpec 2.4.0. Checked tasks alone do not establish acceptance. Archive accepted changes with `openspec archive <name>`, verify the [resulting specs](../openspec/specs/) and update live links.
 
 ## Visual rounds
 
-On Windows, install pywin32 for GPU captures and set ` = & ./tools/godot-path.ps1 -Console`. Use `python tools/capture.py --script res://tools/shoot.gd -- label hero` or the same wrapper with other render scripts. It runs Godot on a separate desktop without switching focus.
+For direct Python captures on Windows, set `$env:GODOT = & ./tools/godot-path.ps1 -Console` in PowerShell unless `GODOT` is set or Godot is on PATH. Use `tools/capture.py` with the relevant render script to run Godot on a separate desktop without switching focus.
 
-For a small adjustment inspect the affected view. For a significant change use the [visual contract](contract.md) and the following loop.
+For significant changes, use the [visual contract](contract.md) to judge the result.
 
 1. Define what should be visible. On the chosen base revision capture the relevant views before editing, e.g. `python tools/capture.py --script res://tools/shoot.gd -- base_9e0c97c hero reef`.
 2. Use fresh labels. Run `python tools/round.py candidate_01 base_9e0c97c hero reef`. Compare the reference, baseline and candidate at the same camera settings and playback speed. Fix clear misses and repeat against the same baseline.

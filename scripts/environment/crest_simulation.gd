@@ -21,6 +21,7 @@ var level := 0.0
 var constants := {}
 var maps := {}
 var _inputs: Array = []
+var _returns := 0
 var _rd: RenderingDevice
 var _buffers: Array[RID] = []
 var _programs: Array[Array] = []
@@ -336,9 +337,12 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 		params.append(Vector4(body.get("_VelocityOffset", 0.04), body.get("_WeightVerticalMultiplier", 0.5),
 				body.get("_InnerSphereOffset", 0.109), body.get("_InnerSphereMultiplier", 1.55)))
 		params.append(Vector4(travel.x, travel.y, 2.0 if body.get("_BoostLargeWaves", false) else 1.0, body.get("owner", 0)))
+	var inputs := _inputs
+	if config.source_path == Data.ISLAND_PATH and config.layers[Data.FOAM]._Enabled:
+		inputs = _inputs + contact_foam(spheres, MAX_INPUTS - _inputs.size())
 	for i in Data.ORDER.size():
 		params[389 + i].z = params.size()
-		for item in _inputs:
+		for item in inputs:
 			if item.layer != Data.ORDER[i]:
 				continue
 			params[389 + i].w += 1
@@ -359,6 +363,23 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 		params[363 + Data.WAVES].w = params.size()
 		params.append_array(config.swell_waves)
 	return params
+
+
+## Transient additive FoamLod inputs. Do not invalidate the domain or
+## persist these in a preset. The foam pass owns advection and decay.
+static func contact_foam(spheres: Array, capacity: int) -> Array:
+	var result := []
+	for sphere in spheres:
+		if result.size() >= capacity:
+			break
+		var speed: float = sphere.get("shear", 0.0)
+		if speed <= 0.0 or sphere._Weight <= 0.0:
+			continue
+		var diameter: float = 2.0 * sphere.radius
+		var pose := Transform3D(Basis.from_scale(Vector3.ONE * diameter), sphere.position)
+		result.append({"layer": "FoamLod", "transform": pose, "_Blend": 1, "_FeatherWidth": 0.25,
+				"value": Vector4(speed * sphere._Weight / diameter, 0, 0, 0)})
+	return result
 
 
 func set_inputs(items: Array) -> void:
@@ -522,6 +543,13 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 	for request in requests:
 		if not request.is_finite() or request.z < 0:
 			return false
+	# A delayed frame can run several wave steps. Keep ballistic impacts
+	# at the end of the buffer so only the first step in each view sees them.
+	_returns = 0
+	if config.source_path == Data.ISLAND_PATH and spheres.any(func(item): return item.get("secondary", false)):
+		var hits := spheres.filter(func(item): return item.get("secondary", false))
+		_returns = hits.size()
+		spheres = spheres.filter(func(item): return not item.get("secondary", false)) + hits
 	var params := _parameters(center, scale, spheres)
 	if params.is_empty():
 		return false
@@ -637,7 +665,10 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 		var persistent := i in Data.PERSISTENT
 		var count := counts[i]
 		var groups := ceili(layer.size_px / 8.0)
+		var sphere_count := push.decode_s32(24)
 		for step in maxi(1, count):
+			if i == Data.DYNAMIC and _returns:
+				push.encode_s32(24, sphere_count if step == 0 else sphere_count - _returns)
 			push.encode_s32(0, i)
 			push.encode_s32(4, -1)
 			push.encode_s32(8, 0)
@@ -696,7 +727,8 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 			if persistent:
 				push.encode_s32(8, 1)
 				_dispatch(list, push, groups, groups, config.slices)
-			layer.fresh = false
+		push.encode_s32(24, sphere_count)
+		layer.fresh = false
 	if not _requests.is_empty():
 		push.encode_s32(8, 2)
 		_dispatch(list, push, ceili(_requests.size() / 8.0), 1, 1)

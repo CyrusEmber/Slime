@@ -1,30 +1,16 @@
-# NNNN / YYYY-MM-DD — Title
+# YYYY-MM-DD · 标题
 
-> status: open | settled | abandoned
+> 文件名 `YYYY-MM-DD-<label>.md` · 版本或提交号 · status: open | settled | accepted | abandoned
 
-## 这一轮想验证什么
-
-一句话。必须是可测的假设，不是“让它更好玩”。
-
-## 改了什么
-
-- 参数 / 机制 / 场景，逐条列出
-
-## 结果
+写明要验证的变化，链接对应判据。每项测量沿用同一单位。
 
 ```
-metric      before   after
-<key>       <val>    <val>
+ITERATION <label>
+date: YYYY-MM-DD
+changed: <what changed>
+before: <metric> <value>
+after: <metric> <value>
+verdict: keep | revert | continue
 ```
 
-## 结论
-
-keep | revert | continue — 以及一句话理由。
-
-## 学到的事
-
-只写对比表或验收判据里还没有的结论。若学到的东西改变了设计，同步改对应设计文档。
-
-## 下一步
-
-一个动作，不是清单。
+说明结论依据和下一步。若有验收，注明日期、验收人、范围和仍待试玩的项目。设计取舍改变时更新对应主题页。

@@ -86,6 +86,7 @@ var water_sampler: Node
 var _water_recovering := false
 var _water_support := Vector3.ZERO
 var _water_generation := -1
+var water_skin := preload("res://scripts/environment/crest_skin.gd").new()
 var _water_lift := 0.0
 var water_force := Vector3.ZERO
 var _water_slope := Vector2.ZERO
@@ -257,12 +258,19 @@ func _physics_process(delta: float) -> void:
 		_water_slope = _water_slope.lerp(water.slope, 1.0 - exp(-delta * 18.0))
 		if "crest_preview" in water_sampler and water_sampler.crest_preview:
 			var floating := preload("res://scripts/environment/crest_floating.gd")
-			var acceleration := floating.slime_acceleration(water_sampler.crest_preview.floating_box,
-					water, _center, pow(3.0 * _volume / (4.0 * PI), 1.0 / 3.0), float(_water.level), vel)
+			var island: bool = water_sampler.crest_preview.sample_name == "Island"
+			var changed: bool = water.has("generation") and _water_generation != water.generation
+			var acceleration := Vector3.ZERO
+			if island:
+				acceleration = water_skin.solve(self, water, float(_water.level), delta, changed)
+			else:
+				acceleration = floating.slime_acceleration(water_sampler.crest_preview.floating_box,
+						water, _center, pow(3.0 * _volume / (4.0 * PI), 1.0 / 3.0), float(_water.level), vel)
 			confirm_contact = water.status != "unavailable"
-			if water.has("generation") and _water_generation != water.generation:
+			if changed:
 				_water_generation = water.generation
 				_water_recovering = false
+				_water_lift = water.height
 				_in_water = water.valid and float(_water.level) + water.height - _lowest_point.y > WATER_ENTRY_DEPTH
 				confirm_contact = false
 			if water.status == "dry":
@@ -279,8 +287,11 @@ func _physics_process(delta: float) -> void:
 			water_force = acceleration * total_mass
 			if diving and not acceleration.is_zero_approx() and (water.valid or water.get("estimate", false)):
 				water_force.y -= (total_mass - _cargo_mass) * float(_water.dive_accel_mps2)
-			for i in _points.size():
-				apply_force(i, water_force / _points.size())
+			if island:
+				water_skin.apply(self, water_force, _water_recovering)
+			else:
+				for i in _points.size():
+					apply_force(i, water_force / _points.size())
 		else:
 			var flow: Vector2 = water_sampler.current
 			_apply_water_forces(vel - Vector3(flow.x, 0.0, flow.y), diving)
@@ -395,13 +406,16 @@ func _check_water_contact(velocity: Vector3) -> void:
 	var level := float(_water.get("level", 0.0))
 	# A small gap between the two thresholds keeps the deforming skin from retriggering.
 	var depth := level + _water_lift - _lowest_point.y
+	var at := Vector2(_lowest_point.x, _lowest_point.z)
+	if water_skin.area > 0.0:
+		at = water_skin.footprint
 	var in_water := depth > (WATER_EXIT_DEPTH if _in_water else WATER_ENTRY_DEPTH)
 	if in_water == _in_water:
 		return
 	_in_water = in_water
 	var crossing_speed := -velocity.y if in_water else velocity.y
 	if crossing_speed > 0.8:
-		water_surface_crossed.emit(Vector2(_lowest_point.x, _lowest_point.z), velocity)
+		water_surface_crossed.emit(at, velocity)
 
 func _handle_landing(velocity: Vector3) -> void:
 	if _was_on_ground or not _on_ground:

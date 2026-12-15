@@ -71,6 +71,8 @@ var _domain_level := 0.0
 var revision := 0
 var rejected := 0
 var dropped := 0
+var merged := 0
+var overflow := {}
 var _time := 0.0
 var _texel := 0.0
 var _max_slice := 0
@@ -93,7 +95,7 @@ func _forget(id: Variant) -> void:
 	_requests.erase(id)
 
 
-func sample_fields(owner: Node3D, position: Vector2, radius: float, probe := -1, point_y := NAN) -> Dictionary:
+func sample_fields(owner: Node, position: Vector2, radius: float, probe := -1, point_y := NAN) -> Dictionary:
 	var body := owner.get_instance_id()
 	var id = body if probe < 0 else Vector2i(body & 0x7fffffff, probe)
 	var width := maxf(radius, 0.01)
@@ -111,14 +113,11 @@ func sample_fields(owner: Node3D, position: Vector2, radius: float, probe := -1,
 		_probes[id] = state
 	state.position = position
 	state.requested = tick
-	if _requests.size() < Solver.MAX_QUERIES / 4 or _requests.has(id):
-		_requests[id] = {"position": position, "point_y": point_y, "width": width, "body": body, "probe": probe,
-				"physical": sample_name == "Island" and enabled_layers.has("DynamicWavesLod")
-						and (domain != 0 or (_sim.stream != null and _sim.stream.contains(position)))
-						and (owner is SoftBody3D or owner is RigidBody3D),
-				"generation": state.generation, "domain": state.domain, "revision": revision}
-	else:
-		dropped += 1
+	_requests[id] = {"position": position, "point_y": point_y, "width": width, "body": body, "probe": probe,
+			"physical": sample_name == "Island" and enabled_layers.has("DynamicWavesLod")
+					and (domain != 0 or (_sim.stream != null and _sim.stream.contains(position)))
+					and (owner is SoftBody3D or owner is RigidBody3D),
+			"generation": state.generation, "domain": state.domain, "revision": revision}
 	var sample: Dictionary = _samples.get(id, {})
 	if sample.is_empty() or tick - sample.tick >= EXPIRY or position.distance_to(sample.position) > MAX_TRAVEL:
 		return {}
@@ -708,6 +707,80 @@ func upload_foam(pixels: PackedVector4Array) -> void:
 		RenderingServer.call_on_render_thread(_sim.update_foam_map.bind(pixels))
 
 
+func limit_queries(batch: Dictionary) -> Dictionary:
+	if batch.size() <= Solver.MAX_QUERIES / 4:
+		return batch
+	var ids := batch.keys()
+	for id in ids:
+		var request: Dictionary = batch[id]
+		var priority: int = 0 if request.body == _last_id else (1 if request.physical else 3)
+		if priority == 1 and request.probe >= 0:
+			priority = 2
+		request.rank = Vector4(priority, request.position.distance_squared_to(Vector2(_last_position.x, _last_position.z)),
+				-request.width, request.probe)
+	ids.sort_custom(func(a, b):
+		if batch[a].rank == batch[b].rank:
+			return batch[a].body < batch[b].body
+		return batch[a].rank < batch[b].rank)
+	var retained := {}
+	for id in ids.slice(0, Solver.MAX_QUERIES / 4):
+		retained[id] = batch[id]
+	overflow.queries = ids.slice(retained.size())
+	dropped += batch.size() - retained.size()
+	return retained
+
+
+func limit_contacts(items: Array) -> Array:
+	if items.size() <= Solver.MAX_SPHERES:
+		return items
+	# Order by player, proximity and footprint. Give each body a socket
+	# before filling extra sockets. Only merge within a body and domain.
+	var groups := {}
+	for item in items:
+		var key := Vector2i(item.query_id.x, item.get("owner", 0))
+		if item.get("secondary", false):
+			key = item.query_id
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(item)
+	var ranked := []
+	for group in groups.values():
+		group.sort_custom(func(a, b): return a.query_id < b.query_id)
+		for i in group.size():
+			var item: Dictionary = group[i]
+			item.rank = Vector4(0 if item.get("player", false) else (3 if item.get("secondary", false) else 1 + mini(i, 1)),
+					item.position.distance_squared_to(_last_position), -item.radius, 0)
+			ranked.append(item)
+	ranked.sort_custom(func(a, b): return a.query_id < b.query_id if a.rank == b.rank else a.rank < b.rank)
+	var kept := ranked.slice(0, Solver.MAX_SPHERES, 1, true)
+	overflow.accepted = kept.map(func(item): return item.query_id)
+	overflow.merged = []
+	overflow.omitted = []
+	for item in ranked.slice(Solver.MAX_SPHERES):
+		var closest := {}
+		var distance := INF
+		for other in kept:
+			if item.get("secondary", false) or other.query_id.x != item.query_id.x or other.owner != item.owner:
+				continue
+			var d: float = other.position.distance_squared_to(item.position)
+			if d < distance:
+				closest = other
+				distance = d
+		if closest.is_empty():
+			overflow.omitted.append(item.query_id)
+			dropped += 1
+			continue
+		var weight: float = closest._Weight + item._Weight
+		var share: float = item._Weight / weight if weight > 0.0 else 0.5
+		closest.position = closest.position.lerp(item.position, share)
+		closest.velocity = closest.velocity.lerp(item.velocity, share)
+		closest.radius = sqrt(lerpf(closest.radius ** 2, item.radius ** 2, share))
+		closest._Weight = weight
+		overflow.merged.append(item.query_id)
+		merged += 1
+	return kept
+
+
 func step(delta: float, field: Node) -> void:
 	if not ready:
 		return
@@ -715,7 +788,9 @@ func step(delta: float, field: Node) -> void:
 	if field and is_instance_valid(field.target) and field.radius > 0:
 		var body: SoftBody3D = field.target
 		var pos: Vector3 = field.target.body_center()
-		if _last_id == body.get_instance_id() and delta > 0.0:
+		if sample_name == "Island":
+			spheres.append_array(body.water_skin.sources)
+		elif _last_id == body.get_instance_id() and delta > 0.0:
 			var velocity := (pos - _last_position) / delta
 			spheres.append({"position": pos, "radius": field.radius, "velocity": velocity,
 					"water_height": field.level + field.lift})
@@ -726,7 +801,7 @@ func step(delta: float, field: Node) -> void:
 		field.hulls.clear()
 	var active := []
 	for sphere in spheres:
-		var sample: Dictionary = _samples.get(sphere.get("query_id", _last_id), {})
+		var sample: Dictionary = _samples.get(sphere.get("sample_id", sphere.get("query_id", _last_id)), {})
 		var point: Vector3 = sphere.position
 		var usable: bool = not sample.is_empty() and sample.revision == revision \
 				and Engine.get_physics_frames() - sample.tick <= FRESH_TICKS
@@ -747,10 +822,14 @@ func step(delta: float, field: Node) -> void:
 			var disp: Vector4 = sample.AnimatedWavesLod
 			sphere.displacement_xz = Vector2(disp.x, disp.z)
 			sphere.water_height = field.level + disp.y
+			if sphere.get("player", false):
+				sphere.shear = Vector2(sphere.velocity.x - sample.flow_velocity.x, sphere.velocity.z - sample.flow_velocity.z).length()
 		if not sphere.has("_Weight"):
 			sphere.merge(tuning.interaction, true)
 		active.append(sphere)
-	var batch: Dictionary = _requests
+	if sample_name == "Island":
+		active = limit_contacts(active)
+	var batch := limit_queries(_requests)
 	_requests = {}
 	var requests := PackedVector4Array()
 	var owners := PackedInt64Array()
@@ -811,6 +890,9 @@ func _receive(bytes: PackedByteArray, batch: Dictionary, tick: int, transport: b
 		result.shallow_weight = values[tail+3] if transport else 0.0
 		tail += 16 # Four probes per request, only the centre carries gameplay data.
 		result.after_animated = _collision_layer(values, offset)
+		var dx: Vector4 = (_collision_layer(values, offset + 48) - result.after_animated) * 10.0
+		var dz: Vector4 = (_collision_layer(values, offset + 96) - result.after_animated) * 10.0
+		result.compression = (1.0 + dx.x) * (1.0 + dz.z) - dx.z * dz.x
 		var elapsed: float = result.time - result.get("anchor_time", result.time)
 		result.incident_velocity = Vector3.ZERO
 		if elapsed > 0.000001:

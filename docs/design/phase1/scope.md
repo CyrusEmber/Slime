@@ -31,8 +31,4 @@
 
 ## 成立条件
 
-判据见 [`acceptance.md`](acceptance.md)。全部通过才进入阶段 2。
-
-## 与路线图的关系
-
-阶段 2 及之后的内容见 [`../roadmap.md`](../roadmap.md)。本文件只描述阶段 1 交付什么。
+本阶段按[验收判据](acceptance.md)判断形态差异。后续原型及待验事项见[路线图](../roadmap.md)。
