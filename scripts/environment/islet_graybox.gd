@@ -2,7 +2,6 @@ extends Node3D
 
 const PropsGen = preload("res://scripts/gen/props.gd")
 const IsletAssets = preload("res://scripts/environment/islet_assets.gd")
-const Reflection = preload("res://scripts/environment/water_reflection.gd")
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
 const MeshBatch = preload("res://scripts/environment/mesh_batch.gd")
 const IslandProps = preload("res://scripts/environment/island_props.gd")
@@ -11,6 +10,7 @@ const REEF_OFFSETS := [Vector2.ZERO, Vector2(0.62, 0.20), Vector2(-0.41, -0.36)]
 const HEADLANDS := [Vector2(-4.65, -4.70), Vector2(-6.32, -5.03)]
 const ORIGIN := Vector2(-3.2, 2.8)
 const RADII := Vector2(7.3, 5.5)
+const LAKE_RADII := RADII * 0.5
 const TERRACE_OFFSET := Vector2(-3.4, 0.0)
 const TERRACE_HALF := Vector2(6.4, 6.0)
 const SEGMENTS := 96
@@ -20,11 +20,12 @@ const RINGS := [
 	[0.78, 0.52, "#e0c298"], [0.93, 0.19, "#ebcaa1"],
 	[0.985, 0.045, "#c29275"], [1.0, 0.0, "#b87f68"],
 	[1.10, -0.23, "#b5af91"], [1.33, -0.54, "#859b91"],
-	[2.0, -1.55, "#597e80"], [7.0, -2.0, "#526f76"]
+	# Continue the submerged beach grade offshore instead of levelling out at 2 m.
+	[2.0, -1.55, "#597e80"], [3.5, -3.80, "#526f76"],
+	[5.0, -6.05, "#526f76"], [7.0, -9.05, "#526f76"]
 ]
 
-const Stream := preload("res://scripts/environment/island_stream.gd")
-var _stream: Stream
+var _island_scale := 1.0
 var _stretch := Vector2.ONE
 var _terrace: Vector3
 var _material_library := MaterialLibrary.new()
@@ -43,17 +44,15 @@ func build_environment(environment: Dictionary, animate_water: bool, rain_rate: 
 	_stretch = Vector2(stretch[0], stretch[1])
 	var den: Array = environment.west.den_origin
 	_terrace = Vector3(den[0], den[1], den[2])
-	var island_water := _crest_active() and not shore_trials
-	for arg in OS.get_cmdline_user_args():
-		if arg == "--crest-scene" or (arg.begins_with("--crest-sample=") and arg != "--crest-sample=Island"):
-			island_water = false
-	if island_water:
-		var radial := Stream.AXIS / RADII
-		var reach := _coast_radius(radial.angle()) / radial.length()
-		var head := ORIGIN + Stream.AXIS * (reach * 0.24)
-		var high := height_at(head.x, head.y)
-		_stream = Stream.new()
-		_stream.configure(ORIGIN, reach, high)
+	_island_scale = 1.0 if shore_trials else 2.0
+	if not shore_trials:
+		environment = environment.duplicate(true)
+		for group in [environment.grass_patches, environment.flower_groups_xz,
+				environment.land_stones_xz, [environment.palm_xz]]:
+			for anchor: Array in group:
+				var pos := scale_point(Vector2(anchor[0], anchor[1]))
+				anchor[0] = pos.x
+				anchor[1] = pos.y
 	_build_land(environment, sand)
 	_build_water(animate_water, environment, rain_rate)
 	if not shore_trials:
@@ -87,7 +86,7 @@ func _build_palm(environment: Dictionary) -> void:
 	bark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	palm.get_node("Trunk").material_override = bark
 	for part: MeshInstance3D in palm.find_children("*", "MeshInstance3D", true, false):
-		part.layers |= Reflection.SHORE_MASK
+		part.layers |= IslandProps.SHORE_MASK
 	add_child(palms)
 	palm.get_node("Trunk").create_convex_collision()
 
@@ -103,7 +102,13 @@ func _expand(point: Vector2) -> Vector2:
 	if point.x < ORIGIN.x:
 		point.x = ORIGIN.x + (point.x - ORIGIN.x) * _stretch.x
 		point.y = ORIGIN.y + (point.y - ORIGIN.y) * _west_scale(point.x)
-	return point
+	return scale_point(point)
+
+
+func scale_point(point: Vector2) -> Vector2:
+	if _island_scale == 1.0:
+		return point
+	return ORIGIN + (point - ORIGIN) * _island_scale
 
 
 func _terrace_distance(x: float, z: float) -> float:
@@ -111,23 +116,31 @@ func _terrace_distance(x: float, z: float) -> float:
 			absf(z - _terrace.z - TERRACE_OFFSET.y) - TERRACE_HALF.y)
 
 
-func _terrace_height(x: float, z: float, ground: float) -> float:
+func _ground_height(x: float, z: float, ground: float) -> float:
+	if _island_scale > 1.0:
+		var radius := ((Vector2(x, z) - ORIGIN) / LAKE_RADII).length()
+		if radius < 1.5:
+			# Parabolic basin meets the waterline at radius one. Ease into dry sand.
+			if radius < 1.0:
+				return 1.35 * (radius * radius - 1.0)
+			var bank := (radius - 1.0) * 2.7
+			return lerpf(bank, ground, smoothstep(1.0, 1.5, radius))
 	var apron := 1.0 - smoothstep(1.15, 2.65, _terrace_distance(x, z))
-	var height := lerpf(ground, _terrace.y, apron)
-	return _stream.carve(Vector2(x, z), height) if _stream else height
+	return lerpf(ground, _terrace.y, apron)
 
 
 func height_at(x: float, z: float) -> float:
-	var point := Vector2(x, z) - ORIGIN
+	var point := (Vector2(x, z) - ORIGIN) / _island_scale
 	if point.x < 0.0:
-		point /= Vector2(_stretch.x, _west_scale(x))
+		var west_x := x if _island_scale == 1.0 else ORIGIN.x + point.x
+		point /= Vector2(_stretch.x, _west_scale(west_x))
 	point /= RADII
 	var radius := point.length() / _coast_radius(point.angle())
 	for i in range(1, RINGS.size()):
 		var outer: Array = RINGS[i]
 		if radius <= float(outer[0]):
 			var inner: Array = RINGS[i - 1]
-			return _terrace_height(x, z, remap(radius, inner[0], outer[0], inner[1], outer[1]))
+			return _ground_height(x, z, remap(radius, inner[0], outer[0], inner[1], outer[1]))
 	return RINGS.back()[1]
 
 func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
@@ -137,6 +150,9 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 		var inner: Array = RINGS[i - 1]
 		var outer: Array = RINGS[i]
 		var steps := 3 if float(outer[0]) <= 1.33 else 2
+		if _island_scale > 1.0 and float(outer[0]) <= 0.55:
+			# Resolve the inner bank even on the stretched western side.
+			steps = ceili((outer[0] - inner[0]) * 160.0)
 		for s in steps:
 			var t := float(s) / steps
 			profile.append(Vector2(lerpf(inner[0], outer[0], t), lerpf(inner[1], outer[1], t)))
@@ -146,6 +162,7 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var previous := PackedVector3Array()
+	var segments := int(SEGMENTS * _island_scale)
 	for i in profile.size():
 		var ring := profile[i]
 		# Jitter never exceeds a third of the tighter neighbouring gap, or rings overtake each other.
@@ -157,8 +174,8 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 		var sway := minf(0.35 * gap, 0.035)
 		var rise := minf(0.35 * gap * 6.0, 0.022)
 		var points := PackedVector3Array()
-		for j in SEGMENTS:
-			var angle := TAU * j / SEGMENTS
+		for j in segments:
+			var angle := TAU * j / segments
 			var point := ORIGIN + Vector2.from_angle(angle) * RADII * _coast_radius(angle) * ring.x
 			var lift := 0.0
 			if i > 0 and ring.x < 6.0:
@@ -167,10 +184,10 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 				point += Vector2.from_angle(angle) * sway * wobble
 				lift = rise * (sin(5.0 * angle + 0.4) + 0.5 * sin(9.0 * angle + 2.1))
 			point = _expand(point)
-			points.append(Vector3(point.x, _terrace_height(point.x, point.y, ring.y + lift), point.y))
+			points.append(Vector3(point.x, _ground_height(point.x, point.y, ring.y + lift), point.y))
 		if i > 0:
-			for j in SEGMENTS:
-				var k := (j + 1) % SEGMENTS
+			for j in segments:
+				var k := (j + 1) % segments
 				st.add_vertex(previous[j])
 				st.add_vertex(points[j])
 				st.add_vertex(points[k])
@@ -197,12 +214,13 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 	material.set_shader_parameter("facet", float(environment.get("sand_facet", 1.0)))
 	var land := _place_mesh(st.commit(), Vector3.ZERO, material)
 	land.name = "SandPoint"
-	land.layers |= Reflection.SHORE_MASK
+	land.layers |= IslandProps.SHORE_MASK
 	material.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
 	land.create_trimesh_collision()
 
 func _bed_texture(size: Vector2) -> ImageTexture:
-	var bed := Image.create_empty(512, 512, false, Image.FORMAT_RF)
+	var side := roundi(size.x / 0.125)
+	var bed := Image.create_empty(side, side, false, Image.FORMAT_RF)
 	for row in bed.get_height():
 		var z := ((row + 0.5) / bed.get_height() - 0.5) * size.y
 		for col in bed.get_width():
@@ -216,9 +234,6 @@ func include_reef_bed(faces: PackedVector3Array) -> void:
 	var surface: ShaderMaterial = $Water.material_override
 	var texture: ImageTexture = surface.get_shader_parameter("bed_height")
 	rasterize_bed(texture, faces, surface.get_shader_parameter("water_extent"))
-	var sea := get_node_or_null("Water/Sea")
-	if sea and "crest_preview" in sea and sea.crest_preview and sea.crest_preview.ready:
-		sea.crest_preview.refresh_bed()
 
 
 static func rasterize_bed(texture: ImageTexture, faces: PackedVector3Array, extent: float) -> void:
@@ -251,15 +266,19 @@ static func rasterize_bed(texture: ImageTexture, faces: PackedVector3Array, exte
 
 func _crest_active() -> bool:
 	var flags := OS.get_cmdline_user_args()
-	return not flags.has("--legacy-water") and (flags.has("--crest-water") or DisplayServer.get_name() != "headless")
+	if OS.get_cmdline_args().has("--script") and flags.has("--legacy-water"):
+		return false
+	return flags.has("--crest-water") or DisplayServer.get_name() != "headless"
 
 
 func _build_crest(level: float) -> void:
-	var extent := Vector2(64, 64)
+	var extent := Vector2(64, 64) * _island_scale
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/environment/crest_surface.gdshader")
 	material.set_shader_parameter("bed_height", _bed_texture(extent))
 	material.set_shader_parameter("water_extent", extent.x)
+	if _island_scale > 1.0:
+		material.set_shader_parameter("crest_lake", Vector4(ORIGIN.x, ORIGIN.y, LAKE_RADII.x, LAKE_RADII.y))
 	material.set_shader_parameter("water_level", level)
 	var water := _place_mesh(null, Vector3.ZERO, material)
 	water.name = "Water"
@@ -271,9 +290,11 @@ func _build_crest(level: float) -> void:
 	add_child(contacts)
 	var host := preload("res://scripts/environment/crest_host.gd").new()
 	host.name = "Sea"
-	host.stream = _stream
 	host.contacts = contacts
 	contacts.sea = host
+	contacts.level = level
+	if has_node("OceanRegions"):
+		$OceanRegions.populate(host)
 	water.add_child(host)
 
 
@@ -291,7 +312,7 @@ func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float
 	plane.subdivide_width = cells - 1
 	plane.subdivide_depth = cells - 1
 	var material := ShaderMaterial.new()
-	material.shader = preload("res://assets/shaders/environment/islet_water.gdshader")
+	material.shader = load("res://assets/shaders/environment/islet_water.gdshader")
 	material.set_shader_parameter("bed_height", _bed_texture(plane.size))
 	material.set_shader_parameter("water_extent", plane.size.x)
 
@@ -310,7 +331,7 @@ func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float
 		material.set_shader_parameter("tint", tint)
 		var deep_tint := Color(wcfg.get("deep_tint", "#0b2f4a"))
 		material.set_shader_parameter("deep_tint", deep_tint)
-		var spectrum := WaterWaves.spectrum(wcfg)
+		var spectrum: Dictionary = load("res://scripts/environment/water_waves.gd").spectrum(wcfg)
 		material.set_shader_parameter("wave_band", spectrum.waves)
 		material.set_shader_parameter("wave_shape", spectrum.shapes)
 
@@ -319,7 +340,7 @@ func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if ripples_enabled and (animate_water or rain_rate > 0.0):
 		water.extra_cull_margin = 2.0
-		var field := preload("res://scripts/environment/water_ripples.gd").new()
+		var field: Node = load("res://scripts/environment/water_ripples.gd").new()
 		field.name = "Ripples"
 		var level := float(wcfg["level"])
 		field.configure(
@@ -332,7 +353,7 @@ func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float
 		if not animate_water:
 			field.set_process(false)
 			field.step(2.6)
-	var anim := preload("res://scripts/environment/water_animate.gd").new()
+	var anim: Node = load("res://scripts/environment/water_animate.gd").new()
 	anim.name = "Sea"
 	anim.config = wcfg.get("sea", {})
 	anim.animate = animate_water
@@ -437,7 +458,7 @@ func each_wall_stone(rng: RandomNumberGenerator, emit: Callable) -> void:
 		while start < end - 0.1:
 			var width := minf(rng.randf_range(0.33, 0.57), end - start)
 			var x := start + width * 0.5
-			var z := 0.45 + 0.3 * sin(x * 0.9)
+			var z := scale_point(Vector2(x, 0.45)).y + 0.3 * sin(x * 0.9)
 			var yaw := -atan(0.27 * cos(x * 0.9)) + rng.randf_range(-0.07, 0.07)
 			var size := Vector3(width + 0.012, rng.randf_range(0.15, 0.18), rng.randf_range(0.31, 0.40))
 			var center := Vector3(x, height_at(x, z) + 0.055 + course * 0.133, z)
@@ -477,7 +498,7 @@ func _add_mirror_rock(source: MeshInstance3D, material: ShaderMaterial) -> void:
 	var mirror := MeshInstance3D.new()
 	mirror.mesh = source.mesh
 	mirror.material_override = material
-	mirror.layers = Reflection.SHORE_MASK
+	mirror.layers = IslandProps.SHORE_MASK
 	mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	source.add_child(mirror)
 

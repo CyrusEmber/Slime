@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "gel"
+label = "Plant gel"
+category = "Material"
+description = "Soaked seeds form a binding gel for building and upgrading the nest."
+tags = PackedStringArray("material")
+mass_kg = 0.06
+radius_m = 0.145
+buoyancy_density = 0.8
+nutrition = 0
+model_id = "material_blob"
+tint = Color(0.4745098, 0.8745098, 0.69019608, 1)

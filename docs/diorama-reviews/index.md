@@ -58,7 +58,7 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-11 | swell14_stills | 6971abc | | beach luma_p50=0.4305 clip_high=0 saturation_mean=0.5305 shadow_hue_deg=139.4 frame_ms=2.816 draw_calls=90 | pending |
 | 2026-12-11 | lake16_stills | 6971abc |  | beach luma_p50=0.4296 clip_high=0 saturation_mean=0.5296 shadow_hue_deg=145 frame_ms=3.258 draw_calls=90 | keep |
 | 2026-12-11 | crest17_c | swell14_steering | Leading ramp, torn upper sheet and lateral tongue, wake ridges, ambient lake slopes | Push crest 18.8 → 55.8 mm at 0.50 s. [Push still](2026-12-11-crest17_c/forward.png), [stop and turn](2026-12-11-crest17_c/stop_turn.mp4), [entry against likeness_10](2026-12-11-crest17_c/entry/peak.png). | provisionally accepted with an angular sheet edge and smoother wake than the reference |
-| 2026-12-12 | water_gel_review | bf8887b | Blender light pattern and wet gel rim | hero luma_p50=0.4751 clip_high=0 saturation_mean=0.5113 shadow_hue_deg=130.1 frame_ms=2.378 draw_calls=74 | pending |
+| 2026-12-12 | water_gel_review | bf8887b | Blender light pattern and wet gel rim | hero luma_p50=0.4751 clip_high=0 saturation_mean=0.5113 shadow_hue_deg=130.1 frame_ms=2.378 draw_calls=74 | accepted 2026-12-15 |
 | 2026-12-12 | bow_flow_review | bf8887b | Leading lip travel in 150 ms from −23 to +42 px. [Steering review](../../openspec/changes/refine-directional-wake/tasks.md) | hero luma_p50=0.4751 clip_high=0 saturation_mean=0.5113 shadow_hue_deg=130.1 frame_ms=1.872 draw_calls=74 | pending |
 | 2026-12-12 | west12 | bf8887b | | hero luma_p50=0.4752 clip_high=0 saturation_mean=0.5115 shadow_hue_deg=130 frame_ms=1.494 draw_calls=76 | pending |
 | 2026-12-12 | west_terrace12 | bf8887b | | hero luma_p50=0.4752 clip_high=0 saturation_mean=0.5115 shadow_hue_deg=129.6 frame_ms=2.196 draw_calls=76 | pending |
@@ -116,8 +116,8 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-13 | opt6_c | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=4.15 draw_calls=64 | pending |
 | 2026-12-13 | opt7_a | f6feb4f | | hero luma_p50=0.3566 clip_high=5.425e-06 saturation_mean=0.3744 shadow_hue_deg=148 frame_ms=3.934 draw_calls=64 | pending |
 | 2026-12-13 | opt8_a | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=7.875 draw_calls=64 | pending |
-| 2026-12-14 | [Parametric water trial](../../openspec/changes/add-parametric-water/trial.md) | c4a95e5 + working tree | Native FFT, contact, shoreline trial | hero luma_p50=0.4441 draw_calls=64 reef foam_contrast=0.2132 | pending |
-| 2026-12-14 | [Native water comparison](../../openspec/changes/add-parametric-water/trial.md#native-water-comparison) | c4a95e5 + working tree | Matched ocean and swim | hero luma_p50=0.4437 draw_calls=64 reef foam_contrast=0.2132 | pending |
+| 2026-12-14 | [Parametric water trial](../../openspec/changes/archive/2026-12-15-add-parametric-water/trial.md) | c4a95e5 + working tree | Native FFT, contact, shoreline trial | hero luma_p50=0.4441 draw_calls=64 reef foam_contrast=0.2132 | historical |
+| 2026-12-14 | [Native water comparison](../../openspec/changes/archive/2026-12-15-add-parametric-water/trial.md#native-water-comparison) | c4a95e5 + working tree | Matched ocean and swim | hero luma_p50=0.4437 draw_calls=64 reef foam_contrast=0.2132 | historical |
 
 ## Phase 1 character reviews
 

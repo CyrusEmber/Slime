@@ -336,7 +336,8 @@ func _hull_review(settings: Dictionary, sea: Node) -> void:
 				swimmer.apply_central_impulse(Vector3.FORWARD * swimmer.total_mass * STEP * 4.4)
 			_field._physics_process(STEP)
 			if tick % 10 == 0:
-				track.append([tick, v.x, v.y, v.z, swimmer._water_lift, v.distance_to(hull.global_position)])
+				var lift: float = swimmer._comparison._water_lift if swimmer._comparison else 0.0
+				track.append([tick, v.x, v.y, v.z, lift, v.distance_to(hull.global_position)])
 		support.step(STEP)
 		var pos := hull.global_position
 		var at := Vector2(pos.x, pos.z)

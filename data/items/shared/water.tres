@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "water"
+label = "Water drop"
+category = "Liquid"
+description = "A small drop of fresh water. Absorb it in water form to grow."
+tags = PackedStringArray("liquid")
+mass_kg = 0.1
+radius_m = 0.065
+buoyancy_density = 0.18
+nutrition = 0
+model_id = "item_water"
+tint = Color(0.47058824, 0.74901961, 0.92156863, 1)

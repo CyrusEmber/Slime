@@ -109,8 +109,7 @@ func step(delta: float) -> bool:
 	if _crest:
 		if not is_instance_valid(_ripple_field):
 			return false
-		var afloat: bool = _crest.step(_body, _collider, _size, _volume, _density, _ripple_field, _gravity,
-				_surface_area(_collider.global_basis))
+		var afloat: bool = _crest.step(_body, _collider, _size, _volume, _density, _ripple_field, _gravity)
 		flow_velocity = _crest.flow_velocity
 		return afloat
 	if _samples.is_empty():

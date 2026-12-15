@@ -46,7 +46,13 @@ func setup(
 	var surface: Dictionary = profile.material
 	var material := ShaderMaterial.new()
 	material.shader = load(water.get("slime_shader", surface.shader)) as Shader
-	material.set_shader_parameter("base_color", Color(surface.color))
+	if profile.id == "fire":
+		material.shader = preload("res://assets/shaders/slime_fire.gdshader")
+		var flames := preload("res://scripts/slime_forms/flames.gd").new()
+		flames.name = "Flames"
+		flames.setup(material, _radius(profile, volume_ratio))
+		add_child(flames)
+	material.set_shader_parameter("base_color", Color("e63812") if profile.id == "fire" else Color(surface.color))
 	material.set_shader_parameter("roughness", float(surface.get("roughness", 0.09)))
 	_slime.set_surface_override_material(0, material)
 	_slime.landed.connect(landed.emit)
@@ -92,8 +98,13 @@ func body_collision_mask() -> int:
 	return _slime.collision_mask
 
 
-func set_cargo_load(mass_kg: float, displaced_volume_m3: float) -> void:
-	_slime.set_cargo_load(mass_kg, displaced_volume_m3, 0.0)
+func set_cargo_load(mass_kg: float) -> void:
+	# The inventory occupies space inside the existing envelope.
+	_slime.set_cargo_load(mass_kg, 0.0, 0.0)
+
+
+func loaded_buoyancy_density() -> float:
+	return _slime.loaded_buoyancy_density()
 
 
 func body_surface_points(previous: bool = false) -> PackedVector3Array:

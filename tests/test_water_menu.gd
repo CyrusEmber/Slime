@@ -29,6 +29,9 @@ func _run() -> void:
 	menu.find_child("Pressure", true, false).value = target
 	await process_frame
 	var live := is_equal_approx(original.get_node("Slime").configured_pressure(), target)
+	var panel := menu.get_node("Overlay/Center/Panel") as Control
+	var layout_ok: bool = menu.get_node("Overlay").scale == Vector2.ONE
+	layout_ok = layout_ok and root.get_visible_rect().encloses(panel.get_global_rect())
 	live = live and not FileAccess.file_exists(path)
 	print("PASS_live_pressure=", live)
 	if "--capture" in OS.get_cmdline_user_args():
@@ -64,6 +67,9 @@ func _run() -> void:
 	await _key(KEY_TAB)
 	await _click(menu.get_node("%ShowJump"))
 	ok = ok and not paused and menu.get_node("%JumpPage").is_visible_in_tree()
+	layout_ok = layout_ok and root.get_visible_rect().encloses(menu.get_node("%JumpPage").get_global_rect())
+	print("PASS_gm_layout=", layout_ok)
+	ok = ok and layout_ok
 	for i in 50:
 		await physics_frame
 	var before: Vector3 = state.body.body_center()

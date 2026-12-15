@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "stone"
+label = "Stone"
+category = "Tool"
+description = "A reusable grinding stone. Roll in water form to crush food without losing the stone."
+tags = PackedStringArray("material")
+mass_kg = 0.24
+radius_m = 0.081
+buoyancy_density = 2.4
+nutrition = 0
+model_id = "item_stone"
+tint = Color(0.64313725, 0.50196078, 0.37647059, 1)

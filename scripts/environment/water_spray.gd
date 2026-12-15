@@ -15,11 +15,6 @@ const SHEET_WATER_PARAMETERS := [
 	&"wave_band", &"wave_shape", &"ocean_waves", &"displacements", &"map_scales",
 ]
 const SHEET_WATER_FRAME_PARAMETERS := [&"water_phase", &"ripple_enabled", &"ripple_rect"]
-const ISLAND_PARAMETERS := [&"crest_center", &"crest_base_scale", &"crest_mesh_alpha", &"crest_last_pair",
-		&"crest_displacement", &"crest_coverage", &"crest_domain_extent", &"crest_shore"]
-var boundary: Callable
-var impacts := []
-var next_probe := 0
 
 class Drop:
 	var position: Vector3
@@ -29,9 +24,6 @@ class Drop:
 	var near_body := false
 	var from_bow := false
 	var from_spin := false
-	var bubble := false
-	var probe := -1
-	var surface_y := NAN
 
 	func _init(at: Vector3, motion: Vector3, size: float, washed: bool = false) -> void:
 		position = at
@@ -91,7 +83,6 @@ func bind(parent: Node, surface: ShaderMaterial) -> void:
 	_surface = surface
 	_sheet = ShaderMaterial.new()
 	_sheet.shader = preload("res://assets/shaders/environment/splash_sheet.gdshader")
-	_sheet.set_shader_parameter("island_sheet", boundary.is_valid())
 	for parameter in SHEET_WATER_PARAMETERS:
 		var value: Variant = _surface.get_shader_parameter(parameter)
 		if value != null:
@@ -514,10 +505,6 @@ func advance(delta: float) -> void:
 	for i in range(existing - 1, -1, -1):
 		var drop := _drops[i]
 		drop.age += delta
-		if boundary.is_valid():
-			if _advance_island(drop, delta):
-				_drops.remove_at(i)
-			continue
 		drop.position += drop.velocity * delta - Vector3.UP * (0.5 * GRAVITY * delta * delta)
 		drop.velocity.y -= GRAVITY * delta
 		# Spray from a tall bow may still be airborne at the entry mist cutoff.
@@ -548,55 +535,6 @@ func advance(delta: float) -> void:
 			_crowns.remove_at(i)
 
 
-func _advance_island(drop: Drop, delta: float) -> bool:
-	if drop.probe < 0:
-		drop.probe = next_probe
-		next_probe += 1
-	var surface: Dictionary = boundary.call(drop.position, drop.probe)
-	var valid := not surface.is_empty()
-	if valid:
-		if not surface.wet:
-			return true
-		drop.surface_y = surface.height
-		if drop.bubble:
-			drop.velocity = surface.flow + Vector3.UP * sqrt(GRAVITY * drop.diameter)
-	var before := drop.position
-	drop.position += drop.velocity * delta
-	if drop.bubble:
-		return drop.age >= 2.0 or (valid and drop.position.y >= drop.surface_y)
-	drop.position.y -= 0.5 * GRAVITY * delta * delta
-	drop.velocity.y -= GRAVITY * delta
-	if valid and drop.position.y <= drop.surface_y:
-		if drop.diameter >= 0.04 and drop.velocity.y < 0.0:
-			var t := clampf((before.y - drop.surface_y) / maxf(0.000001, before.y - drop.position.y), 0, 1)
-			var hit := before.lerp(drop.position, t)
-			hit.y = drop.surface_y
-			impacts.append({"position": hit, "velocity": drop.velocity, "radius": drop.diameter,
-					"query_id": surface.key, "secondary": true, "_Weight": drop.diameter, "_BoostLargeWaves": true})
-		return true
-	return drop.age >= MAX_AGE
-
-
-func entrain(at: Vector2, radius: float, height: float, flow: Vector3) -> void:
-	for i in 8:
-		if _drops.size() >= MAX_DROPS:
-			break
-		var point := at + radius * Vector2.from_angle(TAU * i / 8.0)
-		var depth := _rng.randf_range(0.12, 0.52) * radius
-		var bubble := Drop.new(Vector3(point.x, height - depth, point.y), flow, _rng.randf_range(0.014, 0.032))
-		bubble.bubble = true
-		bubble.surface_y = height
-		_drops.append(bubble)
-	_geometry_dirty = true
-
-
-func break_crest(at: Vector3, velocity: Vector3) -> void:
-	if _drops.size() >= MAX_DROPS - 24:
-		return
-	_drops.append(Drop.new(at, velocity, 0.018))
-	_geometry_dirty = true
-
-
 func draw() -> void:
 	if _mesh == null:
 		return
@@ -604,7 +542,7 @@ func draw() -> void:
 	if _geometry_dirty:
 		_draw_crowns()
 	if _crown_mesh.mesh != null:
-		for parameter in (ISLAND_PARAMETERS if boundary.is_valid() else SHEET_WATER_FRAME_PARAMETERS):
+		for parameter in SHEET_WATER_FRAME_PARAMETERS:
 			var value: Variant = _surface.get_shader_parameter(parameter)
 			if value != null:
 				_sheet.set_shader_parameter(parameter, value)
@@ -613,14 +551,10 @@ func draw() -> void:
 	_geometry_dirty = false
 	for i in _drops.size():
 		var drop := _drops[i]
-		var height := drop.surface_y if is_finite(drop.surface_y) else _level
-		var distance := drop.position.y - height
-		var size := drop.diameter * smoothstep(0.0, 0.055, -distance if drop.bubble else distance)
+		var size := drop.diameter * smoothstep(0.0, 0.055, drop.position.y - _level)
 		var direction := drop.velocity.normalized()
 		var stretch := size * (1.25 + 0.65 * clampf(drop.velocity.length() / 2.0, 0.0, 1.0))
 		var shape := _drop_basis(direction, size, stretch)
-		if drop.bubble:
-			shape = Basis.from_scale(Vector3.ONE * size)
 		_mesh.set_instance_transform(i, Transform3D(shape, drop.position))
 	var drawn := _drops.size()
 	if _bow != null:
@@ -674,12 +608,8 @@ func _draw_crowns() -> void:
 	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var bases := PackedVector2Array()
 	for crown in _crowns:
 		crown.append_mesh(vertices, normals, colors, uvs, indices)
-		if boundary.is_valid():
-			for i in range(bases.size(), vertices.size()):
-				bases.append(Vector2(crown.level, 0))
 	for sheet in _released_bows:
 		sheet.append_mesh(vertices, normals, colors, uvs, indices)
 	for fan in _fans:
@@ -692,8 +622,6 @@ func _draw_crowns() -> void:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	if not bases.is_empty() and bases.size() == vertices.size():
-		arrays[Mesh.ARRAY_TEX_UV2] = bases
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var sheet := ArrayMesh.new()
 	sheet.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

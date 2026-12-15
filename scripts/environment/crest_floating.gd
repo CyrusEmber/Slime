@@ -11,24 +11,19 @@ static func drag(axes: Basis, relative: Vector3, factors: Dictionary) -> Vector3
 
 
 static func slime_acceleration(state: Dictionary, surface: Dictionary, center: Vector3,
-		radius: float, level: float, velocity: Vector3) -> Vector3:
-	if (not surface.valid and not surface.get("estimate", false)) or state.is_empty() or radius <= 0:
+		level: float, velocity: Vector3, lift_limit := INF) -> Vector3:
+	if not surface.valid or state.is_empty():
 		return Vector3.ZERO
-	# The source FloatingBox has a one-metre half-height. Evaluate in its local units.
-	var depth: float = (level + surface.get("support_height", surface.height) - center.y) / radius - state._CenterToBottomOffset
+	# FloatingObject.cs simple model. Both depth and bottom offset are in metres.
+	var depth: float = level + surface.get("support_height", surface.height) - center.y - state._CenterToBottomOffset
 	if depth <= 0.0:
 		return Vector3.ZERO
 	var lift := minf(state._MaximumBuoyancyForce, state._BuoyancyForceStrength * depth * depth * depth)
-	return Vector3.UP * lift + drag(Basis.IDENTITY, velocity - surface.get("support_velocity", surface.surface_velocity), state._Drag)
-
-
-static func sphere_fraction(depth: float, radius: float) -> float:
-	var h := clampf(1.0 + depth / radius, 0.0, 2.0)
-	return 0.25 * h * h * (3.0 - h)
+	return Vector3.UP * minf(lift, lift_limit) + drag(Basis.IDENTITY, velocity - surface.get("support_velocity", surface.surface_velocity), state._Drag)
 
 
 func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: float,
-		density: float, field: Node, gravity: float, projected_area: float) -> bool:
+		density: float, field: Node, gravity: float) -> bool:
 	var preview = field.sea.crest_preview
 	if not preview.ready:
 		return false
@@ -46,22 +41,7 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 		axes = Basis(axes.x, -axes.z, axes.y)
 		dims = Vector3(size.x, size.z, size.y)
 	var main: Dictionary = field.sea.sample(body, center, dims.x * 0.5)
-	flow_velocity = main.surface_velocity if main.valid or main.get("estimate", false) else Vector3.ZERO
-	var island: bool = preview.sample_name == "Island" and not preview.tuning.lift.model
-	if island and collider.shape is SphereShape3D:
-		fraction = 0.0
-		if not main.valid and not main.get("estimate", false):
-			return false
-		var radius := dims.x * 0.5
-		var depth: float = (main.surface_y - pose.origin.y) * main.normal.y
-		fraction = sphere_fraction(depth, radius)
-		if main.valid and absf(depth) < radius:
-			field.submit_sphere(body, pose.origin, radius)
-		if fraction > 0:
-			var relative: Vector3 = body.linear_velocity - flow_velocity
-			var resistance := drag(Basis.IDENTITY, relative, preview.floating_box._Drag)
-			body.apply_central_force((Vector3.UP * gravity / density + resistance) * fraction * body.mass)
-		return fraction > 0
+	flow_velocity = main.surface_velocity if main.valid else Vector3.ZERO
 	if main.valid:
 		field.submit_body(body, Transform3D(axes, pose.origin), dims)
 	if preview.tuning.lift.model:
@@ -83,8 +63,6 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 		if sample.is_empty() or sample.ClipLod.x >= 0.5 or sample.DepthLod.x + sample.AnimatedWavesLod.y <= 0.0:
 			continue
 		var difference: float = field.level + sample.AnimatedWavesLod.y - point.y
-		if island:
-			difference = clampf(difference + 0.5 * dims.y, 0.0, dims.y)
 		if difference <= 0.0:
 			continue
 		wet = true
@@ -95,11 +73,8 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 		var force: float = state._BuoyancyForceStrength * share * 1000.0 * gravity * difference
 		body.apply_force(Vector3.UP * minf(force, maximum) * mass_scale * area_scale, point - body.global_position)
 	fraction = immersion
-	if wet and (main.valid or main.get("estimate", false)):
+	if wet and main.valid:
 		var acceleration := drag(axes, body.linear_velocity - flow_velocity, state._Drag)
-		if island:
-			acceleration *= immersion
-			acceleration.y *= projected_area / (volume / dims.y)
 		body.apply_force(acceleration * body.mass, Vector3.UP * state._ForceHeightOffset)
 	return wet
 
@@ -112,7 +87,7 @@ func _align(body: RigidBody3D, center: Vector3, axes: Basis, dims: Vector3,
 	var preview = field.sea.crest_preview
 	var state: Dictionary = preview.align if imported.is_empty() else imported
 	var along: Dictionary = preview.sample_fields(body, Vector2(center.x, center.z), dims.z * 0.5, 900)
-	if not main.valid and not main.get("estimate", false):
+	if not main.valid:
 		return false
 	var scale: float = dims.y / (-2.0 * state._CenterToBottomOffset)
 	var depth: float = (field.level + main.height - center.y) / scale - state._CenterToBottomOffset

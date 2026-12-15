@@ -51,6 +51,12 @@ func _ready() -> void:
 			if not course.prepare_survival():
 				return
 			layout = course.survival_layout()
+	var regions: Node3D
+	if playable and not shore_trials and _crest_active():
+		regions = preload("res://scripts/gen/ocean_regions.gd").new()
+		regions.name = "OceanRegions"
+		add_child(regions)
+		regions.build_river(environment.water.level)
 	if not build_environment(environment, playable or force_ripples, _rain_rate(look), shore_trials, layout):
 		return
 	_weather_rig = RenderRig.new()
@@ -63,6 +69,9 @@ func _ready() -> void:
 			_start_shore_trials(environment)
 		else:
 			camera = FollowCamera.new()
+			if _crest_active():
+				# Crest Main and Wakes sample the meniscus at this near plane.
+				camera.near = 0.3
 			camera.shoulder_offset = 0.0
 			camera.look_height = 0.0
 			camera.critically_damped = true
@@ -76,12 +85,12 @@ func _ready() -> void:
 		camera.make_current()
 		aim_camera(camera_settings["shots"][0])
 	set_physics_process(shore_trials)
-	camera.cull_mask &= ~Reflection.SHORE_MASK
+	camera.cull_mask &= ~IslandProps.SHORE_MASK
 	if has_node("Water") and not _crest_active():
 		_add_underwater(camera, environment.get("water", {}))
 	_weather_rig.track_camera(camera, float(environment["water"]["level"]))
 	if has_node("Water") and not _crest_active() and DisplayServer.get_name() != "headless":
-		var reflection := preload("res://scripts/environment/water_reflection.gd").new()
+		var reflection: Node = load("res://scripts/environment/water_reflection.gd").new()
 		reflection.name = "WaterReflection"
 		add_child(reflection)
 		reflection.setup(camera, $Water.material_override, environment["water"])
@@ -115,13 +124,10 @@ func set_weather(preset: String) -> void:
 
 
 func _apply_water_weather(look: Dictionary) -> void:
-	if not has_node("Water"):
+	if _crest_active() or not has_node("Water"):
 		return
 	var material: ShaderMaterial = $Water.material_override
 	var intensity := clampf(float(look.get("rain_intensity", 0.0)), 0.0, 1.0)
-	if _crest_active():
-		material.set_shader_parameter("crest_overcast", intensity)
-		return
 	material.set_shader_parameter("caustic_overcast", intensity)
 	material.set_shader_parameter("sun_direction_world", _weather_rig.sun_direction())
 	var diameter := float(look.get("sun_angular_deg", 0.78))
@@ -139,7 +145,7 @@ func _rain_rate(look: Dictionary) -> float:
 func _add_underwater(host: Camera3D, water: Dictionary) -> void:
 	if OS.has_environment("SLIME_NO_UNDERWATER"):
 		return
-	var pass_node := preload("res://scripts/environment/underwater_post.gd").new()
+	var pass_node: MeshInstance3D = load("res://scripts/environment/underwater_post.gd").new()
 	pass_node.name = "UnderwaterPost"
 	host.add_child(pass_node)
 	pass_node.configure(water)
@@ -213,7 +219,7 @@ func _spawn_driftwood(environment: Dictionary) -> void:
 	var field := get_node_or_null("Ripples")
 	var water: Dictionary = environment.get("water", {})
 	var driftwood_cfg: Dictionary = environment.get("driftwood", {})
-	var anchor := Vector2(float(pos2[0]), float(pos2[1]))
+	var anchor := scale_point(Vector2(float(pos2[0]), float(pos2[1])))
 	var outward := ORIGIN.direction_to(anchor)
 	if outward == Vector2.ZERO:
 		outward = Vector2.RIGHT
@@ -268,8 +274,12 @@ func _restart() -> void:
 
 func aim_camera(shot: Dictionary) -> void:
 	var point: Array = shot["target_xz"]
-	var target := Vector3(point[0], height_at(point[0], point[1]) + float(shot.get("target_height_m", 0.35)), point[1])
+	var at := scale_point(Vector2(point[0], point[1]))
+	var target := Vector3(at.x, height_at(at.x, at.y) + float(shot.get("target_height_m", 0.35)), at.y)
 	var pitch := deg_to_rad(float(shot.get("pitch_deg", camera_settings["pitch_deg"])))
 	camera.fov = camera_settings["fov_deg"]
 	var direction := Vector3(0, sin(pitch), cos(pitch)).rotated(Vector3.UP, deg_to_rad(float(shot.get("yaw_deg", 0))))
-	camera.look_at_from_position(target + direction * float(shot.get("distance_m", camera_settings["distance_m"])), target)
+	var distance := float(shot.get("distance_m", camera_settings["distance_m"]))
+	if shot.get("name") == "islet_overview":
+		distance *= _island_scale
+	camera.look_at_from_position(target + direction * distance, target)

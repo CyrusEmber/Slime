@@ -160,19 +160,22 @@ func start(follow: Camera3D, survival := false) -> void:
 	camera.collision_exceptions.assign([$TunnelRoof.get_rid()])
 	camera.water_ramp_m = 0.0
 	camera.set_physics_process(true)
-	var route := {
-		"lake": _water,
-		"resources": [
+	var route := {"lake": _water, "resources": []}
+	if survival:
+		config.forms.append("fire")
+		route["items"] = catalog.items
+		route["physics_menu"] = Preset.build("slime_physics_menu")
+		for point: Array in catalog.habitats.patches.anchors:
+			var start_at := origin + _vector(point) + Vector3(-0.6, 0.06, -0.85)
+			route.resources.append({"kind": "stone", "origin": [start_at.x, start_at.y, start_at.z],
+				"columns": 4, "rows": 1, "spacing": 0.4})
+	else:
+		route.resources = [
 			{"kind": "water", "origin": [origin.x - 2.1, origin.y + 0.17, origin.z + 4],
 				"columns": 3, "rows": 2, "spacing": 0.35},
 			{"kind": "stone", "origin": [origin.x - 4.1, origin.y + 0.22, origin.z - 4.5],
 				"columns": 4, "rows": 2, "spacing": 0.4},
 		]
-	}
-	if survival:
-		route["items"] = catalog.items
-		route["physics_menu"] = Preset.build("slime_physics_menu")
-		route.resources.pop_front() # No water-drop healing in survival.
 	_start_course(route, origin + _vector(_den.spawn), origin)
 	if survival:
 		colony = Colony.new()
@@ -191,6 +194,11 @@ func start(follow: Camera3D, survival := false) -> void:
 		progress.name = "Resonance"
 		add_child(progress)
 		progress.setup(colony, village, origin)
+		var companion := preload("res://scripts/slime_forms/space_slime.gd").new()
+		companion.name = "SpaceSlime"
+		add_child(companion)
+		companion.setup(player_state, _water.level)
+		resources.enable_space_bag()
 	_add_inventory(colony.hud if survival else get_node_or_null("../PlaygroundTools"))
 	set_physics_process(true)
 
@@ -201,6 +209,8 @@ func drop_trial() -> void:
 
 func _on_form_changed(id: String, body: Node3D) -> void:
 	super(id, body)
+	if id == "fire":
+		body.get_node("Flames").ground = get_parent().get_node_or_null("SandPoint")
 	var field := get_parent().get_node_or_null("Ripples")
 	if id == "water":
 		var slime := body.get_node("Slime") as SoftBody3D
@@ -215,7 +225,8 @@ func _physics_process(_delta: float) -> void:
 		for sign in _mobility_signs:
 			if is_instance_valid(sign):
 				sign.visible = sign.global_position.distance_squared_to(center) > 2.25
-	if absf(center.x) > 30.0 or absf(center.z) > 30.0 or center.y < -5.0:
+	var limit := 1024.0 if get_parent().has_node("OceanRegions") else 30.0
+	if absf(center.x) > limit or absf(center.z) > limit or center.y < -5.0:
 		resources.respawn()
 		return
 	var local := center - origin
@@ -255,7 +266,7 @@ func progress() -> String:
 		task = "Return to the kiln  /  G Fire clay"
 	elif items.has("fired_shell"):
 		task = "Fired shell collected"
-	var form: String = FORM_LABELS[player_state.form_id]
+	var form: String = player_state.profiles[player_state.form_id].display_name
 	if anchor_crawl and player_state.form_id == "water":
 		form += " (crawl)"
 	return "%s   |   %s\n%s" % [form, task,

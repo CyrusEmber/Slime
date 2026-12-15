@@ -159,22 +159,27 @@ func body_collision_mask() -> int:
 	return collision_mask
 
 
-func set_cargo_load(mass_kg: float, _displaced_volume_m3: float) -> void:
+func set_cargo_load(mass_kg: float) -> void:
 	# A rigid shell's displacement is fixed while cargo adds weight.
 	mass = _dry_mass + mass_kg
 	_configure_buoyancy()
 
 
+func loaded_buoyancy_density() -> float:
+	return _relative_density * mass / _dry_mass
+
+
 func _configure_buoyancy() -> void:
 	if _water.is_empty():
 		return
-	var effective_density := _relative_density * mass / _dry_mass
 	_buoyancy = RigidWaterBody.new()
-	_buoyancy.configure(self, _collider, _water, effective_density, _water_drag, null)
+	_buoyancy.configure(self, _collider, _water, loaded_buoyancy_density(), _water_drag, null)
 
 
 func _roll(delta: float, underwater: bool) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if get_tree().get_first_node_in_group("crest_helm"):
+		input = Vector2.ZERO
 	var tangent_velocity := linear_velocity.slide(_support_normal)
 	var braking := float(_control.braking_mps2) * delta
 	if input.is_zero_approx():

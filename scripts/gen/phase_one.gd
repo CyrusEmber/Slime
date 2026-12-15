@@ -6,7 +6,6 @@ const CourseData := "res://data/phase_one.json"
 const DenData := "res://data/phase_two.json"
 const FloorColor := Color(0.35, 0.38, 0.32)
 const WallColor := Color(0.46, 0.42, 0.38)
-const FORM_LABELS := {"water": "Water", "stone": "Armored Stone", "rock": "Solid Rock"}
 
 var config: Dictionary
 var player: Node3D:
@@ -81,7 +80,8 @@ func _update_status() -> void:
 		return
 	var id := player_state.form_id
 	var movement: String = {"water": "   Space Jump   Ctrl Squeeze / Dive", "stone": "   Space Jump"}.get(id, "")
-	_status.text = "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat" % [FORM_LABELS[id], movement]
+	_status.text = "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat" % [
+		player_state.profiles[id].display_name, movement]
 	if not _den.is_empty():
 		_status.text += "\nBring lake clay back to the kiln   |   G Use kiln"
 		return

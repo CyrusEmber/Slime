@@ -2,7 +2,7 @@
 
 ## Why
 
-The [survival catalog](../define-survival-data-tables/proposal.md) needs stable model references before production geometry exists. The art owner needs to assess silhouettes, materials and reuse in concept sheets before any modeling begins.
+The [survival catalog](../define-survival-data-tables/proposal.md) needs stable model references across production stages. The art owner needs to assess silhouettes, materials and reuse in concept sheets before further production. A1–A4 and B1–B5 are already in the Demo and await review.
 
 ## What Changes
 

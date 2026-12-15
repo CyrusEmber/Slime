@@ -2,8 +2,17 @@
 owner_files:
   - scripts/gen/phase_one.gd
   - scripts/slime_forms/player.gd
+  - scripts/slime_forms/space_slime.gd
+  - assets/shaders/space_slime.gdshader
   - scripts/slime_forms/profile.gd
+  - scripts/slime_forms/form_data.gd
+  - scripts/slime_forms/form_table.gd
+  - data/SlimeFormTable.tres
   - scripts/slime_forms/water.gd
+  - scripts/slime_forms/flames.gd
+  - assets/shaders/fire_field.gdshaderinc
+  - assets/shaders/fire_plume.gdshader
+  - assets/shaders/slime_fire.gdshader
   - scripts/slime_forms/water_combat.gd
   - scripts/slime_forms/water_attack_view.gd
   - scripts/slime_forms/practice_cap.gd
@@ -17,7 +26,46 @@ owner_files:
 
 # Forms and courses
 
+The survival course creates one [space slime](../design/inventory/space-slime.md) outside the colony. It tracks the current body's center and resets on the player's `spawned` signal. The shader uses a camera-facing quad and simulation time for breathing, glances and blinks. Run `./verify.ps1 space_slime island_playground`. Capture with `python tools/capture.py --fixed-fps 60 --script res://tools/probe_space_slime.gd -- <fresh_label>` on the hidden desktop. Set `SLIME_RECORD_FLIGHT=1` to include 30 fps frames of idle and pursuit.
+
 `player.gd` checks available space before switching forms or resizing. It transfers velocity and load to the new body, then emits `form_changed`. Camera, [inventory](inventory.md) and energy displays bind to that signal. Form profiles validate physics, control and camera settings before spawning.
+
+Open [SlimeFormTable.tres](../../data/SlimeFormTable.tres) in the Inspector.
+Expand Forms to edit each embedded `SlimeFormData`. Keep IDs unique. Set
+the body type and point `preset_path` to a JSON preset for controls, camera, appearance
+and motion settings. Each load builds a separate dictionary with the row's
+base mass and relative density. The growth item supplies the food ID unless
+the course overrides it. Environment labels are descriptive only.
+
+Fire shares water's movement preset. Ice still uses the solid rock preset and
+is only loaded by tests. Phase 1 keeps its three-form rotation.
+Run `./verify.ps1 form_data form_inventory` for definitions, preset isolation,
+inventory limits and [loaded density](../design/slime/volume.md#形态总表与负重).
+
+### Fire preview
+
+In island survival open Tab, choose Fire and drag the intensity slider.
+The player remembers the target through resizing and form changes. Each new
+body blends toward it. The shader traces a looping Blender fire volume inside
+the gel and preserves the face and cargo masks. Short tongues follow the
+simulated bounds. The heat haze samples opaque scene color outside the
+silhouette. Sparks drift in world space. Water contact and fuel do not alter heat.
+
+Run `./verify.ps1 fire_form form_inventory form_data phase_one_water`.
+Use `python tools/capture.py --fixed-fps 60 --script res://tools/probe_fire.gd -- <fresh_label>`
+on the hidden desktop for gameplay and 10%, 40%, 70% and 100% close-ups.
+Set `SLIME_RECORD_FIRE=1` to capture 48 motion frames at 20 fps.
+
+To regenerate the texture, run the following from the project root with
+Blender 5.3.1 and an unused cache directory under `screenshots/fire_bake`.
+The packer reads frames 25–80 and blends the final eight frames into the
+pre-roll. Each column stores one 64 × 88 × 32 volume in the grayscale PNG.
+Keep the file's import mode set to Keep File for direct byte loading.
+
+```sh
+blender --background --factory-startup --threads 8 --python-exit-code 1 --python tools/bake_fire.py -- mantle_a 96 80
+python tools/pack_fire.py
+```
 
 The Phase 1 tests instantiate the course directly. Press F to cycle
 through water, armored stone, and solid rock. In water form, hold Ctrl to

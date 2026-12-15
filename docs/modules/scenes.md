@@ -11,6 +11,7 @@ owner_files:
   - scripts/debug_hud.gd
   - scripts/slime_physics_menu.gd
   - scripts/slime_gm.gd
+  - scripts/gm_theme.gd
 ---
 
 # Entries and presets

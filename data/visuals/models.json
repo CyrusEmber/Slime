@@ -1,4 +1,5 @@
 [
+  {"id": "item_water","representation": "shared","item_id": "water"},
   {"id": "item_stone","representation": "shared","item_id": "stone"},
   {"id": "item_clay","representation": "shared","item_id": "clay"},
   {"id": "item_fired_shell","representation": "shared","item_id": "fired_shell"},

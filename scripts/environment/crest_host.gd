@@ -1,19 +1,36 @@
 extends Node
 ## Dedicated island host. No comparison renderer or legacy wave queries.
 const Preview := preload("res://scripts/environment/crest_preview.gd")
+const Tiles := preload("res://scripts/environment/crest_mesh.gd")
 const AFTER_ANIMATED_WAVES := 1
 var crest_preview := Preview.new()
 var contacts: Node
-var regions: Array = []
-const Stream := preload("res://scripts/environment/island_stream.gd")
-var stream: Stream
-var river_levels := PackedFloat32Array()
 var current := Vector2.ZERO
 var profile: RefCounted
+var switching := false
+var island_shadows := false
+# Session-wide share of the active preset's shoreline source inside shallow water.
+# Island uses strength 2.0, so 7.5% gives the Beach sample's 0.15.
+var shallow_shore_share := 0.075:
+	set(value):
+		shallow_shore_share = clampf(value, 0.0, 1.0)
+		crest_preview.set_shallow_shore_share(shallow_shore_share)
+		if _pending:
+			_pending.set_shallow_shore_share(shallow_shore_share)
+var shallow_foam_gain := 1.0:
+	set(value):
+		shallow_foam_gain = clampf(value, 0.0, 3.0)
+		crest_preview.set_shallow_foam_gain(shallow_foam_gain)
+		if _pending:
+			_pending.set_shallow_foam_gain(shallow_foam_gain)
+var _pending: Preview
+# Both sides of a preset change bind the same river textures.
+var river := preload("res://scripts/environment/island_shallows.gd").new()
 var _surface: ShaderMaterial
 var _bound := false
 var _elapsed := 0.0
 var _sun: DirectionalLight3D
+var _tiles: Tiles
 var _camera := preload("res://scripts/environment/crest_camera.gd").new()
 
 
@@ -24,8 +41,57 @@ func _ready() -> void:
 	if not RenderingServer.get_rendering_device():
 		push_error("Crest requires a RenderingDevice.")
 		return
-	crest_preview.set_river_levels(river_levels, stream)
-	crest_preview.start(_surface, self, regions)
+	crest_preview.enable_island_shadows = island_shadows
+	crest_preview.start(_surface, self)
+
+
+func switch_water(sample: String, district: Node3D, guid: String) -> bool:
+	if switching or not crest_preview.ready:
+		return false
+	var same := sample == crest_preview.sample_name
+	if same and (sample != "Island" or crest_preview.enable_island_shadows == island_shadows):
+		return true
+	switching = true
+	var surface := ShaderMaterial.new()
+	surface.shader = _surface.shader
+	for key in ["water_extent", "bed_height", "water_level", "crest_lake"]:
+		surface.set_shader_parameter(key, _surface.get_shader_parameter(key))
+	_pending = Preview.new()
+	_pending.sample_name = sample
+	_pending.enable_island_shadows = island_shadows
+	_pending.example_guid = guid
+	if district:
+		_pending.region_offset = district.global_position
+		_pending.has_emitter = is_instance_valid(district.emitter)
+	_pending.start(surface, self)
+	for frame in 180:
+		await get_tree().process_frame
+		if _pending.ready:
+			break
+	switching = false
+	var loaded := _pending.ready
+	if loaded and same:
+		# ShadowLod changes GPU allocation. Retain the active controls across that rebuild.
+		var slots := preload("res://scripts/environment/crest_presets.gd")
+		loaded = slots.restore(_pending, slots.snapshot(crest_preview))
+	if not loaded:
+		_pending.close()
+		_pending = null
+		return false
+	# Keep the current water live until the replacement publishes its textures.
+	var old := crest_preview
+	crest_preview = _pending
+	_pending = null
+	_surface = surface
+	get_parent().material_override = surface
+	_camera.queue_free()
+	_camera = preload("res://scripts/environment/crest_camera.gd").new()
+	_bound = false
+	_elapsed = 0.0
+	contacts.hulls.clear()
+	contacts.lift = 0.0
+	old.close()
+	return true
 
 
 func _process(delta: float) -> void:
@@ -35,28 +101,23 @@ func _process(delta: float) -> void:
 		for light in get_parent().get_parent().find_children("*", "DirectionalLight3D", true, false):
 			_sun = light
 			break
-	if _sun:
+	if is_instance_valid(_sun) and _sun.is_visible_in_tree():
 		var rgb := _sun.light_color.srgb_to_linear()
 		_surface.set_shader_parameter("sun_direction", _sun.global_basis.z.normalized())
 		_surface.set_shader_parameter("sun_radiance", Vector3(rgb.r, rgb.g, rgb.b) * _sun.light_energy)
+	else:
+		_surface.set_shader_parameter("sun_radiance", Vector3.ZERO)
 	if not _bound:
 		_bound = true
 		for key in ["displacement", "absorption", "scattering", "albedo", "flow", "foam_map"]:
 			_surface.set_shader_parameter("crest_" + key, crest_preview.get(key))
-		_surface.set_shader_parameter("crest_shore", crest_preview.shore_history)
-		var sand := get_node_or_null("../../SandPoint") as MeshInstance3D
-		if sand and sand.material_override:
-			var width: float = _surface.get_shader_parameter("water_extent")
-			sand.material_override.set_shader_parameter("shore_history", crest_preview.shore_history)
-			sand.material_override.set_shader_parameter("shore_rect", Vector4(-width * 0.5, -width * 0.5, width, width))
 		var water := get_parent() as MeshInstance3D
-		water.mesh = preload("res://scripts/environment/crest_mesh.gd").new().build(crest_preview.renderer)
+		_tiles = Tiles.new()
+		water.mesh = _tiles.build(crest_preview.renderer)
 		water.ignore_occlusion_culling = true
 		water.show()
 		add_child(_camera)
 		_camera.setup(_surface, crest_preview)
-		if crest_preview.sample_name == "Island":
-			contacts.bind_surface(_surface)
 	var controls: Dictionary = crest_preview.tuning.camera.duplicate()
 	controls.level = crest_preview.tuning.fields.level
 	_surface.set_shader_parameter("_Crest_FoamBioluminescenceEnabled", bool(controls.glow))
@@ -67,46 +128,75 @@ func _process(delta: float) -> void:
 		controls.surface_y = crest_preview.follow_view(camera, delta, contacts.level)
 		var center := crest_preview.view_center
 		get_parent().global_position = Vector3(center.x, 0, center.y)
+		var eye := camera.global_position - Vector3(center.x, contacts.level + controls.level, center.y)
+		var distance := INF
+		if controls.volume and controls.culling and camera.global_position.y - controls.surface_y <= -5.0:
+			var density := crest_preview.volume_absorption
+			distance = -log(clampf(controls.limit, 0.000001, 0.01)) / maxf(0.0001, density[density.min_axis_index()])
+		var displacement := crest_preview.reported_displacement
+		var margin := Vector3(displacement.x, displacement.y, displacement.x)
+		if crest_preview.enabled_layers.has("DynamicWavesLod"):
+			var waves: Dictionary = crest_preview.tuning.dynamic
+			margin += Vector3(waves._HorizontalDisplace, waves.get("_VerticalDisplacementCullingContributions", 5.0),
+					waves._HorizontalDisplace)
+		get_parent().mesh = _tiles.visible_mesh(eye, crest_preview.base_scale, margin, distance)
 		var far := camera.far
 		get_parent().custom_aabb = AABB(Vector3(-far, -far, -far), Vector3.ONE * (2.0 * far))
-	if camera and _sun and crest_preview.enabled_layers.has("ShadowLod"):
+	if camera and crest_preview.enabled_layers.has("ShadowLod"):
 		var vp := camera.get_camera_projection() * Projection(camera.get_camera_transform().affine_inverse())
 		var eye := camera.global_position
-		var distance := _sun.directional_shadow_max_distance
+		var distance := _sun.directional_shadow_max_distance if is_instance_valid(_sun) else 0.0
+		var sun := _sun.global_basis.z.normalized() if is_instance_valid(_sun) else Vector3.DOWN
+		var slope := Vector2(sun.x, sun.z) / maxf(0.0001, sun.y)
+		# The simulation reads the receiver rendered at the end of the previous frame.
+		var receiver: Vector3 = crest_preview.visibility.receiver.position
 		crest_preview.shadow_view = PackedVector4Array([vp.x, vp.y, vp.z, vp.w,
-				Vector4(eye.x, eye.y, eye.z, distance), Vector4(_sun.directional_shadow_fade_start, 0, 0, 0)])
+				Vector4(eye.x, eye.y, eye.z, distance), Vector4(_sun.directional_shadow_fade_start if is_instance_valid(_sun) else 0.0,
+						slope.x, slope.y, float(sun.y > 0.0 and _sun.shadow_enabled and _sun.is_visible_in_tree())),
+				Vector4(receiver.x, receiver.z, 0, 0)])
 		crest_preview.visibility.follow(crest_preview.view_center)
-	_camera.update_view(camera, controls)
+		var soft: bool = bool(crest_preview.tuning.shadow._DynamicSoftShadows)
+		var factor: float = crest_preview.renderer._ShadowLod._SoftJitterExtinctionFactor if soft else 1.0
+		_surface.set_shader_parameter("crest_soft_shadow_factor", factor)
+	_camera.update_view(camera, controls, _sun, crest_preview.volume_absorption)
 	current = Vector2(crest_preview.tuning.fields.flow_x, crest_preview.tuning.fields.flow_z)
 	if is_instance_valid(contacts.target):
-		contacts.radius = pow(3.0 * contacts.target.volume() / (4.0 * PI), 1.0 / 3.0)
-	if crest_preview.sample_name == "Island":
-		contacts.advance(delta)
+		contacts.radius = crest_preview.tuning.interaction._Radius
 	crest_preview.step(delta, contacts)
+	if camera:
+		_camera.draw_waterline(camera)
 
 
 func sample(body: Node3D, at: Vector2, radius: float, include_clipped := false) -> Dictionary:
-	var point_y: float = body.body_center().y if body == contacts.target else body.global_position.y
-	var result := crest_preview.sample_fields(body, at, radius, -1, point_y)
+	var support: bool = body == contacts.target and (crest_preview.regions != null or crest_preview.sample_name == "Island")
+	var probe := 0 if support else -1
+	var result := crest_preview.sample_fields(body, at, radius, probe)
 	if result.is_empty():
-		return {"valid": false, "status": "unavailable", "height": 0.0, "slope": Vector2.ZERO,
+		return {"valid": false, "height": 0.0, "slope": Vector2.ZERO,
 				"normal": Vector3.UP, "velocity": Vector2.ZERO, "depth": 0.0, "tick": -1}
-	var state: Dictionary = crest_preview._probes[body.get_instance_id()]
-	var sample_data := describe(result, state, contacts.level, point_y, Engine.get_physics_frames(), include_clipped)
+	var key = body.get_instance_id()
+	if support:
+		key = Vector2i(key & 0x7fffffff, probe)
+	var state: Dictionary = crest_preview._probes[key]
+	var wave: Vector4 = result.AnimatedWavesLod
+	var depth := maxf(0.0, result.DepthLod.x + wave.y)
+	var wet: bool = depth > 0.0 and (include_clipped or result.ClipLod.x < 0.5)
+	var sample_data := {"valid": wet, "height": wave.y if wet else 0.0, "depth": depth if wet else 0.0,
+			"slope": result.slope, "normal": result.normal, "tick": result.tick,
+			"surface_velocity": result.surface_velocity, "velocity": Vector2(result.FlowLod.x, result.FlowLod.y)}
 	if body == contacts.target:
 		contacts.lift = sample_data.height
-		if crest_preview.sample_name == "Island" and crest_preview.floating_box._Layer == AFTER_ANIMATED_WAVES:
-			# FloatingObject defaults to AfterAnimatedWaves. Keep the full
-			# displacement for crossings, optics and SphereWaterInteraction.
-			sample_data.support_height = result.after_animated.y
-			sample_data.support_velocity = support_velocity(result, state)
+		if support:
+			var incident: bool = crest_preview.floating_box._Layer == AFTER_ANIMATED_WAVES
+			sample_data.support_height = result.after_animated.y if incident else result.AnimatedWavesLod.y
+			sample_data.support_velocity = support_velocity(result, state, incident)
 	return sample_data
 
 
-static func support_velocity(result: Dictionary, state: Dictionary) -> Vector3:
+static func support_velocity(result: Dictionary, state: Dictionary, incident := false) -> Vector3:
 	# FloatingObject.cs 252–267. Advance only once per accepted sample.
 	if state.get("support_time", -1.0) != result.time:
-		var wave: Vector3 = result.incident_velocity
+		var wave: Vector3 = result.incident_velocity if incident else result.wave_velocity
 		var selected := wave
 		var history: PackedVector3Array = state.get("velocities", PackedVector3Array([Vector3.ZERO, Vector3.ZERO]))
 		for previous in history:
@@ -118,38 +208,8 @@ static func support_velocity(result: Dictionary, state: Dictionary) -> Vector3:
 	return state.support_velocity
 
 
-static func describe(result: Dictionary, state: Dictionary, level: float, point_y: float,
-		tick: int, include_clipped := false) -> Dictionary:
-	var wave: Vector4 = result.AnimatedWavesLod
-	var depth := maxf(0.0, result.DepthLod.x + wave.y)
-	var wet: bool = depth > 0.0 and (include_clipped or result.ClipLod.x < 0.5)
-	var sampled_y: float = result.get("point_y", NAN)
-	if not is_finite(sampled_y):
-		sampled_y = point_y
-	var immersed: bool = wet and sampled_y < level + wave.y
-	var fresh: bool = tick - result.tick <= Preview.FRESH_TICKS
-	var crossing := ""
-	if fresh and result.time > state.get("confirmed_time", -1.0):
-		if state.get("immersed", immersed) != immersed:
-			crossing = "entry" if immersed else "exit"
-		state.immersed = immersed
-		state.confirmed_time = result.time
-	var status := "wet" if wet else "dry"
-	return {"valid": wet and fresh, "estimate": wet and not fresh,
-			"status": status if fresh else "unavailable", "crossing": crossing,
-			"immersed": immersed and fresh, "bed_y": level - result.DepthLod.x, "shore_distance": result.DepthLod.y,
-			"surface_y": level + wave.y if wet else NAN, "clearance": sampled_y - level - wave.y if wet else NAN,
-			"height": wave.y if wet else 0.0, "depth": depth if wet else 0.0,
-			"slope": result.slope if wet else Vector2.ZERO, "normal": result.normal if wet else Vector3.UP,
-			"shallow_discharge": result.get("shallow_discharge", Vector2.ZERO) if wet else Vector2.ZERO,
-			"shallow_depth": result.get("shallow_depth", 0.0) if wet else 0.0,
-			"shallow_weight": result.get("shallow_weight", 0.0) if wet else 0.0,
-			"wave_velocity": result.wave_velocity, "flow_velocity": result.flow_velocity,
-			"surface_velocity": result.surface_velocity, "velocity": Vector2(result.FlowLod.x, result.FlowLod.y),
-			"tick": result.tick, "time": result.time, "position": result.position, "point_y": sampled_y, "width": result.width,
-			"body": result.body, "probe": result.probe, "generation": result.generation,
-			"domain": result.domain, "revision": result.revision}
-
-
 func _exit_tree() -> void:
+	if _pending:
+		_pending.close()
 	crest_preview.close()
+	RenderingServer.call_on_render_thread(river.close)

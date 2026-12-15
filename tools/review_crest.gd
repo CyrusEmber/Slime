@@ -34,8 +34,8 @@ func _run() -> void:
 	var level: float = material.get_shader_parameter("water_level")
 	var camera: Camera3D = island.camera
 	camera.fov = 34.0
-	camera.look_at_from_position(Vector3(5.1, level + 1.35, -3.8), Vector3(4, level, -7))
-	var slime = island.respawn_slime(Vector3(2.6, level, -2.70), 0.0, level)
+	camera.look_at_from_position(Vector3(12.3, level + 1.35, -13.6), Vector3(11.2, level, -16.8))
+	var slime = island.respawn_slime(Vector3(8.4, level, -8.2), 0.0, level)
 	var previous: Vector3 = slime.body_center()
 	var high := -INF
 	var low := INF
@@ -49,7 +49,7 @@ func _run() -> void:
 			var desired := Vector3.RIGHT * 2.2 if tick < 240 else Vector3.ZERO
 			slime.apply_central_impulse((desired - velocity).limit_length(0.30) * slime.total_mass)
 		if tick == 120:
-			var focus := Vector3(5.0, level + 0.02, -2.7)
+			var focus := Vector3(10.8, level + 0.02, -8.2)
 			camera.look_at_from_position(focus + Vector3(0.35, 2.2, 3.6) * 1.35, focus)
 		if tick >= 60 and tick % 2 == 0:
 			await RenderingServer.frame_post_draw

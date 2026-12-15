@@ -1,3 +1,7 @@
+## Demo integration
+
+- [x] A1–A4 plants and B1–B5 harvest items are in the survival Demo per the [review index](../../../ref/art-direction/survival-models/README.md). Concept decisions and in-game acceptance remain open. Check existing bindings before producing replacements.
+
 ## 1. Concepts and owner review
 
 - [x] 1.1 Map the visible types to shared model bindings in [design.md](design.md).

@@ -31,7 +31,26 @@ func _run() -> void:
 	_fixture_crop()
 	await _ticks(10)
 	_check("no_ghost_work", bag.processing.progress == 0.0)
+	await _check_gel_cargo()
 	quit(0 if _passed else 1)
+
+
+func _check_gel_cargo() -> void:
+	_empty()
+	var stone := _give("stone")
+	var pulp := _give("pulp")
+	await _ticks(30)
+	var material: ShaderMaterial = bag._cargo_material
+	var shapes: PackedVector4Array = material.get_shader_parameter("carried_spheres")
+	var tiles: PackedInt32Array = material.get_shader_parameter("carried_tiles")
+	var trails: PackedVector4Array = material.get_shader_parameter("carried_trails")
+	_check("gel_cube", tiles[0] == -1 and shapes[0].w > 0.0 and shapes[0].w < stone.radius)
+	_check("gel_small_pulp", shapes[1].w > 0.0 and shapes[1].w < pulp.radius * 0.5)
+	for i in 2:
+		var tail := Vector3(trails[i].x, trails[i].y, trails[i].z)
+		_check("gel_settles_%d" % i, shapes[i].y < state.body.body_center().y
+				and trails[i].w == 1.0 and tail.length() <= shapes[i].w * 0.801)
+	_empty()
 
 
 func _check_landscape(island: Node3D) -> void:

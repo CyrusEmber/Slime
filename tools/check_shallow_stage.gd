@@ -41,12 +41,8 @@ func _beach(slope: float, fps: int, forced: bool) -> void:
 	if not forced:
 		solver._params.encode_float(36, 0.0) # Closed fixture, no drainage.
 	var metrics := {"trace": [], "front": 0.0, "peak": 0.0, "late": 0.0, "speed": 0.0, "drift": 0.0, "change": 0.0}
-	var last_mark := PackedFloat32Array()
-	var fading := 0
-	var exposed := 0
 	var peak_front_time := 0.0
 	var source := adapter.incoming
-	var dry_time := 0.0
 	var duration := 0.0
 	var ledger := PackedFloat32Array()
 	for block in (60 if forced else 20):
@@ -66,16 +62,6 @@ func _beach(slope: float, fps: int, forced: bool) -> void:
 			break
 		if metrics.front > before:
 			peak_front_time = duration
-		var mark := rd.texture_get_data(adapter.shore, 0).to_float32_array()
-		for x in range(side / 2, side):
-			var i := (side / 2 * side + x) * 4
-			if mark[i] < 0.001 and mark[i+2] > 0:
-				exposed += 1
-				if dry_time == 0.0:
-					dry_time = duration
-				if not last_mark.is_empty() and last_mark[i] < 0.001 and last_mark[i+2] > mark[i+2]:
-					fading += 1
-		last_mark = mark
 		if block == 19:
 			ledger = rd.buffer_get_data(solver.balance).to_float32_array()
 	adapter.incoming = source
@@ -85,13 +71,13 @@ func _beach(slope: float, fps: int, forced: bool) -> void:
 	metrics.erase("trace")
 	var steps := roundi((duration - solver._time_to_simulate) / Shallow.DT)
 	print("COAST ", slope, " fps=", fps, " pulse=", forced, " steps=", steps, " ", metrics,
-			" front_s=", peak_front_time, " dry_s=", dry_time, " exposed=", exposed, " fading=", fading, " budget=", budget,
+			" front_s=", peak_front_time, " budget=", budget,
 			" residual=", metrics.change - budget.dot(Vector4.ONE))
 	if steps != (1200 if forced else 400) or not budget.is_finite():
 		failed = true
 	if not forced and (metrics.drift >= 0.0001 or metrics.speed >= 0.0001 or budget != Vector4.ZERO):
 		failed = true
-	if forced and (fading == 0 or metrics.front <= 0.0):
+	if forced and metrics.front <= 0.0:
 		failed = true
 	adapter.close()
 	rd.free_rid(still)

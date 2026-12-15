@@ -12,6 +12,23 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var berry: Dictionary = catalog.data.items.berry
+	var item_table := preload("res://scripts/slime_forms/item_table.gd")
+	var shared := item_table.course_items()
+	_check("shared_items", shared.size() == 4 and shared.stone.mass_kg == catalog.data.items.stone.mass_kg
+			and shared.water.color == catalog.data.items.water.color)
+	_check("item_card", berry.category == "Fruit" and not berry.description.is_empty()
+			and berry.uses == ["Berry pulp"] and berry.uses.is_read_only()
+			and catalog.data.items.stone.uses == ["Berry pulp", "Flour"])
+	var extra := tables.duplicate(true)
+	var fruit := load("res://data/items/berry.tres").duplicate()
+	fruit.id = "test_fruit"
+	fruit.label = "Test fruit"
+	extra.items.append(fruit.to_row())
+	_check("duplicate_asset_new_id", catalog.build(extra) and catalog.data.items.test_fruit.label == "Test fruit"
+			and catalog.data.items.test_fruit.pickup_mesh == berry.pickup_mesh
+			and catalog.data.items.test_fruit.uses.is_empty())
+	_check("restore", catalog.build(tables))
+	berry = catalog.data.items.berry
 	# Full Blender collections including ground and every detachable instance.
 	var source_triangles := {"berry_bush": 197824, "wheat": 88676, "chia": 197916, "fungi": 62132}
 	for id: String in source_triangles:
@@ -31,6 +48,7 @@ func _initialize() -> void:
 			and catalog.data.harvests.berry_cluster.primary_item_id == "berry")
 	for bad in [
 		["items", "berry", "radius_m", 0], ["items", "berry", "mass_kg", "1"],
+		["items", "berry", "description", ""], ["items", "stone", "category", ""],
 		["items", "berry", "nutrition", -1], ["plants", "wheat", "model_id", ["a", "b"]],
 		["items", "stone", "nutrition", 10], ["items", "pulp", "nutrition", false],
 		["items", "berry", "model_id", "missing"], ["habitats", "near", "renewal", "missing"],

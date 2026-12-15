@@ -2,6 +2,7 @@ extends Node3D
 
 signal form_changed(form_id: String, body: Node3D)
 signal switch_blocked(form_id: String)
+signal spawned(center: Vector3)
 
 const Profiles := preload("res://scripts/slime_forms/profile.gd")
 const BodyScripts := {
@@ -15,12 +16,16 @@ var form_id := ""
 var menu_forms := false
 var pending_form := ""
 var volume_ratio := 1.0
+var burn_intensity := 0.4:
+	set(value):
+		burn_intensity = clampf(value, 0.0, 1.0)
+		if form_id == "fire" and is_instance_valid(body):
+			body.get_node("Flames").intensity = burn_intensity
 var checkpoint := Vector3.ZERO
 var _water: Dictionary
 var _settings: Dictionary
 var _body_scripts: Dictionary = {}
 var _cargo_mass_kg := 0.0
-var _cargo_displaced_m3 := 0.0
 
 
 func setup(ids: Array, water: Dictionary, settings: Dictionary) -> bool:
@@ -51,6 +56,7 @@ func _ready() -> void:
 func spawn(id: String, center: Vector3) -> void:
 	_commit(id, center, Vector3.ZERO, volume_ratio)
 	set_physics_process(true)
+	spawned.emit(center)
 
 
 func _physics_process(_delta: float) -> void:
@@ -86,11 +92,10 @@ func resize(target_ratio: float) -> bool:
 	return true
 
 
-func apply_load(mass_kg: float, displaced_m3: float) -> void:
+func apply_load(mass_kg: float) -> void:
 	_cargo_mass_kg = mass_kg
-	_cargo_displaced_m3 = displaced_m3
 	if is_instance_valid(body):
-		body.set_cargo_load(mass_kg, displaced_m3)
+		body.set_cargo_load(mass_kg)
 
 
 func _placement(id: String, ratio: float) -> Vector3:
@@ -132,5 +137,7 @@ func _commit(id: String, center: Vector3, velocity: Vector3, ratio: float,
 	form_id = id
 	volume_ratio = ratio
 	add_child(body)
-	body.set_cargo_load(_cargo_mass_kg, _cargo_displaced_m3)
+	if id == "fire":
+		body.get_node("Flames").intensity = burn_intensity
+	body.set_cargo_load(_cargo_mass_kg)
 	form_changed.emit(id, body)

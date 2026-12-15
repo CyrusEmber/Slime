@@ -1,6 +1,6 @@
 extends RefCounted
 
-const ROOT := "res://data/slime_forms/"
+const TABLE := preload("res://data/SlimeFormTable.tres")
 const StoneArmor := preload("res://scripts/slime_forms/stone_armor.gd")
 const StoneCore := preload("res://scripts/slime_forms/stone_core.gd")
 const RockSurface := preload("res://scripts/slime_forms/rock_surface.gd")
@@ -34,7 +34,7 @@ const SOFT_CONTROL := {
 }
 const RIGID_BODY := {
 	"friction": [0.0, 1.0], "bounce": [0.0, 1.0], "linear_damp": [0.0, 100.0],
-	"angular_damp": [0.0, 100.0], "relative_density": [1.001, 30.0], "water_drag": [0.0, 100.0],
+	"angular_damp": [0.0, 100.0], "relative_density": [0.01, 30.0], "water_drag": [0.0, 100.0],
 }
 const RIGID_CONTROL := {
 	"speed_mps": [0.01, 100.0], "acceleration_mps2": [0.01, 300.0], "braking_mps2": [0.01, 300.0],
@@ -44,20 +44,21 @@ const RIGID_CONTROL := {
 
 
 static func load_form(id: String) -> Dictionary:
-	var source := FileAccess.get_file_as_string(ROOT + id + ".json")
-	var json := JSON.new()
-	if json.parse(source) != OK or typeof(json.data) != TYPE_DICTIONARY:
-		return _invalid(id, "$", "expected a JSON object on disk")
-	return validate(id, json.data)
+	var form := TABLE.find_form(id)
+	if form == null:
+		return _invalid(id, "$", "expected a SlimeFormData resource")
+	return validate(id, form.to_row())
 
 
 static func validate(id: String, profile: Dictionary) -> Dictionary:
 	if profile.get("id") != id:
-		return _invalid(id, "id", "expected the file's form id")
+		return _invalid(id, "id", "expected the requested form id")
+	if not profile.get("inventory_slots") is int or profile.inventory_slots not in range(1, 9):
+		return _invalid(id, "inventory_slots", "expected 1 to 8 slots")
 	if profile.get("body_type") not in ["soft", "rigid"]:
 		return _invalid(id, "body_type", "expected soft or rigid")
-	if profile.has("food_kind") and profile.food_kind not in ["water", "stone"]:
-		return _invalid(id, "food_kind", "expected water or stone")
+	if profile.has("food_kind") and (not profile.food_kind is String or profile.food_kind.is_empty()):
+		return _invalid(id, "food_kind", "expected a growth item ID")
 	for section in ["body", "control", "camera"]:
 		if typeof(profile.get(section)) != TYPE_DICTIONARY:
 			return _invalid(id, section, "expected an object")
@@ -68,6 +69,8 @@ static func validate(id: String, profile: Dictionary) -> Dictionary:
 	if not bad_field.is_empty():
 		return _invalid(id, "camera." + bad_field, "missing number or out of range")
 	var soft := String(profile.body_type) == "soft"
+	if id in ["stone", "rock"] and not invalid_number(profile.body, {"relative_density": [1.001, 30.0]}).is_empty():
+		return _invalid(id, "body.relative_density", "stone must sink in water")
 	var checks := {"body": SOFT_BODY if soft else RIGID_BODY, "control": SOFT_CONTROL if soft else RIGID_CONTROL}
 	for section: String in checks:
 		bad_field = invalid_number(profile[section], checks[section])

@@ -223,12 +223,14 @@ func generate_swell(speed: float, heading: float) -> void:
 
 
 # ShapeFFT.ReportMaxDisplacement and ShapeGerstner.ReportMaxDisplacement.
-func reported_height() -> float:
+func reported_displacement() -> Vector2:
 	var height := 0.0
+	var horizontal := 0.0
 	if not shape.is_empty() and shape.get("_Mode", 5) == 5:
 		var weight := float(shape._Weight)
 		if shape.get("_OverrideCulling", false):
 			height = shape._MaximumVerticalDisplacement * weight
+			horizontal = shape._MaximumHorizontalDisplacement * weight
 		else:
 			var power := 0.0
 			for i in 14:
@@ -236,10 +238,13 @@ func reported_height() -> float:
 					power += pow(10.0, spectrum._PowerLogarithmicScales[i]) * pow(spectrum._Multiplier, 2)
 			var wind: float = shape._WindSpeed if shape._OverrideGlobalWindSpeed else renderer._WindSpeed
 			height = sqrt(power) * 5.0 * weight * clampf(wind / 150.0, 0.0, 1.0)
+			horizontal = height * spectrum._Chop
 	if not swell_waves.is_empty() and swell.get("_Mode", 5) == 5:
 		for i in range(15, swell_waves.size(), 2):
-			height += swell_waves[i].x * swell._Weight
-	return height
+			var amplitude: float = swell_waves[i].x * swell._Weight
+			height += amplitude
+			horizontal -= amplitude * swell_waves[i - 1].w
+	return Vector2(horizontal, height)
 
 
 func cascade(layer: int, slice: int, center: Vector2, scale: float) -> Vector4:

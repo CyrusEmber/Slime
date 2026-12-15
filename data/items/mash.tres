@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "mash"
+label = "Fruit mash"
+category = "Food"
+description = "A rich mixture of fruit and flour for the nutrient pool."
+tags = PackedStringArray("organic")
+mass_kg = 0.22
+radius_m = 0.21
+buoyancy_density = 0.8
+nutrition = 40
+model_id = "material_blob"
+tint = Color(1.0, 0.6745098, 0.3254902, 1)

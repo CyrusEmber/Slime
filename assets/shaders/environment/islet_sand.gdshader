@@ -15,6 +15,7 @@ uniform sampler2D beach_contacts : filter_linear_mipmap, repeat_disable, hint_de
 uniform vec2 wall_x_range = vec2(-10.7, -2.32);
 uniform float facet : hint_range(0.0, 1.0) = 1.0;
 uniform float sand_darkening : hint_range(0.0, 1.0) = 0.0;
+instance uniform vec4 fire_light = vec4(0.0);
 global uniform float world_wetness;
 uniform sampler2D shore_history : filter_linear, repeat_disable;
 uniform vec4 shore_rect = vec4(0.0);
@@ -92,6 +93,12 @@ void fragment() {
 	}
 	ALBEDO = col * mix(1.0, occlusion, 0.7) * (1.0 - sand_darkening * (wet - height_wet));
 	AO = occlusion;
+	if (fire_light.w > 0.0) {
+		vec3 delta = fire_light.xyz - world_pos;
+		float falloff = 1.0 - smoothstep(0.15, 2.15, length(delta));
+		EMISSION = vec3(1.0, 0.25, 0.028) * fire_light.w * falloff * falloff
+				* smoothstep(0.0, 0.3, delta.y) * occlusion;
+	}
 
 	ROUGHNESS = mix(0.93, 0.24, wet);
 	SPECULAR = mix(0.22, 0.55, wet);

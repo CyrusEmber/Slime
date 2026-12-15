@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "mycelium"
+label = "Mycelium"
+category = "Material"
+description = "Fine fungal threads. Mix with gel to prepare a growing medium."
+tags = PackedStringArray("starter")
+mass_kg = 0.05
+radius_m = 0.12
+buoyancy_density = 0.7
+nutrition = 0
+model_id = "item_mycelium"
+mesh_key = "mycelium"

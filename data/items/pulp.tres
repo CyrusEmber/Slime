@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "pulp"
+label = "Berry pulp"
+category = "Food"
+description = "Crushed sunberries. Leave the pulp in the bowl or mix it with flour."
+tags = PackedStringArray("organic", "bowl")
+mass_kg = 0.15
+radius_m = 0.202
+buoyancy_density = 0.8
+nutrition = 30
+model_id = "material_blob"

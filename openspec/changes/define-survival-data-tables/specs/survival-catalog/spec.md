@@ -2,7 +2,13 @@
 
 ### Requirement: Data tables and independent instances
 
-The survival route SHALL load ID-linked JSON rows for items, plants, harvest outputs, habitats, recipes, facilities and models. Each live instance SHALL own its mutable state separately from shared definitions.
+The survival route SHALL collect individual Godot item resources recursively from `data/items/` and link them by ID to JSON rows for plants, harvest outputs, habitats, recipes, facilities and models. Each live instance SHALL own its mutable state separately from shared definitions.
+
+#### Scenario: Reuse a pickup model
+
+- **WHEN** a designer duplicates a pickup resource, assigns a new ID and preserves the model and mesh key
+- **THEN** the next island load includes both item definitions without a manual table entry
+- **AND** duplicate IDs fail validation before publication
 
 #### Scenario: Change a single item property
 

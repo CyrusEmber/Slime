@@ -5,6 +5,7 @@ signal capacity_changed
 
 const CargoPhysics := preload("res://scripts/slime_forms/cargo_physics.gd")
 const CargoView := preload("res://scripts/slime_forms/cargo_view.gd")
+const ItemTable := preload("res://scripts/slime_forms/item_table.gd")
 const FallDamage := preload("res://scripts/slime_forms/fall_damage.gd")
 const RigidWater := preload("res://scripts/environment/rigid_water_body.gd")
 const SettingsPath := "res://data/slime_resources.json"
@@ -17,6 +18,8 @@ class Pickup extends RigidBody3D:
 	var delivery_pending := false
 	var model_id := ""
 	var cargo_tile := 0
+	var gel_offset := Vector3.ZERO
+	var gel_tail := Vector3.ZERO
 	var rest_offset := 0.0
 	var shape := ""
 	var radius: float
@@ -28,6 +31,7 @@ class Pickup extends RigidBody3D:
 var player: Node3D
 var settings: Dictionary
 var carried: Array[Pickup] = []
+var space_bag: Array[Pickup] = []
 var loose: Array[Pickup] = []
 var water: Dictionary
 var show_backpack := false
@@ -42,7 +46,7 @@ func setup(owner_player: Node3D, water_config: Dictionary, items := {}) -> void:
 	player = owner_player
 	water = water_config
 	settings = JSON.parse_string(FileAccess.get_file_as_string(SettingsPath))
-	settings.types.merge(items, true)
+	settings.types = ItemTable.course_items() if items.is_empty() else items
 	player.form_changed.connect(_switch_body)
 	_switch_body(player.form_id, player.body)
 
@@ -122,26 +126,31 @@ func _physics_process(delta: float) -> void:
 	if processing != null:
 		processing.step(delta)
 	if _cargo_material != null:
-		CargoView.draw(_cargo_material, player.body, carried, show_backpack, player.volume_ratio)
+		CargoView.draw(_cargo_material, player.body, carried, show_backpack, player.volume_ratio,
+				settings.cargo_sway, delta)
 
 
 func carry_slot_limit() -> int:
-	return int(settings.carry_slots)
+	return mini(int(settings.carry_slots), player.profiles[player.form_id].inventory_slots)
 
 
 func inventory_summary() -> Dictionary:
 	var counts := {}
 	var kinds: Array[String] = []
+	var ids: Array[int] = []
 	var mass := 0.0
 	var displaced := 0.0
 	for item in carried:
 		kinds.append(item.kind)
+		ids.append(item.get_instance_id())
 		counts[item.kind] = counts.get(item.kind, 0) + 1
 		mass += item.mass
 		displaced += item.displaced
 	counts.make_read_only()
 	kinds.make_read_only()
+	ids.make_read_only()
 	var summary := {
+		"ids": ids,
 		"kinds": kinds, "counts": counts, "used": carried.size(), "slots": carry_slot_limit(),
 		"mass_kg": mass, "displaced_m3": displaced,
 	}
@@ -223,6 +232,8 @@ func _attach(item: Pickup) -> void:
 	# Remove the plot's display offset before storing or dropping this item.
 	item.get_child(1).transform = Transform3D.IDENTITY
 	carried.append(item)
+	item.gel_offset = Vector3.ZERO
+	item.gel_tail = Vector3.ZERO
 	CargoPhysics.attach(item, player.body, carried.size() - 1, carry_slot_limit())
 	_update_load()
 
@@ -235,10 +246,56 @@ func transform_cargo(inputs: Array, kind: String, tools := []) -> bool:
 		return false
 	var product := add_item(kind, player.body.body_center())
 	loose.erase(product)
+	var offset := Vector3.ZERO
+	var tail := Vector3.ZERO
 	for item in inputs:
 		product.delivery_pending = product.delivery_pending or item.delivery_pending
+		offset += item.gel_offset
+		tail += item.gel_tail
 	_remove_inputs(inputs)
 	_attach(product)
+	# Continue the ingredients' path instead of flashing at the body centre.
+	product.gel_offset = offset / inputs.size()
+	product.gel_tail = tail / inputs.size()
+	return true
+
+
+func enable_space_bag() -> void:
+	space_bag.resize(8)
+
+
+func reorder_space_bag(source: int, target: int) -> void:
+	var held := space_bag[source]
+	space_bag[source] = space_bag[target]
+	space_bag[target] = held
+	inventory_changed.emit(inventory_summary())
+
+
+## An empty player slot has ID zero. Check the resulting load before changing either bag.
+func exchange_space_item(player_id: int, space_index: int) -> bool:
+	if space_index < 0 or space_index >= space_bag.size():
+		return false
+	var outgoing: Pickup
+	if player_id != 0:
+		for item in carried:
+			if item.get_instance_id() == player_id:
+				outgoing = item
+				break
+		if outgoing == null:
+			return false
+	var incoming := space_bag[space_index]
+	if incoming == null and outgoing == null:
+		return false
+	if incoming != null and not _fits(incoming.displaced, [outgoing] if outgoing else []):
+		return false
+	if outgoing != null:
+		carried.erase(outgoing)
+		outgoing.motion = null
+	space_bag[space_index] = outgoing
+	if incoming != null:
+		_attach(incoming)
+	else:
+		_update_load()
 	return true
 
 
@@ -340,7 +397,7 @@ func _switch_body(_id: String, body: Node3D) -> void:
 
 func _update_load() -> void:
 	var load_summary := inventory_summary()
-	player.apply_load(load_summary.mass_kg, load_summary.displaced_m3)
+	player.apply_load(load_summary.mass_kg)
 	inventory_changed.emit(load_summary)
 
 

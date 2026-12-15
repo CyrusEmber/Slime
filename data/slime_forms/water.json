@@ -1,16 +1,12 @@
 {
-  "id": "water",
-  "body_type": "soft",
   "body": {
     "collision_layer": 4,
     "radius_m": 0.5,
-    "mass_kg": 1.0,
     "simulation_precision": 5,
     "linear_stiffness": 0.5,
     "pressure": 7.5,
     "damping": 0.05,
     "drag": 0.0,
-    "relative_density": 0.9,
     "water_drag": 2.2,
     "buoyancy_gain": 1.0,
     "landing_restitution": 0.15,

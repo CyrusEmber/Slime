@@ -1,7 +1,7 @@
 extends Node
 
 ## Half-resolution shoreline reflection. Layer 2 contains the shore meshes.
-const SHORE_MASK := 2
+const SHORE_MASK := preload("res://scripts/environment/island_props.gd").SHORE_MASK
 
 var enabled := true
 var active := false

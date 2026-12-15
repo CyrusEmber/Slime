@@ -62,6 +62,12 @@ static func restore(host: RefCounted, record: Variant) -> bool:
 	elif id != "":
 		return false
 	var values = record.get("tuning")
+	# Existing v1 slots predate the UnderwaterRenderer camera controls.
+	if values is Dictionary and values.get("camera") is Dictionary and template.has("camera"):
+		values = values.duplicate(true)
+		for key in ["environment", "weight", "culling", "limit"]:
+			if template.camera.has(key) and not values.camera.has(key):
+				values.camera[key] = template.camera[key]
 	if not _matches(values, template) or bool(values.storm) != (id == host.STORM_WAVES):
 		return false
 	if not host.set_inputs(record.inputs):

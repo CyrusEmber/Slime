@@ -1,7 +1,10 @@
 extends Node
 
 ## Gameplay-only controls around the shared soft-body and jump editors.
-const FORMS := {"water": "Water", "stone": "Armor", "rock": "Rock", "resonance": "Resonance"}
+const GMTheme := preload("res://scripts/gm_theme.gd")
+const FORMS := {
+	"water": "Water form", "stone": "Armor", "rock": "Rock", "fire": "Fire", "resonance": "Resonance",
+}
 
 var _menu: CanvasLayer
 var _player: Node3D
@@ -12,6 +15,18 @@ var _tools := HBoxContainer.new()
 var _restart: Button
 var _water_title := Label.new()
 var _slider := HSlider.new()
+var _burn := HSlider.new()
+var _regions: Node
+var _water_window: Window
+var _tabs: TabContainer
+var _editor_page: ScrollContainer
+var _editor: Control
+var _ocean: VBoxContainer
+var _water_options: OptionButton
+var _places: OptionButton
+var _water_status: Label
+var _island_shadows: CheckBox
+var _helm_button: Button
 
 
 func setup(menu: CanvasLayer, player: Node3D) -> void:
@@ -29,6 +44,8 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	page.offset_top = 20
 	var content := page.get_node("Panel/Content") as VBoxContainer
 	content.get_node("Header/Title").text = "Slime GM"
+	menu.get_node("%Apply").theme_type_variation = "Primary"
+	menu.get_node("%SaveJump").theme_type_variation = "Primary"
 	content.get_node("Header/TestPreset").hide()
 	content.get_node("Header/Defaults").text = "Defaults"
 	menu.get_node("%ShowPhysics").text = "Slime GM"
@@ -40,15 +57,23 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_button(_tools, "Crawl", "Crawl", _course.toggle_crawl)
 	_tools.get_node("Crawl").toggle_mode = true
 	_button(_tools, "Weather", "Weather", _weather)
-	_button(_tools, "Sea", "Sea", _toggle_sea)
+	_regions = _island.get_node_or_null("OceanRegions")
+	_button(_tools, "WaterPanel", "Water", _toggle_water).add_theme_color_override("font_color", GMTheme.BLUE)
 	_button(_tools, "HUD", "HUD", _toggle_hud)
 	_restart = _button(_tools, "Restart", "Restart", _confirm_restart)
+	_restart.add_theme_color_override("font_color", Color("ffad9d"))
 	_insert(content, HSeparator.new(), 3)
-	_water_title.add_theme_color_override("font_color", Color("8cd9ec"))
+	_water_title.add_theme_color_override("font_color", GMTheme.MINT)
 	_insert(content, _water_title, 4)
 	var bar := HBoxContainer.new()
 	_insert(content, bar, 5)
+	_insert(content, _burn, 6)
+	_burn.name = "BurnIntensity"
+	_burn.max_value = 1.0
+	_burn.step = 0.01
+	_burn.value_changed.connect(_change_burn)
 	_slider.name = "Pressure"
+	_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_slider.tooltip_text = menu.BODY_PARAMETERS.pressure_coefficient[5]
 	bar.add_child(_slider)
@@ -70,11 +95,25 @@ func _sync_help() -> void:
 func _fit() -> void:
 	var size := get_viewport().get_visible_rect().size
 	var overlay := _menu.get_node("Overlay") as Control
-	overlay.pivot_offset = Vector2(size.x, 0)
-	overlay.scale = Vector2.ONE * clampf(minf(size.y / 850.0, size.x / 1380.0), 0.6, 2.0)
-	var panel := overlay.get_node_or_null("SeaPanel") as Control
-	if panel:
-		panel.position.x = size.x - 1320
+	# Rasterize text at its final size. Scaling the overlay blurs glyphs and fine borders.
+	var px := clampi(roundi(minf(size.y / 90.0, size.x / 160.0)) + 8, 14, 26)
+	overlay.theme = GMTheme.build(px)
+	GMTheme.panel(overlay.get_node("Center/Panel"), px)
+	GMTheme.panel(_menu.get_node("%JumpPage"), px)
+	_menu._engine.custom_minimum_size.x = px * 9
+	_menu._engine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var engine_label := _menu._engine.get_parent().get_node("Label") as Label
+	engine_label.size_flags_horizontal = Control.SIZE_FILL
+	var width := 0.0
+	for field in _menu._fields.get_children():
+		if field is Label:
+			width = maxf(width, field.get_minimum_size().x)
+	engine_label.custom_minimum_size.x = width
+	GMTheme.heading(_water_title, px, GMTheme.MINT)
+	for page in [_menu._physics_page, _menu._jump_page]:
+		page.offset_left = -20 - page.get_combined_minimum_size().x
+		page.offset_right = -20
+		page.offset_bottom = 20
 
 
 func _insert(content: VBoxContainer, control: Control, index: int) -> void:
@@ -98,12 +137,17 @@ func refresh() -> void:
 	for id: String in FORMS:
 		var button := _forms.get_node(id) as Button
 		button.disabled = not _player.profiles.has(id) or id == _player.form_id
-		button.text = ("● " if id == _player.form_id else "") + FORMS[id]
+		button.theme_type_variation = "ActiveForm" if id == _player.form_id else &""
+		button.text = FORMS[id]
 		button.tooltip_text = "" if _player.profiles.has(id) else "Unlock this form at the den."
 	_tools.get_node("Crawl").set_pressed_no_signal(_course.anchor_crawl)
 	_tools.get_node("Crawl").disabled = not water
 	_restart.text = "Restart"
-	_water_title.text = "Water  /  Pressure    ·    Live" if water else "Select Water to tune physics"
+	_water_title.text = "Water pressure   ·   Live" if water else "Select Water to tune physics"
+	_burn.visible = _player.form_id == "fire"
+	if _burn.visible:
+		_burn.set_value_no_signal(_player.burn_intensity)
+		_change_burn(_burn.value)
 	_slider.get_parent().visible = water
 	_menu._fields.visible = water
 	_menu._engine.get_parent().visible = water
@@ -111,6 +155,12 @@ func refresh() -> void:
 	_menu.get_node("%ShowJump").visible = water
 	_menu.get_node("%Defaults").visible = water
 	_menu._status.hide()
+
+
+func _change_burn(value: float) -> void:
+	_player.burn_intensity = value
+	var state := "Weak" if value < 0.25 else "Normal" if value < 0.55 else "Strong" if value < 0.85 else "Overload"
+	_water_title.text = "Fire   ·   %s   %d%%" % [state, roundi(value * 100.0)]
 
 
 func _select(id: String) -> void:
@@ -123,27 +173,185 @@ func _blocked(_id: String) -> void:
 	_menu._status.show()
 
 
-func _toggle_sea() -> void:
-	var overlay := _menu.get_node("Overlay")
-	var panel := overlay.get_node_or_null("SeaPanel")
-	if panel == null:
-		var sea = _island.get_node_or_null("Water/Sea")
-		if not sea or (not sea.profile and not (sea.crest_preview and sea.crest_preview.ready)):
-			_menu._status.text = "Sea controls require an active FFT simulation."
-			_menu._status.show()
-			return
-		var editor: Control
-		if sea.crest_preview:
-			editor = preload("res://scripts/crest_panel.gd").new()
-			editor.setup_crest(sea.crest_preview)
-		else:
-			editor = preload("res://scripts/sea_panel.gd").new()
-			editor.setup(sea.profile, sea.get_parent().material_override)
-		editor.name = "SeaPanel"
-		overlay.add_child(editor)
-		editor.position.x = overlay.pivot_offset.x - 1320
+func _toggle_water() -> void:
+	if _water_window and _water_window.visible:
+		_water_window.hide()
+		return
+	var sea = _island.get_node_or_null("Water/Sea")
+	if not sea or (not sea.profile and not (sea.crest_preview and sea.crest_preview.ready)):
+		_menu._status.text = "Water is still loading."
+		_menu._status.show()
+		return
+	if not _water_window:
+		_water_window = Window.new()
+		_water_window.name = "WaterWindow"
+		_water_window.title = "Slime GM  /  Water"
+		_water_window.visible = false
+		_water_window.force_native = true
+		_water_window.transient = true
+		_water_window.min_size = Vector2i(460, 360)
+		var screen := DisplayServer.screen_get_usable_rect(get_window().current_screen)
+		_water_window.size = Vector2i(660, mini(910, screen.size.y - 90))
+		_water_window.position = screen.position + Vector2i(36, 48)
+		_water_window.close_requested.connect(_water_window.hide)
+		add_child(_water_window)
+		var backdrop := ColorRect.new()
+		backdrop.color = GMTheme.INK
+		_water_window.add_child(backdrop)
+		backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_tabs = TabContainer.new()
+		_tabs.theme = GMTheme.build(18)
+		_water_window.add_child(_tabs)
+		_tabs.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if _regions:
+			_build_ocean(_water_page("Overview"))
+		_editor_page = _water_page("Crest" if sea.crest_preview else "Sea")
+		_build_editor(sea)
+	_water_window.show()
+	_water_window.grab_focus()
+
+
+func _water_page(title: String) -> ScrollContainer:
+	var page := ScrollContainer.new()
+	page.name = title
+	page.follow_focus = true
+	_tabs.add_child(page)
+	return page
+
+
+func _build_editor(sea: Node) -> void:
+	if _editor:
+		_editor_page.remove_child(_editor)
+		_editor.queue_free()
+	if sea.crest_preview:
+		_editor = preload("res://scripts/crest_panel.gd").new()
+		_editor.setup_crest(sea.crest_preview)
 	else:
-		panel.visible = not panel.visible
+		_editor = preload("res://scripts/sea_panel.gd").new()
+		_editor.setup(sea.profile, sea.get_parent().material_override)
+	_editor.add_theme_stylebox_override("panel", GMTheme.box(GMTheme.PANEL, 8, 6))
+	_editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_editor_page.add_child(_editor)
+
+
+func _build_ocean(page: ScrollContainer) -> void:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", GMTheme.box(GMTheme.PANEL, 8, 8))
+	page.add_child(panel)
+	var margin := MarginContainer.new()
+	for edge in ["top", "bottom", "left", "right"]:
+		margin.add_theme_constant_override("margin_" + edge, 18)
+	panel.add_child(margin)
+	_ocean = VBoxContainer.new()
+	_water_options = OptionButton.new()
+	_places = OptionButton.new()
+	_water_status = Label.new()
+	margin.add_child(_ocean)
+	_ocean.custom_minimum_size.x = 414
+	_ocean.add_theme_constant_override("separation", 12)
+	var title := Label.new()
+	title.text = "Travel"
+	GMTheme.heading(title, 23)
+	_ocean.add_child(title)
+	for id in _regions.destinations:
+		_places.add_item(id.trim_prefix("Examples_"))
+		_places.set_item_metadata(_places.item_count - 1, id)
+	_ocean.add_child(_places)
+	var actions := HBoxContainer.new()
+	_ocean.add_child(actions)
+	_button(actions, "Travel", "Go", _travel).theme_type_variation = "Primary"
+	_helm_button = _button(actions, "Helm", "Drive boat · WASD", _helm)
+	_helm_button.disabled = not is_instance_valid(_regions.helm)
+	_ocean.add_child(HSeparator.new())
+	var caption := Label.new()
+	caption.text = "Global water preset"
+	GMTheme.heading(caption, 23)
+	_ocean.add_child(caption)
+	for id in _regions.presets:
+		_water_options.add_item(id.trim_prefix("Examples_"))
+		_water_options.set_item_metadata(_water_options.item_count - 1, id)
+	_ocean.add_child(_water_options)
+	_island_shadows = CheckBox.new()
+	_island_shadows.text = "Island · ShadowLod"
+	_island_shadows.button_pressed = _regions.sea.island_shadows
+	_ocean.add_child(_island_shadows)
+	_button(_ocean, "ApplyWater", "Apply to ocean", _apply_water).theme_type_variation = "Primary"
+	_ocean.add_child(_water_status)
+	_water_status.add_theme_color_override("font_color", GMTheme.MINT)
+	_ocean.add_child(HSeparator.new())
+	var foam := Label.new()
+	foam.text = "Shallow water"
+	GMTheme.heading(foam, 23)
+	_ocean.add_child(foam)
+	_foam_slider("ShallowShoreFoam", "Shoreline foam", "shallow_shore_share", 100.0,
+			"Share of Crest > Foam > Shore strength retained in shallow water.")
+	_foam_slider("ShallowFoamGain", "Simulation foam", "shallow_foam_gain", 300.0,
+			"100% uses Beach strength 0.5 and River strength 0.3. Does not affect shoreline foam.")
+	_water_status.text = "Active   ·   Island"
+	var note := Label.new()
+	note.text = "Travel keeps your water settings.\nBeach and River run with every preset."
+	note.modulate = Color("b5ccd5")
+	_ocean.add_child(note)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _foam_slider(id: String, title: String, property: String, maximum: float, hint: String) -> void:
+	var label := Label.new()
+	label.text = title
+	_ocean.add_child(label)
+	var row := HBoxContainer.new()
+	_ocean.add_child(row)
+	var slider := HSlider.new()
+	slider.name = id
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.max_value = maximum
+	slider.step = 0.1
+	slider.value = _regions.sea.get(property) * 100.0
+	slider.tooltip_text = hint
+	row.add_child(slider)
+	var percent := SpinBox.new()
+	percent.suffix = "%"
+	percent.custom_minimum_size.x = 110
+	row.add_child(percent)
+	slider.share(percent)
+	slider.value_changed.connect(func(value: float) -> void:
+		_regions.sea.set(property, value / 100.0))
+
+
+func _resume_game() -> void:
+	if _menu.get_node("Overlay").visible:
+		_menu._close()
+	get_window().grab_focus()
+
+
+func _travel() -> void:
+	_resume_game()
+	_regions.travel(_places.get_item_metadata(_places.selected))
+	_helm_button.text = "Drive boat · WASD"
+
+
+func _helm() -> void:
+	_resume_game()
+	_regions.drive(not _regions.driving)
+	_helm_button.text = "Leave helm" if _regions.driving else "Drive boat · WASD"
+
+
+func _apply_water() -> void:
+	var id: String = _water_options.get_item_metadata(_water_options.selected)
+	var apply := _ocean.get_node("ApplyWater") as Button
+	apply.disabled = true
+	_water_status.text = "Loading   ·   " + id
+	_regions.sea.island_shadows = _island_shadows.button_pressed
+	if await _regions.select_water(id):
+		_build_editor(_regions.sea)
+		_water_status.text = "Active   ·   " + id
+	else:
+		_water_status.text = "Could not load " + id
+	apply.disabled = false
 
 
 func _weather() -> void:

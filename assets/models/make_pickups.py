@@ -437,9 +437,25 @@ def preview(scene):
         render(item)
 
 
+def pickup_specs(folder):
+    # Blender only needs four scalar properties of the main Resource.
+    specs = {}
+    for path in folder.rglob("*.tres"):
+        row = {}
+        for line in path.read_text(encoding="utf-8").partition("[resource]\n")[2].splitlines():
+            key, _, value = line.partition(" = ")
+            if key in {"id", "label", "model_id", "radius_m"}:
+                row[key] = json.loads(value)
+        if row.get("id") in ITEMS:
+            if row["id"] in specs:
+                raise ValueError(f"Duplicate pickup in {path}")
+            specs[row["id"]] = row
+    return specs
+
+
 if __name__ == "__main__":
     assert bpy.app.background, "Use a separate background process"
-    CATALOG = {e["id"]: e for e in json.loads((HERE.parents[1]/"data/tables/items.json").read_text())}
+    CATALOG = pickup_specs(HERE.parents[1] / "data/items")
     OUT.mkdir(parents=True, exist_ok=True)
     bpy.data.libraries.write(str(OUT/"stage.blend"), {build()}, compress=True)
     bpy.ops.wm.open_mainfile(filepath=str(OUT/"stage.blend"))

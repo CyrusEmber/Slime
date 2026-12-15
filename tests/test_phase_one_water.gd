@@ -1,7 +1,7 @@
 extends SceneTree
 
 const WaterForm := preload("res://scripts/slime_forms/water.gd")
-const PROFILE := "res://data/slime_forms/water.json"
+const Profiles := preload("res://scripts/slime_forms/profile.gd")
 
 var _failed := false
 var _impact := 0.0
@@ -12,7 +12,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var profile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PROFILE))
+	var profile := Profiles.load_form("water")
 	var radius := float(profile.body.radius_m)
 	var base_shape := WaterForm.occupancy_shape(profile, 1.0) as SphereShape3D
 	var small_shape := WaterForm.occupancy_shape(profile, 0.4) as SphereShape3D

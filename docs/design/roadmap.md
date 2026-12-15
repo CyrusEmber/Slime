@@ -12,7 +12,7 @@
 
 ## 阶段 2：采集与加工
 
-[背包与能量显示](../../openspec/specs/phase-two-backpack/spec.md)已按[实机记录](../../openspec/changes/archive/2026-12-15-phase-two-backpack/tasks.md#实机检查记录)验收。用 1 份黏土烧制陶壳供 3A 制作食盆，缺料时无产出。[窑下火源画面](../../openspec/changes/prototype-slime-kiln/tasks.md)待验。
+[背包与能量显示](../../openspec/specs/phase-two-backpack/spec.md)已按[实机记录](../../openspec/changes/archive/2026-12-15-phase-two-backpack/tasks.md#实机检查记录)验收。用 1 份黏土烧制陶壳供 3A 制作食盆，缺料时无产出。[窑下火源画面](../../openspec/changes/archive/2026-12-15-prototype-slime-kiln/tasks.md)已验收。
 
 ## 阶段 3：生存主循环
 
@@ -28,7 +28,7 @@
 
 ## 阶段 4 · 族群与食物竞争
 
-**B + G 已接入测试岛。** 先看成年同伴带回一颗果实能否改变玩家的负载选择，再看兔子争食时玩家是否改道或调整出发时间。两项均待[真人试玩](phase4/bg.md)，[行为树](phase4/behavior-trees.md)待[玩法验收](../../openspec/changes/add-island-behavior-trees/tasks.md)。沿用现有体积与食物规则，身体扩展、能量储备与消化机制留待讨论。
+**B + G 已接入测试岛。** 先看成年同伴带回一颗果实能否改变玩家的负载选择，再看兔子争食时玩家是否改道或调整出发时间。两项均待[真人试玩](phase4/bg.md)，[行为树](phase4/behavior-trees.md)已通过[玩法验收](../../openspec/changes/archive/2026-12-15-add-island-behavior-trees/tasks.md)。沿用现有体积与食物规则，身体扩展、能量储备与消化机制留待讨论。
 
 ## 范围取舍
 

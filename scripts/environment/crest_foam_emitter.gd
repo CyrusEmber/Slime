@@ -7,6 +7,7 @@ var settings: Dictionary
 var particles := false
 var strength := 0.0
 var clock := 0.0
+var map_origin := Vector2.ZERO
 var previous := Vector3.ZERO
 var remainder := 0.0
 var points: Array[Vector4] = []
@@ -65,7 +66,7 @@ func update_map(dt: float, preview: RefCounted) -> void:
 
 
 func _stamp(pixels: PackedVector4Array, center: Vector2, radius: float, amount: float) -> void:
-	var p := center / CELL + Vector2.ONE * (SIDE*0.5-0.5)
+	var p := (center - map_origin) / CELL + Vector2.ONE * (SIDE*0.5-0.5)
 	var r := maxf(0.5, radius/CELL)
 	for y in range(maxi(0,ceili(p.y-r)), mini(SIDE,floori(p.y+r)+1)):
 		for x in range(maxi(0,ceili(p.x-r)), mini(SIDE,floori(p.x+r)+1)):
