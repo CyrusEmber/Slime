@@ -11,9 +11,15 @@ var _plume := ShaderMaterial.new()
 var _volume := MeshInstance3D.new()
 var _light := OmniLight3D.new()
 var ground: GeometryInstance3D
+var ocean: ShaderMaterial
+var contacts: Node
+var _steam: GPUParticles3D
+var _mist: ShaderMaterial
+var _bubbles: ShaderMaterial
 var _sparks := GPUParticles3D.new()
 var _time := 0.0
 var _lean := Vector2.ZERO
+var _rest := PackedVector3Array()
 
 
 static func _load_bake() -> ImageTexture3D:
@@ -37,6 +43,7 @@ static func _load_bake() -> ImageTexture3D:
 func setup(gel: ShaderMaterial, radius: float) -> void:
 	_radius = radius
 	_gel = gel
+	_gel.render_priority = 2
 	if _bake == null:
 		_bake = _load_bake()
 	if _noise == null:
@@ -51,6 +58,7 @@ func setup(gel: ShaderMaterial, radius: float) -> void:
 		_noise.seamless = true
 		_noise.noise = field
 	_plume.shader = preload("res://assets/shaders/fire_plume.gdshader")
+	_plume.render_priority = 1
 	for material in [_gel, _plume]:
 		material.set_shader_parameter("fire_noise", _noise)
 		material.set_shader_parameter("fire_bake", _bake)
@@ -84,6 +92,7 @@ func _setup_sparks() -> void:
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(0.014, 0.036) * _radius
 	var ember := StandardMaterial3D.new()
+	ember.render_priority = -101
 	ember.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ember.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	ember.vertex_color_use_as_albedo = true
@@ -100,20 +109,102 @@ func _setup_sparks() -> void:
 	add_child(_sparks)
 
 
+func _setup_steam() -> void:
+	var motion := ParticleProcessMaterial.new()
+	motion.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	motion.emission_ring_axis = Vector3.UP
+	motion.emission_ring_height = 0.035 * _radius
+	motion.emission_ring_inner_radius = 1.01 * _radius
+	motion.emission_ring_radius = 1.52 * _radius
+	motion.direction = Vector3.UP
+	motion.spread = 20.0
+	motion.initial_velocity_min = 1.1 * _radius
+	motion.initial_velocity_max = 2.1 * _radius
+	motion.gravity = Vector3.UP * _radius * 0.75
+	_mist = ShaderMaterial.new()
+	_mist.shader = preload("res://assets/shaders/fire_steam.gdshader")
+	_mist.set_shader_parameter("mist_noise", _noise)
+	_mist.render_priority = 3
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * _radius * 1.28
+	quad.material = _mist
+	_steam = GPUParticles3D.new()
+	_steam.draw_passes = 2
+	_steam.draw_pass_1 = quad
+	# Share the emitter positions and lifetime. Draw bubbles after the gel without punching holes in its depth.
+	_bubbles = ShaderMaterial.new()
+	_bubbles.render_priority = 3
+	_bubbles.shader = preload("res://assets/shaders/fire_bubbles.gdshader")
+	var bubble := QuadMesh.new()
+	bubble.size = Vector2.ONE * _radius * 0.15
+	bubble.material = _bubbles
+	_steam.draw_pass_2 = bubble
+	_steam.process_material = motion
+	_steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_steam.amount = 84
+	_steam.lifetime = 1.06
+	_steam.local_coords = false
+	_steam.emitting = false
+	add_child(_steam)
+
+
+func _boil(extent: Vector3) -> void:
+	var level: float = contacts.level + contacts.lift
+	var depth := (level - global_position.y) / extent.y
+	var strength := _heat * smoothstep(-1.0, -0.42, depth) * (1.0 - smoothstep(0.8, 2.0, depth))
+	if not contacts.wet:
+		strength = 0.0
+	contacts.boiling.clear()
+	ocean.set_shader_parameter("fire_foam", Vector4(global_position.x, global_position.z, _radius, strength))
+	if strength < 0.01:
+		if _steam:
+			_steam.emitting = false
+		return
+	if not _steam:
+		_setup_steam()
+	_steam.position.y = level - global_position.y
+	_bubbles.set_shader_parameter("rise_depth", minf(_radius * 0.85, extent.y * (1.0 + depth)))
+	_steam.amount_ratio = strength
+	_steam.emitting = true
+	# Alternating vertical impulses let the wave solver propagate the disturbance.
+	for i in 5:
+		var phase := _time * (13.0 + i * 1.7) + i * 2.4
+		var angle := TAU * i / 5.0 + 0.34 * sin(phase * 0.15)
+		var point := _steam.global_position + Vector3(cos(angle), 0, sin(angle)) * _radius * 1.12
+		contacts.boiling.append({"position": point, "radius": _radius * 0.26,
+				"velocity": Vector3.UP * sin(phase) * 4.8 * strength, "water_height": level,
+				"_Weight": 2.2, "_WeightVerticalMultiplier": 1.0})
+
+
 func _process(delta: float) -> void:
 	var body := get_parent()
 	var points: PackedVector3Array = body.body_surface_points()
 	if points.is_empty():
 		return
+	if _rest.is_empty():
+		_rest = body.body_surface_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	# Jolt moves the vertices, not the node transform. Track the rolling material axes.
 	var bounds := AABB(points[0], Vector3.ZERO)
-	for point in points:
-		bounds = bounds.expand(point)
+	var center: Vector3 = body.body_center()
+	var right := Vector3.ZERO
+	var up := Vector3.ZERO
+	for i in points.size():
+		bounds = bounds.expand(points[i])
+		var offset := points[i] - center
+		right += offset * _rest[i].x
+		up += offset * _rest[i].y
+	var forward := right.cross(up)
+	if not forward.is_zero_approx():
+		var orientation := Basis(right, up, forward).orthonormalized()
+		_gel.set_shader_parameter("fire_to_body", orientation.transposed())
 	var extent := (bounds.size * 0.5).max(Vector3.ONE * _radius * 0.2)
 	global_position = bounds.get_center()
 	var velocity: Vector3 = body.body_velocity()
 	_lean = _lean.lerp(Vector2(velocity.x, velocity.z).limit_length(3.0) * -0.15, 1.0 - exp(-8.0 * delta))
 	_heat = move_toward(_heat, intensity, delta * 2.0)
 	_time += delta * (0.75 + _heat * 0.45)
+	if is_instance_valid(contacts):
+		_boil(extent)
 	_volume.scale = extent
 	_volume.visible = _heat > 0.001
 	_sparks.position.y = extent.y * 0.78
@@ -126,6 +217,18 @@ func _process(delta: float) -> void:
 		material.set_shader_parameter("fire_time", _time)
 		material.set_shader_parameter("flicker", pulse)
 	_plume.set_shader_parameter("lean", _lean)
+	if ocean:
+		var waves: TextureLayered = ocean.get_shader_parameter("crest_displacement")
+		for material in [_gel, _plume]:
+			material.set_shader_parameter("has_surface", waves != null and is_instance_valid(contacts) and contacts.wet)
+		if waves:
+			for key in ["crest_displacement", "water_level", "crest_center", "crest_base_scale", "crest_mesh_alpha", "crest_last_pair"]:
+				var value = ocean.get_shader_parameter(key)
+				_gel.set_shader_parameter(key, value)
+				_plume.set_shader_parameter(key, value)
+				if _bubbles:
+					_bubbles.set_shader_parameter(key, value)
+					_mist.set_shader_parameter(key, value)
 	_light.position.y = -extent.y * 0.18
 	_light.omni_range = _radius * (2.8 + 3.0 * _heat)
 	_light.light_energy = _heat * (1.8 + 2.6 * _heat) * pulse
@@ -136,5 +239,9 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	if ocean:
+		ocean.set_shader_parameter("fire_foam", Vector4.ZERO)
+	if is_instance_valid(contacts):
+		contacts.boiling.clear()
 	if is_instance_valid(ground):
 		ground.set_instance_shader_parameter("fire_light", Vector4.ZERO)

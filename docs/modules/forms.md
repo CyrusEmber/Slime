@@ -10,8 +10,11 @@ owner_files:
   - data/SlimeFormTable.tres
   - scripts/slime_forms/water.gd
   - scripts/slime_forms/flames.gd
+  - assets/shaders/fire_contact.gdshaderinc
   - assets/shaders/fire_field.gdshaderinc
   - assets/shaders/fire_plume.gdshader
+  - assets/shaders/fire_steam.gdshader
+  - assets/shaders/fire_bubbles.gdshader
   - assets/shaders/slime_fire.gdshader
   - scripts/slime_forms/water_combat.gd
   - scripts/slime_forms/water_attack_view.gd
@@ -47,9 +50,21 @@ inventory limits and [loaded density](../design/slime/volume.md#形态总表与�
 In island survival open Tab, choose Fire and drag the intensity slider.
 The player remembers the target through resizing and form changes. Each new
 body blends toward it. The shader traces a looping Blender fire volume inside
-the gel and preserves the face and cargo masks. Short tongues follow the
-simulated bounds. The heat haze samples opaque scene color outside the
-silhouette. Sparks drift in world space. Water contact and fuel do not alter heat.
+the gel and preserves the face and cargo masks. The core follows the simulated
+mesh axes as the slime rolls and keeps its own slower rotation even at low heat.
+The amber shell and rising hot air refract the main view's opaque screen
+copy with a foreground depth check. Transparent Crest water is absent from
+that copy. The shell blends over the rendered water using the displaced
+surface height at each pixel and attenuates the submerged core. Heat haze
+and filaments fade below the same surface.
+Heat adds short tips, half arcs and full arches in a 3:2:1 ratio. Each gets a fresh position on
+the body bounds when it respawns. Loops fade over the centre of the projected
+body to keep the expression visible.
+A fringe of fine flames follows the visible skin. Valid contact with the island
+water drives the regular Crest wake plus five local, alternating wave inputs.
+Bubbles rise under the displaced surface, Crest foam gathers near the body,
+and each bubble becomes steam at the surface after 28% of its lifetime. Heat sets the intensity
+of boiling. Water contact and fuel do not alter heat.
 
 Run `./verify.ps1 fire_form form_inventory form_data phase_one_water`.
 Use `python tools/capture.py --fixed-fps 60 --script res://tools/probe_fire.gd -- <fresh_label>`

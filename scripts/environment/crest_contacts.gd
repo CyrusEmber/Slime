@@ -4,8 +4,10 @@ var sea: Node
 var target: SoftBody3D
 var radius := 0.0
 var level := 0.0
+var wet := false
 var lift := 0.0
 var hulls := {}
+var boiling: Array[Dictionary] = []
 
 
 func track_player(slime: SoftBody3D, height: float) -> void:
@@ -13,12 +15,15 @@ func track_player(slime: SoftBody3D, height: float) -> void:
 		_release_player()
 	target = slime
 	level = height
+	wet = false
 	lift = 0.0
 	target.water_sampler = sea
 	target.tree_exiting.connect(_release_player)
 
 
 func _release_player() -> void:
+	wet = false
+	boiling.clear()
 	target.tree_exiting.disconnect(_release_player)
 	if is_instance_valid(sea):
 		sea.crest_preview.forget_body(target)

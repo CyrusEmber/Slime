@@ -304,18 +304,31 @@ void fragment() {
 	vec3 body_color = base_color.rgb * depth_tint * mix(0.52, 0.86, optical_length) + gel_tint;
 #ifdef SLIME_FIRE
 	vec3 local_point = (world_point - fire_origin) / fire_extent;
-	body_color = vec3(0.21 + 0.32 * burn, 0.009 + 0.019 * burn, 0.008) * (0.55 + 0.45 * thickness);
-	internal_light = inner_fire(local_point, detail_ray);
+	body_color = vec3(0.055 + 0.08 * burn, 0.005, 0.002) * (0.55 + 0.45 * thickness);
+	vec4 flame = inner_fire(local_point, detail_ray);
+	vec3 amber = exp(-vec3(0.12, 0.68 + 1.55 * burn, 1.25 + 1.80 * burn) * optical_length);
+	vec4 exit_clip = PROJECTION_MATRIX * vec4(VERTEX + water_ray * (2.0 * body_radius * thickness), 1.0);
+	vec2 target_uv = exit_clip.xy / max(exit_clip.w, 0.001) * 0.5 + 0.5;
+	vec2 offset = (target_uv - SCREEN_UV) * (0.62 * smoothstep(0.04, 0.48, facing));
+	vec2 behind_uv = fire_uv(SCREEN_UV, offset, FRAGCOORD.z);
+	vec3 backlight = textureLod(fire_screen, behind_uv, 0.0).rgb;
+	// The screen copy excludes transparent Crest. Reveal the water pass at submerged pixels.
+	float height_above_water = surface_distance(world_point);
+	float dry = smoothstep(-0.015, 0.045, height_above_water);
+	float transmission = exp(min(0.0, height_above_water) * 3.0 / body_radius);
+	ALPHA = mix(0.22 * transmission, 1.0, dry);
+	backlight *= background_visibility(behind_uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	internal_light = flame.rgb + backlight * amber * flame.a * (1.0 - fresnel) * dry;
 	// A translucent skin catches the rolling reaction front even on the underside.
 	float fold = fire_flow(local_point * 1.3);
 	float tongue = smoothstep(0.08, 0.34, fold) * (1.0 - smoothstep(0.36, 0.48, fold));
 	internal_light += vec3(1.0, 0.24, 0.016) * burn * tongue * (0.32 + 1.6 * fresnel);
 	float upper = smoothstep(-0.45, 0.95, local_point.y);
-	float warmth = burn * flicker * (0.18 + upper * 0.65);
+	float warmth = burn * flicker * (0.11 + upper * 0.32);
 	internal_light += vec3(1.0, 0.36, 0.025) * warmth * (0.25 + 1.4 * fresnel);
 	shell_light += vec3(0.96, 0.42, 0.04) * warmth * pow(1.0 - facing, 1.6);
-	internal_light += vec3(0.9, 0.061, 0.005) * (0.09 + burn) * (0.18 + fresnel);
-	shell_light *= vec3(0.75, 0.44, 0.33);
+	internal_light += vec3(0.9, 0.061, 0.005) * (0.09 + burn) * (0.055 + fresnel);
+	shell_light *= vec3(0.92, 0.52, 0.41);
 	internal_light += vec3(1.7, 0.19, 0.012) * burn * smoothstep(0.74, 1.0, -local_point.y);
 #endif
 	if (cargo_sphere.w > 0.0) {

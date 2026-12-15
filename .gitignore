@@ -5,3 +5,4 @@ screenshots/
 !docs/diorama-reviews/**/*.mp4
 __pycache__/
 *.pyc
+/addons/limboai/bin/~*.dll

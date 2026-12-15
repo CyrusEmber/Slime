@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 
 // Unity Water.shadergraph properties are populated at runtime from the package.
+uniform vec4 fire_foam = vec4(0.0); // Centre XZ, body radius, contact heat.
 uniform sampler2DArray crest_foam_map : filter_linear, repeat_disable;
 uniform sampler2DArray crest_absorption : filter_linear, repeat_disable;
 uniform sampler2DArray crest_scattering : filter_linear, repeat_disable;
@@ -309,6 +310,11 @@ void fragment() {
 		density += shore_weight * _Crest_ShorelineFoamStrength * sat(1.0 - distance_to_bed / max(_Crest_ShorelineFoamMaxDepth, 0.00001));
 	}
 	density *= 1.0 - lake;
+	if (fire_foam.w > 0.0 && _Crest_FoamEnabled) {
+		float radius = distance(displaced.xz, fire_foam.xy) / fire_foam.z;
+		float froth = smoothstep(0.62, 1.02, radius) * (1.0 - smoothstep(1.19, 1.94, radius));
+		density += froth * fire_foam.w * 0.91;
+	}
 	vec2 foam = _Crest_FoamEnabled ? mix(white_foam(c, density, second), white_foam(c, density, first), weight0) : vec2(0.0);
 	float smoothness = mix(_Crest_Smoothness, _Crest_SmoothnessFar,
 			pow(sat(-VERTEX.z / _Crest_SmoothnessFarDistance), _Crest_SmoothnessFalloff));

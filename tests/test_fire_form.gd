@@ -31,7 +31,31 @@ func _run() -> void:
 	_check("attached", fire.global_position.distance_to(player.body.body_center()) < 0.2)
 	var ground := course.get_parent().get_node("SandPoint") as GeometryInstance3D
 	_check("warm_ground", ground.get_instance_shader_parameter("fire_light").w > 0.0)
+	_check("single_view", fire.find_children("*", "SubViewport", true, false).is_empty())
+	# Drive the water contact explicitly so the same transitions run without a GPU.
+	var contacts := preload("res://scripts/environment/crest_contacts.gd").new()
+	var ocean := ShaderMaterial.new()
+	ocean.shader = preload("res://assets/shaders/environment/crest_surface.gdshader")
+	fire.contacts = contacts
+	fire.ocean = ocean
+	var extent := Vector3.ONE * 0.5
+	contacts.level = fire.global_position.y
+	fire._boil(extent)
+	_check("dry_below_level", contacts.boiling.is_empty() and fire._steam == null
+			and ocean.get_shader_parameter("fire_foam").w == 0.0)
+	contacts.wet = true
+	fire._boil(extent)
+	_check("boiling", contacts.boiling.size() == 5 and fire._steam.emitting
+			and ocean.get_shader_parameter("fire_foam").w > 0.0)
+	contacts.level -= 1.0
+	fire._boil(extent)
+	_check("leave_water", contacts.boiling.is_empty() and not fire._steam.emitting
+			and ocean.get_shader_parameter("fire_foam").w == 0.0)
+	contacts.level += 1.0
+	fire._boil(extent)
 	await _gm_action("water")
+	_check("clear_boiling", contacts.boiling.is_empty() and ocean.get_shader_parameter("fire_foam") == Vector4.ZERO)
+	contacts.free()
 	_check("clear_ground", ground.get_instance_shader_parameter("fire_light") == Vector4.ZERO)
 	_check("remove_fire", player.form_id == "water" and not is_instance_valid(fire))
 	await _gm_action("fire")

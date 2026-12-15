@@ -197,7 +197,8 @@ func start(follow: Camera3D, survival := false) -> void:
 		var companion := preload("res://scripts/slime_forms/space_slime.gd").new()
 		companion.name = "SpaceSlime"
 		add_child(companion)
-		companion.setup(player_state, _water.level)
+		var water_mesh := get_parent().get_node_or_null("Water") as MeshInstance3D
+		companion.setup(player_state, _water.level, water_mesh.material_override if water_mesh else null)
 		resources.enable_space_bag()
 	_add_inventory(colony.hud if survival else get_node_or_null("../PlaygroundTools"))
 	set_physics_process(true)
@@ -210,7 +211,14 @@ func drop_trial() -> void:
 func _on_form_changed(id: String, body: Node3D) -> void:
 	super(id, body)
 	if id == "fire":
-		body.get_node("Flames").ground = get_parent().get_node_or_null("SandPoint")
+		var flames := body.get_node("Flames")
+		flames.ground = get_parent().get_node_or_null("SandPoint")
+		var ocean := get_parent().get_node_or_null("Water") as MeshInstance3D
+		var sea := ocean.get_node_or_null("Sea") if ocean else null
+		if sea and "contacts" in sea:
+			flames.ocean = ocean.material_override
+			flames.contacts = sea.contacts
+			flames.contacts.track_player(body.get_node("Slime"), _water.level)
 	var field := get_parent().get_node_or_null("Ripples")
 	if id == "water":
 		var slime := body.get_node("Slime") as SoftBody3D
