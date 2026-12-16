@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 
 // Unity Water.shadergraph properties are populated at runtime from the package.
+uniform bool air_active;
+uniform sampler2D air_color : filter_linear, repeat_disable;
 uniform vec4 fire_foam = vec4(0.0); // Centre XZ, body radius, contact heat.
 uniform sampler2DArray crest_foam_map : filter_linear, repeat_disable;
 uniform sampler2DArray crest_absorption : filter_linear, repeat_disable;
@@ -29,9 +31,6 @@ uniform sampler2D scene_color : hint_screen_texture, filter_linear, repeat_disab
 uniform sampler2D scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float water_extent;
 uniform float crest_far_normals;
-uniform float crest_max_height;
-uniform float crest_view_depth;
-uniform float crest_water_depth_at_viewer;
 uniform float _Crest_Fresnel;
 uniform float _Crest_RefractiveIndexOfWater;
 uniform float _Crest_TotalInternalReflectionIntensity;
@@ -118,7 +117,7 @@ void vertex() {
 }
 
 #include "res://assets/shaders/environment/crest_underwater.gdshaderinc"
-uniform bool crest_underwater_enabled;
+#include "res://assets/shaders/environment/optical_layers.gdshaderinc"
 // Forward+ blends FOG after all light sources. Keep the island's depth fog
 // inside Crest's water integration (IntegrateWaterVolume.hlsl, URP).
 uniform vec4 crest_air_depth;
@@ -154,6 +153,8 @@ vec2 fresnel_pair(float cosine, bool underwater) {
 	float reflection = reflectance(cosine, underwater ? ior : 1.33);
 	if (!underwater) { return vec2(1.0 - reflection, reflection); }
 	float incident = sqrt(max(0.0, 1.0 - ior * ior * (1.0 - cosine * cosine)));
+	// Beyond the critical angle no ray reaches the airborne scene.
+	if (incident <= 0.0) { return vec2(0.0, 1.0); }
 	float limit = _Crest_TotalInternalReflectionIntensity;
 	return vec2(max(1.0 - reflectance(incident, ior), 1.0 - limit), min(reflection, limit));
 }
@@ -195,9 +196,7 @@ vec2 normal_pair(vec2 p, float scale) {
 void fragment() {
 	// Surface/Facing.hlsl uses the same water mask as the volume near the waterline.
 	vec4 near_view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 1.0, 1.0);
-	vec3 near_world = (INV_VIEW_MATRIX * vec4(near_view.xyz / near_view.w, 1.0)).xyz;
-	bool underwater = crest_underwater_enabled && (crest_view_depth > 2.0 ||
-			(crest_view_depth >= -2.0 && near_world.y <= line_height(near_world.xz)));
+	bool underwater = crest_submerged(near_view, INV_VIEW_MATRIX);
 	vec3 c = mesh_cascade;
 	c.x = round(c.x);
 	float lake = crest_lake.z > 0.0 ? 1.0 - smoothstep(1.0, 1.2,
@@ -262,12 +261,12 @@ void fragment() {
 	float eta = 1.000293 / _Crest_RefractiveIndexOfWater;
 	vec3 direction = mat3(INV_VIEW_MATRIX) * VIEW;
 	vec3 ref_normal = n;
-	if (underwater && _Crest_TotalInternalReflectionIntensity >= 1.0) {
+	// The media determine the ratio even when artistic reflection is capped.
+	if (underwater) {
 		eta = 1.0 / eta;
+		ref_normal = normalize(n);
 	} else {
-		vec2 horizon = (mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0)).xy;
-		float edge = sat((dot(SCREEN_UV - 0.5, -horizon) + 0.5) * 2.0);
-		ref_normal.y *= !underwater ? 0.0 : sat(crest_water_depth_at_viewer * 0.2) * sat(crest_max_height - 1.0) * edge;
+		ref_normal.y = 0.0;
 	}
 	// Refraction.hlsl projects twice. The first receiver controls the normal
 	// strength at foreground intersections and the second supplies scene colour.
@@ -277,7 +276,14 @@ void fragment() {
 	vec2 uv = projected.xy / projected.w * 0.5 + 0.5;
 	float first_depth = textureLod(scene_depth, uv, 0.0).r;
 	vec4 hit = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, first_depth, 1.0);
-	ref_normal *= sat(VERTEX.z - hit.z / max(hit.w, 0.00001));
+	// Shorten the projected path at nearby receivers. Scaling the normal
+	// instead can spuriously trigger total internal reflection on exit.
+	float clearance = sat(VERTEX.z - hit.z / max(hit.w, 0.00001));
+	if (underwater) {
+		strength *= clearance;
+	} else {
+		ref_normal *= clearance;
+	}
 	ray = refract(-direction, ref_normal, eta) * strength;
 	projected = PROJECTION_MATRIX * VIEW_MATRIX * vec4(displaced + ray, 1.0);
 	uv = projected.xy / projected.w * 0.5 + 0.5;
@@ -285,12 +291,24 @@ void fragment() {
 	vec4 direct = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, direct_depth, 1.0);
 	// Fragment.hlsl feathers transparent intersections over 20 cm.
 	ALPHA = sat((VERTEX.z - direct.z / max(direct.w, 0.00001)) / 0.2);
+	OpticalRay near_ray = optical_ray(SCREEN_UV);
+	trace_optics(near_ray, -near_view.z/near_view.w, -VERTEX.z, underwater, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
+	uv += near_ray.uv - SCREEN_UV;
+	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) ||
+			optical_depth(uv, INV_PROJECTION_MATRIX) < -VERTEX.z) {
+		uv = SCREEN_UV;
+	}
+	OpticalRay far_ray = optical_ray(uv);
+	far_ray.visited = near_ray.visited;
+	far_ray.bends = near_ray.bends;
+	trace_optics(far_ray, -VERTEX.z, 1e6, !underwater, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
+	uv = far_ray.uv;
 	float depth = textureLod(scene_depth, uv, 0.0).r;
 	// URP RefractedScene uses the second clamped texture sample directly.
 	vec4 receiver = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, depth, 1.0);
 	float path = max(0.0, VERTEX.z - receiver.z / max(receiver.w, 0.00001));
 	vec3 extinction = a.rgb + s.rgb;
-	vec3 color = textureLod(scene_color, uv, 0.0).rgb;
+	vec3 color = far_ray.weight * textureLod(scene_color, uv, 0.0).rgb;
 	if (!underwater) {
 		vec3 target = (INV_VIEW_MATRIX * receiver).xyz / max(receiver.w, 0.00001);
 		// Fragment.hlsl attenuates incident light vertically before applying
@@ -369,12 +387,16 @@ void fragment() {
 	additional_volume = _Crest_DirectTermAdditional * mix(vec3(1.0), amount, _Crest_AdditionalLightsBlend);
 	vec3 lighting = volume_light(extinction, s.rgb, a.a, direction, sun_direction, boost);
 	if (underwater) {
-		color = color * fr.x + lighting * fr.y;
+		if (air_active && fr.x > 0.0) {
+			vec4 effect = textureLod(air_color, uv, 0.0);
+			color = color * (1.0 - effect.a) + far_ray.weight * effect.rgb;
+		}
+		color = (color + far_ray.light) * fr.x + lighting * fr.y;
 		additional_volume *= fr.y;
 	} else {
 		vec3 opacity = volume_opacity(extinction, path);
 		additional_volume *= opacity;
-		color = mix(color, lighting, opacity);
+		color = mix(color, lighting, opacity) + far_ray.light;
 		if (lake > 0.0) {
 			float bed = texture(bed_height, rest_xz / water_extent + 0.5).r;
 			float column = max(0.0, water_level - bed);
@@ -443,6 +465,7 @@ void fragment() {
 		vec3 scatter = fog.light * fog.opacity + crest_air_color * air * transmission;
 		FOG = vec4(scatter / max(opacity, 0.000001), opacity);
 	}
+	EMISSION = EMISSION * near_ray.weight + near_ray.light / max(0.001, 1.0 - FOG.a);
 }
 
 // URP BRDF.hlsl DirectBRDFSpecular, desktop precision. Godot supplies

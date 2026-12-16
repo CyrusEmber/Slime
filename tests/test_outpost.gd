@@ -13,55 +13,80 @@ func _run() -> void:
 	var camp := route.get_node("Outpost")
 	var guard: Dictionary = camp.people[0]
 	await _ticks(44)
-	_check("camp", camp.people.size() == 3 and guard.state == "patrol")
+	_check("camp", camp.people.size() == 5 and guard.state == "patrol")
 	await _check_brains("residents", camp.people.map(func(person): return person.body))
 	await _shot("village")
+	_check("area_x5", is_equal_approx(camp.DECK_SIZE.x * camp.DECK_SIZE.z, 8.0 * 6.4 * 5))
+	_check("roles", camp.people.filter(func(p): return p.bow).size() == 2)
+	var player: Node3D = route.player_state
+	var runner: Dictionary = camp.people[3]
+	var archer: Dictionary = camp.people[4]
+	var start: Vector3 = runner.body.position
+	player.spawn("water", camp.global_position + Vector3(-4, 0.55, -6.1))
+	await _ticks(12)
+	_check("chase", runner.anim.current_animation == "Run" and runner.body.position.z > start.z
+			and camp._caster.is_empty() and not camp._arrow.visible)
+	await _ticks(24)
+	_check("club_attack", camp._caster == runner and runner.anim.current_animation == "ClubAttack"
+			and runner.anim.current_animation_position > 0)
+	player.spawn("water", player.checkpoint)
+	await _ticks(4)
+	_check("cancel_club", camp._caster.is_empty() and not camp._arrow.visible)
+	player.spawn("water", camp.global_position + Vector3(4, 0.55, -6.1))
+	await _ticks(12)
+	_check("bow_attack", camp._caster == archer and archer.anim.current_animation == "BowAttack"
+			and archer.anim.current_animation_position > 0)
+	player.spawn("water", player.checkpoint)
+	await _ticks(4)
+	_check("cancel_bow", camp._caster.is_empty() and not camp._arrow.visible)
 	await _ticks(1150)
 	_check("patrol", guard.laps > 0 and guard.state == "patrol")
-	var player: Node3D = route.player_state
 	player.spawn("water", route.origin + Vector3(0, 0.55, -4.45))
 	await _ticks(120)
-	_check("safe_berries", not camp._ring.visible and player.volume_ratio == 1.0)
+	_check("safe_berries", camp._caster.is_empty() and not camp._arrow.visible and player.volume_ratio == 1.0)
 	player.spawn("water", camp.global_position + Vector3(0, 0.55, 0.35))
 	await _ticks(90)
-	_check("safe_gate", not camp._ring.visible and player.volume_ratio == 1.0)
+	_check("safe_gate", camp._caster.is_empty() and not camp._arrow.visible and player.volume_ratio == 1.0)
 	var yard: Vector3 = camp.global_position + Vector3(-1.05, 0.55, -1.7)
 	player.spawn("water", yard)
 	await _ticks(32)
-	_check("alert", camp._ring.visible and player.volume_ratio == 1.0)
+	_check("alert", not camp._caster.is_empty() and player.volume_ratio == 1.0)
 	await _shot("alert")
 	player.spawn("water", camp.global_position + Vector3(0, 0.55, 0.35))
 	await _ticks(65)
-	_check("cancel", not camp._ring.visible and player.volume_ratio == 1.0)
+	_check("cancel", camp._caster.is_empty() and not camp._arrow.visible and player.volume_ratio == 1.0)
 	player.spawn("water", yard)
 	await _ticks(75)
 	_check("single_hit", is_equal_approx(player.volume_ratio, 0.9))
 	player.spawn("water", player.checkpoint)
 	await _ticks(125)
-	_check("leave", not camp._ring.visible and not guard.sign.visible and is_equal_approx(player.volume_ratio, 0.9))
+	_check("leave", camp._caster.is_empty() and not camp._arrow.visible and not guard.sign.visible and is_equal_approx(player.volume_ratio, 0.9))
 	var lap: int = guard.laps
 	await _ticks(950)
 	_check("return", guard.laps > lap and guard.state == "patrol")
 	# Both hearth residents can see the middle of the yard. A second guard
-	# must not inherit the interrupted caster's pending warning.
+	# must not inherit the interrupted caster's pending attack.
 	player.spawn("water", camp.global_position + Vector3(0, 0.55, -2.1))
 	await _ticks(12)
 	var watching: Array = camp.people.filter(func(p): return p.state == "alert")
-	_check("shared_warning", watching.size() >= 2 and camp._caster == watching[0])
+	_check("shared_attack", watching.size() >= 2 and camp._caster == watching[0])
 	if not camp._caster.is_empty():
 		var caster: Dictionary = camp._caster
-		_check("alert_health", caster.sign.text == "!  ●●●")
+		_check("alert_health", caster.sign.text == "!  ●●●●●●●")
 		caster.body.water_hit(1, Vector3.ZERO)
 		await _ticks(1)
-		_check("alert_hit", caster.sign.text == "!  ●●")
+		_check("alert_hit", caster.sign.text == "!  ●●●●●●")
+		for i in 2:
+			caster.body.water_hit(2, Vector3.ZERO)
+		await _ticks(1)
+		_check("still_attacking", caster.body.health == 2 and camp._caster == caster)
 		caster.body.water_hit(2, Vector3.ZERO)
 		await _ticks(1)
-		_check("interrupted", caster.state == "rest" and camp._caster.is_empty()
-				and not camp._ring.visible and camp._cooldown == 0.0)
+		_check("interrupted", caster.state == "rest" and camp._caster.is_empty() and not camp._arrow.visible and camp._cooldown == 0.0)
 		await _ticks(10)
-		_check("new_warning", camp._ring.visible and camp._caster != caster)
+		_check("new_attack", not camp._caster.is_empty() and camp._caster != caster)
 		player.spawn("water", yard)
-		await _ticks(55)
-		_check("dodge", camp._cooldown > 0.0 and not camp._ring.visible
+		await _ticks(72)
+		_check("dodge", camp._cooldown > 0.0 and camp._caster.is_empty() and not camp._arrow.visible
 				and is_equal_approx(player.volume_ratio, 0.9))
 	quit(0 if _passed else 1)

@@ -26,7 +26,7 @@ Controls how the frame looks: sunset key light, sky + clouds, Environment settin
 - One directional key light. No second shadow-casting light.
 - The sunset rig uses depth fog.
 - The sunset grade uses one fullscreen post pass. Apply material-specific effects in their respective shaders.
-- Clouds, rain streaks and water phases are frozen during review captures. Rainy views have a prefilled surface-ripple field.
+- Review captures freeze the sky and rain streaks. Crest controls water simulation independently.
 
 ## 4. Tunables (data/render.json)
 
@@ -39,7 +39,7 @@ Controls how the frame looks: sunset key light, sky + clouds, Environment settin
 | `data/render.json#sunset.white_point`, `data/render.json#sunset.exposure` | Filmic highlight response and exposure |
 | `data/render.json#sunset.glow_threshold`, `data/render.json#sunset.glow_intensity` | Glow onset and intensity |
 | `data/render.json#sunset.saturation`, `data/render.json#sunset.contrast` | Environment colour adjustment |
-| `data/render.json#rainy.rain_intensity`, `data/render.json#rainy.rain_drops_per_second` | Streak and mist strength, and the surface drop rate at full intensity |
+| `data/render.json#rainy.rain_intensity` | Streak and mist strength |
 | `data/environment.json#water.rain.streak_speed` | Vertical streak animation speed in play |
 | `data/render.json#camera.pitch_deg`, `data/render.json#camera.distance_m`, `data/render.json#camera.fov_deg` | Camera pitch, distance and field of view |
 | `data/render.json#camera.follow_rate` | Response speed of the playable follow camera |

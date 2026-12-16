@@ -1,5 +1,8 @@
 extends Node3D
 
+const Optics := preload("res://scripts/environment/optical_layers.gd")
+const Water := preload("res://scripts/environment/crest_contacts.gd")
+
 ## Shared tileable density field. Every body owns its materials and clock.
 static var _noise: NoiseTexture3D
 static var _bake: ImageTexture3D
@@ -13,6 +16,8 @@ var _light := OmniLight3D.new()
 var ground: GeometryInstance3D
 var ocean: ShaderMaterial
 var contacts: Node
+var _boiling: GPUParticles3D
+var _submerged := 0.0
 var _steam: GPUParticles3D
 var _mist: ShaderMaterial
 var _bubbles: ShaderMaterial
@@ -41,9 +46,9 @@ static func _load_bake() -> ImageTexture3D:
 
 
 func setup(gel: ShaderMaterial, radius: float) -> void:
+	add_to_group(Optics.GROUP)
 	_radius = radius
 	_gel = gel
-	_gel.render_priority = 2
 	if _bake == null:
 		_bake = _load_bake()
 	if _noise == null:
@@ -58,7 +63,6 @@ func setup(gel: ShaderMaterial, radius: float) -> void:
 		_noise.seamless = true
 		_noise.noise = field
 	_plume.shader = preload("res://assets/shaders/fire_plume.gdshader")
-	_plume.render_priority = 1
 	for material in [_gel, _plume]:
 		material.set_shader_parameter("fire_noise", _noise)
 		material.set_shader_parameter("fire_bake", _bake)
@@ -68,6 +72,7 @@ func setup(gel: ShaderMaterial, radius: float) -> void:
 	_volume.material_override = _plume
 	_volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_volume.visible = false
+	Optics.register_air(_volume)
 	add_child(_volume)
 	_light.light_color = Color("ff8036")
 	_light.shadow_enabled = false
@@ -92,7 +97,6 @@ func _setup_sparks() -> void:
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(0.014, 0.036) * _radius
 	var ember := StandardMaterial3D.new()
-	ember.render_priority = -101
 	ember.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ember.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	ember.vertex_color_use_as_albedo = true
@@ -124,46 +128,80 @@ func _setup_steam() -> void:
 	_mist = ShaderMaterial.new()
 	_mist.shader = preload("res://assets/shaders/fire_steam.gdshader")
 	_mist.set_shader_parameter("mist_noise", _noise)
-	_mist.render_priority = 3
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * _radius * 1.28
 	quad.material = _mist
 	_steam = GPUParticles3D.new()
-	_steam.draw_passes = 2
 	_steam.draw_pass_1 = quad
-	# Share the emitter positions and lifetime. Draw bubbles after the gel without punching holes in its depth.
-	_bubbles = ShaderMaterial.new()
-	_bubbles.render_priority = 3
-	_bubbles.shader = preload("res://assets/shaders/fire_bubbles.gdshader")
-	var bubble := QuadMesh.new()
-	bubble.size = Vector2.ONE * _radius * 0.15
-	bubble.material = _bubbles
-	_steam.draw_pass_2 = bubble
 	_steam.process_material = motion
 	_steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_steam.amount = 84
 	_steam.lifetime = 1.06
 	_steam.local_coords = false
 	_steam.emitting = false
+	Optics.register_air(_steam)
 	add_child(_steam)
+
+	# World-space particles keep rising after the body moves away.
+	_bubbles = ShaderMaterial.new()
+	_bubbles.shader = preload("res://assets/shaders/fire_bubbles.gdshader")
+	var bubble := QuadMesh.new()
+	bubble.size = Vector2.ONE * _radius * 0.15
+	bubble.material = _bubbles
+	var emission := ParticleProcessMaterial.new()
+	emission.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE
+	emission.emission_sphere_radius = _radius
+	emission.gravity = Vector3.UP * _radius * 1.55
+	emission.direction = Vector3.UP
+	emission.spread = 12.0
+	emission.initial_velocity_min = _radius * 0.7
+	emission.initial_velocity_max = _radius * 1.7
+	_boiling = GPUParticles3D.new()
+	_boiling.process_material = emission
+	_boiling.draw_pass_1 = bubble
+	_boiling.amount = 160
+	_boiling.lifetime = 2.3
+	_boiling.local_coords = false
+	_boiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_boiling.visibility_aabb = AABB(Vector3(-2,-2,-2), Vector3(4,9,4))
+	# Keep released particles alive when the player changes form.
+	_boiling.top_level = true
+	get_parent().get_parent().add_child(_boiling)
+
+
+func optical_field(view: Transform3D) -> PackedVector4Array:
+	if _submerged <= 0.0:
+		return PackedVector4Array()
+	var center := view * global_position
+	var up := view.basis * Vector3.UP
+	return PackedVector4Array([
+		Vector4(center.x, center.y, center.z, _radius * 1.65),
+		Vector4(up.x, up.y, up.z, _submerged),
+		Vector4.ZERO,
+		Vector4(_time, 0, 1, 0),
+	])
 
 
 func _boil(extent: Vector3) -> void:
 	var level: float = contacts.level + contacts.lift
 	var depth := (level - global_position.y) / extent.y
-	var strength := _heat * smoothstep(-1.0, -0.42, depth) * (1.0 - smoothstep(0.8, 2.0, depth))
-	if not contacts.wet:
-		strength = 0.0
+	_submerged = _heat * smoothstep(-1.0, -0.42, depth) if contacts.wet else 0.0
+	var strength := _submerged * (1.0 - smoothstep(0.8, 1.0, depth))
+	if _submerged > 0.01 and not _boiling:
+		_setup_steam()
+	if _boiling:
+		_boiling.global_position = global_position
+		_boiling.emitting = _submerged > 0.01
+		_boiling.amount_ratio = _submerged
+		_bubbles.set_shader_parameter("emitter", Vector4(global_position.x, global_position.y, global_position.z, _radius))
+		_bubbles.set_shader_parameter("extent", extent)
 	contacts.boiling.clear()
 	ocean.set_shader_parameter("fire_foam", Vector4(global_position.x, global_position.z, _radius, strength))
 	if strength < 0.01:
 		if _steam:
 			_steam.emitting = false
 		return
-	if not _steam:
-		_setup_steam()
 	_steam.position.y = level - global_position.y
-	_bubbles.set_shader_parameter("rise_depth", minf(_radius * 0.85, extent.y * (1.0 + depth)))
 	_steam.amount_ratio = strength
 	_steam.emitting = true
 	# Alternating vertical impulses let the wave solver propagate the disturbance.
@@ -204,11 +242,18 @@ func _process(delta: float) -> void:
 	_heat = move_toward(_heat, intensity, delta * 2.0)
 	_time += delta * (0.75 + _heat * 0.45)
 	if is_instance_valid(contacts):
+		if is_instance_valid(contacts.sea):
+			ocean = contacts.sea.get_parent().material_override
 		_boil(extent)
 	_volume.scale = extent
-	_volume.visible = _heat > 0.001
+	var exposed: bool = not is_instance_valid(contacts) or not contacts.wet \
+			or global_position.y + extent.y * 1.52 > contacts.level + contacts.lift
+	_volume.visible = _heat > 0.001 and exposed
+	if _steam:
+		_steam.visible = exposed
 	_sparks.position.y = extent.y * 0.78
-	_sparks.amount_ratio = _heat * _heat
+	_sparks.visible = exposed
+	_sparks.amount_ratio = _heat * _heat * (1.0 - _submerged / maxf(_heat, 0.001))
 	var pulse := 1.0 + 0.07 * sin(_time * 16.0) + 0.05 * sin(_time * 23.0)
 	for material in [_gel, _plume]:
 		material.set_shader_parameter("fire_origin", global_position)
@@ -218,17 +263,12 @@ func _process(delta: float) -> void:
 		material.set_shader_parameter("flicker", pulse)
 	_plume.set_shader_parameter("lean", _lean)
 	if ocean:
-		var waves: TextureLayered = ocean.get_shader_parameter("crest_displacement")
-		for material in [_gel, _plume]:
-			material.set_shader_parameter("has_surface", waves != null and is_instance_valid(contacts) and contacts.wet)
-		if waves:
-			for key in ["crest_displacement", "water_level", "crest_center", "crest_base_scale", "crest_mesh_alpha", "crest_last_pair"]:
-				var value = ocean.get_shader_parameter(key)
-				_gel.set_shader_parameter(key, value)
-				_plume.set_shader_parameter(key, value)
-				if _bubbles:
-					_bubbles.set_shader_parameter(key, value)
-					_mist.set_shader_parameter(key, value)
+		var materials := [_plume]
+		if _bubbles:
+			materials.append_array([_bubbles, _mist])
+		var waves := Water.bind_view(ocean, materials)
+		var wet: bool = waves and is_instance_valid(contacts) and contacts.wet
+		_plume.set_shader_parameter("has_surface", wet)
 	_light.position.y = -extent.y * 0.18
 	_light.omni_range = _radius * (2.8 + 3.0 * _heat)
 	_light.light_energy = _heat * (1.8 + 2.6 * _heat) * pulse
@@ -239,6 +279,10 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_boiling):
+		_boiling.emitting = false
+		_bubbles.set_shader_parameter("detached", true)
+		get_tree().create_timer(_boiling.lifetime, false).timeout.connect(_boiling.queue_free)
 	if ocean:
 		ocean.set_shader_parameter("fire_foam", Vector4.ZERO)
 	if is_instance_valid(contacts):

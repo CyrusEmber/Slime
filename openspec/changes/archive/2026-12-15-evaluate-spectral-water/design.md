@@ -8,7 +8,7 @@ At each review show the regular gameplay shot first, then a close-up and a movin
 
 ## Comparison
 
-Start from the current working build. Record the source fingerprint, hardware, renderer, resolution, preset, seed and phase before changing it. Reproduce [the prior close-ups](../../refine-water-optics/close-up.md) and [motion masks](../../refine-water-optics/trial-4.md). Use `opt5_e` as historical evidence. Capture a fresh baseline if the build has changed. Compare each trial with the last retained build and keep the original for cumulative comparisons.
+Start from the current working build. Record the source fingerprint, hardware, renderer, resolution, preset, seed and phase before changing it. Reproduce [the prior close-ups](../2026-12-16-refine-water-optics/close-up.md) and [motion masks](../2026-12-16-refine-water-optics/trial-4.md). Use `opt5_e` as historical evidence. Capture a fresh baseline if the build has changed. Compare each trial with the last retained build and keep the original for cumulative comparisons.
 
 Keep camera, weather, phase sequence, lighting, resolution and input replay fixed within a comparison. The first reference shows broken light on moving folds. The calmer reference shows a thin, continuous line next to a distinct dark face. Inspect both at normal speed. Record 10–90% edge distance, half-prominence width, the number of sampled peaks, off-path luma and temporal variation. Reject an apparent gain obtained by removing most peaks, darkening the entire view or introducing flashing lines. The photographs do not supply a known wind speed, exposure or physical scale.
 

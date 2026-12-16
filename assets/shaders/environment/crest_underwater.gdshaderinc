@@ -1,11 +1,4 @@
-uniform sampler2D crest_waterline : filter_linear, repeat_disable;
-uniform vec2 crest_line_center;
-uniform float crest_line_texel;
-
-float line_height(vec2 at) {
-	vec2 uv = (at - crest_line_center) / (vec2(textureSize(crest_waterline, 0)) * crest_line_texel) + 0.5;
-	return water_level + textureLod(crest_waterline, uv, 0.0).r;
-}
+#include "res://assets/shaders/environment/crest_waterline.gdshaderinc"
 
 // Crest UnderwaterShared.hlsl and VolumeLighting.hlsl. Both passes sample the
 // optical coefficients at the viewer. Displacement and shadow use the coarser slice.

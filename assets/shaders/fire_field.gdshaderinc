@@ -5,14 +5,15 @@ uniform vec3 fire_extent = vec3(0.5);
 uniform float burn = 0.4;
 uniform float fire_time;
 uniform float flicker = 1.0;
-#include "res://assets/shaders/fire_contact.gdshaderinc"
+#ifndef SLIME_FIRE
+#include "res://assets/shaders/slime_water.gdshaderinc"
 uniform bool has_surface = false;
 uniform sampler2D fire_screen : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D opaque_depth : hint_depth_texture, repeat_disable, filter_nearest;
 
 float surface_distance(vec3 point) {
 	if (!has_surface) { return 1.0; }
-	return point.y - fire_surface(point.xz);
+	return point.y - slime_surface(point.xz);
 }
 
 float dry_fraction(vec3 point) {
@@ -35,6 +36,8 @@ vec2 fire_uv(vec2 uv, vec2 offset, float front_depth) {
 	float depth = textureLod(opaque_depth, target, 0.0).r;
 	return uv + offset * step(depth, front_depth) * smoothstep(0.0, 0.02, min(margin.x, margin.y));
 }
+
+#endif
 
 // One filtered volume per frame, stacked along Z. Keep taps inside their own frame.
 float fuel(vec3 p, float phase) {

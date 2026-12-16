@@ -3,6 +3,7 @@ extends Node
 const Waterline := preload("res://scripts/environment/crest_waterline.gd")
 const WATER_LAYER := 1 << 4
 var _surface: ShaderMaterial
+var optics := preload("res://scripts/environment/optical_layers.gd").new()
 var _volume := ShaderMaterial.new()
 var _quad := MeshInstance3D.new()
 var _line := MeshInstance3D.new()
@@ -29,6 +30,10 @@ static func environmental_multiplier(absorption: Vector3, height: float, factor:
 
 
 func _before_draw() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera and not is_queued_for_deletion():
+		var count := optics.bind(camera, [_surface, _volume])
+		_quad.visible = count > 0 or _surface.get_shader_parameter("crest_underwater_enabled")
 	if _multiplier >= 1.0 or not _environment or _restore_pending or is_queued_for_deletion():
 		return
 	_saved = Vector4(_environment.ambient_light_energy, _environment.background_energy_multiplier,
@@ -61,6 +66,9 @@ func setup(surface: ShaderMaterial, preview: RefCounted) -> void:
 	RenderingServer.frame_post_draw.connect(_restore_lighting)
 	tree_exiting.connect(_restore_lighting)
 	_surface = surface
+	# All ordinary transparent attachments follow the water. Depth and
+	# the shared optical pass resolve bodies, independent of form IDs.
+	_surface.render_priority = -1
 	_settings = preview.reflection
 	_level = surface.get_shader_parameter("water_level")
 	_volume.shader = preload("res://assets/shaders/environment/crest_volume.gdshader")
@@ -185,7 +193,7 @@ func _make_mirror() -> void:
 	_target.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_target)
 	_mirror = Camera3D.new()
-	_mirror.cull_mask = int(_settings._Layers.m_Bits) & ~WATER_LAYER
+	_mirror.cull_mask = int(_settings._Layers.m_Bits) & ~WATER_LAYER & ~optics.AIR_MASK
 	_mirror.far = _settings._FarClipPlane
 	_target.add_child(_mirror)
 	_surface.set_shader_parameter("reflection_color", _target.get_texture())
@@ -196,7 +204,8 @@ func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D
 	if not camera:
 		return
 	_surface.set_shader_parameter("crest_underwater_enabled", bool(controls.volume))
-	_quad.visible = bool(controls.volume)
+	optics.prepare_air(self, camera, _surface, controls.volume and _surface.get_shader_parameter("crest_view_depth") > -2.0 * camera.near)
+	_volume.set_shader_parameter("crest_underwater_enabled", bool(controls.volume))
 	_quad.global_position = camera.global_position
 	_line.global_position = camera.global_position
 	_line.visible = bool(controls.meniscus)

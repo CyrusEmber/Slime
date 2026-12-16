@@ -56,9 +56,9 @@ func update(time: float, preview: RefCounted, level: float) -> void:
 				var b: Dictionary = keys[i]
 				var duration: float = b.time - a.time
 				var u: float = (t-a.time) / duration
-				var pos := Inputs._vec(a.value).lerp(Inputs._vec(b.value), u*u*(3.0-2.0*u))
-				pos += duration*u*(1-u)*((1-u)*Inputs._vec(a.outSlope)-u*Inputs._vec(b.inSlope))
-				track.node.position = track.origin + Basis.FLIP_Z * (pos - Inputs._vec(keys[0].value))
+				var pos := Inputs.source_vector(a.value).lerp(Inputs.source_vector(b.value), u*u*(3.0-2.0*u))
+				pos += duration*u*(1-u)*((1-u)*Inputs.source_vector(a.outSlope)-u*Inputs.source_vector(b.inSlope))
+				track.node.position = track.origin + Basis.FLIP_Z * (pos - Inputs.source_vector(keys[0].value))
 				break
 	for listener in listeners:
 		var pos: Vector3 = listener.node.global_position

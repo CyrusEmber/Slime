@@ -1,47 +1,11 @@
 {
   "water": {
-    "sea": {
-      "default": "Lagoon",
-      "profiles": {
-        "Lake": {"wind": 2, "direction": 10, "spread": 0.55, "clarity": 0.98, "glow": 0, "current": 0, "sharpness": 0.35, "whitecaps": 0.45, "rms": [0.00035, 0.0006, 0.001, 0.002, 0.004, 0.006, 0.003, 0.001, 0, 0, 0, 0, 0, 0]},
-        "Lagoon": {"wind": 4, "direction": 20, "spread": 0.35, "clarity": 0.885, "glow": 0, "current": 0, "sharpness": 0.65, "whitecaps": 0.7, "rms": [0.00072, 0.00132, 0.0021, 0.0042, 0.009, 0.022, 0.034, 0.012, 0.004, 0, 0, 0, 0, 0]},
-        "Ocean": {"wind": 8, "direction": 28, "spread": 0.21, "clarity": 0.76, "glow": 0, "current": 0, "sharpness": 0.95, "whitecaps": 1, "rms": [0.001, 0.002, 0.004, 0.007, 0.013, 0.024, 0.045, 0.078, 0.055, 0.022, 0, 0, 0, 0]},
-        "Storm": {"wind": 17, "direction": 40, "spread": 0.43, "clarity": 0.48, "glow": 0, "current": 0, "sharpness": 1.14, "whitecaps": 1.45, "rms": [0.0014, 0.0026, 0.005, 0.01, 0.02, 0.044, 0.082, 0.16, 0.21, 0.13, 0.04, 0, 0, 0]},
-        "River": {"wind": 2.7, "direction": 0, "spread": 0.5, "clarity": 0.61, "glow": 0, "current": 0.65, "sharpness": 0.55, "whitecaps": 0.75, "rms": [0.0007, 0.0015, 0.003, 0.005, 0.007, 0.006, 0.002, 0, 0, 0, 0, 0, 0, 0]},
-        "Bioluminescent Bay": {"wind": 3, "direction": 20, "spread": 0.4, "clarity": 0.87, "glow": 1.6, "current": 0, "sharpness": 0.65, "whitecaps": 0.75, "rms": [0.0007, 0.0014, 0.0025, 0.005, 0.009, 0.012, 0.011, 0.006, 0, 0, 0, 0, 0, 0]}
-      }
-    },
     "level": 0.0,
-    "clarity_m": 0.885,
-    "scatter": 1.0,
-    "tint": "#1f6f6a",
-    "deep_tint": "#0b2f4a",
-    "absorption_ratio": [1.0, 0.33, 0.24],
-    "refraction_m": 0.012,
-    "reflection_strength": 1.0,
-    "planar_min_fresnel": 0.10,
-    "foam_width_m": 0.05,
-    "foam_strength": 1.0,
-    "caustic_strength": 0.55,
-    "wave_amp_scale": 1.42,
-    "wave_set": [
-      { "dir_deg": 18.0, "len_m": 5.2, "amp_m": 0.030, "steep": 0.7 },
-      { "dir_deg": -42.0, "len_m": 2.15, "amp_m": 0.018, "steep": 0.5 },
-      { "dir_deg": 74.0, "len_m": 1.14, "amp_m": 0.011, "steep": 0.4 }
-    ],
     "density": 0.62,
     "buoyancy_gain": 1.0,
     "drag": 1.8,
     "pressure": 4.0,
-    "ripple": {
-      "enabled": true,
-      "extent_m": 16.0,
-      "resolution": 256,
-      "speed": 1.35,
-      "max_sources": 64,
-      "wake": { "interval_s": 0.1, "min_speed_mps": 0.15, "radius_m": 0.12, "amplitude": 0.35 }
-    },
-    "rain": { "intensity": 0.0, "streak_speed": 1.0 }
+    "rain": { "streak_speed": 1.0 }
   },
   "sand_facet": 1.0,
   "palm_xz": [-0.64, -0.18],

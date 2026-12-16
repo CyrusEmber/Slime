@@ -6,3 +6,10 @@ screenshots/
 __pycache__/
 *.pyc
 /addons/limboai/bin/~*.dll
+
+# Hero1 source models and cloud transfer archives
+/assets/models/Ledenary/20261216175816的全部文件.zip
+/assets/models/Ledenary/Hero1/*.glb
+/assets/models/Ledenary/Hero1/*.fbx
+/assets/models/Ledenary/Hero1/*.obj
+/网盘传输/

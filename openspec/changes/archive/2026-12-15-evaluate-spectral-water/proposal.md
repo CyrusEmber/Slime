@@ -18,6 +18,6 @@ Run one controlled trial at a time. Keep, revise or drop each result after match
 ## Impact
 
 - Extends `water-surface` and `water-ripples`. The likely changes concern the ambient wave provider, shared water and splash sampling, water shading, local flow integration and review probes.
-- [The preceding optics experiment](../../refine-water-optics/proposal.md) excluded FFT displacement. Its latest revision is a comparison point with acceptance still pending. Preserve that change and its evidence.
+- [The preceding optics experiment](../2026-12-16-refine-water-optics/proposal.md) excluded FFT displacement. Its latest revision is a comparison point with acceptance still pending. Preserve that change and its evidence.
 - Keep the two generated entries, gameplay camera, exposure, weather presets, palette, buoyancy, contact thresholds and existing simulation resolutions. No new gameplay wind system, photographic blur or volumetric fluid solver.
 - Exclude sluices, water release from reservoirs, free-flowing channels and changes to global water levels. Keep the existing local shallow-water simulation for contact.

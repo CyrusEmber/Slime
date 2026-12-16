@@ -10,7 +10,7 @@ uniform float fresnel_power : hint_range(1.0, 8.0, 0.1) = 4.0;
 uniform float fresnel_strength : hint_range(0.0, 1.0, 0.01) = 0.78;
 uniform float scatter_strength : hint_range(0.0, 1.0, 0.01) = 0.18;
 #ifdef SLIME_WATER_RECEIVER
-instance uniform vec3 wake_plane = vec3(0.0);
+uniform bool clear_shell = false;
 uniform vec4 cargo_sphere = vec4(0.0);
 uniform vec4 cargo_color : source_color;
 #endif
@@ -35,10 +35,6 @@ varying vec3 rest_position;
 void vertex() {
 	rest_position = texelFetch(rest_positions, ivec2(VERTEX_ID, 0), 0).rgb;
 #ifdef SLIME_WATER_RECEIVER
-	// Soft-body vertices are in world space. A vertical shear preserves
-	// volume and bends the highlights with the lifted side of the gel.
-	VERTEX.y += dot(wake_plane, vec3(VERTEX.x, 1.0, VERTEX.z));
-	NORMAL.xz -= wake_plane.xz * NORMAL.y;
 	NORMAL = normalize(NORMAL);
 #endif
 }
@@ -306,19 +302,9 @@ void fragment() {
 	vec3 local_point = (world_point - fire_origin) / fire_extent;
 	body_color = vec3(0.055 + 0.08 * burn, 0.005, 0.002) * (0.55 + 0.45 * thickness);
 	vec4 flame = inner_fire(local_point, detail_ray);
-	vec3 amber = exp(-vec3(0.12, 0.68 + 1.55 * burn, 1.25 + 1.80 * burn) * optical_length);
-	vec4 exit_clip = PROJECTION_MATRIX * vec4(VERTEX + water_ray * (2.0 * body_radius * thickness), 1.0);
-	vec2 target_uv = exit_clip.xy / max(exit_clip.w, 0.001) * 0.5 + 0.5;
-	vec2 offset = (target_uv - SCREEN_UV) * (0.62 * smoothstep(0.04, 0.48, facing));
-	vec2 behind_uv = fire_uv(SCREEN_UV, offset, FRAGCOORD.z);
-	vec3 backlight = textureLod(fire_screen, behind_uv, 0.0).rgb;
-	// The screen copy excludes transparent Crest. Reveal the water pass at submerged pixels.
-	float height_above_water = surface_distance(world_point);
-	float dry = smoothstep(-0.015, 0.045, height_above_water);
-	float transmission = exp(min(0.0, height_above_water) * 3.0 / body_radius);
-	ALPHA = mix(0.22 * transmission, 1.0, dry);
-	backlight *= background_visibility(behind_uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
-	internal_light = flame.rgb + backlight * amber * flame.a * (1.0 - fresnel) * dry;
+	internal_light = flame.rgb;
+	// Approximate multiply scattered light through the cooler amber skin.
+	body_color += vec3(0.42, 0.115, 0.025) * flame.a * (1.0 - fresnel);
 	// A translucent skin catches the rolling reaction front even on the underside.
 	float fold = fire_flow(local_point * 1.3);
 	float tongue = smoothstep(0.08, 0.34, fold) * (1.0 - smoothstep(0.36, 0.48, fold));
@@ -331,16 +317,20 @@ void fragment() {
 	shell_light *= vec3(0.92, 0.52, 0.41);
 	internal_light += vec3(1.7, 0.19, 0.012) * burn * smoothstep(0.74, 1.0, -local_point.y);
 #endif
+	float covered = 0.0;
 	if (cargo_sphere.w > 0.0) {
 		vec3 to_cargo = (VIEW_MATRIX * vec4(cargo_sphere.xyz, 1.0)).xyz - VERTEX;
 		float along = dot(to_cargo, -VIEW);
 		float radial = length(to_cargo + VIEW * along) / cargo_sphere.w;
-		float covered = (1.0 - smoothstep(0.90, 1.02, radial)) * step(0.0, along);
+		covered = (1.0 - smoothstep(0.90, 1.02, radial)) * step(0.0, along);
 		float sphere_light = 0.52 + 0.48 * sqrt(max(1.0 - radial * radial, 0.0));
 		vec3 tinted_cargo = mix(cargo_color.rgb * sphere_light, base_color.rgb * 0.45, 0.25);
 		body_color = mix(body_color, tinted_cargo, covered * (0.88 - 0.5 * fresnel));
 		internal_light *= 1.0 - covered;
 	}
+	// Analytic transmission replaces only the clear part of a lens.
+	// Opaque features retain their exact deformed mesh positions and depth.
+	if (clear_shell && max(face.a, max(cargo_coverage, covered)) < 0.01) { discard; }
 	ALBEDO = mix(mix(body_color, cargo_tint, cargo_coverage), face.rgb * 0.88, face.a);
 	SSS_STRENGTH = 0.45 * (1.0 - face.a);
 #ifdef SLIME_FIRE

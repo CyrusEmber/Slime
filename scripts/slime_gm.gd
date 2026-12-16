@@ -178,7 +178,7 @@ func _toggle_water() -> void:
 		_water_window.hide()
 		return
 	var sea = _island.get_node_or_null("Water/Sea")
-	if not sea or (not sea.profile and not (sea.crest_preview and sea.crest_preview.ready)):
+	if not sea or not sea.crest_preview.ready:
 		_menu._status.text = "Water is still loading."
 		_menu._status.show()
 		return
@@ -205,7 +205,7 @@ func _toggle_water() -> void:
 		_tabs.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		if _regions:
 			_build_ocean(_water_page("Overview"))
-		_editor_page = _water_page("Crest" if sea.crest_preview else "Sea")
+		_editor_page = _water_page("Crest")
 		_build_editor(sea)
 	_water_window.show()
 	_water_window.grab_focus()
@@ -223,12 +223,8 @@ func _build_editor(sea: Node) -> void:
 	if _editor:
 		_editor_page.remove_child(_editor)
 		_editor.queue_free()
-	if sea.crest_preview:
-		_editor = preload("res://scripts/crest_panel.gd").new()
-		_editor.setup_crest(sea.crest_preview)
-	else:
-		_editor = preload("res://scripts/sea_panel.gd").new()
-		_editor.setup(sea.profile, sea.get_parent().material_override)
+	_editor = preload("res://scripts/crest_panel.gd").new()
+	_editor.setup_crest(sea.crest_preview)
 	_editor.add_theme_stylebox_override("panel", GMTheme.box(GMTheme.PANEL, 8, 6))
 	_editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_editor.size_flags_vertical = Control.SIZE_EXPAND_FILL

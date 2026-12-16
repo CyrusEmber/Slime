@@ -1,5 +1,7 @@
 extends Node3D
 
+const Optics := preload("res://scripts/environment/optical_layers.gd")
+
 const ACCELERATION_RATE := 10.0
 const BRAKE_RATE := 17.0
 const APPROACH_GAIN := 4.0
@@ -13,7 +15,6 @@ var _idle := 0.0
 var _turn := 1.0
 var _roll := 0.0
 var _lens: MeshInstance3D
-var _ocean: ShaderMaterial
 var _material := ShaderMaterial.new()
 var _clock := 0.0
 var _glance := 0.0
@@ -24,8 +25,7 @@ var _axis := Vector3.RIGHT
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(player: Node3D, water_level: float, ocean: ShaderMaterial = null) -> void:
-	_ocean = ocean
+func setup(player: Node3D, _water_level: float, ocean: ShaderMaterial = null) -> void:
 	_player = player
 	var quad := QuadMesh.new()
 	var diameter := float(player.profiles.water.body.radius_m) * 2.0 * 0.35
@@ -34,26 +34,15 @@ func setup(player: Node3D, water_level: float, ocean: ShaderMaterial = null) -> 
 	_lens.mesh = quad
 	_lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_material.shader = preload("res://assets/shaders/space_slime.gdshader")
-	_material.render_priority = 1
-	_material.set_shader_parameter("water_level", water_level)
 	_material.set_shader_parameter("radius", diameter * 0.5)
 	_material.set_shader_parameter("margin", QUAD_MARGIN)
 	_lens.material_override = _material
 	add_child(_lens)
+	if ocean:
+		Optics.register_lens(_lens)
 	player.spawned.connect(_recover)
 	_recover(player.checkpoint)
 	_pulse = 0.0
-
-
-func _process(_delta: float) -> void:
-	if not _ocean:
-		return
-	var waves: TextureLayered = _ocean.get_shader_parameter("crest_displacement")
-	_material.set_shader_parameter("has_surface", waves != null)
-	if waves:
-		_material.set_shader_parameter("crest_displacement", waves)
-		for key in ["crest_center", "crest_base_scale", "crest_mesh_alpha", "crest_last_pair"]:
-			_material.set_shader_parameter(key, _ocean.get_shader_parameter(key))
 
 
 func _anchor(center: Vector3) -> Vector3:

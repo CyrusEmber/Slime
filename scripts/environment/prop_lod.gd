@@ -26,15 +26,14 @@ class Batch:
 	var active := PackedInt32Array()
 	var main_view_only := false
 
-	func filter_visible(view: Array[Plane], mirror: Array[Plane], sun: Vector3, floor_y: float) -> void:
+	func filter_visible(view: Array[Plane], sun: Vector3, floor_y: float) -> void:
 		var count := 0
 		for i in boxes.size():
 			if main_view_only:
 				if not could_contribute(boxes[i], view, Vector3.DOWN, boxes[i].end.y):
 					continue
 			elif not could_contribute(boxes[i], view, sun, floor_y):
-				if mirror.is_empty() or not could_contribute(boxes[i], mirror, sun, floor_y):
-					continue
+				continue
 			if active[count] != i:
 				multi.set_instance_transform(count, transforms[i])
 				if multi.use_colors:
@@ -103,7 +102,6 @@ var _sun: DirectionalLight3D
 
 
 func _ready() -> void:
-	# The water reflection updates its mirror at priority 10.
 	process_priority = 11
 
 
@@ -141,25 +139,17 @@ func _process(_delta: float) -> void:
 		if lights.size() == 1:
 			_sun = lights[0]
 	var sun := -_sun.global_basis.z if is_instance_valid(_sun) else Vector3.ZERO
-	var reflection := get_parent().get_node_or_null("WaterReflection")
-	var reflected := reflection != null and bool(reflection.active)
 	var projection := camera.get_camera_projection()
 	var pose := camera.get_camera_transform()
-	var state := [pose, projection, sun, reflected]
-	if reflected:
-		state.append(reflection.mirror.get_camera_transform())
-		state.append(reflection.mirror.get_camera_projection())
+	var state := [pose, projection, sun]
 	if state == _last_view:
 		return
 	_last_view = state
 	var view := camera.get_frustum()
-	var mirror: Array[Plane] = []
-	if reflected:
-		mirror = reflection.mirror.get_frustum()
 	var floor_y := float(get_parent().RINGS.back()[1]) - SHADOW_MARGIN
 	var eye_plane := Plane(-pose.basis.z, pose.origin)
 	var orthogonal := camera.projection == Camera3D.PROJECTION_ORTHOGONAL
 	for batch in batches:
-		batch.filter_visible(view, mirror, sun, floor_y)
+		batch.filter_visible(view, sun, floor_y)
 		if batch.levels.size() > 1:
 			batch.update(eye_plane, projection.y.y * 0.5, orthogonal)

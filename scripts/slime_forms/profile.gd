@@ -86,6 +86,9 @@ static func validate(id: String, profile: Dictionary) -> Dictionary:
 		var shader: Variant = profile.material.get("shader")
 		if typeof(shader) != TYPE_STRING or not ResourceLoader.exists(shader, "Shader"):
 			return _invalid(id, "material.shader", "expected a shader resource path")
+		if profile.material.has("lens_strength"):
+			if not invalid_number(profile.material, {"lens_strength": [0.01, 1.0]}).is_empty():
+				return _invalid(id, "material.lens_strength", "expected a refraction strength in [0.01, 1]")
 		var color: Variant = profile.material.get("color")
 		if typeof(color) != TYPE_STRING or not Color.html_is_valid(color):
 			return _invalid(id, "material.color", "expected an HTML color")

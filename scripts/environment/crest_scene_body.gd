@@ -33,7 +33,7 @@ func configure(row: Dictionary, rows: Array, host: Node) -> void:
 	gravity_scale = float(settings.m_UseGravity)
 	if not settings.get("m_ImplicitCom", true):
 		center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
-		center_of_mass = Basis.FLIP_Z * Inputs._vec(settings.m_CenterOfMass)
+		center_of_mass = Basis.FLIP_Z * Inputs.source_vector(settings.m_CenterOfMass)
 	for other in rows:
 		if not other.enabled or not other.get("active", true):
 			continue
@@ -46,7 +46,7 @@ func configure(row: Dictionary, rows: Array, host: Node) -> void:
 			continue
 		if other.game_object == row.game_object:
 			if other["class"] == "FloatingObject":
-				buoyancy = other.settings
+				buoyancy = Floating.settings(other.settings)
 			if other["class"] == "Controller":
 				controller = other.settings
 		if other["class"].ends_with("Collider") and not other.settings.m_IsTrigger:
@@ -62,12 +62,12 @@ func _collider(row: Dictionary) -> void:
 	var pose := Inputs.world_pose(row)
 	var s: Dictionary = row.settings
 	var scale_abs := pose.basis.get_scale().abs()
-	pose.origin = pose * (Basis.FLIP_Z * Inputs._vec(s.m_Center))
+	pose.origin = pose * (Basis.FLIP_Z * Inputs.source_vector(s.m_Center))
 	pose = pose.orthonormalized()
 	match row["class"]:
 		"BoxCollider":
 			var box := BoxShape3D.new()
-			box.size = Inputs._vec(s.m_Size) * scale_abs
+			box.size = Inputs.source_vector(s.m_Size) * scale_abs
 			shape.shape = box
 		"SphereCollider":
 			var sphere := SphereShape3D.new()
@@ -99,14 +99,14 @@ func _physics_process(_delta: float) -> void:
 	var wet := false
 	if buoyancy._Model == 0:
 		var dims := Vector3(buoyancy._ObjectWidth, -2.0 * buoyancy._CenterToBottomOffset, buoyancy._ObjectLength)
-		wet = solver._align(self, pos, axes, dims, water.contacts, main, gravity, buoyancy)
+		wet = solver.align_body(self, pos, axes, dims, water.contacts, main, gravity, buoyancy)
 	else:
 		var total := 0.0
 		for probe in buoyancy._Probes:
 			total += probe._Weight
 		for i in buoyancy._Probes.size():
 			var probe: Dictionary = buoyancy._Probes[i]
-			var arm := axes * (Basis.FLIP_Z * Inputs._vec(probe._Position))
+			var arm := axes * (Basis.FLIP_Z * Inputs.source_vector(probe._Position))
 			var point := pos + arm
 			var result: Dictionary = water.crest_preview.sample_fields(self, Vector2(point.x, point.z),
 					buoyancy._ObjectWidth * 0.5, i)
@@ -116,8 +116,7 @@ func _physics_process(_delta: float) -> void:
 			if depth <= 0:
 				continue
 			var lift: float = buoyancy._BuoyancyForceStrength * 1000.0 * gravity * depth * probe._Weight / total
-			if str(buoyancy._MaximumBuoyancyForce) != "Infinity":
-				lift = minf(lift, buoyancy._MaximumBuoyancyForce)
+			lift = minf(lift, buoyancy._MaximumBuoyancyForce)
 			apply_force(Vector3.UP * lift, arm)
 			wet = true
 		if wet:

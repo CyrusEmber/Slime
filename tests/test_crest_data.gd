@@ -43,6 +43,7 @@ func _run() -> void:
 		_check(bool(actual.layers[layer]._Enabled) == (layer in [Data.DYNAMIC, Data.WAVES, Data.FOAM]),
 				"Island layer " + Data.ORDER[layer])
 	_check_sky_probe()
+	_check_contact_bindings(island)
 	_check_queries()
 	if DisplayServer.get_name() != "headless":
 		_check_quiet(island)
@@ -267,9 +268,42 @@ func _check_sky_probe() -> void:
 	_check(tiles.visible_mesh(eye, 4, Vector3.ZERO, INF) == all and tiles.culled == 0, "Restore water tiles")
 
 
+func _check_contact_bindings(island: Dictionary) -> void:
+	const Contacts := preload("res://scripts/environment/crest_contacts.gd")
+	const Floating := preload("res://scripts/environment/crest_floating.gd")
+	const Preview := preload("res://scripts/environment/crest_preview.gd")
+	for source in [island.floating, island.align]:
+		var settings := Floating.settings(source)
+		_check(settings._MaximumBuoyancyForce == INF and source._MaximumBuoyancyForce == "Infinity",
+				"Unbounded lift is numeric without changing imported data")
+	var box := Floating.settings(island.floating_box)
+	_check(box._MaximumBuoyancyForce == 100.0, "Preserve finite lift limits")
+	var hull := RigidBody3D.new()
+	var keys := {Preview.probe_key(hull, Floating.LENGTH_PROBE): true}
+	for i in island.floating._Probes.size():
+		keys[Preview.probe_key(hull, i)] = true
+	for i in island.hull_inputs.size():
+		keys[Contacts.hull_key(hull, i)] = true
+	_check(keys.size() == 1 + island.floating._Probes.size() + island.hull_inputs.size(),
+			"Independent length, buoyancy and interaction queries")
+	hull.free()
+	var contacts := Contacts.new()
+	var slime := preload("res://scripts/slime_controller.gd").new()
+	contacts.track_player(slime, 0.0)
+	slime.tree_exiting.disconnect(contacts._release_player)
+	contacts.track_player(slime, 1.0)
+	contacts.track_player(slime, 2.0)
+	_check(slime.tree_exiting.get_connections().size() == 1 and contacts.level == 2.0,
+			"Rebinding restores exactly one exit connection")
+	slime.tree_exiting.emit()
+	_check(contacts.target == null and not slime.tree_exiting.is_connected(contacts._release_player),
+			"Exit releases the player")
+	contacts.free()
+	slime.free()
+
+
 func _check_queries() -> void:
 	const Preview := preload("res://scripts/environment/crest_preview.gd")
-	const Host := preload("res://scripts/environment/crest_host.gd")
 	var preview := Preview.new()
 	var owner := Node3D.new()
 	var id := owner.get_instance_id()
@@ -284,8 +318,8 @@ func _check_queries() -> void:
 	for speed in [2.0, 1.0, 8.0]:
 		motion.time += 1.0
 		motion.wave_velocity = Vector3.UP * speed
-		Host.support_velocity(motion, probe)
-	_check(Host.support_velocity(motion, probe) == Vector3(1, 1, 0), "Filter before flow")
+		Preview.support_velocity(motion, probe)
+	_check(Preview.support_velocity(motion, probe) == Vector3(1, 1, 0), "Filter before flow")
 	_check(probe.velocities[1] == Vector3.UP, "Repeated sample advanced drag history")
 	const Floating := preload("res://scripts/environment/crest_floating.gd")
 	var box := {"_CenterToBottomOffset": -1.0, "_MaximumBuoyancyForce": 100.0,

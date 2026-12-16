@@ -6,7 +6,7 @@ The player chose FFT waves with the island material after the [material comparis
 
 Sun glints break into irregular patches and the previous loop-like outlines are less apparent in the 0.65 m close-up. Fine horizontal streaks are visible near the horizon. The distant temporal change increased. Check for shimmer during normal play. Detail does not improve uniformly.
 
-Use the [previous close-up windows](../../refine-water-optics/close-up.md) at 1.75 s. Recompute both versions with left-inclusive, right-exclusive peak ties and first interpolated crossings on each side of the peak. Width counts the contiguous pixels above half prominence.
+Use the [previous close-up windows](../2026-12-16-refine-water-optics/close-up.md) at 1.75 s. Recompute both versions with left-inclusive, right-exclusive peak ties and first interpolated crossings on each side of the peak. Width counts the contiguous pixels above half prominence.
 
 | Camera | Version | Peaks | Width px | 90–10% edge px |
 |---|---|---:|---:|---:|
@@ -15,7 +15,7 @@ Use the [previous close-up windows](../../refine-water-optics/close-up.md) at 1.
 | 0.42 m | Analytic | 3993 | 12 | 4.17 |
 | 0.42 m | FFT | 2351 | 8 | 3.76 |
 
-For the 41 sunset JPEG frames at 50 ms spacing, distant P99 absolute display luma change went from 22.05 to 34.57 and sun-path P99 from 128.06 to 144.01. See the [motion masks](../../refine-water-optics/trial-4.md). Median off-path luma in the first JPEG went from 50.53 to 52.84 using the trial 2 strips.
+For the 41 sunset JPEG frames at 50 ms spacing, distant P99 absolute display luma change went from 22.05 to 34.57 and sun-path P99 from 128.06 to 144.01. See the [motion masks](../2026-12-16-refine-water-optics/trial-4.md). Median off-path luma in the first JPEG went from 50.53 to 52.84 using the trial 2 strips.
 
 The sampled rock and beach height spans were 114.38 mm before and 114.78 mm after. Both views sample the same patch. The local stern sample at release tick 93 remained 22.17 mm at index 1. The mirror gate passed. The same 20 island reference metrics missed in both rounds. Weather, water waves, ripples, splash, water entry and buoyancy passed. Captures include actual play, impact, dense swimming, cruise, release, horizon, rainy reef and underwater.
 

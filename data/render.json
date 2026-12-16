@@ -29,8 +29,7 @@
     "fog_depth_end": 50.0,
     "fog_density": 0.025,
     "cloud_coverage": 0.82,
-    "rain_intensity": 0.72,
-    "rain_drops_per_second": 80.0
+    "rain_intensity": 0.72
   },
   "camera": {
     "pitch_deg": 50,

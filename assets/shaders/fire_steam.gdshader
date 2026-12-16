@@ -7,15 +7,15 @@ varying float age;
 varying vec3 seed;
 
 void vertex() {
-	age = max(0.0, (INSTANCE_CUSTOM.y - POP_AGE) / (1.0 - POP_AGE));
-	VERTEX.xy *= step(POP_AGE, INSTANCE_CUSTOM.y);
+	age = INSTANCE_CUSTOM.y;
 	vec3 center = MODEL_MATRIX[3].xyz;
 	seed = center * 0.7;
-	center.y = mix(fire_surface(center.xz), center.y, smoothstep(0.0, 0.54, age));
+	center.y = mix(slime_surface(center.xz), center.y, smoothstep(0.0, 0.54, age));
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(center, 1.0));
 }
 
 void fragment() {
+	if (!air_capture(CAMERA_VISIBLE_LAYERS) && submerged_view(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX)) { discard; }
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float noise = textureLod(mist_noise, vec3(p * 0.32, age * 0.37) + seed, 0.0).r;

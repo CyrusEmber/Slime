@@ -100,6 +100,11 @@ func _load_demo_rocks(entries: Dictionary) -> bool:
 
 
 func _attach(label: String, samples: Array[Dictionary], submerged := false) -> bool:
+	# Exclude the deck before batching so visuals, collisions and reef contacts agree.
+	if _collision != null:
+		samples = samples.filter(func(sample: Dictionary) -> bool:
+			var at: Vector3 = sample.transform.origin
+			return not _outpost.has_point(Vector2(at.x, at.z)))
 	var groups := MeshBatch.group_placements(samples, _recipes, _library)
 	if groups.is_empty():
 		return samples.is_empty()

@@ -73,10 +73,10 @@ func _check() -> void:
 	entry_ok = entry_ok and island.has_node("Water") and island.has_node("PlaygroundTools")
 	entry_ok = entry_ok and not island.has_node("BeachPatch") and island.has_node("Palms")
 	await _press(KEY_T)
-	var field := island.get_node("Ripples")
-	var rainy: bool = island.weather_preset == "rainy" and field._rain_rate > 0.0
+	var grade: ShaderMaterial = island.get_node("WeatherRig")._grade
+	var rainy: bool = island.weather_preset == "rainy" and float(grade.get_shader_parameter("rain_intensity")) > 0.0
 	await _press(KEY_T)
-	var clear: bool = island.weather_preset == "sunset" and is_zero_approx(field._rain_rate)
+	var clear: bool = island.weather_preset == "sunset" and is_zero_approx(float(grade.get_shader_parameter("rain_intensity")))
 
 	await _press(KEY_3)
 	var end_first := island.get_node("WaterTestLog") as RigidBody3D
@@ -102,7 +102,8 @@ func _check() -> void:
 	var blue_respawn := _is_blue_player(next_slime)
 	var drop_y: float = next_slime.body_center().y
 	var respawn_ok: bool = (
-			not is_instance_valid(first_slime) and field.target == next_slime
+			not is_instance_valid(first_slime) and next_slime.is_inside_tree()
+			and (not island.has_node("Ripples") or island.get_node("Ripples").target == next_slime)
 			and not is_equal_approx(test_density, first_density)
 			and is_equal_approx(next_slime.buoyancy_density(), test_density) and drop_y > 0.7)
 
@@ -111,7 +112,7 @@ func _check() -> void:
 	var underwater: bool = island.camera.global_position.y < 0.0
 	await _press(KEY_1)
 	var follow_ok: bool = (
-			island.camera.is_physics_processing() and field.follow_player
+			island.camera.is_physics_processing()
 			and island.camera._target == island.player)
 	print("PASS_playground_entry=", clean and entry_ok)
 	print("PASS_weather_switch=", rainy and clear)

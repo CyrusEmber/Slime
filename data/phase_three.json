@@ -22,10 +22,10 @@
     "notice_m": 3.2,
     "leave_m": 4.4,
     "calm_s": 2.0,
-    "warning_s": 0.85,
+    "windup_s": 0.85,
     "recovery_s": 1.5,
-    "pulse_radius_m": 0.85,
-    "pulse_damage": 0.1
+    "arrow_mps": 7.5,
+    "contact_damage": 0.1
   },
   "water_combat": {
     "practice_row_z": 0.45,

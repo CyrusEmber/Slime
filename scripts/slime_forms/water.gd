@@ -1,13 +1,13 @@
 extends Node3D
 
 signal landed(impact_speed_mps: float)
-signal water_surface_crossed(at: Vector2, velocity: Vector3)
 
 const Preset := preload("res://scripts/gen/preset.gd")
 const REST_MESH := preload("res://assets/models/slime_soft.obj")
 
 var _slime: SoftBody3D
 var _spawn_center := Vector3.ZERO
+var _lens_strength := 0.0
 
 
 func setup(
@@ -55,9 +55,37 @@ func setup(
 	material.set_shader_parameter("base_color", Color("e63812") if profile.id == "fire" else Color(surface.color))
 	material.set_shader_parameter("roughness", float(surface.get("roughness", 0.09)))
 	_slime.set_surface_override_material(0, material)
+	# A clear lens is represented once in the camera's optical list. The
+	# soft body still owns collision, simulation and the material state.
+	if water.has("slime_shader") and surface.has("lens_strength"):
+		_lens_strength = surface.lens_strength
+		material.set_shader_parameter("clear_shell", true)
+		add_to_group(preload("res://scripts/environment/optical_layers.gd").GROUP)
 	_slime.landed.connect(landed.emit)
-	_slime.water_surface_crossed.connect(water_surface_crossed.emit)
 	add_child(_slime)
+
+
+func optical_field(view: Transform3D) -> PackedVector4Array:
+	# Fit the projected ellipse to the deformed skin each frame. Jolt
+	# updates world vertices without changing the node transform.
+	var points := body_surface_points()
+	if points.is_empty():
+		return PackedVector4Array()
+	var origin := body_center()
+	var bounds := AABB()
+	for point in points:
+		bounds = bounds.expand(view.basis * (point - origin))
+	var axes := bounds.size * 0.5
+	var radius := maxf(axes.x, axes.y)
+	if radius <= 0.0:
+		return PackedVector4Array()
+	var at := view * origin + bounds.get_center()
+	return PackedVector4Array([
+		Vector4(at.x, at.y, at.z, radius),
+		Vector4(axes.x, axes.y, axes.z, 0.0),
+		Vector4.ZERO,
+		Vector4(0, 0, -1, _lens_strength),
+	])
 
 
 func _enter_tree() -> void:

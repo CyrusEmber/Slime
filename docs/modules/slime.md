@@ -35,7 +35,7 @@ Soft-body character: movement impulse, jump, poke deformation, landing absorptio
 - Control is a velocity-target impulse, never a continuous force: fixed forces below 6 N are locked by ground static friction, above 6 N they over-penetrate.
 - The graphical island uses Crest's FloatingObject simple model for lift and drag. The controller distributes the resulting force evenly over the soft body and handles player dive input separately.
 - In the dive area, hold Ctrl once the water form touches the waterline. During a dive the controller caps lift at gravity before applying drag and the configured downward input. Release Ctrl to restore normal lift. Check bottom contact, the upward view and resurfacing with `python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- dive_check --dive`.
-- Only the comparison renderer drives the per-instance `wake_plane` parameter. Island support and wake queries use [separate widths](water.md#island-contact-waves).
+- Island support and wake queries use [separate widths](water.md#island-contact-waves).
 - No free acceleration in mid-air; gravity and solver own vertical motion.
 - Poke impulse scaled by per-vertex mass (`total_mass / point_count`). Skipping this throws vertices ~153 m.
 - Landing absorption is a controller impulse, not solver damping; squash depth on ordinary landings is unaffected.
@@ -74,9 +74,9 @@ Water interaction (`data/environment.json` → `water`):
 | `drag` | 1.8 | Linear drag, applied per unit of submerged volume |
 | `pressure` | 4.0 | Forced onto `pressure_coefficient` in `_ready()`; must stay at the scene value or poke/push regress |
 
-The graphical island uses the default FloatingObject offset and the height sampled before dynamic waves to measure depth in metres. This model has no deformable volume or cargo buoyancy correction. The density checks below apply to the separate headless and comparison fixtures.
+The graphical island uses the default FloatingObject offset and the height sampled before dynamic waves to measure depth in metres. This model has no deformable volume or cargo buoyancy correction. The density checks below apply to headless physics fixtures.
 
-The comparison fixture uses one equivalent displaced volume for the loaded body. The ball's mass and volume each contribute once while it is carried. After release, the ball's own rigid-body water forces resume. Elastic cargo raises the first-impact rebound allowance.
+The headless cargo fixture uses one equivalent displaced volume for the loaded body. The ball's mass and volume each contribute once while it is carried. After release, the ball's own rigid-body water forces resume. Elastic cargo raises the first-impact rebound allowance.
 
 After the entry animation, the carried ball has its own world-space velocity. Gravity and gel drag move it until it contacts the current soft-body triangles. The contact response uses the wall's local velocity, so a moving or deforming patch can push the ball and make it bounce. An impact also pushes the surrounding soft-body points outward. The strongest impact each tick drives that response, scaled by cargo mass and capped per point. When a squeeze leaves insufficient room, the shader draws a smaller ball until there is room again.
 
@@ -102,7 +102,7 @@ by default, Ctrl squeezes the body, and Shift switches to rolling while held.
 The shore fixture uses its own stiffness and damping, an immediate jump and the water physics described above. See [Forms](forms.md) for the playable island.
 
 ```
-python tests/run.py bounce movement landing poke push camera buoyancy splash
+python tests/run.py bounce movement landing poke push camera buoyancy
 ```
 
 The landing test uses the island slime on the test-room floor. Key measured values include displacement > 0.3 m, cruise 1.5–4.0 m/s, tap jump rise > 0.15 m, poke recovery < 2 s, bounce drift < 0.15 m over 12 launches, and submerged fraction 0.62 ± 10%.

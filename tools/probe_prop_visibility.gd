@@ -31,7 +31,6 @@ func _run() -> void:
 		quit(1)
 		return
 	var light := lights[0] as DirectionalLight3D
-	var reflection := island.get_node_or_null("WaterReflection")
 	var floor_y := float(island.RINGS.back()[1]) - PropLod.SHADOW_MARGIN
 	await RenderingServer.frame_post_draw
 	var batches: Array[Dictionary] = []
@@ -60,9 +59,6 @@ func _run() -> void:
 		island.aim_camera(shot)
 		await RenderingServer.frame_post_draw
 		var planes := camera.get_frustum()
-		var mirror: Array[Plane] = []
-		if reflection != null and reflection.active:
-			mirror = reflection.mirror.get_frustum()
 		var sunlight := -light.global_basis.z
 		var by_batch := 0
 		var by_instance := 0
@@ -73,8 +69,7 @@ func _run() -> void:
 			for box: AABB in batch.boxes:
 				if _intersects(box, planes):
 					by_instance += batch.triangles
-				if (PropLod.Batch.could_contribute(box, planes, sunlight, floor_y)
-						or (not mirror.is_empty() and PropLod.Batch.could_contribute(box, mirror, sunlight, floor_y))):
+				if PropLod.Batch.could_contribute(box, planes, sunlight, floor_y):
 					with_shadows += batch.triangles
 		if (by_instance > by_batch or by_batch > total
 				or by_instance > with_shadows or with_shadows > total):
@@ -82,7 +77,7 @@ func _run() -> void:
 			quit(1)
 			return
 		print(shot.name, " batch=", by_batch, " instance=", by_instance,
-				" including_shadows_and_reflections=", with_shadows)
+				" including_shadows=", with_shadows)
 	quit()
 
 

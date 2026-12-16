@@ -4,6 +4,7 @@ owner_files:
   - scripts/slime_forms/player.gd
   - scripts/slime_forms/space_slime.gd
   - assets/shaders/space_slime.gdshader
+  - assets/shaders/slime_water.gdshaderinc
   - scripts/slime_forms/profile.gd
   - scripts/slime_forms/form_data.gd
   - scripts/slime_forms/form_table.gd
@@ -52,19 +53,37 @@ The player remembers the target through resizing and form changes. Each new
 body blends toward it. The shader traces a looping Blender fire volume inside
 the gel and preserves the face and cargo masks. The core follows the simulated
 mesh axes as the slime rolls and keeps its own slower rotation even at low heat.
-The amber shell and rising hot air refract the main view's opaque screen
-copy with a foreground depth check. Transparent Crest water is absent from
-that copy. The shell blends over the rendered water using the displaced
-surface height at each pixel and attenuates the submerged core. Heat haze
-and filaments fade below the same surface.
+The amber shell writes the simulated surface, face, cargo and internal flame to
+the scene receiver buffer. Crest refracts it in either direction. The fire
+volume bends detail rays inside the skin and approximates amber transmission
+with internal scattering. Dry filaments and steam remain air-side effects.
+
 Heat adds short tips, half arcs and full arches in a 3:2:1 ratio. Each gets a fresh position on
 the body bounds when it respawns. Loops fade over the centre of the projected
 body to keep the expression visible.
 A fringe of fine flames follows the visible skin. Valid contact with the island
 water drives the regular Crest wake plus five local, alternating wave inputs.
-Bubbles rise under the displaced surface, Crest foam gathers near the body,
-and each bubble becomes steam at the surface after 28% of its lifetime. Heat sets the intensity
-of boiling. Water contact and fuel do not alter heat.
+Submerged heat emits world-space bubbles independently of foam and steam.
+The shell guides the bubbles outward as they rise. They stop at displaced
+water or expire. Local heat bends the scene in a rising volume. Foam and
+steam require surface contact. Water contact and fuel do not alter heat.
+
+### Adding an optical form
+
+Ordinary mesh forms participate through colour and depth with no extra
+registration. For clear soft gel, add `"lens_strength": 0.8` to the material
+in its preset. The valid range is 0.01 through 1. The factory fits an
+ellipsoid to the current skin in view space, while the expression and cargo
+keep mesh depth. Deep folds remain approximate. For a hovering round lens,
+provide a mesh and ShaderMaterial with a positive radius and call
+`Optics.register_lens(mesh)`. Missing input reports the resource or node.
+The shared camera owns draw order. See [optical ordering](water.md#optical-ordering).
+
+Run `python tools/capture.py --fixed-fps 60 --script res://tools/probe_form_water.gd -- <fresh_label>`
+to check silhouette displacement in both directions, partial occlusion of
+flames, overlapping and isolated lenses, heat and cargo inside a new material.
+Set `SLIME_RECORD_OPTICS=1` to capture two four-second takes at 30 fps.
+The fixture holds the physics pose while the orbit, waves and particles run.
 
 Run `./verify.ps1 fire_form form_inventory form_data phase_one_water`.
 Use `python tools/capture.py --fixed-fps 60 --script res://tools/probe_fire.gd -- <fresh_label>`

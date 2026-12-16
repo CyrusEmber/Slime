@@ -1,13 +1,13 @@
 extends RefCounted
 ## Unity input geometry is imported in metres. Reflect Z once at the host boundary.
-static func _vec(v: Dictionary) -> Vector3:
+static func source_vector(v: Dictionary) -> Vector3:
 	return Vector3(v.x, v.y, v.z)
 
 
 static func _pose(node: Dictionary) -> Transform3D:
 	var q: Dictionary = node.rotation
 	var rotation := Basis(Quaternion(q.x, q.y, q.z, q.w).normalized())
-	return Transform3D(rotation * Basis.from_scale(_vec(node.scale)), _vec(node.position))
+	return Transform3D(rotation * Basis.from_scale(source_vector(node.scale)), source_vector(node.position))
 
 
 static func world_pose(row: Dictionary) -> Transform3D:

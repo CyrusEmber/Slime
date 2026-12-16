@@ -1,9 +1,8 @@
 extends RefCounted
 
 ## Three-dimensional geometry for a rigid floating object.
-## The collider supplies local dimensions, displacement samples and entry footprint.
+## The collider supplies Crest dimensions and flat-water displacement samples.
 const GRID := 6
-const ENTRY_RESET_M := 0.025
 
 var _crest: RefCounted
 var _body: RigidBody3D
@@ -12,18 +11,15 @@ var _ripple_field: Node
 var _shape: Shape3D
 var _size: Vector3
 var _volume: float
-var _axis_index := 1
+var _box_resistance := Vector3.ONE
 var _samples := PackedVector3Array()
 var _point_fraction: float
 var _level: float
-var _lift := 0.0
-var _slope := Vector2.ZERO
 var flow_velocity := Vector3.ZERO
 var _gravity: float
 var _density: float
 var _gain: float
 var _drag: float
-var _entry_armed := true
 
 
 static func displaced_mass(body_mass: float, relative_density: float) -> float:
@@ -54,7 +50,6 @@ func configure(
 	elif _shape is BoxShape3D:
 		_size = _shape.size
 		_volume = _size.x * _size.y * _size.z
-		_axis_index = _size.max_axis_index()
 	else:
 		push_error("Water buoyancy supports cylinder, box and sphere colliders.")
 		return
@@ -64,6 +59,10 @@ func configure(
 	_resolve_crest()
 	if _crest:
 		return
+	if _shape is BoxShape3D:
+		var projected := Vector3(_size.y * _size.z, _size.x * _size.z, _size.x * _size.y)
+		_box_resistance = projected / maxf(0.001, projected.y)
+		_box_resistance.y = 1.0
 	for z in GRID:
 		for y in GRID:
 			for x in GRID:
@@ -115,15 +114,7 @@ func step(delta: float) -> bool:
 	if _samples.is_empty():
 		return false
 	var pose := _collider.global_transform
-	if is_instance_valid(_ripple_field) and "sea" in _ripple_field and is_instance_valid(_ripple_field.sea):
-		var sample: Dictionary = _ripple_field.sea.sample(_body, Vector2(pose.origin.x, pose.origin.z), _size[_axis_index] * 0.34)
-		var blend := 1.0 - exp(-delta * 18.0)
-		_lift = lerpf(_lift, sample.height, blend)
-		_slope = _slope.lerp(sample.slope, blend)
-		flow_velocity = flow_velocity.lerp(Vector3(sample.velocity.x, 0, sample.velocity.y), blend)
-	var clearance := pose.origin.y - _vertical_half_extent(pose.basis) - _level - _lift - _slope.length() * _size.length() * 0.5
-	if clearance > ENTRY_RESET_M:
-		_entry_armed = true
+	var clearance := pose.origin.y - _vertical_half_extent(pose.basis) - _level
 	if clearance > 0.0:
 		return false
 
@@ -136,17 +127,13 @@ func step(delta: float) -> bool:
 	var weighted_offset := Vector3.ZERO
 	for local in _samples:
 		var point := pose * local
-		var arm := point - pose.origin
-		var wet := _wet_fraction(point.y - _lift - _slope.dot(Vector2(arm.x, arm.z)), half_cell)
+		var wet := _wet_fraction(point.y, half_cell)
 		if wet <= 0.0:
 			continue
 		var offset := point - center
-		var velocity := _body.linear_velocity + _body.angular_velocity.cross(offset) - flow_velocity
+		var velocity := _body.linear_velocity + _body.angular_velocity.cross(offset)
 		if _shape is BoxShape3D:
-			var projected := Vector3(_size.y * _size.z, _size.x * _size.z, _size.x * _size.y)
-			var resistance := projected / maxf(0.001, projected.y)
-			resistance.y = 1.0
-			velocity = pose.basis * ((velocity * pose.basis) * resistance)
+			velocity = pose.basis * ((velocity * pose.basis) * _box_resistance)
 		_body.apply_force(-velocity * drag_per_sample * wet, offset)
 		weighted_offset += (point - pose.origin) * wet
 		wet_fraction += wet
@@ -157,8 +144,6 @@ func step(delta: float) -> bool:
 				Vector3.UP * lift_per_sample * wet_fraction,
 				pose.origin - center + buoyancy_offset)
 	wet_fraction *= _point_fraction
-	if wet_fraction > 0.0 and is_instance_valid(_ripple_field) and _ripple_field.has_method("submit_hull"):
-		_ripple_field.submit_hull(_body, pose, _size, smoothstep(0.0, 0.4, wet_fraction))
 
 	var area := _surface_area(pose.basis)
 	var downward_speed := -_body.linear_velocity.y
@@ -170,10 +155,6 @@ func step(delta: float) -> bool:
 		force *= downward_speed * downward_speed
 		var stop_force := downward_speed * _body.mass * 0.70 / delta
 		_body.apply_central_force(Vector3.UP * minf(force, stop_force))
-	if _entry_armed and wet_fraction > 0.0:
-		_entry_armed = false
-		if _ripple_field != null and downward_speed > 0.8:
-			_emit_ripple(pose, area, downward_speed)
 	return wet_fraction > 0.005
 
 
@@ -219,18 +200,3 @@ func _surface_area(axes: Basis) -> float:
 		return PI * _size.x * _size.x * 0.25
 	var faces := Vector3(_size.y * _size.z, _size.x * _size.z, _size.x * _size.y)
 	return faces.dot(n)
-
-
-func _emit_ripple(pose: Transform3D, area: float, speed: float) -> void:
-	var axis := pose.basis[_axis_index]
-	var radius := minf(_size.x, minf(_size.y, _size.z)) * 0.5
-	var body_span := maxf(0.0, _size[_axis_index] * 0.5 - radius)
-	var foreshortened_span := Vector2(axis.x, axis.z) * body_span
-	# The submerged tip is the entry centre at steep angles. For a broad
-	# side, centre the footprint along the surface projection of the body.
-	var entry := pose.origin - axis * body_span * axis.y
-	var area_ratio := area / (PI * radius * radius)
-	var strength := clampf(pow(area_ratio, 0.48), 1.0, 2.5)
-	_ripple_field.add_impact(
-			Vector2(entry.x, entry.z), radius, _body.mass, speed,
-			foreshortened_span, strength)

@@ -27,17 +27,3 @@ For significant changes, use the [visual contract](contract.md) to judge the res
 2. Use fresh labels. Run `python tools/round.py candidate_01 base_9e0c97c hero reef`. Compare the reference, baseline and candidate at the same camera settings and playback speed. Fix clear misses and repeat against the same baseline.
 3. If a decision relies on extra files, put them in the candidate folder and run `python tools/round.py candidate_01 --attach jump.gif face.png gel_metrics.json` with the actual filenames. This locks their hashes for promotion.
 4. Record results and any tradeoffs. Use `./verify.ps1` before handoff. A measured miss stays pending for a decision. After acceptance use `python tools/round.py candidate_01 --promote`.
-
-### Splash motion
-
-Run the first command on the chosen baseline build before editing and the second on the candidate with the same Godot and data setup. On Windows in Codex, run Godot through approved desktop execution as described in [AGENTS.md](../AGENTS.md#running-slime-on-windows).
-
-```sh
-python tools/capture.py --fixed-fps 60 --script res://tools/probe_wake.gd -- splash_base impact-replay
-python tools/capture.py --fixed-fps 60 --script res://tools/probe_wake.gd -- splash_try_01 impact-replay
-python tools/review_splash.py splash_base splash_try_01 splash_review_01
-```
-
-The review command uses `ref/water splash.png`. It checks the camera, impact position and velocity, and capture times before writing the three-column vertical and oblique comparisons and their paired slow replays to `screenshots/islet/<review_label>/`. The GIFs play the first 600 ms at one-third speed. Inspect the PNGs for color and fill in `self_review.md` against the current spec. `review.json` records the capture labels and reference identity. Repeat the same two candidate commands with fresh labels after a fix.
-
-Two older captures from `impact` mode can also be compared together. Their GIFs step through saved poses. Use `impact-replay` on both builds when the motion between those poses matters.
