@@ -1,5 +1,5 @@
 extends SceneTree
-## Fixed-step island replay. Pass a fresh label and --crest-water or --legacy-water.
+## Fixed-step island replay. Pass a fresh label.
 const STEP := 1.0 / 60.0
 
 func _initialize() -> void:
@@ -25,10 +25,7 @@ func _run() -> void:
 	RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(), true)
 	var timings := PackedFloat32Array()
 	var island = preload("res://scenes/pcg_test.tscn").instantiate()
-	island.force_ripples = true
 	view.add_child(island)
-	if "spray_enabled" in island.get_node("Ripples"):
-		island.get_node("Ripples").spray_enabled = false
 	var sea = island.get_node("Water/Sea")
 	var material: ShaderMaterial = sea.get_parent().material_override
 	var level: float = material.get_shader_parameter("water_level")
@@ -53,25 +50,23 @@ func _run() -> void:
 			camera.look_at_from_position(focus + Vector3(0.35, 2.2, 3.6) * 1.35, focus)
 		if tick >= 60 and tick % 2 == 0:
 			await RenderingServer.frame_post_draw
-			if args.has("--crest-water"):
-				if not sea.crest_preview or not sea.crest_preview.ready:
-					push_error("Missing live Crest surface")
-					quit(1)
-					return
-				var sample: Dictionary = sea.sample(camera, Vector2(pos.x, pos.z), 0.3)
-				if sample.valid:
-					high = maxf(high, sample.height)
-					low = minf(low, sample.height)
+			if not sea.crest_preview or not sea.crest_preview.ready:
+				push_error("Missing live Crest surface")
+				quit(1)
+				return
+			var sample: Dictionary = sea.sample(camera, Vector2(pos.x, pos.z), 0.3)
+			if sample.valid:
+				high = maxf(high, sample.height)
+				low = minf(low, sample.height)
 			timings.append(RenderingServer.viewport_get_measured_render_time_gpu(view.get_viewport_rid()))
 			var image := view.get_texture().get_image()
 			if image.save_jpg(folder.path_join("%03d.jpg" % tick), 0.98) != OK:
 				quit(1)
 				return
-	if args.has("--crest-water"):
-		print("CREST_LIVE_QUERY range_m=", low, " to ", high)
-		if not (is_finite(low) and is_finite(high) and high > low):
-			quit(1)
-			return
+	print("CREST_LIVE_QUERY range_m=", low, " to ", high)
+	if not (is_finite(low) and is_finite(high) and high > low):
+		quit(1)
+		return
 	timings.sort()
 	print("CREST_VIEWPORT median_ms=", timings[75], " p95_ms=", timings[142])
 	view.queue_free()

@@ -22,7 +22,7 @@ owner_files:
 
 # Islet environment (terrain, water, vegetation, props)
 
-The Phase 3 course builds a stilt outpost beyond the berry terrace. The gate, three residents and patrol paths share a local origin from `data/phase_three.json#outpost`. Only residents and players inside the fence can engage. One shared warning circle precedes a pulse. Leaving the yard cancels it immediately. Run `./verify.ps1 outpost` to check the boundary, damage and patrol recovery.
+The Phase 3 course builds a 256 m² stilt village beyond the berry terrace. Eight houses and five patrols share the gate origin from `data/phase_three.json#outpost`. The apron stays 0.8 m deep. The deck footprint excludes scenery before batching and collision generation. Guards share an attack cooldown. An arrow or swinging club must contact the player inside the yard to deal damage. Leaving the yard cancels the encounter. Run `./verify.ps1 outpost guard_contact phase_three_loop survival_transactions` to check pursuit, damage, patrol recovery, progression and scenery clearance.
 
 ## 1. One-line role
 
@@ -72,7 +72,7 @@ The main island doubles the original 7.3 by 5.5 m base radii before applying the
 
 The west stretch, terrace origin and drop height live in `data/environment.json#west`. Run `./verify.ps1 island_cycle island_playground` for both sets of controls.
 
-The station location, drop heights and density choices are in `data/environment.json#playground`. The inspection cameras keep the ripple window on the water station. Returning to the follow camera centers it on the slime again. Use `python tests/run.py island_playground` to verify the entry and controls.
+The station location, drop heights and density choices are in `data/environment.json#playground`. Use `python tests/run.py island_playground` to verify the entry and controls.
 
 ## 3. Invariants
 

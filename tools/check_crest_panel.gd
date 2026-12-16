@@ -19,13 +19,6 @@ func _run() -> void:
 	var menu := entry.get_node("Islet/WestTerrace/SlimePhysics")
 	var sea := entry.get_node("Islet/Water/Sea")
 	var contacts := entry.get_node("Islet/Ripples")
-	if OS.get_cmdline_user_args().has("--legacy-water"):
-		await process_frame
-		var legacy: bool = sea.get_script() == preload("res://scripts/environment/water_animate.gd") \
-				and contacts.get_script() == preload("res://scripts/environment/water_ripples.gd")
-		print("LEGACY_ONLY ", legacy)
-		quit(0 if legacy else 1)
-		return
 	if sea.get_script() != preload("res://scripts/environment/crest_host.gd") \
 			or contacts.get_script() != preload("res://scripts/environment/crest_contacts.gd"):
 		quit(1)
@@ -283,6 +276,7 @@ func _test_presets(preview: RefCounted) -> bool:
 
 
 func _check_hull(island: Node, level: float, contacts: Node) -> bool:
+	const Contacts := preload("res://scripts/environment/crest_contacts.gd")
 	var hull := RigidBody3D.new()
 	var collider := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -305,10 +299,9 @@ func _check_hull(island: Node, level: float, contacts: Node) -> bool:
 		if buoyancy.step(1.0 / Engine.physics_ticks_per_second):
 			wet += 1
 		pitch = maxf(pitch, absf(hull.angular_velocity.x))
-		var id := hull.get_instance_id() & 0x7fffffff
-		if contacts.hulls.has(Vector2i(id, 1000)) and contacts.hulls.has(Vector2i(id, 1001)):
-			var stern: Dictionary = contacts.hulls[Vector2i(id, 1000)]
-			var bow: Dictionary = contacts.hulls[Vector2i(id, 1001)]
+		var stern: Dictionary = contacts.hulls.get(Contacts.hull_key(hull, 0), {})
+		var bow: Dictionary = contacts.hulls.get(Contacts.hull_key(hull, 1), {})
+		if not stern.is_empty() and not bow.is_empty():
 			submitted = submitted or (stern.position != bow.position and stern._Radius > 0 and bow._Radius > 0)
 	print("CREST_HULL model=", contacts.sea.crest_preview.tuning.lift.model, " wet=", wet, " pitch_rate=", pitch, " submitted=", submitted)
 	hull.queue_free()

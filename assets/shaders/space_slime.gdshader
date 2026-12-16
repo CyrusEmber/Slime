@@ -3,12 +3,9 @@ render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
 
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
-#include "res://assets/shaders/environment/crest_cascade.gdshaderinc"
-uniform sampler2DArray crest_displacement : filter_linear, repeat_disable;
-uniform bool has_surface = false;
+uniform float magnification = 1.0;
 uniform float radius;
 uniform float margin;
-uniform float water_level;
 uniform float breath = 1.0;
 uniform float pulse;
 uniform float arc;
@@ -36,7 +33,7 @@ void fragment() {
 	vec2 radial = p / max(0.001, r);
 	vec2 radius_uv = 1.0 / (VIEWPORT_SIZE * max(0.0001, abs(dFdx(disk.x))));
 	float bend = (0.73 - 0.12 * r * r + 0.23 * pulse) * smoothstep(0., 0.34, z);
-	vec2 offset = -disk * radius_uv * bend;
+	vec2 offset = -disk * radius_uv * bend * magnification;
 	vec2 sample_uv = SCREEN_UV + offset;
 	vec2 edge = min(sample_uv, 1.0 - sample_uv);
 	float depth = textureLod(scene_depth, sample_uv, 0.0).r;
@@ -71,20 +68,9 @@ void fragment() {
 	color += vec3(0.87, 0.95, 1.0) * eyes.x * (light * 3.5 + halo * 0.48 * eyes.y);
 	ALBEDO = color;
 	// Reconstruct the front of the breathing sphere, not the billboard's centre plane.
-	vec3 front = (INV_VIEW_MATRIX * vec4(VERTEX + vec3(0., 0., radius * breath * z), 1.)).xyz;
-	float surface = water_level;
-	if (has_surface) {
-		vec3 lod = cascade(front.xz);
-		vec2 rest = front.xz - sample_lod(crest_displacement, front.xz, lod).xz;
-		surface += sample_lod(crest_displacement, rest, lod).y;
-	}
-	float height = front.y - surface;
-	float dry = smoothstep(-0.014, 0.014, height);
-	// The screen copy excludes transparent water. Keep the rendered sea behind the lens.
-	vec4 hit = INV_VIEW_MATRIX * scene;
-	float above = smoothstep(-0.08, 0.08, hit.y / max(hit.w, 0.00001) - water_level);
-	float transmission = mix(0.055, 0.84, mix(1.0, above, safe));
-	float highlights = rim + glint + flash + eyes.x * light;
-	float visibility = mix(0.42 * exp(2.0 * min(height, 0.0)), 1.0, dry);
-	ALPHA = coverage * visibility * clamp(mix(0.025, transmission, dry) + highlights, 0., 1.);
+	vec4 front_view = vec4(VERTEX + vec3(0., 0., radius * breath * z), 1.);
+	vec4 clip = PROJECTION_MATRIX * front_view;
+	DEPTH = clip.z / clip.w;
+	// Standalone dry previews. The island uses the shared optical resolver.
+	ALPHA = coverage;
 }

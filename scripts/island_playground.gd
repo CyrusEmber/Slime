@@ -209,13 +209,8 @@ func _spawn_test_log(pitch: float, wake: bool) -> void:
 func _set_view(index: int) -> void:
 	_view = index
 	var camera: Camera3D = _island.camera
-	var field := _island.get_node_or_null("Ripples")
 	camera.fov = float(_island.camera_settings["fov_deg"])
 	camera.set_physics_process(_view == 0)
-	if field != null and "follow_player" in field:
-		field.follow_player = _view == 0
-		if _view != 0:
-			field.follow(_station)
 	if _view == 0:
 		camera.retarget(_island.player, _island.player.body_center())
 		return

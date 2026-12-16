@@ -1,12 +1,11 @@
 extends Node
-## Dedicated island host. No comparison renderer or legacy wave queries.
+## Island host for Crest rendering, simulation and queries.
 const Preview := preload("res://scripts/environment/crest_preview.gd")
 const Tiles := preload("res://scripts/environment/crest_mesh.gd")
 const AFTER_ANIMATED_WAVES := 1
 var crest_preview := Preview.new()
 var contacts: Node
 var current := Vector2.ZERO
-var profile: RefCounted
 var switching := false
 var island_shadows := false
 # Session-wide share of the active preset's shoreline source inside shallow water.
@@ -178,10 +177,6 @@ func sample(body: Node3D, at: Vector2, radius: float, include_clipped := false) 
 			contacts.lift = 0.0
 		return {"valid": false, "height": 0.0, "slope": Vector2.ZERO,
 				"normal": Vector3.UP, "velocity": Vector2.ZERO, "depth": 0.0, "tick": -1}
-	var key = body.get_instance_id()
-	if support:
-		key = Vector2i(key & 0x7fffffff, probe)
-	var state: Dictionary = crest_preview._probes[key]
 	var wave: Vector4 = result.AnimatedWavesLod
 	var depth := maxf(0.0, result.DepthLod.x + wave.y)
 	var wet: bool = depth > 0.0 and (include_clipped or result.ClipLod.x < 0.5)
@@ -194,23 +189,8 @@ func sample(body: Node3D, at: Vector2, radius: float, include_clipped := false) 
 		if support:
 			var incident: bool = crest_preview.floating_box._Layer == AFTER_ANIMATED_WAVES
 			sample_data.support_height = result.after_animated.y if incident else result.AnimatedWavesLod.y
-			sample_data.support_velocity = support_velocity(result, state, incident)
+			sample_data.support_velocity = crest_preview.player_support_velocity(body, probe, result, incident)
 	return sample_data
-
-
-static func support_velocity(result: Dictionary, state: Dictionary, incident := false) -> Vector3:
-	# FloatingObject.cs 252–267. Advance only once per accepted sample.
-	if state.get("support_time", -1.0) != result.time:
-		var wave: Vector3 = result.incident_velocity if incident else result.wave_velocity
-		var selected := wave
-		var history: PackedVector3Array = state.get("velocities", PackedVector3Array([Vector3.ZERO, Vector3.ZERO]))
-		for previous in history:
-			if previous.length_squared() < selected.length_squared():
-				selected = previous
-		state.velocities = PackedVector3Array([wave, history[0]])
-		state.support_time = result.time
-		state.support_velocity = selected + result.flow_velocity
-	return state.support_velocity
 
 
 func _exit_tree() -> void:

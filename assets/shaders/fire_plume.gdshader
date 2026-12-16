@@ -12,6 +12,7 @@ vec3 ring_seed(float slot, float generation) {
 }
 
 void fragment() {
+	if (!air_capture(CAMERA_VISIBLE_LAYERS) && submerged_view(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX)) { discard; }
 	// Project the silhouette of the simulated bounds and reject foreground occluders.
 	vec3 ray = mat3(INV_VIEW_MATRIX) * normalize(VERTEX);
 	vec3 origin = (CAMERA_POSITION_WORLD - fire_origin) / fire_extent;
@@ -101,7 +102,7 @@ void fragment() {
 		light += (1.0 - opacity) * fringe * flame;
 		opacity += (1.0 - opacity) * fringe;
 	}
-	if (gap > 0.0 && gap < 0.50 && closest < stop) {
+	if (!air_capture(CAMERA_VISIBLE_LAYERS) && gap > 0.0 && gap < 0.50 && closest < stop) {
 		vec3 point = fire_origin + mid * fire_extent;
 		float wave = fire_flow(mid * 1.42);
 		float haze = smoothstep(0.0, 0.045, gap) * (1.0 - smoothstep(0.06, 0.23 + 0.24 * plume, gap));

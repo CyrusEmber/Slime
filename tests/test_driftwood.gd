@@ -29,8 +29,6 @@ func _setup() -> void:
 		push_error("Expected one rigid log in the playable scene and none in the review scene.")
 		quit(1)
 		return
-	# Ripple rendering and emitter updates are irrelevant to log buoyancy.
-	scene.get_node("Ripples").set_process(false)
 	level = root.get_node("WaterSettings").water["level"]
 	spawn = log_body.global_position
 	if scene.height_at(spawn.x, spawn.z) >= level - log_body.RADIUS:

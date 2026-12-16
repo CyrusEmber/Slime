@@ -2,6 +2,7 @@ extends RefCounted
 
 ## Shared Crest renderer for the game profile and explicit reference previews.
 const Data := preload("res://scripts/environment/crest_data.gd")
+const Floating := preload("res://scripts/environment/crest_floating.gd")
 const Solver := preload("res://scripts/environment/crest_simulation.gd")
 const WAKES := "Samples~/Wakes/Prefabs/Wakes_Scene.prefab"
 const STORM := "Samples~/Storm/Prefabs/Storm_Scene.prefab"
@@ -92,9 +93,32 @@ func _forget(id: Variant) -> void:
 	_requests.erase(id)
 
 
+static func probe_key(owner: Node3D, probe: int) -> Vector2i:
+	return Vector2i(owner.get_instance_id() & 0x7fffffff, probe)
+
+
+func player_support_velocity(owner: Node3D, probe: int, result: Dictionary, incident: bool) -> Vector3:
+	return support_velocity(result, _probes[probe_key(owner, probe)], incident)
+
+
+static func support_velocity(result: Dictionary, state: Dictionary, incident := false) -> Vector3:
+	# FloatingObject.cs 252–267. Advance only once per accepted sample.
+	if state.get("support_time", -1.0) != result.time:
+		var wave: Vector3 = result.incident_velocity if incident else result.wave_velocity
+		var selected := wave
+		var history: PackedVector3Array = state.get("velocities", PackedVector3Array([Vector3.ZERO, Vector3.ZERO]))
+		for previous in history:
+			if previous.length_squared() < selected.length_squared():
+				selected = previous
+		state.velocities = PackedVector3Array([wave, history[0]])
+		state.support_time = result.time
+		state.support_velocity = selected + result.flow_velocity
+	return state.support_velocity
+
+
 func sample_fields(owner: Node3D, position: Vector2, radius: float, probe := -1) -> Dictionary:
 	var body := owner.get_instance_id()
-	var id = body if probe < 0 else Vector2i(body & 0x7fffffff, probe)
+	var id = body if probe < 0 else probe_key(owner, probe)
 	if not _requests.has(id) and _requests.size() >= MAX_QUERY_OWNERS:
 		dropped += 1
 		return {}
@@ -142,17 +166,17 @@ func _load_reference(data: Data, source: Dictionary) -> void:
 		return
 	for item in source.components[source.paths.find_key("Samples~/Boats/Prefabs/Boats_Probes.prefab")]:
 		if item["class"] == "FloatingObject":
-			floating = item.settings.duplicate(true)
+			floating = Floating.settings(item.settings)
 		elif item["class"] == "SphereWaterInteraction" and item.enabled and item.active:
 			hull_inputs.append(item)
 	for item in source.components[source.paths.find_key("Samples~/Boats/Prefabs/Boats_AlignNormal.prefab")]:
 		if item["class"] == "FloatingObject":
-			align = item.settings.duplicate(true)
+			align = Floating.settings(item.settings)
 		elif item["class"] == "SphereWaterInteraction" and item.enabled and item.active:
 			align_inputs.append(item)
 	for item in source.components[source.paths.find_key("Samples~/Examples/Prefabs/Examples_FloatingBox.prefab")]:
 		if item["class"] == "FloatingObject":
-			floating_box = item.settings.duplicate(true)
+			floating_box = Floating.settings(item.settings)
 
 
 func init_tuning(data: Data, source: Dictionary) -> void:
@@ -173,11 +197,11 @@ func init_tuning(data: Data, source: Dictionary) -> void:
 		storm.swell_spectrum = spectra[preset.swell_id]
 		spectra.erase(preset.swell_id)
 		wakes = source.wakes
-		floating = source.floating
-		align = source.align
+		floating = Floating.settings(source.floating)
+		align = Floating.settings(source.align)
 		hull_inputs = source.hull_inputs
 		align_inputs = source.align_inputs
-		floating_box = source.floating_box
+		floating_box = Floating.settings(source.floating_box)
 	else:
 		_load_reference(data, source)
 	original = {
@@ -353,10 +377,7 @@ func follow_view(camera: Camera3D, delta: float, level: float) -> float:
 	_material.set_shader_parameter("crest_base_scale", base_scale)
 	_material.set_shader_parameter("crest_mesh_alpha", _altitude)
 	_material.set_shader_parameter("crest_far_normals", power - floorf(power) if base_scale > renderer._ScaleRange.x * 1.01 else 1.0)
-	_material.set_shader_parameter("crest_max_height", maximum)
 	_material.set_shader_parameter("crest_view_depth", surface - eye.y)
-	if not sample.is_empty():
-		_material.set_shader_parameter("crest_water_depth_at_viewer", sample.DepthLod.x)
 	return surface
 
 

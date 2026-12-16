@@ -12,6 +12,8 @@
 
 | 设计问题 | 文档 |
 |---|---|
+| 人类为何供奉一轮破碎的太阳？ | [残日余烬 · 人类信仰与圣骑士（讨论稿）](world/last-ember.md) |
+| 怎样设计角色、选择做法、复用制作成果？ | [角色制作卡](character-production.md) · [方法备查](character-methods.md) · [自动化生产线](character-pipeline.md) |
 | 怎样观察同伴采果与兔子争食？ | [B + G 岛屿试玩](phase4/bg.md) |
 | 同伴和木寨居民每一步如何选择动作？ | [LimboAI 行为树设计](phase4/behavior-trees.md) |
 | 这款游戏最值得保留什么，首发做到哪里？ | [产品愿景与设计原则](vision.md) |

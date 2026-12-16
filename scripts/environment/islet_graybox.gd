@@ -31,8 +31,7 @@ var _terrace: Vector3
 var _material_library := MaterialLibrary.new()
 
 
-func build_environment(environment: Dictionary, animate_water: bool, rain_rate: float,
-		shore_trials: bool, layout: Dictionary) -> bool:
+func build_environment(environment: Dictionary, shore_trials: bool, layout: Dictionary) -> bool:
 	var ids: Array[String] = ["islet_sand", "beach_sedge", "beach_stone", "beach_bark",
 			"beach_frond", "beach_shell"]
 	if shore_trials:
@@ -54,7 +53,7 @@ func build_environment(environment: Dictionary, animate_water: bool, rain_rate: 
 				anchor[0] = pos.x
 				anchor[1] = pos.y
 	_build_land(environment, sand)
-	_build_water(animate_water, environment, rain_rate)
+	_build_crest(float(environment.water.level))
 	if not shore_trials:
 		return IslandProps.new().build(self, environment, _material_library, layout)
 	# The shore trials and the forms course keep their original spawn clearances.
@@ -264,13 +263,6 @@ static func rasterize_bed(texture: ImageTexture, faces: PackedVector3Array, exte
 	texture.update(image)
 
 
-func _crest_active() -> bool:
-	var flags := OS.get_cmdline_user_args()
-	if OS.get_cmdline_args().has("--script") and flags.has("--legacy-water"):
-		return false
-	return flags.has("--crest-water") or DisplayServer.get_name() != "headless"
-
-
 func _build_crest(level: float) -> void:
 	var extent := Vector2(64, 64) * _island_scale
 	var material := ShaderMaterial.new()
@@ -285,6 +277,8 @@ func _build_crest(level: float) -> void:
 	water.visible = false
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.extra_cull_margin = 2.0
+	if not RenderingServer.get_rendering_device():
+		return
 	var contacts := preload("res://scripts/environment/crest_contacts.gd").new()
 	contacts.name = "Ripples"
 	add_child(contacts)
@@ -297,67 +291,6 @@ func _build_crest(level: float) -> void:
 		$OceanRegions.populate(host)
 	water.add_child(host)
 
-
-func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float) -> void:
-	if _crest_active():
-		_build_crest(float(environment.water.level))
-		return
-	var wcfg: Dictionary = environment.get("water", {})
-	var ripple: Dictionary = wcfg.get("ripple", {})
-	var ripples_enabled := bool(ripple.get("enabled", false))
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(64, 64)
-	# Sample the entry crest at 0.20 m intervals wherever the slime can enter.
-	var cells := 320 if animate_water and ripples_enabled else 64
-	plane.subdivide_width = cells - 1
-	plane.subdivide_depth = cells - 1
-	var material := ShaderMaterial.new()
-	material.shader = load("res://assets/shaders/environment/islet_water.gdshader")
-	material.set_shader_parameter("bed_height", _bed_texture(plane.size))
-	material.set_shader_parameter("water_extent", plane.size.x)
-
-	if not wcfg.is_empty():
-		material.set_shader_parameter("water_level", float(wcfg.get("level", 0.0)))
-		material.set_shader_parameter("clarity_m", float(wcfg.get("clarity_m", 6.0)))
-		material.set_shader_parameter("scatter", float(wcfg.get("scatter", 0.55)))
-		var ar: Array = wcfg.get("absorption_ratio", [1.0, 0.62, 0.50])
-		material.set_shader_parameter("absorption_ratio", Vector3(ar[0], ar[1], ar[2]))
-		material.set_shader_parameter("refraction_m", float(wcfg.get("refraction_m", 0.012)))
-		material.set_shader_parameter("reflection_strength", float(wcfg.get("reflection_strength", 1.0)))
-		material.set_shader_parameter("foam_width_m", float(wcfg.get("foam_width_m", 0.05)))
-		material.set_shader_parameter("foam_strength", float(wcfg.get("foam_strength", 1.0)))
-		material.set_shader_parameter("caustic_strength", float(wcfg.get("caustic_strength", 0.55)))
-		var tint := Color(wcfg.get("tint", "#1f6f6a"))
-		material.set_shader_parameter("tint", tint)
-		var deep_tint := Color(wcfg.get("deep_tint", "#0b2f4a"))
-		material.set_shader_parameter("deep_tint", deep_tint)
-		var spectrum: Dictionary = load("res://scripts/environment/water_waves.gd").spectrum(wcfg)
-		material.set_shader_parameter("wave_band", spectrum.waves)
-		material.set_shader_parameter("wave_shape", spectrum.shapes)
-
-	var water := _place_mesh(plane, Vector3.ZERO, material)
-	water.name = "Water"
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if ripples_enabled and (animate_water or rain_rate > 0.0):
-		water.extra_cull_margin = 2.0
-		var field: Node = load("res://scripts/environment/water_ripples.gd").new()
-		field.name = "Ripples"
-		var level := float(wcfg["level"])
-		field.configure(
-				ripple,
-				func(at: Vector2) -> bool: return height_at(at.x, at.y) < level,
-				func(at: Vector2) -> float: return level - height_at(at.x, at.y))
-		add_child(field)
-		field.bind_surface(material)
-		field.set_rain(rain_rate)
-		if not animate_water:
-			field.set_process(false)
-			field.step(2.6)
-	var anim: Node = load("res://scripts/environment/water_animate.gd").new()
-	anim.name = "Sea"
-	anim.config = wcfg.get("sea", {})
-	anim.animate = animate_water
-	water.add_child(anim)
 
 func _build_grass(patches: Array, material: Material) -> void:
 	var rng := RandomNumberGenerator.new()

@@ -18,8 +18,6 @@ var _weather_rig: Node3D
 var playable := false
 var shore_trials := false # Only the isolated physics tests use the old shoreline.
 @export var weather_preset := ""
-# Lets a probe run the animated water path without starting the player.
-@export var force_ripples := false
 
 func _ready() -> void:
 	_render_settings = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
@@ -52,24 +50,23 @@ func _ready() -> void:
 				return
 			layout = course.survival_layout()
 	var regions: Node3D
-	if playable and not shore_trials and _crest_active():
+	if playable and not shore_trials and RenderingServer.get_rendering_device():
 		regions = preload("res://scripts/gen/ocean_regions.gd").new()
 		regions.name = "OceanRegions"
 		add_child(regions)
 		regions.build_river(environment.water.level)
-	if not build_environment(environment, playable or force_ripples, _rain_rate(look), shore_trials, layout):
+	if not build_environment(environment, shore_trials, layout):
 		return
 	_weather_rig = RenderRig.new()
 	_weather_rig.name = "WeatherRig"
 	add_child(_weather_rig)
 	_weather_rig.configure(look, playable, float(rain.get("streak_speed", 1.0)))
-	_apply_water_weather(look)
 	if playable:
 		if shore_trials:
 			_start_shore_trials(environment)
 		else:
 			camera = FollowCamera.new()
-			if _crest_active():
+			if RenderingServer.get_rendering_device():
 				# Crest Main and Wakes sample the meniscus at this near plane.
 				camera.near = 0.3
 			camera.shoulder_offset = 0.0
@@ -86,26 +83,12 @@ func _ready() -> void:
 		aim_camera(camera_settings["shots"][0])
 	set_physics_process(shore_trials)
 	camera.cull_mask &= ~IslandProps.SHORE_MASK
-	if has_node("Water") and not _crest_active():
-		_add_underwater(camera, environment.get("water", {}))
 	_weather_rig.track_camera(camera, float(environment["water"]["level"]))
-	if has_node("Water") and not _crest_active() and DisplayServer.get_name() != "headless":
-		var reflection: Node = load("res://scripts/environment/water_reflection.gd").new()
-		reflection.name = "WaterReflection"
-		add_child(reflection)
-		reflection.setup(camera, $Water.material_override, environment["water"])
-
 	if shore_trials and environment.has("playground"):
 		var tools := preload("res://scripts/island_playground.gd").new()
 		tools.name = "PlaygroundTools"
 		tools.configure(self, environment)
 		add_child(tools)
-
-
-func _build_water(animate_water: bool, environment: Dictionary, rain_rate: float) -> void:
-	super(animate_water, environment, rain_rate)
-	if not _crest_active() and playable and not shore_trials and has_node("Ripples"):
-		$Ripples.spray_enabled = false
 
 
 func set_weather(preset: String) -> void:
@@ -114,43 +97,7 @@ func set_weather(preset: String) -> void:
 	weather_preset = preset
 	var look := RenderRig.weather_profile(_render_settings, weather_preset)
 	_weather_rig.apply_profile(look)
-	_apply_water_weather(look)
-	var ripples := get_node_or_null("Ripples")
-	if ripples != null and not _crest_active():
-		ripples.set_rain(_rain_rate(look))
-	var reflection := get_node_or_null("WaterReflection")
-	if reflection != null:
-		reflection.refresh_environment()
 
-
-func _apply_water_weather(look: Dictionary) -> void:
-	if _crest_active() or not has_node("Water"):
-		return
-	var material: ShaderMaterial = $Water.material_override
-	var intensity := clampf(float(look.get("rain_intensity", 0.0)), 0.0, 1.0)
-	material.set_shader_parameter("caustic_overcast", intensity)
-	material.set_shader_parameter("sun_direction_world", _weather_rig.sun_direction())
-	var diameter := float(look.get("sun_angular_deg", 0.78))
-	material.set_shader_parameter("sun_radius_rad", deg_to_rad(diameter) * 0.5)
-
-
-func _rain_rate(look: Dictionary) -> float:
-	var rain: Dictionary = _environment_settings["water"].get("rain", {})
-	var intensity := clampf(float(look.get("rain_intensity", 0.0)), 0.0, 1.0)
-	return maxf(
-			float(rain.get("intensity", 0.0)),
-			intensity * float(look.get("rain_drops_per_second", 0.0)))
-
-
-func _add_underwater(host: Camera3D, water: Dictionary) -> void:
-	if OS.has_environment("SLIME_NO_UNDERWATER"):
-		return
-	var pass_node: MeshInstance3D = load("res://scripts/environment/underwater_post.gd").new()
-	pass_node.name = "UnderwaterPost"
-	host.add_child(pass_node)
-	pass_node.configure(water)
-	if has_node("Water/Sea"):
-		$Water/Sea.underwater = pass_node.material_override
 
 func _start_shore_trials(environment: Dictionary) -> void:
 	var spawn: Array = environment.player_spawn_xz
@@ -242,9 +189,6 @@ func start_course() -> void:
 		cargo = null
 	player.free()
 	player = null
-	var field := get_node_or_null("Ripples")
-	if field != null and not _crest_active():
-		field.follow_player = true
 	course.start(camera)
 
 

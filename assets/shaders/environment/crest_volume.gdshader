@@ -30,6 +30,7 @@ uniform sampler2DArray crest_flow : filter_linear, repeat_disable;
 #include "res://assets/shaders/environment/crest_caustics.gdshaderinc"
 
 #include "res://assets/shaders/environment/crest_underwater.gdshaderinc"
+#include "res://assets/shaders/environment/optical_layers.gdshaderinc"
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -46,14 +47,22 @@ void fragment() {
 	float height = near_world.y - surface;
 	float radius = _Crest_Radius * (_Crest_RefractionEnabled ? 4.0 : 2.0);
 	if (height < 0.0) { radius = max(0.002, radius * 0.25); }
-	if (meniscus_pass ? abs(height) > radius : height > 0.0) { discard; }
+	bool immersed = crest_underwater_enabled && height <= 0.0;
+	if (meniscus_pass ? abs(height) > radius : (!immersed && optical_count == 0)) { discard; }
 	if (sample_lod(crest_albedo, p, c).a < -0.5) { discard; }
 	caustic_delta = vec3(0.0);
 	ALBEDO = vec3(1.0);
 	ALPHA = 1.0;
+	OpticalRay path = optical_ray(SCREEN_UV);
 	if (!meniscus_pass) {
-		float z = textureLod(scene_depth, SCREEN_UV, 0.0).r;
-		vec4 pos = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
+		trace_optics(path, -near_view.z/near_view.w, 1e6, immersed, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
+	}
+	if (!meniscus_pass && !immersed) {
+		if (all(equal(path.uv, SCREEN_UV)) && all(equal(path.light, vec3(0.0)))) { discard; }
+		EMISSION = path.light + path.weight * textureLod(scene_color, path.uv, 0.0).rgb;
+	} else if (!meniscus_pass) {
+		float z = textureLod(scene_depth, path.uv, 0.0).r;
+		vec4 pos = INV_PROJECTION_MATRIX * vec4(path.uv * 2.0 - 1.0, z, 1.0);
 		vec3 receiver = pos.xyz / max(pos.w, 0.00001);
 		vec3 target = (INV_VIEW_MATRIX * vec4(receiver, 1.0)).xyz;
 		float distance_in_water = -receiver.z + near_view.z / near_view.w;
@@ -63,8 +72,8 @@ void fragment() {
 			float seed = dot(floor(FRAGCOORD.xy), vec2(171.0, 231.0));
 			fog.light += (fract(vec3(seed) / vec3(103.0, 71.0, 97.0)) - 0.5) * (_Crest_DitheringIntensity / 255.0);
 		}
-		vec3 scene = textureLod(scene_color, SCREEN_UV, 0.0).rgb * fog.outscatter;
-		EMISSION = mix(scene, fog.light, fog.opacity);
+		vec3 scene = (path.weight * textureLod(scene_color, path.uv, 0.0).rgb) * fog.outscatter;
+		EMISSION = mix(scene, fog.light, fog.opacity) + path.light;
 		// Evaluate the directional shadow at the opaque receiver, not the near plane.
 		LIGHT_VERTEX = receiver;
 		if (_Crest_CausticsEnabled && z > 0.0) {

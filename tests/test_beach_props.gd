@@ -158,18 +158,15 @@ func _check_visibility() -> void:
 	controller.track(node.multimesh, group)
 	var batch := controller.batches[0]
 	var view: Array[Plane] = [Plane(Vector3.RIGHT, 1.0), Plane(Vector3.LEFT, 1.0)]
-	var reflected: Array[Plane] = [Plane(Vector3.LEFT, -4.0)]
-	batch.filter_visible(view, [], Vector3.DOWN, -2)
+	batch.filter_visible(view, Vector3.DOWN, -2)
 	_check(batch.multi.visible_instance_count == 1 and batch.active[0] == 1, "compact middle plant")
 	if DisplayServer.get_name() != "headless":
 		_check(batch.multi.get_instance_transform(0) == placements[1].transform, "compact transform")
 		_check(batch.multi.get_instance_color(0) == placements[1].tint, "compact tint")
 		_check(batch.multi.get_instance_custom_data(0) == placements[1].custom_data, "compact custom")
-	batch.filter_visible(view, reflected, Vector3.DOWN, -2)
-	_check(batch.multi.visible_instance_count == 2 and batch.active[0] == 0, "keep reflection")
-	batch.filter_visible(view, [], Vector3(-4, -1, 0).normalized(), -2)
+	batch.filter_visible(view, Vector3(-4, -1, 0).normalized(), -2)
 	_check(batch.multi.visible_instance_count == 2 and batch.active[0] == 0, "keep shadow caster")
-	batch.filter_visible([], [], Vector3.DOWN, -2)
+	batch.filter_visible([], Vector3.DOWN, -2)
 	_check(batch.multi.visible_instance_count == 3 and batch.active == PackedInt32Array([0, 1, 2]),
 			"restore all original placements")
 	node.free()

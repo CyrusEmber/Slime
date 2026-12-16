@@ -47,17 +47,27 @@ func _run() -> void:
 	fire._boil(extent)
 	_check("boiling", contacts.boiling.size() == 5 and fire._steam.emitting
 			and ocean.get_shader_parameter("fire_foam").w > 0.0)
-	contacts.level -= 1.0
+	contacts.level += 2.0
 	fire._boil(extent)
-	_check("leave_water", contacts.boiling.is_empty() and not fire._steam.emitting
+	_check("deep_bubbles", fire._boiling.emitting and not fire._steam.emitting
+			and contacts.boiling.is_empty() and ocean.get_shader_parameter("fire_foam").w == 0.0
+			and not fire.optical_field(Transform3D.IDENTITY).is_empty())
+	contacts.level = fire.global_position.y - 1.0
+	fire._boil(extent)
+	_check("leave_water", not fire._boiling.emitting and fire.optical_field(Transform3D.IDENTITY).is_empty()
+			and contacts.boiling.is_empty() and not fire._steam.emitting
 			and ocean.get_shader_parameter("fire_foam").w == 0.0)
 	contacts.level += 1.0
 	fire._boil(extent)
+	var bubbles: GPUParticles3D = fire._boiling
 	await _gm_action("water")
+	_check("detached_bubbles", is_instance_valid(bubbles) and not bubbles.emitting)
 	_check("clear_boiling", contacts.boiling.is_empty() and ocean.get_shader_parameter("fire_foam") == Vector4.ZERO)
 	contacts.free()
 	_check("clear_ground", ground.get_instance_shader_parameter("fire_light") == Vector4.ZERO)
 	_check("remove_fire", player.form_id == "water" and not is_instance_valid(fire))
 	await _gm_action("fire")
 	_check("restore_burn", is_equal_approx(player.body.get_node("Flames").intensity, 1.0))
+	await _ticks(ceili(2.4 * Engine.physics_ticks_per_second))
+	_check("expired_bubbles", not is_instance_valid(bubbles))
 	quit(0 if _passed else 1)

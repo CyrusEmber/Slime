@@ -282,16 +282,6 @@ func _calm_entry(island: Node, sea: Node) -> bool:
 	if preview.dropped or support_observations < 350 or not is_equal_approx(player_width, wake._Radius):
 		return false
 	if OS.get_cmdline_user_args().has("--contact-entry"):
-		for path in ["scripts/environment/water_comparison.gd", "scripts/environment/water_waves.gd",
-				"scripts/environment/water_reflection.gd", "scripts/environment/underwater_post.gd",
-				"scripts/environment/water_spin.gd", "scripts/environment/water_rim.gd",
-				"scripts/environment/water_ripples.gd", "scripts/environment/water_spray.gd",
-				"scripts/environment/water_crown.gd", "scripts/environment/water_animate.gd",
-				"assets/shaders/environment/splash_sheet.gdshader", "assets/shaders/environment/splash_drop.gdshader",
-				"assets/shaders/environment/islet_water.gdshader"]:
-			if ResourceLoader.has_cached("res://" + path):
-				push_error("Comparison resource loaded on Crest island: " + path)
-				return false
 		return samples >= 350 and peak > 0 and peak <= 0.06 and late < 0.01 and lift > 0 and high-low < 0.01 \
 				and observations >= 350 and raw_peak > 0 and support_peak <= 0.0001 and filtered_speed_peak <= 0.0001
 	return samples >= 350 and peak <= 0.0001 and lift > 0.0 and high-low < 0.01

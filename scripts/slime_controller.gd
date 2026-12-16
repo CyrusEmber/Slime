@@ -79,16 +79,12 @@ var _bend_impulses := PackedVector3Array()
 var _areas := PackedFloat32Array()
 var _volume := 0.0
 var _water: Dictionary = {}
-var _comparison: RefCounted
-var _spawn_bottom := INF
 var water_sampler: Node
 var water_force := Vector3.ZERO
-var _water_faces := PackedInt32Array()
 var _cargo_mass := 0.0
 var _cargo_volume := 0.0
 var _cargo_restitution := 0.0
 
-signal water_surface_crossed(at: Vector2, velocity: Vector3)
 signal landed(impact_speed_mps: float)
 
 @onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
@@ -103,9 +99,6 @@ func _ready() -> void:
 	_cache_surface_weights()
 	if not _water.is_empty():
 		pressure_coefficient = float(_water.get("pressure", pressure_coefficient))
-		if mesh:
-			# Capture before Jolt starts publishing world-space vertices.
-			_spawn_bottom = (global_transform * mesh.get_aabb()).position.y
 	_configured_pressure = pressure_coefficient
 
 
@@ -128,7 +121,6 @@ func _cache_surface_weights() -> void:
 	var arrays := mesh.surface_get_arrays(0)
 	var verts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
-	_water_faces = indices
 	_areas.resize(verts.size())
 	_areas.fill(0.0)
 	var signed_volume := 0.0
@@ -240,19 +232,17 @@ func _physics_process(delta: float) -> void:
 	_absorb_rebound(vel, delta)
 	if resist_folds:
 		_resist_folds(delta)
-	_step_water(vel, diving, delta)
+	_step_water(vel, diving)
 	_prev_center = c
 
 
-func _step_water(vel: Vector3, diving: bool, delta: float) -> void:
+func _step_water(vel: Vector3, diving: bool) -> void:
 	water_force = Vector3.ZERO
 	if not water_enabled or _water.is_empty():
 		return
 	if not is_instance_valid(water_sampler) or not "crest_preview" in water_sampler or not water_sampler.crest_preview:
-		if DisplayServer.get_name() == "headless" or OS.get_cmdline_args().has("--script"):
-			if not _comparison:
-				_comparison = load("res://scripts/environment/water_comparison.gd").new(self)
-			_comparison.step(vel, diving, delta)
+		if DisplayServer.get_name() == "headless":
+			_step_flat_buoyancy(vel, diving)
 		return
 	var at := Vector2(_center.x, _center.z)
 	var box: Dictionary = water_sampler.crest_preview.floating_box
@@ -268,6 +258,27 @@ func _step_water(vel: Vector3, diving: bool, delta: float) -> void:
 		water_force.y -= (total_mass - _cargo_mass) * float(_water.dive_accel_mps2)
 	for i in _points.size():
 		apply_force(i, water_force / _points.size())
+
+
+# Headless physics fixtures have no GPU surface to sample.
+func _step_flat_buoyancy(vel: Vector3, diving: bool) -> void:
+	var displaced := _volume + _cargo_volume
+	var ratio := buoyancy_density() * _volume
+	if displaced <= 0.0 or ratio <= 0.0 or _points.is_empty():
+		return
+	var radius := pow(3.0 * displaced / (4.0 * PI), 1.0 / 3.0)
+	var fraction := clampf((float(_water.get("level", 0.0)) - _center.y + radius) / (2.0 * radius), 0.0, 1.0)
+	if fraction <= 0.0:
+		return
+	var mass := total_mass - _cargo_mass
+	var wet_mass := mass / ratio * displaced * fraction
+	var lift := GRAVITY * wet_mass * float(_water.get("buoyancy_gain", 1.0))
+	var drag := float(_water.get("drag", 1.8)) * wet_mass
+	var dive := mass * float(_water.dive_accel_mps2) if diving else 0.0
+	water_force = Vector3.UP * (lift - dive) - vel * drag
+	var bias := water_force / float(_points.size())
+	for i in _points.size():
+		apply_force(i, bias)
 
 
 func _can_dive(center: Vector3) -> bool:

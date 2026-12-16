@@ -9,7 +9,7 @@ The fourth tab in the local `water.html` isolates environment lighting. It compa
 | Bright warm pixels | 12091 | 0 | 0 |
 | Median luma | 69.53 | 123.56 | 112.72 |
 
-Use the first PNG at phase 1.75 and the [trial 4](../../refine-water-optics/trial-4.md) window and warm-pixel definition. The island reef depth span fell from 0.302 to 0.072 against a minimum of 0.10. The foam contrast metric rose from 0.194 to 0.428. The number of missed island reference targets went from 20 to 24 with eight new misses, including blue share and median luma at all three cameras. Thresholds are unchanged.
+Use the first PNG at phase 1.75 and the [trial 4](../2026-12-16-refine-water-optics/trial-4.md) window and warm-pixel definition. The island reef depth span fell from 0.302 to 0.072 against a minimum of 0.10. The foam contrast metric rose from 0.194 to 0.428. The number of missed island reference targets went from 20 to 24 with eight new misses, including blue share and median luma at all three cameras. Thresholds are unchanged.
 
 The six focused checks passed. GPU captures cover normal play, sunset, horizon, swimming, dense contact, entry, release, cruise, rain and underwater views. The original material passed its planar gate test. The ocean material uses environment reflections. No performance conclusion from the planar probe applies to it.
 

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode depth_draw_always;
+// Write lit emission and the deformed mesh into the common receiver buffer.
 
 #define SLIME_WATER_RECEIVER
 #define SLIME_FIRE

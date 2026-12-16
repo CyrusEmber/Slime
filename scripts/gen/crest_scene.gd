@@ -44,8 +44,8 @@ func build(data: Dictionary, guid: String, host: Node, center: Vector2) -> void:
 				add_child(pivot)
 				pivot.global_transform = Inputs.world_pose(row).orthonormalized()
 				tracks[row.transform.id] = {"pivot": pivot, "origin": pivot.position,
-						"velocity": Basis.FLIP_Z * Inputs._vec(s._Velocity),
-						"spin": -(Basis.FLIP_Z * Inputs._vec(s._AngularVelocity)) * PI/180.0}
+						"velocity": Basis.FLIP_Z * Inputs.source_vector(s._Velocity),
+						"spin": -(Basis.FLIP_Z * Inputs.source_vector(s._AngularVelocity)) * PI/180.0}
 			"RandomMotion":
 				var pivot := Node3D.new()
 				add_child(pivot)
@@ -250,7 +250,7 @@ func _animate(dt: float) -> void:
 	for entry in animated.values():
 		var pivot: Node3D = entry.pivot
 		var s: Dictionary = entry.settings
-		var axis := Basis.FLIP_Z * Inputs._vec(s._Axis)
+		var axis := Basis.FLIP_Z * Inputs.source_vector(s._Axis)
 		var perpendicular := Vector3.UP.cross(axis).normalized()
 		var phase := Vector2.from_angle(s._Frequency * elapsed) * 0.5 + Vector2.ONE * 0.5
 		noise.noise_type = FastNoiseLite.TYPE_PERLIN
