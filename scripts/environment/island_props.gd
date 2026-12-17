@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Inspection and play share placements and materials. Survival draws only full meshes.
+## Inspection and play share rock LODs, placements and materials.
 const BeachPatch = preload("res://scripts/environment/beach_patch.gd")
 const Seabed = preload("res://scripts/environment/islet_seabed.gd")
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
@@ -17,7 +17,6 @@ var _seed: int
 var _level: float
 var _lod: PropLod
 var _collision: StaticBody3D
-var _demo_rocks: Dictionary[ArrayMesh, ArrayMesh] = {}
 var _outpost: Rect2
 var _ramp: Rect2
 
@@ -42,8 +41,6 @@ func build(host: Node3D, environment: Dictionary, library: MaterialLibrary, layo
 			return false
 	entries.merge(beach)
 	if not _recipes.configure(entries, library):
-		return false
-	if not layout.is_empty() and not _load_demo_rocks(entries):
 		return false
 	BeachPatch.bind_textures(library, _level)
 	_lod = PropLod.new()
@@ -85,20 +82,6 @@ func build(host: Node3D, environment: Dictionary, library: MaterialLibrary, layo
 	return ready
 
 
-func _load_demo_rocks(entries: Dictionary) -> bool:
-	for id: String in entries:
-		if entries[id].kind != "stone":
-			continue
-		for i in int(entries[id].variant_count):
-			var path := PropRecipes.HIGH_ROCK % [id, i]
-			var high := load(path) as ArrayMesh
-			if high == null or high.resource_name != "%s_%d" % [id, i]:
-				push_error("Missing demo sculpt. Rebuild " + path)
-				return false
-			_demo_rocks[_recipes.get_parts(id, i)[0].mesh] = high
-	return true
-
-
 func _attach(label: String, samples: Array[Dictionary], submerged := false) -> bool:
 	# Exclude the deck before batching so visuals, collisions and reef contacts agree.
 	if _collision != null:
@@ -120,9 +103,7 @@ func _attach(label: String, samples: Array[Dictionary], submerged := false) -> b
 			var surface_faces := proxy_mesh.get_faces()
 			for placement: Transform3D in group.transforms:
 				reef.append_array(placement * surface_faces)
-		if _collision != null:
-			if group.lod_role == "stone":
-				group.mesh = _demo_rocks[group.mesh]
+		if _collision != null and group.lod_role != "stone":
 			group.levels = [group.mesh] as Array[ArrayMesh]
 		var node := MeshBatch.build_group(group)
 		if not submerged and group.lod_role not in ["grass", "shell"]:
