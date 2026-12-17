@@ -1,0 +1,64 @@
+{
+  "model": "ashen_dawn",
+  "design": "silver_hd",
+  "part": "leg_l",
+  "view": "back",
+  "side": "left",
+  "visibility": "visible",
+  "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/Ashen Dawn/Silver-HD/03-back.png",
+  "master_sha256": "130bc97e10a6ffa1cca8e590af6ed8e3f45b9ae1e09d0ac8cef16adf26a291fd",
+  "crop": [
+    224,
+    745,
+    500,
+    1275
+  ],
+  "context": [
+    118,
+    639,
+    606,
+    1381
+  ],
+  "size": [
+    520,
+    1000
+  ],
+  "margin_px": 106,
+  "transform": [
+    [
+      1.889908256880734,
+      0,
+      -423.92660550458714
+    ],
+    [
+      0,
+      1.8899082568807346,
+      -1408.3486238532114
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [
+    473,
+    15,
+    1650
+  ],
+  "mirrored": false,
+  "source_view": "back",
+  "source_side": "left",
+  "dedicated": false,
+  "quality": "estimated",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "ab34310819903048c028",
+  "directory": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/back/ab34310819903048c028",
+  "files": {
+    "context.png": "faf48978520c2ed621459c10d1a71d5af6948c6deafd5d52b8b54d814842897a",
+    "crop.png": "6d0449e36533970153adc665ef133c837891c67db4804eb73f726135983f48bd",
+    "mask.png": "cdfaef22843c13cb53ae86e8675511435e5d281302c0b6d9d2e82ff332ecd170",
+    "registered.png": "c19f082fbf0f33dcecb45fa9cb6327c0e8229fd9efdd3053885610e0f2a8121d"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "id": "fe427d6cb832fd4bc1b7",
+  "inputs": {
+    "geometry": "b_53252e04b5432a009dc7",
+    "camera": {
+      "view": "right",
+      "axes": [
+        [
+          0,
+          -1,
+          0
+        ],
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          1,
+          0,
+          0
+        ]
+      ],
+      "center_mm": [
+        120,
+        18,
+        325
+      ],
+      "scale_mm": 480,
+      "size": [
+        480,
+        960
+      ],
+      "crop": [
+        0,
+        0,
+        480,
+        960
+      ],
+      "pose": "source_rest",
+      "lighting": "normal_preview"
+    },
+    "node": 1,
+    "projection": 1
+  },
+  "files": {
+    "depth.png": "7e5892c55d38d500edf73d7cee63e0cddd2ae40906ad611d2ff183221b2c2ea2",
+    "nodes.png": "cf056cf13f14b2a752d27d5ceb406f1ab0cf05a5bcf35470016819f956bd09e5",
+    "normal.png": "5ad3992d2ef5541584f8f0d4537e814d64093a668cf626af6f4a3447a6a770b9",
+    "part.png": "49fa5c8f73ac51f6f5368a1f1599b8ca6acf7a794439ce86a32df494edcede91",
+    "silhouette.png": "c5dc4dd5325ce5124f598ffbb35781b41b9f509d7409fe8a8fb482aed47bd4bd",
+    "source.png": "e2630372ab729340d7f27bc9b636c92b0fd90060f9dad240a53910c64712d635",
+    "surface.npz": "012186c06ac4bc73d5f8c95485cbbb5e374df5ff3ccb3e6cd189b140255080f5"
+  },
+  "depth_range_mm": [
+    -300.9805598480928,
+    30.105586197957024
+  ],
+  "membership": "leg mesh, visible only",
+  "source_channels": [
+    "node",
+    "primitive",
+    "triangle"
+  ],
+  "depth": "signed along camera ray from center"
+}

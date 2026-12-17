@@ -1,0 +1,36 @@
+{
+  "subject": "ashen_dawn/greave_l/v2",
+  "host": "ashen_dawn/greave_l/v4",
+  "hashes": {
+    "ashen_dawn/greave_l/v2": "1ef2eaa9c3770b2ca29fa07fbf4f2f5e40e54612247ae40873f951b565f3f74f",
+    "ashen_dawn/leg_l/v3": "c37ca05b76c709638e1aa6d642e6816510085e3426aeb278144179c75b009762",
+    "ashen_dawn/greave_l/v4": "d8776825ce1079ef1af1cadc8f8964098f58f8c510ded78a4770784b44b27e7d"
+  },
+  "views": {
+    "back": {
+      "path": "legacy/ashen_dawn_04/03-Back.png",
+      "sha256": "f5dcfaf57204f1d871221cca64532accbe97440c78d78f0693e82bf2fc3743e0",
+      "camera": "34067fa4c69f8d31dd72"
+    },
+    "front": {
+      "path": "legacy/ashen_dawn_04/03-Front.png",
+      "sha256": "6da37011e73cc623d73acce507519ca3b8737190f8f884637dac09295f35020a",
+      "camera": "9b31172684ef1e1fbd34"
+    },
+    "left": {
+      "path": "legacy/ashen_dawn_04/03-Left.png",
+      "sha256": "029a82bc01fe8dcfc2b2fc9ed272b7a5e376d5e694be9d5b47338bf1cec44e87",
+      "camera": "d57e5e4b0ae9e375ca7e"
+    },
+    "oblique": {
+      "path": "legacy/ashen_dawn_04/03-Oblique.png",
+      "sha256": "86c1578ca7bd6a246ce0d64fc6e8333da79f8016577223a54ddc34889291542c",
+      "camera": "6467fe85357203e6a195"
+    },
+    "right": {
+      "path": "legacy/ashen_dawn_04/03-Right.png",
+      "sha256": "f5f68b9484cb133fa4f510513a5a2c9d9c9b8ae65342581858c77a568d748c73",
+      "camera": "95da8c0e132a01c6bf78"
+    }
+  }
+}

@@ -40,6 +40,7 @@ details{margin-top:10px;color:var(--dim)}summary{cursor:pointer}details .row{pad
 <div class="row"><h1></h1><span class="tag" id="total"></span><small class="push" id="info"></small></div>
 <div class="tools row"><div class="row" id="views"></div><div class="row modes"><button data-mode="pair">并排</button><button data-mode="overlay">叠加</button><button id="play" hidden>视频</button></div></div>
 <div class="choose"><label>A<select id="a" aria-label="对比 A"></select></label><button id="swap" title="交换 A 和 B">⇄</button><label>B<select id="b" aria-label="对比 B"></select></label></div>
+<p id="provenance" hidden style="color:var(--gold);margin:0 0 10px;font-size:13px"></p>
 <div id="stage" class="pair"><figure><canvas></canvas><figcaption></figcaption></figure><figure><canvas></canvas><figcaption></figcaption></figure><img id="preview" hidden alt="导出预览"><video hidden controls playsinline loop preload="metadata"></video></div>
 <div class="row" id="playback" hidden><label>速度 <select id="speed"><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option></select></label><button id="loop" aria-pressed="true">循环</button><button id="fullscreen">全屏</button></div>
 <footer><span id="note"></span><label id="mix" class="row" hidden><span></span><input type="range" min="0" max="100" value="50"><output>50%</output></label><span class="push">滚轮缩放 · 拖动平移</span><button id="reset">复位</button></footer>
@@ -47,9 +48,9 @@ details{margin-top:10px;color:var(--dim)}summary{cursor:pointer}details .row{pad
 <section><div class="row"><h2>版本记录</h2><small>点击切换 B</small></div><div class="history"></div></section>
 <details id="extra"><summary>检查、导出与归档</summary><div class="row"><button data-mode="split">滑动</button><button data-mode="diff">像素差异</button><button data-mode="three">三图对照</button><button data-mode="contour">轮廓</button><a id="export" download="comparison.png">导出 PNG</a><button id="remove">归档版本</button><button id="archive">归档箱</button><button id="help">接入说明</button></div><small id="path"></small><pre id="metrics"></pre></details>
 </main></div>
-<dialog id="bin"><div class="row"><strong>归档箱</strong><button class="push" onclick="this.closest('dialog').close()">关闭</button></div><p class="muted">文件保留在 <code>_backup/model-board/</code>，恢复时移回原目录。</p><div id="items"></div></dialog>
+<dialog id="bin"><div class="row"><strong>归档箱</strong><button class="push" onclick="this.closest('dialog').close()">关闭</button></div><p class="muted">工作副本保留在模型的 <code>archive/work/</code>，旧版文件保留在 <code>_backup/model-board/</code>。恢复时移回原目录。</p><div id="items"></div></dialog>
 <dialog id="guide"><div class="row"><strong>添加模型和版本</strong><button class="push" onclick="this.closest('dialog').close()">关闭</button></div>
-<p>在 <code>output/</code> 下按 <code>模型_部件_v数字</code> 建目录。例：<code>knight_helmet_v2/Front.png</code>。整体用 <code>knight_whole_v2</code>。部件名用单个词，可用短横线。</p>
+<p>Hero1 与烬曦圣铠使用 <code>assets/models/production/模型/work/</code>。其他模型在 <code>output/</code> 下按 <code>模型_部件_v数字</code> 建目录。例：<code>knight_helmet_v2/Front.png</code>。整体用 <code>knight_whole_v2</code>。部件名用单个词，可用短横线。</p>
 <p>同视角原画放在 <code>ref/knight/helmet/Front.png</code>，也可以在版本目录放 <code>Ref-Front.png</code>。支持 Front、Back、Left、Right、Top、Oblique 等视角，支持 PNG、JPG、WebP。</p>
 <p>每 15 秒自动扫描。看板读取已有渲染图，不直接渲染 Blender 文件。整体试装来自布料试装帧，各部件可能已有更新。留图、评审图和试装引用没有独立目录，请从对应源版本归档。</p>
 <p>原画按对侧版本匹配。差异显示两图 RGB 绝对差，越亮变化越大，包含光照、背景与机位差异，不能换算为模型尺寸误差。</p></dialog>
@@ -57,7 +58,10 @@ details{margin-top:10px;color:var(--dim)}summary{cursor:pointer}details .row{pad
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const names={Front:'正面',Back:'背面',Left:'左侧',Right:'右侧',Top:'俯视',Oblique:'斜视',Fit:'试装',Angle:'右前方',High:'斜上方',Overall:'上半身',RearAngle:'右后上方',Side:'侧面',ThreeQuarter:'斜前方',Detail:'细节',Bottom:'仰视'}
 let data,model,part,view='Front',a,b,mode='pair',zoom=1,x=0,y=0,drag,loading=false
-const stage=$('#stage'), slider=$('input'), ref={label:'原画'}
+const stage=$('#stage'), slider=$('input'), ref={label:'原画'}, glb={label:'原始 GLB'}
+const isSource=v=>v===ref||v===glb
+const designName=id=>({silver_hd:'Silver-HD',tripo_v5:'Tripo V5'}[id]||id)
+function optionsFor(versions){return versions.some(v=>Object.keys(v.projections||{}).length)?[ref,glb,...versions]:[ref,...versions]}
 function button(text,selected,action){
  const el=document.createElement('button');el.textContent=text;el.setAttribute('aria-pressed',selected);el.onclick=action;return el
 }
@@ -84,7 +88,7 @@ function thumb(el,version){
  const c=document.createElement('canvas');el.prepend(c)
  render(c,version.views[view]||Object.values(version.views)[0])
 }
-function key(v){return v?.folder||v?.label}
+function key(v){return v?.assembly?.id||v?.id||v?.folder||v?.label}
 function chooseModel(id,keep=false){
  model=data.models.find(m=>m.id===id)||data.models[0]
  $('.layout').hidden=!model
@@ -95,9 +99,10 @@ function chooseModel(id,keep=false){
 }
 function choosePart(next,keep=false){
  part=next
- const versions=part.versions, options=[ref,...versions]
+ const versions=part.versions, options=optionsFor(versions)
  a=keep&&options.find(v=>key(v)===key(a))||ref
- b=keep&&options.find(v=>key(v)===key(b))||versions.find(v=>Object.keys(v.views).length)||versions[0]
+ b=keep&&options.find(v=>key(v)===key(b))||versions.find(v=>Object.keys(v.views).length||v.video)||versions[0]
+ if(isSource(a)&&isSource(b))b=versions[0]
  if(!keep){
   view=b.views.Front&&b.refs.Front?'Front':Object.keys(b.views).find(v=>b.refs[v])||Object.keys(b.views)[0]||'Front'
   if(!b.refs[view])a=versions.find(v=>v!==b&&v.views[view])||ref
@@ -111,11 +116,11 @@ function choosePart(next,keep=false){
  }
  for(const side of ['a','b']){
   const select=$('#'+side)
-  select.replaceChildren(...options.map((v,i)=>new Option(v.label+(v!==ref&&!Object.keys(v.views).length?' · 无图':''),i)))
+  select.replaceChildren(...options.map((v,i)=>new Option(v.label+(v.design?' · '+designName(v.design):'')+(!isSource(v)&&!Object.keys(v.views).length?(v.video?' · 视频':' · 无图'):''),i)))
   select.onchange=()=>{
    const selected=options[select.value]
-   if(side==='a'){if(selected===b)b=a;a=selected}
-   else{if(selected===a)a=b;b=selected}
+   if(side==='a'){if(selected===b||isSource(selected)&&isSource(b))b=a;a=selected}
+   else{if(selected===a||isSource(selected)&&isSource(a))a=b;b=selected}
    compare(true)
   }
  }
@@ -129,7 +134,7 @@ function stopVideo(){
 }
 $('#play').onclick=()=>{
  if(!video.hidden)return compare()
- const clip=(b===ref?a:b).video
+ const clip=(isSource(b)?a:b).video
  if(!clip)return
  stage.className='video';$('#preview').hidden=true;video.hidden=$('#playback').hidden=false
  $('footer').hidden=true;$('#play').setAttribute('aria-pressed',true)
@@ -142,7 +147,7 @@ $('#fullscreen').onclick=async()=>{
  catch(error){warn('浏览器未允许全屏播放。'+error.message)}
 }
 async function decide(decision){
- const v=b===ref?a:b
+ const v=isSource(b)?a:b
  const reason=decision==='changes'?prompt('修改原因')?.trim():''
  if(decision==='changes'&&!reason)return
  if(decision==='accepted'&&!confirm(`验收 ${model.name} · ${part.name} ${v.label}？`))return
@@ -153,7 +158,7 @@ async function decide(decision){
 $('#accept').onclick=()=>decide('accepted');$('#changes').onclick=()=>decide('changes')
 function updateExport(){
  const link=$('#export'), preview=$('#preview')
- const selector=v=>v===ref?'ref':v.assembly?.id||v.version
+ const selector=v=>v===ref?'ref':v===glb?'glb':v.assembly?.id||v.version
  const query=new URLSearchParams({model:model.id,part:part.id,a:selector(a),b:selector(b),view:view.toLowerCase(),mode,opacity:slider.value/100})
  link.href='/export?'+query
  preview.hidden=!['three','contour'].includes(mode)
@@ -162,53 +167,80 @@ function updateExport(){
   const url=link.href
   fetch(url+'&report=1').then(r=>r.json()).then(report=>{
    if(link.href!==url)return
-   $('#metrics').textContent=typeof report==='string'?report:`RGB 平均绝对差 ${report.rgb_mae.toFixed(2)}  ·  轮廓 IoU ${report.metrics.silhouette_iou?.toFixed(3)??'不可用'}\n${report.limits.join(' · ')}`
+   if(typeof report==='string'){$('#metrics').textContent=report;return}
+   const lines=[`RGB 平均绝对差 ${report.rgb_mae.toFixed(2)}  ·  轮廓 IoU ${report.metrics.silhouette_iou?.toFixed(3)??'不可用'}`,report.limits.join(' · ')]
+   const {source_sections,source_surface,assemblies}=report.spatial
+   if(source_sections)lines.push(`源模型有效截面 ${source_sections.count} 个，缺失高度 ${source_sections.unavailable.join('、')} mm`)
+   if(source_surface)lines.push(`源表面相对镜头中心的深度 ${source_surface.depth_range_mm.map(v=>v.toFixed(2)).join(' 至 ')} mm`)
+   for(const item of assemblies)lines.push(`${item.mode} ${item.id} · ${item.poses.length} 个姿态 · ${item.issues.length} 项干涉`,
+    `静态采样间距（mm） ${Object.entries(item.gaps_mm).map(([k,v])=>k+' '+v.toFixed(2)).join(' · ')}`)
+   $('#metrics').textContent=lines.filter(Boolean).join('\n')
   })
  }else $('#metrics').textContent=''
 }
 $('#extra').ontoggle=()=>{if(model&&$('#extra').open)updateExport()}
 function compare(pick=false){
  stopVideo()
- const versions=part.versions, options=[ref,...versions]
- if(a===b)a=b===ref?versions[0]:ref
- const target=b===ref?a:b
- const av=a===ref?target.refs||{}:{...a.views,...(a.rank+1===b.rank?b.pairs:{})}
- const bv=b===ref?target.refs||{}:{...b.views,...(b.rank+1===a.rank?a.pairs:{})}
+ const versions=part.versions, options=optionsFor(versions)
+ if(a===b)a=isSource(b)?versions[0]:ref
+ const target=isSource(b)?a:b
+ function layers(v,other){
+  if(v===ref)return target.refs||{}
+  if(v===glb)return target.projections||{}
+  if(v.version)return {...v.views,...v.matched?.[other.version]}
+  return {...v.views,...(v.rank+1===other.rank?other.pairs:{})}
+ }
+ const av=layers(a,b),bv=layers(b,a)
  const views=Object.keys(names).filter(v=>av[v]||bv[v]),matched=views.filter(v=>av[v]&&bv[v])
  if(pick&&!matched.includes(view))view=matched[0]||Object.keys(bv)[0]||views[0]||'Front'
  $('#a').value=options.indexOf(a);$('#b').value=options.indexOf(b)
+ for(const select of [$('#a'),$('#b')]){
+  select.options[options.indexOf(ref)].text=target.design?'原画 · '+designName(target.art_design||target.design):'原画'
+ }
  $('#views').replaceChildren(...views.map(v=>button(names[v],view===v,()=>{view=v;compare()})))
- const both=!!(av[view]&&bv[view]),exportable=both&&[a,b].every(v=>v===ref||v.version||v.assembly)
- const three=exportable&&((a===ref||b===ref)?target.projections?.includes(view):!!target.refs[view])
+ const both=!!(av[view]&&bv[view]),exportable=both&&[a,b].every(v=>isSource(v)||v.version||v.assembly)
+ const three=exportable&&((a===ref||b===ref)?!!target.projections?.[view]:!!target.refs[view])
  if(!both||(!three&&mode==='three')||(!exportable&&mode==='contour'))mode='pair'
+ const provenance=$('#provenance'), notes=[]
+ if(model.id==='ashen_dawn'&&part.id==='greave_l'&&target.design==='tripo_v5'&&(a===ref||b===ref||mode==='three')){
+  notes.push('原画来自烬曦圣铠 Silver-HD。V4 制作时曾借用男角色的轮廓。')
+ }
+ if(a.design&&b.design&&a.design!==b.design)notes.push('跨设计对照 · A 制作参考 '+designName(a.design)+'，B 制作参考 '+designName(b.design)+'。仅供目视比较。')
+ for(const [side,v] of [['A',a],['B',b]]){
+  if(v.assembly?.greave_design&&v.assembly.greave_design!==v.design)notes.push(side+' 的整装参考 '+designName(v.design)+'，左胫甲参考 '+designName(v.assembly.greave_design)+'。')
+ }
+ if(mode==='three')notes.push(a===ref||b===ref?'左图为原始 GLB 投影':'左图为参考原画 · '+designName(target.art_design||target.design))
+ if((a===ref||b===ref||mode==='three')&&target.mirrored?.includes(view))notes.push('此视角原画由对侧镜像生成。')
+ if((a===ref||b===ref||mode==='three')&&target.occluded?.includes(view))notes.push('此视角原画有遮挡。')
+ provenance.hidden=!notes.length;provenance.textContent=notes.join(' ')
  $('#export').hidden=!exportable
  $('#play').hidden=!target.video
  $('#accept').hidden=$('#changes').hidden=!target.version
  const states={pending:'待评审',accepted:'已验收',changes:'要求修改'}
- $('#description').textContent=[target.label,states[target.review]||target.issue||'旧版资料',target.design,target.changes,...(target.issues||[])].filter(Boolean).join(' · ')
+ $('#description').textContent=[target.label,states[target.review]||target.issue||'旧版资料',designName(target.design),target.changes,...(target.issues||[])].filter(Boolean).join(' · ')
  const counts=model.counts
  $('#counts').textContent=counts.total?`制作 ${counts.produced} · 验证 ${counts.verified} · 验收 ${counts.accepted}`:`${model.parts.length} 项`
  for(const el of all('[data-mode]')){
-  el.disabled=(!both&&el.dataset.mode!=='pair')||(!exportable&&['three','contour'].includes(el.dataset.mode));el.onclick=()=>{mode=el.dataset.mode;compare()}
+  el.disabled=(!both&&el.dataset.mode!=='pair')||(!three&&el.dataset.mode==='three')||(!exportable&&el.dataset.mode==='contour');el.onclick=()=>{mode=el.dataset.mode;compare()}
   el.setAttribute('aria-pressed',mode===el.dataset.mode)
  }
  stage.className=mode;reset();mix()
  all('figure canvas').forEach((c,i)=>render(c,[av,bv][i][view]))
  $('#info').textContent=part.id==='whole'&&target.label.startsWith('试装')?'全身试装快照 · 未合并后续分件修改':`${matched.length} 个共同视角`
  $('#note').textContent=!both?'此视角缺图，可切换版本或视角':mode==='diff'?'亮处为像素差，包含背景、光照与机位':
-  a===b?'两侧选择了同一张图':(a===ref||b===ref)&&target.mirrored?.includes(view)?'原画取右侧镜像':a===ref||b===ref?'原画与 '+target.label+' 对照':'版本对照 · '+names[view]
+  a===glb||b===glb?'原始 GLB 投影 · 仅供外形对照':a===ref||b===ref?'原画与 '+target.label+' 对照 · 原画未标定物理尺度':'版本对照 · '+names[view]
  $('.history').replaceChildren()
  for(const v of versions){
   const el=button(v.label,b===v,()=>{b=v;compare(true)});el.title=v.folder||v.label
   $('.history').append(el);thumb(el,v)
  }
  const owner=target.folder
- $('#path').textContent=target.id|| (owner?'output/'+owner+(target.views[view]?'':' · 当前视角缺图'):
+ $('#path').textContent=target.id|| (owner?target.location+(target.views[view]?'':' · 当前视角缺图'):
   target.label.startsWith('试装')?'来自布料试装 · 可在「布料试装」中归档':'引用图片 · 无独立版本目录')
  updateExport()
  $('#remove').hidden=!owner
  $('#remove').textContent='归档 '+target.label
- $('#remove').onclick=()=>move(owner,false)
+ $('#remove').onclick=()=>move(owner,false,target.location)
 }
 function mix(){
  $('#mix').hidden=!['split','overlay'].includes(mode);$('#mix span').textContent=mode==='split'?'分割位置':'B 不透明度'
@@ -223,15 +255,15 @@ stage.onwheel=e=>{
  x+=(e.clientX-r.left-r.width/2-x)*(1-z/zoom);y+=(e.clientY-r.top-r.height/2-y)*(1-z/zoom);zoom=z
  if(z===1)reset();else transform()
 }
-stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);drag=[e.clientX-x,e.clientY-y]}
+stage.onpointerdown=e=>{if(video.hidden&&$('#preview').hidden){stage.setPointerCapture(e.pointerId);drag=[e.clientX-x,e.clientY-y]}}
 stage.onpointermove=e=>{
  if(!drag)return
  if(mode==='split'&&zoom===1){slider.value=(e.clientX-stage.getBoundingClientRect().left)*100/stage.clientWidth;mix()}
  else{x=e.clientX-drag[0];y=e.clientY-drag[1];transform()}
 }
 stage.onlostpointercapture=()=>drag=null
-async function move(name,restore){
- if(!restore&&!confirm(`归档 output/${name} 整个目录？\n包含源文件和渲染图，依赖原路径的脚本及其他版本引用可能失效。可从归档箱恢复。`))return
+async function move(name,restore,location){
+ if(!restore&&!confirm(`归档 ${location} 整个目录？\n包含源文件和渲染图，依赖原路径的脚本及其他版本引用可能失效。可从归档箱恢复。`))return
  try{
   const res=await fetch(restore?'/restore':'/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(name)})
   if(!res.ok)throw Error(await res.json())

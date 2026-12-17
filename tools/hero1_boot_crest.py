@@ -1,15 +1,17 @@
 """Blender background, run from repo root with -P tools/hero1_boot_crest.py."""
 from pathlib import Path
+import sys
 import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from math import pi, sin, cos
 root=Path(__file__).resolve().parents[1]
-out=root/'build/hero1_boot_crest'
-out.mkdir(exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(out.parent/'hero1_greave/Hero1-Greave-L.blend'))
-scene=bpy.context.scene
+out=root/'assets/models/production/hero1/work/hero1_boot_crest'
+out.mkdir(parents=True,exist_ok=True)
+sys.path.insert(0, str(root / "tools"))
+from hero1_source import open_armor
+scene = open_armor(root, 'boot')
 knee=bpy.data.objects['Knee.Cap.L'].users_collection[0]
 ref=bpy.data.collections['01 | GLB']
 shin=bpy.data.collections['04 | Greave.L']

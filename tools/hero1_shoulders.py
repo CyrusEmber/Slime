@@ -8,10 +8,12 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
 root=Path(__file__).resolve().parents[1]
-out=root/'build/hero1_shoulders_v2'
-out.mkdir(exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(out.parent/'hero1_cuirass_v3/Hero1-Cuirass-v3.blend'))
-scene=bpy.context.scene
+out=root/'assets/models/production/hero1/work/hero1_shoulders_v11'
+out.mkdir(parents=True,exist_ok=True)
+from_source='--from-source' in sys.argv
+sys.path.insert(0, str(root / "tools"))
+from hero1_source import open_armor
+scene = open_armor(root, 'shoulders', keep_studio=from_source)
 ref,knee,shin,boot=[bpy.data.collections[k] for k in ('01 | GLB','02 | Left knee','04 | Greave.L','05 | Boot.L')]
 thigh=bpy.data.collections['06 | Cuisse.L']
 fauld=bpy.data.collections['07 | Fauld']
@@ -92,12 +94,21 @@ def armor(name,g,side,trim=7,thickness=2.35,spine=False):
     a,b=distances(0)
     c,d=distances(1)
     dist=np.minimum.reduce([a,b,c,d])
+    if name=='Pauldron.R':
+        for corner in (n[:10,-10:],n[::-1][:10,-10:]):
+            corner[0,-1]=unit(corner[1,-1]+corner[0,-2])
+            for _ in range(12):
+                padded=np.pad(corner,((1,0),(0,1),(0,0)),mode='edge')
+                corner[:-1,1:]=norm(padded[:-2,1:-1]+padded[2:,1:-1]+padded[1:-1,:-2]+padded[1:-1,2:])
+        rim=np.vstack((g[0,32:-1],g[:,-1],g[-1,-2:31:-1]))
+        patch=g[:,38:]
+        for p,q in zip(rim,rim[1:]):
+            edge=q-p
+            t=np.clip((patch-p)@edge/(edge@edge),0,1)
+            gap=np.linalg.norm(patch-p-t[:,:,None]*edge,axis=2)
+            np.minimum(dist[:,38:],gap,out=dist[:,38:])
     h=np.interp(dist,[0,1.15,trim-1,trim,trim+.75,trim+1.6],[.1,1.4,1.4,.3,-.32,0])
     if spine: h+=np.maximum(0,1-abs(np.arange(r)[:,None]-r//2)/2)*.98
-    if name=='R.Foreleaf':
-        fade=np.clip((np.arange(m)[::-1]/10),0,1)[None,:]
-        h*=fade
-        thickness=thickness*(.18+.82*fade[:,:,None])
     outer=g+n*h[:,:,None]
     inner=g-n*thickness
     k=r*m
@@ -150,11 +161,14 @@ left=[
 [1, 139,-70,885, 189,-52,883, 220,12,868, 190,70,883, 141,85,885]]
 right=[
 [0, 76,-87,924, 95,-48,965, 104,6,982, 93,61,967, 77,94,922],
-[.19, 86,-89,919, 121,-58,967, 137,10,985, 119,74,969, 85,96,916],
-[.40, 104,-89,922, 153,-59,968, 184,24,1006, 152,81,972, 104,98,922],
-[.60, 132,-87,933, 187,-51,975, 253,67,1088, 185,90,974, 129,99,933],
-[.8, 190,-73,923, 215,-38,940, 232,37,985, 208,90,955, 183,99,921],
-[1, 193,-67,913, 228,-33,900, 244,23,893, 246,70,881, 225,105,874]]
+# Hold the shoulder dome up between the two leaves. The forward quarter
+# carries the broad face of the main wing before it turns up to the tip.
+[.19, 86,-89,919, 121,-58,967, 137,10,992, 119,74,973, 89,98,912],
+[.40, 104,-89,922, 148,-51,974, 180,23,1010, 151,84,986, 107,102,918],
+[.60, 132,-87,933, 188,-38,987, 244,70,1081, 180,82,992, 135,102,925],
+# Keep the front hem advancing outward as it turns around the arm.
+[.8, 177,-77,926, 206,-43,956, 235,36,1001, 206,80,961, 191,91,912],
+[1, 198,-61,916, 214,-32,908, 232,22,898, 228,54,892, 227,72,888]]
 L=loft(left,1)
 R=loft(right,-1)
 # Carry a crisp longitudinal ridge into the point of the smaller pauldron.
@@ -180,8 +194,96 @@ for i in range(101):
         L[i,j,0]+=min(1,u*1.8)*(5*np.exp(-t*15)-5*sin(pi*t)**1.3)
         L[i,j,2]-=7*abs(sin(pi*t))*np.exp(-((u-.77)/.13)**2)
         L[i,j,2]+=7*np.exp(-t*15)*sin(pi*u)**2
-        R[i,j,0]+=15*np.exp(-((R[i,j,2]-982)/55)**2)*np.clip((-R[i,j,0]-165)/60,0,1)
         R[i,j,1]-=8*np.exp(-((R[i,j,2]-960)/59)**2)*np.clip((-R[i,j,0]-135)/65,0,1)
+# The GLB and V5 front both narrow to 216–217 mm from centre near Z=945.
+z=R[:,:,2]
+taper=14*np.exp(-((z-943)/40)**2)
+R[:,:,0]+=taper*np.clip((-R[:,:,0]-165)/60,0,1)
+# Keep most of the outward and aft bow below the tip (mm).
+rise=np.clip((R[:,:,2]-984)/100,0,1)
+bow=np.sin(pi*rise)**2*(1.28-rise)
+R[:,:,0]-=4*bow
+R[:,:,1]+=15*bow
+# Sweep the high front face back so the inner leaf remains clear in profile.
+front=np.clip((67-R[:,:,1])/60,0,1)
+R[:,:,1]+=14*bow*front
+u=np.linspace(0,1,R.shape[1])[None,:]
+v=np.linspace(0,1,R.shape[0])[:,None]
+peak=np.exp(-((v-.5)/.145)**2)
+R[:,:,2]+=peak*(4*np.exp(-((u-.31)/.12)**2)-9*np.exp(-((u-.501)/.096)**2))
+R[:,:,0]+=peak*2.6*np.exp(-((u-.59)/.094)**2)
+R[:,:,1]-=6*bow*np.clip((v-.5)*9,0,1)
+rear=np.clip((v-.77)/.23,0,1)**2
+R[:,:,2]-=rear*5.2*np.exp(-abs(u-.196)*26)
+R[:,:,2]+=rear*4*np.exp(-((u-.835)/.14)**2)
+
+seat_right=R[:,0].copy()
+# Both crests share the shoulder grid. Each station runs from the collar
+# across the forward crest and the saddle into the swept main wing.
+wing=np.array([
+    [0,  72,-104,922, 83,-112,911, 100,-106,921, 114,-100,929, 128,-96,933],
+    [10, 72,-99,952, 84,-104,952, 100,-102,948, 115,-98,944, 130,-92,942],
+    [20, 78,-81,983, 89,-87,981, 103,-92,976, 116,-93,966, 131,-85,957],
+    [30, 95,-54,1004, 104,-61,1002, 113,-70,997, 122,-75,988, 135,-69,979],
+    [39, 120,-22,1020, 127,-30,1019, 133,-41,1014, 139,-48,1006, 146,-41,996],
+    [46, 145,3,1030, 149,-1,1026, 152,-9,1020, 155,-17,1014, 158,-17,1008],
+    [49, 154,10,1034, 156,10,1029, 158,10,1021, 160,10,1014, 163,10,1009],
+    [53, 146,18,1028, 150,21,1024, 154,23,1018, 158,25,1013, 162,27,1008],
+    [60, 118,34,1012, 124,38,1011, 132,43,1009, 143,47,1005, 154,52,1003],
+    [70, 94,54,984, 103,61,985, 114,65,985, 126,70,986, 140,71,989],
+    [80, 89,70,960, 96,74,960, 105,77,962, 116,82,964, 128,86,969]
+],float)
+for i in range(81):
+    profile=cubic(wing,i).reshape(5,3)
+    profile[:,0]*=-1
+    controls=np.vstack((profile,R[i,[27,31]]))
+    controls[5:,0]=np.minimum(controls[5:,0],profile[-1,0]-np.array([12,22]))
+    controls[5:,2]=np.maximum(controls[5:,2],profile[-1,2]-1)
+    section=np.column_stack(([0,5,10,15,20,27,31],controls))
+    R[i,:32]=[cubic(section,j) for j in range(32)]
+    if i<17:
+        R[i,32:41]=np.linspace(R[i,31],R[i,41],11)[1:-1]
+for _ in range(10):
+    patch=R[:85,:40]
+    patch[1:-1,1:-1]+=.16*(patch[2:,1:-1]+patch[:-2,1:-1]+patch[1:-1,2:]+patch[1:-1,:-2]-4*patch[1:-1,1:-1])
+
+# The rear sweep runs through the upper tip, a narrow waist and the flared hem.
+side=np.array([
+    [0,0,0], [25,0,0], [32,1,-3], [39,5,-5], [44,6,-4],
+    [48,4,2], [50,3,5.8], [52,2,3.5], [56,1,0], [62,4,0],
+    [69,8,0], [76,5,0], [83,-1,0], [90,-6,0], [96,-5,0], [100,-4,0]
+],float)
+profile=np.array([cubic(side,i) for i in range(101)])
+R[:,:,1]+=profile[:,0,None]*np.exp(-((u-.58)/.32)**4)
+R[:,:,2]+=profile[:,1,None]*np.exp(-((u-.61)/.105)**2)
+R[:,:,1]+=16*np.exp(-((v-.81)/.15)**2)*np.clip((u-.64)/.32,0,1)**2
+R[:,:,1]-=14*np.exp(-((v-.48)/.165)**2-((u-.075)/.22)**2)
+# Fair the entire outer hem as one curve, including both grid corners.
+rim=np.array([
+    [0,-152.5,-87.2,931.5], [12,-179,-80,926], [23,-195,-66,920],
+    [44,-211,-39,914], [68,-228,4,904], [84,-237,34,896],
+    [99,-245,65,886], [111,-250,90,877], [123,-236,101,884],
+    [130,-212,101,901], [138,-171,98,920], [146,-133,98,925.3]
+],float)
+hem=np.array([cubic(rim,i) for i in range(147)])
+for _ in range(14):
+    hem[1:-1]+=.22*(hem[:-2]+hem[2:]-2*hem[1:-1])
+R[0,33:-1],R[:,-1],R[-1,-2:32:-1]=hem[:23],hem[23:-23],hem[-23:]
+for _ in range(44):
+    patch=R[:,38:]
+    patch[1:-1,1:-1]+=.19*(patch[2:,1:-1]+patch[:-2,1:-1]+patch[1:-1,2:]+patch[1:-1,:-2]-4*patch[1:-1,1:-1])
+# An unbroken return from the wing tip to the back corner, just inside the rim.
+back=np.clip((R[:,:,1]-28)/49,0,1)
+back=back**2*(3-2*back)
+waist=np.clip((R[:,:,2]-891)/66,0,1)
+R[:,:,1]-=back*(1+10*np.clip((-R[:,:,0]-104)/36,0,1))*waist**2*(3-2*waist)*np.exp(-((R[:,:,2]-946)/39)**2)
+R[:,:,2]+=3.5*np.exp(-((R[:,:,1]+55)/40)**2-((R[:,:,2]-915)/29)**2)*np.clip((u-.48)/.4,0,1)
+z=R[:,:,2]
+flare=np.clip((-R[:,:,0]-172)/55,0,1)
+flare=flare**2*(3-2*flare)
+R[:,:,0]-=flare*(11*np.exp(-((z-1029)/43)**2)+4*np.exp(-((z-905)/23)**2))
+R[:,:,1]+=flare*7*np.exp(-((z-1020)/47)**2)
+R[:,:,0]+=np.exp(-(u/.24)**2)*(12*np.exp(-((v-.732)/.143)**2)+5*np.exp(-((v-.87)/.09)**2))
 lcap=armor('Pauldron.L',L,1,7,2.1,True)
 rcap=armor('Pauldron.R',R,-1,7)
 
@@ -199,8 +301,8 @@ sections={
 [(145,-45,879),(165,-32,878),(180,12,882),(165,55,878),(145,64,879)],
 [(164,-42,816),(198,-31,813),(219,12,804),(198,53,813),(164,62,816)]],
 'R':[
-[(115,-79,932),(169,-62,938),(197,10,936),(169,73,931),(122,90,921)],
-[(133,-81,889),(198,-67,878),(236,9,855),(234,74,837),(143,99,869)],
+[(115,-79,932),(169,-62,938),(197,10,936),(169,65,931),(94,86,930)],
+[(133,-81,889),(192,-67,878),(225,9,855),(219,56,849),(122,91,891)],
 [(135,-57,909),(162,-39,908),(181,8,902),(163,55,897),(137,69,892)],
 [(159,-54,821),(204,-38,814),(225,13,809),(216,60,795),(163,75,816)]]}
 lames={}
@@ -218,25 +320,17 @@ for label,sign in [('L',1),('R',-1)]:
         lames[label,layer]=armor(f'{label}.Lame.{layer}',grid,sign,6.4,2)
         arm_part(plates[-1])
 
-# The forward leaf sits above the inner side of the large swept crown.
-wing=[
- [0, 72,-94,922, 83,-96,913, 101,-97,925, 117,-97,931, 134,-96,934],
- [.22, 78,-88,949, 91,-92,949, 104,-94,946, 119,-95,942, 133,-94,939],
- [.50, 94,-64,993, 107,-73,988, 117,-80,980, 128,-84,970, 135,-86,954],
- [.77, 121,-23,1023, 129,-32,1018, 135,-41,1011, 139,-49,1000, 140,-57,987],
- [.94, 147,15,1035, 148,11,1034, 149,8,1031, 150,4,1028, 151,0,1024],
- [1, 158,31,1041, 158.5,29,1040, 159,27,1039, 159.5,25,1038, 160,23,1037]]
-W=loft(wing,-1,64,36)
-wcap=armor('R.Foreleaf',W,1,6.4,1.6)
-
 # Seat the raised rims on the existing shoulder deck without moving the chest.
 bases=[tree(o)[0] for o in chest.objects if '.Shell' in o.name or '.Gorget.' in o.name]
 def nearest(p):
     return min((tr.find_nearest(Vector(p*.001)) for tr in bases),key=lambda hit:hit[3])
 for name,(outer,n),sign in [('L',lcap,1),('R',rcap,-1)]:
     edge=outer[:,0]-n[:,0]*4
+    if sign<0:
+        for _ in range(6):
+            edge[1:-1]+=.2*(edge[:-2]+edge[2:]-2*edge[1:-1])
     pts=[]
-    for p in edge:
+    for p in (seat_right if sign<0 else edge):
         q,_,_,d=nearest(p)
         pts.append(p+(np.array(q)*1000-p)*max(0,1-2.6/(1000*d)))
     pts=np.array(pts)
@@ -296,29 +390,33 @@ def trace(name,cap,controls,w,h=.55,fade=True):
     mesh(name,verts,fs,[2,1,1,2]*89)
 
 # Front rays converge on a gilt half-disc. The two long lines follow the wing sweep.
-for i,(a,b,c,d,e,f) in enumerate([
-    (.69,.027,.80,.055,.91,.14),(.74,.068,.88,.18,.96,.31),
-    (.73,.10,.832,.27,.94,.66),(.69,.145,.775,.31,.83,.63),
-    (.65,.15,.732,.31,.70,.53),(.56,.175,.52,.29,.42,.42),
-    (.52,.20,.51,.32,.47,.46),(.46,.17,.40,.29,.29,.46)]):
-    trace('R.Sunray',rcap,[(0,.59,.025),(.34,a,b),(.7,c,d),(1,e,f)],
-          3.3 if i==5 else 3.1 if i==2 else 1.7,1.2 if i==5 else .58)
-trace('R.Wing.Ridge',rcap,[(0,.60,.045),(.35,.622,.22),(.71,.643,.393),(1,.607,.51)],5.4,1.6,False)
-trace('R.Wing.Ray',rcap,[(0,.64,.03),(.35,.718,.23),(.71,.765,.42),(1,.66,.554)],2.7,.77)
-for u,v in [(.14,.24),(.28,.18),(.43,.21),(.60,.32),(.88,.57)]:
-    trace('R.Fan',wcap,[(0,.04,.94),(.52,.43*u,.46+.45*u),(1,u,v)],2.12)
-trace('R.SweptFillet',rcap,[(0,.17,.945),(.32,.29,.78),(.73,.50,.64),(1,.61,.51)],2.5,.7)
-for i in range(4):
-    trace('R.ReturnRay',rcap,[(0,.24+.12*i,.985),(.45,.40+.10*i,.82),(1,.60,.50)],3.9 if i==1 else 1.25,.8)
+for u,v in [(.485,.35),(.397,.385)]:
+    trace('R.Sunray',rcap,[(0,.406,.048),(.48,.407+.36*(u-.397),.206),(1,u,v)],1.05,.36)
+trace('R.Wing.Ridge',rcap,[(0,.423,.055),(.2,.501,.166),(.38,.545,.251),(.6,.59,.332),
+      (.78,.621,.392),(.91,.621,.452),(1,.608,.503)],6.2,1.95,False)
+trace('R.Wing.Ray',rcap,[(0,.43,.046),(.18,.597,.123),(.34,.699,.183),(.54,.758,.284),
+      (.71,.779,.39),(.84,.746,.455),(.93,.703,.487),(1,.648,.508)],3.25,1.06,False)
+trace('R.Sunray',rcap,[(0,.43,.043),(.24,.578,.156),(.56,.681,.291),(.83,.694,.398),(1,.662,.463)],1.1,.38)
+trace('R.Sunray',rcap,[(0,.435,.04),(.105,.682,.092),(.19,.806,.18),(.29,.874,.33),
+      (.4,.898,.47),(.5,.881,.605),(.61,.837,.731),(.69,.775,.814),
+      (.8,.641,.89),(.91,.433,.938),(1,.205,.97)],2.05,.74,False)
+trace('R.Sunray',rcap,[(0,.449,.037),(.29,.759,.067),(.5,.889,.189),(.75,.955,.44),(1,.974,.757)],1.28,.45)
+for u,v in [(.06,.107),(.073,.178),(.094,.263),(.136,.343),(.201,.385)]:
+    trace('R.Fan',rcap,[(0,.36,.048),(.46,(u+.318)*.5,.48*v),(1,u,v)],1.46,.5)
+trace('R.Foreleaf.Ridge',rcap,[(0,.368,.049),(.27,.325,.17),(.52,.276,.285),(.79,.187,.41),(1,.042,.489)],5.25,1.52,False)
+trace('R.SweptFillet',rcap,[(0,.203,.97),(.15,.252,.901),(.35,.368,.82),(.55,.497,.754),
+      (.74,.568,.674),(.9,.617,.582),(1,.615,.507)],6.3,1.85,False)
+trace('R.ReturnRay',rcap,[(0,.209,.969),(.24,.386,.89),(.46,.56,.831),(.66,.692,.747),
+      (.82,.732,.657),(.94,.697,.564),(1,.65,.51)],3.1,1.05,False)
+trace('R.ReturnRay',rcap,[(0,.213,.972),(.47,.574,.952),(.8,.811,.941),(1,.939,.906)],1.14,.42)
 trace('L.Crest',lcap,[(0,.01,.5),(.47,.38,.5),(.69,.62,.5),(1,.98,.5)],3.2,.8,False)
 for v in (.24,.76):
     trace('L.Scroll',lcap,[(0,.03,v),(.48,.26,.5+(v-.5)*.83),(1,.61,.5+(v-.5)*.45)],1.05)
 for v in (.035,.965):
     trace('L.Fold',lcap,[(0,.065,v),(.45,.36,.5+(v-.5)*.72),(.78,.55,.5+(v-.5)*.18),(1,.62,.5)],3.85,1.05)
-for label,cap in [('L',lcap),('R',rcap)]:
-    for v in (.12,.26,.40,.6,.74,.88):
-        p,n=sample(cap,.925,v)
-        stud(label+'.Pauldron.Pin',p,n,1.48)
+for v in (.12,.26,.40,.6,.74,.88):
+    p,n=sample(lcap,.925,v)
+    stud('L.Pauldron.Pin',p,n,1.48)
 for (label,layer),cap in lames.items():
     for v in ((.09,.26,.42,.58,.74,.91) if label=='L' else (.08,.21,.34,.47,.60,.73,.86,.94)):
         p,n=sample(cap,.875 if layer else .89,v)
@@ -339,24 +437,6 @@ for r,z in [(20,-10),(20,0),(19,1),(16,1),(15,0),(14,1),(10,3.4),(5,4.8),(.1,5.2
         verts.append(centre+[.937*r*cos(a)-.35*z,-.35*r*cos(a)-.937*z+.24*r*sin(a),r*sin(a)])
 faces=[(i*49+j,i*49+j+1,i*49+j+50,i*49+j+49) for i in range(8) for j in range(48)]
 mesh('R.Sun.Dome',verts,[tuple(reversed(f)) for f in faces],[m for m in [1,3,1,2,3,1,1,1] for j in range(48)])
-
-# A folded web supports the raised leaf on the main shell.
-main=tree(plates[1])[0]
-for k in (-1,0):
-    edge=W[k]-wcap[1][k]*.85
-    foot=[]
-    for p in edge:
-        q=main.find_nearest(Vector(p*.001))[0]
-        foot.append(np.array(q)*1000)
-    foot=np.array(foot)
-    for j in range(48,65):
-        q=(j-48)/16
-        foot[j]+=q*q*(edge[j]-foot[j])*.98
-    for _ in range(8): foot[1:-1]+=.22*(foot[2:]+foot[:-2]-2*foot[1:-1])
-    rows=np.array([edge*(1-t)+foot*t for t in np.linspace(0,1,10)])
-    faces=[(j,j+1,j+66,j+65) for a in range(9) for j in range(a*65,a*65+64)]
-    if k==0: faces=[tuple(reversed(f)) for f in faces]
-    mesh('R.Foreleaf.Web',rows.reshape(-1,3),faces,[1 if i<64 else 0 for i in range(len(faces))])
 
 # Turn the flared rim back over the swept upper arm rather than extending the arm.
 base=R-rcap[1]*2.37
@@ -397,6 +477,9 @@ for layer in range(2):
     assert l.data!=r.data and l.data.users==r.data.users==1
     assert r.dimensions.y > l.dimensions.y + .015
     print('CHECK extents',layer,tuple(round(d*1000,1) for o in (l,r) for d in o.dimensions))
+if from_source:
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Hero1-Shoulders.blend'),compress=True)
+    sys.exit(0)
 target=Vector((0,.005,.918))
 cams={}
 for name,d in [('Front',(0,-1,0)),('Left',(1,0,0)),('Right',(-1,0,0)),('Back',(0,1,0)),('Top',(0,0,1)),('Oblique',(-.63,-1,.26))]:
@@ -461,7 +544,7 @@ section{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:18px auto}
 figure{background:#fbf9f8;margin:0}figcaption{padding:11px 16px;background:#30353a;color:#ffedd6}
 img,svg{display:block;width:100%}#Left,#Right{max-width:1060px}</style>
 <h2>Hero1　/　双肩甲</h2><p>左右以角色自身为准。左右肩甲和上臂叠甲分别放样。原画中的头盔、前臂与手部未纳入本轮。整体预览中右大腿为镜像参考。</p>"""
-art='../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
+art='../../../../../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
 for v,label,file,w,h,box in [
     ('Front','正面','01-front',941,1672,'117 122 706 452'),
     ('Top','上视 · 面朝下','05-top',1774,887,'200 -93 1374 880'),

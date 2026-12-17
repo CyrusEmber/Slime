@@ -6,12 +6,12 @@ from pathlib import Path
 if __package__:
     from .model_records import PRODUCTION, local, digest
     from .model_body import key, anchor
-    from .model_context import resolve, read
+    from .model_context import resolve, read, verified_checks
     from .model_spatial import write_record
 else:
     from model_records import PRODUCTION, local, digest
     from model_body import key, anchor
-    from model_context import resolve, read
+    from model_context import resolve, read, verified_checks
     from model_spatial import write_record
 
 
@@ -60,15 +60,10 @@ def assemble(root, blender, selector='latest', confirmed=False):
             raise RuntimeError(proc.stdout[-3000:].decode(errors='replace'))
         files = ['checks.json', *(view+'.png' for view in config['views'])]
         write_record(manifest, {name: digest(folder / name) for name in files})
-    for name, sha in read(manifest).items():
-        if digest(local(folder, name)) != sha:
-            raise ValueError(f'Stale assembly file: {name}')
-    checks = read(folder / 'checks.json')
+    checks = verified_checks(folder, config)
     poses = [checks['static'], *checks['motion']]
-    if [row['angle'] for row in poses] != config['poses']:
-        raise ValueError('Missing poses')
     hits = [(row['angle'], name, item['intersections']) for row in poses
             for name, item in row['checks'].items() if item['intersections']]
     return dict(id=folder.name, mode=config['mode'], revisions=config['revisions'],
                 path=folder.relative_to(root).as_posix(), issues=hits, untested=checks['untested'],
-                joints=checks['joints'], static=checks['static'])
+                joints=checks['joints'], static=checks['static'], motion=checks['motion'], clearance=checks['clearance'])

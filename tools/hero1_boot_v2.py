@@ -1,21 +1,23 @@
 """Blender background, run from repo root with -P tools/hero1_boot_v2.py -- --refined for v5."""
 from pathlib import Path
+import sys
+import shutil
 import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from math import pi, sin, cos
 root=Path(__file__).resolve().parents[1]
-import sys, shutil
 refined='--refined' in sys.argv
 detail='--detail' in sys.argv or refined
 shallow='--shallow' in sys.argv or detail
 version='v5' if refined else 'v4' if detail else 'v3' if shallow else 'v2'
-out=root/'build'/('hero1_boot_'+version)
-out.mkdir(exist_ok=True)
+out=root/'assets/models/production/hero1/work'/('hero1_boot_'+version)
+out.mkdir(parents=True,exist_ok=True)
 shutil.copyfile(root/'ref/art-direction/传奇/Ashen Pilgrim/Boot-Concept.png',out/'Concept.png')
-bpy.ops.wm.open_mainfile(filepath=str(out.parent/'hero1_greave/Hero1-Greave-L.blend'))
-scene=bpy.context.scene
+sys.path.insert(0, str(root / "tools"))
+from hero1_source import open_armor
+scene = open_armor(root, 'boot')
 knee=bpy.data.objects['Knee.Cap.L'].users_collection[0]
 ref=bpy.data.collections['01 | GLB']
 shin=bpy.data.collections['04 | Greave.L']

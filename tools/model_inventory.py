@@ -93,7 +93,14 @@ def script_paths(path):
             if name.startswith(('hero1_', 'ashen_dawn_')):
                 if path.name == 'model_board.py':
                     continue
-                name = 'output/' + name
+                if 'out.parent' in line and '/work' in text:
+                    model = 'hero1' if name.startswith('hero1_') else 'ashen_dawn'
+                    name = f'assets/models/production/{model}/work/{name}'
+                else:
+                    name = 'output/' + name
+            if 'out.parent' in line and '.is_file()' in line and 'Study-' in line:
+                yield number, name, 'optional_view'
+                continue
             yield number, name, 'destination' if re.match(r'\s*(?:out|OUT)\s*:?=', line) else 'script'
         for name in re.findall(r'''g\.out\s*/\s*['"]([^'"]+)['"]''', line):
             yield number, 'output/ashen_dawn_02/' + name, 'script'
@@ -104,7 +111,7 @@ def script_paths(path):
                 yield number, probe[1] + name, 'script'
 
 
-def blend_paths(blender, paths):
+def blend_paths(blender, paths, origins=None):
     command = [blender, '--background', '--factory-startup', '--disable-autoexec', '--python-exit-code', '1',
                '--python', str(Path(__file__).with_name('model_blend_paths.py')), '--', *map(str, paths)]
     result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -112,7 +119,9 @@ def blend_paths(blender, paths):
         raise RuntimeError(result.stdout[-2000:].decode(errors='replace'))
     for line in result.stdout.splitlines():
         if line.startswith(b'MODEL_PATHS '):
-            source, external, packed = json.loads(line[12:])
+            source, external, packed, weak = json.loads(line[12:])
+            if origins is not None:
+                origins[Path(source)] = weak
             yield Path(source), external, packed
 
 
@@ -163,8 +172,9 @@ def inventory(root, blender=None):
         except OSError as error:
             unreadable[name] = str(error)
     if blender and blends:
-        for source, external, packed in blend_paths(blender, blends):
-            entries[source.relative_to(root).as_posix()]['packed'] = packed
+        origins = {}
+        for source, external, packed in blend_paths(blender, blends, origins):
+            entries[source.relative_to(root).as_posix()].update(packed=packed, appended_from=origins[source])
             for name in external:
                 edge(source, Path(name).as_posix(), 'blend')
     for path in initial.symmetric_difference(files(root)):
@@ -185,6 +195,8 @@ def inventory(root, blender=None):
                    active_writes=sorted(active), unreadable=unreadable, unchecked_blends=unchecked,
                    archive_present=(root / board.ARCHIVE).is_dir(),
                    dependencies=dict(Counter(d['state'] for d in dependencies if d['kind'] != 'destination')),
+                   optional_views=sorted({d['path'] for d in dependencies
+                                          if d['kind'] == 'optional_view' and d['state'] == 'missing'}),
                    missing_inputs=sorted({d['path'] for d in dependencies
-                                          if d['kind'] != 'destination' and d['state'] == 'missing'}))
+                                          if d['kind'] not in ('destination', 'optional_view') and d['state'] == 'missing'}))
     return dict(dry_run=True, summary=summary, files=list(entries.values()), dependencies=dependencies)

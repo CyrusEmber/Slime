@@ -10,6 +10,7 @@ from tools.model_records import Camera, Media, Model, PRODUCTION, Revision, dige
 from tools.model_context import context, resolve
 from tools.model_progress import review, summarize
 from tools.model_compare import capture_key, compose
+from tools.model_migration import copy_verified, mappings, stage_work, rehearse
 from PIL import Image
 
 
@@ -122,6 +123,25 @@ class ProductionTest(unittest.TestCase):
         self.assertEqual(result['summary']['missing_inputs'], ['output/ashen_dawn_02/Ashen Dawn - Greave Assembly.blend',
                                                               'output/hero1_shoulders_v5/a.blend'])
 
+    def test_migration_preflights_full_restore(self):
+        alias = self.file('output/hero1_shoulders_v5/V4-Front.png')
+        archived = self.file('_backup/model-board/hero1_helmet_v3/Front.png')
+        self.file('output/unrelated/photo.png')
+        rows = list(mappings(model_inventory.inventory(self.root)))
+        stage, target = self.root / 'stage', self.root / 'restored'
+        self.assertEqual(copy_verified(self.root, stage, rows), 2)
+        undo = [(b, a, sha) for a, b, sha in rows]
+        conflict = self.file(target / undo[-1][1], b'owner')
+        with self.assertRaisesRegex(ValueError, 'Conflicting migration'):
+            copy_verified(stage, target, undo)
+        self.assertFalse((target / undo[0][1]).exists())
+        self.assertEqual(conflict.read_bytes(), b'owner')
+        clean = self.root / 'clean'
+        self.assertEqual(copy_verified(stage, clean, undo), 2)
+        for path in (alias, archived):
+            self.assertEqual(digest(clean / path.relative_to(self.root)), digest(path))
+        self.assertFalse((clean / 'output/unrelated').exists())
+
     def test_modified_during_scan(self):
         name = 'output/ashen_dawn_02/Front.png'
         self.file(name)
@@ -129,6 +149,32 @@ class ProductionTest(unittest.TestCase):
             result = model_inventory.inventory(self.root)
         self.assertEqual(result['summary']['active_writes'], [name])
         self.assertIsNone(result['files'][0]['sha256'])
+
+    def test_work_migration_and_archive_shadow(self):
+        legacy = self.file('output/hero1_helmet_v1/Front.png')
+        self.file('output/hero1_shoulders_v5/V4-Front.png')
+        self.file('output/hero1_shoulders_v4/Study-Left.png')
+        self.file('output/other/log.txt')
+        with patch('tools.model_migration.blend_paths', return_value=[]):
+            self.assertEqual(stage_work(self.root, 'blender')['copied'], 3)
+            self.assertEqual(rehearse(self.root, 'blender')['restored'], 3)
+        folder = self.root / PRODUCTION / 'hero1/work/hero1_helmet_v1'
+        images = model_board.scan(self.root)[1].values()
+        self.assertIn(folder / 'Front.png', images)
+        self.assertNotIn(legacy, images)
+        self.assertIn(folder.parent / 'hero1_shoulders_v5/V4-Front.png', images)
+        name = folder.name
+        model_board.move(self.root, name, False)
+        self.assertTrue(legacy.exists())
+        self.assertNotIn(legacy, model_board.scan(self.root)[1].values())
+        model_board.move(self.root, name, True)
+        self.file('tools/hero1_cloth.py', b"base=root/'assets/models/production/hero1/work/hero1_helmet_v1/Front.png'")
+        with self.assertRaisesRegex(ValueError, 'hero1_cloth.py'):
+            model_board.move(self.root, name, False)
+        (folder / 'Front.png').write_bytes(b'new work')
+        with self.assertRaisesRegex(ValueError, 'Conflicting migration'):
+            stage_work(self.root, 'blender')
+        self.assertEqual((folder / 'Front.png').read_bytes(), b'new work')
 
     def test_review_counts_and_pins(self):
         self.revision('hero1', 'v2').publish(self.root)

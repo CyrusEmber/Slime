@@ -1,15 +1,17 @@
 """Blender background, run from repo root with -P tools/hero1_greave.py."""
 from pathlib import Path
+import sys
 import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from math import pi, sin, cos
 root=Path(__file__).resolve().parents[1]
-out=root/'build/hero1_greave'
-out.mkdir(exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(out.parent/'hero1_knee_lower/Hero1-Knee-Parts-L.blend'))
-scene=bpy.context.scene
+out=root/'assets/models/production/hero1/work/hero1_greave'
+out.mkdir(parents=True,exist_ok=True)
+sys.path.insert(0, str(root / "tools"))
+from hero1_source import open_armor, show_original
+scene = open_armor(root, 'greave')
 knee=bpy.data.objects['Knee.Cap.L'].users_collection[0]
 ref=bpy.data.collections['01 | GLB']
 target=Vector((.115,.001,.25))
@@ -220,7 +222,7 @@ figure{margin:0;background:#fff}figcaption{background:#30353a;color:#ffedd6;padd
 svg,img{width:100%;display:block}a{color:#f7d9a9}#Oblique{grid-template-columns:repeat(2,1fr);max-width:760px}
 </style><header>ASHEN PILGRIM　 /　 HERO 1　 /　 LEFT</header>
 <h1>左小腿甲与膝甲</h1><p>V5 原画等比放大。原 GLB 与新版共用正交机位。原图中可见的靴甲、膝窝软衬和大腿甲未纳入本轮。点击渲染图可查看原尺寸。</p>"""
-art='../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
+art='../../../../../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
 for view,title,file,w,h,box in [
     ('Front','正面','01-front',941,1672,'489 989 260 520'),
     ('Left','外侧','02-left',933,1686,'359 981 265 530'),
@@ -257,5 +259,5 @@ bpy.ops.wm.save_as_mainfile(filepath=str(out/'Hero1-Greave-L.blend'),compress=Tr
 render('Study')
 scene.cycles.samples=6
 knee.hide_render=group.hide_render=True
-ref.hide_render=ref.hide_viewport=False
+show_original(root, ref)
 render('GLB')
