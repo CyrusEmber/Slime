@@ -1,17 +1,19 @@
 """Run with blender -b --factory-startup --python-exit-code 1 -P tools/hero1_knee_parts.py.
-Uses the approved cap in build/hero1_knee_loft. Coordinates are (front x, side x, screen y).
+Uses the approved cap from Hero1-Armor.blend. Coordinates are (front x, side x, screen y).
 """
 from pathlib import Path
+import sys
 import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 root = Path(__file__).resolve().parents[1]
-out = root/'build/hero1_knee_parts'
-out.mkdir(exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(out.parent/'hero1_knee_loft/Hero1-Knee-L.blend'))
-scene = bpy.context.scene
+out = root/'assets/models/production/hero1/work/hero1_knee_parts'
+out.mkdir(parents=True,exist_ok=True)
+sys.path.insert(0, str(root / "tools"))
+from hero1_source import open_armor
+scene = open_armor(root, 'knee')
 cap = bpy.data.objects['Knee.Cap.L']
 coll = cap.users_collection[0]
 origin = np.array([.1,-.026,.38])

@@ -1,6 +1,6 @@
 # 左膝主甲 · 原位贴面首轮
 
-从仓库根目录运行 `blender --background --factory-startup --python-exit-code 1 --python tools/hero1_knee.py`。结果位于 `build/hero1_knee_fit/`，打开 `review.html` 查看。编辑前另存工作副本。
+从仓库根目录运行 `blender --background --factory-startup --python-exit-code 1 --python tools/hero1_knee.py`。结果位于 `assets/models/production/hero1/work/hero1_knee_fit/`，打开 `review.html` 查看。编辑前另存工作副本。
 
 固定原 GLB 世界变换，正面手工标注金边内侧、横折线及下尖，沿前视射线贴合原网格，在接近侧向的外边界引入左视深度约束。旧网格上的折痕、裂口局部用邻域采样修平。中央独立布置槽唇与槽底。当前只交付主甲外表面，未做厚度、金边、侧翼和下护片。
 

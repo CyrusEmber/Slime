@@ -8,10 +8,11 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
 root=Path(__file__).resolve().parents[1]
-out=root/'build/hero1_fauld'
-out.mkdir(exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(out.parent/'hero1_cuisse_v2/Hero1-Cuisse-L.blend'))
-scene=bpy.context.scene
+out=root/'assets/models/production/hero1/work/hero1_fauld'
+out.mkdir(parents=True,exist_ok=True)
+sys.path.insert(0, str(root / "tools"))
+from hero1_source import open_armor
+scene = open_armor(root, 'fauld')
 ref,knee,shin,boot=[bpy.data.collections[k] for k in ('01 | GLB','02 | Left knee','04 | Greave.L','05 | Boot.L')]
 thigh=bpy.data.collections['06 | Cuisse.L']
 group=bpy.data.collections.new('07 | Fauld')
@@ -335,7 +336,7 @@ section{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:18px auto}
 figure{background:#fbf9f8;margin:0}figcaption{padding:11px 16px;background:#30353a;color:#ffedd6}
 img,svg{display:block;width:100%}</style><h2>Hero1　/　裙甲</h2>
 <p>左图为 V5 原画，右图为 Blender 正交渲染。右大腿仅作镜像预览。腰上部分及手臂未制作。</p>"""
-art='../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
+art='../../../../../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
 for v,label,file,w,h,box in [('Front','正面','01-front',941,1672,'243 531 455 364'),
     ('Left','左侧','02-left',933,1686,'233 541 460 368'),('Back','背面','04-back',933,1686,'236 545 460 368')]:
     page+=f'<section id="{v}"><figure><figcaption>V5 原画　/　{label}</figcaption><svg viewBox="{box}"><image href="{art}{file}.png" width="{w}" height="{h}"/></svg></figure>'

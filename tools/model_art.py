@@ -19,10 +19,8 @@ else:
 
 
 VIEWS = ('front', 'left', 'right', 'back', 'top')
-DESIGNS = {'ashen_dawn': ('silver_hd', 'tripo_v5'), 'hero1': ('tripo_v5', 'pauldron_v5_05', 'knee_hd', 'cloth_v3')}
+DESIGNS = {'ashen_dawn': ('silver_hd',), 'hero1': ('tripo_v5', 'pauldron_v5_05', 'knee_hd', 'cloth_v3')}
 V5 = ART / 'Tripo-v5-final-HD'
-GREAVE = {'front': (625, 52, 1581, -3), 'left': (505, 54, 1590, 13),
-          'right': (437, 41, 1645, -6), 'back': (318, 51, 1598, 11)}
 SILVER = {'front': ('01-front', 471, 13, 1616), 'left': ('02-right', 464, 19, 1652),
           'back': ('03-back', 473, 15, 1650)}
 SHOULDER = {'front': (20, 0, 650, 560), 'right': (638, 0, 1254, 560),
@@ -34,30 +32,17 @@ def annotations(model, design):
         raise ValueError(f'Unknown design for {model}: {design}')
     entries = {}
     if model == 'ashen_dawn':
-        if design == 'silver_hd':
-            for view, (file, axis, top, sole) in SILVER.items():
-                master = ART / 'Ashen Dawn/Silver-HD' / (file+'.png')
-                scale = (sole-top)/1545
-                for part, x, depth, h, w, r in [('greave_l', 120, -18, 1220, 240, 480),
-                                                ('leg_l', 105, 5, 940, 260, 500)]:
-                    cx = axis+scale*{'front': x, 'left': depth, 'back': -x}[view]
-                    cy = top+h*scale
-                    box = (cx-w*scale/2, cy-r*scale/2, cx+w*scale/2, cy+r*scale/2)
-                    entries[part, view] = dict(master=master, box=box, size=(w*2, r*2), mirrored=view == 'left',
-                                               anchors=[axis, top, sole], quality='estimated')
-                entries['whole', file[3:]] = dict(master=master)
-        else:
-            if __package__:
-                from .ashen_dawn_shin import visible_region
-            else:
-                from ashen_dawn_shin import visible_region
-            for view, (cx, top, sole, shift) in GREAVE.items():
-                scale = (sole-top)/1545
-                box = (cx-120*scale, top+980*scale, cx+120*scale, top+1460*scale)
-                entries['greave_l', view] = dict(master=V5 / f'0{VIEWS.index(view)+1}-{view}.png', box=box,
-                                                  size=(480, 960), shift=shift, anchors=[cx, top, sole],
-                                                  quality='estimated', occluded=view == 'right',
-                                                  region=visible_region(view.title()))
+        for view, (file, axis, top, sole) in SILVER.items():
+            master = ART / 'Ashen Dawn/Silver-HD' / (file+'.png')
+            scale = (sole-top)/1545
+            for part, x, depth, h, w, r in [('greave_l', 120, -18, 1220, 240, 480),
+                                            ('leg_l', 105, 5, 940, 260, 500)]:
+                cx = axis+scale*{'front': x, 'left': depth, 'back': -x}[view]
+                cy = top+h*scale
+                box = (cx-w*scale/2, cy-r*scale/2, cx+w*scale/2, cy+r*scale/2)
+                entries[part, view] = dict(master=master, box=box, size=(w*2, r*2), mirrored=view == 'left',
+                                           anchors=[axis, top, sole], quality='estimated')
+            entries['whole', file[3:]] = dict(master=master)
     elif design == 'pauldron_v5_05':
         for view, box in SHOULDER.items():
             entries['shoulder_r', view] = dict(master=ART / 'Right-Pauldron-V5-Design-05.png', box=box,

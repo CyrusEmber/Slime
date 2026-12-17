@@ -1,0 +1,143 @@
+{
+  "model": "ashen_dawn",
+  "design": "tripo_v5",
+  "part": "greave_l",
+  "view": "front",
+  "side": "left",
+  "visibility": "visible",
+  "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/Tripo-v5-final-HD/01-front.png",
+  "master_sha256": "ea778ce5b5207e38dd2c6792bbd69eec17f99f7e282cbde190d2f580ae7c92c6",
+  "crop": [
+    506,
+    1021,
+    744,
+    1497
+  ],
+  "context": [
+    410,
+    925,
+    840,
+    1593
+  ],
+  "size": [
+    480,
+    960
+  ],
+  "margin_px": 96,
+  "transform": [
+    [
+      2.020928711576193,
+      0,
+      -1026.0804447351206
+    ],
+    [
+      0,
+      2.0209287115761936,
+      -2065.088293001962
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [
+    625,
+    52,
+    1581
+  ],
+  "mirrored": false,
+  "source_view": "front",
+  "source_side": "left",
+  "dedicated": false,
+  "quality": "estimated",
+  "mask_method": "review visibility polygon intersected with foreground estimate",
+  "registration": 1,
+  "region": [
+    [
+      76,
+      156
+    ],
+    [
+      125,
+      202
+    ],
+    [
+      180,
+      248
+    ],
+    [
+      215,
+      280
+    ],
+    [
+      251,
+      235
+    ],
+    [
+      290,
+      176
+    ],
+    [
+      312,
+      137
+    ],
+    [
+      463,
+      137
+    ],
+    [
+      463,
+      960
+    ],
+    [
+      368,
+      960
+    ],
+    [
+      377,
+      928
+    ],
+    [
+      369,
+      901
+    ],
+    [
+      332,
+      865
+    ],
+    [
+      283,
+      837
+    ],
+    [
+      240,
+      869
+    ],
+    [
+      192,
+      925
+    ],
+    [
+      186,
+      960
+    ],
+    [
+      0,
+      960
+    ],
+    [
+      0,
+      135
+    ]
+  ],
+  "id": "f9df9cce967c71d64b2f",
+  "directory": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f",
+  "files": {
+    "context.png": "ad0f6cdac9d509f8360739080ea6c566aedd8bde68bdb060194d34b2c2c5c8e0",
+    "crop.png": "2816ef6323e07712d1d9661f8628944cefa06629b02e5dfbf31b8ca314832c1c",
+    "mask.png": "1cb60bfc7c8842cc33ca406011b107cbb6ea87c0ad0f7a199b078dd63c22db9e",
+    "registered.png": "11b303ae6979e5ad4c736d714120d62c9f2c5aeb4df410908f7f338372fcc81a",
+    "visibility.png": "8a2dc9ca3dc8dd70fcdcbdaacf0f97dfbac8e39915edc6762e42f99c906e437d"
+  }
+}

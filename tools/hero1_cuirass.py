@@ -8,10 +8,11 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
 root=Path(__file__).resolve().parents[1]
-out=root/'build/hero1_cuirass_v3'
-out.mkdir(exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(out.parent/'hero1_fauld/Hero1-Fauld.blend'))
-scene=bpy.context.scene
+out=root/'assets/models/production/hero1/work/hero1_cuirass_v3'
+out.mkdir(parents=True,exist_ok=True)
+sys.path.insert(0, str(root / "tools"))
+from hero1_source import open_armor
+scene = open_armor(root, 'cuirass')
 ref,knee,shin,boot=[bpy.data.collections[k] for k in ('01 | GLB','02 | Left knee','04 | Greave.L','05 | Boot.L')]
 thigh=bpy.data.collections['06 | Cuisse.L']
 fauld=bpy.data.collections['07 | Fauld']
@@ -398,17 +399,20 @@ page="""<!doctype html><html lang="zh"><meta charset="utf-8"><title>Hero1 胸甲
 section{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:18px auto}
 figure{background:#fbf9f8;margin:0}figcaption{padding:11px 16px;background:#30353a;color:#ffedd6}
 img,svg{display:block;width:100%}</style><h2>Hero1　/　胸甲</h2>
-<p>前四组为修改前后，之后为 V5 原画与新版。右大腿仅作镜像预览。本轮只制作胸背甲、领甲和腰部衔接，未加肩甲、头盔与手臂。</p>"""
-art='../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
-page+='<section id="Waist">'
-for path,label in [('../hero1_cuirass_v2/','修改前'),('','修改后')]:
-    page+=f'<figure><figcaption>{label}　/　侧腰</figcaption><svg viewBox="236 815 820 392"><image href="{path}Study-Left.png" width="1300" height="1300"/></svg></figure>'
-page+='</section>'
-for v,title in [('Front','正面'),('Left','侧面'),('Back','背面')]:
-    page+=f'<section id="Delta{v}">'
+<p>V5 原画与新版。右大腿仅作镜像预览。本轮只制作胸背甲、领甲和腰部衔接，未加肩甲、头盔与手臂。</p>"""
+art='../../../../../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
+if all((out.parent/'hero1_cuirass_v2'/f'Study-{v}.png').is_file() for v in ('Front', 'Left', 'Back')):
+    page+='<section id="Waist">'
     for path,label in [('../hero1_cuirass_v2/','修改前'),('','修改后')]:
-        page+=f'<figure><figcaption>{label}　/　{title}</figcaption><img src="{path}Study-{v}.png"></figure>'
+        page+=f'<figure><figcaption>{label}　/　侧腰</figcaption><svg viewBox="236 815 820 392"><image href="{path}Study-Left.png" width="1300" height="1300"/></svg></figure>'
     page+='</section>'
+    for v,title in [('Front','正面'),('Left','侧面'),('Back','背面')]:
+        page+=f'<section id="Delta{v}">'
+        for path,label in [('../hero1_cuirass_v2/','修改前'),('','修改后')]:
+            page+=f'<figure><figcaption>{label}　/　{title}</figcaption><img src="{path}Study-{v}.png"></figure>'
+        page+='</section>'
+else:
+    page += '<p>缺少 V2 历史视图，仅展示原画和当前装配。</p>'
 for v,label,file,w,h,box in [('Front','正面','01-front',941,1672,'233 202 475 475'),
     ('Left','左侧','02-left',933,1686,'237 202 475 475'),('Back','背面','04-back',933,1686,'230 202 475 475')]:
     page+=f'<section id="{v}"><figure><figcaption>V5 原画　/　{label}</figcaption><svg viewBox="{box}"><image href="{art}{file}.png" width="{w}" height="{h}"/></svg></figure>'

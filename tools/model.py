@@ -18,9 +18,14 @@ def main():
     scan = commands.add_parser('inventory', help='Read-only legacy inventory')
     scan.add_argument('--blender', help='Inspect embedded dependencies in background Blender')
     scan.add_argument('--summary', action='store_true')
+    rehearsal = commands.add_parser('rehearse', help='Test a full output restore in temporary storage')
+    rehearsal.add_argument('--blender', required=True)
+    work = commands.add_parser('stage-work', help='Copy legacy builder work without replacing existing files')
+    work.add_argument('--blender', required=True)
     spatial = commands.add_parser('analyze', help='Measure the pinned original GLB')
     spatial.add_argument('model', choices=('hero1', 'ashen_dawn'))
     spatial.add_argument('--views', help='Comma-separated source projections, e.g. front,left')
+    spatial.add_argument('--review', action='store_true', help='Build Hero1 board source views')
     art = commands.add_parser('register', help='Prepare annotated reference views')
     art.add_argument('model', choices=('hero1', 'ashen_dawn'))
     art.add_argument('--design', required=True)
@@ -50,6 +55,21 @@ def main():
     assembly.add_argument('--confirmed', action='store_true')
     assembly.add_argument('--blender', default='blender')
     args = parser.parse_args()
+    if args.command == 'stage-work':
+        if __package__:
+            from .model_migration import stage_work
+        else:
+            from model_migration import stage_work
+        result = stage_work(ROOT, args.blender)
+    if args.command == 'rehearse':
+        if __package__:
+            from .model_migration import rehearse
+        else:
+            from model_migration import rehearse
+        result = rehearse(ROOT, args.blender)
+        if result['unresolved_links'] or result['missing_inputs'] or result['active_writes']:
+            print(json.dumps(result, indent=2))
+            raise SystemExit(1)
     if args.command == 'assemble':
         if __package__:
             from .model_assembly import assemble
@@ -110,6 +130,14 @@ def main():
             from model_body import body, greave_sections
         report, surfaces = analyze(ROOT, args.model)
         path = write_baseline(ROOT, report)
+        if args.review:
+            if args.model != 'hero1':
+                parser.error('--review requires hero1')
+            if __package__:
+                from .model_projection import hero_previews
+            else:
+                from model_projection import hero_previews
+            hero_previews(path.parent, report, surfaces)
         record = body(report, surfaces)
         write_record(path.parent / (record['id'] + '.json'), record)
         result = dict(baseline=path.relative_to(ROOT).as_posix(), meshes=len(surfaces),

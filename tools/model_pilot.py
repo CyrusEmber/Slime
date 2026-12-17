@@ -51,6 +51,38 @@ def restore_pilot(root, target):
     return len(copies)
 
 
+def register_recaptures(root):
+    """Shin.build renders the inherited V2 plates alone in the V3 leg scene before V4."""
+    parts = local(root, PRODUCTION / 'ashen_dawn/parts')
+    old = Revision.read(root, parts / 'greave_l/v2')
+    leg = Revision.read(root, parts / 'leg_l/v3')
+    new = Revision.read(root, parts / 'greave_l/v4')
+    if (new.dependencies.get('leg_l') != leg.version or leg.dependencies.get('greave_l') != old.version
+            or new.parent != old.version or not old.baseline == leg.baseline == new.baseline):
+        raise ValueError('Unexpected greave lineage')
+    hashes = {}
+    for revision in (old, leg, new):
+        blend = local(revision.directory(root), revision.inputs['blend'])
+        hashes[revision.id] = digest(blend)
+        if hashes[revision.id] != revision.inputs['rollback'][revision.inputs['legacy']+'/'+blend.name]:
+            raise ValueError(f'Stale snapshot: {blend}')
+    folder = new.directory(root)
+    views = {}
+    for camera in new.cameras:
+        name = '03-'+camera.view+'.png'
+        path = local(folder, Path(new.inputs['blend']).parent / name)
+        sha = new.inputs['rollback'][new.inputs['legacy']+'/'+name]
+        if digest(path) != sha:
+            raise ValueError(f'Stale recapture: {path}')
+        with Image.open(path) as image:
+            if list(image.size) != camera.settings['size']:
+                raise ValueError(f'Unexpected dimensions: {path}')
+            image.verify()
+        views[camera.view.lower()] = dict(path=path.relative_to(folder).as_posix(), sha256=sha,
+                                          camera=key(vars(camera)))
+    write_record(folder / 'recaptures.json', dict(subject=old.id, host=new.id, hashes=hashes, views=views))
+
+
 def stage(root, blender):
     root = root.resolve()
     model = Model.load(root, 'ashen_dawn')
@@ -68,7 +100,7 @@ def stage(root, blender):
     write_record(spatial / (joints['id']+'.json'), joints)
     leg = next(n['node'] for n in report['nodes'] if n['name'] == 'tripo_part_1')
     sections = greave_sections(spatial, joints, next(s for s in surfaces if s.node == leg))
-    registrations = {design: register(root, model.id, design) for design in ('silver_hd', 'tripo_v5')}
+    registration = register(root, model.id, 'silver_hd')
     projections = {view: projection(spatial, report, joints, surfaces, view) for view in ('front', 'left', 'back', 'right')}
     results = []
     for number, (part, prefix, blend, deps, changes) in enumerate(PILOT, 1):
@@ -76,7 +108,6 @@ def stage(root, blender):
         source = Path(f'output/ashen_dawn_{number:02}')
         dest = local(folder, Path('parts') / part / version)
         design = 'tripo_v5' if number == 4 else 'silver_hd'
-        registration = registrations[design]
         mapping = {name: item['sha256'] for name, item in files.items() if Path(name).parent == source}
         if (source / blend).as_posix() not in mapping:
             raise ValueError(f'Missing source: {blend}')
@@ -139,5 +170,6 @@ def stage(root, blender):
                             ['Joint frames estimated. Clearance and motion require review.'], timestamp)
         revision.publish(root)
         results.append(revision.id)
+    register_recaptures(root)
     return dict(revisions=results, verified_files=sum(len(Revision.read(root, folder / 'parts' / p / f'v{i}').inputs['rollback'])
                                                       for i, (p, *_) in enumerate(PILOT, 1)))

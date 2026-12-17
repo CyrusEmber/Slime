@@ -18,12 +18,13 @@
 - 14 个主要甲件通过静态自交、相互穿插及与胸背壳和领甲的相交检查。未覆盖全部装饰件或关节运动。旧左腿试验的活动数据不适用于当前版本。
 - 右肩翼片曲率、金纹和下缘仍待复核。整体图中的右大腿仅为试装镜像。右腿正式制作、头盔、前臂、手甲与绑定验证尚未完成。
 
-## 重建顺序
+## 独立重建
 
-直接编辑提交版无需原始 GLB。从头生成需在本地准备 `assets/models/Ledenary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb`。在仓库根目录执行以下步骤，每步读取上一阶段的工作文件。输出位于 `build/`。
+膝甲分件、胫甲、靴甲、大腿甲、裙甲、胸甲和肩甲脚本均从 `assets/models/source/Hero1-Armor.blend` 读取上游甲件，可单独运行。脚本仅在后台进程中移除待重建部分及后续集合，工作结果写入 `assets/models/production/hero1/work/`。重新生成一件不会更改整体源文件或自动传递到其他脚本。
+
+原始模型对照图另从 Hero1 清单校验并导入 GLB。独立放样研究仍可运行 `tools/hero1_knee.py -- --loft`。肩甲脚本的 `--from-source` 选项保留整体摄影棚并只保存模型。完整隔离检查可运行 `python tests/hero1_builders.py <blender.exe>`。
 
 ```powershell
-blender -b --factory-startup --python-exit-code 1 -P tools/hero1_knee.py -- --loft
 blender -b --factory-startup --python-exit-code 1 -P tools/hero1_knee_wing.py
 blender -b --factory-startup --python-exit-code 1 -P tools/hero1_greave.py
 blender -b --factory-startup --python-exit-code 1 -P tools/hero1_boot_v2.py -- --refined

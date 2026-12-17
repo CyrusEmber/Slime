@@ -52,15 +52,26 @@ def resolve(root, model, part, selector):
     return Revision.read(root, path)
 
 
+def art_design(revision):
+    # V4 used Hero1 contours. Preserve the build identity separately.
+    if (revision.model, revision.part, revision.design) == ('ashen_dawn', 'greave_l', 'tripo_v5'):
+        return 'silver_hd'
+    return revision.design
+
+
 def references(root, revision):
+    design = art_design(revision)
     index_id = revision.inputs.get('registration')
+    if design != revision.design and index_id == '2bfce06cbbc0a85b92a5':
+        # Immutable pilot registration -> the matching Silver-HD registration.
+        index_id = 'c3904369b6b0b60abb65'
     if not index_id:
         return {}
-    path = local(root, PRODUCTION / revision.model / 'reference' / revision.design / 'registered' / (index_id+'.json'))
+    path = local(root, PRODUCTION / revision.model / 'reference' / design / 'registered' / (index_id+'.json'))
     if not path.exists():
         return {}
     index = read(path)
-    if index.pop('id') != index_id or key(index) != index_id or index['design'] != revision.design or index['model'] != revision.model:
+    if index.pop('id') != index_id or key(index) != index_id or index['design'] != design or index['model'] != revision.model:
         raise ValueError(f'Conflicting registration: {path}')
     result = {}
     for row in index['views']:
@@ -83,6 +94,18 @@ def references(root, revision):
     return result
 
 
+def verified_checks(folder, config):
+    hashes = read(local(folder, 'result.json'))
+    expected = {'checks.json', *(view+'.png' for view in config['views'])}
+    if set(hashes) != expected or any(digest(local(folder, name)) != sha for name, sha in hashes.items()):
+        raise ValueError(f'Stale assembly: {folder.name}')
+    check = read(local(folder, 'checks.json'))
+    poses = [check['static'], *check['motion']]
+    if [row['angle'] for row in poses] != config['poses']:
+        raise ValueError('Missing poses')
+    return check
+
+
 def assembly_records(root, revision):
     directory = local(root, PRODUCTION / revision.model / 'assembly')
     for path in sorted(directory.glob('*/result.json')):
@@ -91,14 +114,11 @@ def assembly_records(root, revision):
         if (key(config) != folder.name or config['baseline'] != revision.baseline
                 or config['revisions'].get(revision.part) != revision.version):
             continue
-        hashes = read(local(folder, 'result.json'))
-        if any(digest(local(folder, name)) != sha for name, sha in hashes.items()):
-            raise ValueError(f'Stale assembly: {folder.name}')
-        check = read(local(folder, 'checks.json'))
+        check = verified_checks(folder, config)
         poses = [check['static'], *check['motion']]
         hits = [dict(degrees=row['angle'], interface=name, triangles=measurement['intersections'])
                 for row in poses for name, measurement in row['checks'].items() if measurement['intersections']]
-        yield dict(id=folder.name, mode=config['mode'], revisions=config['revisions'],
+        yield dict(id=folder.name, mode=config['mode'], revisions=config['revisions'], greave_design=config['design'],
                    path=folder.relative_to(root).as_posix(), views=config['views'], issues=hits,
                    untested=check['untested'], poses=[row['angle'] for row in poses], joints=check['joints'],
                    gaps_mm={k: v['sampled_gap_mm'] for k, v in check['static']['checks'].items()})
@@ -112,7 +132,8 @@ def context(root, model, part, selector, views, focus, interval=None, frame='wor
     gaps, images, cameras, anchors = [], [], {}, {}
     accepted, states = review_states(folder.parent)
     status, reason = states.get(revision.version, ('pending', ''))
-    result = dict(id=revision.id, revision=revision.version, baseline=revision.baseline, design=revision.design,
+    result = dict(id=revision.id, revision=revision.version, baseline=revision.baseline, design=art_design(revision),
+                  build_design=revision.design,
                   source=revision.source_sha256, focus=focus, units='mm', axes=['left', 'back', 'up'],
                   dependencies=revision.dependencies, anchors=anchors, cameras=cameras, images=images,
                   review=status, accepted_version=accepted, issues=list(revision.issues),
@@ -132,8 +153,8 @@ def context(root, model, part, selector, views, focus, interval=None, frame='wor
     except (OSError, ValueError) as error:
         gaps.append(dict(state='stale', input=str(error)))
         source_ok = False
-    if design and design != revision.design:
-        gaps.append(dict(state='conflict', input=design, pinned=revision.design, reason='Incompatible design'))
+    if design and design != art_design(revision):
+        gaps.append(dict(state='conflict', input=design, pinned=art_design(revision), reason='Incompatible design'))
     refs = references(root, revision)
     body = local(base, inputs['body']+'.json') if 'body' in inputs else None
     if body and body.exists() and source_ok:

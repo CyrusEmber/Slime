@@ -1,15 +1,17 @@
 """Blender background, run from repo root with -P tools/hero1_boot.py."""
 from pathlib import Path
+import sys
 import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from math import pi, sin, cos
 root=Path(__file__).resolve().parents[1]
-out=root/'build/hero1_boot'
-out.mkdir(exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(out.parent/'hero1_greave/Hero1-Greave-L.blend'))
-scene=bpy.context.scene
+out=root/'assets/models/production/hero1/work/hero1_boot'
+out.mkdir(parents=True,exist_ok=True)
+sys.path.insert(0, str(root / "tools"))
+from hero1_source import open_armor, show_original
+scene = open_armor(root, 'boot')
 knee=bpy.data.objects['Knee.Cap.L'].users_collection[0]
 ref=bpy.data.collections['01 | GLB']
 shin=bpy.data.collections['04 | Greave.L']
@@ -286,7 +288,7 @@ figure{margin:0;background:#fff}figcaption{background:#30353a;color:#ffedd6;padd
 svg,img{width:100%;display:block}a{color:#f7d9a9}#Oblique{grid-template-columns:repeat(2,1fr);max-width:760px}
 </style><header>ASHEN PILGRIM　 /　 HERO 1　 /　 LEFT</header>
 <h1>左靴甲与脚踝</h1><p>V5 原画等比放大。原 GLB 与新版共用正交机位。左脚沿原模型的外展方向放置，鞋底与后跟使用同一地面高度。点击渲染图可查看原尺寸。</p>"""
-art='../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
+art='../../../../../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
 for view,title,file,w,h,box in [
     ('Front','正面','01-front',941,1672,'522 1373 296 236.8'),
     ('Left','外侧','02-left',933,1686,'273 1362 329 263.2'),
@@ -319,7 +321,7 @@ bpy.ops.wm.save_as_mainfile(filepath=str(out/'Hero1-Boot-L.blend'),compress=True
 render('Study')
 scene.cycles.samples=6
 knee.hide_render=shin.hide_render=group.hide_render=True
-ref.hide_viewport=ref.hide_render=False
+show_original(root, ref)
 render('GLB')
 knee.hide_render=shin.hide_render=group.hide_render=False
 ref.hide_viewport=ref.hide_render=True

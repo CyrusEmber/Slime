@@ -79,6 +79,24 @@ def rasterize(surfaces, profile):
     return depth.reshape(shape), normals.reshape(*shape, 3), source.reshape(*shape, 3)
 
 
+def hero_previews(folder, report, surfaces):
+    """Whole source views at two pixels per mm for the legacy review crops."""
+    dest = folder / 'review'
+    dest.mkdir(exist_ok=True)
+    files = {}
+    for view, (horizontal, ray) in VIEWS.items():
+        profile = dict(axes=[horizontal, [0, 0, -1], ray], center_mm=[0, 0, 570],
+                       size=[1440, 2400], scale_mm=1200)
+        depth, normals, _ = rasterize(surfaces, profile)
+        light = np.array([-.4, -.6, -.7]) @ np.array(profile['axes'])
+        gray = 100 + 130*np.clip(normals @ light, 0, 1)
+        gray[~np.isfinite(depth)] = 247
+        path = dest / (view+'.png')
+        Image.fromarray(gray.astype('uint8')).save(path)
+        files[view] = digest(path)
+    write_record(dest / 'views.json', dict(source=report['inputs']['source'], files=files))
+
+
 def projection(folder, report, record, surfaces, view):
     model = report['model']
     profile = camera(model, view)

@@ -10,15 +10,15 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 if __package__:
-    from .model_compare import compare
+    from .model_compare import compare, layer, paired_layers
     from .model_progress import progress, review, summarize
-    from .model_context import assembly_records, references
-    from .model_records import histories, rank as revision_rank
+    from .model_context import art_design, assembly_records, references
+    from .model_records import PRODUCTION, Model, digest, histories, rank as revision_rank
 else:
-    from model_compare import compare
+    from model_compare import compare, layer, paired_layers
     from model_progress import progress, review, summarize
-    from model_context import assembly_records, references
-    from model_records import histories, rank as revision_rank
+    from model_context import art_design, assembly_records, references
+    from model_records import PRODUCTION, Model, digest, histories, rank as revision_rank
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = Path('ref/art-direction/传奇/Ashen Pilgrim')
@@ -62,12 +62,31 @@ def safe(path, root):
     return True
 
 
+def work_base(model, archived=False):
+    base = PRODUCTION / model
+    return base / 'archive/work' if archived else base / 'work'
+
+
 def folders(root, base):
+    # An archived working copy also shadows the retained legacy original.
+    archived = base == ARCHIVE
+    shadowed = set()
+    for model in MODELS:
+        for state in (False, True):
+            directory = root / work_base(model, state)
+            if not safe(directory, root) or not directory.is_dir():
+                continue
+            for folder in sorted(directory.iterdir()):
+                key = identify(folder.name)
+                if key and key[0] == model and safe(folder, root) and folder.is_dir():
+                    shadowed.add(folder.name)
+                    if state == archived:
+                        yield folder, key
     parent = root / base
     if safe(parent, root) and parent.is_dir():
         for folder in sorted(parent.iterdir()):
             key = identify(folder.name)
-            if key and safe(folder, root) and folder.is_dir():
+            if key and folder.name not in shadowed and safe(folder, root) and folder.is_dir():
                 yield folder, key
 
 
@@ -76,6 +95,9 @@ def move(root, name, restore):
     folder = next((p for p, _ in folders(root, source) if p.name == name), None)
     if not folder:
         raise ValueError('版本已变化，请刷新后重试。')
+    model = identify(name)[0]
+    if folder.parent != root / source:
+        target = work_base(model, not restore)
     if not restore and identify(name)[0] in MODELS:
         if __package__:
             from .model_inventory import script_paths
@@ -83,11 +105,13 @@ def move(root, name, restore):
             from model_inventory import script_paths
         consumers = set()
         for script in [*root.glob('tools/hero1*.py'), *root.glob('tools/ashen_dawn*.py'),
-                       *root.glob('tools/probe_hero1*.gd'), *root.glob('output/**/*.py')]:
+                       *root.glob('tools/probe_hero1*.gd'), *root.glob('output/**/*.py'),
+                       *root.glob('assets/models/production/*/work/**/*.py')]:
             if not safe(script, root) or script.is_relative_to(folder):
                 continue
             for _, dependency, role in script_paths(script):
-                if role != 'destination' and Path(dependency).is_relative_to(Path('output') / name):
+                if role != 'destination' and any(Path(dependency).is_relative_to(base / name)
+                                                 for base in (Path('output'), work_base(model))):
                     consumers.add(script.relative_to(root).as_posix())
         if any(p.suffix in ('.tmp', '.part', '.lock') for p in folder.rglob('*')):
             consumers.add('文件正在写入')
@@ -104,6 +128,52 @@ def move(root, name, restore):
         if not marker.exists():
             marker.touch(exist_ok=False)
     folder.rename(dest)
+
+
+# Hero1 legacy sheets have a 46 px title bar. Keep the character's left
+# arm in front/back/top views and the near arm in profile.
+ARM_BOXES = {
+    'Front': ([504, 46, 240, 396], [956, 0, 456, 752]),
+    'Back': ([36, 46, 240, 396], [68, 0, 456, 752]),
+    'Top': ([557, 85, 195, 206], [1057, 74, 370, 391]),
+    'Left': ([145, 66, 306, 610], [143, 20, 306, 610]),
+    'Right': ([89, 66, 306, 610], [91, 20, 306, 610]),
+}
+
+
+def hero_sources(root):
+    base = root / PRODUCTION / 'hero1'
+    if not (base / 'model.json').is_file():
+        return {}
+    model = Model.load(root, 'hero1')
+    for index in (base / 'spatial').glob('*/review/views.json'):
+        data = json.loads(index.read_text(encoding='utf-8'))
+        if data['source'] != model.sources.get('original'):
+            continue
+        try:
+            model.source(root, 'original')
+        except (OSError, ValueError):
+            return {}
+        paths = {v.title(): index.parent / (v+'.png') for v in ('front', 'back', 'left', 'right')}
+        return {v: path for v, path in paths.items()
+                if path.is_file() and digest(path) == data['files'].get(v.lower())}
+    return {}
+
+
+# Pixel bounds in the 1440 x 2400 source projections.
+SOURCE_BOXES = {
+    'whole': {}, 'cloth': {}, 'cape': {},
+    'arms': {'Front': [930, 490, 400, 660], 'Back': [110, 490, 400, 660],
+             'Left': [575, 490, 330, 660], 'Right': [535, 490, 330, 660]},
+    'helmet': dict.fromkeys(('Front', 'Back', 'Left', 'Right'), [490, 0, 460, 460]),
+    'shoulders': {'Front': [182, 150, 456, 520], 'Back': [802, 150, 456, 520],
+                  'Right': [416, 150, 560, 520]},
+    'cuirass': {'Front': [213, 260, 1014, 650], 'Back': [213, 260, 1014, 650],
+                'Left': [390, 260, 660, 650], 'Right': [390, 260, 660, 650]},
+    'fauld': {'Front': [385, 780, 670, 478]},
+    'cuisse': {'Front': [710, 1010, 430, 646]},
+    'greave': {'Left': [524, 1430, 420, 840]},
+}
 
 
 def scan(root):
@@ -126,7 +196,13 @@ def scan(root):
     for folder, (model, part, n) in folders(root, ARCHIVE):
         archive.append(dict(name=folder.name, model=MODELS.get(model, model), part=PARTS.get(part, part)))
 
-    for folder, (model, part, n) in folders(root, 'output'):
+    active = list(folders(root, 'output'))
+    locations = {folder.name: folder for folder, _ in active}
+
+    def previous_shot(name, file, box=None):
+        return shot(locations[name] / file, box) if name in locations else None
+
+    for folder, (model, part, n) in active:
         files = {p.stem.lower(): p for p in folder.iterdir() if p.suffix.lower() in TYPES}
         views, refs = {}, {}
         label = f'V{n}' if isinstance(n, int) else n
@@ -167,8 +243,10 @@ def scan(root):
                     r = 106 * scale
                     refs[view] = shot(path, [x-r, y-r, 2*r, 2*r])
                 elif part == 'arms':
-                    w, h = [(780, 422), (540, 680), (540, 680), (780, 422), (780, 306)][i-1]
-                    refs[view] = shot(folder / f'Compare-{view}.png', [0, 46, w, h])
+                    art_box, render_box = ARM_BOXES[view]
+                    refs[view] = shot(folder / f'Compare-{view}.png', art_box)
+                    if views.get(view):
+                        views[view][1] = render_box
                 elif part == 'shoulders' and rank >= 11 and view in ('Front', 'Right', 'Back', 'Top'):
                     row = ('Front', 'Right', 'Back', 'Top').index(view)
                     refs[view] = shot(folder / 'Comparison.png', [0, 46+row*480, 480, 480])
@@ -180,8 +258,8 @@ def scan(root):
                         refs[view] = shot(path, [x-cx*k, y-cy*k, 520*k, 480*k])
                     else:
                         box = [560 if view in ('Right', 'Top') else 0, 40 if view in ('Right', 'Front') else 620, 560, 540]
-                        refs[view] = (shot('output/hero1_shoulders_v7/Design.png', box) or
-                                      shot(f'output/hero1_shoulders_v10/Compare-{view}.png', [0, 50, 560, 540]))
+                        refs[view] = (previous_shot('hero1_shoulders_v7', 'Design.png', box) or
+                                      previous_shot('hero1_shoulders_v10', f'Compare-{view}.png', [0, 50, 560, 540]))
                 elif part in ('whole', 'cape'):
                     refs[view] = shot(path)
                 elif part == 'cloth' and view in ('Front', 'Back') and rank in (1, 2, 3):
@@ -194,7 +272,7 @@ def scan(root):
                 add(model, 'whole', '试装 ' + label, views, refs, rank=rank-1000)
             if part == 'shoulders' and rank in (4, 5, 8):
                 for view in VIEWS:
-                    other = shot(f'output/hero1_shoulders_v{rank+1}/V{rank}-{view}.png')
+                    other = previous_shot(f'hero1_shoulders_v{rank+1}', f'V{rank}-{view}.png')
                     if other and view not in views:
                         views[view] = other
         if model == 'ashen_dawn' and part == 'whole':
@@ -210,12 +288,25 @@ def scan(root):
                                     (240, 480, 24, 'Greave-review', 'Assembly-Plate01' if rank == 2 else '03'))
             for i, view in enumerate(('Front', 'Left', 'Back')):
                 box = [0, i*(bar+h)+bar, w, h]
-                source = root / 'output/ashen_dawn_02' if rank == 4 else folder
-                refs.setdefault(view, shot(source / f'{sheet}.png', box))
+                if rank != 4:
+                    refs.setdefault(view, shot(folder / f'{sheet}.png', box))
+            if rank == 4:
+                refs = {v: previous_shot('ashen_dawn_02', 'Greave-review.png', [0, i*504+24, 240, 480])
+                        for i, v in enumerate(('Front', 'Left', 'Back'))}
             prior = {v: shot(folder / f'{old}-{v}.png') for v in VIEWS}
             if any(prior.values()):
-                add(model, part, f'V{rank-1} 留图', prior, refs, rank=rank-1)
+                if rank == 4:
+                    # 03 is the V2 greave inherited by the V3 leg, rendered in the V4 studio.
+                    add(model, part, 'V2 同机位留图', prior, {}, rank=2)
+                    groups[model][part][-1].update(design='silver_hd', recaptured_for='v4')
+                else:
+                    add(model, part, f'V{rank-1} 留图', prior, refs, rank=rank-1)
         add(model, part, label, views, refs, folder.name, rank)
+        groups[model][part][-1]['location'] = folder.relative_to(root).as_posix()
+        if folder.name in ('ashen_dawn_02', 'ashen_dawn_03', 'ashen_dawn_04'):
+            groups[model][part][-1]['design'] = 'tripo_v5' if rank == 4 else 'silver_hd'
+            if rank == 4:
+                groups[model][part][-1].update(art_design='silver_hd', mirrored=['Left'])
         if model == 'hero1' and part == 'cloth':
             clip = shot(folder / 'motion.mp4')
             if clip:
@@ -260,7 +351,7 @@ def scan(root):
     titles = MODELS.copy()
     for model, part, revisions, pending in histories(root):
         titles[model.id] = model.title
-        for revision in revisions:
+        for index, revision in enumerate(revisions):
             cameras = {c.id: c.view for c in revision.cameras}
             views, refs = {}, {}
             for media in revision.media:
@@ -274,11 +365,40 @@ def scan(root):
                     refs[view.title()] = shot(Path(row['directory']) / 'registered.png')
             number = revision_rank(revision.version)
             group = groups.setdefault(model.id, {}).setdefault(part, [])
-            group[:] = [v for v in group if not (v['rank'] == number and v['folder'])]
+            for item in group.copy():
+                if item['rank'] != number or not item['folder']:
+                    continue
+                rollback = revision.inputs.get('rollback', {})
+                changed = any(rollback.get('output/'+item['folder']+'/'+images[shot_id].name)
+                              != digest(images[shot_id]) for shot_id, _ in item['views'].values())
+                if rollback and changed:
+                    item['label'] = f'V{number} 工作副本'
+                    item['rank'] = number - .5
+                else:
+                    group.remove(item)
             add(model.id, part, f'V{number}', views, refs, rank=number)
+            projections = {}
+            for view in revision.inputs.get('projections', {}):
+                try:
+                    projection = layer(root, revision, view, 'glb')
+                except (OSError, KeyError, ValueError):
+                    continue
+                projections[view.title()] = shot(projection['path'])
+            matched = {}
+            for newer in revisions[:index]:
+                for view in {c.view for c in newer.cameras}:
+                    try:
+                        previous, _ = paired_layers(root, revision, newer, view.lower())
+                    except (ValueError, OSError, KeyError):
+                        continue
+                    if view not in views or previous['path'] != images[views[view][0]]:
+                        matched.setdefault(newer.version, {})[view] = shot(previous['path'])
+            if matched:
+                group[:] = [v for v in group if v.get('recaptured_for') not in matched]
             group[-1].update(id=revision.id, status='complete', changes=revision.changes, design=revision.design,
-                             projections=[v.title() for v in revision.inputs.get('projections', {})],
+                             art_design=art_design(revision), projections=projections, matched=matched,
                              mirrored=[k.title() for k, row in annotations.items() if row.get('mirrored')],
+                             occluded=[k.title() for k, row in annotations.items() if row.get('visibility') == 'occluded'],
                              issues=revision.issues, checks=revision.checks, version=revision.version, updated_at=revision.updated_at)
             if part == 'greave_l':
                 for assembly in assembly_records(root, revision):
@@ -296,6 +416,13 @@ def scan(root):
         for version, reason in pending.items():
             add(model.id, part, f'{version.upper()} · 待完成', {}, {}, rank=-10000)
             groups[model.id][part][-1].update(status='pending', issue=reason)
+
+    sources = hero_sources(root)
+    for part, boxes in SOURCE_BOXES.items():
+        for version in groups.get('hero1', {}).get(part, []):
+            if sources and not version.get('id'):
+                version['projections'] = {v: shot(path, boxes.get(v)) for v, path in sources.items()
+                                          if v in version['views'] and (not boxes or v in boxes)}
 
     models = []
     for key in sorted(groups, key=lambda m: (m != 'hero1', m)):

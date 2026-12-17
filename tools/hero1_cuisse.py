@@ -9,10 +9,11 @@ from mathutils.bvhtree import BVHTree
 
 root=Path(__file__).resolve().parents[1]
 legacy='--v1' in sys.argv
-out=root/'build'/('hero1_cuisse' if legacy else 'hero1_cuisse_v2')
-out.mkdir(exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(out.parent/'hero1_boot_v5/Hero1-Boot-L-v5.blend'))
-scene=bpy.context.scene
+out=root/'assets/models/production/hero1/work'/('hero1_cuisse' if legacy else 'hero1_cuisse_v2')
+out.mkdir(parents=True,exist_ok=True)
+sys.path.insert(0, str(root / "tools"))
+from hero1_source import open_armor, show_original
+scene = open_armor(root, 'cuisse')
 ref,knee,shin,boot=[bpy.data.collections[k] for k in ('01 | GLB','02 | Left knee','04 | Greave.L','05 | Boot.L')]
 group=bpy.data.collections.new('06 | Cuisse.L')
 scene.collection.children.link(group)
@@ -246,7 +247,7 @@ render('Study',cams)
 scene.cycles.samples=6
 for collection in [group,boot,knee,shin]:
     collection.hide_render=True
-ref.hide_viewport=ref.hide_render=False
+show_original(root, ref)
 render('GLB',['Front','Left','Back'])
 ref.hide_render=True
 for collection in [group,boot,knee,shin]:
@@ -270,8 +271,8 @@ section{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:18px aut
 figure{background:#fbf9f8;margin:0}figcaption{padding:11px 16px;background:#30353a;color:#ffedd6}
 img,svg{display:block;width:100%}</style><h2>Hero1　/　左大腿甲</h2>
 <p>原画按膝位近似配准。原 GLB 与重建版使用同一正交机位。裙甲、手部仅见于参考。</p>"""
-art='../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
-if not legacy:
+art='../../../../../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
+if not legacy and (out.parent/'hero1_cuisse/Study-Left.png').is_file():
     page+='<section id="Delta"><figure><figcaption>V5 原画　/　左侧</figcaption><svg viewBox="320 681 292 438"><image href="'+art+'02-left.png" width="933" height="1686"/></svg></figure><figure><figcaption>修改前</figcaption><img src="../hero1_cuisse/Study-Left.png"></figure><figure><figcaption>修改后</figcaption><img src="Study-Left.png"></figure></section>'
 for v,label,file,w,h,box in [('Front','正面','01-front',941,1672,'429 696 284 426'),
     ('Left','左侧','02-left',933,1686,'320 681 292 438'),('Back','背面','04-back',933,1686,'210 702 288 432')]:
