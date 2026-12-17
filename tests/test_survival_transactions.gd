@@ -70,19 +70,38 @@ func _check_landscape(island: Node3D) -> void:
 	var layout: Dictionary = route.survival_layout()
 	var clear := true
 	var full_meshes := true
-	var sculpt_count := 0
+	var rock_meshes := {}
+	for node in landscape.find_children("*", "MultiMeshInstance3D", true, false):
+		var material := node.material_override as ShaderMaterial
+		if material and material.shader == preload("res://assets/shaders/environment/beach_stone.gdshader"):
+			rock_meshes[node.multimesh] = material
+	var rock_lods := not rock_meshes.is_empty()
+	var reduced_rocks := 0
 	for batch in island.get_node("PropLod").batches:
-		var mesh: ArrayMesh = batch.multi.mesh
-		full_meshes = full_meshes and batch.levels.size() == 1 and mesh == batch.levels[0]
-		if mesh.resource_path.begins_with("res://assets/models/demo_high/"):
-			sculpt_count += 1
-			full_meshes = full_meshes and mesh.surface_get_array_index_len(0) >= 196608 * 3
+		var source: ArrayMesh = batch.levels[0]
+		if rock_meshes.has(batch.multi):
+			var material: ShaderMaterial = rock_meshes[batch.multi]
+			rock_lods = rock_lods and batch.levels.size() == 3 \
+					and material.get_shader_parameter("relief") == preload("res://assets/textures/shore_relief.png")
+			var previous := 10000 * 3 + 1
+			for mesh: ArrayMesh in batch.levels:
+				var indices := mesh.surface_get_array_index_len(0)
+				rock_lods = rock_lods and indices > 0 and indices < previous
+				previous = indices
+			rock_meshes.erase(batch.multi)
+			if batch.multi.visible_instance_count > 0:
+				rock_lods = rock_lods and batch.level >= 0 and batch.multi.mesh == batch.levels[batch.level]
+				if batch.level > 0:
+					reduced_rocks += batch.multi.visible_instance_count
+		else:
+			full_meshes = full_meshes and batch.levels.size() == 1 and batch.multi.mesh == source
 		for transform: Transform3D in batch.transforms:
 			var at := transform.origin
 			var point := Vector2(at.x, at.z)
 			clear = clear and not layout.outpost.has_point(point) and not layout.ramp.has_point(point)
 	_check("outpost_and_ramp_clear", clear)
-	_check("demo_source_props", full_meshes and sculpt_count > 0)
+	_check("demo_source_props", full_meshes)
+	_check("survival_rock_lod", rock_lods and rock_meshes.is_empty() and reduced_rocks > 0)
 
 
 func _give(kind: String) -> Node:
