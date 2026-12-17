@@ -1,0 +1,186 @@
+"""Pinned review layers shared by the board and CLI."""
+from dataclasses import asdict
+from io import BytesIO
+
+import numpy as np
+from PIL import Image, ImageChops, ImageFilter, ImageOps
+
+if __package__:
+    from .model_context import assembly_records, resolve, references, read
+    from .model_records import PRODUCTION, local, digest
+    from .model_body import key
+else:
+    from model_context import assembly_records, resolve, references, read
+    from model_records import PRODUCTION, local, digest
+    from model_body import key
+
+
+PAPER = '#f7f5f5'
+MODES = ('pair', 'overlay', 'split', 'diff', 'three', 'contour')
+
+
+def capture_key(camera):
+    return key(asdict(camera))
+
+
+def layer(root, revision, view, selector):
+    base = local(root, PRODUCTION / revision.model / 'spatial' / revision.baseline)
+    if selector == 'ref':
+        row = references(root, revision).get(view)
+        if not row or row['visibility'] not in ('visible', 'partial', 'occluded'):
+            raise ValueError(f'Unavailable reference: {revision.design}/{view}')
+        return dict(id=row['id'], design=revision.design, role='ref', quality=row['quality'],
+                    transform=row['transform'], crop=row['crop'], mirrored=row['mirrored'], visibility=row['visibility'],
+                    path=local(root, row['directory'] + '/registered.png'), mask=local(root, row['directory'] + '/mask.png'))
+    if selector == 'glb':
+        entry = revision.inputs.get('projections', {}).get(view)
+        if not entry:
+            raise ValueError(f'Unavailable projection: {view}')
+        path = local(base, entry['path'])
+        data = read(path)
+        profile = data['inputs']['camera']
+        if (data['inputs']['geometry'] != revision.baseline or key(data['inputs']) != entry['id']
+                or profile['view'] != view or any(digest(local(path.parent, f)) != data['files'][f]
+                                                for f in ('source.png', 'part.png'))):
+            raise ValueError('Stale source projection')
+        return dict(id=entry['id'], role='glb', quality=data['membership'], camera=profile,
+                    path=path.parent / 'source.png', mask=path.parent / 'part.png')
+    matches = [(m, c) for c in revision.cameras for m in revision.media
+               if c.view.lower() == view and m.camera == c.id and m.role == 'render']
+    if len(matches) != 1:
+        raise ValueError(f'Missing or ambiguous render: {revision.id}/{view}')
+    media, camera = matches[0]
+    return dict(id=revision.id, role='render', camera=asdict(camera), capture=capture_key(camera),
+                design=revision.design, baseline=revision.baseline, path=local(revision.directory(root), media.path))
+
+
+def flatten(item):
+    with Image.open(item['path']) as source:
+        rgba = source.convert('RGBA')
+        image = Image.new('RGB', source.size, PAPER)
+        image.paste(rgba, mask=rgba.getchannel('A'))
+        mask = rgba.getchannel('A') if 'A' in source.getbands() else None
+    if 'mask' in item:
+        with Image.open(item['mask']) as file:
+            mask = file.convert('L')
+    return image, mask
+
+
+def compose(images, mode, opacity, masks):
+    if mode not in MODES or not 0 <= opacity <= 1:
+        raise ValueError('Invalid mode or opacity')
+    a, b = images[-2:]
+    w, h = b.size
+    if mode in ('pair', 'three'):
+        result = Image.new('RGB', (w*len(images), h), PAPER)
+        for index, image in enumerate(images):
+            result.paste(ImageOps.pad(image, b.size, color=PAPER), (index*w, 0))
+        return result
+    a = ImageOps.pad(a, b.size, color=PAPER)
+    if mode == 'overlay':
+        return Image.blend(a, b, opacity)
+    if mode == 'diff':
+        return ImageChops.difference(a, b)
+    if mode == 'split':
+        cut = round(w*opacity)
+        a.paste(b.crop((cut, 0, w, h)), (cut, 0))
+        return a
+    if any(mask is None for mask in masks):
+        raise ValueError('Missing contour mask')
+    result = Image.blend(a, b, .5)
+    for mask, color in zip(masks, ('#bd4520', '#087f99')):
+        mask = ImageOps.pad(mask, b.size, color=0)
+        edge = ImageChops.subtract(mask.filter(ImageFilter.MaxFilter(3)), mask.filter(ImageFilter.MinFilter(3)))
+        result.paste(color, (0, 0, w, h), edge)
+    return result
+
+
+def spatial_metrics(root, revision):
+    result = {}
+    sections = revision.inputs.get('sections', {}).get('world')
+    if sections:
+        base = local(root, PRODUCTION / revision.model / 'spatial' / revision.baseline)
+        path = local(base, sections['path'])
+        if path.exists():
+            data = read(path)
+            if data['inputs']['geometry'] == revision.baseline and path.stem.endswith(key(data['inputs'])):
+                valid = [r for r in data['rows'] if r['selected'] is not None]
+                if valid:
+                    result['source_sections'] = dict(count=len(valid), unavailable=sections['unavailable'],
+                        samples=[dict(z_mm=r['offset_mm'], **r['components'][r['selected']]['metrics'])
+                                 for r in valid[::max(1, len(valid)//4)]])
+    result['assemblies'] = list(assembly_records(root, revision))
+    return result
+
+
+def assembly_layer(root, model, selector, view):
+    if len(selector) != 20 or any(c not in '0123456789abcdef' for c in selector):
+        raise ValueError('Expected a pinned assembly ID')
+    folder = local(root, PRODUCTION / model / 'assembly' / selector)
+    config = read(local(folder, 'composition.json'))
+    if key(config) != selector or config['model'] != model or view.title() not in config['views']:
+        raise ValueError('Unknown assembly or view')
+    name = view.title()+'.png'
+    path = local(folder, name)
+    if digest(path) != read(local(folder, 'result.json'))[name]:
+        raise ValueError('Stale assembly render')
+    whole = resolve(root, model, 'whole', config['revisions']['whole'])
+    profile = next(c for c in whole.cameras if c.view.lower() == view)
+    camera = asdict(profile)
+    camera['settings'] = dict(profile.settings, samples=8, composition=selector)
+    camera['settings'].pop('snapshot', None)
+    camera['id'] = 'c_' + key(camera)
+    return dict(id=selector, role='assembly', mode=config['mode'], revisions=config['revisions'],
+                baseline=config['baseline'], design=whole.design, camera=camera, path=path), whole
+
+
+def compare(root, model, part, a, b, view, mode='pair', opacity=.5):
+    if part == 'assembly':
+        pairs = [None if s == 'ref' else assembly_layer(root, model, s, view) for s in (a, b)]
+        if not any(pairs):
+            raise ValueError('Select a pinned assembly')
+        selected = [pair[1] if pair else None for pair in pairs]
+        target = selected[1] or selected[0]
+        layers = [pair[0] if pair else layer(root, target, view, 'ref') for pair in pairs]
+        if mode == 'three' and not all(pairs):
+            raise ValueError('Select two assemblies for a three-way comparison')
+    else:
+        selected = [None if s in ('ref', 'glb') else resolve(root, model, part, s) for s in (a, b)]
+        target = selected[1] or selected[0]
+        if not target:
+            raise ValueError('Select a pinned revision for the comparison')
+        layers = [layer(root, revision or target, view, selector) for revision, selector in zip(selected, (a, b))]
+    if mode == 'three':
+        layers.insert(0, layer(root, target, view, 'ref' if a != 'ref' and b != 'ref' else 'glb'))
+    images, masks = zip(*(flatten(item) for item in layers))
+    limits = []
+    if any(item['role'] == 'ref' for item in layers):
+        limits.append('Art registration is not physically calibrated')
+    if any(item['role'] == 'glb' for item in layers):
+        limits.append('Source pose and mesh membership differ from isolated armor')
+    if all(selected):
+        if selected[0].baseline != selected[1].baseline:
+            limits.append('baseline')
+        if selected[0].design != selected[1].design:
+            limits.append('design')
+        first, second = [item['camera'] for item in layers[-2:]]
+        for field in ('pose', 'transform', 'scale_mm', 'crop', 'lighting'):
+            if first[field] != second[field]:
+                limits.append(field)
+        for field in ('center_mm', 'size', 'samples'):
+            if first['settings'].get(field) != second['settings'].get(field):
+                limits.append(field)
+    metrics = dict(silhouette_iou=None, section_mm=None, surface_mm=None, joint_mm=None, interference=None)
+    if not limits and all(mask is not None for mask in masks) and images[0].size == images[1].size:
+        left, right = [np.asarray(mask) > 127 for mask in masks]
+        union = np.count_nonzero(left | right)
+        if union:
+            metrics['silhouette_iou'] = float(np.count_nonzero(left & right)/union)
+    delta = ImageChops.difference(ImageOps.pad(images[-2], images[-1].size, color=PAPER), images[-1])
+    report = dict(view=view, mode=mode, opacity=opacity, limits=limits, metrics=metrics,
+                  spatial=spatial_metrics(root, target),
+                  rgb_mae=float(np.asarray(delta).mean()), layers=[{k: v for k, v in item.items()
+                  if k not in ('path', 'mask')} for item in layers])
+    buffer = BytesIO()
+    compose(images, mode, opacity, masks).save(buffer, 'PNG')
+    return report, buffer.getvalue()
