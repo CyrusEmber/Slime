@@ -23,6 +23,7 @@ func _run() -> void:
 	await _ticks(45)
 	_check("empty_bag", bag.carried.is_empty())
 	_check_landscape(entry.get_node("Islet"))
+	await _oil_plot()
 	_source_rules()
 	_batch_rules()
 	await _ticks(20)
@@ -133,6 +134,36 @@ func _berries_on_branches(group: Dictionary) -> bool:
 			return false
 		occupied[socket] = true
 	return occupied.size() == group.spots.size()
+
+
+func _oil_plot() -> void:
+	var oil: Dictionary = family.settings.oil_reaction
+	var plot: Dictionary = garden.crops.plots.filter(func(p): return p.id == oil.habitat_id).front()
+	var pair: Array = plot.items.duplicate()
+	_check("oil_pair", pair.size() == 2 and pair[0] != pair[1] and pair[0].position != pair[1].position
+			and plot.kinds == [oil.item_id, oil.item_id] and plot.visual.has_node("Harvest"))
+	var reached := await _move(&"move_right", func() -> bool:
+		return state.body.body_center().x >= plot.at.x - 0.45, 160)
+	_check("oil_reached", reached and state.form_id == "primitive" and bag.collect_nearest())
+	garden.crops.step(plot.period)
+	_check("oil_partial", plot.items.size() == 1 and bag.carried.front() in pair and bag.collect_nearest())
+	garden.crops.step(0.0)
+	garden.crops.step(plot.period * 0.5)
+	_check("oil_growing", plot.items.is_empty())
+	garden.crops.step(plot.period * 0.5)
+	_check("oil_regrown", plot.items.size() == 2 and plot.items[0] not in pair and plot.items[1] not in pair)
+	# Exercise the selector with a learned form and pay its normal rebuild cost.
+	state.water_learned = true
+	state.water_amount = state.evolution.capacity
+	for i in int(state.evolution.berry_cost):
+		_give("berry")
+	await _gm_action("water")
+	_check("oil_water", state.form_id == "water" and bag.carried.size() == 2)
+	await _gm_action("primitive")
+	_check("oil_return", state.form_id == "primitive" and pair[0] in bag.carried and pair[1] in bag.carried)
+	_empty()
+	state.spawn("water", state.checkpoint)
+	await _ticks(40)
 
 
 func _source_rules() -> void:

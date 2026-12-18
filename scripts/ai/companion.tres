@@ -57,8 +57,56 @@ custom_name = "ReturnHome"
 script = ExtResource("2_action")
 action = "ReturnHome"
 
+[sub_resource type="BTCondition" id="Burning"]
+script = ExtResource("1_condition")
+check = "Burning"
+
+[sub_resource type="BTAction" id="Escape"]
+script = ExtResource("2_action")
+action = "Escape"
+
+[sub_resource type="BTSequence" id="IfBurning"]
+custom_name = "Burning → Escape"
+children = [SubResource("Burning"), SubResource("Escape")]
+
+[sub_resource type="BTCondition" id="Reunion"]
+script = ExtResource("1_condition")
+check = "Reunion"
+
+[sub_resource type="BTAction" id="Reunite"]
+script = ExtResource("2_action")
+action = "Reunite"
+
+[sub_resource type="BTSequence" id="IfReunion"]
+custom_name = "Reunion → Reunite"
+children = [SubResource("Reunion"), SubResource("Reunite")]
+
+[sub_resource type="BTCondition" id="Loaded"]
+script = ExtResource("1_condition")
+check = "Loaded"
+
+[sub_resource type="BTAction" id="Deliver"]
+script = ExtResource("2_action")
+action = "Deliver"
+
+[sub_resource type="BTSequence" id="IfLoaded"]
+custom_name = "Loaded → Deliver"
+children = [SubResource("Loaded"), SubResource("Deliver")]
+
+[sub_resource type="BTCondition" id="VisitReady"]
+script = ExtResource("1_condition")
+check = "VisitReady"
+
+[sub_resource type="BTAction" id="Visit"]
+script = ExtResource("2_action")
+action = "Visit"
+
+[sub_resource type="BTSequence" id="IfVisitReady"]
+custom_name = "VisitReady → Visit"
+children = [SubResource("VisitReady"), SubResource("Visit")]
+
 [sub_resource type="BTDynamicSelector" id="Priority"]
-children = [SubResource("Follow"), SubResource("IfHungry"), SubResource("IfJuvenile"), SubResource("IfFruitReady"), SubResource("ReturnHome")]
+children = [SubResource("Follow"), SubResource("IfBurning"), SubResource("IfReunion"), SubResource("IfHungry"), SubResource("IfJuvenile"), SubResource("IfLoaded"), SubResource("IfVisitReady"), SubResource("IfFruitReady"), SubResource("ReturnHome")]
 
 [resource]
 blackboard_plan = SubResource("Plan")

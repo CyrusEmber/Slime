@@ -6,9 +6,9 @@ import struct
 import numpy as np
 
 root = Path(__file__).resolve().parents[1]
-out = root / 'assets/models/production/ashen_dawn/work/ashen_dawn_02'
-source = root / 'assets/models/Ledenary/Ashen Dawn/Ashen Dawn.glb'
-base = root / 'assets/models/production/ashen_dawn/work/ashen_dawn_01/Ashen Dawn.blend'
+out = root / 'production/.local/ashen_dawn/build/ashen_dawn_02'
+source = root / 'ref/models/ashen_dawn/originals/whole/Ashen Dawn.glb'
+base = root / 'production/.local/ashen_dawn/whole/v1/model.blend'
 views = {'Front': (0,-1,0), 'Left': (1,0,0), 'Back': (0,1,0), 'Oblique': (1,-1,0)}
 
 
@@ -188,7 +188,7 @@ def render(label):
 
 def silver_reference(view,center,size):
     from PIL import Image,ImageOps
-    refs = root/'ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/Silver-HD'
+    refs = root/'ref/models/ashen_dawn/artwork/Silver-HD'
     file,axis,top,sole = {
         'Front': ('01-front.png',471,13,1616),
         'Left': ('02-right.png',464,19,1652),

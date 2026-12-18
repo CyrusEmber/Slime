@@ -1,0 +1,64 @@
+{
+  "blend_sha256": "b9e59683b13b3e335e8d15b43ee5f107d7197a45a124abaee416499cc1789a54",
+  "camera_sha256": "705e75410593628608255dda94d050859dc1fca816d5cf4f95f854e2095558fe",
+  "design": "silver_hd",
+  "art_from": "v5",
+  "views": {
+    "back": {
+      "render": {
+        "path": "production/models/ashen_dawn/parts/greave_l/evidence/v6/Back.png",
+        "sha256": "9d974693d3b77cc0589b8d522dd93deec3e700e967ecf5a0f866db246f9286b8"
+      },
+      "art": {
+        "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/registered.png",
+        "sha256": "88ace66fea23adf8c43cf2f2b3f0187a4dcb7137430b88a8ef39a56cf1a94401",
+        "id": "66e7e2f39fb253533ac3",
+        "visibility": "visible",
+        "mirrored": false,
+        "quality": "estimated"
+      }
+    },
+    "front": {
+      "render": {
+        "path": "production/models/ashen_dawn/parts/greave_l/evidence/v6/Front.png",
+        "sha256": "f4118069199f47503d175ccf2747066fd6fb2a446c00dec27b89089e994a9acc"
+      },
+      "art": {
+        "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/registered.png",
+        "sha256": "712e52838ec900c5143ab686d52794de154e1663f743ec50fb3a5fbdaef31d20",
+        "id": "22f400fa509773c0cd62",
+        "visibility": "visible",
+        "mirrored": false,
+        "quality": "estimated"
+      }
+    },
+    "inner": {
+      "render": {
+        "path": "production/models/ashen_dawn/parts/greave_l/evidence/v6/Inner.png",
+        "sha256": "7e937deb12ea91f7dfaa025bb97f5250dac0c5918d788f0e75e89e5c5d7ff3c1"
+      }
+    },
+    "oblique": {
+      "render": {
+        "path": "production/models/ashen_dawn/parts/greave_l/evidence/v6/Oblique.png",
+        "sha256": "4c1214bcb24b0c0fa63ab0a2b39ccef6f8986f69255fc58b088b5184934ee2f9"
+      }
+    },
+    "side": {
+      "render": {
+        "path": "production/models/ashen_dawn/parts/greave_l/evidence/v6/Side.png",
+        "sha256": "ec600bcaa682266e9a6f15051132266121a1f4451f0317b0336d3bed52135c49"
+      }
+    },
+    "left": {
+      "art": {
+        "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/registered.png",
+        "sha256": "ed2c95bc57fcbfdf1608531a42e8d8455d514540d94ff07c3580b09e29671ce1",
+        "id": "4a0f23671747c9122f55",
+        "visibility": "partial",
+        "mirrored": true,
+        "quality": "estimated"
+      }
+    }
+  }
+}

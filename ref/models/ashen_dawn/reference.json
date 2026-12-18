@@ -1,0 +1,947 @@
+{
+  "id": "ashen_dawn",
+  "files": [
+    {
+      "path": "ref/models/ashen_dawn/artwork/03-silver-layered.png",
+      "sha256": "e6509f394b21195ac2c0844b1884202db0a7e6e90ffe05fa169898baa536924e",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/03-silver-layered.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/ashen_dawn/artwork/烬曦圣铠-01-front.png",
+      "sha256": "ca8999d2bf4a33b6cc2591a368305dd6e1bf038d45bb006e9ecee145bdbb875f",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/烬曦圣铠-01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/ashen_dawn/artwork/烬曦圣铠-02-back.png",
+      "sha256": "3e120021e1012532f2aba4551736f715ca83c89b7742139951a5fa6771aec103",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/烬曦圣铠-02-back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/registered/1a4a1df8ba3487ad70e0.json",
+      "sha256": "a360d5882e97559e58ed9622e58289d54328eafbc004740b62d2080420edc937",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/registered/1a4a1df8ba3487ad70e0.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/registered/2bfce06cbbc0a85b92a5.json",
+      "sha256": "5b9e8fb7edd6f46eedfb5d492a9b0d5c3cece17d6f6cbc7d0b40b682a6bb51eb",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/registered/2bfce06cbbc0a85b92a5.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/context.png",
+      "sha256": "fd0091d7eba38ae83f1052cb2962f83e0e92dded5953c8380400ab003f603de7",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/crop.png",
+      "sha256": "f7a37b7d50f0bb1f384b06be89bd86197509c301a783d5e44cd1266e402b643c",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/mask.png",
+      "sha256": "b87ae753285807fb8191a873d58f7384ea9ef9cf0305717dfc05dcdd236e6437",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/registered.png",
+      "sha256": "78926df59096a2d6bb0023b8114fe61a22197c8c654ac73796ddc50e1dd1a766",
+      "original": "assets/models/production/ashen_dawn/work/ashen_dawn_04/Art-Right.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/registration.json",
+      "sha256": "f79a6ad06a3226e4f490d52a8eba40bdb0ace4b8b078e3f339ffe3fd1d3f6037",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/visibility.png",
+      "sha256": "24fa08064a6521a6d1d0fa41ababff7d692390e3b6f47a4ba81a1b979d053518",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5/visibility.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/18db8e19d54fa74716cd/context.png",
+      "sha256": "fd0091d7eba38ae83f1052cb2962f83e0e92dded5953c8380400ab003f603de7",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/18db8e19d54fa74716cd/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/18db8e19d54fa74716cd/crop.png",
+      "sha256": "f7a37b7d50f0bb1f384b06be89bd86197509c301a783d5e44cd1266e402b643c",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/18db8e19d54fa74716cd/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/18db8e19d54fa74716cd/mask.png",
+      "sha256": "621a0928ac7a79180d66802a31a5a62d37ad05275e9242535e1e238fa9f5e08e",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/18db8e19d54fa74716cd/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/18db8e19d54fa74716cd/registered.png",
+      "sha256": "78926df59096a2d6bb0023b8114fe61a22197c8c654ac73796ddc50e1dd1a766",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/18db8e19d54fa74716cd/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/right/18db8e19d54fa74716cd/registration.json",
+      "sha256": "f0a2f6c4acd85237482eb6e7836b152990fbcd61f664a9f341b88f30545fe475",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/18db8e19d54fa74716cd/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/477de6e042e0f250c024/context.png",
+      "sha256": "c703b1cff892e74c08c7b8f799f07e168959878006ca9287b375d17e1ca8ca14",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/477de6e042e0f250c024/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/477de6e042e0f250c024/crop.png",
+      "sha256": "d8f8df3d46a51dcd751c5a73e3cbaec2dfb2d836826eb527a42434e1aafc5ec0",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/477de6e042e0f250c024/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/477de6e042e0f250c024/mask.png",
+      "sha256": "add14486c85206d6ee209c9303eb9bcd213f3469066229273349ea26e8e69df4",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/477de6e042e0f250c024/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/477de6e042e0f250c024/registered.png",
+      "sha256": "187f72119da2372e8d9d2c12bfc52291c5e18627dcfb10fa65a1beeea002873b",
+      "original": "assets/models/production/ashen_dawn/work/ashen_dawn_04/Art-Left.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/477de6e042e0f250c024/registration.json",
+      "sha256": "ba27ed0fcb94eea312d7d1ed0c79b35a9331e65cf0deaec94e30e9b8604c177e",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/477de6e042e0f250c024/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/context.png",
+      "sha256": "c703b1cff892e74c08c7b8f799f07e168959878006ca9287b375d17e1ca8ca14",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/crop.png",
+      "sha256": "d8f8df3d46a51dcd751c5a73e3cbaec2dfb2d836826eb527a42434e1aafc5ec0",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/mask.png",
+      "sha256": "0c7a7d4e178bf3896937de090b2a00b2601407bfd117bbf002609fe83c59ca23",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/registered.png",
+      "sha256": "187f72119da2372e8d9d2c12bfc52291c5e18627dcfb10fa65a1beeea002873b",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/registration.json",
+      "sha256": "95b8d31f2b29a471fc426dff9d70cdee108d8684822e61232d02a999a6491fcf",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/visibility.png",
+      "sha256": "987a21b890e8a996710f9c8e852b7961006cc93ad2e6a389e3ee6f8d814765e5",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed/visibility.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/dea72e8495c2d4a4bdda/context.png",
+      "sha256": "ad0f6cdac9d509f8360739080ea6c566aedd8bde68bdb060194d34b2c2c5c8e0",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/dea72e8495c2d4a4bdda/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/dea72e8495c2d4a4bdda/crop.png",
+      "sha256": "2816ef6323e07712d1d9661f8628944cefa06629b02e5dfbf31b8ca314832c1c",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/dea72e8495c2d4a4bdda/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/dea72e8495c2d4a4bdda/mask.png",
+      "sha256": "469db5c8d55b73e21a1dfbe69022b419fe9a16c255f0e64186ead3eb80565164",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/dea72e8495c2d4a4bdda/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/dea72e8495c2d4a4bdda/registered.png",
+      "sha256": "11b303ae6979e5ad4c736d714120d62c9f2c5aeb4df410908f7f338372fcc81a",
+      "original": "assets/models/production/ashen_dawn/work/ashen_dawn_04/Art-Front.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/dea72e8495c2d4a4bdda/registration.json",
+      "sha256": "05573263f838c452eda5f31f6038fb928940ecb7ac8445a896ae76a418b93aa0",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/dea72e8495c2d4a4bdda/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/context.png",
+      "sha256": "ad0f6cdac9d509f8360739080ea6c566aedd8bde68bdb060194d34b2c2c5c8e0",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/crop.png",
+      "sha256": "2816ef6323e07712d1d9661f8628944cefa06629b02e5dfbf31b8ca314832c1c",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/mask.png",
+      "sha256": "1cb60bfc7c8842cc33ca406011b107cbb6ea87c0ad0f7a199b078dd63c22db9e",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/registered.png",
+      "sha256": "11b303ae6979e5ad4c736d714120d62c9f2c5aeb4df410908f7f338372fcc81a",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/registration.json",
+      "sha256": "36bfbfcc3158bf6d47d03e7ad5d793beff98165cb96e62913af683f672c1d078",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/visibility.png",
+      "sha256": "8a2dc9ca3dc8dd70fcdcbdaacf0f97dfbac8e39915edc6762e42f99c906e437d",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f/visibility.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/context.png",
+      "sha256": "bd93f2de301d8772e604fcb2a078c56f81b9a3dfc55e51ee5e6e5a30446671ee",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/crop.png",
+      "sha256": "f546002ec0dd6ad377cf34b45e8ca0c5bf5c241b703762fd660e8f34746573ed",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/mask.png",
+      "sha256": "f628dd4353a0dac50f10ff659748eb2194adffd2ac7f8d3e364a9fcfe3e3dfdc",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/registered.png",
+      "sha256": "fccbadac13fb5f163dd209be4519d384e3ca9b2dd4ae7eff8a80da99e3e320dd",
+      "original": "assets/models/production/ashen_dawn/work/ashen_dawn_04/Art-Back.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/registration.json",
+      "sha256": "674d911baa2577c1ab7105679b0a294581881ffc3190c120a2478c43c0d675ee",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/visibility.png",
+      "sha256": "ab5d00262ff54d56f7a8a4a3a37b961fd5d052cb52a467b5e3acd755d3692a08",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/574a4371355ad453fab7/visibility.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/895be1fa5045abae1ad8/context.png",
+      "sha256": "bd93f2de301d8772e604fcb2a078c56f81b9a3dfc55e51ee5e6e5a30446671ee",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/895be1fa5045abae1ad8/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/895be1fa5045abae1ad8/crop.png",
+      "sha256": "f546002ec0dd6ad377cf34b45e8ca0c5bf5c241b703762fd660e8f34746573ed",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/895be1fa5045abae1ad8/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/895be1fa5045abae1ad8/mask.png",
+      "sha256": "dbae4e8f69176606ac6d93b57134411dd0758b35e121ac3b821f5e3e4e66a7e0",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/895be1fa5045abae1ad8/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/895be1fa5045abae1ad8/registered.png",
+      "sha256": "fccbadac13fb5f163dd209be4519d384e3ca9b2dd4ae7eff8a80da99e3e320dd",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/895be1fa5045abae1ad8/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/tripo_v5/parts/greave_l/back/895be1fa5045abae1ad8/registration.json",
+      "sha256": "5612c4773b5b7777b5d36d0d4d268888d608dedd447cd918b15b99affd586b56",
+      "original": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/895be1fa5045abae1ad8/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/registered/c3904369b6b0b60abb65.json",
+      "sha256": "061b797fe283d47deaa3a789582db479eaa2309380b971bff9ad993e206de5b4",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/registered/c3904369b6b0b60abb65.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/right/e0716b6129013a6a9ee9/context.png",
+      "sha256": "816e07f5a0d78100c046539072506e80690bda7501a1ac74d34f3cc923331f9e",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/right/e0716b6129013a6a9ee9/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/right/e0716b6129013a6a9ee9/crop.png",
+      "sha256": "816e07f5a0d78100c046539072506e80690bda7501a1ac74d34f3cc923331f9e",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/right/e0716b6129013a6a9ee9/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/right/e0716b6129013a6a9ee9/mask.png",
+      "sha256": "ef88562d597ac61e6e06c5598fc9059b7f1ba145136b429b4766a5745f51227b",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/right/e0716b6129013a6a9ee9/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/right/e0716b6129013a6a9ee9/registered.png",
+      "sha256": "816e07f5a0d78100c046539072506e80690bda7501a1ac74d34f3cc923331f9e",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/right/e0716b6129013a6a9ee9/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/right/e0716b6129013a6a9ee9/registration.json",
+      "sha256": "7bb2c5eb7eddd1221aa84d0f561c1dccfa0b86b944b549998067d388f8028878",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/right/e0716b6129013a6a9ee9/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/front/3f4043d79a5671209dce/context.png",
+      "sha256": "3bd13a55daa40b4183b6e14a12c3dcb2a921618642a8694d240c83d764dfff05",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/front/3f4043d79a5671209dce/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/front/3f4043d79a5671209dce/crop.png",
+      "sha256": "3bd13a55daa40b4183b6e14a12c3dcb2a921618642a8694d240c83d764dfff05",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/front/3f4043d79a5671209dce/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/front/3f4043d79a5671209dce/mask.png",
+      "sha256": "486315815fcf30c201e3f463cfc31d74530dbd912c13d9e1ad0bef547166f4ca",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/front/3f4043d79a5671209dce/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/front/3f4043d79a5671209dce/registered.png",
+      "sha256": "3bd13a55daa40b4183b6e14a12c3dcb2a921618642a8694d240c83d764dfff05",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/front/3f4043d79a5671209dce/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/front/3f4043d79a5671209dce/registration.json",
+      "sha256": "b46fe7674dd03371a93691f0a23f4e5af0f88899ed317e6567dbecc157da78c0",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/front/3f4043d79a5671209dce/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/back/7312687c8e05da9a3f0d/context.png",
+      "sha256": "8a5a61385b48492714bf02dbc5c77f4e03c171a35a6810f8b3fa2673a19ddce1",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/back/7312687c8e05da9a3f0d/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/back/7312687c8e05da9a3f0d/crop.png",
+      "sha256": "8a5a61385b48492714bf02dbc5c77f4e03c171a35a6810f8b3fa2673a19ddce1",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/back/7312687c8e05da9a3f0d/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/back/7312687c8e05da9a3f0d/mask.png",
+      "sha256": "37e14d5a5aa5caef2d548972846a117470c247f47f728bd339b357174971588c",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/back/7312687c8e05da9a3f0d/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/back/7312687c8e05da9a3f0d/registered.png",
+      "sha256": "8a5a61385b48492714bf02dbc5c77f4e03c171a35a6810f8b3fa2673a19ddce1",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/back/7312687c8e05da9a3f0d/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/whole/back/7312687c8e05da9a3f0d/registration.json",
+      "sha256": "afad4af12f3aca7c1d9b31521a5551b7639cb8db66a8ba60b1d8d3c637d2e669",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/whole/back/7312687c8e05da9a3f0d/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/left/207d70a824289701e9b7/context.png",
+      "sha256": "67062d12b4bb92ea145b5ee164e30505d8bf854a1f893ce6baf7826b2be51803",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/left/207d70a824289701e9b7/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/left/207d70a824289701e9b7/crop.png",
+      "sha256": "11498d2dd4cb01a41796ba3700737a4986c0d5e60d2df4b66a1e81670e6d8e67",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/left/207d70a824289701e9b7/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/left/207d70a824289701e9b7/mask.png",
+      "sha256": "f6f9a2bf187390af268fcb26ea479c251c3b8f25522070e9de92ccac36de8361",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/left/207d70a824289701e9b7/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/left/207d70a824289701e9b7/registered.png",
+      "sha256": "dcc445733adb99293aa67c00c0b3cca98e2088355d8587e031433beb0b20f4e3",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/left/207d70a824289701e9b7/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/left/207d70a824289701e9b7/registration.json",
+      "sha256": "b208085665df932a37e4bb47ed6064c6943739b434f5556605a53c6f5f0e5834",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/left/207d70a824289701e9b7/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/front/21053d4cfae85c3a0f74/context.png",
+      "sha256": "a10ef7ecf7934e6ea93a5ee1dbcb0a7fdec43d4cf63363b115f7c831a2670ff8",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/front/21053d4cfae85c3a0f74/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/front/21053d4cfae85c3a0f74/crop.png",
+      "sha256": "a13ef891b2701a496dde6c9c63234a9d8f38b2fea95abc22c0991ab6830404c0",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/front/21053d4cfae85c3a0f74/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/front/21053d4cfae85c3a0f74/mask.png",
+      "sha256": "d0ca4292442b99d0c21b20f4675c2e2ccf8b3f64971bc5734c75ac434a5d8fe3",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/front/21053d4cfae85c3a0f74/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/front/21053d4cfae85c3a0f74/registered.png",
+      "sha256": "b3a8e1c1a93d964884a9781e8dcd65d17bb65e35561f490f74e42cf514d1f18c",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/front/21053d4cfae85c3a0f74/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/front/21053d4cfae85c3a0f74/registration.json",
+      "sha256": "57aab541bd773ea2146a80f19702a88df0aa743542374d870e0f0c876f1bc527",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/front/21053d4cfae85c3a0f74/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/back/ab34310819903048c028/context.png",
+      "sha256": "faf48978520c2ed621459c10d1a71d5af6948c6deafd5d52b8b54d814842897a",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/back/ab34310819903048c028/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/back/ab34310819903048c028/crop.png",
+      "sha256": "6d0449e36533970153adc665ef133c837891c67db4804eb73f726135983f48bd",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/back/ab34310819903048c028/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/back/ab34310819903048c028/mask.png",
+      "sha256": "cdfaef22843c13cb53ae86e8675511435e5d281302c0b6d9d2e82ff332ecd170",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/back/ab34310819903048c028/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/back/ab34310819903048c028/registered.png",
+      "sha256": "c19f082fbf0f33dcecb45fa9cb6327c0e8229fd9efdd3053885610e0f2a8121d",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/back/ab34310819903048c028/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/leg_l/back/ab34310819903048c028/registration.json",
+      "sha256": "cf7d6a2c2ed0ff2dbeab425b9a6c12a0df688afa7750bf065773397415601cc6",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/leg_l/back/ab34310819903048c028/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/context.png",
+      "sha256": "240b3d28a37a81382eea847ec6270154da6770a809734090128dbf893ac528ed",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/crop.png",
+      "sha256": "c0ae4590d8a00a89684119659f958b0169a16ad94ecae54bebe5cee387b4fe5a",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/mask.png",
+      "sha256": "78e39c302c4f8eac8999f3118e690048f8fa0b905817b14bda20b0ec2f1e1f56",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/registered.png",
+      "sha256": "ed2c95bc57fcbfdf1608531a42e8d8455d514540d94ff07c3580b09e29671ce1",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/registration.json",
+      "sha256": "465d542cad8c8be199fe900c80bf66cd7a0cb621acb398771958bf796026f1eb",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/left/4a0f23671747c9122f55/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/context.png",
+      "sha256": "79e32b1ed648675c33c1c98569ea45803801be3246adcf97ebab202313784f74",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/crop.png",
+      "sha256": "7ab15b595c6180a6060204bd23729fdbfc30410bca9b4231af614bdbe7e5f164",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/mask.png",
+      "sha256": "e07496bb41b48ec5a8bbf06b3bed80e06af48b9d37489eb53f8cd35d07091ea3",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/registered.png",
+      "sha256": "712e52838ec900c5143ab686d52794de154e1663f743ec50fb3a5fbdaef31d20",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/registration.json",
+      "sha256": "c1d934bcca58c1e717e1fdc1927e806562165b8bfdc56f357a9641dbfb13172f",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/front/22f400fa509773c0cd62/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/context.png",
+      "sha256": "a2e174c54569bc6335a0b91d29e70758670e7e0e18ec7634fdf6ce65b84e54f7",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/crop.png",
+      "sha256": "ee068f93723f7d0e1134fd51dc052ffaef1a20b401bb382eed13bb3ac98c531f",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/mask.png",
+      "sha256": "8270aa736ae5e48c241a1666428ba34b80209c5c45a13ff678777ac0a7ed0d6d",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/registered.png",
+      "sha256": "88ace66fea23adf8c43cf2f2b3f0187a4dcb7137430b88a8ef39a56cf1a94401",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/registration.json",
+      "sha256": "2e79f223a3817ef367eae0b6bbb08310dfaea44f224033007425096ee810ec68",
+      "original": "assets/models/production/ashen_dawn/reference/silver_hd/parts/greave_l/back/66e7e2f39fb253533ac3/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/ashen_dawn/artwork/Silver-HD/01-front.png",
+      "sha256": "b8c1c6bebf4f53723f22e85fdd61bcb706e2a6242a2de8203c7e14bb24baac77",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/Silver-HD/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/ashen_dawn/artwork/Silver-HD/02-right.png",
+      "sha256": "36027d86d2a06adbcba6475eb60d48adf1b86944981d00a70e94091505dda219",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/Silver-HD/02-right.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/ashen_dawn/artwork/Silver-HD/03-back.png",
+      "sha256": "130bc97e10a6ffa1cca8e590af6ed8e3f45b9ae1e09d0ac8cef16adf26a291fd",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/Silver-HD/03-back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture.glb",
+      "sha256": "23d5849c1ec8e0a2bdadfedbeed29f5003ecb9f74732a24a4e9288ea8d2c3cf9",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture.glb",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_0_base_color.jpg",
+      "sha256": "61ade5970a06d0c73eae0a04256e3d87e239c24da0f1ba2120614d614208f231",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_0_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_0_metallic-tripo_part_0_roughness.png",
+      "sha256": "9ff1b708649a906f730329899128e0bc616abc1c3b8d0724f496df1bcbb8374a",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_0_metallic-tripo_part_0_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_0_normal.jpg",
+      "sha256": "8950af96b50643ab59981536c28aebf054c68defa5818013e4d467054990b00d",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_0_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_10_base_color.jpg",
+      "sha256": "2b768cef472e1a1f43f2033a71bfbd7a93004aa5a1233cac5e390c6f75e9f51d",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_10_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_10_metallic-tripo_part_10_roughness.png",
+      "sha256": "246e8aa8e6bbe601c284475f06bd3c03d56c60fa92b0e2db0a7c3ea4d9ba2ea1",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_10_metallic-tripo_part_10_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_10_normal.jpg",
+      "sha256": "98f076c3375ef4b4dcd24b5acf2ab8eda8db1c55adb5acd54806fe55a59da315",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_10_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_11_base_color.jpg",
+      "sha256": "7a91c8195376fee6ce5de1e4a465056e50735252df259e6d1cc905c85ed8b56d",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_11_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_11_metallic-tripo_part_11_roughness.png",
+      "sha256": "ec7a3aaa3b09babf53bd75c31fa21623cc01f7fbbef4e011a36ab226acf2102f",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_11_metallic-tripo_part_11_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_11_normal.jpg",
+      "sha256": "2ae62dbe4feedecd94b9bd7f941d5a6de0327f98640e16d3397e8978ae0d74be",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_11_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_12_base_color.jpg",
+      "sha256": "2bac4844fcfeafe841ecca4e830eac6d41df3b0f085bd708bdc3d32932e97c15",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_12_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_12_metallic-tripo_part_12_roughness.png",
+      "sha256": "cd4584c63a554530909e33092f7d795a5a60b45df483a5582ecbac90b8269ce8",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_12_metallic-tripo_part_12_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_12_normal.jpg",
+      "sha256": "5073aeec6acd989c9261c30e66970b0701cccb065395f335c47bb7f0f28fb4ba",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_12_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_13_base_color.jpg",
+      "sha256": "bd1ef87530548e4cf271e3f49c3f7d93392197c752e92460e327ff298f3f0ad6",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_13_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_13_metallic-tripo_part_13_roughness.png",
+      "sha256": "a3a93948a27929f3f3daf9544ccd6be08487511c531be227a927150e1ce72dd1",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_13_metallic-tripo_part_13_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_13_normal.jpg",
+      "sha256": "a8bc6c21c45966f893a34d5b816bfacb449a58b3e0b2ea693abd33774415eb13",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_13_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_14_base_color.jpg",
+      "sha256": "1562568a8983a33786be125d725b8cfb9e2aab2aa7a954cac8f26bfa15bd7359",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_14_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_14_metallic-tripo_part_14_roughness.png",
+      "sha256": "eba6d410a0f6bdc6b41d0c1dd1920719a8a9eb878aa550ed27921ef1df22b9f8",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_14_metallic-tripo_part_14_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_14_normal.jpg",
+      "sha256": "aa10f033c846033e5394c02937f87900bfc1a9d937ffee1a4565e043aebcdbf8",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_14_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_15_base_color.jpg",
+      "sha256": "2ca6a0c8c48bda0d8c886e7f37710398b1f6ddafb863e588f4df4585f0d0ee25",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_15_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_15_metallic-tripo_part_15_roughness.png",
+      "sha256": "7786039ad23605c2ef534940e388e0fc13f9b677482b364d0b54d843aef7bae5",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_15_metallic-tripo_part_15_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_15_normal.jpg",
+      "sha256": "976af43c8e89faa82de5957520869e555ac5bed3d71ea226f97597199f50886f",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_15_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_16_base_color.jpg",
+      "sha256": "8577c01d1da105e5a9ec039caeab86e4db66922daecd6c504b3cafbe6b7b395d",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_16_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_16_metallic-tripo_part_16_roughness.png",
+      "sha256": "cd32627ac816fec4fb6379d40f817e60d47cb4e65c7a6ce6354ddb85a6aa3807",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_16_metallic-tripo_part_16_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_16_normal.jpg",
+      "sha256": "c710278bb78ec77295431ef6330fceb0d1ef8e5cd33bba319aae66f06a4a4fef",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_16_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_17_base_color.jpg",
+      "sha256": "e0def698cbc10d1bd020df05ab5ac6e1a60e397395f39c33334792c0306d8841",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_17_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_17_metallic-tripo_part_17_roughness.png",
+      "sha256": "f557d9e3332fb6773a6d663cc4566e178b9223c96add5dec74834e0138d63704",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_17_metallic-tripo_part_17_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_17_normal.jpg",
+      "sha256": "4968ea34e9375ff0d2f5a70a878a7c93760fe6b1305b09bf47edaaec12300925",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_17_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_18_base_color.jpg",
+      "sha256": "4253b0a50adc80b2ffad9bdaf26104f6c44cab906d999f904faf34cf041d8cb3",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_18_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_18_metallic-tripo_part_18_roughness.png",
+      "sha256": "3ed68265df714d6e967d7b2028f58bed88b9bdc9094414f05ffe8a1496caf0b5",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_18_metallic-tripo_part_18_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_18_normal.jpg",
+      "sha256": "8b2304ed70ecbac54a7e1b1feedc9fd148e8509ee7990cf5a9acd9837f0efd68",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_18_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_1_base_color.jpg",
+      "sha256": "300b7d99b8e52bbb4847cb45cfc117d9543a16d73e3b539b9ffa18e7c09bf938",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_1_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_1_metallic-tripo_part_1_roughness.png",
+      "sha256": "7a0469e2461ee5de0994a9c6f572ef8ecf70cbab01ce275db0c60b5e771d669d",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_1_metallic-tripo_part_1_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_1_normal.jpg",
+      "sha256": "0a57f6e2ede490d53f731c990251ce0253b42f40803f0038918c6131ec2f88c4",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_1_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_2_base_color.jpg",
+      "sha256": "7b8d133617b99779ccc6e3e083b56b580d2dfb66448809d7cb2935015f067027",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_2_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_2_metallic-tripo_part_2_roughness.png",
+      "sha256": "a92560d8eccf1466248601aac8451889c318f5aaff1aa4393afcf8bb62827bab",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_2_metallic-tripo_part_2_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_2_normal.jpg",
+      "sha256": "0216eae4d387f1dfc3765040771424d1f4d4c14d829623dbf0cca069b17ab4a3",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_2_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_3_base_color.jpg",
+      "sha256": "b987f8efb4677bd08c9184f8a729dbd7216317031a57425d3f34a100a4a5fcc8",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_3_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_3_metallic-tripo_part_3_roughness.png",
+      "sha256": "a96cc37ea3afe17f68e3256076f78d1815fe460afc390ad4698de56d913e9c13",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_3_metallic-tripo_part_3_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_3_normal.jpg",
+      "sha256": "e0efe58d6419b6613aab744da322432962be387270f20cf75d7aa1216508f933",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_3_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_4_base_color.jpg",
+      "sha256": "bc66300a2f2f4b2a7ac8f2338b9be764666ddce38f5ef5f33357fbd0dbc07f15",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_4_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_4_metallic-tripo_part_4_roughness.png",
+      "sha256": "fa0bd68ddaf241d24aa80455764bdbc3212eea47329af22a1e641bc38e4d5a7b",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_4_metallic-tripo_part_4_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_4_normal.jpg",
+      "sha256": "20b6bc512be60cc860521b153eea06301b017e2ed7ee90d31f31404a53493c7e",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_4_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_5_base_color.jpg",
+      "sha256": "53eb76d61a4d7cbeca042abae86fc54a3c2c3814513a45723e126ee81c7e8c31",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_5_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_5_metallic-tripo_part_5_roughness.png",
+      "sha256": "fc788de92c7a0f0301ca5b2441c7dd67d3cfc45cacd59d6f6f26d2bbffccf7b0",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_5_metallic-tripo_part_5_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_5_normal.jpg",
+      "sha256": "a04589832dd167b828adbd0de542f7efee0c69cd76ac3a465a4c583fafb14a00",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_5_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_6_base_color.jpg",
+      "sha256": "acad03499f986c705a91b8084553819e181f04c7401ae4191dbf854d59bb73c1",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_6_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_6_metallic-tripo_part_6_roughness.png",
+      "sha256": "8312696a5cb323d69da8f24ec7b44ff2f895a725a853b8f6fed9be03c151c3db",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_6_metallic-tripo_part_6_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_6_normal.jpg",
+      "sha256": "b41157e5a520ab37a1252a0ef0ff1868aa75095f3d3a20331e19b21209ace0ed",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_6_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_7_base_color.jpg",
+      "sha256": "4b2f45fa2a849aefe3cfbdaf4dceb024ae75c20b1c5c09911d57e4b524c2a30a",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_7_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_7_metallic-tripo_part_7_roughness.png",
+      "sha256": "f1b277436ae6dcf641f5d8894d7e464cc8e74a48f6f871adeafb1a877c5a3f14",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_7_metallic-tripo_part_7_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_7_normal.jpg",
+      "sha256": "0716f4d06f2a7cb0a7523ca1b0685a8b424cdb086da81f785a66d7b056d2bf72",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_7_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_8_base_color.jpg",
+      "sha256": "ae27a67b6f6672434271c3acf969687dce4674348aac579a2e279db9ee9d9c81",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_8_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_8_metallic-tripo_part_8_roughness.png",
+      "sha256": "62ca93a61ae705c71dabe2f45f429feebdcfe9dfec9f3a620679f292e5fc169d",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_8_metallic-tripo_part_8_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_8_normal.jpg",
+      "sha256": "872930778dfe6f795a6aef035c286171c94d6773ab536fa1162a4e8549608fcd",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_8_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_9_base_color.jpg",
+      "sha256": "cc86494e653396528948bdf903b82c268cb9138dba6d2d7a7f1020dfc30bb073",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_9_base_color.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_9_metallic-tripo_part_9_roughness.png",
+      "sha256": "79d092e7b0c4506806ab3ba8d1a1cc25b504a6df31a7dfbe0153b2bb79e5e896",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_9_metallic-tripo_part_9_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture_tripo_part_9_normal.jpg",
+      "sha256": "0c010bd8931097f87430c8c028360c433fb207f44b7e4919e856f1569695ac10",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn Texture_tripo_part_9_normal.jpg",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn.glb",
+      "sha256": "dd1bc6f9aa1213d382b2af425ed66beb5701f1ecdcf61020b2bdf471e84f57b1",
+      "original": "assets/models/Legendary/Ashen Dawn/Ashen Dawn.glb",
+      "role": "originals"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ func _run() -> void:
 	route = entry.get_node("Islet").course
 	bag = route.resources
 	state = route.player_state
+	state.water_learned = true
 	garden = route.colony.garden
 	route.camera.set_process_input(false)
 	route.camera.reset_orbit()
@@ -21,7 +22,7 @@ func _run() -> void:
 	var marker := route.find_children("*", "Label3D", true, false).front() as Label3D
 	var shown := marker.visible
 	await _key(KEY_B)
-	_check("inventory_only", paused and not route.colony.hud.visible and not marker.visible)
+	_check("inventory_only", not paused and not route.colony.hud.visible and not marker.visible)
 	await _shot("inventory_empty")
 	await _key(KEY_B)
 	_check("restore_hud", not paused and route.colony.hud.visible and marker.visible == shown)
@@ -34,7 +35,7 @@ func _run() -> void:
 	_check("started_soak", progress > 0.0 and progress < 1.0)
 	await _key(KEY_B)
 	await _ticks(15)
-	_check("paused", paused and bag.processing.progress == progress)
+	_check("live_soak", not paused and bag.processing.progress > progress)
 	await _key(KEY_B)
 	_check("keep_hidden", not route.colony.hud.visible and not route.anchor_crawl)
 	await _gm_action("HUD")

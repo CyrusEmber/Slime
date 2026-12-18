@@ -5,12 +5,11 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import model_board, model_inventory
+from tools import model_board
 from tools.model_records import Camera, Media, Model, PRODUCTION, Revision, digest, histories, Progress
 from tools.model_context import context, resolve
 from tools.model_progress import review, summarize
 from tools.model_compare import capture_key, compose
-from tools.model_migration import copy_verified, mappings, stage_work, rehearse
 from PIL import Image
 
 
@@ -31,7 +30,7 @@ class ProductionTest(unittest.TestCase):
         return path
 
     def revision(self, model, version):
-        path = self.file(PRODUCTION / model / 'parts/greave_l' / version / 'front.png', model.encode())
+        path = self.file(PRODUCTION / model / 'parts/greave_l/history' / version / 'front.png', model.encode())
         camera = Camera('front', 'Front', 'rest', [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
                         400, [0, 0, 100, 200], 'soft', {'samples': 5})
         media = Media('shot', 'render', camera.id, path.name, digest(path))
@@ -71,19 +70,6 @@ class ProductionTest(unittest.TestCase):
         with self.assertRaises(json.JSONDecodeError):
             resolve(self.root, 'hero1', 'greave_l', 'accepted')
 
-    def test_archive_distinguishes_script_inputs_from_outputs(self):
-        helmet = self.file('output/hero1_helmet_v1/Hero1-Helmet.blend')
-        cloth = self.file('output/hero1_cloth_v3/Cloth.glb')
-        self.file('tools/hero1_cloth.py', b"out = root / 'output/hero1_cloth_v3'\n"
-                                         b"source = root / 'output/hero1_helmet_v1/Hero1-Helmet.blend'")
-        with self.assertRaisesRegex(ValueError, 'tools/hero1_cloth.py'):
-            model_board.move(self.root, helmet.parent.name, False)
-        self.assertTrue(helmet.is_file())
-        model_board.move(self.root, cloth.parent.name, False)
-        self.assertFalse(cloth.exists())
-        model_board.move(self.root, cloth.parent.name, True)
-        self.assertEqual(cloth.read_bytes(), b'data')
-
     def test_reject_unpinned_or_incomplete_media(self):
         revision = self.revision('hero1', 'v2')
         for bad in (replace(revision, dependencies={'knee_l': 'latest'}),
@@ -97,84 +83,11 @@ class ProductionTest(unittest.TestCase):
         self.file('output/hero1_greave_v1/Front.png')
         self.revision('hero1', 'v2').publish(self.root)
         data, images = model_board.scan(self.root)
-        self.assertEqual({p['id'] for p in data['models'][0]['parts']}, {'greave', 'greave_l'})
-        self.assertEqual(len(images), 2)
+        self.assertEqual({p['id'] for p in data['models'][0]['parts']}, {'greave_l'})
+        self.assertEqual(len(images), 1)
         (self.root / PRODUCTION / '.gdignore').unlink()
         with self.assertRaisesRegex(ValueError, 'gdignore'):
             model_board.scan(self.root)
-
-    def test_inventory_preserves_aliases_and_unknown_files(self):
-        name = 'output/hero1_shoulders_v5/V4-Front.png'
-        alias = self.file(name)
-        self.file('_backup/model-board/hero1_helmet_v3/Front.png')
-        self.file('output/unrelated/photo.png')
-        self.file('output/ashen_dawn_02/front.tmp')
-        self.file('tools/hero1_helmet.py', b"base=root/'output/hero1_shoulders_v5/a.blend'")
-        self.file('tools/ashen_dawn_leg.py', b"base=g.out/'Ashen Dawn - Greave Assembly.blend'")
-        before = set(self.root.rglob('*'))
-        result = model_inventory.inventory(self.root)
-        self.assertEqual(set(self.root.rglob('*')), before)
-        row = next(item for item in result['files'] if item['source'] == name)
-        self.assertIn('/shoulders/v4/legacy/hero1_shoulders_v5/', row['target'])
-        self.assertEqual(row['sha256'], digest(alias))
-        self.assertEqual(result['summary']['unresolved'], ['output/unrelated/photo.png'])
-        self.assertEqual(result['summary']['counts']['archive'], 1)
-        self.assertEqual(result['summary']['active_writes'], ['output/ashen_dawn_02/front.tmp'])
-        self.assertEqual(result['summary']['missing_inputs'], ['output/ashen_dawn_02/Ashen Dawn - Greave Assembly.blend',
-                                                              'output/hero1_shoulders_v5/a.blend'])
-
-    def test_migration_preflights_full_restore(self):
-        alias = self.file('output/hero1_shoulders_v5/V4-Front.png')
-        archived = self.file('_backup/model-board/hero1_helmet_v3/Front.png')
-        self.file('output/unrelated/photo.png')
-        rows = list(mappings(model_inventory.inventory(self.root)))
-        stage, target = self.root / 'stage', self.root / 'restored'
-        self.assertEqual(copy_verified(self.root, stage, rows), 2)
-        undo = [(b, a, sha) for a, b, sha in rows]
-        conflict = self.file(target / undo[-1][1], b'owner')
-        with self.assertRaisesRegex(ValueError, 'Conflicting migration'):
-            copy_verified(stage, target, undo)
-        self.assertFalse((target / undo[0][1]).exists())
-        self.assertEqual(conflict.read_bytes(), b'owner')
-        clean = self.root / 'clean'
-        self.assertEqual(copy_verified(stage, clean, undo), 2)
-        for path in (alias, archived):
-            self.assertEqual(digest(clean / path.relative_to(self.root)), digest(path))
-        self.assertFalse((clean / 'output/unrelated').exists())
-
-    def test_modified_during_scan(self):
-        name = 'output/ashen_dawn_02/Front.png'
-        self.file(name)
-        with patch.object(model_inventory, 'stamp', side_effect=[(1, 1, 1), (1, 2, 2)]):
-            result = model_inventory.inventory(self.root)
-        self.assertEqual(result['summary']['active_writes'], [name])
-        self.assertIsNone(result['files'][0]['sha256'])
-
-    def test_work_migration_and_archive_shadow(self):
-        legacy = self.file('output/hero1_helmet_v1/Front.png')
-        self.file('output/hero1_shoulders_v5/V4-Front.png')
-        self.file('output/hero1_shoulders_v4/Study-Left.png')
-        self.file('output/other/log.txt')
-        with patch('tools.model_migration.blend_paths', return_value=[]):
-            self.assertEqual(stage_work(self.root, 'blender')['copied'], 3)
-            self.assertEqual(rehearse(self.root, 'blender')['restored'], 3)
-        folder = self.root / PRODUCTION / 'hero1/work/hero1_helmet_v1'
-        images = model_board.scan(self.root)[1].values()
-        self.assertIn(folder / 'Front.png', images)
-        self.assertNotIn(legacy, images)
-        self.assertIn(folder.parent / 'hero1_shoulders_v5/V4-Front.png', images)
-        name = folder.name
-        model_board.move(self.root, name, False)
-        self.assertTrue(legacy.exists())
-        self.assertNotIn(legacy, model_board.scan(self.root)[1].values())
-        model_board.move(self.root, name, True)
-        self.file('tools/hero1_cloth.py', b"base=root/'assets/models/production/hero1/work/hero1_helmet_v1/Front.png'")
-        with self.assertRaisesRegex(ValueError, 'hero1_cloth.py'):
-            model_board.move(self.root, name, False)
-        (folder / 'Front.png').write_bytes(b'new work')
-        with self.assertRaisesRegex(ValueError, 'Conflicting migration'):
-            stage_work(self.root, 'blender')
-        self.assertEqual((folder / 'Front.png').read_bytes(), b'new work')
 
     def test_review_counts_and_pins(self):
         self.revision('hero1', 'v2').publish(self.root)
@@ -226,8 +139,7 @@ class ProductionTest(unittest.TestCase):
         self.assertTrue((root / PRODUCTION / '.gdignore').is_file())
         for name in ('hero1', 'ashen_dawn'):
             model = Model.load(root, name)
-            for source in model.sources.values():
-                self.assertFalse(Path(source['path']).is_relative_to(PRODUCTION))
+            self.assertTrue(Path(model.sources['original']['path']).is_relative_to('ref/models'))
         for folder, pattern in [('scenes', '*.tscn'), ('data', '*.json'), ('scripts', '*.gd')]:
             for path in (root / folder).rglob(pattern):
                 self.assertNotIn(PRODUCTION.as_posix(), path.read_text(encoding='utf-8'), path)

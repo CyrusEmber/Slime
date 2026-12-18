@@ -6,12 +6,12 @@ import numpy as np
 from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 if __package__:
-    from .model_context import assembly_records, resolve, references, read
-    from .model_records import PRODUCTION, local, digest, identifier, rank
+    from .model_context import art_design, assembly_records, resolve, references, read, context, unit
+    from .model_records import section_path, PRODUCTION, local, digest, identifier, rank
     from .model_body import key
 else:
-    from model_context import assembly_records, resolve, references, read
-    from model_records import PRODUCTION, local, digest, identifier, rank
+    from model_context import art_design, assembly_records, resolve, references, read, context, unit
+    from model_records import section_path, PRODUCTION, local, digest, identifier, rank
     from model_body import key
 
 
@@ -64,7 +64,7 @@ def paired_layers(root, first, second, view):
     current = layer(root, newer, view, newer.version)
     folder = newer.directory(root)
     index = local(folder, 'recaptures.json')
-    record = read(index) if index.is_file() else {}
+    record = read(index) if index.is_file() else newer.inputs.get('recaptures',{})
     entry = record.get('views', {}).get(view)
     if (entry and record['subject'] == older.id and record['host'] == newer.id
             and older.baseline == newer.baseline
@@ -94,7 +94,7 @@ def layer(root, revision, view, selector, render=None):
     if selector == 'ref':
         row = references(root, revision).get(view)
         if not row or row['visibility'] not in ('visible', 'partial', 'occluded'):
-            raise ValueError(f'Unavailable reference: {revision.design}/{view}')
+            raise ValueError(f'Unavailable reference: {art_design(revision)}/{view}')
         return dict(id=row['id'], design=row['design'], role='ref', quality=row['quality'],
                     transform=row['transform'], crop=row['crop'], mirrored=row['mirrored'], visibility=row['visibility'],
                     path=local(root, row['directory'] + '/registered.png'), mask=local(root, row['directory'] + '/mask.png'))
@@ -158,12 +158,39 @@ def compose(images, mode, opacity, masks):
     return result
 
 
+def crop_panels(image, count, crop):
+    if crop is None:
+        return image
+    x, y, w, h = crop
+    width = image.width // count
+    if min(x, y) < 0 or min(w, h) < 1 or x+w > width or y+h > image.height:
+        raise ValueError(f'Crop outside {width}x{image.height} panel')
+    result = Image.new('RGB', (count*w, h))
+    for i in range(count):
+        left = i*width+x
+        result.paste(image.crop((left, y, left+w, y+h)), (i*w, 0))
+    return result
+
+
+def pair_files(a, b, output, crop=None):
+    if output.suffix.lower() != '.png':
+        raise ValueError('Choose a new PNG output')
+    cameras = [path.parent / 'camera.json' for path in (a, b)]
+    if all(path.is_file() for path in cameras) and read(cameras[0]) != read(cameras[1]):
+        raise ValueError('Different camera profiles')
+    images = [flatten(dict(path=path))[0] for path in (a, b)]
+    if images[0].size != images[1].size:
+        raise ValueError('Different screenshot sizes')
+    result = crop_panels(compose(images, 'pair', .5, ()), 2, crop)
+    with output.open('xb') as stream:
+        result.save(stream, 'PNG')
+
+
 def spatial_metrics(root, revision, view):
     result = {}
     sections = revision.inputs.get('sections', {}).get('world')
     if sections:
-        base = local(root, PRODUCTION / revision.model / 'spatial' / revision.baseline)
-        path = local(base, sections['path'])
+        path = section_path(root,revision,sections['path'])
         if path.exists():
             data = read(path)
             if data['inputs']['geometry'] == revision.baseline and path.stem.endswith(key(data['inputs'])):
@@ -218,7 +245,28 @@ def assembly_layer(root, model, selector, view):
                 camera=camera, path=path), whole
 
 
-def compare(root, model, part, a, b, view, mode='pair', opacity=.5):
+def indexed_pair(root, model, part, a, b, view, crop):
+    """Local captures lack registered cameras. Only show a visual pair."""
+    items, limits = [], ['Visual only: local camera and registered views are not calibrated together']
+    for selector, other in ((a, b), (b, a)):
+        revision = other if selector == 'ref' else selector
+        data = context(root, model, part, revision, [view], ['silhouette'], brief=True)
+        role = 'art' if selector == 'ref' else 'render'
+        image = next((i for i in data['images'] if i['role'] == role), None)
+        if not image:
+            raise ValueError(f'No verified {view} {role} for {revision}')
+        if image.get('mirrored') or image.get('visibility', 'visible') != 'visible':
+            limits.append('Mirrored or partially visible reference')
+        if role == 'art' and data.get('art_from'):
+            limits.append('Reference from ' + data['art_from'])
+        items.append(dict(image, revision=data['id'], sha256=digest(local(root, image['path']))))
+    images = [flatten(dict(path=local(root, i['path'])))[0] for i in items]
+    output = BytesIO()
+    crop_panels(compose(images, 'pair', .5, ()), 2, crop).save(output, 'PNG')
+    return dict(layers=items, limits=limits, view=view, mode='pair', crop=crop), output.getvalue()
+
+
+def compare(root, model, part, a, b, view, mode='pair', opacity=.5, *, crop=None):
     if part == 'assembly':
         pairs = [None if s == 'ref' else assembly_layer(root, model, s, view) for s in (a, b)]
         if not any(pairs):
@@ -229,6 +277,19 @@ def compare(root, model, part, a, b, view, mode='pair', opacity=.5):
         if mode == 'three' and not all(pairs):
             raise ValueError('Select two assemblies for a three-way comparison')
     else:
+        home = local(root, unit(model, part))
+        for selector in (a, b):
+            if selector == 'current':
+                selector = read(local(home, 'part.json')).get('current')
+            if selector == 'latest' and local(home, 'evidence').is_dir():
+                selector = max((p.parent.name for p in (home/'history').glob('v*/version.json')),
+                               key=rank, default=None)
+            if selector and selector.startswith('v'):
+                rank(selector)
+                if local(home, f'evidence/{selector}/index.json').is_file():
+                    if mode != 'pair' or 'glb' in (a, b):
+                        raise ValueError('Local captures support visual pairs only')
+                    return indexed_pair(root, model, part, a, b, view, crop)
         selected = [None if s in ('ref', 'glb') else resolve(root, model, part, s) for s in (a, b)]
         target = selected[1] or selected[0]
         if not target:
@@ -288,5 +349,9 @@ def compare(root, model, part, a, b, view, mode='pair', opacity=.5):
                   rgb_mae=float(np.asarray(delta).mean()), layers=[{k: v for k, v in item.items()
                   if k not in ('path', 'mask')} for item in layers])
     buffer = BytesIO()
-    compose(images, mode, opacity, masks).save(buffer, 'PNG')
+    if crop is not None:
+        report['crop'] = crop
+        report['metrics_scope'] = 'full view'
+    count = len(images) if mode in ('pair', 'three') else 1
+    crop_panels(compose(images, mode, opacity, masks), count, crop).save(buffer, 'PNG')
     return report, buffer.getvalue()

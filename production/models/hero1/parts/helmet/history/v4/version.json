@@ -1,0 +1,160 @@
+{
+  "model": "hero1",
+  "part": "helmet",
+  "version": "v4",
+  "inputs": {
+    "blend": "production/.local/hero1/helmet/v4/model.blend",
+    "blend_sha256": "39d1e6671734f6883d7d8b42555af158628c04329bb16283550a94c986040e6f",
+    "external": [],
+    "blocked": "",
+    "preview": {
+      "frame": "hero1/helmet/rest-m",
+      "objects": {
+        "center": {
+          "collection": "13 | Helmet"
+        }
+      },
+      "mirrored": []
+    },
+    "display": {
+      "label": "V4",
+      "rank": 4,
+      "changes": "",
+      "issues": [],
+      "views": {
+        "Front": {
+          "path": "production/models/hero1/parts/helmet/history/v4/After-Front.png",
+          "crop": null,
+          "sha256": "3606553e329dc7c6ae629b520e9c6830fd2f045a04f30ece998359624bea3282"
+        },
+        "Back": {
+          "path": "production/models/hero1/parts/helmet/history/v4/After-Back.png",
+          "crop": null,
+          "sha256": "598552dbc5728d86a3fdabb344e9b405f0ee22a36fdce2aaa98f48702df31518"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/helmet/history/v4/After-Left.png",
+          "crop": null,
+          "sha256": "8b08e973e41112c4cfd6cdaeb29c9f0227a3600a8667b89a5e87e3cd4848ab92"
+        },
+        "Right": {
+          "path": "production/models/hero1/parts/helmet/history/v4/After-Right.png",
+          "crop": null,
+          "sha256": "b5ac95be03156749bffe7d188e1d0610d50e8e8ce0a696d5be4a188ff2d127af"
+        },
+        "Top": {
+          "path": "production/models/hero1/parts/helmet/history/v4/After-Top.png",
+          "crop": null,
+          "sha256": "9e582d8b0869fb5fd3a015a9ea9f6e5fdd6c581be08620a766d72c4caac628e8"
+        },
+        "Oblique": {
+          "path": "production/models/hero1/parts/helmet/history/v4/After-Oblique.png",
+          "crop": null,
+          "sha256": "e65e68d51a2db269d876b4f9f9d9fa4680b49a6f15dc2fb2557f50dc2613170f"
+        },
+        "Fit": {
+          "path": "production/models/hero1/parts/helmet/history/v4/After-Fit.png",
+          "crop": null,
+          "sha256": "d92d997822b38ac2ba671979a3c55d9bea382d38c5fe0575a9d2f2fd6329277a"
+        }
+      },
+      "refs": {
+        "Front": {
+          "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/01-front.png",
+          "crop": [
+            326.036,
+            20.536,
+            284.928,
+            284.928
+          ],
+          "sha256": "ea778ce5b5207e38dd2c6792bbd69eec17f99f7e282cbde190d2f580ae7c92c6"
+        },
+        "Left": {
+          "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/02-left.png",
+          "crop": [
+            328.9,
+            22.399999999999977,
+            286.20000000000005,
+            286.20000000000005
+          ],
+          "sha256": "aa96c93c66d25ba737f6b698d1c210b007003077e17238cfbb0c2d1e0ef805dc"
+        },
+        "Right": {
+          "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/03-right.png",
+          "crop": [
+            332.54,
+            8.04000000000002,
+            298.91999999999996,
+            298.91999999999996
+          ],
+          "sha256": "b8be6286c25988b5bc005ff1b42d62f6a97c46991efbb569aa0318e91313d966"
+        },
+        "Back": {
+          "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/04-back.png",
+          "crop": [
+            322.446,
+            19.195999999999998,
+            288.108,
+            288.108
+          ],
+          "sha256": "94adb25d637c6fb27b11be4e92f55fdef293c230148e065df6c8803fa2b321fa"
+        },
+        "Top": {
+          "path": "ref/models/hero1/artwork/Tripo-v4-HD/05-top.png",
+          "crop": [
+            626.24,
+            144.24,
+            521.52,
+            521.52
+          ],
+          "sha256": "7b13d69718125aeef443bf632f178fe4b47c9e016a45acbc26c1ab183cb9d399"
+        }
+      },
+      "pairs": {},
+      "projections": {
+        "Front": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/front.png",
+          "crop": [
+            490,
+            0,
+            460,
+            460
+          ],
+          "sha256": "70849a7ed2e89034f1e247ba1e6f4f6bd6db21fb90fdfaa1497baab94a22083c"
+        },
+        "Back": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/back.png",
+          "crop": [
+            490,
+            0,
+            460,
+            460
+          ],
+          "sha256": "cc7f671e0cd07fa306604dd8a6b4340f17a7f9eb551a1406259a378062a46af9"
+        },
+        "Left": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/left.png",
+          "crop": [
+            490,
+            0,
+            460,
+            460
+          ],
+          "sha256": "3abad1456658f2c89ec9837a6aefc92feaca811122ab0d77f2d7ecae4560a386"
+        },
+        "Right": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/right.png",
+          "crop": [
+            490,
+            0,
+            460,
+            460
+          ],
+          "sha256": "c850708fed014e3e05d92a6f35960049b04fa90a0cdbbe2b6b25e442aa4af052"
+        }
+      }
+    },
+    "migrated": true
+  },
+  "historical": true
+}

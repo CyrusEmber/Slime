@@ -1,0 +1,41 @@
+{
+  "preview": {
+    "frame": "hero1/arms/rest-m",
+    "objects": {
+      "left": {
+        "collection": "12 | Vambrace.L"
+      },
+      "right": {
+        "collection": "12 | Vambrace.R"
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "left",
+    "center_mm": [
+      238.23,
+      19.23,
+      703.39
+    ],
+    "scale_mm": 354
+  },
+  "current": "v11",
+  "exports": {
+    "left": {
+      "file": "model-left.glb",
+      "sha256": "1cc32d7d0934c05688ff00f29733a354363baea64ffc6944ed53442fdcdfd598",
+      "frame": "hero1/arms/rest-m",
+      "mirrored": false
+    },
+    "right": {
+      "file": "model-right.glb",
+      "sha256": "e108b9cde649ceb3cfb8b3728d0bf18562167b47f041c4c11caf7f739babce37",
+      "frame": "hero1/arms/rest-m",
+      "mirrored": false
+    }
+  },
+  "adopted": [
+    "v11"
+  ]
+}

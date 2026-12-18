@@ -13,6 +13,7 @@ func _run() -> void:
 	var roof: Vector3 = course.get_node("TunnelRoof").global_position
 	var camera: Camera3D = island.camera
 	await physics_frame
+	course.player_state.water_learned = true
 	course.player_state.spawn("water", roof + Vector3(0, 0.02, 3.25))
 	camera.reset_orbit()
 	for tick in 60:

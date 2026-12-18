@@ -31,7 +31,7 @@
 
 ### 复用人形动作
 
-项目起点可看[民兵模型预览](../../ref/art-direction/guard/preview.png)、[动作预览](../../ref/art-direction/guard/moves.png)、[建模脚本](../../ref/art-direction/guard/build.py)和[动作脚本](../../ref/art-direction/guard/motion.py)。先检查现有资产能否满足新角色的动作需求，再决定是否扩骨骼或另建骨架。
+项目起点可看[民兵模型预览](../../ref/models/guard/artwork/preview.png)、[动作预览](../../ref/models/guard/artwork/moves.png)、[建模脚本](../../production/models/guard/build.py)和[动作脚本](../../production/models/guard/motion.py)。先检查现有资产能否满足新角色的动作需求，再决定是否扩骨骼或另建骨架。
 
 给人形建立一份可复用的骨骼名称、层级、静止姿势和挂点记录。身体与软衣物做平滑蒙皮，刚性装备跟随相应骨骼，披风附加骨链。先在两种体型上重放同一个走路片段，验证可复用性。
 

@@ -8,8 +8,8 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'tools'))
 import ashen_dawn_greave as g
 
-base = root/'assets/models/production/ashen_dawn/work/ashen_dawn_02/Ashen Dawn - Greave Assembly.blend'
-out = root/'assets/models/production/ashen_dawn/work/ashen_dawn_03'
+base = root/'production/.local/ashen_dawn/greave_l/v2/model.blend'
+out = root/'production/.local/ashen_dawn/build/ashen_dawn_03'
 
 
 def thigh(a,h):
@@ -197,7 +197,7 @@ if __name__=='__main__':
     scene.collection.children.link(g.group)
     steel,gold = [bpy.data.materials[k] for k in ('Pearl silver','Dawn gold')]
     g.gold = gold
-    data = np.loadtxt(root/'assets/models/production/ashen_dawn/work/ashen_dawn_02/Left-sections.csv',delimiter=',')
+    data = np.loadtxt(root/'production/.local/ashen_dawn/greave_l/v2/legacy/ashen_dawn_02/Left-sections.csv',delimiter=',')
     plate = cuisse(data)
     cap = poleyn('Ashen | Poleyn.L',False)
     guard = poleyn('Ashen | Lower lame.L',True)

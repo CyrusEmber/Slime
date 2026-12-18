@@ -29,7 +29,7 @@ def fixture(root):
     camera = Camera('front', 'Front', 'rest', [[1,0,0],[0,0,-1],[0,1,0]], 480, [0,0,480,960],
                     'studio', {'size': [480,960], 'center_mm': [120,18,325], 'samples': 8})
     for version in ('v2', 'v4', 'v9'):
-        folder = base / 'parts/greave_l' / version
+        folder = base / 'parts/greave_l/history' / version
         folder.mkdir(parents=True)
         picture = folder / 'front.png'
         Image.new('RGBA', (480, 960), '#705434' if version == 'v2' else '#42768a').save(picture)
@@ -40,6 +40,11 @@ def fixture(root):
                             'testsrc2=size=320x180:rate=15', '-t', '4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
                             '-movflags', '+faststart', str(clip)], check=True)
             media.append(Media('motion', 'video', camera.id, clip.name, digest(clip)))
+            for name, duration in [('v1', '4'), ('v2', '2')]:
+                target = root / 'screenshots/review/demo' / name / 'motion.mp4'
+                target.parent.mkdir(parents=True)
+                subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-loglevel', 'error', '-i', str(clip),
+                                '-t', duration, '-c', 'copy', str(target)], check=True)
         Revision('sample', 'greave_l', version, 'left', None, 'original', sha, 'base', 'design', {},
                  [camera], media, ['fixture'], {'seed': 1}, '查看所选版本', {}, [], '2026-12-17').publish(root)
 
@@ -84,6 +89,33 @@ def inspect(browser, url, output, real=False):
         pass
     wait('window.document.querySelector("nav button")')
     command('Page.bringToFront')
+    if real and '--storage' in sys.argv:
+        evaluate("chooseModel('hero1');choosePart(model.parts.find(p=>p.id==='hands'))")
+        assert evaluate("b.revision==='v5'&&a.revision==='v4'&&b.state==='当前'&&$('#versions').textContent.includes('从此版恢复')")
+        evaluate("$('#spatial').click()")
+        wait("location.hash.includes('mode=3d')&&matchingSides().length===2")
+        evaluate("choosePart(model.parts.find(p=>p.id==='shoulder_r'))")
+        assert evaluate("b.version==='v24'&&part.name==='右肩甲'")
+        evaluate("choosePart(model.parts.find(p=>p.id==='assembly'))")
+        assert evaluate("b.state==='当前'&&!b.blocked&&b.revision==='v1'")
+        print('Hands 3D, shoulder V24 and current assembly passed')
+        socket.close()
+        return
+    if real and '--pairs' in sys.argv:
+        evaluate("chooseModel('review-自定义对比')")
+        for subject in sys.argv[sys.argv.index('--pairs')+1:]:
+            evaluate(f"choosePart(model.parts.find(item=>item.id==={json.dumps(subject)}))")
+            assert evaluate("a.label==='v1'&&b.label==='v2'&&a.video&&b.video")
+            assert evaluate("Object.keys(a.views).sort().join()===Object.keys(b.views).sort().join()")
+            wait("all('figure canvas').every(canvas=>canvas.current?.naturalWidth)")
+            evaluate("$('#play').click()")
+            wait("!video.paused&&!peer.paused&&video.currentTime>.4&&Math.abs(video.currentTime-peer.currentTime)<.12")
+            evaluate("video.pause();video.currentTime=video.duration*.65")
+            wait("peer.paused&&!peer.seeking&&!video.seeking&&Math.abs(peer.currentTime-video.duration*.65)<.05")
+            print(subject, evaluate('[video.duration,peer.duration,video.currentTime,peer.currentTime]'))
+            evaluate('stopVideo()')
+        socket.close()
+        return
     if real:
         evaluate("chooseModel('ashen_dawn');choosePart(model.parts.find(p=>p.id==='greave_l'))")
         assert evaluate("a===ref&&b.version==='v4'&&b.design==='tripo_v5'")
@@ -119,6 +151,24 @@ def inspect(browser, url, output, real=False):
             evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
             data = command('Page.captureScreenshot', format='png', captureBeyondViewport=False)['data']
             (output / f'{subject}-{source}.png').write_bytes(base64.b64decode(data))
+        for group, slug in [('PCG 与材质', 'lod'), ('史莱姆', 'slime')]:
+            evaluate(f"chooseModel('review-{group}')")
+            wait("all('figure canvas').every(c=>c.current.complete&&c.current.naturalWidth)")
+            assert evaluate("a===part.versions.at(-1)&&b===part.versions[0]&&$('#a').options.length===part.versions.length")
+            if slug == 'slime':
+                evaluate("$('#play').click()")
+                wait("!video.paused&&!peer.paused&&video.currentTime>.4&&peer.currentTime>.2")
+                evaluate("video.pause();video.currentTime=1;video.playbackRate=.5")
+                wait("peer.paused&&!peer.seeking&&Math.abs(peer.currentTime-1)<.05&&peer.playbackRate===.5")
+            data = command('Page.captureScreenshot', format='png', captureBeyondViewport=False)['data']
+            (output / f'{slug}.png').write_bytes(base64.b64decode(data))
+        command('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=1, mobile=False)
+        wait("peer.getBoundingClientRect().top>=video.getBoundingClientRect().bottom")
+        assert evaluate("document.documentElement.scrollWidth<=innerWidth")
+        (output / 'video-narrow.png').write_bytes(base64.b64decode(command('Page.captureScreenshot', format='png')['data']))
+        evaluate("choosePart(model.parts[1])")
+        command('Emulation.setDeviceMetricsOverride', width=1440, height=1000, deviceScaleFactor=1, mobile=False)
+        assert evaluate("peer.hidden&&!peer.hasAttribute('src')&&video.hidden&&$('#play').hidden")
         evaluate("chooseModel('hero1');choosePart(model.parts.find(p=>p.id==='cloth'));$('#play').click()")
     else:
         evaluate("b=part.versions.find(v=>v.rank===4);compare(true);$('#play').click()")
@@ -139,6 +189,13 @@ def inspect(browser, url, output, real=False):
         print(evaluate("$('#warning').textContent"))
     evaluate("b=part.versions.find(v=>v!==b);compare(true)")
     assert evaluate("video.paused&&!video.hasAttribute('src')&&video.hidden")
+    if not real:
+        evaluate("chooseModel(model.id==='sample'?data.models.find(m=>m.gallery).id:'sample')")
+        wait("!peer.hidden&&peer.duration<video.duration")
+        evaluate("video.currentTime=peer.duration-.3;video.play()")
+        wait("video.currentTime<.5&&!video.paused&&!peer.paused")
+        evaluate("$('#loop').click();video.currentTime=peer.duration-.3")
+        wait("video.paused&&peer.paused&&video.currentTime<video.duration-.5")
     print('desktop, narrow, still, seek, speed, loop, switch passed')
     socket.close()
     if not fullscreen:

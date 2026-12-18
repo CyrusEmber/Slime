@@ -1,0 +1,31 @@
+{
+  "id": "pickups",
+  "title": "拾取物",
+  "sources": {
+    "berry": {
+      "path": "assets/models/pickups/berry.res",
+      "sha256": "d55b6a14df47cdfdb753c4d130a022857debfc167d1bda7cbe5f10bef6b6a090"
+    },
+    "cargo": {
+      "path": "assets/models/pickups/cargo.res",
+      "sha256": "1a064e538da2697436821f0c70549bc671ec6c6d7cd1b7bb38a367ba3efd4ab8"
+    },
+    "chia_seed": {
+      "path": "assets/models/pickups/chia_seed.res",
+      "sha256": "909af5673586aecf49742ed908a23ccd18c58d40d6e184b382871033396e67d0"
+    },
+    "grain": {
+      "path": "assets/models/pickups/grain.res",
+      "sha256": "613d59d674834fa41c1d19ff05f95047d257b5bcbaed4e0bfaf1c96939172502"
+    },
+    "mushroom": {
+      "path": "assets/models/pickups/mushroom.res",
+      "sha256": "86e7924418865ebc4f24412fca739e124ea14be5846b3c8aa38a35b4ffa86ba3"
+    },
+    "mycelium": {
+      "path": "assets/models/pickups/mycelium.res",
+      "sha256": "66c92f26077aec98e11b1c137fbb2d29a4c61d2ecf30364f39a30134fab6ec06"
+    }
+  },
+  "parts": {}
+}

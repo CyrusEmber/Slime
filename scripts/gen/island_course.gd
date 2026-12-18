@@ -14,6 +14,7 @@ var _survival_settings: Dictionary
 var _drop_height: float
 var _water: Dictionary
 var _crossing := false
+var _gap_sign: Label3D
 var _entry_sign: Label3D
 var _mobility_signs: Array[Label3D] = []
 
@@ -41,7 +42,7 @@ func _ready() -> void:
 		var at := lane + _vector(drop)
 		drop.assign([at.x, at.y, at.z])
 	_sign("Stone  /  Ram", Vector3.UP * 1.22, wall)
-	_sign("Water  /  Ctrl", origin + Vector3(0, 2.22, 0), self)
+	_gap_sign = _sign("Water  /  Ctrl", origin + Vector3(0, 2.22, 0), self)
 	_entry_sign = _sign("9  /  Start forms and kiln", origin + _vector(_den.spawn) + Vector3.UP, self)
 	_build_mobility_lane()
 
@@ -136,18 +137,65 @@ func _sign(title: String, at: Vector3, host: Node3D) -> Label3D:
 
 func prepare_survival() -> bool:
 	var loader := preload("res://scripts/slime_forms/survival_catalog.gd").new()
-	if not loader.build(loader.read_tables()):
+	var tables := loader.read_tables()
+	if not loader.build(tables):
 		push_error(loader.error)
 		return false
 	catalog = loader.data
-	_survival_settings = JSON.parse_string(FileAccess.get_file_as_string(Colony.CONFIG))
+	_survival_settings = tables.settings
+	_survival_settings.oil_reaction = catalog.oil_reaction
+	var habitats: Dictionary = catalog.habitats
+	if not habitats.has("chia") or not habitats.has("near") or not habitats.has("patches"):
+		push_error("Survival needs renewable chia and sunberries on both sides of the slot.")
+		return false
+	var slot_end := -float(config.slot.length)
+	if habitats.chia.renewal != "individual" or not catalog.harvests[habitats.chia.harvest_id].outputs.has("chia_seed") or (
+			not habitats.chia.anchors.any(func(p): return p[2] >= 0 and p[0] > config.slot.approach_width)
+			or not habitats.near.anchors.any(func(p): return p[2] > 0)
+			or not habitats.patches.anchors.any(func(p): return p[2] < slot_end and p[0] > 0)):
+		push_error("Missing dry chia or two-sided sunberry access.")
+		return false
+	var site := _campfire_site()
+	if not site.is_finite():
+		push_error("No clear campfire approach on the home terrace.")
+		return false
+	_survival_settings.campfire_site = site
+	_survival_settings.campfire_palette = _den.kiln
 	return true
+
+
+# Use the flat southern apron, opposite the slot, tunnel and gathering lanes.
+# Leave the den side free for interaction and the east side free for dinner.
+func _campfire_site() -> Vector3:
+	var den := origin + _vector(_den.spawn) * Vector3(1, 0, 1)
+	var occupied := [den, den + _vector(_survival_settings.bowl_offset),
+			den + _vector(_survival_settings.foraging.leaf_offset), den + Vector3(-2.7, 0, 1.24),
+			origin + _vector(_den.kiln.origin)]
+	for habitat: Dictionary in catalog.habitats.values():
+		for anchor: Array in habitat.anchors:
+			occupied.append(origin + _vector(anchor))
+	for side: float in [0.0, -0.35, 0.35]:
+		var site := den + Vector3(side, 0, 2.15)
+		var end := site + Vector3.RIGHT * 2.45
+		if site.z - origin.z < 5.9 or site.z - origin.z > 6.5 or end.x - origin.x > 3.0:
+			continue
+		var clear := true
+		for point: Vector3 in occupied:
+			var closest := Geometry3D.get_closest_point_to_segment(point, site, end)
+			if closest.distance_to(point) < 1.1:
+				clear = false
+				break
+		if clear:
+			return site
+	return Vector3.INF
 
 
 func survival_layout() -> Dictionary:
 	var ramp := get_node("UphillRamp/Surface") as MeshInstance3D
 	var bounds := ramp.global_transform * ramp.get_aabb()
+	var fire: Vector3 = _survival_settings.campfire_site
 	return {"habitats": catalog.habitats,
+			"campfire": Rect2(fire.x - 0.85, fire.z - 0.95, 4.05, 1.8),
 			"ramp": Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z),
 			"outpost": Outpost.footprint(origin, _survival_settings.outpost.gate_z)}
 
@@ -162,7 +210,8 @@ func start(follow: Camera3D, survival := false) -> void:
 	camera.set_physics_process(true)
 	var route := {"lake": _water, "resources": []}
 	if survival:
-		config.forms.append("fire")
+		config.forms = ["primitive"] + config.forms + ["fire"]
+		_gap_sign.text = "Chia gel  /  B Core  /  Water + Ctrl"
 		route["items"] = catalog.items
 		route["physics_menu"] = Preset.build("slime_physics_menu")
 		for point: Array in catalog.habitats.patches.anchors:
@@ -178,6 +227,9 @@ func start(follow: Camera3D, survival := false) -> void:
 		]
 	_start_course(route, origin + _vector(_den.spawn), origin)
 	if survival:
+		resources.terrain = get_parent()
+		resources.hydrate = catalog.recipes.hydrate
+		player_state.enable_evolution(catalog.water_evolution, resources)
 		colony = Colony.new()
 		colony.name = "Colony"
 		add_child(colony)
@@ -220,9 +272,9 @@ func _on_form_changed(id: String, body: Node3D) -> void:
 			flames.contacts = sea.contacts
 			flames.contacts.track_player(body.get_node("Slime"), _water.level)
 	var field := get_parent().get_node_or_null("Ripples")
-	if id == "water":
+	if id in ["water", "primitive"]:
 		var slime := body.get_node("Slime") as SoftBody3D
-		slime.anchor_crawl_enabled = anchor_crawl
+		slime.anchor_crawl_enabled = id == "water" and anchor_crawl
 		if field != null:
 			field.track_player(slime, _water.level)
 

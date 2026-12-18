@@ -39,7 +39,7 @@ bpy.ops.wm.open_mainfile(filepath=str(root / config['leg']), load_ui=False, use_
 scene = bpy.context.scene
 old = bpy.data.collections['09 | Ashen Dawn - Greave.L']
 original = bpy.data.objects['Ashen | Greave.L']
-if config['version'] == 'v4':
+if config['version'] in ('v4', 'v5', 'v6'):
     for obj in old.objects:
         if 'insert' not in obj.name:
             obj.hide_render = True

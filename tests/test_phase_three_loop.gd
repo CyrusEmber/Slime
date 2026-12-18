@@ -14,6 +14,8 @@ func _run() -> void:
 	var bag: Node3D = route.resources
 	route.camera.set_process_input(false)
 	route.camera.reset_orbit()
+	state.water_learned = true
+	state.spawn("water", state.checkpoint)
 	await _ticks(50)
 	_check("locked", not state.profiles.has("resonance"))
 	Input.action_press("crawl")
@@ -31,7 +33,7 @@ func _run() -> void:
 	await _ticks(18)
 	await _press(&"use_resonance")
 	_check("no_free_plans", not tech.has_plans)
-	for i in 2:
+	for i in 4:
 		var event := InputEventAction.new()
 		event.action = &"water_whip"
 		event.pressed = true
@@ -58,9 +60,12 @@ func _run() -> void:
 	state.spawn(state.form_id, tech.pod.global_position + Vector3(0, 0.55, 1.15))
 	await _ticks(40)
 	await _shot("resonance")
+	state.water_amount = state.evolution.capacity
+	for i in int(state.evolution.berry_cost):
+		_check("rebuild_cost", bag.collect_item(bag.add_item("berry", state.body.body_center())))
 	await _press(&"use_resonance")
 	await _press(&"use_resonance")
-	_check("one_berry", bag.inventory_summary().counts.get("berry", 0) == 1)
+	_check("one_berry", bag.inventory_summary().counts.get("berry", 0) == 1 + int(state.evolution.berry_cost))
 	await _gm_action("water")
 	await _ticks(35)
 	_check("keep_berry", state.form_id == "water" and bag.carried.size() == 1)

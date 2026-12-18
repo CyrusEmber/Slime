@@ -13,6 +13,8 @@ var _nest := Node3D.new()
 var _bowl := Node3D.new()
 var _meal: MeshInstance3D
 var _sign: Label3D
+var _drips: CPUParticles3D
+var _spread := 0.0
 
 
 func setup(at: Vector3, bag: Node3D) -> void:
@@ -59,7 +61,7 @@ func setup(at: Vector3, bag: Node3D) -> void:
 	_add_card(stack, _summary, 16)
 	_help.name = "Controls"
 	_add_card(stack, _help, 14)
-	_help.text = "WASD  Move     Ctrl  Squeeze     Space  Jump\nE  Take     Q  Drop     C  Eat     G  Kiln\nX  Core     V  Bowl     B  Bag\nWater   ·   LMB  Whip     RMB  Marble\nTab  GM Menu  /  Forms"
+	_help.text = "WASD  Move     Space  Jump\nE  Take     Q  Drop     C  Eat     G  Kiln\nX  Core     V  Bowl     B  Bag\nTab  Forms   ·   Water + Ctrl  Squeeze\nWater   ·   LMB  Whip     RMB  Marble"
 	_card(_hint, Control.PRESET_CENTER_TOP, Vector2(0, 108), 17)
 
 
@@ -144,9 +146,47 @@ func _add_part(host: Node3D, shape: PrimitiveMesh, at: Vector3, color: Color) ->
 	return model
 
 
-func draw_core(material: ShaderMaterial, center: Vector3, volume: float, mature: bool) -> void:
+func draw_water(player: Node3D, immersed: bool) -> void:
+	if _drips and (player.form_id != "primitive" or immersed or player.water_amount <= 0.0):
+		_drips.emitting = false
+	if player.form_id not in ["primitive", "water"]:
+		return
+	var fill: float = player.water_amount / player.evolution.capacity
+	var primitive: bool = player.form_id == "primitive"
+	var digesting: bool = player.gel_time_left > 0.0
+	var squeeze := float(Input.is_action_pressed("crawl")) * (0.45 if primitive else 1.0)
+	_spread = move_toward(_spread, maxf(player.water_pulse, squeeze), get_physics_process_delta_time() * 4.0)
+	var material: ShaderMaterial = player.body.body_surface_material()
+	material.set_shader_parameter("retained_water", Vector3(fill if primitive else 0.0,
+			fill if digesting or not primitive else 0.0, _spread))
+	if not primitive or immersed or fill <= 0.0:
+		return
+	if not _drips:
+		_drips = CPUParticles3D.new()
+		_drips.local_coords = false
+		_drips.lifetime = 0.28
+		_drips.gravity = Vector3.DOWN * 9.81
+		_drips.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		_drips.emission_sphere_radius = 0.16
+		var drop := SphereMesh.new()
+		drop.radius = 0.032
+		drop.height = 0.085
+		var wet := StandardMaterial3D.new()
+		wet.albedo_color = Color("78bfeb")
+		wet.roughness = 0.1
+		drop.material = wet
+		_drips.mesh = drop
+		add_child(_drips)
+	_drips.global_position = player.body.body_center() - player.body.body_velocity().normalized() * 0.4 - Vector3.UP * 0.18
+	var count := 1 if digesting else 5
+	if _drips.amount != count:
+		_drips.amount = count
+	_drips.emitting = true
+
+
+func draw_core(material: ShaderMaterial, center: Vector3, volume: float, mature: bool, pulse := 0.0) -> void:
 	var scale_factor := pow(volume, 1.0 / 3.0)
-	var radius := (0.13 if mature else 0.105) * scale_factor
+	var radius := (0.13 if mature else 0.105) * scale_factor * (1.0 + 0.55 * sin(PI * pulse))
 	material.set_shader_parameter("cargo_color", Color("ffb36a"))
 	var right := get_viewport().get_camera_3d().global_basis.x
 	var point := center + (right * 0.235 + Vector3.UP * 0.16) * scale_factor

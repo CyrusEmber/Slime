@@ -6,8 +6,8 @@
 
 **当前先制作、验收并交付可编辑的源高模。生存 Demo 全距离使用高模，暂停减面、新增 LOD 和性能优化。** 已有分档资源保留给独立预览和 PCG 检视。下面的分档预算和切换步骤适用于后续明确恢复分档的任务。高模仍需检查造型、材质、几何、挂点和实际面数，超出预算如实记录。
 
-- [采集物源文件](../../../assets/models/source/harvest.blend)保留叶脉、菌盖、菌柄、附件和地面细节。成熟状态含全部附件的三角形数为浆果灌木 197,824、小麦 88,676、奇亚籽 197,916、野生菌菇 62,132，合计 546,548。采摘状态仍由玩法控制。
-- [海岸源文件](../../../assets/models/source/beach_parts.blend)的岩石原件每块 196,608 个三角形，按配方生成岩层、裂面和苔藓。棕榈、草、小花和贝壳使用完整模板。碰撞代理和可见性剔除独立保留。
+- [采集物源文件](../../../production/models/harvest/model.blend)保留叶脉、菌盖、菌柄、附件和地面细节。成熟状态含全部附件的三角形数为浆果灌木 197,824、小麦 88,676、奇亚籽 197,916、野生菌菇 62,132，合计 546,548。采摘状态仍由玩法控制。
+- [海岸源文件](../../../production/models/beach/model.blend)的岩石原件每块 196,608 个三角形，按配方生成岩层、裂面和苔藓。棕榈、草、小花和贝壳使用完整模板。碰撞代理和可见性剔除独立保留。
 - 按[高模导出步骤](../../modules/procedural-props.md#survival-demo-source-meshes)生成专用资源。用 `./run-slime.ps1` 复查开局、采集距离和远景，核对实际网格与源文件的三角形数。单一高模资源的数组下标也是 0，验收时必须区分它与旧版减面 LOD0。
 
 ## 先试一次
@@ -25,7 +25,7 @@
 
 ## 从参考图拆出参数
 
-对照[沙滩资产图](../../../ref/art-direction/island-beach/02-beach-props.png)和[美术方向](../art-direction.md)，先看远处能辨认的轮廓，再看近处的转折和接地。会改变剪影的部分用几何表现。只改变表面明暗的细节可以烘到贴图。沿用项目色相组，通过明度和饱和度做变化。
+对照[沙滩资产图](../../../ref/environment/island-beach/02-beach-props.png)和[美术方向](../art-direction.md)，先看远处能辨认的轮廓，再看近处的转折和接地。会改变剪影的部分用几何表现。只改变表面明暗的细节可以烘到贴图。沿用项目色相组，通过明度和饱和度做变化。
 
 | 资产 | 控制轮廓 | 控制近景细节 |
 |---|---|---|
@@ -48,7 +48,7 @@ $env:GODOT = & ./tools/godot-path.ps1 -Console
 
 | 输出 | 核对内容 |
 |---|---|
-| [beach_parts.blend](../../../assets/models/source/beach_parts.blend) | 检查岩石高模和部件几何。展示用的位置、缩放不参与游戏摆放 |
+| [beach_parts.blend](../../../production/models/beach/model.blend) | 检查岩石高模和部件几何。展示用的位置、缩放不参与游戏摆放 |
 | [beach_parts.json](../../../assets/models/beach_parts.json) | 运行时读取 `rock`、`bark`、`fibres`、`root`、`frond`、`blade`、`daisy`、`shell` 八个模板。导出用局部坐标，将 Blender 的 `(x, y, z)` 转成 Godot 的 `(x, z, -y)` 并反转三角形绕序 |
 | [shore_relief.png](../../../assets/textures/shore_relief.png) | 岩石的六个面分别展开。在 Godot 中图集上半是完整岩面，下半是崩边岩面。相邻面的共边需要相同的切削深度 |
 | [palm_grain.png](../../../assets/textures/palm_grain.png) | 可重复的纵向纤维。用弯曲前的坐标计算纹理，检查树干背面的接缝和树根走向 |
@@ -96,7 +96,7 @@ $env:GODOT = & ./tools/godot-path.ps1 -Console
 | 奇亚籽 | 72,000 | 15,000 | 2,200 | 250 |
 | 野生菌菇 | 34,000 | 8,000 | 1,600 | 120 |
 
-**独立预览实测。** [四档模型](../../../assets/models/source/harvest_lods.blend)和[源高模](../../../assets/models/source/harvest.blend)分开保存。四种各一份时，Godot Forward+ 可见通道依次提交 219,260、46,386、8,675、728 个三角形。中景沿用近景的生长布局，保留叶簇、果棱、麦芒和花序。远景同步保留主要分枝，减少切入下一档时的跳变。重建后查看 `screenshots/harvest/lod/counts.json` 中的主体、附件和地面明细。按[预览步骤](../../modules/procedural-props.md#harvest-lod-preview)将中间文件烘焙为每种植株一份 `.res`，用 `-- fidelity` 核对高模和 LOD0，并检查两种视角下的 24 组相邻切档。另见[运行时复核](../iterations/2026-12-13-prop-lod.md#运行时复核)。
+**独立预览实测。** [四档模型](../../../production/models/harvest/harvest_lods.blend)和[源高模](../../../production/models/harvest/model.blend)分开保存。四种各一份时，Godot Forward+ 可见通道依次提交 219,260、46,386、8,675、728 个三角形。中景沿用近景的生长布局，保留叶簇、果棱、麦芒和花序。远景同步保留主要分枝，减少切入下一档时的跳变。重建后查看 `screenshots/harvest/lod/counts.json` 中的主体、附件和地面明细。按[预览步骤](../../modules/procedural-props.md#harvest-lod-preview)将中间文件烘焙为每种植株一份 `.res`，用 `-- fidelity` 核对高模和 LOD0，并检查两种视角下的 24 组相邻切档。另见[运行时复核](../iterations/2026-12-13-prop-lod.md#运行时复核)。
 
 同一种子、变体和状态下，各档共用局部原点、尺寸、朝向和挂点。切档只改变渲染细节，不重新抽取变体或改变碰撞、产量和采摘状态。拓扑允许时可在 Godot 的 `ArrayMesh` 表面提供多组 LOD 索引。分离网格需要核对运行时选择逻辑。逐档强制显示检查造型，再让镜头从近到远、从远到近跨过边界，记录实际选档、切换位置、轮廓跳变和附件漂移。仅有命名为 LOD 的集合无法证明自动切换生效。
 

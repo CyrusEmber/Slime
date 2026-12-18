@@ -1,0 +1,38 @@
+{
+  "current": null,
+  "shared": {
+    "source": "armor",
+    "collection": "05 | Boot.L"
+  },
+  "sheets": [
+    {
+      "label": "评审版",
+      "rank": -1,
+      "refs": {
+        "Detail": {
+          "path": "production/models/hero1/parts/boot/sheets/Boot.png",
+          "crop": [
+            0,
+            45,
+            740,
+            444
+          ],
+          "sha256": "c14525f7bf50fe5c469197481a1969fb0d810f70dbf4d8f229392a6584984f49"
+        }
+      },
+      "views": {
+        "Detail": {
+          "path": "production/models/hero1/parts/boot/sheets/Boot.png",
+          "crop": [
+            740,
+            45,
+            740,
+            444
+          ],
+          "sha256": "c14525f7bf50fe5c469197481a1969fb0d810f70dbf4d8f229392a6584984f49"
+        }
+      },
+      "projections": {}
+    }
+  ]
+}

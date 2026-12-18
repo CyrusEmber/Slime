@@ -26,7 +26,7 @@ BUILDERS = {
     "plant_fungi": (h.fungi, [34000, 8000, 1600, 120]),
 }
 OUT = h.OUT / "lod"
-LIBRARY = HERE / "source" / "harvest_lods.blend"
+LIBRARY = HERE.parents[1] / "production/models/harvest/harvest_lods.blend"
 # Stable indices into harvest.gdshader. Keep all eight surfaces in one draw.
 SURFACES = ("plant", "bark", "fruit", "grain", "cap", "gill", "stem", "soil")
 
@@ -450,7 +450,7 @@ def surface_ids(mesh):
 
 def export_reference():
     """Keep the source objects separate so textures follow each fruit and mushroom."""
-    source = HERE / "source" / "harvest.blend"
+    source = HERE.parents[1] / "production/models/harvest/model.blend"
     with bpy.data.libraries.load(str(source)) as (_, target):
         target.collections = list(BUILDERS)
     with (OUT / "reference.bin").open("wb") as stream:

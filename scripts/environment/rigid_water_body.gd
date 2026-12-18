@@ -101,6 +101,26 @@ func _resolve_crest() -> void:
 		_crest = preload("res://scripts/environment/crest_floating.gd").new()
 
 
+## A loose pickup has a spherical collider. Keep one surface query alive so a
+## rising wave can reach a sleeping pickup without running all buoyancy probes.
+func pickup_touches_water() -> bool:
+	var at := _collider.global_position
+	var bottom := at.y - _size.y * 0.5
+	if not _crest:
+		return bottom < _level
+	var preview = _ripple_field.sea.crest_preview
+	if preview.ready:
+		var sample: Dictionary = preview.sample_fields(_body, Vector2(at.x, at.z), _size.x * 0.5)
+		if not sample.is_empty() and sample.ClipLod.x < 0.5:
+			var lift: float = sample.AnimatedWavesLod.y
+			if sample.DepthLod.x + lift > 0.0 and bottom < _ripple_field.level + lift:
+				return true
+	_crest.fraction = 0.0
+	_crest.flow_velocity = Vector3.ZERO
+	flow_velocity = Vector3.ZERO
+	return false
+
+
 func step(delta: float) -> bool:
 	# Inventory items can be configured before they enter the island tree.
 	if not _ripple_field and _body.is_inside_tree():

@@ -1,0 +1,32 @@
+{
+  "preview": {
+    "frame": "hero1/helmet/rest-m",
+    "objects": {
+      "center": {
+        "collection": "13 | Helmet"
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "center_mm": [
+      0.0,
+      -11.7,
+      1046.45
+    ],
+    "scale_mm": 304
+  },
+  "current": "v4",
+  "exports": {
+    "center": {
+      "file": "model.glb",
+      "sha256": "b05162743abe3ed805e5ffe92e0984f35d8a45a83ea22aa28d113cc04ec0701e",
+      "frame": "hero1/helmet/rest-m",
+      "mirrored": false
+    }
+  },
+  "adopted": [
+    "v4"
+  ]
+}

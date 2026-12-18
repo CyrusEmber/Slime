@@ -1,0 +1,35 @@
+{
+  "id": "guard",
+  "files": [
+    {
+      "path": "ref/models/guard/artwork/moves.png",
+      "sha256": "c93d7b4f7e3882e123a9456bf95e8fa9d743e65e015c2a99c0cfe8ef0cec8139",
+      "original": "ref/art-direction/guard/moves.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/guard/artwork/preview.png",
+      "sha256": "6edb50b10e278e0d0123fc2be18217740113a2c3811e17247eb1e83aa96243ca",
+      "original": "ref/art-direction/guard/preview.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/guard/originals/whole/Bow.glb",
+      "sha256": "203132aa7b1fc7cf2458b7c31d7b514af7a4c79fa5b44fc1a0fd96f83625b160",
+      "original": "ref/art-direction/guard/Bow.glb",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/guard/originals/whole/Club.glb",
+      "sha256": "269a0a18464a8381b7d48702e900409718bc9286863f009227e3b2e9b703959f",
+      "original": "ref/art-direction/guard/Club.glb",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/guard/originals/whole/Gatewatch.glb",
+      "sha256": "19618c73d509e2c84e695e7574c7d702a30b8d21dfd59be679bd23f82bec19c7",
+      "original": "ref/art-direction/guard/Gatewatch.glb",
+      "role": "originals"
+    }
+  ]
+}

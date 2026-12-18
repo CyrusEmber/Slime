@@ -1,0 +1,50 @@
+{
+  "id": "1d4187212a0a066e3d36",
+  "inputs": {
+    "geometry": "b_581a7581a37a65533332",
+    "camera": {
+      "view": "top",
+      "axes": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          -1,
+          0
+        ],
+        [
+          0,
+          0,
+          -1
+        ]
+      ],
+      "size": [
+        320,
+        320
+      ],
+      "center_mm": [
+        -162,
+        -5,
+        976
+      ],
+      "scale_mm": 247,
+      "crop": [
+        0,
+        0,
+        320,
+        320
+      ],
+      "pose": "source_rest",
+      "lighting": "normal_preview"
+    },
+    "node": null,
+    "projection": "shoulder_crop"
+  },
+  "files": {
+    "source.png": "8054157c0a8a4f639f7e02192db9acce04657b7d193d795f7c4aedf6d926c5ba"
+  },
+  "membership": "Whole GLB cropped to shoulder, adjacent geometry may occlude"
+}

@@ -1,6 +1,6 @@
 # Hero1 左腿第二轮 · 待造型确认
 
-第二轮存档位于 `build/hero1_leg_02/`，第一轮灰模保留在 `build/hero1_rebuild/`。当前脚本生成[第三轮](left-leg-03.md)。
+第二轮存档位于 `output/hero1_leg_02/`，第一轮灰模保留在 `output/hero1_rebuild/`。当前脚本生成[第三轮](left-leg-03.md)。
 
 ## 轮廓与接缝
 

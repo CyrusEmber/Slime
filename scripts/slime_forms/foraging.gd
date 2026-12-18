@@ -83,12 +83,18 @@ func can_gather() -> bool:
 	return fruit != null and cargo == null and reserve == null and _retry <= 0.0
 
 
+func route_blocked(home: Companion, target: Vector3) -> bool:
+	if not _blocked(home.position, Vector3(target.x, home.position.y, target.z)):
+		return false
+	_retry = 2.0
+	return true
+
+
 func travel(home: Companion, gathering: bool, delta: float) -> void:
 	var target := leaf + (bush - leaf).normalized() * 0.66
 	if gathering:
 		target = bush + (leaf - bush).normalized() * 0.68
-	if _blocked(home.position, Vector3(target.x, home.position.y, target.z)):
-		_retry = 2.0
+	if route_blocked(home, target):
 		if cargo != null:
 			cargo.freeze = false
 			_bag.loose.append(cargo)

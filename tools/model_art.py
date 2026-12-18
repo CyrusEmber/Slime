@@ -7,12 +7,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
 if __package__:
-    from .model_board import ART, HERO_CROPS
+    from .model_catalog import ART, HERO_CROPS
     from .model_records import PRODUCTION, digest, local
     from .model_body import key
     from .model_spatial import write_record
 else:
-    from model_board import ART, HERO_CROPS
+    from model_catalog import ART, HERO_CROPS
     from model_records import PRODUCTION, digest, local
     from model_body import key
     from model_spatial import write_record
@@ -33,7 +33,7 @@ def annotations(model, design):
     entries = {}
     if model == 'ashen_dawn':
         for view, (file, axis, top, sole) in SILVER.items():
-            master = ART / 'Ashen Dawn/Silver-HD' / (file+'.png')
+            master = Path('ref/models/ashen_dawn/artwork/Silver-HD') / (file+'.png')
             scale = (sole-top)/1545
             for part, x, depth, h, w, r in [('greave_l', 120, -18, 1220, 240, 480),
                                             ('leg_l', 105, 5, 940, 260, 500)]:
@@ -102,7 +102,7 @@ def register_view(root, model, design, part, view, annotation):
             row['region'] = [list(point) for point in annotation['region']]
             row['mask_method'] = 'review visibility polygon intersected with foreground estimate'
         row['id'] = key(row)
-        dest = local(root, PRODUCTION / model / 'reference' / design / 'parts' / part / view / row['id'])
+        dest = local(root, Path('ref/models') / model / 'registration' / design / 'parts' / part / view / row['id'])
         path = dest / 'registration.json'
         if path.exists():
             cached = json.loads(path.read_text(encoding='utf-8'))
@@ -142,6 +142,6 @@ def register(root, model, design):
              for part in parts for view in VIEWS]
     index = dict(model=model, design=design, views=views)
     index['id'] = key(index)
-    path = local(root, PRODUCTION / model / 'reference' / design / 'registered' / (index['id']+'.json'))
+    path = local(root, Path('ref/models') / model / 'registration' / design / 'registered' / (index['id']+'.json'))
     write_record(path, index)
     return index

@@ -1,0 +1,352 @@
+{
+  "model": "hero1",
+  "part": "shoulder_r",
+  "version": "v25",
+  "side": "right",
+  "parent": "v24",
+  "source": "original",
+  "source_sha256": "251cc42a9d221ba6445928e935f75710fa68d50c22aa9c8473fb0e0443f2c0bd",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "pauldron_v5_05",
+  "dependencies": {},
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 448,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "workbench",
+      "settings": {
+        "center_mm": [
+          -162.25,
+          0.63,
+          970.87
+        ],
+        "size": [
+          640,
+          640
+        ]
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 448,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "workbench",
+      "settings": {
+        "center_mm": [
+          -162.25,
+          0.63,
+          970.87
+        ],
+        "size": [
+          640,
+          640
+        ]
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 448,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "workbench",
+      "settings": {
+        "center_mm": [
+          -162.25,
+          0.63,
+          970.87
+        ],
+        "size": [
+          640,
+          640
+        ]
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 448,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "workbench",
+      "settings": {
+        "center_mm": [
+          -162.25,
+          0.63,
+          970.87
+        ],
+        "size": [
+          640,
+          640
+        ]
+      }
+    },
+    {
+      "id": "top",
+      "view": "Top",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "scale_mm": 258,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          -175,
+          2,
+          985
+        ],
+        "size": [
+          640,
+          640
+        ],
+        "samples": 16,
+        "exposure": -0.5,
+        "inner_fill_w": 5.0
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "b08253e429e9d33d03436ec5e1a6da7d07942981cc56d9ec83235cde1d9d014b"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "a9274b996409e4555b1629da7a996cb1a30840225531686460ba801718992f08"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "cd2dab9968c8bcfa29acb21e445f4d3a31f2f569556ea24f08749e39deb4ad7a"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "5a881d7f4ee2adf98614544c615bdd2fff443c16cf11673f0adf4a8f7adadfe0"
+    },
+    {
+      "id": "top",
+      "role": "render",
+      "camera": "top",
+      "path": "Top.png",
+      "sha256": "4036ae5001af3d4523a2a2a91ecbdc0f0756bc52d7f05c466f12cb9ab7c1c48f"
+    }
+  ],
+  "evidence": [
+    "shoulder_original",
+    "e51a5b0a2a667abecdddf7a1cf098a2122786a82bd687808baae3c10fdc4b1eb",
+    "593a73cbbe76e8685e7dc78478ce75bbbcdeb96a0e3e58690041992df0b995d5",
+    "fdc7031c4536f75465fa",
+    "fd8688c2ad5773c8d4cf",
+    "hero1/shoulder_r/v24",
+    "hero1/cape/v11",
+    "hero1/shoulder_r/v29/top"
+  ],
+  "inputs": {
+    "body": "body_6e4fc3ec4e59284d0f55",
+    "adjacent": [
+      "shoulder_r",
+      "elbow_r"
+    ],
+    "registration": "9d3b75757fde227b6da1",
+    "sections": {
+      "world": {
+        "path": "shoulder_r_world_8ba7b16e140743c5c1c5.json",
+        "unavailable": [
+          885.0,
+          890.0,
+          895.0,
+          900.0,
+          930.0,
+          955.0,
+          960.0,
+          965.0,
+          970.0,
+          975.0,
+          980.0,
+          985.0,
+          990.0,
+          995.0,
+          1000.0,
+          1005.0,
+          1010.0,
+          1015.0,
+          1020.0,
+          1025.0,
+          1030.0,
+          1035.0,
+          1040.0,
+          1045.0,
+          1050.0,
+          1055.0,
+          1060.0,
+          1065.0,
+          1070.0,
+          1075.0,
+          1080.0
+        ]
+      }
+    },
+    "blend_sha256": "d58e8eb42bca3b8325d389f2d0354fd06c616ec73af189b37d1749e34f99ab5f",
+    "capture": {
+      "side": "right",
+      "center_mm": [
+        -162.25,
+        0.63,
+        970.87
+      ],
+      "scale_mm": 448
+    },
+    "preview": {
+      "frame": "hero1/shoulder_r/rest-m",
+      "objects": {
+        "right": {
+          "collection": "10 | Pauldrons",
+          "prefix": [
+            "Pauldron.R",
+            "R."
+          ],
+          "exclude": [
+            "R.Mantle.Return",
+            "R.Pauldron.Underturn"
+          ]
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/hero1/shoulder_r/v25/model.blend",
+    "preview_sha256": "bb3b77b181c6ee725d88e6916613ebe450b02946b473fc716ff3ec338a4b04d2",
+    "previous_current": "v24"
+  },
+  "changes": "右肩甲按独立原件 Shoulder.glb 重做，保留原始 UV 和 4K 贴图。减至 119994 个三角面并修复自交，整体倾斜 5°。静态检查未见与胸背甲、上臂及披风相交，活动间隙待验。",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-18T09:33:03.129612+00:00"
+}

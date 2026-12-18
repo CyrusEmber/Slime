@@ -4,5 +4,6 @@
   {"id": "grain","collection": "single","outputs": {"grain": 1}},
   {"id": "chia_seed","collection": "single","outputs": {"chia_seed": 1}},
   {"id": "wild_fungi","collection": "single","primary_item_id": "mushroom","outputs": {"mushroom": 1,"mycelium": 1}},
+  {"id": "oil_pair","collection": "single","outputs": {"oil_fruit": 2}},
   {"id": "cultivated","collection": "single","outputs": {"mushroom": 1}}
 ]

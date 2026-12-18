@@ -16,7 +16,7 @@ OUT = HERE.parents[1] / "screenshots" / "harvest" / "demo_high"
 
 def harvest():
     counts = {"plant_berry_bush": 7, "plant_wheat": 0, "plant_chia": 0, "plant_fungi": 3}
-    with bpy.data.libraries.load(str(HERE / "source/harvest.blend")) as (_, data):
+    with bpy.data.libraries.load(str(HERE.parents[1] / "production/models/harvest/model.blend")) as (_, data):
         data.collections = list(counts)
     plants = {}
     for group in data.collections:
@@ -39,7 +39,7 @@ def harvest():
 
 
 def beach():
-    with bpy.data.libraries.load(str(HERE / "source/beach_parts.blend")) as (source, data):
+    with bpy.data.libraries.load(str(HERE.parents[1] / "production/models/beach/model.blend")) as (source, data):
         data.objects = source.objects
     parts = json.loads((HERE / "beach_parts.json").read_text())
     for obj in data.objects:

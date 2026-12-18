@@ -1,0 +1,159 @@
+{
+  "current": null,
+  "shared": {
+    "source": "armor",
+    "collection": "09 | Cuirass"
+  },
+  "sheets": [
+    {
+      "label": "肩胸装配",
+      "rank": -1,
+      "refs": {
+        "Front": {
+          "path": "production/models/hero1/parts/cuirass/sheets/Compare-Front.png",
+          "crop": [
+            0,
+            44,
+            688,
+            441
+          ],
+          "sha256": "e1eb5668eac40dacd45bbf6990ebe4f48cc37b22a96e9d1e5bb51801431dc36e"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/cuirass/sheets/Compare-Left.png",
+          "crop": [
+            0,
+            44,
+            528,
+            521
+          ],
+          "sha256": "92e147fef196dc9cb153a83c45ef750af6de9f7264bbe4917b538118f951423e"
+        },
+        "Right": {
+          "path": "production/models/hero1/parts/cuirass/sheets/Compare-Right.png",
+          "crop": [
+            0,
+            44,
+            528,
+            521
+          ],
+          "sha256": "4329ba76010c3dfb85377180e0fe359bbff980378dce8f96d79f131a319bd840"
+        },
+        "Back": {
+          "path": "production/models/hero1/parts/cuirass/sheets/Compare-Back.png",
+          "crop": [
+            0,
+            44,
+            688,
+            441
+          ],
+          "sha256": "1299f5ca215905267eb88f39ff9a3292f126228a002059c9bc796d39f51d895f"
+        },
+        "Top": {
+          "path": "production/models/hero1/parts/cuirass/sheets/Compare-Top.png",
+          "crop": [
+            0,
+            44,
+            688,
+            442
+          ],
+          "sha256": "4774c793abae700b1bc4ee4c40b0ad6ef3397fee4b3722640cb3b3f087e7b65b"
+        }
+      },
+      "views": {
+        "Front": {
+          "path": "production/models/hero1/parts/cuirass/sheets/Compare-Front.png",
+          "crop": [
+            691,
+            44,
+            688,
+            441
+          ],
+          "sha256": "e1eb5668eac40dacd45bbf6990ebe4f48cc37b22a96e9d1e5bb51801431dc36e"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/cuirass/sheets/Compare-Left.png",
+          "crop": [
+            531,
+            44,
+            528,
+            521
+          ],
+          "sha256": "92e147fef196dc9cb153a83c45ef750af6de9f7264bbe4917b538118f951423e"
+        },
+        "Right": {
+          "path": "production/models/hero1/parts/cuirass/sheets/Compare-Right.png",
+          "crop": [
+            531,
+            44,
+            528,
+            521
+          ],
+          "sha256": "4329ba76010c3dfb85377180e0fe359bbff980378dce8f96d79f131a319bd840"
+        },
+        "Back": {
+          "path": "production/models/hero1/parts/cuirass/sheets/Compare-Back.png",
+          "crop": [
+            691,
+            44,
+            688,
+            441
+          ],
+          "sha256": "1299f5ca215905267eb88f39ff9a3292f126228a002059c9bc796d39f51d895f"
+        },
+        "Top": {
+          "path": "production/models/hero1/parts/cuirass/sheets/Compare-Top.png",
+          "crop": [
+            691,
+            44,
+            688,
+            442
+          ],
+          "sha256": "4774c793abae700b1bc4ee4c40b0ad6ef3397fee4b3722640cb3b3f087e7b65b"
+        }
+      },
+      "projections": {
+        "Front": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/front.png",
+          "crop": [
+            213,
+            260,
+            1014,
+            650
+          ],
+          "sha256": "70849a7ed2e89034f1e247ba1e6f4f6bd6db21fb90fdfaa1497baab94a22083c"
+        },
+        "Back": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/back.png",
+          "crop": [
+            213,
+            260,
+            1014,
+            650
+          ],
+          "sha256": "cc7f671e0cd07fa306604dd8a6b4340f17a7f9eb551a1406259a378062a46af9"
+        },
+        "Left": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/left.png",
+          "crop": [
+            390,
+            260,
+            660,
+            650
+          ],
+          "sha256": "3abad1456658f2c89ec9837a6aefc92feaca811122ab0d77f2d7ecae4560a386"
+        },
+        "Right": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/right.png",
+          "crop": [
+            390,
+            260,
+            660,
+            650
+          ],
+          "sha256": "c850708fed014e3e05d92a6f35960049b04fa90a0cdbbe2b6b25e442aa4af052"
+        }
+      }
+    }
+  ]
+}

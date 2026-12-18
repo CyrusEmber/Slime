@@ -41,6 +41,23 @@ and motion settings. Each load builds a separate dictionary with the row's
 base mass and relative density. The growth item supplies the food ID unless
 the course overrides it. Environment labels are descriptive only.
 
+Island survival starts at the den in **Primitive**, a neutral translucent soft body.
+Water starts locked. Eat chia gel in Primitive and refill in the lake to the
+right. Press B and click the fixed life core. Confirm with at least 50 water
+and one carried Sunberry. The next physics tick checks placement and spends
+20 water and the berry. Closing the bag postpones the decision.
+
+Hold Ctrl while moving through the gap as Water. Primitive can compress
+slightly during digestion. Water enables diving, whip, marble and wet
+processing. Refill in water even with an empty bag. After switching away,
+F3 shows the same reconstruction cost. No second meal is needed. Respawn
+clears water and digestion and preserves learning. Water tuning controls
+only edit Water. Tune storage and costs in `data/phase_three.json#water_evolution`.
+Run `./verify.ps1 chia_gel water_evolution`. In Water, aim the whip or marble
+at a home companion with exposed oil or flames. The first unobstructed hit
+rinses the film and stops the burn before the next damage tick. A dry companion
+lets shots pass through. Check both attacks with `./verify.ps1 water_combat`.
+
 Fire shares water's movement preset. Ice still uses the solid rock preset and
 is only loaded by tests. Phase 1 keeps its three-form rotation.
 Run `./verify.ps1 form_data form_inventory` for definitions, preset isolation,
@@ -48,7 +65,7 @@ inventory limits and [loaded density](../design/slime/volume.md#形态总表与�
 
 ### Fire preview
 
-In island survival open Tab, choose Fire and drag the intensity slider.
+In island survival open F3, choose Fire and drag the intensity slider.
 The player remembers the target through resizing and form changes. Each new
 body blends toward it. The shader traces a looping Blender fire volume inside
 the gel and preserves the face and cargo masks. The core follows the simulated
@@ -120,8 +137,8 @@ A zero `data/slime_forms/rock.json#control.jump_speed_mps` disables takeoff.
 
 ## Island water attacks
 
-On the survival course, water attacks also affect residents inside the gate. Stagger one and use J near the campfire to learn resonance. At the den J consumes one clay and unlocks Resonance in the Tab GM panel. J beside the sealed pod collects one sunberry in that form. If all clay was used, learning the plans or attempting to craft without clay restores one at the shore. Clay in the storage sac still counts. A pod berry carries delivery credit into pulp and mash, cleared once when brought home. Run `./verify.ps1 phase_three_loop outpost` for the route and boundary checks.
+On the survival course, water attacks also affect residents inside the gate. Stagger one and use J near the campfire to learn resonance. At the den J consumes one clay and unlocks Resonance in the F3 GM panel. J beside the sealed pod collects one sunberry in that form. If all clay was used, learning the plans or attempting to craft without clay restores one at the shore. Clay in the storage sac still counts. A pod berry carries delivery credit into pulp and mash, cleared once when brought home. Run `./verify.ps1 phase_three_loop outpost` for the route and boundary checks.
 
-Press F5 and face the spotted practice caps to the left of the gap. While in water form, turn the camera horizontally and click LMB to sweep or RMB to send a water marble. Only this course disables the water body's poke input. The inventory pauses play and a split preview blocks new attacks.
+Press F5 and face the spotted practice caps to the left of the gap. While in water form, turn the camera horizontally and click LMB to sweep or RMB to send a water marble. Only this course disables the water body's poke input. Menus and split previews block new attacks while play continues.
 
 `water_combat.gd` samples the attack path against the world and practice caps. The whip counts each cap once per swing. Marbles travel independently until contact or range expiry. `water_attack_view.gd` draws the water effects and projected aim ring. Tune the row and timing under `data/phase_three.json#water_combat`. Run `./verify.ps1 water_combat phase_three island_cycle poke`.

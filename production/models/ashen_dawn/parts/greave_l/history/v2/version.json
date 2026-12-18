@@ -1,0 +1,348 @@
+{
+  "model": "ashen_dawn",
+  "part": "greave_l",
+  "version": "v2",
+  "side": "left",
+  "parent": null,
+  "source": "original",
+  "source_sha256": "dd1bc6f9aa1213d382b2af425ed66beb5701f1ecdcf61020b2bdf471e84f57b1",
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "silver_hd",
+  "dependencies": {
+    "whole": "v1"
+  },
+  "cameras": [
+    {
+      "id": "c_be8540a7539fc3212501",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          0,
+          -1,
+          0
+        ]
+      ],
+      "scale_mm": 480,
+      "crop": [
+        0,
+        0,
+        420,
+        840
+      ],
+      "lighting": "dawn_studio",
+      "settings": {
+        "size": [
+          420,
+          840
+        ],
+        "center_mm": [
+          120,
+          18,
+          325
+        ],
+        "samples": 6,
+        "composition": "1ef2eaa9c3770b2ca29fa07fbf4f2f5e40e54612247ae40873f951b565f3f74f",
+        "snapshot": 2
+      }
+    },
+    {
+      "id": "c_af1539177dcc6bde8901",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "scale_mm": 480,
+      "crop": [
+        0,
+        0,
+        420,
+        840
+      ],
+      "lighting": "dawn_studio",
+      "settings": {
+        "size": [
+          420,
+          840
+        ],
+        "center_mm": [
+          120,
+          18,
+          325
+        ],
+        "samples": 6,
+        "composition": "1ef2eaa9c3770b2ca29fa07fbf4f2f5e40e54612247ae40873f951b565f3f74f",
+        "snapshot": 2
+      }
+    },
+    {
+      "id": "c_21755a221c2376ce01ab",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          -1,
+          0,
+          0
+        ]
+      ],
+      "scale_mm": 480,
+      "crop": [
+        0,
+        0,
+        420,
+        840
+      ],
+      "lighting": "dawn_studio",
+      "settings": {
+        "size": [
+          420,
+          840
+        ],
+        "center_mm": [
+          120,
+          18,
+          325
+        ],
+        "samples": 6,
+        "composition": "1ef2eaa9c3770b2ca29fa07fbf4f2f5e40e54612247ae40873f951b565f3f74f",
+        "snapshot": 2
+      }
+    },
+    {
+      "id": "c_0429d681d581062fbfaa",
+      "view": "Oblique",
+      "pose": "rest",
+      "transform": [
+        [
+          0.7071067811865475,
+          0.7071067811865475,
+          0
+        ],
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          -0.7071067811865475,
+          0.7071067811865475,
+          0
+        ]
+      ],
+      "scale_mm": 480,
+      "crop": [
+        0,
+        0,
+        420,
+        840
+      ],
+      "lighting": "dawn_studio",
+      "settings": {
+        "size": [
+          420,
+          840
+        ],
+        "center_mm": [
+          120,
+          18,
+          325
+        ],
+        "samples": 6,
+        "composition": "1ef2eaa9c3770b2ca29fa07fbf4f2f5e40e54612247ae40873f951b565f3f74f",
+        "snapshot": 2
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "render_back",
+      "role": "render",
+      "camera": "c_be8540a7539fc3212501",
+      "path": "legacy/ashen_dawn_02/Assembly-Plate02-Back.png",
+      "sha256": "ef95711e40fe5f9bdd6c97d2989a0599da181e6bf5ea556928c3925d687a56da"
+    },
+    {
+      "id": "render_front",
+      "role": "render",
+      "camera": "c_af1539177dcc6bde8901",
+      "path": "legacy/ashen_dawn_02/Assembly-Plate02-Front.png",
+      "sha256": "2cb2261b4d916c2873ce583fa674d23b7f7b92b3eff1e5467126c5f6b74d1a98"
+    },
+    {
+      "id": "render_left",
+      "role": "render",
+      "camera": "c_21755a221c2376ce01ab",
+      "path": "legacy/ashen_dawn_02/Assembly-Plate02-Left.png",
+      "sha256": "27bc478d221982052f138b2e84dd273c6ef76f03075289f7adf75a4a1e3d9296"
+    },
+    {
+      "id": "render_oblique",
+      "role": "render",
+      "camera": "c_0429d681d581062fbfaa",
+      "path": "legacy/ashen_dawn_02/Assembly-Plate02-Oblique.png",
+      "sha256": "25113a3330ad29e58b237706d861204a4acb1db9e136926f324e4db647bec706"
+    }
+  ],
+  "evidence": [
+    "22f400fa509773c0cd62",
+    "4a0f23671747c9122f55",
+    "66e7e2f39fb253533ac3",
+    "b_53252e04b5432a009dc7",
+    "body_41b6c7ac95636b193aa3"
+  ],
+  "inputs": {
+    "rollback": {
+      "output/ashen_dawn_02/After-Back.png": "29b5053856e0cc10118d627106704992c1ec2229422eb1b4c11784d29461fbda",
+      "output/ashen_dawn_02/After-Front.png": "63a8e9ba748b1a123b1478564666e92c76dd24e46ccf7262eb369035d623dcc7",
+      "output/ashen_dawn_02/After-Left.png": "5866198739253890ffafba6124cb016168f210e5d9630b78537a74b7e9bc74dd",
+      "output/ashen_dawn_02/After-Oblique.png": "dd378c06f9b5ee4f1020d2497c912a456b8d253c919a60dc11b9c1e9cd024b84",
+      "output/ashen_dawn_02/Ashen Dawn - Greave Assembly.blend": "1ef2eaa9c3770b2ca29fa07fbf4f2f5e40e54612247ae40873f951b565f3f74f",
+      "output/ashen_dawn_02/Ashen Dawn - Greave Assembly.blend1": "ea3a799600a1cd908e0a64e2f25050cea519411d75a0c9f0fe97769c885f5090",
+      "output/ashen_dawn_02/Ashen Dawn - Greave L.blend": "d13018580751b1a849c0127b466ac982f17e81dcdbf724dc66aebb40559c4992",
+      "output/ashen_dawn_02/Ashen Dawn - Left Greave.blend": "b111a0899351bbd115a5b8edaadb6b2507f205352035a180197eef234eab8338",
+      "output/ashen_dawn_02/Ashen Dawn - Left Greave.blend1": "0845984298be88b2214c85c71c09218e67740b0e5ef7bf01c13fa688140d25e7",
+      "output/ashen_dawn_02/Assembly-Plate01-Back.png": "a698d1353b5c0dcb8d2afe312eb0ca0b7d85eaa3476c91e5d0fbbbc319d2eeca",
+      "output/ashen_dawn_02/Assembly-Plate01-Front.png": "5022d7abc9ed35ebd2d5526405423e4e70c34aa541bde674d469e8e0a5e4afd0",
+      "output/ashen_dawn_02/Assembly-Plate01-Left.png": "771aff50a0e735c4a37437dc3f058efbae096f0a015d2c307b083146004695c2",
+      "output/ashen_dawn_02/Assembly-Plate01-Oblique.png": "9aba2a2dc6abf555e361ab9eaaf6ff742ae31dc6d4596fe90ce373ab76bc670d",
+      "output/ashen_dawn_02/Assembly-Plate02-Back.png": "ef95711e40fe5f9bdd6c97d2989a0599da181e6bf5ea556928c3925d687a56da",
+      "output/ashen_dawn_02/Assembly-Plate02-Front.png": "2cb2261b4d916c2873ce583fa674d23b7f7b92b3eff1e5467126c5f6b74d1a98",
+      "output/ashen_dawn_02/Assembly-Plate02-Left.png": "27bc478d221982052f138b2e84dd273c6ef76f03075289f7adf75a4a1e3d9296",
+      "output/ashen_dawn_02/Assembly-Plate02-Oblique.png": "25113a3330ad29e58b237706d861204a4acb1db9e136926f324e4db647bec706",
+      "output/ashen_dawn_02/Before-Back.png": "ff4869b52462fd043e749c18b444b23ec9c4316241c47114efe19fd76bfab2d6",
+      "output/ashen_dawn_02/Before-Front.png": "c9b395848f63ed595e1b1f9ca7252c6880f08c7ad5cfa9e0d7d9f005daf91547",
+      "output/ashen_dawn_02/Before-Left.png": "c3629fd0e48cb1162325a16103fbf0e642b7aabd2496a0af2ca752fb02117fa0",
+      "output/ashen_dawn_02/Before-Oblique.png": "8b86e43b2e2be1b3a733fb77589234dfc480bc8af0576012412298f1084be937",
+      "output/ashen_dawn_02/Flex-Plate01-Back.png": "bf0be43ac216d4f1dd3b0a80ccc702c8ebe8a79e4530138218e1a5cee0023bbf",
+      "output/ashen_dawn_02/Flex-Plate01-Front.png": "bf1a3d2afdacb077c93ebc16b35c0a35410d130a98c40342e7d81bd4475cc0fc",
+      "output/ashen_dawn_02/Flex-Plate01-Left.png": "aaa3b93ab162493237c4315c693d31139cc464db7d44e3624f43146e169a9ff0",
+      "output/ashen_dawn_02/Flex-Plate01-Oblique.png": "ff40eb629bd54572e63ae16565f9b362e49083fd911501edd460c2bdc84610b6",
+      "output/ashen_dawn_02/Flex-Plate02-Back.png": "f4ed57d29c299772f43794fddc5eaecccb0bdcf7ea5e622949e5a93332edf9ad",
+      "output/ashen_dawn_02/Flex-Plate02-Front.png": "f224b913710f3e6f170a11be6da4878b2eaad5a549182ba35db3b408ee119b96",
+      "output/ashen_dawn_02/Flex-Plate02-Left.png": "790c67c8233aede33da7ec706a936a5ef23b031b65ea4cd4fb5b1cb200804272",
+      "output/ashen_dawn_02/Flex-Plate02-Oblique.png": "bb3b0d2dfd2f0258ef3c79e3e9125040b201e6490ec5c89a69d238da0a00a020",
+      "output/ashen_dawn_02/Flexion.png": "c3121bd3495b9a919948b307c37ad7cbce5c6529598db8aa83cddfbb2d829756",
+      "output/ashen_dawn_02/Greave-review.png": "7e166efe066fc83a247311a7359964e0a026db1d636d81fd2e5442e513d03142",
+      "output/ashen_dawn_02/Left-sections.csv": "8db505713d5d7fa4860a258848a7c4f98badf4476ecc033a163b8833f76e9775",
+      "output/ashen_dawn_02/Oblique.png": "170ed0c18f6b1c309685e3a86e70a15dc4f92ede6f041c35b0894c66fcd09915",
+      "output/ashen_dawn_02/Plate01-Back.png": "eb34126e26bef4058d5003dfd59d6d6056a0f4aa46ba50d84e625484d39b183d",
+      "output/ashen_dawn_02/Plate01-Front.png": "6d9ae0897841a36715a97e338b15010ba36e9eb42d452f8b01fc5b08730870db",
+      "output/ashen_dawn_02/Plate01-Left.png": "3b1f357a049e05cd9abd704442f40815e1390f2a4781f1e6bc30dadc186dc36b",
+      "output/ashen_dawn_02/Plate01-Oblique.png": "7b2842d2ba04ac19635802ab96e298df0161b0726bf06cfd5b323a9ed186fbb7",
+      "output/ashen_dawn_02/Plate02-Back.png": "03eab351f52512baba39647a4d04a16c13ed191a7654538e1563c3860887c70d",
+      "output/ashen_dawn_02/Plate02-Front.png": "398ca130028382f88fb4d81054b15b64220246170ea2b9c2eaaa1742ef06f8e7",
+      "output/ashen_dawn_02/Plate02-Left.png": "53c9a868fda2652d61720a931af0453134777a274296b838d65927b727b86597",
+      "output/ashen_dawn_02/Plate02-Oblique.png": "12d35d0b73167c9efc80ab04438d1efdf5cb8bb08d0a4da77622502dd3cf2afd",
+      "output/ashen_dawn_02/Review.png": "420c54c4b62eeebc3b3317ede11b39d3b4e77ca244cce90364b319604e39ce7f",
+      "output/ashen_dawn_02/Widths.csv": "4adc8bb10d635777e57ddfe24a38a83412922b1e12503a3f989ca000227d3528"
+    },
+    "blend": "production/.local/ashen_dawn/greave_l/v2/model.blend",
+    "registration": "c3904369b6b0b60abb65",
+    "body": "body_41b6c7ac95636b193aa3",
+    "legacy": "output/ashen_dawn_02",
+    "projections": {
+      "front": {
+        "id": "36e35c1da06c156ea5a2",
+        "path": "projections/36e35c1da06c156ea5a2/projection.json",
+        "landmarks": "landmarks_98fc6186b86cfa5f9919.json"
+      },
+      "left": {
+        "id": "7bf6a6699e3d53cc03f1",
+        "path": "projections/7bf6a6699e3d53cc03f1/projection.json",
+        "landmarks": "landmarks_98fc6186b86cfa5f9919.json"
+      },
+      "back": {
+        "id": "1790b2b6e0032b6f8ccc",
+        "path": "projections/1790b2b6e0032b6f8ccc/projection.json",
+        "landmarks": "landmarks_98fc6186b86cfa5f9919.json"
+      },
+      "right": {
+        "id": "fe427d6cb832fd4bc1b7",
+        "path": "projections/fe427d6cb832fd4bc1b7/projection.json",
+        "landmarks": "landmarks_98fc6186b86cfa5f9919.json"
+      }
+    },
+    "sections": {
+      "world": {
+        "path": "greave_l_world_638174fee83f97906251.json",
+        "count": 84,
+        "unavailable": [
+          100.0,
+          105.0,
+          110.0,
+          115.0,
+          120.0,
+          125.0,
+          130.0
+        ]
+      },
+      "local": {
+        "path": "greave_l_local_9e90d2e3a8a2720fb2dc.json",
+        "count": 84,
+        "unavailable": [
+          -95.0,
+          -90.0,
+          -85.0,
+          -80.0,
+          -75.0,
+          -70.0,
+          -65.0,
+          -60.0
+        ]
+      }
+    },
+    "adjacent": [
+      "knee_l",
+      "ankle_l"
+    ],
+    "blend_sha256": "1ef2eaa9c3770b2ca29fa07fbf4f2f5e40e54612247ae40873f951b565f3f74f",
+    "external": [],
+    "blocked": "",
+    "migrated": true
+  },
+  "changes": "Left greave assembly",
+  "checks": {
+    "migration": "passed",
+    "fit": "pending"
+  },
+  "issues": [
+    "Joint frames estimated. Clearance and motion require review."
+  ],
+  "updated_at": "2026-12-17T06:24:33.898392+00:00"
+}

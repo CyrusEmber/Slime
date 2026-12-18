@@ -4,7 +4,7 @@
 
 ## 这一轮想验证什么
 
-在阶段 1 加入可滚动的纯岩石。从[参考三视图](../../../ref/PureStoneSlime.png)取暖灰石材、断续浅细矿脉、苔顶和宽而略平的底部。站立时三视图均能辨认底边，翻滚时观察眼睛、苔顶和岩纹是否固定在同一块石体。
+在阶段 1 加入可滚动的纯岩石。从[参考三视图](../../../ref/models/rock_slime/artwork/PureStoneSlime.png)取暖灰石材、断续浅细矿脉、苔顶和宽而略平的底部。站立时三视图均能辨认底边，翻滚时观察眼睛、苔顶和岩纹是否固定在同一块石体。
 
 ## 改了什么
 
@@ -44,7 +44,7 @@
 
 用同机位记录 Godot 的正、侧、背面和固定坡面滚动。导入后的网格通过全部 17 个切面检查。对照回放的 32 帧，质心横移 1.372 m、升高 0.300 m，岩纹、眼睛和苔顶跟随转动。新版的大切面起伏比参考图明显，背面灯光和苔团分布也有差别。
 
-- [原图与 Blender 三视图](../../diorama-reviews/2026-12-11-pure-rock-slime/reference_comparison.jpg) · [Blender 源文件](../../../assets/models/source/rock_slime.blend)
+- [原图与 Blender 三视图](../../diorama-reviews/2026-12-11-pure-rock-slime/reference_comparison.jpg) · [Blender 源文件](../../../production/models/rock_slime/model.blend)
 - [Godot 同机位截图](../../diorama-reviews/2026-12-11-pure-rock-slime/godot_comparison.jpg) · [坡面滚动回放](../../diorama-reviews/2026-12-11-pure-rock-slime/godot_rolling.gif)
 - [角色建模与导出脚本](../../../assets/models/make_rock_slime.py) · [轮廓量测](../../diorama-reviews/2026-12-11-pure-rock-slime/silhouettes.json) · [滚动量测](../../diorama-reviews/2026-12-11-pure-rock-slime/motion.json)
 

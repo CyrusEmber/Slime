@@ -4,10 +4,26 @@ import json
 import os
 import re
 import tempfile
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-PRODUCTION = Path('assets/models/production')
+PRODUCTION = Path('production/models')
+LOCAL = Path('production/.local')
+REFERENCES = Path('ref/models')
+
+
+def unit(model, part):
+    return PRODUCTION / identifier(model) / ('assembly' if part == 'assembly' else 'parts/'+identifier(part))
+
+
+def history(folder):
+    return folder/'history'
+
+
+def section_path(root, revision, relative):
+    key = Path(revision.model)/'spatial'/revision.baseline/relative
+    path = local(root, PRODUCTION/key)
+    return path if path.is_file() else local(root, LOCAL/key)
 
 
 def identifier(value):
@@ -39,23 +55,60 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def original_defect(path):
+    """Consult the model catalog before opening a registered original."""
+    path = path.resolve()
+    for home in path.parents:
+        if home.parent.name != 'models' or home.parent.parent.name != 'ref':
+            continue
+        catalog = home / 'reference.json'
+        if catalog.is_file():
+            relative = path.relative_to(home.parent.parent.parent)
+            for item in json.loads(catalog.read_text(encoding='utf-8')).get('files', []):
+                if item.get('known_defect') and Path(item['path']) == relative:
+                    return item['known_defect']
+    return None
+
+
+def manifest_data(path):
+    """Resolve part-local profiles while retaining inline manifests for older models."""
+    data = json.loads(path.read_text(encoding='utf-8'))
+    for part, config in data.get('parts', {}).items():
+        file = local(path.parent, unit(data['id'], part).relative_to(PRODUCTION/data['id']) / 'part.json')
+        if file.is_file():
+            details = json.loads(file.read_text(encoding='utf-8'))
+            if config.keys() & details.keys():
+                raise ValueError(f'Duplicate part settings: {file}')
+            config.update(details)
+    return data
+
+
 @dataclass(frozen=True)
 class Model:
     id: str
     title: str
     sources: dict
+    parts: dict = field(default_factory=dict)
 
     @classmethod
     def load(cls, root, model):
         path = local(root, PRODUCTION / identifier(model) / 'model.json')
-        record = cls(**json.loads(path.read_text(encoding='utf-8')))
+        record = cls(**manifest_data(path))
         if model != record.id:
             raise ValueError(f'Model mismatch: {path}')
         return record
 
     def source(self, root, key):
-        source = self.sources[key]
+        source = self.sources.get(key)
+        if source is None:
+            matches = [entry['asset'] for part in self.parts.values() for entry in part.get('models', [])
+                       if entry.get('source') == key and 'asset' in entry]
+            if len(matches) != 1:
+                raise KeyError(key)
+            source = matches[0]
         path = local(root, source['path'])
+        if reason := original_defect(path):
+            raise ValueError(f'Excluded original: {reason}')
         if digest(path) != source['sha256']:
             raise ValueError(f'Stale source: {path}')
         return path
@@ -109,7 +162,7 @@ class Revision:
 
     def directory(self, root):
         rank(self.version)
-        return local(root, PRODUCTION / identifier(self.model) / 'parts' / identifier(self.part) / self.version)
+        return local(history(local(root, unit(self.model,self.part))), self.version)
 
     def validate(self, root):
         folder = self.directory(root)
@@ -147,8 +200,14 @@ class Revision:
             tmp.unlink()
 
     @classmethod
-    def read(cls, root, folder):
+    def read(cls, root, folder, *, skip_historical=False):
         data = json.loads(local(folder, 'version.json').read_text(encoding='utf-8'))
+        if not isinstance(data,dict):
+            raise ValueError(f'Invalid version record: {folder}')
+        if data.get('historical'):
+            if skip_historical:
+                return None
+            raise ValueError('该版本只有历史记录，缺少正式标定数据')
         data['cameras'] = [Camera(**row) for row in data['cameras']]
         data['media'] = [Media(**row) for row in data['media']]
         revision = cls(**data)
@@ -175,11 +234,14 @@ class Progress:
 
 
 def completed_revisions(root, part, pending=None):
+    part = history(part)
     for folder in sorted(part.glob('v*'), key=lambda p: (len(p.name), p.name), reverse=True):
         if not local(part, folder.name).is_dir():
             continue
         try:
-            revision = Revision.read(root, folder)
+            revision = Revision.read(root, folder, skip_historical=True)
+            if revision is None:
+                continue
         except (OSError, ValueError, KeyError, TypeError) as error:
             if pending is not None:
                 pending[folder.name] = str(error) if (folder / 'version.json').exists() else 'pending write'
@@ -195,8 +257,11 @@ def histories(root):
         raise ValueError('Missing production .gdignore')
     for manifest in sorted(production.glob('*/model.json')):
         model = Model.load(root, manifest.parent.name)
-        for part in sorted(local(manifest.parent, 'parts').glob('*')):
-            if not local(manifest.parent / 'parts', part.name).is_dir():
+        units = sorted(local(manifest.parent, 'parts').glob('*'))
+        if (manifest.parent/'assembly/history').is_dir():
+            units.append(manifest.parent/'assembly')
+        for part in units:
+            if not local(manifest.parent,part.relative_to(manifest.parent)).is_dir():
                 continue
             pending = {}
             complete = list(completed_revisions(root, part, pending))

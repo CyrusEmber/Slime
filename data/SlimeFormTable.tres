@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SlimeFormTable" load_steps=10 format=3]
+[gd_resource type="Resource" script_class="SlimeFormTable" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/slime_forms/form_table.gd" id="1_table"]
 [ext_resource type="Script" path="res://scripts/slime_forms/form_data.gd" id="2_form"]
@@ -78,6 +78,18 @@ inventory_color = Color(0.32, 0.56, 0.68, 0.768627)
 inventory_slots = 6
 internal_environment = "cold"
 
+[sub_resource type="Resource" id="Form_primitive"]
+resource_name = "Primitive"
+script = ExtResource("2_form")
+id = "primitive"
+body_type = "soft"
+display_name = "Primitive"
+description = "A soft body of clear, unspecialized gel."
+preset_path = "res://data/slime_forms/water.json"
+inventory_color = Color(0.38, 0.41, 0.43, 0.768627)
+internal_environment = "neutral"
+base_relative_density = 0.9
+
 [resource]
 script = ExtResource("1_table")
-forms = Array[ExtResource("2_form")]([SubResource("Form_water"), SubResource("Form_stone"), SubResource("Form_rock"), SubResource("Form_fire"), SubResource("Form_ice")])
+forms = Array[ExtResource("2_form")]([SubResource("Form_water"), SubResource("Form_stone"), SubResource("Form_rock"), SubResource("Form_fire"), SubResource("Form_ice"), SubResource("Form_primitive")])

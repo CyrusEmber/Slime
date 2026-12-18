@@ -1,0 +1,556 @@
+{
+  "model": "ashen_dawn",
+  "design": "tripo_v5",
+  "views": [
+    {
+      "model": "ashen_dawn",
+      "design": "tripo_v5",
+      "part": "greave_l",
+      "view": "front",
+      "side": "left",
+      "visibility": "visible",
+      "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/Tripo-v5-final-HD/01-front.png",
+      "master_sha256": "ea778ce5b5207e38dd2c6792bbd69eec17f99f7e282cbde190d2f580ae7c92c6",
+      "crop": [
+        506,
+        1021,
+        744,
+        1497
+      ],
+      "context": [
+        410,
+        925,
+        840,
+        1593
+      ],
+      "size": [
+        480,
+        960
+      ],
+      "margin_px": 96,
+      "transform": [
+        [
+          2.020928711576193,
+          0,
+          -1026.0804447351206
+        ],
+        [
+          0,
+          2.0209287115761936,
+          -2065.088293001962
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "anchors": [
+        625,
+        52,
+        1581
+      ],
+      "mirrored": false,
+      "source_view": "front",
+      "source_side": "left",
+      "dedicated": false,
+      "quality": "estimated",
+      "mask_method": "review visibility polygon intersected with foreground estimate",
+      "registration": 1,
+      "region": [
+        [
+          76,
+          156
+        ],
+        [
+          125,
+          202
+        ],
+        [
+          180,
+          248
+        ],
+        [
+          215,
+          280
+        ],
+        [
+          251,
+          235
+        ],
+        [
+          290,
+          176
+        ],
+        [
+          312,
+          137
+        ],
+        [
+          463,
+          137
+        ],
+        [
+          463,
+          960
+        ],
+        [
+          368,
+          960
+        ],
+        [
+          377,
+          928
+        ],
+        [
+          369,
+          901
+        ],
+        [
+          332,
+          865
+        ],
+        [
+          283,
+          837
+        ],
+        [
+          240,
+          869
+        ],
+        [
+          192,
+          925
+        ],
+        [
+          186,
+          960
+        ],
+        [
+          0,
+          960
+        ],
+        [
+          0,
+          135
+        ]
+      ],
+      "id": "f9df9cce967c71d64b2f",
+      "directory": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/f9df9cce967c71d64b2f",
+      "files": {
+        "context.png": "ad0f6cdac9d509f8360739080ea6c566aedd8bde68bdb060194d34b2c2c5c8e0",
+        "crop.png": "2816ef6323e07712d1d9661f8628944cefa06629b02e5dfbf31b8ca314832c1c",
+        "mask.png": "1cb60bfc7c8842cc33ca406011b107cbb6ea87c0ad0f7a199b078dd63c22db9e",
+        "registered.png": "11b303ae6979e5ad4c736d714120d62c9f2c5aeb4df410908f7f338372fcc81a",
+        "visibility.png": "8a2dc9ca3dc8dd70fcdcbdaacf0f97dfbac8e39915edc6762e42f99c906e437d"
+      }
+    },
+    {
+      "model": "ashen_dawn",
+      "design": "tripo_v5",
+      "part": "greave_l",
+      "view": "left",
+      "side": "left",
+      "visibility": "visible",
+      "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/Tripo-v5-final-HD/02-left.png",
+      "master_sha256": "aa96c93c66d25ba737f6b698d1c210b007003077e17238cfbb0c2d1e0ef805dc",
+      "crop": [
+        385,
+        1028,
+        625,
+        1506
+      ],
+      "context": [
+        289,
+        932,
+        721,
+        1602
+      ],
+      "size": [
+        480,
+        960
+      ],
+      "margin_px": 96,
+      "transform": [
+        [
+          2.0117187500000004,
+          0,
+          -762.9179687500001
+        ],
+        [
+          0,
+          2.01171875,
+          -2068.6328125
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "anchors": [
+        505,
+        54,
+        1590
+      ],
+      "mirrored": false,
+      "source_view": "left",
+      "source_side": "left",
+      "dedicated": false,
+      "quality": "estimated",
+      "mask_method": "review visibility polygon intersected with foreground estimate",
+      "registration": 1,
+      "region": [
+        [
+          0,
+          285
+        ],
+        [
+          88,
+          285
+        ],
+        [
+          143,
+          206
+        ],
+        [
+          180,
+          168
+        ],
+        [
+          224,
+          139
+        ],
+        [
+          261,
+          81
+        ],
+        [
+          343,
+          136
+        ],
+        [
+          480,
+          136
+        ],
+        [
+          480,
+          960
+        ],
+        [
+          365,
+          960
+        ],
+        [
+          363,
+          883
+        ],
+        [
+          320,
+          934
+        ],
+        [
+          278,
+          960
+        ],
+        [
+          229,
+          898
+        ],
+        [
+          180,
+          846
+        ],
+        [
+          135,
+          818
+        ],
+        [
+          0,
+          818
+        ]
+      ],
+      "id": "c8be5d62a86419c41bed",
+      "directory": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed",
+      "files": {
+        "context.png": "c703b1cff892e74c08c7b8f799f07e168959878006ca9287b375d17e1ca8ca14",
+        "crop.png": "d8f8df3d46a51dcd751c5a73e3cbaec2dfb2d836826eb527a42434e1aafc5ec0",
+        "mask.png": "0c7a7d4e178bf3896937de090b2a00b2601407bfd117bbf002609fe83c59ca23",
+        "registered.png": "187f72119da2372e8d9d2c12bfc52291c5e18627dcfb10fa65a1beeea002873b",
+        "visibility.png": "987a21b890e8a996710f9c8e852b7961006cc93ad2e6a389e3ee6f8d814765e5"
+      }
+    },
+    {
+      "model": "ashen_dawn",
+      "design": "tripo_v5",
+      "part": "greave_l",
+      "view": "right",
+      "side": "left",
+      "visibility": "occluded",
+      "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/Tripo-v5-final-HD/03-right.png",
+      "master_sha256": "b8be6286c25988b5bc005ff1b42d62f6a97c46991efbb569aa0318e91313d966",
+      "crop": [
+        312,
+        1058,
+        562,
+        1557
+      ],
+      "context": [
+        212,
+        958,
+        662,
+        1657
+      ],
+      "size": [
+        480,
+        960
+      ],
+      "margin_px": 100,
+      "transform": [
+        [
+          1.9264339152119694,
+          0,
+          -607.8516209476306
+        ],
+        [
+          0,
+          1.9264339152119703,
+          -2038.9837905236911
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "anchors": [
+        437,
+        41,
+        1645
+      ],
+      "mirrored": false,
+      "source_view": "right",
+      "source_side": "left",
+      "dedicated": false,
+      "quality": "estimated",
+      "mask_method": "review visibility polygon intersected with foreground estimate",
+      "registration": 1,
+      "region": [
+        [
+          0,
+          146
+        ],
+        [
+          149,
+          146
+        ],
+        [
+          240,
+          112
+        ],
+        [
+          261,
+          165
+        ],
+        [
+          331,
+          211
+        ],
+        [
+          380,
+          309
+        ],
+        [
+          480,
+          309
+        ],
+        [
+          480,
+          834
+        ],
+        [
+          351,
+          834
+        ],
+        [
+          286,
+          896
+        ],
+        [
+          220,
+          957
+        ],
+        [
+          168,
+          932
+        ],
+        [
+          114,
+          883
+        ],
+        [
+          0,
+          883
+        ]
+      ],
+      "id": "13d8dab359b07df01bd5",
+      "directory": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/right/13d8dab359b07df01bd5",
+      "files": {
+        "context.png": "fd0091d7eba38ae83f1052cb2962f83e0e92dded5953c8380400ab003f603de7",
+        "crop.png": "f7a37b7d50f0bb1f384b06be89bd86197509c301a783d5e44cd1266e402b643c",
+        "mask.png": "b87ae753285807fb8191a873d58f7384ea9ef9cf0305717dfc05dcdd236e6437",
+        "registered.png": "78926df59096a2d6bb0023b8114fe61a22197c8c654ac73796ddc50e1dd1a766",
+        "visibility.png": "24fa08064a6521a6d1d0fa41ababff7d692390e3b6f47a4ba81a1b979d053518"
+      }
+    },
+    {
+      "model": "ashen_dawn",
+      "design": "tripo_v5",
+      "part": "greave_l",
+      "view": "back",
+      "side": "left",
+      "visibility": "visible",
+      "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/Tripo-v5-final-HD/04-back.png",
+      "master_sha256": "94adb25d637c6fb27b11be4e92f55fdef293c230148e065df6c8803fa2b321fa",
+      "crop": [
+        197,
+        1032,
+        439,
+        1513
+      ],
+      "context": [
+        100,
+        935,
+        536,
+        1610
+      ],
+      "size": [
+        480,
+        960
+      ],
+      "margin_px": 97,
+      "transform": [
+        [
+          1.9974143503555268,
+          0,
+          -384.17776341305756
+        ],
+        [
+          0,
+          1.9974143503555268,
+          -2061.868131868132
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "anchors": [
+        318,
+        51,
+        1598
+      ],
+      "mirrored": false,
+      "source_view": "back",
+      "source_side": "left",
+      "dedicated": false,
+      "quality": "estimated",
+      "mask_method": "review visibility polygon intersected with foreground estimate",
+      "registration": 1,
+      "region": [
+        [
+          0,
+          161
+        ],
+        [
+          187,
+          161
+        ],
+        [
+          203,
+          94
+        ],
+        [
+          243,
+          122
+        ],
+        [
+          298,
+          134
+        ],
+        [
+          355,
+          121
+        ],
+        [
+          393,
+          95
+        ],
+        [
+          408,
+          146
+        ],
+        [
+          480,
+          146
+        ],
+        [
+          480,
+          960
+        ],
+        [
+          327,
+          960
+        ],
+        [
+          317,
+          918
+        ],
+        [
+          269,
+          878
+        ],
+        [
+          219,
+          855
+        ],
+        [
+          170,
+          889
+        ],
+        [
+          116,
+          950
+        ],
+        [
+          116,
+          960
+        ],
+        [
+          0,
+          960
+        ]
+      ],
+      "id": "574a4371355ad453fab7",
+      "directory": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/back/574a4371355ad453fab7",
+      "files": {
+        "context.png": "bd93f2de301d8772e604fcb2a078c56f81b9a3dfc55e51ee5e6e5a30446671ee",
+        "crop.png": "f546002ec0dd6ad377cf34b45e8ca0c5bf5c241b703762fd660e8f34746573ed",
+        "mask.png": "f628dd4353a0dac50f10ff659748eb2194adffd2ac7f8d3e364a9fcfe3e3dfdc",
+        "registered.png": "fccbadac13fb5f163dd209be4519d384e3ca9b2dd4ae7eff8a80da99e3e320dd",
+        "visibility.png": "ab5d00262ff54d56f7a8a4a3a37b961fd5d052cb52a467b5e3acd755d3692a08"
+      }
+    },
+    {
+      "model": "ashen_dawn",
+      "design": "tripo_v5",
+      "part": "greave_l",
+      "view": "top",
+      "side": "left",
+      "visibility": "missing",
+      "reason": "No annotated view"
+    }
+  ],
+  "id": "2bfce06cbbc0a85b92a5"
+}

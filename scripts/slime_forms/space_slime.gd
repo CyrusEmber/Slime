@@ -74,7 +74,16 @@ func _physics_process(delta: float) -> void:
 	if global_position.distance_to(center) > RECOVERY_DISTANCE:
 		_recover(center)
 	else:
-		_approach(_anchor(center) - global_position, delta)
+		var anchor := _anchor(center)
+		var camera := get_viewport().get_camera_3d()
+		if camera and not _player.evolution.is_empty():
+			var view := camera.global_basis
+			var offset := global_position - center
+			var projected := Vector2(offset.dot(view.x), offset.dot(view.y))
+			if offset.dot(view.z) > 0.0 and projected.length() < 0.85:
+				var side := -1.0 if projected.x < 0.0 else 1.0
+				anchor += view.x * side * (0.9 - absf(projected.x))
+		_approach(anchor - global_position, delta)
 	_animate(center, delta)
 
 

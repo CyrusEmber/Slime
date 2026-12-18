@@ -1,0 +1,67 @@
+{
+  "id": "hero1",
+  "title": "灰烬朝圣者",
+  "sources": {
+    "original": {
+      "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb",
+      "sha256": "251cc42a9d221ba6445928e935f75710fa68d50c22aa9c8473fb0e0443f2c0bd"
+    },
+    "armor": {
+      "path": "production/models/hero1/armor.blend",
+      "sha256": "97c8c1fccd4d25ff65c1d33b7c021a48e9d99d92ba749b22a2a853405f94d5ab"
+    }
+  },
+  "parts": {
+    "whole": {
+      "title": "整体模型"
+    },
+    "assembly": {
+      "title": "整装对照"
+    },
+    "helmet": {
+      "title": "头盔"
+    },
+    "cuirass": {
+      "title": "胸背甲"
+    },
+    "shoulder_r": {
+      "title": "右肩甲",
+      "aliases": [
+        "shoulders"
+      ]
+    },
+    "arms": {
+      "title": "臂甲"
+    },
+    "hands": {
+      "title": "手甲"
+    },
+    "fauld": {
+      "title": "裙甲"
+    },
+    "cuisse": {
+      "title": "大腿甲"
+    },
+    "knee": {
+      "title": "膝甲"
+    },
+    "greave_l": {
+      "title": "左胫甲",
+      "aliases": [
+        "greave"
+      ]
+    },
+    "boot": {
+      "title": "靴甲"
+    },
+    "cape": {
+      "title": "披风"
+    },
+    "cloth": {
+      "title": "布料试装"
+    },
+    "run": {
+      "title": "跑动"
+    }
+  }
+}

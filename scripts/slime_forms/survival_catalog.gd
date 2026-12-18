@@ -32,6 +32,9 @@ static func read_tables() -> Dictionary:
 			tables[name] = "line %d %s" % [json.get_error_line(), json.get_error_message()]
 		else:
 			tables[name] = json.data
+	tables.settings = JSON.parse_string(FileAccess.get_file_as_string("res://data/phase_three.json"))
+	if tables.settings is Dictionary and tables.settings.get("oil_reaction") is Dictionary:
+		preload("res://data/oil_settings.tres").apply_to(tables.settings.oil_reaction)
 	return tables
 
 
@@ -56,6 +59,30 @@ func build(tables: Dictionary) -> bool:
 			_rows[name][row.id] = row.duplicate(true)
 	if not _models() or not _items() or not _plants() or not _recipes() or not _structures():
 		return false
+	if not tables.get("settings") is Dictionary or not tables.settings.get("oil_reaction") is Dictionary:
+		return _bad("phase_three", "-", "oil_reaction", null)
+	if not _oil_reaction(tables.settings.oil_reaction):
+		return false
+	_rows.oil_reaction = tables.settings.oil_reaction.duplicate(true)
+	var evolution: Variant = tables.settings.get("water_evolution")
+	if not evolution is Dictionary:
+		return _bad("phase_three", "-", "water_evolution", evolution)
+	for key in ["capacity", "absorb_per_s", "loss_per_s", "gel_loss_per_s", "water_loss_per_s",
+			"digestion_s", "reserve", "water_cost"]:
+		if not _positive(evolution.get(key)):
+			return _bad("phase_three", "water_evolution", key, evolution.get(key))
+	if not _count(evolution.get("berry_cost")) or evolution.berry_cost > _carry_slots:
+		return _bad("phase_three", "water_evolution", "berry_cost", evolution.get("berry_cost"))
+	if evolution.reserve + evolution.water_cost > evolution.capacity:
+		return _bad("phase_three", "water_evolution", "reserve", evolution.reserve)
+	if evolution.loss_per_s <= evolution.gel_loss_per_s or evolution.gel_loss_per_s <= evolution.water_loss_per_s:
+		return _bad("phase_three", "water_evolution", "gel_loss_per_s", evolution.gel_loss_per_s)
+	var soak: Dictionary = _rows.recipes.get("hydrate", {})
+	if soak.get("process") != "soak" or soak.inputs.size() != 1 or soak.inputs.get("chia_seed") != 1 or soak.output != "gel":
+		return _bad("recipes", "hydrate", "inputs", soak.get("inputs"))
+	if _rows.items.gel.nutrition != 0 or "edible" not in _rows.items.gel.tags or "material" not in _rows.items.gel.tags:
+		return _invalid("items", _rows.items.gel, "tags")
+	_rows.water_evolution = evolution.duplicate(true)
 	_freeze(_rows)
 	data = _rows
 	return true
@@ -283,6 +310,45 @@ func _plants() -> bool:
 		return _bad("habitats", "-", "contested", contested)
 	if shared != 1:
 		return _bad("habitats", "-", "shared_quota", shared)
+	return true
+
+
+func _oil_reaction(oil: Dictionary) -> bool:
+	if oil.get("item_id") != "oil_fruit" or not _rows.items.has(oil.item_id):
+		return _bad("phase_three", "oil_reaction", "item_id", oil.get("item_id"))
+	var fruit: Dictionary = _rows.items[oil.item_id]
+	if fruit.nutrition <= 0:
+		return _invalid("items", fruit, "nutrition")
+	if fruit.model_id != "item_oil_fruit" or fruit.shape != "sphere":
+		return _invalid("items", fruit, "model_id")
+	if not _rows.habitats.has(oil.get("habitat_id")):
+		return _bad("phase_three", "oil_reaction", "habitat_id", oil.get("habitat_id"))
+	var plot: Dictionary = _rows.habitats[oil.habitat_id]
+	if plot.renewal != "individual":
+		return _invalid("habitats", plot, "renewal")
+	if plot.plant_id != "oil_fruit":
+		return _invalid("habitats", plot, "plant_id")
+	var plant: Dictionary = _rows.plants[plot.plant_id]
+	if plant.shape == "bush":
+		return _invalid("plants", plant, "model_id")
+	if plot.harvest_id != plant.harvest_id:
+		return _invalid("habitats", plot, "harvest_id")
+	var harvest: Dictionary = _rows.harvests[plot.harvest_id]
+	if harvest.outputs.size() != 1 or harvest.outputs.get(oil.item_id) != 2:
+		return _invalid("harvests", harvest, "outputs")
+	for key in ["digestion_s", "film_onset_s", "presentation_s", "visit_cooldown_s",
+			"intervention_s", "burn_s", "damage_tick_s", "loss_per_tick"]:
+		if not _positive(oil.get(key)):
+			return _bad("phase_three", "oil_reaction", key, oil.get(key))
+	if oil.film_onset_s >= oil.digestion_s:
+		return _bad("phase_three", "oil_reaction", "film_onset_s", oil.film_onset_s)
+	if oil.intervention_s < 3 or oil.intervention_s >= oil.digestion_s - oil.film_onset_s:
+		return _bad("phase_three", "oil_reaction", "intervention_s", oil.intervention_s)
+	var ticks := floorf(float(oil.burn_s) / oil.damage_tick_s)
+	if ticks < 1 or ticks > 4:
+		return _bad("phase_three", "oil_reaction", "damage_tick_s", oil.damage_tick_s)
+	if ticks * oil.loss_per_tick > 0.08:
+		return _bad("phase_three", "oil_reaction", "loss_per_tick", oil.loss_per_tick)
 	return true
 
 

@@ -19,7 +19,7 @@ def composition(root, selector, confirmed):
     if confirmed:
         selector = 'accepted'
     greave = resolve(root, 'ashen_dawn', 'greave_l', selector)
-    if greave.version not in ('v2', 'v4'):
+    if greave.version not in ('v2', 'v4', 'v5', 'v6'):
         raise ValueError(f'No verified collection mapping for {greave.id}')
     leg = resolve(root, 'ashen_dawn', 'leg_l', 'accepted' if confirmed else greave.dependencies.get('leg_l', 'v3'))
     if leg.version != 'v3' or leg.baseline != greave.baseline or leg.dependencies.get('greave_l') != 'v2':
@@ -37,9 +37,9 @@ def composition(root, selector, confirmed):
                   poses=list(range(0, 91, 15)), views=['Front', 'Right', 'Back'],
                   renderer=digest(Path(__file__).with_name('model_blend_assembly.py')))
     for name, revision in [('whole', whole), ('leg', leg), ('greave', greave)]:
-        path = local(revision.directory(root), revision.inputs['blend'])
+        path = local(root,revision.inputs['blend'])
         sha = digest(path)
-        if sha != revision.inputs['rollback'][revision.inputs['legacy']+'/'+path.name]:
+        if sha != revision.inputs['blend_sha256']:
             raise ValueError(f'Stale blend: {path}')
         config[name] = path.relative_to(root).as_posix()
         config['revisions'][revision.part] = revision.version

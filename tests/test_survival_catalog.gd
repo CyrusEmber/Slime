@@ -46,7 +46,33 @@ func _initialize() -> void:
 			and catalog.data.habitats.near.regrow_seconds == 30
 			and catalog.data.harvests.berry_cluster.outputs.berry == 3
 			and catalog.data.harvests.berry_cluster.primary_item_id == "berry")
+	var evolution: Dictionary = catalog.data.water_evolution
+	for bad in [["digestion_s", 0], ["absorb_per_s", INF], ["water_loss_per_s", NAN],
+			["gel_loss_per_s", evolution.loss_per_s], ["water_cost", evolution.capacity],
+			["reserve", -1], ["berry_cost", 1.5], ["berry_cost", 9]]:
+		var invalid := tables.duplicate(true)
+		invalid.settings.water_evolution[bad[0]] = bad[1]
+		_check("reject_water_" + bad[0], not catalog.build(invalid) and is_same(evolution, catalog.data.water_evolution))
+	var oil: Dictionary = catalog.data.oil_reaction
+	_check("oil_settings", oil.is_read_only() and oil.item_id == "oil_fruit"
+			and catalog.data.habitats[oil.habitat_id].renewal == "individual")
 	for bad in [
+		["item_id", "berry"], ["habitat_id", "missing"], ["habitat_id", "chia"],
+		["digestion_s", INF], ["film_onset_s", oil.digestion_s], ["film_onset_s", 0],
+		["intervention_s", oil.digestion_s - oil.film_onset_s], ["intervention_s", 2],
+		["damage_tick_s", oil.burn_s + 1], ["damage_tick_s", oil.burn_s / 5.0],
+		["loss_per_tick", 0.5], ["burn_s", -1], ["presentation_s", false], ["visit_cooldown_s", NAN],
+	]:
+		var invalid := tables.duplicate(true)
+		invalid.settings.oil_reaction[bad[0]] = bad[1]
+		_check("reject_oil_" + bad[0], not catalog.build(invalid) and is_same(oil, catalog.data.oil_reaction))
+	for bad in [
+		["items", "oil_fruit", "nutrition", 0], ["items", "oil_fruit", "model_id", "item_flour"],
+		["harvests", "oil_pair", "outputs", {"oil_fruit": 1}],
+		["harvests", "oil_pair", "outputs", {"oil_fruit": 3}],
+		["harvests", "oil_pair", "outputs", {"berry": 2}],
+		["habitats", "oil_fruit", "harvest_id", "single_fruit"],
+		["plants", "oil_fruit", "regrow_seconds", 0],
 		["items", "berry", "radius_m", 0], ["items", "berry", "mass_kg", "1"],
 		["items", "berry", "description", ""], ["items", "stone", "category", ""],
 		["items", "berry", "nutrition", -1], ["plants", "wheat", "model_id", ["a", "b"]],

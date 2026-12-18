@@ -1,0 +1,77 @@
+// Insert after Jolt generates the skin edges, before Optimize remaps them.
+// Explicit volume assets use their own edges, without surface shear diagonals.
+extern bool slime_is_cage(ObjectID);
+extern bool slime_topology(ObjectID, PackedVector3Array &, PackedInt32Array &, PackedInt32Array &, PackedInt32Array &);
+PackedVector3Array points;
+PackedInt32Array cells, surface, opposite;
+if (slime_topology(get_instance_id(), points, cells, surface, opposite)) {
+	if (surface.size() != int(physics_vertices.size()) || opposite.size() != int(physics_faces.size())) {
+		delete settings;
+		ERR_FAIL_V_MSG(nullptr, "Slime cage boundary changed after binding.");
+	}
+	settings->mSlimeCage = true;
+	settings->mSlimeSurfaceCount = unsigned(physics_vertices.size());
+	PackedInt32Array ids;
+	ids.resize(points.size());
+	ids.fill(-1);
+	for (int i = 0; i < surface.size(); ++i) {
+		ids.write[surface[i]] = mesh_to_physics[i];
+	}
+	for (int i = 0; i < points.size(); ++i) {
+		if (ids[i] < 0) {
+			ids.write[i] = int(physics_vertices.size());
+			auto p = points[i];
+			physics_vertices.emplace_back(JPH::Float3(float(p.x-body_position.GetX()),
+					float(p.y-body_position.GetY()), float(p.z-body_position.GetZ())));
+		}
+	}
+	settings->mEdgeConstraints.clear();
+	HashSet<Vector2i> edges;
+	for (int i = 0; i < cells.size(); i += 4) {
+		auto v = [&](int j) { return ids[cells[i+j]]; };
+		settings->mVolumeConstraints.emplace_back(v(0), v(1), v(2), v(3), 1e-7f);
+		for (int a = 0; a < 4; ++a) {
+			for (int b = a+1; b < 4; ++b) {
+				Vector2i edge(MIN(v(a), v(b)), MAX(v(a), v(b)));
+				if (!edges.has(edge)) {
+					settings->mEdgeConstraints.emplace_back(edge.x, edge.y, inverse_stiffness);
+					edges.insert(edge);
+				}
+			}
+		}
+	}
+	for (int i = 0; i < opposite.size(); ++i) {
+		const auto *tri = physics_faces[i].mVertex;
+		settings->mSlimeBoundary.push_back({{unsigned(ids[opposite[i]]), tri[0], tri[1], tri[2]}, 0});
+	}
+	settings->CalculateEdgeLengths();
+	settings->CalculateVolumeConstraintVolumes();
+} else if (slime_is_cage(get_instance_id())) {
+	JPH::Vec3 center = JPH::Vec3::sZero();
+	for (const auto &v : physics_vertices) {
+		center += JPH::Vec3(v.mPosition);
+	}
+	const unsigned count = (unsigned)physics_vertices.size();
+	settings->mSlimeSurfaceCount = count;
+	ERR_FAIL_COND_V(count < 4, nullptr);
+	center /= float(count);
+	for (const auto &face : physics_faces) {
+		const unsigned *ids = face.mVertex;
+		auto local = [&](unsigned i) { return JPH::Vec3(physics_vertices[i].mPosition) - center; };
+		const float det = local(ids[0]).Dot(local(ids[1]).Cross(local(ids[2])));
+		if (det <= 1e-9f) {
+			delete settings;
+			ERR_FAIL_V_MSG(nullptr, "SlimeCage3D requires an outward, convex, nondegenerate skin.");
+		}
+		settings->mVolumeConstraints.emplace_back(count, ids[0], ids[1], ids[2], 1e-7f);
+	}
+	JPH::Float3 origin;
+	center.StoreFloat3(&origin);
+	physics_vertices.emplace_back(origin);
+	for (unsigned i = 0; i < count; ++i) {
+		settings->mEdgeConstraints.emplace_back(i, count, inverse_stiffness);
+	}
+	settings->CalculateEdgeLengths();
+	settings->CalculateVolumeConstraintVolumes();
+	settings->mSlimeCage = true;
+}

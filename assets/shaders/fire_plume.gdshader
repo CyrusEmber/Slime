@@ -3,6 +3,8 @@ render_mode unshaded, cull_front, depth_draw_never, depth_test_disabled, fog_dis
 
 #include "res://assets/shaders/fire_field.gdshaderinc"
 uniform vec2 lean;
+uniform vec3 spread_origin = vec3(0.0);
+uniform float spread = 1.0;
 
 // Stable for one lifetime. New loops can start anywhere on the ellipsoid.
 vec3 ring_seed(float slot, float generation) {

@@ -10,8 +10,7 @@ from PIL import Image
 
 from tools.model_art import annotations, register_view
 from tools.model_body import key
-from tools.model_context import context, references, resolve
-from tools.model_pilot import restore_pilot
+from tools.model_context import context, references, resolve, working_context
 from tools.model_projection import projection
 from tools.model_records import PRODUCTION, Revision, digest
 from tools.model_spatial import Surface
@@ -20,6 +19,69 @@ from tools.model_spatial import Surface
 class ModelEvidenceTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_original_without_release(self):
+        folder = self.root / 'ref/models/hero1/originals/shoulder_r'
+        folder.mkdir(parents=True)
+        source = folder / 'new.glb'
+        source.write_bytes(b'incomplete')
+        args = self.root, 'hero1', 'shoulder_r', 'current', ['front'], ['silhouette']
+        result = working_context(*args)
+        self.assertIsNone(result['revision'])
+        self.assertEqual(result['originals'][0]['status'], 'new')
+        self.assertEqual(result['originals'][0]['geometry'], 'unavailable')
+        record = dict(path=source.relative_to(self.root).as_posix(), sha256=digest(source))
+        (folder.parents[1]/'reference.json').write_text(json.dumps(dict(files=[record])))
+        self.assertEqual(working_context(*args)['originals'][0]['status'], 'registered')
+        source.write_bytes(b'replacement')
+        self.assertEqual(working_context(*args)['originals'][0]['status'], 'changed')
+        source.unlink()
+        self.assertEqual(working_context(*args)['originals'][0]['status'], 'missing')
+
+    def test_known_defect_prevents_original_reads(self):
+        from tools.model_records import Model
+        from tools.model_spatial import inspect_glb
+        folder = self.root / 'ref/models/hero1/originals/shoulder_r'
+        folder.mkdir(parents=True)
+        source = folder / 'broken.glb'
+        source.write_bytes(b'never read')
+        (folder / 'delivery.zip').write_bytes(b'archive')
+        record = dict(path=source.relative_to(self.root).as_posix(), sha256='unused',
+                      known_defect='incorrect geometry')
+        (folder.parents[1]/'reference.json').write_text(json.dumps(dict(files=[record])))
+        with (
+            patch('tools.model_context.digest', side_effect=AssertionError),
+            patch('tools.model_context.glb_summary', side_effect=AssertionError),
+            patch('tools.model_records.digest', side_effect=AssertionError),
+        ):
+            data = working_context(self.root,'hero1','shoulder_r','current',['front'],['silhouette'])
+            self.assertEqual(data['originals'], [dict(path=record['path'],status='excluded',
+                                                      reason='incorrect geometry')])
+            with self.assertRaisesRegex(ValueError, 'incorrect geometry'):
+                inspect_glb(source)
+            with self.assertRaisesRegex(ValueError, 'incorrect geometry'):
+                Model('hero1','Hero',{'original':record}).source(self.root,'original')
+
+    def test_original_geometry(self):
+        from tools.model_spatial import glb_summary
+        doc = dict(scenes=[dict(nodes=[0])], nodes=[dict(mesh=0, scale=[2,3,1])],
+                   meshes=[dict(primitives=[dict(attributes=dict(POSITION=0), material=0)])],
+                   materials=[dict(name='silver')], bufferViews=[dict(buffer=0)],
+                   accessors=[dict(bufferView=0, type='VEC3', componentType=5126, count=3)])
+        data = np.eye(3, dtype='<f4').tobytes()
+        with patch('tools.model_spatial.read_glb', return_value=(doc,data)):
+            self.assertEqual(glb_summary(None), dict(vertices=3, triangles=1, materials=['silver'],
+                                                     gltf_size_xyz_m=[2,3,1]))
+
+    def test_exact_weld_and_edge_counts(self):
+        from tools.model_spatial import topology_counts
+        points = np.array([[0,0,0], [1,0,0], [0,1,0], [0,0,1], [0,0,0]], dtype=float)
+        faces = np.array([[0,1,2], [4,3,1], [1,3,2], [2,3,0], [0,4,1]])
+        self.assertEqual(topology_counts(points, faces), dict(
+            distinct_positions=4, zero_area_faces=1, boundary_edges=0, edges_over_two_faces=0))
+        self.assertEqual(topology_counts(points, faces[:2])['boundary_edges'], 4)
+        repeated = np.vstack([faces, faces[0]])
+        self.assertEqual(topology_counts(points, repeated)['edges_over_two_faces'], 3)
 
     def test_art_identity_and_stale_input(self):
         master = Path('drawing.png')
@@ -42,7 +104,7 @@ class ModelEvidenceTest(unittest.TestCase):
         self.assertIsNone(Image.open(self.root / hidden['directory'] / 'mask.png').getbbox())
         index = dict(model='hero1', design='knee_hd', views=[row])
         index['id'] = key(index)
-        path = self.root / PRODUCTION / 'hero1/reference/knee_hd/registered' / (index['id']+'.json')
+        path = self.root / 'ref/models/hero1/registration/knee_hd/registered' / (index['id']+'.json')
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps(index), encoding='utf-8')
         from types import SimpleNamespace
@@ -66,7 +128,7 @@ class ModelEvidenceTest(unittest.TestCase):
 
     def test_pilot_context_and_rollback(self):
         root = Path(__file__).resolve().parents[1]
-        if not (root / PRODUCTION / 'ashen_dawn/parts/greave_l/v4/version.json').exists():
+        if not (root / PRODUCTION / 'ashen_dawn/parts/greave_l/history/v4/version.json').exists():
             self.skipTest('Legacy snapshots not staged locally')
         v4 = resolve(root, 'ashen_dawn', 'greave_l', 'v4')
         v2 = resolve(root, 'ashen_dawn', 'greave_l', 'v2')
@@ -88,10 +150,5 @@ class ModelEvidenceTest(unittest.TestCase):
             resolve(root, 'unknown', 'part', 'latest')
         with self.assertRaises(ValueError):
             resolve(root, 'ashen_dawn', 'greave_l', 'v99999')
-        count = restore_pilot(root, self.root)
-        self.assertGreater(count, 0)
-        conflict = self.root / next(iter(v4.inputs['rollback']))
-        conflict.write_bytes(b'owner edit')
-        with self.assertRaisesRegex(ValueError, 'Conflicting rollback'):
-            restore_pilot(root, self.root)
-        self.assertEqual(conflict.read_bytes(), b'owner edit')
+        for revision in (v2,v4):
+            self.assertEqual(digest(root/revision.inputs['blend']),revision.inputs['blend_sha256'])

@@ -1,4 +1,4 @@
-"""Run with Blender -b assets/models/source/Hero1-Cape.blend -P tools/hero1_cloth.py."""
+"""Run with Blender -b production/.local/hero1/inputs/Hero1-Cape.blend -P tools/hero1_cloth.py."""
 from pathlib import Path
 import bpy
 import numpy as np
@@ -6,13 +6,13 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 root = Path(__file__).resolve().parents[1]
-assert Path(bpy.data.filepath).samefile(root / 'assets/models/source/Hero1-Cape.blend')
-out = root / 'assets/models/production/hero1/work/hero1_cloth_v3'
+assert Path(bpy.data.filepath).samefile(root / 'production/.local/hero1/inputs/Hero1-Cape.blend')
+out = root / 'production/.local/hero1/build/hero1_cloth_v3'
 out.mkdir(parents=True,exist_ok=True)
 scene = bpy.context.scene
 cloth = bpy.data.collections['12 | Cape']
 cape, mantle = cloth.objects
-with bpy.data.libraries.load(str(root / 'assets/models/production/hero1/work/hero1_helmet_v1/Hero1-Helmet.blend')) as (src, dst):
+with bpy.data.libraries.load(str(root / 'production/.local/hero1/helmet/v1/model.blend')) as (src, dst):
     dst.collections = ['13 | Helmet']
 helmet = dst.collections[0]
 scene.collection.children.link(helmet)

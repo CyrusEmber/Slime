@@ -1,7 +1,8 @@
 extends SceneTree
 
 const Cloth = preload("res://scripts/hero1_cloth.gd")
-const OUT := "res://assets/models/production/hero1/work/hero1_cloth_v3/"
+const SOURCE := "res://production/.local/hero1/cloth/v3/"
+var capture_dir: String
 const END := 420
 var rig := Cloth.new()
 var nape_peak := 0.0
@@ -19,6 +20,11 @@ var points := PackedVector3Array()
 
 
 func _initialize() -> void:
+	if OS.get_environment("SLIME_CLOTH_CAPTURE").is_empty():
+		push_error("Set SLIME_CLOTH_CAPTURE to the scratch output directory")
+		quit(1)
+		return
+	capture_dir = OS.get_environment("SLIME_CLOTH_CAPTURE").trim_suffix("/") + "/"
 	if not RenderingServer.get_rendering_device():
 		push_error("Hero1 cloth checks require a GPU. Use tools/capture.py.")
 		quit(1)
@@ -29,7 +35,7 @@ func _initialize() -> void:
 func _load_glb(file: String) -> Node3D:
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
-	if doc.append_from_file(OUT + file, state) != OK:
+	if doc.append_from_file(file if file.begins_with("res://") else SOURCE + file, state) != OK:
 		quit(1)
 		return null
 	return doc.generate_scene(state)
@@ -103,7 +109,7 @@ func _save_frame() -> void:
 		return
 	var image := view.get_texture().get_image()
 	image.convert(Image.FORMAT_RGB8)
-	failed = image.save_png(OUT + "take_%03d.png" % shot) != OK or failed
+	failed = image.save_png(capture_dir + "take_%03d.png" % shot) != OK or failed
 	written += 1
 	shot = -1
 
@@ -189,7 +195,7 @@ func _run() -> void:
 	rig.skeleton.skeleton_updated.connect(_snapshot)
 	_studio()
 	var frames := []
-	var table := FileAccess.open(OUT + ("still.csv" if still_air else "motion.csv"), FileAccess.WRITE)
+	var table := FileAccess.open(capture_dir + ("still.csv" if still_air else "motion.csv"), FileAccess.WRITE)
 	table.store_line("frame,x,y,z,pin,gap,stretch")
 	for frame in END:
 		await physics_frame

@@ -1,0 +1,15 @@
+{
+  "id": "rock_slime",
+  "title": "岩石史莱姆",
+  "sources": {
+    "original": {
+      "path": "assets/models/rock_slime.glb",
+      "sha256": "77b85516083c02753675b0c3e48cae0c03b996d8dee18e8512899f9ea6d7d287"
+    }
+  },
+  "parts": {
+    "whole": {
+      "title": "整体模型"
+    }
+  }
+}

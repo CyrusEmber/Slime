@@ -8,28 +8,28 @@
 
 ### 05　日景
 
-![蓝色水史莱姆和两只幼体在树下的溪边，远岸是深色木墙、尖顶村庄和城堡](../../ref/art-direction/creek-sunset/05-sculpted-day.png)
+![蓝色水史莱姆和两只幼体在树下的溪边，远岸是深色木墙、尖顶村庄和城堡](../../ref/environment/creek-sunset/05-sculpted-day.png)
 
 看左下角。草叶遮住身体底缘，沿岸岩石有干湿分界，幼体碰水处出现小圈涟漪。这三处接触让史莱姆有重量。再看右岸。屋顶只在朝光的一边亮起，背光的墙面连成一片，村庄在晴天仍有压迫感。
 
 ### 08　夜景
 
-![同一溪谷的夜景，月光勾出水岸和凝胶边缘，暖色核心与村庄灯火彼此呼应](../../ref/art-direction/creek-sunset/08-sculpted-night.png)
+![同一溪谷的夜景，月光勾出水岸和凝胶边缘，暖色核心与村庄灯火彼此呼应](../../ref/environment/creek-sunset/08-sculpted-night.png)
 
 看三种亮处。冷色水光勾出可走的岸线，近处的暖色核心让玩家找到幼体，远处稀疏的窗灯和门灯标出人类活动。城堡压低到薄雾里，保留尖塔剪影。夜里仍要看得清同伴、落脚点和回家的路。
 
 ### 09　哥特式人类村庄
 
-![从溪岸仰望村口，石桥通向层叠尖拱，木构民居后方是高耸的钟楼](../../ref/art-direction/creek-sunset/09-gothic-village.png)
+![从溪岸仰望村口，石桥通向层叠尖拱，木构民居后方是高耸的钟楼](../../ref/environment/creek-sunset/09-gothic-village.png)
 
 从史莱姆的视线高度看，村门的石拱占据大半个视野。民居用深木梁、陡屋顶和窄窗组成连续的暗面，把雕花、尖拱和石窗棂集中在入口与钟楼。少量暖灯照出通路，屋檐下保留冷色阴影。以此图作为人类聚落的近景尺度与材质参考。
 
-[打开五张概念图的滑动对比页](../../ref/art-direction/creek-sunset/index.html)。05 和 08 决定整体观感，09 用于人类建筑。实机效果另行验收。
+[打开五张概念图的滑动对比页](../../ref/environment/creek-sunset/index.html)。05 和 08 决定整体观感，09 用于人类建筑。实机效果另行验收。
 
 | 辅助参考 | 借鉴范围 |
 |---|---|
-| [02 · 明亮奇幻生存](../../ref/art-direction/creek-sunset/02-bright-survival.png) | 白天的暖色斜光、透光树叶、山谷纵深和探索感。远景减少细碎纹理，给路线和地标留空间 |
-| [04 · 黑暗奇幻](../../ref/art-direction/creek-sunset/04-dark-fantasy.png) | 人类建筑的尖顶、深色围墙、风化木石和尺度。入夜后加强冷雾与剪影，保留 08 的可见度 |
+| [02 · 明亮奇幻生存](../../ref/environment/creek-sunset/02-bright-survival.png) | 白天的暖色斜光、透光树叶、山谷纵深和探索感。远景减少细碎纹理，给路线和地标留空间 |
+| [04 · 黑暗奇幻](../../ref/environment/creek-sunset/04-dark-fantasy.png) | 人类建筑的尖顶、深色围墙、风化木石和尺度。入夜后加强冷雾与剪影，保留 08 的可见度 |
 
 ## 同一世界里的三种形体
 

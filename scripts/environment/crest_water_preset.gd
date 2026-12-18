@@ -1,7 +1,7 @@
 @tool
 class_name CrestWaterPreset
 extends Resource
-## Use the same local slots as Tab > Sea > Presets. No plugin registration required.
+## Use the same local slots as F3 > Sea > Presets. No plugin registration required.
 const Store := preload("res://scripts/environment/crest_presets.gd")
 @export_enum("Island", "Wakes", "Main", "Boat", "Boats", "Storm", "Ripples", "Stylized", "Waterfall")
 var renderer := "Island"

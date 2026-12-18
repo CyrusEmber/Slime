@@ -22,8 +22,8 @@ from make_harvest import Z, blend, radial, tint
 from make_harvest_lods import strip, triangles
 
 OUT = h.OUT / "pickups"
-SOURCE = HERE / "source" / "harvest.blend"
-TARGET = HERE / "source" / "pickups.blend"
+SOURCE = HERE.parents[1] / "production/models/harvest/model.blend"
+TARGET = HERE.parents[1] / "production/models/pickups/model.blend"
 ITEMS = ("berry", "grain", "chia_seed", "mushroom", "mycelium")
 EXTRACT = ("item_berry", "item_mushroom")
 KERNELS = {"grain": 48, "chia_seed": 192}

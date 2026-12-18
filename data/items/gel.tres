@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1_item")
 id = "gel"
-label = "Plant gel"
+label = "Chia gel"
 category = "Material"
-description = "Soaked seeds form a binding gel for building and upgrading the nest."
-tags = PackedStringArray("material")
+description = "Eat in Primitive to hold water longer, then inspect the life core. Also binds nest materials."
+tags = PackedStringArray("material", "edible")
 mass_kg = 0.06
 radius_m = 0.145
 buoyancy_density = 0.8

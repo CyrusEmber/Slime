@@ -1,0 +1,227 @@
+{
+  "model": "hero1",
+  "part": "greave_l",
+  "version": "v1",
+  "side": "left",
+  "parent": null,
+  "source": "original",
+  "source_sha256": "251cc42a9d221ba6445928e935f75710fa68d50c22aa9c8473fb0e0443f2c0bd",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "dependencies": {},
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          0.9807885394765773,
+          0.16473601607070107,
+          0.10447911676768602
+        ],
+        [
+          0.09902386762849436,
+          0.04100988457341685,
+          -0.9942396406335695
+        ],
+        [
+          -0.1680717539365151,
+          0.9854847712554611,
+          0.023909227345833915
+        ]
+      ],
+      "scale_mm": 352,
+      "crop": [
+        0,
+        0,
+        480,
+        960
+      ],
+      "lighting": "hero1_greave_studio",
+      "settings": {
+        "size": [
+          480,
+          960
+        ],
+        "center_mm": [
+          116,
+          17,
+          214
+        ],
+        "samples": 8,
+        "frame": "local",
+        "seed": 0
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -0.16807175393651505,
+          0.9854847712554611,
+          0.023909227345833922
+        ],
+        [
+          0.09902386762849436,
+          0.04100988457341685,
+          -0.9942396406335695
+        ],
+        [
+          -0.9807885394765774,
+          -0.164736016070701,
+          -0.10447911676768604
+        ]
+      ],
+      "scale_mm": 352,
+      "crop": [
+        0,
+        0,
+        480,
+        960
+      ],
+      "lighting": "hero1_greave_studio",
+      "settings": {
+        "size": [
+          480,
+          960
+        ],
+        "center_mm": [
+          116,
+          17,
+          214
+        ],
+        "samples": 8,
+        "frame": "local",
+        "seed": 0
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -0.9807885394765773,
+          -0.16473601607070096,
+          -0.10447911676768602
+        ],
+        [
+          0.09902386762849436,
+          0.04100988457341685,
+          -0.9942396406335695
+        ],
+        [
+          0.168071753936515,
+          -0.9854847712554611,
+          -0.02390922734583393
+        ]
+      ],
+      "scale_mm": 352,
+      "crop": [
+        0,
+        0,
+        480,
+        960
+      ],
+      "lighting": "hero1_greave_studio",
+      "settings": {
+        "size": [
+          480,
+          960
+        ],
+        "center_mm": [
+          116,
+          17,
+          214
+        ],
+        "samples": 8,
+        "frame": "local",
+        "seed": 0
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "93692b6133f1f2ad63ea0384b15fd527364bbb385a316598d1eac660c487ece8"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Side.png",
+      "sha256": "325703cadc04b88beddcf4f0f6d7e5998f7c1dab766faedad5b23a5d7cdf973e"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "642166e8ce4ac13b7b16f5c8f0fdf9db4a8ed313d9ef76b86171b9b589f3b821"
+    }
+  ],
+  "evidence": [
+    "body_6e4fc3ec4e59284d0f55",
+    "hero1_assembly_v1/670e0e75ecc657a66afd4f0e5960c86399c43eda6d5d83ef8cb3c88a522139b6"
+  ],
+  "inputs": {
+    "body": "body_6e4fc3ec4e59284d0f55",
+    "adjacent": [
+      "knee_l",
+      "ankle_l"
+    ],
+    "registration": "6b2b4e7690b5a5123be7",
+    "projections": {
+      "front": {
+        "id": "d5cd91e8f9b6a82afc87",
+        "path": "projections/d5cd91e8f9b6a82afc87/projection.json",
+        "landmarks": "landmarks_6d64b78d7fb7062e26b0.json"
+      },
+      "left": {
+        "id": "d2fadb7a2e7c41a8fe49",
+        "path": "projections/d2fadb7a2e7c41a8fe49/projection.json",
+        "landmarks": "landmarks_6d64b78d7fb7062e26b0.json"
+      },
+      "back": {
+        "id": "14c906e21d8a54ff19ff",
+        "path": "projections/14c906e21d8a54ff19ff/projection.json",
+        "landmarks": "landmarks_6d64b78d7fb7062e26b0.json"
+      }
+    },
+    "sections": {
+      "world": {
+        "path": "greave_l_world_43fd0e0b385e7dcf0401.json",
+        "unavailable": []
+      }
+    },
+    "blend": "production/.local/hero1/greave_l/v1/model.blend",
+    "blend_sha256": "b35acd2d4a4afcc141570dd9092aa7b25ba4c3ebfb5d7c4029a68a3a7fa37b7e",
+    "external": [],
+    "blocked": "",
+    "preview": {
+      "frame": "hero1/greave_l/rest-m",
+      "objects": {
+        "left": {
+          "collection": "04 | Greave.L"
+        }
+      },
+      "mirrored": []
+    },
+    "video": "production/.local/hero1/greave_l/v1/motion.mp4",
+    "migrated": true
+  },
+  "changes": "从 Hero01 整装 v1 取出的原始左胫甲。",
+  "checks": {
+    "frames": 72
+  },
+  "issues": [
+    "局部机位与世界坐标原画和 GLB 不能像素叠合。右腿为镜像，未验证动态屈膝。"
+  ],
+  "updated_at": "2026-12-18T00:32:32.067257+08:00"
+}

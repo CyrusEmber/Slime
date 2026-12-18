@@ -1,6 +1,6 @@
 """Build the four harvest studies in an isolated Blender 5.x scene.
 
-Rebuild assets/models/source/harvest.blend from the repository root with
+Rebuild production/models/harvest/model.blend from the repository root with
 blender --factory-startup -b --python-exit-code 1 -P assets/models/make_harvest.py
 Run build(label) through Blender MCP to keep the existing file open and write
 a review library plus triangle counts under screenshots/harvest.
@@ -604,7 +604,7 @@ def package():
     assert bpy.app.background and len(bpy.data.scenes) == 1
     assert Path(bpy.data.filepath).resolve() == OUT / 'harvest.blend'
     prepare(bpy.context.scene)
-    target = HERE / 'source' / 'harvest.blend'
+    target = HERE.parents[1] / "production/models/harvest/model.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(target), compress=True)
 
 

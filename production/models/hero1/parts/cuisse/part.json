@@ -1,0 +1,89 @@
+{
+  "current": null,
+  "shared": {
+    "source": "armor",
+    "collection": "06 | Cuisse.L"
+  },
+  "sheets": [
+    {
+      "label": "评审版",
+      "rank": -1,
+      "refs": {
+        "Front": {
+          "path": "production/models/hero1/parts/cuisse/sheets/Thigh.png",
+          "crop": [
+            0,
+            44,
+            358,
+            538
+          ],
+          "sha256": "1b1625e1a1d714189bb253a7e657e517ec559c0558e59a0e08e8a430b7aa75c1"
+        }
+      },
+      "views": {
+        "Front": {
+          "path": "production/models/hero1/parts/cuisse/sheets/Thigh.png",
+          "crop": [
+            722,
+            44,
+            358,
+            538
+          ],
+          "sha256": "1b1625e1a1d714189bb253a7e657e517ec559c0558e59a0e08e8a430b7aa75c1"
+        }
+      },
+      "projections": {
+        "Front": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/front.png",
+          "crop": [
+            710,
+            1010,
+            430,
+            646
+          ],
+          "sha256": "70849a7ed2e89034f1e247ba1e6f4f6bd6db21fb90fdfaa1497baab94a22083c"
+        }
+      }
+    },
+    {
+      "label": "原模型",
+      "rank": -2,
+      "refs": {
+        "Front": {
+          "path": "production/models/hero1/parts/cuisse/sheets/Thigh.png",
+          "crop": [
+            0,
+            44,
+            358,
+            538
+          ],
+          "sha256": "1b1625e1a1d714189bb253a7e657e517ec559c0558e59a0e08e8a430b7aa75c1"
+        }
+      },
+      "views": {
+        "Front": {
+          "path": "production/models/hero1/parts/cuisse/sheets/Thigh.png",
+          "crop": [
+            361,
+            44,
+            358,
+            538
+          ],
+          "sha256": "1b1625e1a1d714189bb253a7e657e517ec559c0558e59a0e08e8a430b7aa75c1"
+        }
+      },
+      "projections": {
+        "Front": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/front.png",
+          "crop": [
+            710,
+            1010,
+            430,
+            646
+          ],
+          "sha256": "70849a7ed2e89034f1e247ba1e6f4f6bd6db21fb90fdfaa1497baab94a22083c"
+        }
+      }
+    }
+  ]
+}

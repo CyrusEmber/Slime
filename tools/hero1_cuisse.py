@@ -9,7 +9,7 @@ from mathutils.bvhtree import BVHTree
 
 root=Path(__file__).resolve().parents[1]
 legacy='--v1' in sys.argv
-out=root/'assets/models/production/hero1/work'/('hero1_cuisse' if legacy else 'hero1_cuisse_v2')
+out=root/'production/.local/hero1/build'/('hero1_cuisse' if legacy else 'hero1_cuisse_v2')
 out.mkdir(parents=True,exist_ok=True)
 sys.path.insert(0, str(root / "tools"))
 from hero1_source import open_armor, show_original
@@ -271,7 +271,7 @@ section{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:18px aut
 figure{background:#fbf9f8;margin:0}figcaption{padding:11px 16px;background:#30353a;color:#ffedd6}
 img,svg{display:block;width:100%}</style><h2>Hero1　/　左大腿甲</h2>
 <p>原画按膝位近似配准。原 GLB 与重建版使用同一正交机位。裙甲、手部仅见于参考。</p>"""
-art='../../../../../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
+art='../../reference/originals/Tripo-v5-final-HD/'
 if not legacy and (out.parent/'hero1_cuisse/Study-Left.png').is_file():
     page+='<section id="Delta"><figure><figcaption>V5 原画　/　左侧</figcaption><svg viewBox="320 681 292 438"><image href="'+art+'02-left.png" width="933" height="1686"/></svg></figure><figure><figcaption>修改前</figcaption><img src="../hero1_cuisse/Study-Left.png"></figure><figure><figcaption>修改后</figcaption><img src="Study-Left.png"></figure></section>'
 for v,label,file,w,h,box in [('Front','正面','01-front',941,1672,'429 696 284 426'),

@@ -1,0 +1,1661 @@
+{
+  "id": "hero1",
+  "files": [
+    {
+      "path": "ref/models/hero1/artwork/01-定稿-初版.png",
+      "sha256": "d5031ce40732544319d521fc9a925ce157c54cc0a0810d00b5861539147db444",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/01-定稿-初版.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/01-定稿.png",
+      "sha256": "eec5fab11603cc58d05237fd0edd31e18141501ec7b320c956244119ff732224",
+      "original": "assets/models/production/hero1/reference/originals/定稿四视图-V3/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/02-纯铠甲-A-Pose-四视图.png",
+      "sha256": "53ba9236ecbcd6867f196046a1ebd9653d73cc68662d6554af11e337ce188bc5",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/02-纯铠甲-A-Pose-四视图.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/03-纯铠甲-A-Pose-四视图.png",
+      "sha256": "32e5f28477c3d99c21d986abbdaae61f1e3179241f8111c6c6e3df3f3782aca3",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/03-纯铠甲-A-Pose-四视图.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/04-纯铠甲-高清正面.png",
+      "sha256": "c40588de3a563b0e97b0e51a38c114740fc0dcc90d4b39a23d7dfd25aad0049f",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/04-纯铠甲-高清正面.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Boot-Concept.png",
+      "sha256": "aec121ab052a25611321159e757c4e1f1b4de1681061992409966e84460dfb61",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Boot-Concept.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Left-pauldron-top.png",
+      "sha256": "3f0dd8214cec93151f2034b7daa3653c23c7935ba8b876bde3c1ef154b468af4",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Left-pauldron-top.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-01.png",
+      "sha256": "74f50b966ee807139d0e32e5a2fdbb4e87df4188a80f207d1a575bbb4f54209f",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V5-Design-01.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-02.png",
+      "sha256": "55ced67663d91ff0666259c5f5e0d7562501f50d66fb4e5e3872088ad8ab855c",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V5-Design-02.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-03.png",
+      "sha256": "495c9ce25f1ebda642be1048b02fe5de7ffbe7346d3526a34799e47da8d49f1f",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V5-Design-03.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-04.png",
+      "sha256": "799d0bc083d9c3c1d1b1268639bce75ef20e6b70dac3c851a848175ac26e6491",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V5-Design-04.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-05.png",
+      "sha256": "8be54b4890310e0a3bbbb7d7b0a279d5f39ba97b7db20fd8df6d93fa160d7d2c",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V5-Design-05.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V6-Front-Outer-45.png",
+      "sha256": "aac70a2a348c53e07ec8ddbb8d607e6ebc7dc302d95ff6d625445af6b809e0d2",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V6-Front-Outer-45.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V7-Back.png",
+      "sha256": "22938724ceea8e2fd39d94bd8d265d6e6edd25af449c6dde2234afd439d040a9",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V7-Back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V7-Front.png",
+      "sha256": "7fb25c0605a65b3bc1f77f8ca8cd271971f563e47bf75a358a4f49389c72e173",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V7-Front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V7-Top.png",
+      "sha256": "c75222a9c2d05537e9edf5295f7bbc9b8b439646bcfe98ab0419ddcd83bb42ea",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V7-Top.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V8-Top-B.png",
+      "sha256": "e163fc7b552b0fc4dd1843cefaadd27331fd8f1c91dde44ea49f4a0906e4f686",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V8-Top-B.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V9-Back.png",
+      "sha256": "c5eae523d772f2365a4a4e8e208c0e474eb14670616250e387d39d95c4051ebb",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V9-Back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V9-Front.png",
+      "sha256": "6a7ce93744dee533daca999d6bcaa9e93d42a7c13658368bb0fb1dc5c552e6cd",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V9-Front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Right-Pauldron-V9-Top.png",
+      "sha256": "d9d267aa29efb5d5b0fdeb5c615a0847e7608a7703cd90fbf3937da677a63e1d",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V9-Top.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/registered/6b2b4e7690b5a5123be7.json",
+      "sha256": "243cf95e2dfdfc771ed26b57ea99dc6d20c18c23e3b316af5267416316bb2dd5",
+      "original": "assets/models/production/hero1/reference/tripo_v5/registered/6b2b4e7690b5a5123be7.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/top/af524b0a6e98c6bd2121/context.png",
+      "sha256": "aee3711ff9f3fa4f9a8a7cf8de70eb677f18594b61b640e9b8508ca2637c9d45",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/top/af524b0a6e98c6bd2121/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/top/af524b0a6e98c6bd2121/crop.png",
+      "sha256": "aee3711ff9f3fa4f9a8a7cf8de70eb677f18594b61b640e9b8508ca2637c9d45",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/top/af524b0a6e98c6bd2121/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/top/af524b0a6e98c6bd2121/mask.png",
+      "sha256": "57799fe695076ec6884ba64d6a0ab27ee2508abf6e37f6472e5016a196ef199e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/top/af524b0a6e98c6bd2121/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/top/af524b0a6e98c6bd2121/registered.png",
+      "sha256": "aee3711ff9f3fa4f9a8a7cf8de70eb677f18594b61b640e9b8508ca2637c9d45",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/top/af524b0a6e98c6bd2121/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/top/af524b0a6e98c6bd2121/registration.json",
+      "sha256": "c0543aa78288df732eec54e6de6a424c0ef672e5a0c53f6379958e3927b74000",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/top/af524b0a6e98c6bd2121/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/right/d3e7eed7093792e47dc8/context.png",
+      "sha256": "e6f23edabf7a0e8f4925c2000a2aee85918510f3219ab0f65078666a9da3e12e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/right/d3e7eed7093792e47dc8/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/right/d3e7eed7093792e47dc8/crop.png",
+      "sha256": "e6f23edabf7a0e8f4925c2000a2aee85918510f3219ab0f65078666a9da3e12e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/right/d3e7eed7093792e47dc8/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/right/d3e7eed7093792e47dc8/mask.png",
+      "sha256": "be3a26ea4e589c834d2535ba3b1f51dcef54b9e8da0821548701cd785d05181d",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/right/d3e7eed7093792e47dc8/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/right/d3e7eed7093792e47dc8/registered.png",
+      "sha256": "e6f23edabf7a0e8f4925c2000a2aee85918510f3219ab0f65078666a9da3e12e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/right/d3e7eed7093792e47dc8/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/right/d3e7eed7093792e47dc8/registration.json",
+      "sha256": "4cd678587bc02e6712f601f7838f00c4ae5c61ab461f445f781304100878f55e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/right/d3e7eed7093792e47dc8/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/left/c7341a64ce54f17833d7/context.png",
+      "sha256": "6462f2cd94e68ad3a23d1e97b0004291edffe315dfdf1809425f5823d77f9489",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/left/c7341a64ce54f17833d7/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/left/c7341a64ce54f17833d7/crop.png",
+      "sha256": "6462f2cd94e68ad3a23d1e97b0004291edffe315dfdf1809425f5823d77f9489",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/left/c7341a64ce54f17833d7/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/left/c7341a64ce54f17833d7/mask.png",
+      "sha256": "cf59d21e82343d6f82803603b756d14fab1f7e44829464b0ebe345ff83111ca6",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/left/c7341a64ce54f17833d7/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/left/c7341a64ce54f17833d7/registered.png",
+      "sha256": "6462f2cd94e68ad3a23d1e97b0004291edffe315dfdf1809425f5823d77f9489",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/left/c7341a64ce54f17833d7/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/left/c7341a64ce54f17833d7/registration.json",
+      "sha256": "c11dd1949b9598e5f4c84f69aff8d6e805b55f8affdbc95dead40d9c7682c6ed",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/left/c7341a64ce54f17833d7/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/front/671ac1fea8e4d220fa65/context.png",
+      "sha256": "69bf4b5aa5b08befb7017af2574f63b28deab06d276cf0d8757816ab549c6afc",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/front/671ac1fea8e4d220fa65/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/front/671ac1fea8e4d220fa65/crop.png",
+      "sha256": "69bf4b5aa5b08befb7017af2574f63b28deab06d276cf0d8757816ab549c6afc",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/front/671ac1fea8e4d220fa65/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/front/671ac1fea8e4d220fa65/mask.png",
+      "sha256": "cb8b1523c701f25da1bcd386f2d478847d84ed4b1aa677d1537d17ed831ec34b",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/front/671ac1fea8e4d220fa65/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/front/671ac1fea8e4d220fa65/registered.png",
+      "sha256": "69bf4b5aa5b08befb7017af2574f63b28deab06d276cf0d8757816ab549c6afc",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/front/671ac1fea8e4d220fa65/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/front/671ac1fea8e4d220fa65/registration.json",
+      "sha256": "aa097896ad7b4c4d6c912b74516be1123cd4eba2ef19fac9911991ae18061d48",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/front/671ac1fea8e4d220fa65/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/back/56ea0d98d817201dd51d/context.png",
+      "sha256": "c5259b8eabc14a4eac3ca594914fae0cd56471cb89c28c000e0aba86ca700282",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/back/56ea0d98d817201dd51d/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/back/56ea0d98d817201dd51d/crop.png",
+      "sha256": "c5259b8eabc14a4eac3ca594914fae0cd56471cb89c28c000e0aba86ca700282",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/back/56ea0d98d817201dd51d/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/back/56ea0d98d817201dd51d/mask.png",
+      "sha256": "35443936529181a63c51bf55b276890c8a8fbcc740f6ec232456607816cab8c1",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/back/56ea0d98d817201dd51d/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/back/56ea0d98d817201dd51d/registered.png",
+      "sha256": "c5259b8eabc14a4eac3ca594914fae0cd56471cb89c28c000e0aba86ca700282",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/back/56ea0d98d817201dd51d/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/whole/back/56ea0d98d817201dd51d/registration.json",
+      "sha256": "bcd5fd7f51eda102fc061582968701d2d16c8a7c0aa99a782ee74a4bcb7d9d32",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/whole/back/56ea0d98d817201dd51d/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/knee_l/left/bc596288e563a8899e61/context.png",
+      "sha256": "46137ec74052c594d5bc804a553475286415ef591c777d4b0beb3799efd766bb",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/knee_l/left/bc596288e563a8899e61/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/knee_l/left/bc596288e563a8899e61/crop.png",
+      "sha256": "5d002985f9f41f6be6e60204322b527bdf7dd51e4972898d6466030a479c4017",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/knee_l/left/bc596288e563a8899e61/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/knee_l/left/bc596288e563a8899e61/mask.png",
+      "sha256": "4f4fb6a4cb7e84d1115be4855994079d6b22a6f3ddebfed5e4c29beb249409d1",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/knee_l/left/bc596288e563a8899e61/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/knee_l/left/bc596288e563a8899e61/registered.png",
+      "sha256": "5d002985f9f41f6be6e60204322b527bdf7dd51e4972898d6466030a479c4017",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/knee_l/left/bc596288e563a8899e61/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/knee_l/left/bc596288e563a8899e61/registration.json",
+      "sha256": "c0c46d1294c64647f4a0754cd1b2706382113a85a548af3b9e010bc4f2104cb0",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/knee_l/left/bc596288e563a8899e61/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/knee_l/front/3c337d3ec68a38782c07/context.png",
+      "sha256": "3dced726dc854f4bed8b29b16400988360214f2de4df38f18434646d546fefa7",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/knee_l/front/3c337d3ec68a38782c07/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/knee_l/front/3c337d3ec68a38782c07/crop.png",
+      "sha256": "b54f2c61462f5ffef6c5a5373a281d7a462a28fa05c3084916de181ab2f5e0c8",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/knee_l/front/3c337d3ec68a38782c07/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/knee_l/front/3c337d3ec68a38782c07/mask.png",
+      "sha256": "d585cb0db1c02b611b63127c7d562176dcc69209af498a160621554393d38ddd",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/knee_l/front/3c337d3ec68a38782c07/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/knee_l/front/3c337d3ec68a38782c07/registered.png",
+      "sha256": "b54f2c61462f5ffef6c5a5373a281d7a462a28fa05c3084916de181ab2f5e0c8",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/knee_l/front/3c337d3ec68a38782c07/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/knee_l/front/3c337d3ec68a38782c07/registration.json",
+      "sha256": "b8270a92aecb31bf3d884b04fbb00c2e91171e125a2e86cf6066245e6526a8df",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/knee_l/front/3c337d3ec68a38782c07/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/top/b806c4913f73c79e80d6/context.png",
+      "sha256": "2caca78a88ef4ad62069b82108f9499e92a73a505ee5eb23d4bf714b103e7168",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/top/b806c4913f73c79e80d6/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/top/b806c4913f73c79e80d6/crop.png",
+      "sha256": "843cb7236fa7ffdf482eea502663228a9af0a072201444b32d5a2308323f88df",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/top/b806c4913f73c79e80d6/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/top/b806c4913f73c79e80d6/mask.png",
+      "sha256": "a07a0766c42839797bac12756a56d1cc81d76500718923ee48fbdbb4d764a8e6",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/top/b806c4913f73c79e80d6/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/top/b806c4913f73c79e80d6/registered.png",
+      "sha256": "9b5de191f69330e26d697e41988823f703d80b136102538f2fdbd3f80b06a7a8",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/top/b806c4913f73c79e80d6/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/top/b806c4913f73c79e80d6/registration.json",
+      "sha256": "7d12a10b4050a734abf89862798c0ccc20eeda7bd3e41aa377613567b91cd2da",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/top/b806c4913f73c79e80d6/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/right/dd759ff05b3dec39d69c/context.png",
+      "sha256": "f632bbe9a6bfbf5866730f27d4cb1dc16b3b0f8840404975574eee5808d5f386",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/right/dd759ff05b3dec39d69c/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/right/dd759ff05b3dec39d69c/crop.png",
+      "sha256": "c0e1c028e15c144e3dc63262d66d7f333dae9ddeb930d7e96bd3aa4a165c3cbe",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/right/dd759ff05b3dec39d69c/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/right/dd759ff05b3dec39d69c/mask.png",
+      "sha256": "ae1a6e4e59ea50aa9769a4104a4644b4267f2fe429e65080a61bac8dcee34452",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/right/dd759ff05b3dec39d69c/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/right/dd759ff05b3dec39d69c/registered.png",
+      "sha256": "f82f8fc6ce332995f4c1ff738deb1f3efa93aff716028c88c833b3677cbc3513",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/right/dd759ff05b3dec39d69c/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/right/dd759ff05b3dec39d69c/registration.json",
+      "sha256": "6a0a3da88815a683474b802b271707474c8317586e4cfeef7e7fe18f4d9b4210",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/right/dd759ff05b3dec39d69c/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/left/f59c4c84c543c21bec16/context.png",
+      "sha256": "4d687197f700cba86e588adb298e07db7ac35ee9755df6b31805620e2195b024",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/left/f59c4c84c543c21bec16/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/left/f59c4c84c543c21bec16/crop.png",
+      "sha256": "34c9e4c9a06063a96647a343b46e5d50dd32fdb2e30e8b63e1440f49f4c8cc14",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/left/f59c4c84c543c21bec16/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/left/f59c4c84c543c21bec16/mask.png",
+      "sha256": "053bf5d8d61823c0c0afbd7773c4a8d941e2a6831269fe542dc1f0a4ef1bc13c",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/left/f59c4c84c543c21bec16/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/left/f59c4c84c543c21bec16/registered.png",
+      "sha256": "5950741bc6853367ed2f27af92e96467ad74e0a937dbee525c27f099303934ed",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/left/f59c4c84c543c21bec16/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/left/f59c4c84c543c21bec16/registration.json",
+      "sha256": "20c6abf4f7a05d0908ce1c72739c88fe462ccc2ab43b0e9d5470d36006e5f7bf",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/left/f59c4c84c543c21bec16/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/front/50bbf0e1da64878fb1f8/context.png",
+      "sha256": "c162bb7a94f830384079a23f2a46d894dec515a6a8009106a1a9a7037ca6e40e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/front/50bbf0e1da64878fb1f8/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/front/50bbf0e1da64878fb1f8/crop.png",
+      "sha256": "8fdfa938727c24a7ece12d19e63fa85964b7693a760c18821ecb12c3dbf70f63",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/front/50bbf0e1da64878fb1f8/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/front/50bbf0e1da64878fb1f8/mask.png",
+      "sha256": "b4f235cf35c24b7787b15a71f4cc72f142282d83c81d17fc80c7642c5a616f26",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/front/50bbf0e1da64878fb1f8/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/front/50bbf0e1da64878fb1f8/registered.png",
+      "sha256": "0b4af74b784ec253c0b6d178f8f3d55143cd4b70fb9f9a11f6e85c4a102408b0",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/front/50bbf0e1da64878fb1f8/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/front/50bbf0e1da64878fb1f8/registration.json",
+      "sha256": "87d4def15eaa148fbbc912aab757203bca94aa87236de44f593f6a8f677457aa",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/front/50bbf0e1da64878fb1f8/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/back/1a66a387fb6c6f46e922/context.png",
+      "sha256": "7addab1341457d968a5be2d60904b70b325616a2a700b34b14349f2abfc2219e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/back/1a66a387fb6c6f46e922/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/back/1a66a387fb6c6f46e922/crop.png",
+      "sha256": "f0e6cc637358a742c93d68530055d8aff591cba9b273e6ac9b477fbe030d00d5",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/back/1a66a387fb6c6f46e922/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/back/1a66a387fb6c6f46e922/mask.png",
+      "sha256": "bf091754ef408662b63dde2d8957d6d94b497db25b68ad46bc844e602c5629ec",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/back/1a66a387fb6c6f46e922/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/back/1a66a387fb6c6f46e922/registered.png",
+      "sha256": "931335229025c5ed52a1eff494236f595f842ca2dd461f22d1e24ba96b15aa42",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/back/1a66a387fb6c6f46e922/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/helmet/back/1a66a387fb6c6f46e922/registration.json",
+      "sha256": "0265429de5a44cc866688f09b082a69d7a7def35d3cc6c8c5cea5e76296ecc09",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/helmet/back/1a66a387fb6c6f46e922/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/left/3f9c0790db420f8f5ab9/context.png",
+      "sha256": "bf8ed9c4beb5987246fc3fdb601d14344b430680c46657d1b397a8b305101832",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/left/3f9c0790db420f8f5ab9/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/left/3f9c0790db420f8f5ab9/crop.png",
+      "sha256": "792007da7d03be0539574dd6ec5ca18b17e85d4c7d576430751e82f6210b6c42",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/left/3f9c0790db420f8f5ab9/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/left/3f9c0790db420f8f5ab9/mask.png",
+      "sha256": "4e927e348062aed864657399a73cdca7c2f0b412023af428936d912346169867",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/left/3f9c0790db420f8f5ab9/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/left/3f9c0790db420f8f5ab9/registered.png",
+      "sha256": "792007da7d03be0539574dd6ec5ca18b17e85d4c7d576430751e82f6210b6c42",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/left/3f9c0790db420f8f5ab9/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/left/3f9c0790db420f8f5ab9/registration.json",
+      "sha256": "1573dee18107358da078d89b89ae114cee35c5de77e5f28ad2d9dad7256f05e9",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/left/3f9c0790db420f8f5ab9/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/front/9fab5f87c2668c9f433f/context.png",
+      "sha256": "6d6aea807c427abb0a7b98c67d0a5e19daa5ed14242d55f411fdfea91e6f54da",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/front/9fab5f87c2668c9f433f/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/front/9fab5f87c2668c9f433f/crop.png",
+      "sha256": "f4ea6965f5086fd9f0167be1c150955322949f006fad0b1757ab177d6f6739fc",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/front/9fab5f87c2668c9f433f/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/front/9fab5f87c2668c9f433f/mask.png",
+      "sha256": "dadb14fad7f3acb5d30830ee5043e41e0a411dd9f37855045d1cf2fbad1dc18f",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/front/9fab5f87c2668c9f433f/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/front/9fab5f87c2668c9f433f/registered.png",
+      "sha256": "f4ea6965f5086fd9f0167be1c150955322949f006fad0b1757ab177d6f6739fc",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/front/9fab5f87c2668c9f433f/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/front/9fab5f87c2668c9f433f/registration.json",
+      "sha256": "0c231ece9263e5faad61df27d676d50baf71dd691f360fb3645e6a3b180f3ed9",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/front/9fab5f87c2668c9f433f/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/back/66d37da86b7b720c631c/context.png",
+      "sha256": "5a6db0968cf486e1d664e4db2745c1ac7481e536558d529fa6dc2c25f63a41d6",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/back/66d37da86b7b720c631c/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/back/66d37da86b7b720c631c/crop.png",
+      "sha256": "0272b8ea91252854964b4359efb6beb416a6df8b3d880a444338cc65343e9bef",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/back/66d37da86b7b720c631c/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/back/66d37da86b7b720c631c/mask.png",
+      "sha256": "6976b46621d369ff4ce6fddae694d1e434dc5304b3a25f2db95a721c116612f2",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/back/66d37da86b7b720c631c/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/back/66d37da86b7b720c631c/registered.png",
+      "sha256": "0272b8ea91252854964b4359efb6beb416a6df8b3d880a444338cc65343e9bef",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/back/66d37da86b7b720c631c/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/greave_l/back/66d37da86b7b720c631c/registration.json",
+      "sha256": "953c078d6471113cd8beed60073b042a534fb94d80722107a0a715ed27d21028",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/greave_l/back/66d37da86b7b720c631c/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/left/12ebadd2e9b4ecc6273f/context.png",
+      "sha256": "febe7ccd122f6846805baff19e56650246bbd98de3abe969c3392e0bc77aa60b",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/left/12ebadd2e9b4ecc6273f/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/left/12ebadd2e9b4ecc6273f/crop.png",
+      "sha256": "ad4fc3b5e55e9923bbfa2c6f618003cb2c958e04b03ba8faa169e7bb5319dccc",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/left/12ebadd2e9b4ecc6273f/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/left/12ebadd2e9b4ecc6273f/mask.png",
+      "sha256": "3db45208eacdfd5c0b3df86926298ceb84ecf2dd364c76f7f259a99400437f96",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/left/12ebadd2e9b4ecc6273f/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/left/12ebadd2e9b4ecc6273f/registered.png",
+      "sha256": "ad4fc3b5e55e9923bbfa2c6f618003cb2c958e04b03ba8faa169e7bb5319dccc",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/left/12ebadd2e9b4ecc6273f/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/left/12ebadd2e9b4ecc6273f/registration.json",
+      "sha256": "d5fff16fe0c03ff617c9bcd70543b71491f8d69131e33620e9af6b4dc1617aca",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/left/12ebadd2e9b4ecc6273f/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/front/b3a26c0fe08baab4f118/context.png",
+      "sha256": "fd3cec55ab97799422eb99d636e69ced30487c5ccb2d017202be77b2bd321aa7",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/front/b3a26c0fe08baab4f118/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/front/b3a26c0fe08baab4f118/crop.png",
+      "sha256": "4d44590f249c75663902f4cf07eec74210dd76cbb7dff2703b453929ddca70f0",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/front/b3a26c0fe08baab4f118/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/front/b3a26c0fe08baab4f118/mask.png",
+      "sha256": "cbbd470e5bd1e01e2abc56d8e7d99b3da13100ca775ceb4cf1df226aed1032d2",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/front/b3a26c0fe08baab4f118/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/front/b3a26c0fe08baab4f118/registered.png",
+      "sha256": "4d44590f249c75663902f4cf07eec74210dd76cbb7dff2703b453929ddca70f0",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/front/b3a26c0fe08baab4f118/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/front/b3a26c0fe08baab4f118/registration.json",
+      "sha256": "99bb5381d252f2cb437d76aaac1c65bbdaea914041edadbd4e6312adcb0a489b",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/front/b3a26c0fe08baab4f118/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/back/ea2df9f752fd36e1535f/context.png",
+      "sha256": "a4f7ab2c481d10921da8ade500c9b141b31eeab86306e3485f74fd8588b8682e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/back/ea2df9f752fd36e1535f/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/back/ea2df9f752fd36e1535f/crop.png",
+      "sha256": "b3f5297fc42f54d69a102f7a497da5b56521c98e8a61b77758f722167ec4f4a8",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/back/ea2df9f752fd36e1535f/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/back/ea2df9f752fd36e1535f/mask.png",
+      "sha256": "2741d01b3ff74ca2f54abd02c16b552b37983fe8c7d20ecdd9864aaf533c8bd7",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/back/ea2df9f752fd36e1535f/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/back/ea2df9f752fd36e1535f/registered.png",
+      "sha256": "b3f5297fc42f54d69a102f7a497da5b56521c98e8a61b77758f722167ec4f4a8",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/back/ea2df9f752fd36e1535f/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/fauld/back/ea2df9f752fd36e1535f/registration.json",
+      "sha256": "4d981e39ac1460102989858adab7f438027cca6b66e79decdc8b46ffe99b5f4b",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/fauld/back/ea2df9f752fd36e1535f/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/left/a33d05d119a838a836fc/context.png",
+      "sha256": "0056e058aa6f442074524d4b172c8e39ae334405c1bc2f19d5ea6e8c4ecc7537",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/left/a33d05d119a838a836fc/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/left/a33d05d119a838a836fc/crop.png",
+      "sha256": "53fc1a6f066305caf3160bf8e02df9b93ba0937e9dd68a8b56d93b61d04756aa",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/left/a33d05d119a838a836fc/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/left/a33d05d119a838a836fc/mask.png",
+      "sha256": "506519be22ed5fb76856eaf98919237ee86a3608c878740d667ddd74def582e6",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/left/a33d05d119a838a836fc/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/left/a33d05d119a838a836fc/registered.png",
+      "sha256": "53fc1a6f066305caf3160bf8e02df9b93ba0937e9dd68a8b56d93b61d04756aa",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/left/a33d05d119a838a836fc/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/left/a33d05d119a838a836fc/registration.json",
+      "sha256": "043fe032e6dd7beb8ec308a4e773509dbef6f53227d34b90f21b67005255f31e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/left/a33d05d119a838a836fc/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/front/1d1290b43a6189a6bfd1/context.png",
+      "sha256": "fe38c1949a404dceb429c3068aa311839a0c56a35d7b2117d77d8714efba2d82",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/front/1d1290b43a6189a6bfd1/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/front/1d1290b43a6189a6bfd1/crop.png",
+      "sha256": "1167f064ee6e2d9d45c55d22d52a4b99f2a3b150bf5f6b8c8ec6ffda06782d21",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/front/1d1290b43a6189a6bfd1/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/front/1d1290b43a6189a6bfd1/mask.png",
+      "sha256": "047ecdb58af9ffb69ac27a709953d5b117ecc963226536cf99d759865df81522",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/front/1d1290b43a6189a6bfd1/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/front/1d1290b43a6189a6bfd1/registered.png",
+      "sha256": "1167f064ee6e2d9d45c55d22d52a4b99f2a3b150bf5f6b8c8ec6ffda06782d21",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/front/1d1290b43a6189a6bfd1/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/front/1d1290b43a6189a6bfd1/registration.json",
+      "sha256": "b8a81670445f32580c3b7af6f8ba0e21ef9fdccda20d8bfd4a60529df67216fa",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/front/1d1290b43a6189a6bfd1/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/back/bcb04461663527494967/context.png",
+      "sha256": "49941b136f4442961edda34b5d115a3ded04114207dbe2fd2028e981e9be32b0",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/back/bcb04461663527494967/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/back/bcb04461663527494967/crop.png",
+      "sha256": "d7c1566961d34a17c9c46164d6dea1dd76d85b533d6f2b7694c6070fc1bc5b80",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/back/bcb04461663527494967/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/back/bcb04461663527494967/mask.png",
+      "sha256": "e71b33695c17542582e4915b47ec7e1ac2e26fcdb33575b4f3500fe690b10224",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/back/bcb04461663527494967/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/back/bcb04461663527494967/registered.png",
+      "sha256": "d7c1566961d34a17c9c46164d6dea1dd76d85b533d6f2b7694c6070fc1bc5b80",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/back/bcb04461663527494967/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuisse_l/back/bcb04461663527494967/registration.json",
+      "sha256": "027da6d01745bff5ce187eb18ce7a737aec665a8ed6a0b711066c071df95eb2f",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuisse_l/back/bcb04461663527494967/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/left/4a555aa1836a55c2bd8e/context.png",
+      "sha256": "d0afdce83a321a212f51b73501ec69833438ff19724061622e3d2f1c6131cbad",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/left/4a555aa1836a55c2bd8e/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/left/4a555aa1836a55c2bd8e/crop.png",
+      "sha256": "2300264c708a2618ee797eb66eb2b86951c37e4ee71e8c6503894047ec5a4d47",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/left/4a555aa1836a55c2bd8e/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/left/4a555aa1836a55c2bd8e/mask.png",
+      "sha256": "00bd6d8be064fdc4eedb0e3f109914dddb7a45078797b57dc6ad7473d3880f7e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/left/4a555aa1836a55c2bd8e/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/left/4a555aa1836a55c2bd8e/registered.png",
+      "sha256": "2300264c708a2618ee797eb66eb2b86951c37e4ee71e8c6503894047ec5a4d47",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/left/4a555aa1836a55c2bd8e/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/left/4a555aa1836a55c2bd8e/registration.json",
+      "sha256": "8fbd06b95cbf809c512cc7581932359c2a2603d604dc7bb4f40e17700f4f8759",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/left/4a555aa1836a55c2bd8e/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/front/9a9ea4a484175deec157/context.png",
+      "sha256": "c4cd124b0d9a06b42458a105a4513cc1575be8ded7d08a7631d8a8457d1b8ea6",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/front/9a9ea4a484175deec157/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/front/9a9ea4a484175deec157/crop.png",
+      "sha256": "1ec10a5a4934114043d4ccc90228235b2c208e80095db78318b05cdc3fdc7f4c",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/front/9a9ea4a484175deec157/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/front/9a9ea4a484175deec157/mask.png",
+      "sha256": "7b53fa0252fefed1bb66ecb4dddb06c7b0f60eb58805fa1eb21990ba82968faf",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/front/9a9ea4a484175deec157/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/front/9a9ea4a484175deec157/registered.png",
+      "sha256": "1ec10a5a4934114043d4ccc90228235b2c208e80095db78318b05cdc3fdc7f4c",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/front/9a9ea4a484175deec157/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/front/9a9ea4a484175deec157/registration.json",
+      "sha256": "08d4aa0a38e871026f0254b858fc409854ddf864b130be47dedd21feb109ae2b",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/front/9a9ea4a484175deec157/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/back/e611e552cc1a1c2f2a76/context.png",
+      "sha256": "47fd21d8097c514495bd97555c4a09b53a47f40995b6a06254b904366717d2ad",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/back/e611e552cc1a1c2f2a76/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/back/e611e552cc1a1c2f2a76/crop.png",
+      "sha256": "2c893c11a98191b21f64c581aba49e778a02af4ce2ba7fe9d20a7b2504b4a322",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/back/e611e552cc1a1c2f2a76/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/back/e611e552cc1a1c2f2a76/mask.png",
+      "sha256": "5a3d7af315dac2ef4c4ab6d331d256df56ce12678ed642cddac5ce6778c05910",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/back/e611e552cc1a1c2f2a76/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/back/e611e552cc1a1c2f2a76/registered.png",
+      "sha256": "2c893c11a98191b21f64c581aba49e778a02af4ce2ba7fe9d20a7b2504b4a322",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/back/e611e552cc1a1c2f2a76/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/cuirass/back/e611e552cc1a1c2f2a76/registration.json",
+      "sha256": "5ed91ed39e2bf0a47abd061cf8017bdf7a9481bc1f2d5c5124de8108f78006d2",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/cuirass/back/e611e552cc1a1c2f2a76/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/left/17ec720ba299307a2a8f/context.png",
+      "sha256": "e78077616c18a861792db8ce1696bf082d2a8beb812d6e4f448653077893861a",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/left/17ec720ba299307a2a8f/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/left/17ec720ba299307a2a8f/crop.png",
+      "sha256": "2452bfc055bd92aac133393562ca66ed0431881a4c273c8868799b209057a2bb",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/left/17ec720ba299307a2a8f/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/left/17ec720ba299307a2a8f/mask.png",
+      "sha256": "e1f05fdcd5d200c38e798bca4198a3e4a1e83452e29b744e54f2c5be9ef9f99c",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/left/17ec720ba299307a2a8f/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/left/17ec720ba299307a2a8f/registered.png",
+      "sha256": "b8f23b79e19bfdcdd30cc83349684d56b9f51c7ac8739b2b63fccc42b6233534",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/left/17ec720ba299307a2a8f/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/left/17ec720ba299307a2a8f/registration.json",
+      "sha256": "09a00b459905dc8c651abc16f978a407484e4629178cc611b85b108a1ab8b452",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/left/17ec720ba299307a2a8f/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/front/de4885108cef298dd096/context.png",
+      "sha256": "6816b7d1c325a5516d94aff6073bc399cff90eb8255f6e3807ed7f9d9be147f7",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/front/de4885108cef298dd096/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/front/de4885108cef298dd096/crop.png",
+      "sha256": "3f11e3f84e7615918b808df054dda424d0761a5759c1655720515fcb9db9dd8f",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/front/de4885108cef298dd096/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/front/de4885108cef298dd096/mask.png",
+      "sha256": "5f321c05ca7197d782d64b2d118365c49797c9893e48329adece0a7eb276897e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/front/de4885108cef298dd096/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/front/de4885108cef298dd096/registered.png",
+      "sha256": "13c86674181828d59f54f5e42aa11d04d8f591a8b8bc4ea2c98ea72a9f60cf2e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/front/de4885108cef298dd096/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/front/de4885108cef298dd096/registration.json",
+      "sha256": "d33dfd18bdf155c97e0f112adf4c3fee5e97c23b0b22317a9da4b0d4d2ec7bf8",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/front/de4885108cef298dd096/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/back/9672cb1777db1e7019ff/context.png",
+      "sha256": "6404f3919abf8a4397c9eebceb963fcc36e4b8caab77e9da63acfde8518ec8a2",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/back/9672cb1777db1e7019ff/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/back/9672cb1777db1e7019ff/crop.png",
+      "sha256": "bfd8c626cf4b4bd6a005df3749ea2de0757a1a123b1ee1f82dceccce1edcf6aa",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/back/9672cb1777db1e7019ff/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/back/9672cb1777db1e7019ff/mask.png",
+      "sha256": "caf55bbe4f42ee26801a4157488c76005404cbc143ed2c90aa90c788806279f6",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/back/9672cb1777db1e7019ff/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/back/9672cb1777db1e7019ff/registered.png",
+      "sha256": "dcf35dea8b378d2f8cfc4f52fcbfa587cdf7ed60f351ffaf63b8c7d0dec45cca",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/back/9672cb1777db1e7019ff/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/tripo_v5/parts/boot_l/back/9672cb1777db1e7019ff/registration.json",
+      "sha256": "2c11c22ac8d05d4bc2680774e206d7651a0317f642bd56ac429cf85d282df01e",
+      "original": "assets/models/production/hero1/reference/tripo_v5/parts/boot_l/back/9672cb1777db1e7019ff/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/shoulder_v11/original/shoulder.jpg",
+      "sha256": "7c11be1700948500b7229f80e929d967f6a55c4fbbf64a39eef02e5c28ae10dc",
+      "original": "assets/models/production/hero1/reference/shoulder_v11/original/shoulder.jpg",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/registered/9d3b75757fde227b6da1.json",
+      "sha256": "2342960a54da4aed32024fe775c6435ac43abf7754eb342340050285ed01327f",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/registered/9d3b75757fde227b6da1.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9/context.png",
+      "sha256": "3bea8e640638755229e9d11b53341a24057225e1f93e07b0b662b50218ec86bf",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9/crop.png",
+      "sha256": "fff9e4790bf53c9e0dd20e603eff3e424c50e7958204c191f294d48ae90006ab",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9/mask.png",
+      "sha256": "2d82e5d9b65f3d7dfb9a8657c77c1b0b1c4028d3aa8b9e3a1025b71912aa68fa",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9/registered.png",
+      "sha256": "fff9e4790bf53c9e0dd20e603eff3e424c50e7958204c191f294d48ae90006ab",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9/registration.json",
+      "sha256": "17d9dc1a934d0406f68e069168d426d053c883b3c993c4a406c1a1f2af579558",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/right/fd8688c2ad5773c8d4cf/context.png",
+      "sha256": "4216eb2d33f6c19863fc0b4b6b06407b8454d962215aaf805df4983dec4dc879",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/right/fd8688c2ad5773c8d4cf/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/right/fd8688c2ad5773c8d4cf/crop.png",
+      "sha256": "40bc311f5cccad5495f75709ecd7a6fc2e6bfc93ea84b4adf9e92d909429799e",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/right/fd8688c2ad5773c8d4cf/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/right/fd8688c2ad5773c8d4cf/mask.png",
+      "sha256": "aa89fadc7fc8a04e40b1bd0a7f73704408605f2094888e88078d3bf76ff2533b",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/right/fd8688c2ad5773c8d4cf/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/right/fd8688c2ad5773c8d4cf/registered.png",
+      "sha256": "40bc311f5cccad5495f75709ecd7a6fc2e6bfc93ea84b4adf9e92d909429799e",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/right/fd8688c2ad5773c8d4cf/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/right/fd8688c2ad5773c8d4cf/registration.json",
+      "sha256": "7b77b4c075e9bb86e80c1ae6136e5631cc751a58f6d60f0620c799118750d6d1",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/right/fd8688c2ad5773c8d4cf/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/front/fdc7031c4536f75465fa/context.png",
+      "sha256": "ba7142b9b4b27106f816a983bc407b71f08a0da33d9001a5fd61bc30a8bdeb8a",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/front/fdc7031c4536f75465fa/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/front/fdc7031c4536f75465fa/crop.png",
+      "sha256": "9f572722c01f431af0abd881a73612ae7977d2848fd86e77bb6468e1b10f1dae",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/front/fdc7031c4536f75465fa/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/front/fdc7031c4536f75465fa/mask.png",
+      "sha256": "a38d62626b28ef4cb771daa96473b0fa11e9885b459be2893b0d1ca9921ca3d0",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/front/fdc7031c4536f75465fa/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/front/fdc7031c4536f75465fa/registered.png",
+      "sha256": "9f572722c01f431af0abd881a73612ae7977d2848fd86e77bb6468e1b10f1dae",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/front/fdc7031c4536f75465fa/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/front/fdc7031c4536f75465fa/registration.json",
+      "sha256": "a1ece86519e2b2d1927ea8b0cfccc2ec347899b967aa756b9af2c25a2cff8e16",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/front/fdc7031c4536f75465fa/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/back/1a7e122c4389c2ad8baa/context.png",
+      "sha256": "69c761442cda499e17dfa2d04467dfaef60b2b9171a4ff971c817dbd2f740e6d",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/back/1a7e122c4389c2ad8baa/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/back/1a7e122c4389c2ad8baa/crop.png",
+      "sha256": "c24f76e9f849e4d5e475aa9db770ffabd758be2091506031949664bb8da3e769",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/back/1a7e122c4389c2ad8baa/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/back/1a7e122c4389c2ad8baa/mask.png",
+      "sha256": "bc3fffdc4ef4c9e833258f66e53118f235b0d0a0de4c3a96c4a861360b3a1e0b",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/back/1a7e122c4389c2ad8baa/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/back/1a7e122c4389c2ad8baa/registered.png",
+      "sha256": "c24f76e9f849e4d5e475aa9db770ffabd758be2091506031949664bb8da3e769",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/back/1a7e122c4389c2ad8baa/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/pauldron_v5_05/parts/shoulder_r/back/1a7e122c4389c2ad8baa/registration.json",
+      "sha256": "beff4f19f150c2a72fb7ec8ce07508e0a9864448db317b25840885d940fc7ede",
+      "original": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/back/1a7e122c4389c2ad8baa/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/originals/shoulder_r/material.mtl",
+      "sha256": "683dad367506482eab537d7e3e790ae3dc3a649475d8dc4b385bc704eedb7ca3",
+      "original": "assets/models/production/hero1/reference/originals/shoulder_r/material.mtl",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/shoulder_r/Shoulder.glb",
+      "sha256": "e51a5b0a2a667abecdddf7a1cf098a2122786a82bd687808baae3c10fdc4b1eb",
+      "original": "assets/models/production/hero1/reference/originals/shoulder_r/Shoulder.glb",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/shoulder_r/texture_pbr_20260108.png",
+      "sha256": "593a73cbbe76e8685e7dc78478ce75bbbcdeb96a0e3e58690041992df0b995d5",
+      "original": "assets/models/production/hero1/reference/originals/shoulder_r/texture_pbr_20260108.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo/01-front.png",
+      "sha256": "edea57fc81b29ee6dc4c26688e2636734fd5f2bd666e4a37d8dc85296e0c9ead",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo/02-right.png",
+      "sha256": "1fa1ccc4f742b9de26ca097bc79dfc07cf65a31475e717860a3eca84580724c7",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo/02-right.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo/03-back.png",
+      "sha256": "f7554e75ae86bca6e61b1208b6395f022bce770dd2d2ff28d0746a1acedc88de",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo/03-back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo/04-left.png",
+      "sha256": "3703da0d70af616cbef88a6c08cda551f25773e8ee714cb552aee5467ffa1959",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo/04-left.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/01-front.png",
+      "sha256": "ea111d58f9ac8b7e15a887f4d9a1b4638a802bca8e01c380938021eb0807ef16",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left-clean.png",
+      "sha256": "354005c4470bb9ac6a09ad3b884c58d13a70ec8355c6efa2ec1e199eaa39ed9e",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/02-left-clean.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left-final.png",
+      "sha256": "2829b019576773f204d8e6ab77070bf78d4327a905924b7bc4074e2166c5d5d1",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/02-left-final.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left-fit.png",
+      "sha256": "477e6fb1a7eb4a71a1ec1d7a1aa5d461249a8c4da89d2372da82e33ab3b88678",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/02-left-fit.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left.png",
+      "sha256": "5e5923fbe67783cb143d5ccc01a4061ff60b6a6b9b093e8a99a14b0240a2d296",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/02-left.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/03-right.png",
+      "sha256": "26cc25652df80a9d6156a8767573d3f703f5065acda399f4e4a8888850d67f5e",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/03-right.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/04-back.png",
+      "sha256": "df53f70cdddd7bbbb3e784da69c1217d9ee83a01fd5cc2ad25eaab22d6087a5f",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/04-back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/01-front.png",
+      "sha256": "ea111d58f9ac8b7e15a887f4d9a1b4638a802bca8e01c380938021eb0807ef16",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-V1-HD/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/02-left.png",
+      "sha256": "354005c4470bb9ac6a09ad3b884c58d13a70ec8355c6efa2ec1e199eaa39ed9e",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-V1-HD/02-left.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/03-right.png",
+      "sha256": "26cc25652df80a9d6156a8767573d3f703f5065acda399f4e4a8888850d67f5e",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-V1-HD/03-right.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/04-back.png",
+      "sha256": "df53f70cdddd7bbbb3e784da69c1217d9ee83a01fd5cc2ad25eaab22d6087a5f",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-V1-HD/04-back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v2/01-front.png",
+      "sha256": "fdc673369123f4857668c9750a5488bbb1f8c7b98352900baddd007bd07f1a16",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v2/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v2/02-right.png",
+      "sha256": "cc88bdabd44891e8d3bba4a7b5d893ed01925b4ef0a90931b5b2a767f864a6ba",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v2/02-right.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v2/03-back.png",
+      "sha256": "d29eb605a304ea60af418a7108fdb33df634d048b556620348c2b9802bddf64b",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v2/03-back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v2/04-left.png",
+      "sha256": "cd0952a2df58725edf0060207e54e4dac16c955ba72b29b105bb702a05404ba5",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v2/04-left.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v3-HD/01-front.png",
+      "sha256": "0a4a6567ad1e94f74b808de18b2532725440802916d36f6b0909425f08bd7d1e",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v3-HD/02-left.png",
+      "sha256": "4c76f72c80b9626b82c852425aead5e495dc1851f3fd6bf033d4a7a975d9585e",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD/02-left.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v3-HD/03-right.png",
+      "sha256": "ae3cb1c01c8f74920045bd0b2434b50dd5c699d5b5cf892db9893bbb6469dc8a",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD/03-right.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v3-HD/04-back.png",
+      "sha256": "674804afc9cb97be5c02535d5ee5514a69896f40206f730557e4fa2f4ea8d43d",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD/04-back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v3-HD/05-top.png",
+      "sha256": "68552d31769f3208f92d54c3622de06564ff1265b82339b4173b0add6c09d008",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD/05-top.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v4-HD/01-front.png",
+      "sha256": "2fa6270fd950d6c8bb21e6111bb56fc4a995ce21b4e9b369f5ed0b904241d79a",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v4-HD/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v4-HD/02-left.png",
+      "sha256": "156fa0adce6718599392295587ae9c783ceb5278148d8700adc0c809f69f3436",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v4-HD/02-left.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v4-HD/03-right.png",
+      "sha256": "18cbaa3a6e582c8b3faf0ed61a7b0fa470f334798bf971d9f5c5552b44416838",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v4-HD/03-right.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v4-HD/04-back.png",
+      "sha256": "198c3455f19f7a42ac64e133cc5ab92f7ec9748fd6a5763b3561e24987022144",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v4-HD/04-back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v4-HD/05-top.png",
+      "sha256": "7b13d69718125aeef443bf632f178fe4b47c9e016a45acbc26c1ab183cb9d399",
+      "original": "assets/models/production/hero1/reference/originals/Tripo-v5-final-HD/05-top.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/01-front.png",
+      "sha256": "ea778ce5b5207e38dd2c6792bbd69eec17f99f7e282cbde190d2f580ae7c92c6",
+      "original": "assets/models/production/hero1/reference/originals/Tripo-v5-final-HD/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/02-left.png",
+      "sha256": "aa96c93c66d25ba737f6b698d1c210b007003077e17238cfbb0c2d1e0ef805dc",
+      "original": "assets/models/production/hero1/reference/originals/Tripo-v5-final-HD/02-left.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/03-right.png",
+      "sha256": "b8be6286c25988b5bc005ff1b42d62f6a97c46991efbb569aa0318e91313d966",
+      "original": "assets/models/production/hero1/reference/originals/Tripo-v5-final-HD/03-right.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/04-back.png",
+      "sha256": "94adb25d637c6fb27b11be4e92f55fdef293c230148e065df6c8803fa2b321fa",
+      "original": "assets/models/production/hero1/reference/originals/Tripo-v5-final-HD/04-back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/05-top.png",
+      "sha256": "7b13d69718125aeef443bf632f178fe4b47c9e016a45acbc26c1ab183cb9d399",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-final-HD/05-top.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Tripo-v5-HD/01-front.png",
+      "sha256": "26f9f4881d4f3a3dbdea20dbab4803228baaa1d69709187569d33cbe8a3cc5eb",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-HD/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/定稿四视图-V3/01-front.png",
+      "sha256": "eec5fab11603cc58d05237fd0edd31e18141501ec7b320c956244119ff732224",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/定稿四视图-V3/01-front.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/定稿四视图-V3/02-left.png",
+      "sha256": "fcc812ff6bea8c04d8d7d49310cc905957e5ee919c4b10522c77d8ed32042a8d",
+      "original": "assets/models/production/hero1/reference/originals/定稿四视图-V3/02-left.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/定稿四视图-V3/03-right.png",
+      "sha256": "502eeabf0b5b974ff522b2b1794a744d8c228c2aeca9a6b14d00e0c9691d57ef",
+      "original": "assets/models/production/hero1/reference/originals/定稿四视图-V3/03-right.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/定稿四视图-V3/04-back.png",
+      "sha256": "ccf412399bc0ab5ea92bc72ebdfe68e1568e4240e55435639afa3c50111c22ca",
+      "original": "assets/models/production/hero1/reference/originals/定稿四视图-V3/04-back.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/膝甲侧面对比/Knee-pair-left.png",
+      "sha256": "732881a2614d60864bb946e01b160ce421316ffb70606c43caa5f7397bd8ad28",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/膝甲侧面对比/Knee-pair-left.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/膝甲侧面对比/Knee-pair-right.png",
+      "sha256": "5c35bc918a2805ffbf49b8a4738074843114020700f364fb799fd361fd2157cd",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/膝甲侧面对比/Knee-pair-right.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/registration/knee_hd/registered/2a09936494d4ce0eddaa.json",
+      "sha256": "24810bc8289ff0748ec65b448f99fe289c0c9c3b6e8c1bf1d2bffc8c67a43052",
+      "original": "assets/models/production/hero1/reference/knee_hd/registered/2a09936494d4ce0eddaa.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3/context.png",
+      "sha256": "7737c0b2fb7683832de8caffbda4c01a9b9ecc04f00dedab973eee8da114958b",
+      "original": "assets/models/production/hero1/reference/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3/crop.png",
+      "sha256": "eb46c6a314389f628c7c6d2e4fb2828e8a3c1533ca5a0c6831a4339c5593a8e3",
+      "original": "assets/models/production/hero1/reference/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3/mask.png",
+      "sha256": "0d8653890702bc82922faa06cc119b332caccd3254dd88503ccd7053787da024",
+      "original": "assets/models/production/hero1/reference/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3/registered.png",
+      "sha256": "eb46c6a314389f628c7c6d2e4fb2828e8a3c1533ca5a0c6831a4339c5593a8e3",
+      "original": "assets/models/production/hero1/reference/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3/registration.json",
+      "sha256": "018320fc01356d8025144ffccdd5ab9dc249cfe39110acd14d03a80c5fa6f38e",
+      "original": "assets/models/production/hero1/reference/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/registered/a76010c51dd0ad72bf2c.json",
+      "sha256": "ae459851c18e9053ad03fe62b99c3d769f7f3fcb91c336a355e061dc15f236a6",
+      "original": "assets/models/production/hero1/reference/cloth_v3/registered/a76010c51dd0ad72bf2c.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/right/5f1fc5bae846c396f75a/context.png",
+      "sha256": "60af6cb60e3db004f9fdd1b3f4ca824d140d2b2309594e158283b43df8da610f",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/right/5f1fc5bae846c396f75a/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/right/5f1fc5bae846c396f75a/crop.png",
+      "sha256": "60af6cb60e3db004f9fdd1b3f4ca824d140d2b2309594e158283b43df8da610f",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/right/5f1fc5bae846c396f75a/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/right/5f1fc5bae846c396f75a/mask.png",
+      "sha256": "c4c5369fe79a2275dde4bb844efa64374ee676ca9bd8c450dd0143de96a700ea",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/right/5f1fc5bae846c396f75a/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/right/5f1fc5bae846c396f75a/registered.png",
+      "sha256": "60af6cb60e3db004f9fdd1b3f4ca824d140d2b2309594e158283b43df8da610f",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/right/5f1fc5bae846c396f75a/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/right/5f1fc5bae846c396f75a/registration.json",
+      "sha256": "b501fa94631341ca5fa3cbb369995e0bcbdaf68d48818b7eae3d305e94b7f13b",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/right/5f1fc5bae846c396f75a/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/left/d042bd3a30e14591387b/context.png",
+      "sha256": "cedbadb6b6b6e974ea4a18e00b3206ff7bf8fbc9132232e0377144546377f87f",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/left/d042bd3a30e14591387b/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/left/d042bd3a30e14591387b/crop.png",
+      "sha256": "cedbadb6b6b6e974ea4a18e00b3206ff7bf8fbc9132232e0377144546377f87f",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/left/d042bd3a30e14591387b/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/left/d042bd3a30e14591387b/mask.png",
+      "sha256": "4006b019d7644a1c33ad2dd20130f710aba56c41c430f40457a8523692e71895",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/left/d042bd3a30e14591387b/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/left/d042bd3a30e14591387b/registered.png",
+      "sha256": "cedbadb6b6b6e974ea4a18e00b3206ff7bf8fbc9132232e0377144546377f87f",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/left/d042bd3a30e14591387b/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/left/d042bd3a30e14591387b/registration.json",
+      "sha256": "ab73588f7d0428f8799f6b5bd44ba0db3e81aa2b77b33efd69920e0dd9aef387",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/left/d042bd3a30e14591387b/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/front/1bcc3c8b1408e84f9982/context.png",
+      "sha256": "30dba4935ce204ae131f4141bedbcb3450d3660ea6f8d8da99bb2e23c4b45b05",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/front/1bcc3c8b1408e84f9982/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/front/1bcc3c8b1408e84f9982/crop.png",
+      "sha256": "30dba4935ce204ae131f4141bedbcb3450d3660ea6f8d8da99bb2e23c4b45b05",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/front/1bcc3c8b1408e84f9982/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/front/1bcc3c8b1408e84f9982/mask.png",
+      "sha256": "7b1f66ef1004946cbfefd46a7c60e784d81d2a9555bc27cbd9ba36e3e047d975",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/front/1bcc3c8b1408e84f9982/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/front/1bcc3c8b1408e84f9982/registered.png",
+      "sha256": "30dba4935ce204ae131f4141bedbcb3450d3660ea6f8d8da99bb2e23c4b45b05",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/front/1bcc3c8b1408e84f9982/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/front/1bcc3c8b1408e84f9982/registration.json",
+      "sha256": "deb9eb9daed7901e7aa8f14dc03101d92acc0d0b26b1bfa303a96346df4827a9",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/front/1bcc3c8b1408e84f9982/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/back/76a8a1e3e12fe57ea930/context.png",
+      "sha256": "4ddcf9fd4221867f184a4663d2fe343a615d99e899d39598ebeb892802b5eb4a",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/back/76a8a1e3e12fe57ea930/context.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/back/76a8a1e3e12fe57ea930/crop.png",
+      "sha256": "4ddcf9fd4221867f184a4663d2fe343a615d99e899d39598ebeb892802b5eb4a",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/back/76a8a1e3e12fe57ea930/crop.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/back/76a8a1e3e12fe57ea930/mask.png",
+      "sha256": "88c6f847eac836f96f2e84d5b02f3c824627afd5108f615bdb8a5d9086c11336",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/back/76a8a1e3e12fe57ea930/mask.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/back/76a8a1e3e12fe57ea930/registered.png",
+      "sha256": "4ddcf9fd4221867f184a4663d2fe343a615d99e899d39598ebeb892802b5eb4a",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/back/76a8a1e3e12fe57ea930/registered.png",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/registration/cloth_v3/parts/cape/back/76a8a1e3e12fe57ea930/registration.json",
+      "sha256": "8303a8d237c030953c6b37642976a47d67de537943a2c50b2e4b0279842b94f3",
+      "original": "assets/models/production/hero1/reference/cloth_v3/parts/cape/back/76a8a1e3e12fe57ea930/registration.json",
+      "role": "registration"
+    },
+    {
+      "path": "ref/models/hero1/originals/shoulder_r/20261218121931的全部文件.zip",
+      "sha256": "beed97ce1222546b343459ab5fa719ed9af9c9b0d5cdb9d432be057c132fd191",
+      "original": "assets/models/production/hero1/archive/source/shoulder_r/20261218121931的全部文件.zip",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/20261216175816的全部文件.zip",
+      "sha256": "c0403666a47ec6ed9d3ca0cca704fa193a4a15be545de32d0887a405dc6b91f1",
+      "original": "assets/models/Legendary/20261216175816的全部文件.zip",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb",
+      "sha256": "251cc42a9d221ba6445928e935f75710fa68d50c22aa9c8473fb0e0443f2c0bd",
+      "original": "assets/models/Legendary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0_0.png",
+      "sha256": "325e7422c800503a17cd7f8af17e2040a2ffe38aa97e4a573034126fe8e8a936",
+      "original": "assets/models/Legendary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_0_0.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0_1.png",
+      "sha256": "6f4d2d69dc573d6e7efea29f1b21a9a2042d0b2a2d0a8a14682fd8e5c19c119d",
+      "original": "assets/models/Legendary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_0_1.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0_2.png",
+      "sha256": "59c7b3f19578dcb2433ccd1a99b973b601e5e6661adbb8c8466e0dbcdef5a643",
+      "original": "assets/models/Legendary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_0_2.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_convert_output.fbx",
+      "sha256": "cbab32508aede00728a49d5157d95534c4bd6dad1fcd5882c4ad64ce9091e858",
+      "original": "assets/models/Legendary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_convert_output.fbx",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_convert_output_0.png",
+      "sha256": "cbfb74deec9a0202e2ab8378d26fd32cdca9cabc37b4653478c702bb7ddcac7a",
+      "original": "assets/models/Legendary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_convert_output_0.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_convert_output_1.png",
+      "sha256": "6d4de7a636916d63296cc1f2ed67d77462e476d5e0371738ee5721f06858f244",
+      "original": "assets/models/Legendary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_convert_output_1.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_convert_output_2.png",
+      "sha256": "50c6aff4cc27152add55d5a8fa57daf6afc8172704d01e3aca8177ad0bc8a946",
+      "original": "assets/models/Legendary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_convert_output_2.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_convert_output_3.png",
+      "sha256": "06c04af95a596bb979abf63a2e86ee955b2909c09793c4bdc58132548cc3954c",
+      "original": "assets/models/Legendary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_convert_output_3.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/91c12584811e16fc1c3e6a072f0ab349.obj",
+      "sha256": "9d24876d1bf94e0352e14c7ca6ce51da3e6b12b15352400897457111ebc48301",
+      "original": "assets/models/Legendary/Hero1/91c12584811e16fc1c3e6a072f0ab349.obj",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/material.mtl",
+      "sha256": "8ae50ac0e24e40fcd0428a7b2e175d0c0cecd0dec23474687b1dbd9f9da415c0",
+      "original": "assets/models/Legendary/Hero1/material.mtl",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/texture_pbr_20260108.png",
+      "sha256": "90048a6ffcf50486f879327a689c440273a6312db0c2270fdbc6a6f66e499f54",
+      "original": "assets/models/Legendary/Hero1/texture_pbr_20260108.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/texture_pbr_20260108_metallic.png",
+      "sha256": "6a59fb582bdd503208b60a9c68d14f39218deec0b11d319a2fcacebe7743386f",
+      "original": "assets/models/Legendary/Hero1/texture_pbr_20260108_metallic.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/texture_pbr_20260108_normal.png",
+      "sha256": "57dec7117453eb7dd04db258637abf727ec3f1674b487b7924c667fc4d79ef6c",
+      "original": "assets/models/Legendary/Hero1/texture_pbr_20260108_normal.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/whole/texture_pbr_20260108_roughness.png",
+      "sha256": "feb22086366519e3bf4f0bab747d733ad50ad24030219663b4dd126ab364af7f",
+      "original": "assets/models/Legendary/Hero1/texture_pbr_20260108_roughness.png",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Hero1-左膝重建方法调研.md",
+      "sha256": "c3197f0f7da0f19930f5bc78fcf4a99a284b94ac8f0371290ebcb08b18041f9c",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Hero1-左膝重建方法调研.md",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/Hero1-建模方案.md",
+      "sha256": "f374cdf091d392a3d10d18aec1b132d727e3952edf666e5797cb35a344f8823b",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Hero1-建模方案.md",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/originals/artwork/Tripo-Left-Knee-V1-HD.zip",
+      "sha256": "2b168706c486e51f7d183fe5d34095db1c81f5cd51e4f6cce647f34a37afa607",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-V1-HD.zip",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/artwork/Tripo-v2.zip",
+      "sha256": "1ff7c2ed5c990eb073e8f0ee3bcbcfd820b8494fe9e15bd0e94573f8a6468c06",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v2.zip",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/artwork/Tripo-v3-HD.zip",
+      "sha256": "c303f8e6cf412972d71cf147ba4d8ebf57ea567fe9389faa106ad6eceaf1e3a4",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD.zip",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/artwork/Tripo-v4-HD.zip",
+      "sha256": "4d6dc892fe1e5bd02ac12fccfc2a6308e8aae591cee68a0d84cecce6903903fc",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v4-HD.zip",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/artwork/Tripo-v5-final-HD.zip",
+      "sha256": "454f425df790f950cc8ec2b110458db1981d4e4abf60368beccb899887b74cba",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-final-HD.zip",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/artwork/Tripo.zip",
+      "sha256": "83e2b6a32de4993e29103598ca6973f14b149482b486788f10006fa49deb348a",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/Tripo.zip",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/originals/artwork/定稿四视图-V3.zip",
+      "sha256": "ab80ae77235881e538414475f4b50e7f9d9339934afe6155a37674c6693fe890",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/定稿四视图-V3.zip",
+      "role": "originals"
+    },
+    {
+      "path": "ref/models/hero1/artwork/膝甲侧面对比/灰烬朝圣者-膝甲侧面对比.md",
+      "sha256": "5a2414710cb426f967cd740d1d3d5b28d438b3f89c02424c397eae78476ad0fd",
+      "original": "ref/art-direction/传奇/Ashen Pilgrim/膝甲侧面对比/灰烬朝圣者-膝甲侧面对比.md",
+      "role": "artwork"
+    }
+  ]
+}

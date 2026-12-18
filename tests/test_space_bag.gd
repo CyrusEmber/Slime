@@ -30,7 +30,7 @@ func _run() -> void:
 	var original: Array = bag.carried.duplicate()
 	var load_before: float = bag.inventory_summary().mass_kg
 	await _key(KEY_B)
-	_check("paired", paused and right.size() == 8 and hud._space_grid.columns == 4
+	_check("paired", not paused and right.size() == 8 and hud._space_grid.columns == 4
 			and hud._grid.get_global_rect().end.x < hud._space_grid.global_position.x)
 	var bounds: Rect2 = hud._grid.get_global_rect().merge(hud._space_grid.get_global_rect())
 	_check("on_screen", root.get_visible_rect().encloses(bounds))

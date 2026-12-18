@@ -1,0 +1,104 @@
+{
+  "model": "hero1",
+  "part": "hands",
+  "version": "v1",
+  "inputs": {
+    "evidence_record": {
+      "label": "V1",
+      "rank": 1,
+      "views": {
+        "ThreeQuarter": {
+          "path": "production/models/hero1/parts/hands/history/v1/Angle.png",
+          "sha256": "d1f25e3860afc55d576d8fe0451f3a8246dbb5767ab59bf74b5ac09bcb5eee6e",
+          "original": "screenshots/review/20261217-224827-hero1-hands/v2/Angle.png"
+        },
+        "Back": {
+          "path": "production/models/hero1/parts/hands/history/v1/Back.png",
+          "sha256": "31efb93276aed49eec6f86c83cd3db3320e0eb072f1c4b50143579c860f93d36",
+          "original": "screenshots/review/20261217-224827-hero1-hands/v2/Back.png"
+        },
+        "Front": {
+          "path": "production/models/hero1/parts/hands/history/v1/Front.png",
+          "sha256": "99dd01c63d869c7cab8fd1d7f785e3616ea866e8a2b18d08169c2fe6caffbcc4",
+          "original": "screenshots/review/20261217-224827-hero1-hands/v2/Front.png"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/hands/history/v1/Left.png",
+          "sha256": "de6367a1531792de8968d17221dd5683c83aae9325c76114f0b475389c77c98b",
+          "original": "screenshots/review/20261217-224827-hero1-hands/v2/Left.png"
+        },
+        "Palm": {
+          "path": "production/models/hero1/parts/hands/history/v1/Palm.png",
+          "sha256": "1fe45e2eb8c6dfcf2fd10c564522bd4afef1d2fe6a9bbfbcd5da3dd23c469727",
+          "original": "screenshots/review/20261217-224827-hero1-hands/v2/Palm.png"
+        }
+      },
+      "folder": "hero1_hands_v1",
+      "changes": "历史评审留图 · 20261217-224827-hero1-hands",
+      "video": {
+        "path": "production/.local/hero1/hands/v1/motion.mp4",
+        "sha256": "cde9e06954953d54149893e95270f775c6d924300714cbfec30c91ac3f4a430c",
+        "original": "screenshots/review/20261217-224827-hero1-hands/v2/motion.mp4"
+      },
+      "source": "production/.local/hero1/hands/v1/model.blend",
+      "sha256": "ad0627acd53b7cec749e319444637aef45e9b3bebc791751eade6e9bf61bcbdf"
+    },
+    "blend": "production/.local/hero1/hands/v1/model.blend",
+    "blend_sha256": "ad0627acd53b7cec749e319444637aef45e9b3bebc791751eade6e9bf61bcbdf",
+    "external": [],
+    "blocked": "",
+    "preview": {
+      "frame": "hero1/hands/rest-m",
+      "objects": {
+        "left": {
+          "collection": "13 | Gauntlet.L"
+        },
+        "right": {
+          "collection": "13 | Gauntlet.R"
+        }
+      },
+      "mirrored": [
+        "right"
+      ]
+    },
+    "display": {
+      "label": "V1",
+      "rank": 1,
+      "changes": "历史评审留图 · 20261217-224827-hero1-hands",
+      "issues": [],
+      "views": {
+        "ThreeQuarter": {
+          "path": "production/models/hero1/parts/hands/history/v1/Angle.png",
+          "crop": null,
+          "sha256": "d1f25e3860afc55d576d8fe0451f3a8246dbb5767ab59bf74b5ac09bcb5eee6e"
+        },
+        "Back": {
+          "path": "production/models/hero1/parts/hands/history/v1/Back.png",
+          "crop": null,
+          "sha256": "31efb93276aed49eec6f86c83cd3db3320e0eb072f1c4b50143579c860f93d36"
+        },
+        "Front": {
+          "path": "production/models/hero1/parts/hands/history/v1/Front.png",
+          "crop": null,
+          "sha256": "99dd01c63d869c7cab8fd1d7f785e3616ea866e8a2b18d08169c2fe6caffbcc4"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/hands/history/v1/Left.png",
+          "crop": null,
+          "sha256": "de6367a1531792de8968d17221dd5683c83aae9325c76114f0b475389c77c98b"
+        },
+        "Palm": {
+          "path": "production/models/hero1/parts/hands/history/v1/Palm.png",
+          "crop": null,
+          "sha256": "1fe45e2eb8c6dfcf2fd10c564522bd4afef1d2fe6a9bbfbcd5da3dd23c469727"
+        }
+      },
+      "refs": {},
+      "pairs": {},
+      "projections": {}
+    },
+    "video": "production/.local/hero1/hands/v1/motion.mp4",
+    "migrated": true
+  },
+  "historical": true
+}

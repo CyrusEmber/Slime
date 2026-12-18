@@ -9,11 +9,11 @@ from mathutils import Vector
 root = Path(__file__).resolve().parents[1]
 import sys
 loft = '--loft' in sys.argv
-out = root / ('assets/models/production/hero1/work/hero1_knee_loft' if loft else 'assets/models/production/hero1/work/hero1_knee_fit')
+out = root / ('production/.local/hero1/build/hero1_knee_loft' if loft else 'production/.local/hero1/build/hero1_knee_fit')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-source = root / 'assets/models/Ledenary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb'
+source = root / 'ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb'
 bpy.ops.import_scene.gltf(filepath=str(source))
 old = max((o for o in scene.objects if o.type == 'MESH'), key=lambda o: len(o.data.vertices))
 mesh = old.data
@@ -364,7 +364,7 @@ b,a{color:#7de0ec}article{background:#212c35;padding:16px}svg{background:#141c24
 </style><header>HERO1　/　LEFT KNEE　01</header><h1>左膝主甲 · 原位叠加</h1>
 <p>蓝色为新主甲，细线标示部分边环。金色、侧翼、下层护片和旧网格裂痕来自原 GLB。点击图片查看原尺寸。每组共用正交相机，画幅宽度为 0.18 个 Blender 单位。</p>"""]
 if loft:
-    art = '../../../../../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
+    art = '../../reference/originals/Tripo-v5-final-HD/'
     page.append('<h2>V5 原画与主甲</h2><p>原画仅作造型参考，局部放大展示。下方原 GLB 和灰模使用相同的世界坐标。</p>')
     for file,view,box,w,h in [('01-front','Front','478 952 240 240',941,1672),
                               ('02-left','Left','334 953 240 240',933,1686)]:

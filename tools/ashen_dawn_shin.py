@@ -7,8 +7,8 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'tools'))
 import ashen_dawn_greave as g
 
-out = root/'assets/models/production/ashen_dawn/work/ashen_dawn_04'
-base = root/'assets/models/production/ashen_dawn/work/ashen_dawn_03/Ashen Dawn - Left Leg.blend'
+out = root/'production/.local/ashen_dawn/build/ashen_dawn_04'
+base = root/'production/.local/ashen_dawn/leg_l/v3/model.blend'
 views = {'Front': (0,-1,0), 'Left': (1,0,0), 'Back': (0,1,0), 'Right': (-1,0,0), 'Oblique': (1,-1,0)}
 
 
@@ -58,7 +58,7 @@ def reference_sections():
 
 def references():
     from PIL import Image
-    art = root/'ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-final-HD'
+    art = root/'ref/models/hero1/artwork/Tripo-v5-final-HD'
     for name,file,cx,top,sole in [('Front','01-front',625,52,1581),('Left','02-left',505,54,1590),
                                   ('Back','04-back',318,51,1598),('Right','03-right',437,41,1645)]:
         scale = (sole-top)/1545

@@ -49,6 +49,18 @@ func setup(gel: ShaderMaterial, radius: float) -> void:
 	add_to_group(Optics.GROUP)
 	_radius = radius
 	_gel = gel
+	setup_plume(_volume, _plume)
+	_gel.set_shader_parameter("fire_noise", _noise)
+	_gel.set_shader_parameter("fire_bake", _bake)
+	add_child(_volume)
+	_light.light_color = Color("ff8036")
+	_light.shadow_enabled = false
+	_light.light_specular = 0.0
+	add_child(_light)
+	_setup_sparks()
+
+
+static func setup_plume(volume: MeshInstance3D, plume: ShaderMaterial) -> void:
 	if _bake == null:
 		_bake = _load_bake()
 	if _noise == null:
@@ -62,23 +74,16 @@ func setup(gel: ShaderMaterial, radius: float) -> void:
 		_noise.depth = 64
 		_noise.seamless = true
 		_noise.noise = field
-	_plume.shader = preload("res://assets/shaders/fire_plume.gdshader")
-	for material in [_gel, _plume]:
-		material.set_shader_parameter("fire_noise", _noise)
-		material.set_shader_parameter("fire_bake", _bake)
+	plume.shader = preload("res://assets/shaders/fire_plume.gdshader")
+	plume.set_shader_parameter("fire_noise", _noise)
+	plume.set_shader_parameter("fire_bake", _bake)
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE * 3.06
-	_volume.mesh = box
-	_volume.material_override = _plume
-	_volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_volume.visible = false
-	Optics.register_air(_volume)
-	add_child(_volume)
-	_light.light_color = Color("ff8036")
-	_light.shadow_enabled = false
-	_light.light_specular = 0.0
-	add_child(_light)
-	_setup_sparks()
+	volume.mesh = box
+	volume.material_override = plume
+	volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	volume.visible = false
+	Optics.register_air(volume)
 
 
 func _setup_sparks() -> void:

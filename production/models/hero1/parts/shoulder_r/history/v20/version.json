@@ -1,0 +1,327 @@
+{
+  "model": "hero1",
+  "part": "shoulder_r",
+  "version": "v20",
+  "side": "right",
+  "parent": "v19",
+  "source": "original",
+  "source_sha256": "251cc42a9d221ba6445928e935f75710fa68d50c22aa9c8473fb0e0443f2c0bd",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "pauldron_v5_05",
+  "dependencies": {},
+  "cameras": [
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          0,
+          -1,
+          0
+        ],
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          1,
+          0,
+          0
+        ]
+      ],
+      "scale_mm": 247,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "size": [
+          640,
+          640
+        ],
+        "center_mm": [
+          -162,
+          -5,
+          976
+        ],
+        "samples": 8
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          0,
+          -1,
+          0
+        ]
+      ],
+      "scale_mm": 247,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "size": [
+          640,
+          640
+        ],
+        "center_mm": [
+          -162,
+          -5,
+          976
+        ],
+        "samples": 8
+      }
+    },
+    {
+      "id": "top",
+      "view": "Top",
+      "pose": "rest",
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          -1,
+          0
+        ],
+        [
+          0,
+          0,
+          -1
+        ]
+      ],
+      "scale_mm": 247,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "size": [
+          640,
+          640
+        ],
+        "center_mm": [
+          -162,
+          -5,
+          976
+        ],
+        "samples": 8
+      }
+    },
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "scale_mm": 247,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "size": [
+          640,
+          640
+        ],
+        "center_mm": [
+          -162,
+          -5,
+          976
+        ],
+        "samples": 8
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "fd103d60e6ebcf9fc55f11b543a33685198fc2d856d30470715e5d7d6de46d3f"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "1fd1a24b6637bf04f60c95f39d805be725374d9a52f2a538660587c05f9ebb29"
+    },
+    {
+      "id": "top",
+      "role": "render",
+      "camera": "top",
+      "path": "Top.png",
+      "sha256": "5384d4c73064302a53dd56014c8aeda18495c39676c69df44b8798898a4556ca"
+    },
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "33db8a432813b2ca31789b7adfd51babe2c6a74ec070730a2422eb93b6c942c3"
+    }
+  ],
+  "evidence": [
+    "b_581a7581a37a65533332",
+    "fd8688c2ad5773c8d4cf",
+    "d92c3a709f7f3f885a19",
+    "hero1/shoulder_r/v19/right",
+    "1a7e122c4389c2ad8baa",
+    "9ebe69ed43b7d3c0c65d",
+    "hero1/shoulder_r/v19/back",
+    "ada30b471351c1be23b9",
+    "1d4187212a0a066e3d36",
+    "hero1/shoulder_r/v19/top",
+    "fdc7031c4536f75465fa",
+    "7a44e6fbf19d69ea6459",
+    "hero1/shoulder_r/v19/front",
+    "shoulder_r_world_8ba7b16e140743c5c1c5/885.0",
+    "shoulder_r_world_8ba7b16e140743c5c1c5/935.0",
+    "shoulder_r_world_8ba7b16e140743c5c1c5/985.0",
+    "shoulder_r_world_8ba7b16e140743c5c1c5/1035.0",
+    "shoulder_r_world_8ba7b16e140743c5c1c5/1080.0"
+  ],
+  "inputs": {
+    "body": "body_6e4fc3ec4e59284d0f55",
+    "adjacent": [
+      "shoulder_r",
+      "elbow_r"
+    ],
+    "registration": "9d3b75757fde227b6da1",
+    "projections": {
+      "right": {
+        "id": "d92c3a709f7f3f885a19",
+        "path": "projections/d92c3a709f7f3f885a19/projection.json"
+      },
+      "back": {
+        "id": "9ebe69ed43b7d3c0c65d",
+        "path": "projections/9ebe69ed43b7d3c0c65d/projection.json"
+      },
+      "top": {
+        "id": "1d4187212a0a066e3d36",
+        "path": "projections/1d4187212a0a066e3d36/projection.json"
+      },
+      "front": {
+        "id": "7a44e6fbf19d69ea6459",
+        "path": "projections/7a44e6fbf19d69ea6459/projection.json"
+      }
+    },
+    "blend": "production/.local/hero1/shoulder_r/v20/model.blend",
+    "blend_sha256": "5298c8bb9d9cb335f350fd4e315b75977452b978dc04acfe7d12d019ac993874",
+    "sections": {
+      "world": {
+        "path": "shoulder_r_world_8ba7b16e140743c5c1c5.json",
+        "unavailable": [
+          885.0,
+          890.0,
+          895.0,
+          900.0,
+          930.0,
+          955.0,
+          960.0,
+          965.0,
+          970.0,
+          975.0,
+          980.0,
+          985.0,
+          990.0,
+          995.0,
+          1000.0,
+          1005.0,
+          1010.0,
+          1015.0,
+          1020.0,
+          1025.0,
+          1030.0,
+          1035.0,
+          1040.0,
+          1045.0,
+          1050.0,
+          1055.0,
+          1060.0,
+          1065.0,
+          1070.0,
+          1075.0,
+          1080.0
+        ]
+      }
+    },
+    "external": [],
+    "blocked": "",
+    "preview": {
+      "frame": "hero1/shoulder_r/rest-m",
+      "objects": {
+        "right": {
+          "collection": "10 | Pauldrons",
+          "prefix": [
+            "Pauldron.R",
+            "R."
+          ],
+          "exclude": [
+            "R.Mantle.Return",
+            "R.Pauldron.Underturn"
+          ]
+        }
+      },
+      "mirrored": []
+    },
+    "video": "production/.local/hero1/shoulder_r/v20/motion.mp4",
+    "migrated": true
+  },
+  "changes": "加宽主脊并调整右肩钢面和金边的反光",
+  "checks": {
+    "frames": 72
+  },
+  "issues": [
+    "未验证动态关节与披风间隙"
+  ],
+  "updated_at": "2026-12-17T23:24:32.715787+08:00"
+}

@@ -1,0 +1,43 @@
+{
+  "preview": {
+    "frame": "hero1/hands/rest-m",
+    "objects": {
+      "left": {
+        "collection": "13 | Gauntlet.L"
+      },
+      "right": {
+        "collection": "13 | Gauntlet.R"
+      }
+    },
+    "mirrored": [
+      "right"
+    ]
+  },
+  "capture": {
+    "side": "left",
+    "center_mm": [
+      284.59,
+      -13.16,
+      581.02
+    ],
+    "scale_mm": 212
+  },
+  "current": "v5",
+  "exports": {
+    "left": {
+      "file": "model-left.glb",
+      "sha256": "4cccaaf0040da6711b65143b7b51ef458de2702cc95191729e69cf964ff4e488",
+      "frame": "hero1/hands/rest-m",
+      "mirrored": false
+    },
+    "right": {
+      "file": "model-right.glb",
+      "sha256": "7ab832b736c129da1a87c0bd84a1bfd52ee8e06b2f9560d8ea822086c17b010c",
+      "frame": "hero1/hands/rest-m",
+      "mirrored": true
+    }
+  },
+  "adopted": [
+    "v5"
+  ]
+}

@@ -14,17 +14,49 @@ from PIL import Image
 from tools.model_assembly import assemble, composition
 from tools.model_board import ROOT, scan, server
 from tools.model_body import key
-from tools.model_compare import compare, flatten, paired_layers
-from tools.model_context import resolve, verified_checks
+from tools.model_compare import compare, flatten, paired_layers, pair_files
+from tools.model_context import resolve, verified_checks, read, context
 from tools.model_progress import review
-from tools.model_records import PRODUCTION
+from tools.model_records import PRODUCTION, LOCAL
 
 MODEL = 'ashen_dawn'
 PART = 'greave_l'
 BASE = PRODUCTION / MODEL
 
 
-@unittest.skipUnless((ROOT / BASE / 'parts/greave_l/v4/version.json').exists(), 'Pilot not staged')
+class LocalEvidenceTest(unittest.TestCase):
+    def test_crop_per_panel(self):
+        with tempfile.TemporaryDirectory() as folder:
+            a, b, out = [Path(folder)/name for name in ('a.png', 'b.png', 'pair.png')]
+            for path, color in [(a, 'red'), (b, 'blue')]:
+                image = Image.new('RGB', (8, 6), color)
+                image.putpixel((2, 1), (1, 2, 3))
+                image.save(path)
+            with self.assertRaises(ValueError):
+                pair_files(a, b, out, [3, 1, 6, 2])
+            pair_files(a, b, out, [2, 1, 4, 3])
+            with Image.open(out) as pair:
+                self.assertEqual(pair.size, (8, 3))
+                for x in (0, 4):
+                    self.assertEqual(pair.getpixel((x, 0)), (1, 2, 3))
+                self.assertEqual(pair.getpixel((7, 2)), (0, 0, 255))
+
+    @unittest.skipUnless((ROOT/BASE/'parts/greave_l/evidence/v6/index.json').is_file(), 'No v6 index')
+    def test_indexed_front(self):
+        args = ROOT, MODEL, PART, 'v6'
+        data = context(*args, ['front'], ['silhouette'], brief=True)
+        self.assertEqual({(i['role'], i['view']) for i in data['images']}, {('art','front'), ('render','front')})
+        self.assertEqual(data['art_from'], 'v5')
+        report, png = compare(ROOT, MODEL, PART, 'ref', 'v6', 'front', crop=[90,20,300,230])
+        self.assertTrue(report['limits'])
+        self.assertEqual(Image.open(BytesIO(png)).size, (600,230))
+        with patch('tools.model_context.digest', return_value='changed'):
+            stale = context(*args, ['front'], ['silhouette'], brief=True)
+        self.assertFalse(stale['images'])
+        self.assertTrue(any(gap['state'] == 'stale' for gap in stale['gaps']))
+
+
+@unittest.skipUnless((ROOT / BASE / 'parts/greave_l/history/v4/version.json').exists(), 'Pilot not staged')
 class ReviewTest(unittest.TestCase):
     def setUp(self):
         self.old, self.new = [resolve(ROOT, MODEL, PART, v) for v in ('v2', 'v4')]
@@ -51,6 +83,26 @@ class ReviewTest(unittest.TestCase):
             self.assertEqual(paired_layers(ROOT, self.new, self.old, view.lower()), (b, a))
         changed = replace(self.new, cameras=[replace(c, pose='bent') for c in self.new.cameras])
         self.assertNotIn('host', paired_layers(ROOT, self.old, changed, 'front')[0])
+
+    def test_hero_source_and_arm_framing(self):
+        data, images = scan(ROOT)
+        hero = next(m for m in data['models'] if m['id'] == 'hero1')
+        parts = {p['id']: p['versions'] for p in hero['parts']}
+        whole = parts['whole'][0]['projections']
+        self.assertEqual(set(whole), {'Front', 'Back'})
+        for version in parts['arms']:
+            for view in ('Front', 'Back', 'Left', 'Right', 'Top'):
+                for layer in ('views', 'refs'):
+                    image, box = version[layer][view]
+                    x, y, w, h = box
+                    with Image.open(images[image]) as frame:
+                        self.assertLessEqual(x+w, frame.width)
+                        self.assertLessEqual(y+h, frame.height)
+                        self.assertLess(w, frame.width*.6)
+            for view in whole:
+                image, box = version['projections'][view]
+                self.assertEqual(image, whole[view][0])
+                self.assertLess(box[2], 500)
 
     def test_export_equivalence(self):
         args = ROOT, MODEL, PART, 'v2', 'v4', 'front'
@@ -80,6 +132,10 @@ class ReviewTest(unittest.TestCase):
         dest = root / BASE
         shutil.copytree(ROOT / BASE / 'parts', dest / 'parts', ignore=shutil.ignore_patterns('review.json'))
         shutil.copyfile(ROOT / BASE / 'model.json', dest / 'model.json')
+        for path in (ROOT / LOCAL / MODEL).glob('*/v*/model.blend'):
+            target = root / path.relative_to(ROOT)
+            target.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(path,target)
         body = BASE / 'spatial' / self.new.baseline / (self.new.inputs['body']+'.json')
         (root / body).parent.mkdir(parents=True)
         shutil.copyfile(ROOT / body, root / body)
@@ -90,15 +146,21 @@ class ReviewTest(unittest.TestCase):
         confirmed = composition(root, 'latest', True)
         trial = composition(root, 'latest', False)
         self.assertEqual(confirmed['revisions'][PART], 'v2')
-        self.assertEqual(trial['revisions'][PART], 'v4')
+        self.assertEqual(trial['revisions'][PART], 'v5')
+        self.assertEqual(composition(root, 'v4', False)['revisions'][PART], 'v4')
         self.assertNotEqual(key(trial), key(confirmed))
         self.assertEqual(composition(root, 'latest', True), confirmed)
 
     def test_assembly_views_and_clearance(self):
         configs = [composition(ROOT, v, False) for v in ('v2', 'v4')]
-        if not all((ROOT / BASE / 'assembly' / key(c) / 'result.json').exists() for c in configs):
-            self.skipTest('Assembly captures not staged')
-        with patch('tools.model_assembly.subprocess.run', side_effect=AssertionError('unexpected render')):
+        # Historical renders pin their original renderer and pre-migration source paths.
+        pinned = [read(p) for p in (ROOT/BASE/'assembly').glob('*/composition.json')]
+        def archived(root, selector, confirmed):
+            live = next(c for c in configs if c['version']==selector)
+            return next(c for c in pinned if c['revisions']==live['revisions'] and c['hashes']==live['hashes']
+                        and c['baseline']==live['baseline'] and c['mode']==live['mode'])
+        with patch('tools.model_assembly.composition',side_effect=archived), \
+             patch('tools.model_assembly.subprocess.run', side_effect=AssertionError('unexpected render')):
             old, new = [assemble(ROOT, 'blender', c['version']) for c in configs]
         self.assertFalse(old['issues'])
         self.assertEqual({(a, i) for a, i, _ in new['issues']}, {(0, 'boot_shin'), (90, 'thigh_shin')})

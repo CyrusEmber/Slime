@@ -9,8 +9,8 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 root = Path(__file__).resolve().parents[1]
-source = root / 'assets/models/source'
-assert Path(bpy.data.filepath).samefile(source / 'Hero1-Armor.blend')
+source = root / 'production/.local/hero1/inputs'
+assert Path(bpy.data.filepath).samefile(root / 'production/models/hero1/armor.blend')
 scene = bpy.context.scene
 armor = [o for o in scene.objects if o.visible_get() and o.type in {'MESH', 'CURVE'}]
 collection = bpy.data.collections.new('12 | Cape')
@@ -55,7 +55,26 @@ def collar(a, t):
     z -= np.where(s > 0, 3, 5) * shoulder
     y += 3.3 * np.minimum(c, 0)**2 * (1 - t)
     z -= 5 * np.sin(pi * t) * np.sin(2 * a + 5 * t) * abs(c)**2
-    return np.stack((x, y, z), axis=-1)
+    return shape_mantle(np.stack((x, y, z), axis=-1), a, t)
+
+
+def shape_mantle(points, angle, rise):
+    lateral = np.sin(angle)
+    forward = -np.cos(angle)
+    weight = np.clip((forward + .55) / .85, 0, 1)
+    weight = weight**2 * (3 - 2 * weight)
+    face = np.maximum(forward, 0)**2
+    middle = np.exp(-((rise - .44) / .24)**2)
+    tuck = np.exp(-((lateral - .66 + .38 * (rise - .45)) / .29)**2)
+    pull = np.exp(-((lateral + .46 - .62 * rise) / .35)**2)
+    sweep = np.sin(pi * rise)
+    offset = face * (9 * middle - 7 * rise - 4)
+    depth = sweep * (5 * pull - 7 * tuck * middle
+                     + 2.6 * np.sin(13 * lateral + 6 * rise) * face)
+    lift = face * (8 * (1 - rise) + 9 * lateral * sweep - 7 * middle * pull)
+    lift += sweep * face * (6 * tuck - 4 * pull + 3 * np.sin(4 * angle + 5 * rise))
+    delta = np.stack((offset + .45 * lateral * depth, -forward * depth, lift), axis=-1)
+    return points + (weight * (.18 + .82 * face))[..., None] * delta
 
 
 def drape(u, z):
@@ -235,7 +254,7 @@ check()
 
 
 def crest_mask():
-    path = root / 'ref/art-direction/last-ember/crest-standard-and-fractured.png'
+    path = root / 'ref/models/shared/artwork/last-ember/crest-standard-and-fractured.png'
     sheet = bpy.data.images.load(str(path))
     sheet.colorspace_settings.name = 'Non-Color'
     pixels = np.empty(len(sheet.pixels), dtype=np.float32)
@@ -345,7 +364,7 @@ cape.data.materials.append(wool('Cape | Worn gold on crimson', True))
 cape.data.materials.append(lining)
 wrap.data.materials.append(lining)
 
-out = root / 'assets/models/production/hero1/work/hero1_cape_v2'
+out = root / 'production/.local/hero1/build/hero1_cape_v2'
 out.mkdir(parents=True,exist_ok=True)
 preview = '--draft' in sys.argv
 cam = bpy.data.objects['Back']

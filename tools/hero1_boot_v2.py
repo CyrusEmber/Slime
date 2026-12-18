@@ -12,9 +12,9 @@ refined='--refined' in sys.argv
 detail='--detail' in sys.argv or refined
 shallow='--shallow' in sys.argv or detail
 version='v5' if refined else 'v4' if detail else 'v3' if shallow else 'v2'
-out=root/'assets/models/production/hero1/work'/('hero1_boot_'+version)
+out=root/'production/.local/hero1/build'/('hero1_boot_'+version)
 out.mkdir(parents=True,exist_ok=True)
-shutil.copyfile(root/'ref/art-direction/传奇/Ashen Pilgrim/Boot-Concept.png',out/'Concept.png')
+shutil.copyfile(root/'ref/models/hero1/artwork/Boot-Concept.png',out/'Concept.png')
 sys.path.insert(0, str(root / "tools"))
 from hero1_source import open_armor
 scene = open_armor(root, 'boot')

@@ -1,0 +1,55 @@
+{
+  "id": "demo_high",
+  "title": "高精度地形与植物",
+  "sources": {
+    "boulder_0": {
+      "path": "assets/models/demo_high/boulder_0.res",
+      "sha256": "980fbc6889e0c1d1b7b4f2f55edc1701b0d66960599f650d6c3eb452b6e96b92"
+    },
+    "boulder_1": {
+      "path": "assets/models/demo_high/boulder_1.res",
+      "sha256": "c4e67dfee722499d417a75a561c3a7e80f9256b491acf6159b2c73c9db79e589"
+    },
+    "fault_0": {
+      "path": "assets/models/demo_high/fault_0.res",
+      "sha256": "03ce85b577e64fe94ed65c9002a4732efe80cb63c411b5140e5ab2471d24d074"
+    },
+    "fault_1": {
+      "path": "assets/models/demo_high/fault_1.res",
+      "sha256": "f9394ddf528ba26ddb52fde5f0dc865191568a44f818897fa591d8234ac3c30a"
+    },
+    "plant_berry_bush": {
+      "path": "assets/models/demo_high/plant_berry_bush.res",
+      "sha256": "9ae03537dabc5b58c466fc7ed129af15fd66ed8de47c18bc1adbfaca8d7d66b3"
+    },
+    "plant_chia": {
+      "path": "assets/models/demo_high/plant_chia.res",
+      "sha256": "b6de588be544da6ab886db9ab8bf89d6d1033e2af818f29a041512a12ffcc90f"
+    },
+    "plant_fungi": {
+      "path": "assets/models/demo_high/plant_fungi.res",
+      "sha256": "6cd2cbf4d33eac60ecb9d9eafcb4d9e4d212735f34bec6731e6112765ef9bb80"
+    },
+    "plant_wheat": {
+      "path": "assets/models/demo_high/plant_wheat.res",
+      "sha256": "caa6f4a549862bd995c0117b00c5a8742b89f0383dce2961d194943036205dbb"
+    },
+    "stone_0": {
+      "path": "assets/models/demo_high/stone_0.res",
+      "sha256": "29b6c768fd2a033082b3158455fddade886a67b1a40841c488ce7e7244bfd939"
+    },
+    "stone_1": {
+      "path": "assets/models/demo_high/stone_1.res",
+      "sha256": "dd23c594f176ecd6d13a86985619c8e3e9fddbd889a035a7f8b8997f65421e3e"
+    },
+    "terrace_0": {
+      "path": "assets/models/demo_high/terrace_0.res",
+      "sha256": "0a0551f610fd482e12762e3cf3d23279d2bda516746a96bbe0d598fda7408794"
+    },
+    "terrace_1": {
+      "path": "assets/models/demo_high/terrace_1.res",
+      "sha256": "5ae6f886216fec72914ae54669e6585853a6d8344f62af28cb19ed327ae29f20"
+    }
+  },
+  "parts": {}
+}

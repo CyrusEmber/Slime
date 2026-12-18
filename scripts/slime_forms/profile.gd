@@ -47,7 +47,11 @@ static func load_form(id: String) -> Dictionary:
 	var form := TABLE.find_form(id)
 	if form == null:
 		return _invalid(id, "$", "expected a SlimeFormData resource")
-	return validate(id, form.to_row())
+	var row := form.to_row()
+	if id == "primitive" and row.get("material") is Dictionary and row.get("control") is Dictionary:
+		row.material.color = "#dce4e6"
+		row.control.squeeze_enabled = false
+	return validate(id, row)
 
 
 static func validate(id: String, profile: Dictionary) -> Dictionary:

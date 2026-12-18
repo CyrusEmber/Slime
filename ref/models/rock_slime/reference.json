@@ -1,0 +1,23 @@
+{
+  "id": "rock_slime",
+  "files": [
+    {
+      "path": "ref/models/rock_slime/artwork/PureStoneSlime.png",
+      "sha256": "36f5813e2d2c2b3dbf74e2111f155e816449ba1c5ad54c5ceff0794ce8ed2a0b",
+      "original": "ref/PureStoneSlime.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/rock_slime/artwork/ref.png",
+      "sha256": "1a1f26e5f958badf6fae9b94bb37d5d812d2de6181ac332e955e48364f1b8624",
+      "original": "ref/ref.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/rock_slime/artwork/Stone Slime.png",
+      "sha256": "7d6e38f1eb4bbe341d6e8e6be36bd2fcb0ef1d8f3b97827b5610a553323d4458",
+      "original": "ref/Stone Slime.png",
+      "role": "artwork"
+    }
+  ]
+}

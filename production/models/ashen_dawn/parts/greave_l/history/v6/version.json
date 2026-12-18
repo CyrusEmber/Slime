@@ -1,0 +1,33 @@
+{
+  "model": "ashen_dawn",
+  "part": "greave_l",
+  "version": "v6",
+  "inputs": {
+    "blend": "production/.local/ashen_dawn/greave_l/v6/model.blend",
+    "blend_sha256": "b9e59683b13b3e335e8d15b43ee5f107d7197a45a124abaee416499cc1789a54",
+    "preview": {
+      "frame": "ashen_dawn/greave_l/rest-m",
+      "objects": {
+        "left": {
+          "collection": "11 | Ashen Dawn - Greave plates.L"
+        }
+      },
+      "mirrored": []
+    },
+    "display": {
+      "label": "V6",
+      "rank": 6,
+      "changes": "",
+      "issues": [],
+      "views": {},
+      "refs": {},
+      "pairs": {},
+      "projections": {}
+    },
+    "migrated": true,
+    "append_sources": [
+      "Ashen Dawn - Left Leg.blend"
+    ]
+  },
+  "historical": true
+}

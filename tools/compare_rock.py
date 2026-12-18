@@ -1,7 +1,7 @@
 import sys
 from PIL import Image, ImageDraw
 
-REF = "ref/PureStoneSlime.png"
+REF = "ref/models/rock_slime/artwork/PureStoneSlime.png"
 SHOTS = ["screenshots/rock_slime/facets_round_01/front.png",
          "screenshots/rock_slime/facets_round_01/oblique.png",
          "screenshots/rock_slime/facets_round_01/back.png"]

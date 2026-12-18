@@ -34,7 +34,7 @@ func setup(
 		water_settings["pressure"] = float(body.pressure)
 		water_settings["drag"] = float(body.water_drag)
 		water_settings["buoyancy_gain"] = float(body.buoyancy_gain)
-	if water.has("width") and water.has("entry_z") and water.has("ramp_end_z"):
+	if profile.id == "water" and water.has("width") and water.has("entry_z") and water.has("ramp_end_z"):
 		var width := float(water.width)
 		var near_edge := float(water.entry_z)
 		var far_edge := float(water.ramp_end_z)
@@ -43,6 +43,8 @@ func setup(
 	_slime.configure_water(water_settings)
 	_slime.set_spawn_velocity(velocity)
 	_configure_controls(profile.control)
+	if profile.id == "fire":
+		_slime.crawl_enabled = false
 	var surface: Dictionary = profile.material
 	var material := ShaderMaterial.new()
 	material.shader = load(water.get("slime_shader", surface.shader)) as Shader

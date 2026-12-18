@@ -189,7 +189,7 @@ def source_hash():
                 "project.godot", "scripts", "scenes", "data", "assets", "tools/shoot.gd")
     for name in sorted(names.split("\0")):
         path = ROOT / name
-        if name and path.is_file() and not name.startswith("assets/models/source/") and not path.is_symlink():
+        if name and path.is_file() and not path.is_symlink():
             hasher.update(name.encode() + b"\0" + digest(path).encode())
     return hasher.hexdigest()
 

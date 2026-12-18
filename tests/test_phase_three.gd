@@ -5,12 +5,12 @@ var _passed := true
 
 func _gm_action(button_name: String) -> void:
 	var menu := current_scene.get_node("Islet/WestTerrace/SlimePhysics")
-	await _key(KEY_TAB)
+	await _key(KEY_F3)
 	var button := menu.find_child(button_name, true, false) as Button
 	_check("gm_" + button_name, button.is_visible_in_tree() and not button.disabled)
 	if button.is_visible_in_tree() and not button.disabled:
 		button.pressed.emit()
-	await _key(KEY_TAB)
+	await _key(KEY_F3)
 	await _ticks(4)
 
 
@@ -68,7 +68,12 @@ func _run() -> void:
 	var state: Node3D = route.player_state
 	var bag: Node3D = route.resources
 	await _ticks(40)
+	_check("primitive_start", state.form_id == "primitive" and family.at_den()
+			and family._hint().contains("Water") and not state.water_learned)
 	await _shot("start")
+	state.water_learned = true
+	state.spawn("water", state.checkpoint)
+	await _ticks(40)
 	await _press(&"core_interact")
 	_check("needs_growth", not family.mature and not family.preview)
 	_check("kiln_trip", await _kiln_trip(route, origin))

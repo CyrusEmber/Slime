@@ -16,7 +16,7 @@ import numpy as np
 
 
 MODELS = Path(__file__).resolve().parent
-SOURCE = MODELS / "source"
+SOURCE = MODELS.parents[1] / "production/models/rock_slime"
 ROCK_COLOR = SOURCE / "rock_slime_stone.png"
 SOLE = -0.646
 EYES = [(-0.284, 0.216, 0.104, 0.148), (0.282, 0.228, 0.100, 0.144)]
@@ -506,7 +506,7 @@ def measure_silhouette(scene, camera, stone):
 
 
 def export_model(path):
-    bpy.ops.wm.open_mainfile(filepath=str(SOURCE / "rock_slime.blend"))
+    bpy.ops.wm.open_mainfile(filepath=str(SOURCE / "model.blend"))
     bpy.ops.object.select_all(action="DESELECT")
     for obj in bpy.data.collections["Pure Rock Slime"].objects:
         obj.select_set(True)
@@ -549,7 +549,7 @@ def main():
         aim(camera, (0, 0, 0.03))
         scene.render.filepath = str(config.render / (name + ".png"))
         if name == "front":
-            bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "rock_slime.blend"))
+            bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "model.blend"))
         silhouettes[name] = measure_silhouette(scene, camera, stone)
         bpy.ops.render.render(write_still=True)
     (config.render / "silhouettes.json").write_text(json.dumps(silhouettes, indent=2), encoding="utf-8")

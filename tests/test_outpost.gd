@@ -19,6 +19,7 @@ func _run() -> void:
 	_check("area_x5", is_equal_approx(camp.DECK_SIZE.x * camp.DECK_SIZE.z, 8.0 * 6.4 * 5))
 	_check("roles", camp.people.filter(func(p): return p.bow).size() == 2)
 	var player: Node3D = route.player_state
+	player.water_learned = true
 	var runner: Dictionary = camp.people[3]
 	var archer: Dictionary = camp.people[4]
 	var start: Vector3 = runner.body.position

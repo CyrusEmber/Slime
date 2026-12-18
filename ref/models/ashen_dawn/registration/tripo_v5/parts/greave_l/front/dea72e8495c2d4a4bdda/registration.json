@@ -1,0 +1,64 @@
+{
+  "model": "ashen_dawn",
+  "design": "tripo_v5",
+  "part": "greave_l",
+  "view": "front",
+  "side": "left",
+  "visibility": "visible",
+  "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/Tripo-v5-final-HD/01-front.png",
+  "master_sha256": "ea778ce5b5207e38dd2c6792bbd69eec17f99f7e282cbde190d2f580ae7c92c6",
+  "crop": [
+    506,
+    1021,
+    744,
+    1497
+  ],
+  "context": [
+    410,
+    925,
+    840,
+    1593
+  ],
+  "size": [
+    480,
+    960
+  ],
+  "margin_px": 96,
+  "transform": [
+    [
+      2.020928711576193,
+      0,
+      -1026.0804447351206
+    ],
+    [
+      0,
+      2.0209287115761936,
+      -2065.088293001962
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [
+    625,
+    52,
+    1581
+  ],
+  "mirrored": false,
+  "source_view": "front",
+  "source_side": "left",
+  "dedicated": false,
+  "quality": "estimated",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "dea72e8495c2d4a4bdda",
+  "directory": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/front/dea72e8495c2d4a4bdda",
+  "files": {
+    "context.png": "ad0f6cdac9d509f8360739080ea6c566aedd8bde68bdb060194d34b2c2c5c8e0",
+    "crop.png": "2816ef6323e07712d1d9661f8628944cefa06629b02e5dfbf31b8ca314832c1c",
+    "mask.png": "469db5c8d55b73e21a1dfbe69022b419fe9a16c255f0e64186ead3eb80565164",
+    "registered.png": "11b303ae6979e5ad4c736d714120d62c9f2c5aeb4df410908f7f338372fcc81a"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "club",
+  "title": "木棒",
+  "sources": {
+    "original": {
+      "path": "assets/models/Club.glb",
+      "sha256": "269a0a18464a8381b7d48702e900409718bc9286863f009227e3b2e9b703959f"
+    }
+  },
+  "parts": {
+    "whole": {
+      "title": "整体模型"
+    }
+  }
+}

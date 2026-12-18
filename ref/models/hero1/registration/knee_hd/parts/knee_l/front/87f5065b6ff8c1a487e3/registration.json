@@ -1,0 +1,60 @@
+{
+  "model": "hero1",
+  "design": "knee_hd",
+  "part": "knee_l",
+  "view": "front",
+  "side": "left",
+  "visibility": "visible",
+  "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/Tripo-Left-Knee-HD/01-front.png",
+  "master_sha256": "ea111d58f9ac8b7e15a887f4d9a1b4638a802bca8e01c380938021eb0807ef16",
+  "crop": [
+    414,
+    800,
+    840,
+    1226
+  ],
+  "context": [
+    328,
+    714,
+    926,
+    1254
+  ],
+  "size": [
+    426,
+    426
+  ],
+  "margin_px": 86,
+  "transform": [
+    [
+      1.0,
+      0,
+      -414.0
+    ],
+    [
+      0,
+      1.0,
+      -800.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "front",
+  "source_side": "left",
+  "dedicated": true,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "87f5065b6ff8c1a487e3",
+  "directory": "assets/models/production/hero1/reference/knee_hd/parts/knee_l/front/87f5065b6ff8c1a487e3",
+  "files": {
+    "context.png": "7737c0b2fb7683832de8caffbda4c01a9b9ecc04f00dedab973eee8da114958b",
+    "crop.png": "eb46c6a314389f628c7c6d2e4fb2828e8a3c1533ca5a0c6831a4339c5593a8e3",
+    "mask.png": "0d8653890702bc82922faa06cc119b332caccd3254dd88503ccd7053787da024",
+    "registered.png": "eb46c6a314389f628c7c6d2e4fb2828e8a3c1533ca5a0c6831a4339c5593a8e3"
+  }
+}

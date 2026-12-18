@@ -126,7 +126,7 @@ func _physics_process(delta: float) -> void:
 		if not unlocked:
 			prompt = "Sealed fruit   ·   Resonance needed"
 		elif _player.form_id != "resonance":
-			prompt = "Tab   Select Resonance"
+			prompt = "F3   Select Resonance"
 		elif _cooldown > 0:
 			prompt = "Regrowing   ·   %d s" % ceili(_cooldown)
 		else:
@@ -134,7 +134,7 @@ func _physics_process(delta: float) -> void:
 			if use:
 				_harvest_pod()
 	elif unlocked:
-		prompt = "Resonance" if _player.form_id == "resonance" else "Tab   GM Menu   ·   Resonance unlocked"
+		prompt = "Resonance" if _player.form_id == "resonance" else "F3   GM Menu   ·   Resonance unlocked"
 	_hint.text = _message if _timer > 0 else prompt
 	_hint.visible = not _hint.text.is_empty()
 
@@ -171,7 +171,7 @@ func _craft() -> void:
 		return
 	_player.unlock_variant("resonance", "stone")
 	unlocked = true
-	_note("Resonance unlocked   ·   Tab to change form")
+	_note("Resonance unlocked   ·   F3 to change form")
 
 
 func _harvest_pod() -> void:

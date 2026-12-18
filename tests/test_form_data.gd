@@ -5,7 +5,7 @@ const Player := preload("res://scripts/slime_forms/player.gd")
 
 
 func _initialize() -> void:
-	var types := {"water": "soft", "stone": "rigid", "rock": "rigid", "fire": "soft", "ice": "rigid"}
+	var types := {"primitive": "soft", "water": "soft", "stone": "rigid", "rock": "rigid", "fire": "soft", "ice": "rigid"}
 	var player := Player.new()
 	if not player.setup(types.keys(), {}, {}):
 		player.free()
@@ -22,6 +22,12 @@ func _initialize() -> void:
 	if rows.rock.get("food_kind") != "stone" or rows.ice.has("food_kind") \
 			or rows.fire.has("food_kind") or not rows.ice.visual.has("solid"):
 		push_error("Incorrect food or solid body mapping")
+		quit(1)
+		return
+	if rows.primitive.body != rows.water.body or rows.primitive.inventory_slots != rows.water.inventory_slots \
+			or rows.primitive.material.color == rows.water.material.color or rows.primitive.control.squeeze_enabled \
+			or not rows.water.control.squeeze_enabled or is_same(rows.primitive.body, rows.water.body):
+		push_error("Primitive must have independent soft-body settings")
 		quit(1)
 		return
 	rows.fire.body.mass_kg = -1.0

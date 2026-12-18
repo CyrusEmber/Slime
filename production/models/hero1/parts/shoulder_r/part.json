@@ -1,0 +1,117 @@
+{
+  "models": [
+    {
+      "source": "shoulder_original",
+      "rank": -2000,
+      "label": "肩甲原始参考",
+      "asset": {
+        "path": "ref/models/hero1/originals/shoulder_r/Shoulder.glb",
+        "sha256": "e51a5b0a2a667abecdddf7a1cf098a2122786a82bd687808baae3c10fdc4b1eb"
+      },
+      "obj_materials": {
+        "archive": "ref/models/hero1/originals/shoulder_r/20261218121931的全部文件.zip",
+        "member": "fa8d20c288a209cf058d3aa6cd4d4573.obj",
+        "material": {
+          "path": "ref/models/hero1/originals/shoulder_r/material.mtl",
+          "sha256": "683dad367506482eab537d7e3e790ae3dc3a649475d8dc4b385bc704eedb7ca3"
+        },
+        "base_color": {
+          "path": "ref/models/hero1/originals/shoulder_r/texture_pbr_20260108.png",
+          "sha256": "593a73cbbe76e8685e7dc78478ce75bbbcdeb96a0e3e58690041992df0b995d5"
+        }
+      }
+    }
+  ],
+  "preview": {
+    "frame": "hero1/shoulder_r/rest-m",
+    "objects": {
+      "right": {
+        "collection": "10 | Pauldrons",
+        "prefix": [
+          "Pauldron.R",
+          "R."
+        ],
+        "exclude": [
+          "R.Mantle.Return",
+          "R.Pauldron.Underturn"
+        ]
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "right",
+    "extra_views": ["Top"],
+    "center_mm": [
+      -175,
+      2,
+      985
+    ],
+    "scale_mm": 258,
+    "video_scale_mm": 448,
+    "lighting": "hero1_studio",
+    "samples": 16,
+    "exposure": -0.5,
+    "inner_fill_w": 5.0
+  },
+  "baseline": "b_581a7581a37a65533332",
+  "design": "pauldron_v5_05",
+  "inputs": {
+    "body": "body_6e4fc3ec4e59284d0f55",
+    "adjacent": [
+      "shoulder_r",
+      "elbow_r"
+    ],
+    "registration": "9d3b75757fde227b6da1",
+    "sections": {
+      "world": {
+        "path": "shoulder_r_world_8ba7b16e140743c5c1c5.json",
+        "unavailable": [
+          885.0,
+          890.0,
+          895.0,
+          900.0,
+          930.0,
+          955.0,
+          960.0,
+          965.0,
+          970.0,
+          975.0,
+          980.0,
+          985.0,
+          990.0,
+          995.0,
+          1000.0,
+          1005.0,
+          1010.0,
+          1015.0,
+          1020.0,
+          1025.0,
+          1030.0,
+          1035.0,
+          1040.0,
+          1045.0,
+          1050.0,
+          1055.0,
+          1060.0,
+          1065.0,
+          1070.0,
+          1075.0,
+          1080.0
+        ]
+      }
+    }
+  },
+  "current": "v24",
+  "exports": {
+    "right": {
+      "file": "model.glb",
+      "sha256": "dc500397bab5821f854c97df2881d25722e4bf828a40b78e839b6d540688c3b3",
+      "frame": "hero1/shoulder_r/rest-m",
+      "mirrored": false
+    }
+  },
+  "adopted": [
+    "v24"
+  ]
+}

@@ -58,6 +58,7 @@ func _run() -> void:
 	field._regrow = 0.02
 	await _ticks(160)
 	_check("one_slot", field.reserve == berry and field.cargo == null and field.fruit == null)
+	state.water_learned = true
 	state.spawn("water", field.leaf + Vector3(0.36, 0.55, 0.16))
 	await _ticks(32)
 	_check("take_hint", family._hint().contains("Take the sunberry"))

@@ -10,8 +10,11 @@ uniform float fresnel_power : hint_range(1.0, 8.0, 0.1) = 4.0;
 uniform float fresnel_strength : hint_range(0.0, 1.0, 0.01) = 0.78;
 uniform float scatter_strength : hint_range(0.0, 1.0, 0.01) = 0.18;
 #ifdef SLIME_WATER_RECEIVER
+#include "res://assets/shaders/oil_layer.gdshaderinc"
+uniform vec3 oil_center = vec3(0.0);
 uniform bool clear_shell = false;
 uniform vec4 cargo_sphere = vec4(0.0);
+uniform vec3 retained_water = vec3(0.0);
 uniform vec4 cargo_color : source_color;
 #endif
 uniform int carried_count = 0;
@@ -36,6 +39,7 @@ void vertex() {
 	rest_position = texelFetch(rest_positions, ivec2(VERTEX_ID, 0), 0).rgb;
 #ifdef SLIME_WATER_RECEIVER
 	NORMAL = normalize(NORMAL);
+	VERTEX += NORMAL * (0.016 * retained_water.x);
 #endif
 }
 
@@ -211,6 +215,16 @@ void fragment() {
 	vec3 depth_tint = mix(vec3(0.42, 0.58, 0.85), vec3(0.60, 1.34, 1.0), bend);
 	vec3 gel_tint = base_color.rgb * depth_tint * scatter_strength * optical_length;
 	internal_light += vec3(0.21, 0.82, 1.0) * (0.55 * bubbles);
+#ifdef SLIME_WATER_RECEIVER
+	if (retained_water.y > 0.0) {
+		float spread = retained_water.z;
+		vec3 pocket = vec3(0.42 - 0.22 * spread, 0.20, 0.14 + 0.47 * spread);
+		float pockets = bubble(rest_position, ray, exit_distance, pocket, 0.18);
+		pockets += bubble(rest_position, ray, exit_distance, -pocket, 0.16);
+		pockets += bubble(rest_position, ray, exit_distance, vec3(-pocket.x, 0.35, pocket.z), 0.12);
+		internal_light += vec3(0.13, 0.62, 1.0) * pockets * retained_water.y;
+	}
+#endif
 	internal_light += base_color.rgb * scatter_strength * (0.48 * bend);
 
 	// Broad sky reflection with a narrow bright core, independent of the sun glint.
@@ -359,4 +373,16 @@ void fragment() {
 	SPECULAR = 0.25 * (1.0 - contact);
 	CLEARCOAT = 0.24 * (1.0 - contact);
 	CLEARCOAT_ROUGHNESS = 0.13;
+#ifdef SLIME_WATER_RECEIVER
+	if (oil_state != vec4(0.0)) {
+		vec3 local_gel = (world_point - oil_center) / body_radius;
+		vec4 oil = oil_layer(normalize(rest_position), local_gel, view_to_world * VIEW, facing);
+		float mask = oil.a * (1.0 - max(face.a, max(cargo_coverage, covered)));
+		ALBEDO = mix(ALBEDO, oil.rgb * 0.52, mask);
+		EMISSION = mix(EMISSION, oil.rgb * 0.62, mask);
+		SSS_STRENGTH *= 1.0 - mask;
+		ROUGHNESS = mix(ROUGHNESS, mix(0.06, 0.86, oil_state.w), mask);
+		CLEARCOAT *= 1.0 - oil_state.w * mask;
+	}
+#endif
 }
