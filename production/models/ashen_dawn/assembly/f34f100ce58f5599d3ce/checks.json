@@ -1,0 +1,235 @@
+{
+  "joints": {
+    "knee": {
+      "offset_mm": [
+        -1.4210854715202004e-14,
+        -3.552713678800501e-15,
+        0.0
+      ],
+      "state": "estimated"
+    },
+    "ankle": {
+      "offset_mm": [
+        1.4210854715202004e-14,
+        3.552713678800501e-15,
+        0.0
+      ],
+      "state": "estimated"
+    }
+  },
+  "static": {
+    "angle": 0,
+    "checks": {
+      "cap_lame": {
+        "intersections": 0,
+        "sampled_gap_mm": 2.269487362354994
+      },
+      "knee_shin": {
+        "intersections": 0,
+        "sampled_gap_mm": 14.34997282922268
+      },
+      "lame_shin": {
+        "intersections": 0,
+        "sampled_gap_mm": 1.6131403390318155
+      },
+      "thigh_shin": {
+        "intersections": 0,
+        "sampled_gap_mm": 77.92437821626663
+      },
+      "thigh_cap": {
+        "intersections": 0,
+        "sampled_gap_mm": 0.6058915751054883
+      },
+      "thigh_lame": {
+        "intersections": 0,
+        "sampled_gap_mm": 32.102663069963455
+      },
+      "boot_shin": {
+        "intersections": 614,
+        "sampled_gap_mm": 0
+      }
+    }
+  },
+  "motion": [
+    {
+      "angle": 15,
+      "checks": {
+        "cap_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 2.3806060198694468
+        },
+        "knee_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 17.837373539805412
+        },
+        "lame_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 4.378695506602526
+        },
+        "thigh_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 78.3190205693245
+        },
+        "thigh_cap": {
+          "intersections": 0,
+          "sampled_gap_mm": 3.983492963016033
+        },
+        "thigh_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 32.063666731119156
+        }
+      }
+    },
+    {
+      "angle": 30,
+      "checks": {
+        "cap_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 2.4584948550909758
+        },
+        "knee_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 19.420944154262543
+        },
+        "lame_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 7.049114443361759
+        },
+        "thigh_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 72.14394956827164
+        },
+        "thigh_cap": {
+          "intersections": 0,
+          "sampled_gap_mm": 3.668243298307061
+        },
+        "thigh_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 32.38269314169884
+        }
+      }
+    },
+    {
+      "angle": 45,
+      "checks": {
+        "cap_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 2.4934655521064997
+        },
+        "knee_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 20.361535251140594
+        },
+        "lame_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 9.218156337738037
+        },
+        "thigh_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 56.91351369023323
+        },
+        "thigh_cap": {
+          "intersections": 0,
+          "sampled_gap_mm": 3.086664015427232
+        },
+        "thigh_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 33.04704651236534
+        }
+      }
+    },
+    {
+      "angle": 60,
+      "checks": {
+        "cap_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 2.4982066825032234
+        },
+        "knee_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 20.62811143696308
+        },
+        "lame_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 10.827124118804932
+        },
+        "thigh_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 32.441895455121994
+        },
+        "thigh_cap": {
+          "intersections": 0,
+          "sampled_gap_mm": 3.388324286788702
+        },
+        "thigh_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 34.03307870030403
+        }
+      }
+    },
+    {
+      "angle": 75,
+      "checks": {
+        "cap_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 2.4677354376763105
+        },
+        "knee_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 19.399099051952362
+        },
+        "lame_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 11.55023742467165
+        },
+        "thigh_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 7.839590311050415
+        },
+        "thigh_cap": {
+          "intersections": 0,
+          "sampled_gap_mm": 3.8679351564496756
+        },
+        "thigh_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 35.205624997615814
+        }
+      }
+    },
+    {
+      "angle": 90,
+      "checks": {
+        "cap_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 2.404153812676668
+        },
+        "knee_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 17.87431910634041
+        },
+        "lame_shin": {
+          "intersections": 0,
+          "sampled_gap_mm": 12.163052335381508
+        },
+        "thigh_shin": {
+          "intersections": 982,
+          "sampled_gap_mm": 0
+        },
+        "thigh_cap": {
+          "intersections": 0,
+          "sampled_gap_mm": 3.819434903562069
+        },
+        "thigh_lame": {
+          "intersections": 0,
+          "sampled_gap_mm": 36.54954209923744
+        }
+      }
+    }
+  ],
+  "untested": [
+    "independent ankle motion",
+    "soft inserts",
+    "trim curves"
+  ],
+  "clearance": "minimum sampled vertex-to-triangle distance, unsigned"
+}

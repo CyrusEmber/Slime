@@ -1,0 +1,49 @@
+{
+  "current": null,
+  "shared": {
+    "source": "armor",
+    "collection": "07 | Fauld"
+  },
+  "sheets": [
+    {
+      "label": "装配图",
+      "rank": -1,
+      "refs": {
+        "Front": {
+          "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/01-front.png",
+          "crop": [
+            263,
+            519,
+            415,
+            296
+          ],
+          "sha256": "ea778ce5b5207e38dd2c6792bbd69eec17f99f7e282cbde190d2f580ae7c92c6"
+        }
+      },
+      "views": {
+        "Front": {
+          "path": "production/models/hero1/parts/fauld/sheets/Compare-Whole.png",
+          "crop": [
+            130,
+            490,
+            430,
+            307
+          ],
+          "sha256": "5c3d904ec219dc3980d571aa0aa30f1d3b2fea4dcbf7c25e2cb5f8437684b798"
+        }
+      },
+      "projections": {
+        "Front": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/front.png",
+          "crop": [
+            385,
+            780,
+            670,
+            478
+          ],
+          "sha256": "70849a7ed2e89034f1e247ba1e6f4f6bd6db21fb90fdfaa1497baab94a22083c"
+        }
+      }
+    }
+  ]
+}

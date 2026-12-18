@@ -1,0 +1,14 @@
+{
+  "current": "v1",
+  "exports": {
+    "center": {
+      "file": "model.glb",
+      "frame": "hero1/assembly/assembly_1",
+      "sha256": "7cfa12eeba3b196d8fe3593c1940a2ba7e3a9b2089cff709829ad2517d684288",
+      "mirrored": false
+    }
+  },
+  "adopted": [
+    "v1"
+  ]
+}

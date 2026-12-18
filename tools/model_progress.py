@@ -6,10 +6,10 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 if __package__:
-    from .model_records import Progress, PRODUCTION, local
+    from .model_records import Progress, PRODUCTION, local, unit
     from .model_context import resolve, read, review_states
 else:
-    from model_records import Progress, PRODUCTION, local
+    from model_records import Progress, PRODUCTION, local, unit
     from model_context import resolve, read, review_states
 
 
@@ -33,7 +33,7 @@ def review(root, model, part, version, decision, reason=''):
     revision = resolve(root, model, part, version)
     if revision.version != version:
         raise ValueError('请指定确切版本。')
-    path = local(revision.directory(root).parent, 'review.json')
+    path = local(root, unit(model,part)/'review.json')
     record = read(path) if path.exists() else dict(accepted_version=None, decisions=[])
     record['decisions'].append(dict(version=version, decision=decision, reason=reason.strip(),
                                     updated_at=datetime.now(timezone.utc).isoformat()))
@@ -49,7 +49,7 @@ def review(root, model, part, version, decision, reason=''):
 
 def progress(root, model, part, title, versions):
     candidates = [v for v in versions if v.get('status') == 'complete']
-    accepted, states = review_states(local(root, PRODUCTION / model / 'parts' / part))
+    accepted, states = review_states(local(root, unit(model,part)))
     for version in candidates:
         version['review'], reason = states.get(version['version'], ('pending', ''))
         if reason:

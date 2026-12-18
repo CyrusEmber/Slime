@@ -7,11 +7,11 @@ import numpy as np
 from mathutils import Vector
 
 root = Path(__file__).resolve().parents[1]
-out = root / 'assets/models/production/hero1/work/hero1_leg_04'
+out = root / 'production/.local/hero1/build/hero1_leg_04'
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-source = root / 'assets/models/Ledenary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb'
+source = root / 'ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb'
 bpy.ops.import_scene.gltf(filepath=str(source))
 old = max((o for o in scene.objects if o.type == 'MESH'), key=lambda o: len(o.data.vertices))
 mesh = old.data

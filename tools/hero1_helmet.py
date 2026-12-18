@@ -12,12 +12,12 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 root = Path(__file__).resolve().parents[1]
-out = root / 'assets/models/production/hero1/work/hero1_helmet_v4'
+out = root / 'production/.local/hero1/build/hero1_helmet_v4'
 out.mkdir(parents=True,exist_ok=True)
-base = root / 'assets/models/production/hero1/work/hero1_shoulders_v7/Hero1-Shoulders.blend'
+base = root / 'production/.local/hero1/shoulder_r/v7/model.blend'
 if not base.is_file():
     raise FileNotFoundError(f'Missing pinned shoulder V7: {base}')
-source = root / 'assets/models/Ledenary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb'
+source = root / 'ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb'
 draft = '--draft' in sys.argv
 before = '--before' in sys.argv
 

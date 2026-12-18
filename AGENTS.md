@@ -16,13 +16,22 @@ Godot 4.7.2 · Forward+ · Jolt Physics
 - Verify the affected behavior with a check that would catch a regression. Inspect visible changes in play or matched views. Report results and remaining risks. Update only affected contracts or instructions.
 - Use OpenSpec when it helps coordinate complex, long-running work. When splitting work, define interfaces and file ownership. Keep implementation, verification and acceptance distinct. Validate changed specs with `openspec validate <name> --strict` and archive after acceptance.
 
-## Model production
+## Temporary files
 
-Before editing model geometry, run `python tools/model.py context <model> <part> --revision latest --views front,left --focus silhouette,fit` with the requested views and focus. For Ashen Dawn's left greave use `ashen_dawn greave_l`. Pin the returned revision for follow-ups such as `--revision v4 --interval 190 200 --frame world --feature front`. Read the returned art, adjacent context, GLB projection and candidate images with the local image reader alongside the joint frames and section rows. Paths alone do not count as visual evidence. Preserve confirmed anchors. Report unavailable, mirrored, stale, occluded or conflicting evidence. Record the IDs actually used in the new revision's `evidence` field. Keep retrieval offline.
+- Keep one-off scripts, logs, diagnostic images and other scratch files under `temp/` at the Slime project root. Never scatter them in the root or source directories, regardless of filename prefix.
+- Use `./tools/with-temp.ps1 { param($scratch) ... }` for a task. Pass paths under `$scratch` explicitly for scripts and redirected output. The helper sets `TEMP`, `TMP` and `TMPDIR` for child processes and removes its own folder on exit. Wait for child processes to finish inside the block.
+- Clean up any manually created scratch files when finished. Preserve `temp/.gdignore`, other tasks' files, permanent tools and review evidence in their designated locations.
+
+## Non-model visual comparisons
+
+- For PCG, LOD, slime forms, gameplay tuning and other non-model visual changes, capture **both screenshots and a short video before editing and again afterward**.
+- Capture the actual starting workspace, including relevant uncommitted edits. Use the background capture workflow below or the model's existing render tools. Repeat the same scene, seed, camera, crop, lighting, resolution, input sequence, timing and playback speed. Frame the affected part closely. Use a turntable for static assets, a distance sweep for LOD and the same gameplay action for features. For a new feature, record the same scenario before it exists.
+- Create a fresh `screenshots/review/<YYYYMMDD-HHMMSS-subject-change>/` per iteration. Put the baseline in `v1/` and the result in `v2/` so the board opens that exact pair. Save identically named PNGs for matching views and a browser-playable `motion.mp4` in each folder. Reuse matching visual-round captures when available. Preserve older comparisons.
+- Verify that the project board discovers both versions under **自定义对比** and include the entry name and evidence links in the reply. Inspect the paired images and check synchronized playback and seeking where applicable. Retry failed captures. Report any missing evidence or alignment limits explicitly. Never substitute the result for a missing baseline. Keep gameplay checks and owner acceptance separate.
 
 ## Visual design and verification
 
-- After each Hero1 model revision, include side-by-side before and after images from matching cameras in the reply for user review. Show the design reference alongside them where available.
+- When explicitly requested, show Hero1 comparisons from matching cameras alongside the design reference where available.
 - Before adding or substantially changing an effect, inspect it in game, research proven approaches and favor reuse. For small adjustments, inspect the affected view.
 - Consider **physical realism → optical realism → stylization** in that order. Choose the simplest approach that meets the goal in normal play.
 - For significant visual work follow [Visual rounds](docs/playbook.md#visual-rounds). Limit a controlled round to two parameter groups. Record measurements and review matched views or replays before handoff. Publish only after acceptance and authorization.
@@ -43,7 +52,7 @@ F5 or `./run-slime.ps1` starts `play_test` directly on the PCG island. F6 on `pc
 | Regenerate both scenes | `python tools/generate_entries.py` |
 | Visual comparison | `python tools/round.py <label> <baseline> [shots…]` |
 
-For live Godot inspection, use Godot MCP when connected. If needed, run `./tools/start-slime-mcp.ps1` before opening the chat. Blender MCP operates on the open file with the add-on server running.
+For live Godot inspection, use Godot MCP when connected. If needed, run `./tools/start-slime-mcp.ps1` before opening the chat.
 
 ## Hard rules
 
@@ -52,6 +61,8 @@ For live Godot inspection, use Godot MCP when connected. If needed, run `./tools
 - Preserve behavioral thresholds and resolution. Failed assertions must make the command fail. Follow local conventions and the [GDScript style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html).
 
 ## Where to look
+
+- For model creation, editing, asset management or review, use [slime-model](.agents/skills/slime-model/SKILL.md).
 
 - [Entries and presets](docs/modules/scenes.md) · [Slime physics](docs/modules/slime.md) · [Forms](docs/modules/forms.md) · [Inventory](docs/modules/inventory.md)
 - [Island](docs/modules/islet-environment.md) · [Island AI](docs/modules/island-ai.md) · [Water](docs/modules/water.md) · [Props](docs/modules/procedural-props.md) · [Materials](docs/modules/materials.md) · [Render rig](docs/modules/render-rig.md)

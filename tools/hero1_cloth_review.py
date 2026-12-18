@@ -2,15 +2,16 @@
 from pathlib import Path
 import subprocess
 import sys
+import os
 
 import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).resolve().parents[1]
-out = root / 'assets/models/production/hero1/work/hero1_cloth_v3'
-baseline = Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'assets/models/production/hero1/work/hero1_cloth_v2'
-art = root / 'ref/art-direction/传奇/Ashen Pilgrim/定稿四视图-V3'
+out = Path(os.environ['SLIME_CLOTH_CAPTURE'])
+baseline = Path(sys.argv[1])
+art = root / 'ref/models/hero1/artwork/定稿四视图-V3'
 font = ImageFont.truetype('msyh.ttc', 21)
 frames = range(0, 420, 4)
 
@@ -71,6 +72,13 @@ def compare_upper():
     frames_upper[0].save(out / 'upper.gif', save_all=True, append_images=frames_upper[1:],
                          duration=[70, 60, 70] * 30, loop=0)
 
+
+# A cleaned workspace retains keyframes and the encoded review only.
+# Check both sequences before replacing any review output.
+for folder in (baseline, out):
+    missing = [i for i in frames if not (folder / f'take_{i:03}.png').is_file()]
+    if missing:
+        raise FileNotFoundError(f'Recapture {len(missing)} missing cloth frames in {folder} before encoding')
 
 for frame, side in [(4, '04-back'), (416, '01-front')]:
     panel(frame, side + '.png').save(out / (side + '.jpg'), quality=95)

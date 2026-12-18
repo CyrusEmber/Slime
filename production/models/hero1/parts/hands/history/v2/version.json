@@ -1,0 +1,104 @@
+{
+  "model": "hero1",
+  "part": "hands",
+  "version": "v2",
+  "inputs": {
+    "evidence_record": {
+      "label": "V2",
+      "rank": 2,
+      "views": {
+        "ThreeQuarter": {
+          "path": "production/models/hero1/parts/hands/history/v2/Angle.png",
+          "sha256": "150f346e5277eb158864ca1e03f3125ea6f5556e4433d97da8174995b4f27dd5",
+          "original": "screenshots/review/20261217-225430-hero1-hand-fit/v2/Angle.png"
+        },
+        "Back": {
+          "path": "production/models/hero1/parts/hands/history/v2/Back.png",
+          "sha256": "56a93529229c1d24c005a02e01779f7a8896f5f6a1d1178cf5d138bb3211af78",
+          "original": "screenshots/review/20261217-225430-hero1-hand-fit/v2/Back.png"
+        },
+        "Front": {
+          "path": "production/models/hero1/parts/hands/history/v2/Front.png",
+          "sha256": "50f5a738cc828af5e280c94eca0c53f4dcd2a7ed27b259fc50384b3799e00905",
+          "original": "screenshots/review/20261217-225430-hero1-hand-fit/v2/Front.png"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/hands/history/v2/Left.png",
+          "sha256": "775b43d649395352f09f94adb3f2cac6f243e8f18852b592af24524714917f6b",
+          "original": "screenshots/review/20261217-225430-hero1-hand-fit/v2/Left.png"
+        },
+        "Palm": {
+          "path": "production/models/hero1/parts/hands/history/v2/Palm.png",
+          "sha256": "26ea4c6fbf4659ae917ec6d3ec0a5cd67a669cb7406e1d3b6383dc80183e7154",
+          "original": "screenshots/review/20261217-225430-hero1-hand-fit/v2/Palm.png"
+        }
+      },
+      "folder": "hero1_hands_v2",
+      "changes": "历史评审留图 · 20261217-225430-hero1-hand-fit",
+      "video": {
+        "path": "production/.local/hero1/hands/v2/motion.mp4",
+        "sha256": "99e0c34fb2b90942adbe4a743f889bf0ed62b8a6e6e3c26b748ec99ca2a3b7ce",
+        "original": "screenshots/review/20261217-225430-hero1-hand-fit/v2/motion.mp4"
+      },
+      "source": "production/.local/hero1/hands/v2/model.blend",
+      "sha256": "f892e84961cec73ed5c43898655b54a6457d7fe368cf31d8b9162225efe53de1"
+    },
+    "blend": "production/.local/hero1/hands/v2/model.blend",
+    "blend_sha256": "f892e84961cec73ed5c43898655b54a6457d7fe368cf31d8b9162225efe53de1",
+    "external": [],
+    "blocked": "",
+    "preview": {
+      "frame": "hero1/hands/rest-m",
+      "objects": {
+        "left": {
+          "collection": "13 | Gauntlet.L"
+        },
+        "right": {
+          "collection": "13 | Gauntlet.R"
+        }
+      },
+      "mirrored": [
+        "right"
+      ]
+    },
+    "display": {
+      "label": "V2",
+      "rank": 2,
+      "changes": "历史评审留图 · 20261217-225430-hero1-hand-fit",
+      "issues": [],
+      "views": {
+        "ThreeQuarter": {
+          "path": "production/models/hero1/parts/hands/history/v2/Angle.png",
+          "crop": null,
+          "sha256": "150f346e5277eb158864ca1e03f3125ea6f5556e4433d97da8174995b4f27dd5"
+        },
+        "Back": {
+          "path": "production/models/hero1/parts/hands/history/v2/Back.png",
+          "crop": null,
+          "sha256": "56a93529229c1d24c005a02e01779f7a8896f5f6a1d1178cf5d138bb3211af78"
+        },
+        "Front": {
+          "path": "production/models/hero1/parts/hands/history/v2/Front.png",
+          "crop": null,
+          "sha256": "50f5a738cc828af5e280c94eca0c53f4dcd2a7ed27b259fc50384b3799e00905"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/hands/history/v2/Left.png",
+          "crop": null,
+          "sha256": "775b43d649395352f09f94adb3f2cac6f243e8f18852b592af24524714917f6b"
+        },
+        "Palm": {
+          "path": "production/models/hero1/parts/hands/history/v2/Palm.png",
+          "crop": null,
+          "sha256": "26ea4c6fbf4659ae917ec6d3ec0a5cd67a669cb7406e1d3b6383dc80183e7154"
+        }
+      },
+      "refs": {},
+      "pairs": {},
+      "projections": {}
+    },
+    "video": "production/.local/hero1/hands/v2/motion.mp4",
+    "migrated": true
+  },
+  "historical": true
+}

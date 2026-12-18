@@ -44,5 +44,12 @@
 ## 7. Acceptance
 
 - [x] 7.1 Present matched original design, GLB and revision evidence, video playback, AI retrieval results and unresolved fit issues for owner review.
-- [ ] 7.2 Record the decision. Retire verified legacy model paths only after cleanup authorization and preserve unrelated files.
+- [x] 7.1a Verify Ashen Dawn left greave art ownership, single-arm framing and Hero1 original GLB comparisons on the real board. See [corrected review images](review.md#design-provenance).
+- [x] 7.2 Record cleanup authorization and retire verified legacy model paths while preserving unrelated files. See [cleanup results](review.md#authorized-cleanup-on-2026-12-17).
+- [ ] 7.2a Record the owner's visual acceptance decision.
 - [ ] 7.3 Archive the OpenSpec change after acceptance.
+
+## 8. Project comparisons
+
+- [x] 8.1 Show local PCG, LOD, material, gameplay and slime captures with selectable A/B versions. Discover saved visual rounds and local version folders.
+- [x] 8.2 Check synchronized video playback, seeking, speed, release on switching subjects and desktop and narrow layouts with real footage.

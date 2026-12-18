@@ -5,9 +5,9 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).resolve().parents[1]
-previous = root / 'assets/models/production/hero1/work/hero1_helmet_v3'
-out = root / 'assets/models/production/hero1/work/hero1_helmet_v4'
-art = root / 'ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-final-HD'
+previous = root / 'production/models/hero1/parts/helmet/history/v3'
+out = root / 'production/.local/hero1/build/hero1_helmet_v4'
+art = root / 'ref/models/hero1/artwork/Tripo-v5-final-HD'
 version = 'Draft' if '--draft' in sys.argv else 'After'
 anchors = [
     ('Front','正面',468.5,52+82.6*1.344,1.344),

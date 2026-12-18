@@ -1,0 +1,121 @@
+{
+  "model": "hero1",
+  "part": "cape",
+  "version": "v11",
+  "inputs": {
+    "evidence_record": {
+      "label": "V11",
+      "rank": 11,
+      "views": {
+        "Back": {
+          "path": "production/models/hero1/parts/cape/history/v11/Back.png",
+          "sha256": "57a109b863345625ed29344ff02b6442aea483add80eef5931db29d56e6b94e4",
+          "original": "screenshots/review/20261218-003433-hero1-hood-profile/v2/Back.png"
+        },
+        "Detail": {
+          "path": "production/models/hero1/parts/cape/history/v11/Detail.png",
+          "sha256": "93cf1c2e505e431ee7468768af568b8f6769c6753a8b04d6b29f025dbcf21433",
+          "original": "screenshots/review/20261218-003433-hero1-hood-profile/v2/Detail.png"
+        },
+        "Front": {
+          "path": "production/models/hero1/parts/cape/history/v11/Front.png",
+          "sha256": "dc3b118b635b21cf6e6705ceabcfc726c014ae689c96f48712a36fbbd24e3a2d",
+          "original": "screenshots/review/20261218-003433-hero1-hood-profile/v2/Front.png"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/cape/history/v11/Left.png",
+          "sha256": "bda67f18969941fbe2ba9063a090293cbaeb151354e275e7a6ebd7acd4eb8f8b",
+          "original": "screenshots/review/20261218-003433-hero1-hood-profile/v2/Left.png"
+        },
+        "Right": {
+          "path": "production/models/hero1/parts/cape/history/v11/Right.png",
+          "sha256": "bd9919c62ed8493922d62c33ccab12921290ef07c4ef5d86bdbb41c868fb766e",
+          "original": "screenshots/review/20261218-003433-hero1-hood-profile/v2/Right.png"
+        }
+      },
+      "folder": "hero1_cape_v11",
+      "changes": "历史评审留图 · 20261218-003433-hero1-hood-profile",
+      "video": {
+        "path": "production/.local/hero1/cape/v11/motion.mp4",
+        "sha256": "fca77bc22546853ffbc7a8aa029ad2556e52b62ed6b0c694e214c8bcac5e99f4",
+        "original": "screenshots/review/20261218-003433-hero1-hood-profile/v2/motion.mp4"
+      },
+      "source": "production/.local/hero1/cape/v11/model.blend",
+      "sha256": "e516edb47bb2f602be8f533db572379251480f203953f2e91fe97c31d85e218e"
+    },
+    "blend": "production/.local/hero1/cape/v11/model.blend",
+    "blend_sha256": "e516edb47bb2f602be8f533db572379251480f203953f2e91fe97c31d85e218e",
+    "preview": {
+      "frame": "hero1/cape/rest-m",
+      "objects": {
+        "center": {
+          "collection": "12 | Cape"
+        }
+      },
+      "mirrored": []
+    },
+    "display": {
+      "label": "V11",
+      "rank": 11,
+      "changes": "历史评审留图 · 20261218-003433-hero1-hood-profile",
+      "issues": [],
+      "views": {
+        "Back": {
+          "path": "production/models/hero1/parts/cape/history/v11/Back.png",
+          "crop": null,
+          "sha256": "57a109b863345625ed29344ff02b6442aea483add80eef5931db29d56e6b94e4"
+        },
+        "Detail": {
+          "path": "production/models/hero1/parts/cape/history/v11/Detail.png",
+          "crop": null,
+          "sha256": "93cf1c2e505e431ee7468768af568b8f6769c6753a8b04d6b29f025dbcf21433"
+        },
+        "Front": {
+          "path": "production/models/hero1/parts/cape/history/v11/Front.png",
+          "crop": null,
+          "sha256": "dc3b118b635b21cf6e6705ceabcfc726c014ae689c96f48712a36fbbd24e3a2d"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/cape/history/v11/Left.png",
+          "crop": null,
+          "sha256": "bda67f18969941fbe2ba9063a090293cbaeb151354e275e7a6ebd7acd4eb8f8b"
+        },
+        "Right": {
+          "path": "production/models/hero1/parts/cape/history/v11/Right.png",
+          "crop": null,
+          "sha256": "bd9919c62ed8493922d62c33ccab12921290ef07c4ef5d86bdbb41c868fb766e"
+        }
+      },
+      "refs": {
+        "Front": {
+          "path": "ref/models/hero1/artwork/01-定稿.png",
+          "crop": null,
+          "sha256": "eec5fab11603cc58d05237fd0edd31e18141501ec7b320c956244119ff732224"
+        },
+        "Left": {
+          "path": "ref/models/hero1/artwork/定稿四视图-V3/02-left.png",
+          "crop": null,
+          "sha256": "fcc812ff6bea8c04d8d7d49310cc905957e5ee919c4b10522c77d8ed32042a8d"
+        },
+        "Right": {
+          "path": "ref/models/hero1/artwork/定稿四视图-V3/03-right.png",
+          "crop": null,
+          "sha256": "502eeabf0b5b974ff522b2b1794a744d8c228c2aeca9a6b14d00e0c9691d57ef"
+        },
+        "Back": {
+          "path": "ref/models/hero1/artwork/定稿四视图-V3/04-back.png",
+          "crop": null,
+          "sha256": "ccf412399bc0ab5ea92bc72ebdfe68e1568e4240e55435639afa3c50111c22ca"
+        }
+      },
+      "pairs": {},
+      "projections": {}
+    },
+    "video": "production/.local/hero1/cape/v11/motion.mp4",
+    "migrated": true,
+    "append_sources": [
+      "Hero1-Helmet.blend"
+    ]
+  },
+  "historical": true
+}

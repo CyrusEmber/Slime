@@ -41,7 +41,7 @@ Open `scenes/pcg_test.tscn` with F6 to inspect
 the island from the first configured camera shot without spawning the slime.
 Use 1–4 for inspection views and R to reload.
 
-F5, F6 on `scenes/play_test.tscn` and `./run-slime.ps1` start the [survival game](inventory.md#island-survival) at the west terrace den. The island validates the catalog and builds the [PCG recipes](procedural-props.md#beach-recipes) directly. Open the GM panel with Tab for forms, anchor crawling, weather, HUD visibility and restart. Use [Water](water.md#ocean-regions) to travel, drive the boat and choose the global water preset. Click Restart twice to confirm.
+F5, F6 on `scenes/play_test.tscn` and `./run-slime.ps1` start the [survival game](inventory.md#island-survival) at the west terrace den. The island validates the catalog and builds the [PCG recipes](procedural-props.md#beach-recipes) directly. Open the GM panel with F3 for forms, anchor crawling, weather, HUD visibility and restart. Use [Water](water.md#ocean-regions) to travel, drive the boat and choose the global water preset. Click Restart twice to confirm.
 
 The survival generator uses `beach_seed` for the terrain props and a separate random stream per habitat for ground cover. It scales coastal anchors around the island origin, reserves the outpost deck and ramp footprints and builds static contacts from the same placed rock and trunk meshes at LOD2. The demo displays [source meshes](procedural-props.md#survival-demo-source-meshes) at all distances. The collision proxies stay fixed. Verify with `./verify.ps1 island_playground slime_cargo survival_transactions phase_three_loop homestead`.
 
@@ -66,9 +66,9 @@ Only automated tests instantiate `tests/shore_fixture.gd`. These controls exerci
 
 The `island_cycle` test uses 9 in the shore fixture to exercise [forms](forms.md) and [inventory](inventory.md). This clears the test balls.
 
-Hold W and Ctrl as water through the gap. Take clay with E, reverse through the gap and approach the kiln on the right. G fires one clay in 2.5 seconds. E collects the shell. B pauses for inventory, Q releases an item and C eats matching food. Use F to change form. Run at the left wall as armored stone, sink offshore as either rigid form and float or dive as water. Further left, push the box, squeeze under the tunnel roof or try the ramp and step. Z toggles anchor crawling in water form. Hold Shift to roll while it is enabled. Use 0 for a fall above the den. The 9 shortcut returns to the den without restoring energy.
+Hold W and Ctrl as water through the gap. Take clay with E, reverse through the gap and approach the kiln on the right. G fires one clay in 2.5 seconds. E collects the shell. B opens the inventory during play, Q releases an item and C eats matching food. Use F to change form. Run at the left wall as armored stone, sink offshore as either rigid form and float or dive as water. Further left, push the box, squeeze under the tunnel roof or try the ramp and step. Z toggles anchor crawling in water form. Hold Shift to roll while it is enabled. Use 0 for a fall above the den. The 9 shortcut returns to the den without restoring energy.
 
-The main island doubles the original 7.3 by 5.5 m base radii before applying the western extension. The den stays fixed. The central lake shares the terrain mesh, collision and water bed. Its radii are 3.65 and 2.75 m and its central depth is 1.35 m at sea level. Use Tab > Water > Overview > Lake > Go to reach the bank. The isolated shore trials keep their original scale and terrain.
+The main island doubles the original 7.3 by 5.5 m base radii before applying the western extension. The den stays fixed. The central lake shares the terrain mesh, collision and water bed. Its radii are 3.65 and 2.75 m and its central depth is 1.35 m at sea level. Use F3 > Water > Overview > Lake > Go to reach the bank. The isolated shore trials keep their original scale and terrain.
 
 The west stretch, terrace origin and drop height live in `data/environment.json#west`. Run `./verify.ps1 island_cycle island_playground` for both sets of controls.
 

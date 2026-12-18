@@ -1,0 +1,58 @@
+extends "res://tools/probe_survival.gd"
+
+
+func _run() -> void:
+	await _learn_water()
+	if not _passed:
+		quit(1)
+		return
+	await _shot("pulse")
+	Input.action_press("crawl")
+	_check("out", await _move(&"move_forward", func(): return _at().z < -4.75, 900))
+	Input.action_release("crawl")
+	await _go(0.95, -4.85)
+	await _press(&"cargo_collect")
+	_check("harvest", _count("berry") == 1)
+	await _go(0.0, -4.5)
+	Input.action_press("crawl")
+	_check("back", await _move(&"move_back", func(): return _at().z > 1.2, 1400))
+	Input.action_release("crawl")
+	await _go(0, 4.1)
+	_check("home", route.colony.at_den() and _count("berry") == 1)
+	await _press(&"cargo_release")
+	await _go(3.2, 4.1)
+	await _go(8.9, 1.35)
+	await _ticks(180)
+	_check("empty_refill", state.water_amount == state.evolution.capacity and bag.carried.is_empty())
+	await _go(4.0, 1.35)
+	await _go(0, 1.25)
+	Input.action_press("crawl")
+	_check("second_trip", await _move(&"move_forward", func(): return _at().z < -4.75, 900))
+	Input.action_release("crawl")
+	await _go(0.95, -4.85)
+	await _gm_action("primitive")
+	await _press(&"cargo_collect")
+	await _go(3.2, -4.85)
+	await _go(8.9, -1.35)
+	await _ticks(180)
+	_check("clay_side_refill", state.water_amount == state.evolution.capacity and _count("berry") == 1)
+	await _gm_action("water")
+	_check("rebuild", state.form_id == "water" and bag.carried.is_empty())
+	await _go(3.2, -4.85)
+	await _go(0, -4.5)
+	Input.action_press("crawl")
+	_check("rebuild_return", await _move(&"move_back", func(): return _at().z > 1.2, 1400))
+	Input.action_release("crawl")
+	await _go(0, 4.1)
+	_check("returned_empty", route.colony.at_den() and bag.carried.is_empty())
+	quit(0 if _passed else 1)
+
+
+func _gm_action(button_name: String) -> void:
+	await _key(KEY_F3)
+	var menu := route.get_node("SlimePhysics")
+	var button := menu.find_child(button_name, true, false) as Button
+	_check("gm_" + button_name, button.is_visible_in_tree() and not button.disabled)
+	await _click_control(button)
+	await _key(KEY_F3)
+	await _ticks(4)

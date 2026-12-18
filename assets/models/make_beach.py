@@ -326,7 +326,7 @@ def export(scene, sculpt):
         if lods := part_lods(name, parts[name]):
             parts[name]["lods"] = lods
     (HERE/"beach_parts.json").write_text(json.dumps(parts, separators=(",", ":"))+"\n")
-    bpy.data.libraries.write(str(HERE/"source"/"beach_parts.blend"), {scene}, compress=True)
+    bpy.data.libraries.write(str(HERE.parents[1] / "production/models/beach/model.blend"), {scene}, compress=True)
 
 
 def build():

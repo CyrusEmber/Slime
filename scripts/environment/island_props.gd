@@ -19,6 +19,7 @@ var _lod: PropLod
 var _collision: StaticBody3D
 var _outpost: Rect2
 var _ramp: Rect2
+var _campfire: Rect2
 
 
 func build(host: Node3D, environment: Dictionary, library: MaterialLibrary, layout := {}) -> bool:
@@ -50,6 +51,7 @@ func build(host: Node3D, environment: Dictionary, library: MaterialLibrary, layo
 	if not layout.is_empty():
 		_outpost = layout.outpost.grow(0.85)
 		_ramp = layout.ramp.grow(0.52)
+		_campfire = layout.get("campfire", Rect2())
 		_regions = Node3D.new()
 		_regions.name = "SurvivalLandscape"
 		_collision = StaticBody3D.new()
@@ -224,7 +226,7 @@ func _strandline(center: Vector2) -> Array[Dictionary]:
 
 
 func _reserved(point: Vector2) -> bool:
-	return _outpost.has_point(point) or _ramp.has_point(point)
+	return _outpost.has_point(point) or _ramp.has_point(point) or _campfire.has_point(point)
 
 
 func _habitat_edges(habitats: Dictionary) -> Array[Dictionary]:

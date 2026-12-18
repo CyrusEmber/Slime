@@ -1,0 +1,122 @@
+{
+  "model": "hero1",
+  "part": "cape",
+  "version": "v9",
+  "inputs": {
+    "evidence_record": {
+      "label": "V9",
+      "rank": 9,
+      "views": {
+        "Back": {
+          "path": "production/models/hero1/parts/cape/history/v9/Back.png",
+          "sha256": "dba244a903291ea6b7f663db199ce4558b8ba2974207e851edf920258818b39b",
+          "original": "screenshots/review/20261218-001753-hero1-hood-nape/v2/Back.png"
+        },
+        "Detail": {
+          "path": "production/models/hero1/parts/cape/history/v9/Detail.png",
+          "sha256": "337b835f733d301d42815014ec11dbaaa0d68d2f6f0d19c2cdc0b67f70667077",
+          "original": "screenshots/review/20261218-001753-hero1-hood-nape/v2/Detail.png"
+        },
+        "Front": {
+          "path": "production/models/hero1/parts/cape/history/v9/Front.png",
+          "sha256": "d54d0752a92339a0b8c77ebb08561ec9ec18caa5273cd11ca8ddf0f46fcdb689",
+          "original": "screenshots/review/20261218-001753-hero1-hood-nape/v2/Front.png"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/cape/history/v9/Left.png",
+          "sha256": "08d43fe9ecb1f76b17ba0a411c31aa3ccbe33a65dddc9815398982a625d1fab9",
+          "original": "screenshots/review/20261218-001753-hero1-hood-nape/v2/Left.png"
+        },
+        "Right": {
+          "path": "production/models/hero1/parts/cape/history/v9/Right.png",
+          "sha256": "884abf2054e1cee60fca609c9e18da4958c8b3c631439ab3949310103d5bb0e9",
+          "original": "screenshots/review/20261218-001753-hero1-hood-nape/v2/Right.png"
+        }
+      },
+      "folder": "hero1_cape_v9",
+      "changes": "历史评审留图 · 20261218-001753-hero1-hood-nape",
+      "video": {
+        "path": "production/.local/hero1/cape/v9/motion.mp4",
+        "sha256": "d3cde5e1659c463980d50edfe25851790372f1777c689354be62a3bc57182b22",
+        "original": "screenshots/review/20261218-001753-hero1-hood-nape/v2/motion.mp4"
+      },
+      "issues": [
+        "历史退稿 · 相交，同轮工程已保留，与留图的版本对应关系待核实"
+      ],
+      "candidate": {
+        "path": "production/.local/hero1/cape/v9/model.blend",
+        "sha256": "04524957937bac7a05df2cb95d150cf1efb9d9ea3d66c6f01ffb692a7e4b78cc",
+        "original": "screenshots/review/20261218-001753-hero1-hood-nape/rejected-intersections.blend",
+        "status": "rejected"
+      }
+    },
+    "blend": "production/.local/hero1/cape/v9/model.blend",
+    "blend_sha256": "04524957937bac7a05df2cb95d150cf1efb9d9ea3d66c6f01ffb692a7e4b78cc",
+    "blocked": "疑似退稿，来源未确认",
+    "display": {
+      "label": "V9",
+      "rank": 9,
+      "changes": "历史评审留图 · 20261218-001753-hero1-hood-nape",
+      "issues": [
+        "历史退稿 · 相交，同轮工程已保留，与留图的版本对应关系待核实"
+      ],
+      "views": {
+        "Back": {
+          "path": "production/models/hero1/parts/cape/history/v9/Back.png",
+          "crop": null,
+          "sha256": "dba244a903291ea6b7f663db199ce4558b8ba2974207e851edf920258818b39b"
+        },
+        "Detail": {
+          "path": "production/models/hero1/parts/cape/history/v9/Detail.png",
+          "crop": null,
+          "sha256": "337b835f733d301d42815014ec11dbaaa0d68d2f6f0d19c2cdc0b67f70667077"
+        },
+        "Front": {
+          "path": "production/models/hero1/parts/cape/history/v9/Front.png",
+          "crop": null,
+          "sha256": "d54d0752a92339a0b8c77ebb08561ec9ec18caa5273cd11ca8ddf0f46fcdb689"
+        },
+        "Left": {
+          "path": "production/models/hero1/parts/cape/history/v9/Left.png",
+          "crop": null,
+          "sha256": "08d43fe9ecb1f76b17ba0a411c31aa3ccbe33a65dddc9815398982a625d1fab9"
+        },
+        "Right": {
+          "path": "production/models/hero1/parts/cape/history/v9/Right.png",
+          "crop": null,
+          "sha256": "884abf2054e1cee60fca609c9e18da4958c8b3c631439ab3949310103d5bb0e9"
+        }
+      },
+      "refs": {
+        "Front": {
+          "path": "ref/models/hero1/artwork/01-定稿.png",
+          "crop": null,
+          "sha256": "eec5fab11603cc58d05237fd0edd31e18141501ec7b320c956244119ff732224"
+        },
+        "Left": {
+          "path": "ref/models/hero1/artwork/定稿四视图-V3/02-left.png",
+          "crop": null,
+          "sha256": "fcc812ff6bea8c04d8d7d49310cc905957e5ee919c4b10522c77d8ed32042a8d"
+        },
+        "Right": {
+          "path": "ref/models/hero1/artwork/定稿四视图-V3/03-right.png",
+          "crop": null,
+          "sha256": "502eeabf0b5b974ff522b2b1794a744d8c228c2aeca9a6b14d00e0c9691d57ef"
+        },
+        "Back": {
+          "path": "ref/models/hero1/artwork/定稿四视图-V3/04-back.png",
+          "crop": null,
+          "sha256": "ccf412399bc0ab5ea92bc72ebdfe68e1568e4240e55435639afa3c50111c22ca"
+        }
+      },
+      "pairs": {},
+      "projections": {}
+    },
+    "video": "production/.local/hero1/cape/v9/motion.mp4",
+    "migrated": true,
+    "append_sources": [
+      "Hero1-Helmet.blend"
+    ]
+  },
+  "historical": true
+}

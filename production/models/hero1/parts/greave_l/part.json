@@ -1,0 +1,130 @@
+{
+  "preview": {
+    "frame": "hero1/greave_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "04 | Greave.L"
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "left",
+    "center_mm": [
+      116.27,
+      19.02,
+      216.2
+    ],
+    "scale_mm": 411
+  },
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "inputs": {
+    "body": "body_6e4fc3ec4e59284d0f55",
+    "adjacent": [
+      "knee_l",
+      "ankle_l"
+    ],
+    "registration": "6b2b4e7690b5a5123be7",
+    "sections": {
+      "world": {
+        "path": "greave_l_world_43fd0e0b385e7dcf0401.json",
+        "unavailable": []
+      }
+    }
+  },
+  "current": "v5",
+  "exports": {
+    "left": {
+      "file": "model.glb",
+      "sha256": "92eaa099091fce9d6e1e3c5e02ad80430c7c7b0abdba48f12b79ae43f70c2160",
+      "frame": "hero1/greave_l/rest-m",
+      "mirrored": false
+    }
+  },
+  "adopted": [
+    "v5"
+  ],
+  "sheets": [
+    {
+      "label": "评审版",
+      "rank": -1,
+      "refs": {
+        "Left": {
+          "path": "production/models/hero1/parts/greave_l/sheets/Greave.png",
+          "crop": [
+            0,
+            46,
+            299,
+            599
+          ],
+          "sha256": "99916197127c161d39f9372ba7db0c8a14f54081db8cc02ff1d42977933799e2"
+        }
+      },
+      "views": {
+        "Left": {
+          "path": "production/models/hero1/parts/greave_l/sheets/Greave.png",
+          "crop": [
+            602,
+            46,
+            299,
+            599
+          ],
+          "sha256": "99916197127c161d39f9372ba7db0c8a14f54081db8cc02ff1d42977933799e2"
+        }
+      },
+      "projections": {
+        "Left": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/left.png",
+          "crop": [
+            524,
+            1430,
+            420,
+            840
+          ],
+          "sha256": "3abad1456658f2c89ec9837a6aefc92feaca811122ab0d77f2d7ecae4560a386"
+        }
+      }
+    },
+    {
+      "label": "原模型",
+      "rank": -2,
+      "refs": {
+        "Left": {
+          "path": "production/models/hero1/parts/greave_l/sheets/Greave.png",
+          "crop": [
+            0,
+            46,
+            299,
+            599
+          ],
+          "sha256": "99916197127c161d39f9372ba7db0c8a14f54081db8cc02ff1d42977933799e2"
+        }
+      },
+      "views": {
+        "Left": {
+          "path": "production/models/hero1/parts/greave_l/sheets/Greave.png",
+          "crop": [
+            301,
+            46,
+            299,
+            599
+          ],
+          "sha256": "99916197127c161d39f9372ba7db0c8a14f54081db8cc02ff1d42977933799e2"
+        }
+      },
+      "projections": {
+        "Left": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/left.png",
+          "crop": [
+            524,
+            1430,
+            420,
+            840
+          ],
+          "sha256": "3abad1456658f2c89ec9837a6aefc92feaca811122ab0d77f2d7ecae4560a386"
+        }
+      }
+    }
+  ]
+}

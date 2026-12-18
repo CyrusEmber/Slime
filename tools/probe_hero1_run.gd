@@ -1,6 +1,6 @@
 extends "res://tools/probe_hero1_cloth.gd"
 
-const RUN := OUT + "run/"
+var run_dir: String
 const LENGTH := 450
 const SIZE := Vector2i(1280, 720)
 const HIP := Vector3(0, 0.61, 0)
@@ -101,7 +101,7 @@ func _save_run() -> void:
 		return
 	var image := view.get_texture().get_image()
 	image.convert(Image.FORMAT_RGB8)
-	failed = image.save_png(RUN + "run_%03d.png" % shot) != OK or failed
+	failed = image.save_png(run_dir + "run_%03d.png" % shot) != OK or failed
 	written += 1
 	shot = -1
 
@@ -175,8 +175,9 @@ func _stride(frame: int) -> void:
 func _run() -> void:
 	if not await _fit():
 		return
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(RUN))
-	runner = _load_glb("../hero1_run/Runner.glb")
+	run_dir = capture_dir + "run/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(run_dir))
+	runner = _load_glb("res://production/models/hero1/parts/run/model.glb")
 	root.add_child(runner)
 	for part in ["Upper", "Forearm", "Thigh", "Knee", "Shin", "Boot"]:
 		var other := runner.get_node(part).duplicate()
@@ -187,8 +188,8 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 	_sample()
 	var hanging_z: float = _measure(0.2)[2]
-	var log_file := FileAccess.open(RUN + "stride.csv", FileAccess.WRITE)
-	var poses := FileAccess.open(RUN + "motion.f32", FileAccess.WRITE)
+	var log_file := FileAccess.open(run_dir + "stride.csv", FileAccess.WRITE)
+	var poses := FileAccess.open(run_dir + "motion.f32", FileAccess.WRITE)
 	poses.store_32(Cloth.COLUMNS)
 	poses.store_32(Cloth.ROWS)
 	poses.store_buffer(rig.rest.to_byte_array())

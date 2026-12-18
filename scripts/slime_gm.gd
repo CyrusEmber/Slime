@@ -3,7 +3,7 @@ extends Node
 ## Gameplay-only controls around the shared soft-body and jump editors.
 const GMTheme := preload("res://scripts/gm_theme.gd")
 const FORMS := {
-	"water": "Water form", "stone": "Armor", "rock": "Rock", "fire": "Fire", "resonance": "Resonance",
+	"primitive": "Primitive", "water": "Water form", "stone": "Armor", "rock": "Rock", "fire": "Fire", "resonance": "Resonance",
 }
 
 var _menu: CanvasLayer
@@ -11,6 +11,8 @@ var _player: Node3D
 var _course: Node3D
 var _island: Node3D
 var _forms := HBoxContainer.new()
+var _water_hint := Label.new()
+var _water_quote: Dictionary = {}
 var _tools := HBoxContainer.new()
 var _restart: Button
 var _water_title := Label.new()
@@ -60,6 +62,7 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_regions = _island.get_node_or_null("OceanRegions")
 	_button(_tools, "WaterPanel", "Water", _toggle_water).add_theme_color_override("font_color", GMTheme.BLUE)
 	_button(_tools, "HUD", "HUD", _toggle_hud)
+	_button(_tools, "VSync", "VSync", _toggle_vsync).tooltip_text = "切换垂直同步，本次运行生效。"
 	_restart = _button(_tools, "Restart", "Restart", _confirm_restart)
 	_restart.add_theme_color_override("font_color", Color("ffad9d"))
 	_insert(content, HSeparator.new(), 3)
@@ -82,6 +85,8 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_button(bar, "ResetPressure", "Reset", _reset_pressure).size_flags_horizontal = Control.SIZE_SHRINK_END
 	for property in menu._body_fields:
 		menu._body_fields[property].value_changed.connect(_preview.bind(property))
+	_insert(content, _water_hint, 7)
+	_water_hint.hide()
 	player.switch_blocked.connect(_blocked)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
@@ -132,7 +137,19 @@ func _button(row: Control, id: String, title: String, action: Callable) -> Butto
 	return button
 
 
+func _toggle_vsync() -> void:
+	var disabled := DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if disabled else DisplayServer.VSYNC_DISABLED)
+	_sync_vsync()
+
+
+func _sync_vsync() -> void:
+	var disabled := DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED
+	_tools.get_node("VSync").text = "VSync Off" if disabled else "VSync On"
+
+
 func refresh() -> void:
+	_sync_vsync()
 	var water: bool = _player.form_id == "water"
 	for id: String in FORMS:
 		var button := _forms.get_node(id) as Button
@@ -155,6 +172,26 @@ func refresh() -> void:
 	_menu.get_node("%ShowJump").visible = water
 	_menu.get_node("%Defaults").visible = water
 	_menu._status.hide()
+	_refresh_water()
+
+
+func _process(_delta: float) -> void:
+	if _menu.get_node("Overlay").visible:
+		_refresh_water()
+
+
+func _refresh_water() -> void:
+	if _player.evolution.is_empty() or _player.form_id == "water":
+		_water_hint.hide()
+		return
+	_water_quote = _player.water_preview()
+	var reason: String = _player.water_requirement(_water_quote, false)
+	var button := _forms.get_node("water") as Button
+	button.disabled = not reason.is_empty()
+	button.text = "Water" if _player.water_learned else "Water (locked)"
+	button.tooltip_text = reason
+	_water_hint.text = _player.water_cost_text() + "\n" + reason
+	_water_hint.show()
 
 
 func _change_burn(value: float) -> void:
@@ -164,7 +201,10 @@ func _change_burn(value: float) -> void:
 
 
 func _select(id: String) -> void:
-	if _player.profiles.has(id):
+	if id == "water" and not _player.evolution.is_empty():
+		if _player.water_learned and not _water_quote.is_empty():
+			_player.queue_water(_water_quote, false)
+	elif _player.profiles.has(id):
 		_player.pending_form = id
 
 

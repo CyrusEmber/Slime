@@ -16,7 +16,37 @@ func setup(catalog: Dictionary, bag: Node3D, view: Node3D, race: Node3D, origin:
 	_race = race
 	for source: Dictionary in catalog.habitats.values():
 		add_habitat(source, origin)
+		if source.id == "chia" and bag.terrain != null:
+			_seed_bank(origin)
 	refill()
+
+
+func _seed_bank(origin: Vector3) -> void:
+	var island: Node3D = _bag.terrain
+	var source: Dictionary = _catalog.habitats.chia
+	var level: float = _bag.water.level
+	for side in [1.0, -1.0]:
+		var z: float = origin.z + side * 1.35
+		var found := false
+		for i in 120:
+			var x: float = origin.x + i * 0.1
+			var depth: float = level - island.height_at(x, z)
+			if depth < 0.18 or depth > 0.32:
+				continue
+			var bank := Vector3(x - 0.8, island.height_at(x - 0.8, z), z)
+			if bank.y <= level or bank.y - level > 0.55:
+				continue
+			found = true
+			if side > 0:
+				var plot := plant_plot(source, bank, true)
+				var seed: RigidBody3D = plot.items.front()
+				seed.get_child(1).transform = Transform3D.IDENTITY
+				seed.position = Vector3(x, level, z)
+				seed.freeze = false
+				_update(plot, 0.0)
+			break
+		if not found:
+			push_error("No reachable shallow bank on side %s" % side)
 
 
 func add_habitat(source: Dictionary, origin: Vector3) -> void:
@@ -107,7 +137,7 @@ func _update(plot: Dictionary, delta: float) -> void:
 	for i in plot.kinds.size():
 		var x: float = (i - (plot.kinds.size() - 1) * 0.5) * 0.38
 		var pickup := _fruit(plot.kinds[i], plot.at + Vector3(x, 0.32, 0))
-		if pickup.cargo_tile > 0 and plot.visual.has_node("Heads"):
+		if plot.visual.has_node("Heads"):
 			_view.seat_pickup(pickup, plot.at)
 		plot.items.append(pickup)
 	_show_harvest(plot)

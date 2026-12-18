@@ -1,0 +1,53 @@
+{
+  "id": "shared",
+  "files": [
+    {
+      "path": "ref/models/shared/artwork/last-ember/crest-standard-and-fractured.png",
+      "sha256": "7cd213b69cd80e2963ee8212da9c3a4dd99153003932a3f5505ee2126a17e551",
+      "original": "ref/art-direction/last-ember/crest-standard-and-fractured.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/shared/artwork/last-ember/crest-studies.png",
+      "sha256": "d4d01e228aa41ac1147044d1e0688e7edc103610bc748f24fce9fd7fc7b54340",
+      "original": "ref/art-direction/last-ember/crest-studies.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/shared/artwork/survival-models/01-plants.png",
+      "sha256": "5aaf3bb256a9a05845bcc35d0e422bbb1b24321132bf35eaecc00d9b98b57264",
+      "original": "ref/art-direction/survival-models/01-plants.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/shared/artwork/survival-models/02-harvest.png",
+      "sha256": "466cd7a33e8d063cd3016f7e27a336a530a904ccbb196238e48c8760c7a7a28e",
+      "original": "ref/art-direction/survival-models/02-harvest.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/shared/artwork/survival-models/03-products.png",
+      "sha256": "4d6f31e53ae61c2c4a59ff055f242345bec15a0e9380eb78618c44f85c9ad5a9",
+      "original": "ref/art-direction/survival-models/03-products.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/shared/artwork/survival-models/04-home.png",
+      "sha256": "0fe4c604b4fda4905f9ef28e1c3ff9b15ff4d0e79fca0f313bdb56371d341de6",
+      "original": "ref/art-direction/survival-models/04-home.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/shared/artwork/survival-models/prompts.md",
+      "sha256": "f831715384df390b910e1e8113f6f80b5a6b085d156ee33c23090a2f2bb7b241",
+      "original": "ref/art-direction/survival-models/prompts.md",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/shared/artwork/survival-models/README.md",
+      "sha256": "beb60391036c1f6d505e2282ffafc022e7bf11d1963f64910893a77307faa16c",
+      "original": "ref/art-direction/survival-models/README.md",
+      "role": "artwork"
+    }
+  ]
+}

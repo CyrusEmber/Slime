@@ -1,0 +1,11 @@
+{
+  "id": "beach",
+  "title": "海滩组件",
+  "sources": {
+    "beach_parts": {
+      "path": "production/models/beach/model.blend",
+      "sha256": "776190426cb3246842d3602c407c9dbaf087181a1c12f024a1b3c8ef7a3d5158"
+    }
+  },
+  "parts": {}
+}

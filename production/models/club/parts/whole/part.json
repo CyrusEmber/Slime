@@ -1,0 +1,10 @@
+{
+  "models": [
+    {
+      "source": "original",
+      "rank": 0,
+      "label": "游戏模型"
+    }
+  ],
+  "current": null
+}

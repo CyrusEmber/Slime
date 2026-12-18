@@ -27,6 +27,68 @@ var _title: Label
 var _description: Label
 var _stats: Label
 var _uses: Label
+var _core_panel: PanelContainer
+var _water_info: Label
+var _confirm: Button
+var _quote: Dictionary = {}
+
+
+func _build_core(core: Slot) -> void:
+	core.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	core.tooltip_text = "Life core   ·   Inspect water"
+	core.gui_input.connect(_inspect_core)
+	_core_panel = _panel()
+	_core_panel.name = "WaterPreview"
+	add_child(_core_panel)
+	_core_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_core_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_core_panel.offset_top = 12
+	_core_panel.hide()
+	var content := VBoxContainer.new()
+	_core_panel.add_child(content)
+	_water_info = _label("", 16)
+	content.add_child(_water_info)
+	var buttons := HBoxContainer.new()
+	content.add_child(buttons)
+	_confirm = Button.new()
+	_confirm.pressed.connect(_confirm_water)
+	buttons.add_child(_confirm)
+	var later := Button.new()
+	later.text = "Later"
+	later.pressed.connect(_set_inventory_open.bind(false))
+	buttons.add_child(later)
+
+
+func _inspect_core(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_quote = _player.water_preview()
+		_core_panel.show()
+		_refresh_core()
+		_core_panel.reset_size()
+
+
+func _process(_delta: float) -> void:
+	if _core_panel and _core_panel.visible and not _quote.is_empty():
+		_refresh_core()
+
+
+func _refresh_core() -> void:
+	var missing: String = _player.water_requirement(_quote, true)
+	_water_info.text = "Life core   ·   Gel %.1f s   ·   Sunberry %d\n%s\n%s" % [
+			_player.gel_time_left, _resources.inventory_summary().counts.get("berry", 0),
+			_player.water_cost_text(), missing]
+	_confirm.text = "Rebuild Water" if _player.water_learned else "Assimilate Water"
+	_confirm.disabled = not missing.is_empty()
+
+
+func _confirm_water() -> void:
+	if not _core_panel.visible or _confirm.disabled:
+		return
+	if _player.queue_water(_quote, true):
+		_set_inventory_open(false)
+	else:
+		_confirm.disabled = true
+		_water_info.text = "Inventory changed. Inspect the core again."
 
 
 func setup(player: Node3D, resources: Node3D, game_hud: CanvasLayer) -> void:
@@ -55,17 +117,25 @@ func _input(event: InputEvent) -> void:
 		_set_inventory_open(not _menu.visible)
 
 
+func close_game_menu() -> void:
+	_set_inventory_open(false)
+
+
 func _set_inventory_open(open: bool) -> void:
 	if not open:
 		if get_viewport().gui_is_dragging():
 			get_viewport().gui_cancel_drag()
 		_details.hide()
-	var gm := get_node_or_null("../SlimePhysics")
-	if open and gm != null and gm.get_node("Overlay").visible:
-		gm._close()
+		if _core_panel:
+			_core_panel.hide()
+			_quote = {}
+	if open:
+		get_tree().call_group(&"open_game_menu", "close_game_menu")
+		add_to_group(&"open_game_menu")
+	else:
+		remove_from_group(&"open_game_menu")
 	_menu.visible = open
 	_energy_card.visible = not open
-	get_tree().paused = open
 	if open:
 		_hud_was_visible = _game_hud != null and _game_hud.visible
 		if _hud_was_visible:
@@ -183,6 +253,10 @@ func _show_details(slot: Slot) -> void:
 	_category.text = spec.category.to_upper()
 	_title.text = spec.label
 	_description.text = spec.description
+	if _resources.oil_reaction != null and slot.kind == _resources.oil_reaction.settings.item_id:
+		_description.text += " Primitive can eat one even at full volume."
+		if not _resources.oil_reaction.can_eat():
+			_description.text += " Wait for the current oil reaction to finish."
 	_stats.text = "Mass   %d g" % roundi(spec.mass_kg * 1000.0)
 	if spec.nutrition > 0:
 		_stats.text += "      Nutrition   %d" % spec.nutrition
@@ -272,6 +346,8 @@ func _build_inventory() -> void:
 			var core := Slot.new()
 			core.is_core = true
 			_grid.add_child(core)
+			if not _player.evolution.is_empty():
+				_build_core(core)
 		else:
 			_slots.append(_add_slot(_grid))
 	if not _resources.space_bag.is_empty():

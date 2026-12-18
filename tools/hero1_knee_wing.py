@@ -9,7 +9,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 root = Path(__file__).resolve().parents[1]
-out = root/'assets/models/production/hero1/work/hero1_knee_lower'
+out = root/'production/.local/hero1/build/hero1_knee_lower'
 out.mkdir(parents=True,exist_ok=True)
 sys.path.insert(0, str(root / "tools"))
 from hero1_source import open_armor

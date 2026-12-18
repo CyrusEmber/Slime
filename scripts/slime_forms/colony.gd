@@ -13,6 +13,8 @@ var player: Node3D
 var resources: Node3D
 var home: Companion
 var follower: Companion
+var heat_pass := preload("res://scripts/slime_forms/family_heat.gd").new()
+var campfire := preload("res://scripts/slime_forms/campfire.gd").new()
 var foraging := Foraging.new()
 var garden := preload("res://scripts/slime_forms/homestead.gd").new()
 var hud: CanvasLayer
@@ -27,6 +29,19 @@ var catalog: Dictionary
 var _notification := ""
 var _remaining := 0.0
 var _preview_volume := 0.0
+enum Visit { IDLE, WARM, HARVEST, PRESENT, DIGEST }
+
+var visit := Visit.IDLE
+var dinner_cargo: Array[RigidBody3D] = []
+var leftovers: Array[RigidBody3D] = []
+var visit_cooldown := 0.0
+var reunion := 0.0
+var _warmed := false
+var _introduced := false
+var _visit_time := 0.0
+var _absent := 0.0
+var _plot: Dictionary
+var _serving: RigidBody3D
 var _body_frame := -1
 
 
@@ -36,6 +51,7 @@ func setup(state: Node3D, inventory: Node3D, origin: Vector3, spawn: Vector3,
 	settings = config
 	player = state
 	player.form_changed.connect(_body_changed)
+	player.water_blocked.connect(_notify)
 	resources = inventory
 	resources.food_override = "berry"
 	settings.growth_per_berry = catalog.items.berry.nutrition / 100.0
@@ -56,12 +72,18 @@ func setup(state: Node3D, inventory: Node3D, origin: Vector3, spawn: Vector3,
 	hud = _view.hud
 	add_child(foraging)
 	foraging.setup(resources, settings.foraging, origin, _den)
+	campfire.name = "Campfire"
+	add_child(campfire)
+	campfire.setup(self)
+	add_child(heat_pass)
 	add_child(garden)
 	garden.setup(self, origin, _den, _bowl)
 	_update_view()
 
 
-func _body_changed(_id: String, _body: Node3D) -> void:
+func _body_changed(id: String, _body: Node3D) -> void:
+	if id == "water" and player.water_pulse == 1.0:
+		_notify("Water ready   ·   Hold Ctrl to squeeze through the gap")
 	# Jolt publishes the new soft body's vertices on the following tick.
 	_body_frame = Engine.get_physics_frames()
 
@@ -88,6 +110,12 @@ func _physics_process(delta: float) -> void:
 	var adult := _home_grown()
 	foraging.refresh_fruit(delta)
 	if is_instance_valid(home):
+		visit_cooldown = maxf(0.0, visit_cooldown - delta)
+		for i in range(leftovers.size() - 1, -1, -1):
+			if not _available(leftovers[i]):
+				leftovers.remove_at(i)
+		if visit != Visit.IDLE and not campfire.lit and dinner_cargo.is_empty():
+			_end_visit()
 		home.brain.update(delta)
 	foraging.step_rabbit(delta, player.body.body_center(), adult)
 	if is_instance_valid(follower) and _body_frame != Engine.get_physics_frames():
@@ -96,16 +124,19 @@ func _physics_process(delta: float) -> void:
 
 
 func approach_meal(delta: float) -> void:
-	home.tend_den(_bowl, true, delta)
-	if (home.position - _bowl).length_squared() < 0.65 * 0.65:
-		garden.feed(home, settings.initial_limit)
+	var site := {} if garden.nutrition > 0 else garden.sites.meal()
+	var target: Vector3 = _bowl if site.is_empty() else site.at + Vector3.UP * 0.12
+	home.tend_den(target, true, delta)
+	if (home.position - target).length_squared() < 0.65 * 0.65:
+		garden.feed(home, settings.initial_limit, site)
 		_notify("Fed    ·    Home slime grew to %d" % roundi(home.volume * 100))
 		if _home_grown():
 			_notify("Fully grown   ·   Your home slime can now gather sunberries", 5.0)
 
 
 func at_den() -> bool:
-	return player.body.body_center().distance_to(_den) <= float(settings.den_reach_m)
+	var center: Vector3 = player.body.body_center()
+	return center.distance_to(_den) <= float(settings.den_reach_m) or not garden.sites.nearest(["gel_nest"], center, settings.den_reach_m).is_empty()
 
 
 func _use_core() -> void:
@@ -145,9 +176,15 @@ func _use_core() -> void:
 	baby.brain = Brain.attach(baby, COMPANION_TREE, self)
 	if stays:
 		home = baby
+		home.oil_reaction = Companion.OilReaction.new(catalog.oil_reaction)
+		for plot: Dictionary in garden.crops.plots:
+			if plot.id == catalog.oil_reaction.habitat_id:
+				_plot = plot
+				break
 		_notify("Home slime born   ·   It eats from a fired shell. Use V at the nest.", 7.0)
 	else:
 		follower = baby
+		follower.oil_reaction = Companion.OilReaction.new(catalog.oil_reaction)
 		_notify("Companion born   ·   It will follow you")
 
 
@@ -156,11 +193,173 @@ func _required() -> int:
 
 
 func _home_grown() -> bool:
-	return is_instance_valid(home) and home.volume >= float(settings.initial_limit)
+	if not is_instance_valid(home):
+		return false
+	home.adult = home.adult or home.volume >= float(settings.initial_limit)
+	return home.adult
+
+
+func _available(item: RigidBody3D) -> bool:
+	return is_instance_valid(item) and item in resources.loose and item.freeze and item.kind == catalog.oil_reaction.item_id
+
+
+func can_visit() -> bool:
+	if not campfire.lit or visit_cooldown > 0.0 or foraging._retry > 0.0:
+		return false
+	return visit != Visit.IDLE or not _warmed or (home.oil_reaction.can_eat() and (
+			not leftovers.is_empty() or (not _plot.is_empty() and _plot.items.any(_available))))
+
+
+func _end_visit() -> void:
+	visit = Visit.IDLE
+	_visit_time = 0.0
+	_absent = 0.0
+	_serving = null
+	visit_cooldown = catalog.oil_reaction.visit_cooldown_s
+
+
+func _approach(target: Vector3, delta: float) -> bool:
+	if foraging.route_blocked(home, target):
+		for item in dinner_cargo:
+			item.freeze = false
+			resources.loose.append(item)
+		dinner_cargo.clear()
+		_end_visit()
+		visit_cooldown = foraging._retry
+		return false
+	return home.forage(target, settings.foraging.home_mps, delta)
+
+
+func _carry_dinner() -> void:
+	for i in dinner_cargo.size():
+		dinner_cargo[i].position = home.position + Vector3(0, 0.68, (i - 0.5) * 0.42)
+
+
+func deliver(delta: float) -> void:
+	if dinner_cargo.is_empty():
+		foraging.travel(home, false, delta)
+		return
+	if not _approach(campfire.dinner, delta):
+		_carry_dinner()
+		return
+	for i in dinner_cargo.size():
+		var item := dinner_cargo[i]
+		item.position = campfire.dinner + Vector3(-0.24, item.radius, -0.58 - i * 0.42)
+		resources.loose.append(item)
+		leftovers.append(item)
+	dinner_cargo.clear()
+	visit = Visit.PRESENT
+
+
+func visit_fire(delta: float) -> void:
+	var config: Dictionary = catalog.oil_reaction
+	if visit == Visit.IDLE:
+		if not _warmed:
+			visit = Visit.WARM
+		else:
+			visit = Visit.HARVEST if leftovers.is_empty() else Visit.PRESENT
+	match visit:
+		Visit.HARVEST:
+			if not _plot.items.any(_available):
+				_end_visit()
+			elif _approach(_plot.at, delta):
+				for item in _plot.items:
+					if _available(item):
+						resources.loose.erase(item)
+						item.get_child(1).transform = Transform3D.IDENTITY
+						dinner_cargo.append(item)
+						if dinner_cargo.size() == 2:
+							break
+				_carry_dinner()
+		Visit.PRESENT:
+			if leftovers.is_empty() or (_serving != null and _serving not in leftovers):
+				_end_visit()
+			elif _approach(campfire.dinner, delta):
+				_present(delta)
+		Visit.DIGEST, Visit.WARM:
+			if visit == Visit.DIGEST and home.oil_reaction.elapsed < config.film_onset_s + config.intervention_s:
+				_approach(campfire.dinner, delta)
+			elif _approach(campfire.warming, delta) and campfire.warm_at(home.position):
+				_visit_time += delta
+				if _visit_time >= maxf(config.presentation_s, campfire.PERIOD + campfire.FLIGHT):
+					_warmed = true
+					_end_visit()
+
+
+func _present(delta: float) -> void:
+	_serving = leftovers.front()
+	if not _introduced:
+		var center: Vector3 = player.body.body_center()
+		var ray := PhysicsRayQueryParameters3D.create(home.position, center, 1, [player.body.body_rid()])
+		if center.distance_to(home.position) > 4.0 or not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			_absent += delta
+			_visit_time = 0.0
+			if _absent >= catalog.oil_reaction.presentation_s:
+				_end_visit()
+			return
+		_visit_time += delta
+		if _visit_time < catalog.oil_reaction.presentation_s:
+			return
+	if not _available(_serving) or not home.oil_reaction.start_meal():
+		_end_visit()
+		return
+	resources.loose.erase(_serving)
+	leftovers.erase(_serving)
+	var nutrition: float = catalog.items[_serving.kind].nutrition / 100.0
+	home.grow(minf(nutrition, settings.initial_limit - home.volume))
+	_serving.queue_free()
+	_serving = null
+	_introduced = true
+	_visit_time = 0.0
+	visit = Visit.DIGEST
+
+
+func step_companion_heat(child: Companion, delta: float, point: Vector3, power: float) -> void:
+	var oil := child.oil_reaction
+	var burning := oil.burning
+	var rinsing := oil.rinse_pending
+	var loss := oil.step(delta)
+	if not burning and not rinsing:
+		loss += oil.receive_heat(delta, point, power)
+	if loss > 0.0:
+		child.grow(-minf(loss, maxf(0.0, child.volume - settings.child_volume)))
+	if child != home:
+		return
+	if burning and not oil.burning:
+		reunion = catalog.oil_reaction.presentation_s
+	elif not burning and oil.burning:
+		_end_visit()
+
+
+func escape_heat(delta: float) -> void:
+	var target := campfire.escape
+	var away := (home.position - campfire.global_position) * Vector3(1, 0, 1)
+	var goal := Vector3(target.x, home.position.y, target.z)
+	if away.dot(goal - home.position) < -0.001 or foraging._blocked(home.position, goal):
+		var side := Vector3.FORWARD if away.z <= 0.0 else Vector3.BACK
+		target = home.position + (away.normalized() + side).normalized()
+		target.y = _den.y
+		if foraging._blocked(home.position, Vector3(target.x, home.position.y, target.z)):
+			return
+	home.forage(target, settings.foraging.home_mps * 2.0, delta)
+
+
+func reunite(delta: float) -> void:
+	reunion = maxf(0.0, reunion - delta)
+	var parent: Vector3 = player.body.body_center()
+	var target := parent if parent.distance_to(_den) <= 4.0 else _den
+	target.y = _den.y
+	target += ((home.position - target) * Vector3(1, 0, 1)).normalized() * settings.follow_distance_m
+	if not foraging._blocked(home.position, Vector3(target.x, home.position.y, target.z)):
+		home.forage(target, settings.foraging.home_mps * 2.0, delta)
 
 
 func _use_bowl() -> void:
-	if player.body.body_center().distance_to(_bowl) > float(settings.bowl_reach_m):
+	var center: Vector3 = player.body.body_center()
+	var site := garden.sites.nearest(["bowl", "nutrient_pool"], center, settings.bowl_reach_m)
+	if not site.is_empty() and (not bowl_ready or center.distance_to(site.at) <= center.distance_to(_bowl)):
+		garden.pour(site)
+	elif center.distance_to(_bowl) > float(settings.bowl_reach_m):
 		_notify("Move closer to the nest")
 	elif not bowl_ready:
 		bowl_ready = resources.consume_carried("fired_shell", 1)
@@ -196,6 +395,12 @@ func _hint() -> String:
 			return "E   Take the sunberry your home slime brought back"
 	if not mature:
 		if player.volume_ratio < float(settings.initial_limit) - 0.00001:
+			if not player.water_learned:
+				if player.gel_time_left > 0.0:
+					return "B  Inspect life core   ·   Refill in shallows and carry a Sunberry"
+				return "Water locked   ·   Soak chia in the lake to the right   ·   C  Eat gel"
+			if player.form_id != "water":
+				return "F3  Rebuild Water   ·   Hold Ctrl to squeeze through the gap"
 			return "Hold Ctrl through the gap   ·   C to eat sunberries   ·   E to take clay"
 		return "X   Awaken the core" if at_den() else "Core ready   ·   Return to the den"
 	# Only the first split is guided. X still opens the optional follower preview.
@@ -207,9 +412,16 @@ func _hint() -> String:
 
 
 func _update_view() -> void:
-	if player.form_id == "water":
+	_view.draw_water(player, resources.touches_water(player.body))
+	if player.form_id in ["primitive", "water"]:
 		var body: Node3D = player.body
-		_view.draw_core(body.body_surface_material(), body.body_center(), player.volume_ratio, mature)
+		_view.draw_core(body.body_surface_material(), body.body_center(), player.volume_ratio, mature, player.water_pulse)
+	var status := "Water %.1f" % player.water_amount
+	if player.gel_time_left > 0.0:
+		status += "   ·   Gel %.1f s" % player.gel_time_left
+	if is_instance_valid(resources.eat_target):
+		status += "   ·   C  Eat " + resources.item_label(resources.eat_target.kind)
 	_view.refresh(_hint(), preview, mature, is_instance_valid(home), is_instance_valid(follower),
 			bowl_ready, bowl_full, _home_grown(), resources.inventory_summary().counts)
+	_view._summary.text += "\n" + status
 	garden.refresh()

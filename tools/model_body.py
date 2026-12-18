@@ -26,7 +26,7 @@ def estimate(report, surfaces):
     else:
         hints = {'shoulder': (162, 4, 910), 'elbow': (218, -20, 737), 'wrist': (280, 0, 640),
                  'hip': (105, 0, 610), 'knee': (105, -18, 372), 'ankle': (105, 21, 78)}
-        reference = 'output/hero1_run/run.gd'
+        reference = 'production/.local/hero1/run/run.gd'
     chains = [('hip', 'knee', 'ankle'), ('shoulder', 'elbow', 'wrist')]
     points = np.concatenate([s.points for s in surfaces])
     joints = {}

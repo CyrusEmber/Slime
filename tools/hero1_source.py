@@ -51,7 +51,7 @@ def setup_studio(scene, stage):
 def open_armor(root, stage, *, keep_studio=False):
     if not bpy.app.background:
         raise RuntimeError('Use background Blender for part builds')
-    path = root / 'assets/models/source/Hero1-Armor.blend'
+    path = Model.load(root,'hero1').source(root,'armor')
     bpy.ops.wm.open_mainfile(filepath=str(path), load_ui=False, use_scripts=False)
     scene = bpy.context.scene
     cap = bpy.data.objects['Knee.Cap.L']

@@ -19,8 +19,8 @@ owner_files:
   - assets/models/demo_high/fault_1.res
   - assets/models/demo_high/boulder_0.res
   - assets/models/demo_high/boulder_1.res
-  - assets/models/source/harvest.blend
-  - assets/models/source/harvest_lods.blend
+  - production/models/harvest/model.blend
+  - production/models/harvest/harvest_lods.blend
   - assets/models/harvest/plant_berry_bush.res
   - assets/models/harvest/plant_wheat.res
   - assets/models/harvest/plant_chia.res
@@ -34,7 +34,7 @@ owner_files:
   - assets/textures/shore_relief.png
   - assets/textures/palm_grain.png
   - scripts/environment/shore_rock.gd
-  - assets/models/source/beach_parts.blend
+  - production/models/beach/model.blend
   - assets/models/beach_parts.json
   - assets/shaders/environment/beach_shell.gdshader
   - assets/shaders/environment/beach_stone.gdshader
@@ -64,7 +64,7 @@ Build reusable grass, stone, shell and palm variants and group prop placements i
 - `scripts/environment/island_props.gd` combines `data/props.json` and `data/beach_props.json` for the PCG island. `scripts/environment/prop_recipes.gd` requires an explicit `shape` for every recipe. `get_parts` returns the cached meshes and material ids selected by the placement seed.
 - `scripts/environment/mesh_batch.gd` groups placements with `asset`, `seed`, `transform` and optional `tint`, `custom_data` and `lod_group`. The caller attaches batches by region. Dry tufts from the meadow and strandline share batches after sampling. Submerged tufts stay separate. For seabed rocks, `lod_group = "shelf"` lets large shelves and small debris select different levels while sharing variant meshes.
 - The [PCG beach patch](../design/world/pcg.md) replaces the inspection palm and scatters two outcrops and a shoreline boulder around the existing palm anchor. The local height gradient sets the bank direction. Sedge grows around each outcrop’s transformed mesh bounds. Rebuilding bakes a 256×256 local contact mask from the placements for the sand shader. The inspection patch is visual only. The [survival demo](islet-environment.md#island-playground) uses the same recipes with static collision for trunks and rocks. Shore trials keep their original palm and collider.
-- Edit `data/props.json` or `data/beach_props.json` and press R in `pcg_test` (F6) to rebuild. Keys 1–4 show the overview, base of the tree, crown and a view along the bank. Compare with the [asset sheet](../../ref/art-direction/island-beach/02-beach-props.png).
+- Edit `data/props.json` or `data/beach_props.json` and press R in `pcg_test` (F6) to rebuild. Keys 1–4 show the overview, base of the tree, crown and a view along the bank. Compare with the [asset sheet](../../ref/environment/island-beach/02-beach-props.png).
 
 ### Survival demo source meshes
 
@@ -89,7 +89,7 @@ The inspection island uses three explicit meshes for each rock, palm part, grass
 
 ### Harvest LOD preview
 
-Rebuild with `blender --factory-startup -b --python-exit-code 1 -P assets/models/make_harvest_lods.py`, then run the Godot console executable with `--path . --script res://tools/bake_harvest.gd`. Blender checks geometry, attachments and budgets before writing `assets/models/source/harvest_lods.blend` and the intermediate `screenshots/harvest/lod/harvest_lods.json`. The bake writes four compressed resources in `assets/models/harvest/`. The standalone preview loads species on first use. Live instances share meshes. The source high-poly file stays untouched. In Blender enable one LOD collection at a time for viewport and render.
+Rebuild with `blender --factory-startup -b --python-exit-code 1 -P assets/models/make_harvest_lods.py`, then run the Godot console executable with `--path . --script res://tools/bake_harvest.gd`. Blender checks geometry, attachments and budgets before writing `production/models/harvest/harvest_lods.blend` and the intermediate `screenshots/harvest/lod/harvest_lods.json`. The bake writes four compressed resources in `assets/models/harvest/`. The standalone preview loads species on first use. Live instances share meshes. The source high-poly file stays untouched. In Blender enable one LOD collection at a time for viewport and render.
 
 Create a fresh `harvest_lod.gd` node and call `setup(id)` once with `plant_berry_bush`, `plant_wheat`, `plant_chia` or `plant_fungi`. The base includes soil. Individual `items` retain their transforms and visibility when their meshes change. All parts switch together at projected heights of 28%, 11.5% and 4.2% of viewport height, with a relative 9% margin in each direction.
 

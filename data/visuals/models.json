@@ -4,6 +4,7 @@
   {"id": "item_clay","representation": "shared","item_id": "clay"},
   {"id": "item_fired_shell","representation": "shared","item_id": "fired_shell"},
   {"id": "item_berry","representation": "pickup","meshes": {"berry":"berry"},"color": "#ff953d"},
+  {"id": "item_oil_fruit","representation": "primitive","shape": "sphere","color": "#e9ba55"},
   {"id": "item_seed","representation": "pickup","meshes": {"grain":"grain","chia_seed":"chia_seed"},"color": "#e9ba55"},
   {"id": "item_mycelium","representation": "pickup","meshes": {"mycelium":"mycelium","substrate":"mycelium"},"color": "#fff1cd"},
   {"id": "item_mushroom","representation": "pickup","meshes": {"mushroom":"mushroom"},"color": "#dca268"},

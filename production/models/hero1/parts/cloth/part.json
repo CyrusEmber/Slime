@@ -1,0 +1,14 @@
+{
+  "current": "v3",
+  "exports": {
+    "center": {
+      "file": "model.glb",
+      "frame": "hero1/cloth/rest-m",
+      "sha256": "907362a77cc02189f55ec013e4698a4a27b35c5a7be320c4cbad9bd3724db7ba",
+      "mirrored": false
+    }
+  },
+  "adopted": [
+    "v3"
+  ]
+}

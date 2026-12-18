@@ -1,13 +1,16 @@
 """Read pinned local evidence without rendering or writing."""
 import json
+import struct
 from dataclasses import asdict
 from pathlib import Path
 
 if __package__:
-    from .model_records import PRODUCTION, Model, Revision, completed_revisions, digest, local, identifier, rank
+    from .model_spatial import glb_summary
+    from .model_records import PRODUCTION, section_path, REFERENCES, history, unit, Model, Revision, completed_revisions, digest, local, identifier, rank
     from .model_body import anchor, key
 else:
-    from model_records import PRODUCTION, Model, Revision, completed_revisions, digest, local, identifier, rank
+    from model_spatial import glb_summary
+    from model_records import PRODUCTION, section_path, REFERENCES, history, unit, Model, Revision, completed_revisions, digest, local, identifier, rank
     from model_body import anchor, key
 
 
@@ -32,9 +35,13 @@ def review_states(folder):
 
 
 def resolve(root, model, part, selector):
-    folder = local(root, PRODUCTION / identifier(model) / 'parts' / identifier(part))
+    folder = local(root, unit(model, part))
     if not folder.is_dir():
         raise ValueError(f'Unknown subject: {model}/{part}')
+    if selector == 'current':
+        selector=read(folder/'part.json').get('current')
+        if not selector:
+            raise ValueError('尚未设为当前')
     if selector == 'accepted':
         decisions = local(folder, 'review.json')
         selector = read(decisions).get('accepted_version') if decisions.exists() else None
@@ -46,7 +53,7 @@ def resolve(root, model, part, selector):
             raise ValueError(f'No completed revision: {model}/{part}')
         return latest
     rank(selector)
-    path = local(folder, selector)
+    path = local(history(folder), selector)
     if not (path / 'version.json').is_file():
         raise ValueError(f'Unknown revision: {model}/{part}/{selector}')
     return Revision.read(root, path)
@@ -59,7 +66,7 @@ def art_design(revision):
     return revision.design
 
 
-def references(root, revision):
+def references(root, revision, views=None):
     design = art_design(revision)
     index_id = revision.inputs.get('registration')
     if design != revision.design and index_id == '2bfce06cbbc0a85b92a5':
@@ -67,7 +74,7 @@ def references(root, revision):
         index_id = 'c3904369b6b0b60abb65'
     if not index_id:
         return {}
-    path = local(root, PRODUCTION / revision.model / 'reference' / design / 'registered' / (index_id+'.json'))
+    path = local(root, REFERENCES / revision.model / 'registration' / design / 'registered' / (index_id+'.json'))
     if not path.exists():
         return {}
     index = read(path)
@@ -75,14 +82,23 @@ def references(root, revision):
         raise ValueError(f'Conflicting registration: {path}')
     result = {}
     for row in index['views']:
-        if row['part'] != revision.part:
+        if row['part'] != revision.part or (views is not None and row['view'] not in views):
             continue
+        if 'directory' in row:
+            row['directory'] = (REFERENCES/revision.model/'registration'/design/'parts'/revision.part/row['view']/row['id']).as_posix()
         view = row['view']
         if view in result:
             result[view] = {'visibility': 'ambiguous', 'reason': 'Multiple registrations'}
             continue
         if row['visibility'] != 'missing':
-            master = local(root, row['master'])
+            master = local(root,row['master'])
+            if not master.is_file():
+                index_path = local(root,REFERENCES/revision.model/'reference.json')
+                if index_path.is_file():
+                    asset = next((f for f in read(index_path)['files'] if f['role']=='artwork'
+                                  and f['sha256']==row['master_sha256']),None)
+                    if asset:
+                        master = local(root,asset['path'])
             if not master.is_file() or digest(master) != row['master_sha256']:
                 row.update(visibility='stale', reason='Register changed master '+row['master'])
             for file, sha in row['files'].items():
@@ -124,13 +140,142 @@ def assembly_records(root, revision):
                    gaps_mm={k: v['sampled_gap_mm'] for k, v in check['static']['checks'].items()})
 
 
-def context(root, model, part, selector, views, focus, interval=None, frame='world', design=None, feature=None):
+def indexed_images(root, home, result, views):
+    """Supplement migrated records without rewriting immutable history."""
+    folder = local(home, 'evidence/' + result['revision'])
+    path = local(folder, 'index.json')
+    if not path.is_file():
+        return
+    index = read(path)
+    source = result['inputs']
+    blend = local(root, source['blend'])
+    camera = local(folder, 'camera.json')
+    valid = (source['blend_sha256'] == index['blend_sha256'] and
+             (not blend.exists() or digest(blend) == index['blend_sha256']) and
+             camera.is_file() and digest(camera) == index['camera_sha256'])
+    if not blend.exists():
+        result['gaps'].append(dict(state='missing', input='snapshot'))
+    result.update(design=index['design'], art_from=index['art_from'])
+    for view in views:
+        for role, item in index['views'].get(view, {}).items():
+            if any(i['role'] == role and i['view'] == view for i in result['images']):
+                continue
+            image = local(root, item['path'])
+            if (role == 'render' and not valid) or not image.is_file() or digest(image) != item['sha256']:
+                result['gaps'].append(dict(view=view, state='stale', input=role))
+                continue
+            result['images'].append(dict(item, role=role, view=view))
+
+
+def part_originals(root, model, part):
+    directory = REFERENCES / identifier(model) / 'originals' / identifier(part)
+    folder = local(root, directory)
+    catalog = local(root, REFERENCES / model / 'reference.json')
+    registered = {Path(item['path']): item for item in
+                  (read(catalog).get('files', []) if catalog.is_file() else [])
+                  if directory in Path(item['path']).parents}
+    files = {p.relative_to(root) for p in folder.rglob('*') if p.is_file()}
+    formats = {'.glb', '.gltf', '.fbx', '.obj', '.blend'}
+    has_model = any(p.suffix.lower() in formats for p in files)
+    rows = []
+    for path in sorted(files | registered.keys()):
+        if path.suffix.lower() not in formats and (path.suffix.lower() != '.zip' or has_model):
+            continue
+        if reason := registered.get(path, {}).get('known_defect'):
+            rows.append(dict(path=path.as_posix(), status='excluded', reason=reason))
+            continue
+        file = local(root, path)
+        row = dict(path=path.as_posix(), status='missing')
+        rows.append(row)
+        if not file.is_file():
+            continue
+        sha = digest(file)
+        row['status'] = ('new' if path not in registered else
+                         'registered' if sha == registered[path]['sha256'] else 'changed')
+        if path.suffix.lower() == '.glb':
+            try:
+                row['geometry'] = glb_summary(file)
+            except (ValueError, KeyError, IndexError, TypeError, struct.error, OverflowError):
+                row['geometry'] = 'unavailable'
+    return rows
+
+
+def working_context(root, model, part, selector, views, focus, *options, skip_originals=False):
+    home = local(root, unit(model, part))
+    config = local(home, 'part.json')
+    current = read(config).get('current') if config.is_file() else None
+    originals = None if skip_originals else part_originals(root, model, part)
+    draft = local(root, Path('production/.local') / model / part / 'draft.blend')
+    if selector == 'current' and not current and (originals or draft.is_file()):
+        result = brief_context(root, dict(id=f'{model}/{part}/unselected', revision=None,
+                               focus=focus, images=[], gaps=[dict(state='missing', input='current')]), views)
+    else:
+        result = context(root, model, part, selector, views, focus, *options, brief=True,
+                         skip_originals=skip_originals)
+    result.update(current=current, originals=originals)
+    result.setdefault('revision_source', None)
+    if result.get('draft'):
+        meta = local(root, Path(result['draft']).with_name('draft.json'))
+        result['draft_parent'] = read(meta).get('parent') if meta.is_file() else None
+    return result
+
+
+def brief_context(root, result, views):
+    fields = ('id', 'revision', 'design', 'art_from', 'review', 'issues', 'gaps', 'checks', 'revision_source')
+    brief = {k: result[k] for k in fields if k in result}
+    model, part, version = result['id'].split('/')
+    base = Path('production/.local') / model / part
+    for name, path in [('draft', base / 'draft.blend'), ('snapshot', base / version / 'model.blend')]:
+        if name == 'snapshot' and not result['revision']:
+            continue
+        if local(root, path).is_file():
+            brief[name] = path.as_posix()
+    roles = {'art', 'render'}
+    if 'fit' in result['focus'] or 'profile' in result:
+        roles.update(('glb', 'context'))
+        for key in ('dependencies', 'anchors', 'sections', 'frame', 'units', 'axes'):
+            if key in result:
+                brief[key] = result[key]
+    brief['images'] = [{k: item[k] for k in ('view', 'role', 'path', 'id', 'mirrored', 'visibility', 'quality')
+                        if k in item} for item in result['images'] if item['role'] in roles]
+    for view in views:
+        for role in ('render', 'art'):
+            if not any(i.get('view') == view and i.get('role', i.get('input')) == role
+                       for i in brief['images'] + brief['gaps']):
+                brief['gaps'].append(dict(view=view, state='missing', input=role))
+    return brief
+
+
+def context(root, model, part, selector, views, focus, interval=None, frame='world', design=None, feature=None,
+            *, brief=False, skip_originals=False):
+    home=local(root,unit(model,part))
+    if selector=='current':
+        selector=read(home/'part.json').get('current')
+        if not selector:
+            raise ValueError('尚未设为当前')
+    if selector=='latest' and (home/'history').exists():
+        selector=max((p.parent.name for p in (home/'history').glob('v*/version.json')),key=rank,default='latest')
+    if selector not in ('latest','accepted'):
+        rank(selector)
+        file=local(home,'history/'+selector+'/version.json')
+        if file.exists() and (data:=read(file)).get('historical'):
+            display=data['inputs']['display']
+            images=[]
+            for kind,role in [('views','render'),('refs','art'),('projections','glb')]:
+                for name,item in display[kind].items():
+                    if name.lower() in views and digest(local(root,item['path']))==item['sha256']:
+                        images.append(dict(item,view=name.lower(),role=role))
+            result = dict(id=f'{model}/{part}/{selector}',revision=selector,images=images,focus=focus,
+                        dependencies=data.get('dependencies',{}),issues=display['issues'],inputs=data['inputs'],
+                        gaps=[dict(state='missing',input='未登记标定数据，仅供目视参考')])
+            indexed_images(root, home, result, views)
+            return brief_context(root, result, views) if brief else result
     revision = resolve(root, model, part, selector)
     folder = revision.directory(root)
     base = local(root, PRODUCTION / model / 'spatial' / revision.baseline)
     inputs = revision.inputs
     gaps, images, cameras, anchors = [], [], {}, {}
-    accepted, states = review_states(folder.parent)
+    accepted, states = review_states(local(root,unit(model,part)))
     status, reason = states.get(revision.version, ('pending', ''))
     result = dict(id=revision.id, revision=revision.version, baseline=revision.baseline, design=art_design(revision),
                   build_design=revision.design,
@@ -147,24 +292,29 @@ def context(root, model, part, selector, views, focus, interval=None, frame='wor
                 result['checks']['fit'] = 'failed'
                 result['issues'].extend(f"{hit['interface']} at {hit['degrees']} deg: {hit['triangles']} triangle pairs"
                                         for hit in assembly['issues'])
-    source_ok = True
+    source_ok = not skip_originals
+    manifest = Model.load(root, model)
+    if brief:
+        result['revision_source'] = manifest.sources[revision.source]['path']
     try:
-        Model.load(root, model).source(root, revision.source)
+        if not skip_originals:
+            manifest.source(root, revision.source)
     except (OSError, ValueError) as error:
         gaps.append(dict(state='stale', input=str(error)))
         source_ok = False
     if design and design != art_design(revision):
         gaps.append(dict(state='conflict', input=design, pinned=art_design(revision), reason='Incompatible design'))
-    refs = references(root, revision)
+    refs = references(root, revision, views if brief else None)
+    visual_only = brief and 'fit' not in focus and interval is None and not feature
     body = local(base, inputs['body']+'.json') if 'body' in inputs else None
-    if body and body.exists() and source_ok:
+    if not visual_only and body and body.exists() and source_ok:
         record = read(body)
         if record.pop('id') != inputs['body'] or 'body_'+key(record) != inputs['body'] or record['geometry'] != revision.baseline:
             raise ValueError('Incompatible joint baseline')
         result['body'] = inputs['body']
         for name in inputs.get('adjacent', []):
             anchors[name] = anchor(record, name)
-    else:
+    elif not visual_only:
         gaps.append(dict(state='missing', input='joint baseline'))
 
     def picture(path, role, evidence, quality, visibility='visible', side=revision.side, **extra):
@@ -184,7 +334,7 @@ def context(root, model, part, selector, views, focus, interval=None, frame='wor
             if state in ('occluded', 'partial'):
                 gaps.append(dict(view=view, state=state, input='art', reason='Hidden surfaces unknown'))
         projection = inputs.get('projections', {}).get(view)
-        if projection and source_ok and local(base, projection['path']).exists():
+        if not visual_only and projection and source_ok and local(base, projection['path']).exists():
             path = local(base, projection['path'])
             data = read(path)
             image = local(path.parent, 'source.png')
@@ -195,7 +345,7 @@ def context(root, model, part, selector, views, focus, interval=None, frame='wor
             else:
                 picture(image, 'glb', projection['id'], 'measured', camera=data['inputs']['camera'],
                         membership=data['membership'])
-        else:
+        elif not visual_only:
             gaps.append(dict(view=view, state='missing', input='projection'))
         matches = [(c, m) for c in revision.cameras if c.view.lower() == view for m in revision.media
                    if m.camera == c.id and m.role == 'render']
@@ -205,9 +355,11 @@ def context(root, model, part, selector, views, focus, interval=None, frame='wor
             picture(local(folder, media.path), 'render', revision.id+'/'+media.id, 'pinned', sha256=media.sha256)
         else:
             gaps.append(dict(view=view, state='ambiguous' if matches else 'missing', input='render'))
+    if visual_only:
+        return brief_context(root, result, views)
     entry = inputs.get('sections', {}).get(frame)
-    if entry and source_ok and local(base, entry['path']).is_file():
-        path = local(base, entry['path'])
+    path = section_path(root,revision,entry['path']) if entry and source_ok else None
+    if path and path.is_file():
         sections = read(path)
         if sections['inputs']['geometry'] != revision.baseline or not path.stem.endswith(key(sections['inputs'])):
             raise ValueError('Incompatible sections')
@@ -241,4 +393,4 @@ def context(root, model, part, selector, views, focus, interval=None, frame='wor
         gaps.append(dict(state='missing', input=frame+' sections'))
     result['evidence'] = list(dict.fromkeys([revision.baseline, *[p['id'] for p in images],
                                              *[r['id'] for r in result['sections']]]))
-    return result
+    return brief_context(root, result, views) if brief else result

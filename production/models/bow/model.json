@@ -1,0 +1,15 @@
+{
+  "id": "bow",
+  "title": "弓",
+  "sources": {
+    "original": {
+      "path": "assets/models/Bow.glb",
+      "sha256": "203132aa7b1fc7cf2458b7c31d7b514af7a4c79fa5b44fc1a0fd96f83625b160"
+    }
+  },
+  "parts": {
+    "whole": {
+      "title": "整体模型"
+    }
+  }
+}

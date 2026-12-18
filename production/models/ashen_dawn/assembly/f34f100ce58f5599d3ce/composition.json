@@ -1,0 +1,110 @@
+{
+  "model": "ashen_dawn",
+  "version": "v5",
+  "baseline": "b_53252e04b5432a009dc7",
+  "body": "body_41b6c7ac95636b193aa3",
+  "anchors": {
+    "knee_l": {
+      "parent": "hip_l",
+      "center_mm": [
+        97.07880161898478,
+        -21.771576534264852,
+        530
+      ],
+      "method": "mean of 1-99% section midpoints",
+      "evidence": "tools/ashen_dawn_greave.py",
+      "mesh": "tripo_part_1",
+      "state": "estimated",
+      "hint_mm": [
+        102,
+        -3,
+        530
+      ],
+      "samples": 7,
+      "axes": [
+        [
+          0.9969468489236006,
+          -0.010262996623652631,
+          0.07740575767736174
+        ],
+        [
+          -0.0,
+          0.9913245597797463,
+          0.13143674211381004
+        ],
+        [
+          -0.07808316349446628,
+          -0.13103544588314683,
+          0.9882978961329936
+        ]
+      ],
+      "axis_method": "proximal direction, projected character left, unconfirmed roll"
+    },
+    "ankle_l": {
+      "parent": "knee_l",
+      "center_mm": [
+        123.5463878326118,
+        22.645066000960234,
+        195
+      ],
+      "method": "mean of 1-99% section midpoints",
+      "evidence": "tools/ashen_dawn_greave.py",
+      "mesh": "tripo_part_1",
+      "state": "estimated",
+      "hint_mm": [
+        132,
+        22,
+        195
+      ],
+      "samples": 7,
+      "axes": [
+        [
+          0.9969468489236006,
+          -0.010262996623652631,
+          0.07740575767736174
+        ],
+        [
+          -0.0,
+          0.9913245597797463,
+          0.13143674211381004
+        ],
+        [
+          -0.07808316349446628,
+          -0.13103544588314683,
+          0.9882978961329936
+        ]
+      ],
+      "axis_method": "proximal direction, projected character left, unconfirmed roll"
+    }
+  },
+  "design": "silver_hd",
+  "mode": "trial",
+  "revisions": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v5"
+  },
+  "hashes": {
+    "whole": "c4a5f9752fde850ab9ab91b94e3120cc59615e78576861bd149e09d47f93b8b5",
+    "leg": "c37ca05b76c709638e1aa6d642e6816510085e3426aeb278144179c75b009762",
+    "greave": "015ca13687f2f33713b7fcdbbc25606ced86bad7ecc15db3b11ae1abf4efcbea"
+  },
+  "poses": [
+    0,
+    15,
+    30,
+    45,
+    60,
+    75,
+    90
+  ],
+  "views": [
+    "Front",
+    "Right",
+    "Back"
+  ],
+  "renderer": "aeb142667544fd3abd6ce39d9ceb27d1b52179bc1d3385ee7eb73c38abf5036a",
+  "whole": "assets/models/production/ashen_dawn/parts/whole/v1/legacy/ashen_dawn_01/Ashen Dawn.blend",
+  "leg": "assets/models/production/ashen_dawn/parts/leg_l/v3/legacy/ashen_dawn_03/Ashen Dawn - Left Leg.blend",
+  "greave": "assets/models/production/ashen_dawn/parts/greave_l/v5/Ashen Dawn - Shin.L.blend"
+}

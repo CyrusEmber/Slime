@@ -1,0 +1,19 @@
+{
+  "current": null,
+  "sheets": [
+    {
+      "label": "原始资料",
+      "rank": 0,
+      "views": {
+        "Front": {
+          "path": "ref/models/guard/artwork/moves.png",
+          "sha256": "c93d7b4f7e3882e123a9456bf95e8fa9d743e65e015c2a99c0cfe8ef0cec8139",
+          "original": "ref/models/guard/artwork/moves.png",
+          "crop": null
+        }
+      },
+      "refs": {},
+      "projections": {}
+    }
+  ]
+}

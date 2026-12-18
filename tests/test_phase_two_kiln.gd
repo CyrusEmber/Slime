@@ -32,7 +32,10 @@ func _kiln_trip(course: Node3D, origin: Vector3) -> bool:
 	var clay: bool = course.resources.carried.size() == 1 and course.resources.carried[0].kind == "clay"
 	Input.action_press("crawl")
 	var returned := await _move(&"move_back", func() -> bool:
-		return (course.player.body_center() - origin).z > 3.9, 900)
+		var distance: float = (course.player.body_center() - origin).z
+		if distance > 0.8:
+			Input.action_release("crawl")
+		return distance > 3.9, 900)
 	Input.action_release("crawl")
 	var home := await _move(&"move_right", func() -> bool:
 		return (course.player.body_center() - origin).x > 1.07, 120)

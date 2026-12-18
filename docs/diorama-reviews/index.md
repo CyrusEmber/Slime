@@ -118,6 +118,7 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-13 | opt8_a | f6feb4f | | hero luma_p50=0.446 clip_high=5.425e-06 saturation_mean=0.5345 shadow_hue_deg=97.51 frame_ms=7.875 draw_calls=64 | pending |
 | 2026-12-14 | [Parametric water trial](../../openspec/changes/archive/2026-12-15-add-parametric-water/trial.md) | c4a95e5 + working tree | Native FFT, contact, shoreline trial | hero luma_p50=0.4441 draw_calls=64 reef foam_contrast=0.2132 | historical |
 | 2026-12-14 | [Native water comparison](../../openspec/changes/archive/2026-12-15-add-parametric-water/trial.md#native-water-comparison) | c4a95e5 + working tree | Matched ocean and swim | hero luma_p50=0.4437 draw_calls=64 reef foam_contrast=0.2132 | historical |
+| 2026-12-17 | oilgel_review34 | 45446be | | hero luma_p50=0.5695 clip_high=0 saturation_mean=0.4712 shadow_hue_deg=68.35 frame_ms=5.156 draw_calls=64 | pending |
 
 ## Phase 1 character reviews
 

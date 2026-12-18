@@ -1,0 +1,71 @@
+{
+  "model": "ashen_dawn",
+  "part": "greave_l",
+  "version": "v1",
+  "inputs": {
+    "display": {
+      "label": "V1 留图",
+      "rank": 1,
+      "changes": "",
+      "issues": [],
+      "views": {
+        "Front": {
+          "path": "production/models/ashen_dawn/parts/greave_l/history/v2/legacy/ashen_dawn_02/Assembly-Plate01-Front.png",
+          "crop": null,
+          "sha256": "5022d7abc9ed35ebd2d5526405423e4e70c34aa541bde674d469e8e0a5e4afd0"
+        },
+        "Back": {
+          "path": "production/models/ashen_dawn/parts/greave_l/history/v2/legacy/ashen_dawn_02/Assembly-Plate01-Back.png",
+          "crop": null,
+          "sha256": "a698d1353b5c0dcb8d2afe312eb0ca0b7d85eaa3476c91e5d0fbbbc319d2eeca"
+        },
+        "Left": {
+          "path": "production/models/ashen_dawn/parts/greave_l/history/v2/legacy/ashen_dawn_02/Assembly-Plate01-Left.png",
+          "crop": null,
+          "sha256": "771aff50a0e735c4a37437dc3f058efbae096f0a015d2c307b083146004695c2"
+        },
+        "Oblique": {
+          "path": "production/models/ashen_dawn/parts/greave_l/history/v2/legacy/ashen_dawn_02/Assembly-Plate01-Oblique.png",
+          "crop": null,
+          "sha256": "9aba2a2dc6abf555e361ab9eaaf6ff742ae31dc6d4596fe90ce373ab76bc670d"
+        }
+      },
+      "refs": {
+        "Front": {
+          "path": "production/models/ashen_dawn/parts/greave_l/history/v2/legacy/ashen_dawn_02/Greave-review.png",
+          "crop": [
+            0,
+            24,
+            240,
+            480
+          ],
+          "sha256": "7e166efe066fc83a247311a7359964e0a026db1d636d81fd2e5442e513d03142"
+        },
+        "Left": {
+          "path": "production/models/ashen_dawn/parts/greave_l/history/v2/legacy/ashen_dawn_02/Greave-review.png",
+          "crop": [
+            0,
+            528,
+            240,
+            480
+          ],
+          "sha256": "7e166efe066fc83a247311a7359964e0a026db1d636d81fd2e5442e513d03142"
+        },
+        "Back": {
+          "path": "production/models/ashen_dawn/parts/greave_l/history/v2/legacy/ashen_dawn_02/Greave-review.png",
+          "crop": [
+            0,
+            1032,
+            240,
+            480
+          ],
+          "sha256": "7e166efe066fc83a247311a7359964e0a026db1d636d81fd2e5442e513d03142"
+        }
+      },
+      "pairs": {},
+      "projections": {}
+    },
+    "migrated": true
+  },
+  "historical": true
+}

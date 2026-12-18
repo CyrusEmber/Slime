@@ -26,7 +26,7 @@
 
 **「残日余烬」以左图 A 为标准圣徽，右图 B 为破碎圣徽。** 两版沿用同一个轮廓。面向圣徽看，日环从钟面六点到九点缺去四分之一，双瓣圣火仍在原本的圆心。
 
-![残日余烬圣徽对照图，左侧 A 为标准印记，右侧 B 的日环、日芒与火焰都有裂痕](../../../ref/art-direction/last-ember/crest-standard-and-fractured.png)
+![残日余烬圣徽对照图，左侧 A 为标准印记，右侧 B 的日环、日芒与火焰都有裂痕](../../../ref/models/shared/artwork/last-ember/crest-standard-and-fractured.png)
 
 | 部位 | 造型约定 | 信仰含义 |
 |---|---|---|
@@ -38,7 +38,7 @@
 
 **B · 破碎圣徽**　用于神迹圣物的设计参考。裂纹贯穿日环，长芒边缘崩缺，连圣火的右瓣也有一道裂口。可以让玩家猜想，人们世代描摹的是他们心目中的神，圣地供奉的才是神如今的模样。
 
-造型从[早期八款探索图](../../../ref/art-direction/last-ember/crest-studies.png)中的 08 继续演变，最终采用后续简化稿 05 的镂空日芒。尖拱装饰呼应[人类村庄](../../../ref/art-direction/creek-sunset/09-gothic-village.png)的建筑。
+造型从[早期八款探索图](../../../ref/models/shared/artwork/last-ember/crest-studies.png)中的 08 继续演变，最终采用后续简化稿 05 的镂空日芒。尖拱装饰呼应[人类村庄](../../../ref/environment/creek-sunset/09-gothic-village.png)的建筑。
 
 ## 人造圣物与神迹
 

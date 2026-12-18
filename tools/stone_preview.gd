@@ -15,7 +15,7 @@ func _capture() -> void:
 		push_error("Supply a filename-safe capture label.")
 		quit(1)
 		return
-	var reference := Image.load_from_file(ProjectSettings.globalize_path("res://ref/ref.png"))
+	var reference := Image.load_from_file(ProjectSettings.globalize_path("res://ref/models/rock_slime/artwork/ref.png"))
 	if reference == null or reference.is_empty():
 		push_error("Missing reference image.")
 		quit(1)

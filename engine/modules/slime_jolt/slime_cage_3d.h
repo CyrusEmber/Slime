@@ -1,0 +1,18 @@
+#pragma once
+
+#include "scene/3d/physics/soft_body_3d.h"
+
+// Reuse Godot's RID ownership, layer filters, transforms and native mesh upload.
+class SlimeCage3D : public SoftBody3D {
+	GDCLASS(SlimeCage3D, SoftBody3D);
+
+protected:
+	static void _bind_methods();
+
+public:
+	SlimeCage3D();
+	~SlimeCage3D();
+	bool set_tetrahedra(const PackedVector3Array &p_points, const PackedInt32Array &p_cells);
+	void set_stretch(float p_height, float p_softness);
+	Dictionary get_metrics() const;
+};

@@ -12,52 +12,45 @@ from tools import model_board as board
 class ModelBoardTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.folder = self.root / 'output/knight_helmet_v2'
-        self.folder.mkdir(parents=True)
-        (self.folder / 'Front.png').write_bytes(b'render')
-        (self.folder / 'shape.blend').write_bytes(b'original')
 
-    def test_scan_versions_and_references(self):
-        ref = self.root / 'ref/knight/helmet'
-        ref.mkdir(parents=True)
-        (ref / 'Front.png').write_bytes(b'art')
-        second = self.folder.with_name('knight_helmet_v10')
-        second.mkdir()
-        for file in ['Draft-Front.png', 'After-Front.png', 'Before-Front.png', 'Ref-Front.png']:
-            (second / file).touch()
-        self.folder.with_name('knight_whole_v1').mkdir()
-        self.folder.with_name('other_helmet_v1').mkdir()
-        data, files = board.scan(self.root)
-        self.assertEqual([m['id'] for m in data['models']], ['knight', 'other'])
-        whole, helmet = data['models'][0]['parts']
-        self.assertEqual(whole['id'], 'whole')
-        self.assertEqual(whole['versions'][0]['views'], {})
-        new, old = helmet['versions']
-        self.assertEqual([new['label'], old['label']], ['V10', 'V2'])
-        self.assertEqual(files[new['views']['Front'][0]], second / 'After-Front.png')
-        self.assertEqual(files[new['refs']['Front'][0]], second / 'Ref-Front.png')
-        self.assertEqual(files[old['refs']['Front'][0]], ref / 'Front.png')
+    def test_unregistered_output_is_ignored(self):
+        stale=self.root/'output/hero1_helmet_v99'
+        stale.mkdir(parents=True)
+        (stale/'Front.png').write_bytes(b'old')
+        self.assertFalse(board.scan(self.root)[0]['models'])
 
-    def test_shoulder_history_and_whole(self):
-        for name in ['hero1_shoulders_v4', 'hero1_shoulders_v5', 'hero1_cloth_v2']:
-            self.folder.with_name(name).mkdir()
-        (self.folder.with_name('hero1_shoulders_v5') / 'V4-Front.png').touch()
-        (self.folder.with_name('hero1_cloth_v2') / 'take_416.png').touch()
-        data, files = board.scan(self.root)
-        whole, shoulders, cloth = data['models'][0]['parts']
-        self.assertEqual(whole['versions'][0]['views']['Front'][1], [960, 0, 480, 800])
-        self.assertEqual(whole['versions'][0]['folder'], '')
-        self.assertEqual(cloth['versions'][0]['folder'], 'hero1_cloth_v2')
-        v5, v4 = shoulders['versions']
-        self.assertEqual(v5['views'], {})
-        self.assertEqual(files[v4['views']['Front'][0]].name, 'V4-Front.png')
-        board.move(self.root, 'hero1_shoulders_v4', False)
-        data, _ = board.scan(self.root)
-        self.assertEqual(len(data['models'][0]['parts'][1]['versions']), 1)
+    def test_review_media(self):
+        base = self.root / 'screenshots'
+        subject = base / 'review/跳跃'
+        for version in ('v2', 'v10', 'draft'):
+            path = subject / version
+            path.mkdir(parents=True)
+            (path / 'motion.mp4').write_bytes(b'movie')
+        for name in ('base', 'trial', 'broken'):
+            folder = base / 'islet' / name
+            folder.mkdir(parents=True)
+            (folder / 'hero.png').touch()
+        (folder / 'meta.json').write_text('{')
+        meta = base / 'islet/trial/meta.json'
+        meta.write_text(json.dumps(dict(label='trial', baseline='base', shots=['hero', '../escape'])))
+        data, images = board.scan(self.root)
+        rounds, custom = [m for m in data['models'] if m.get('gallery')]
+        a, b = rounds['parts'][0]['versions']
+        self.assertEqual(set(a['views']), {'hero'})
+        self.assertEqual(images[b['views']['hero'][0]], base / 'islet/base/hero.png')
+        versions = custom['parts'][0]['versions']
+        self.assertEqual([v['label'] for v in versions], ['v10', 'v2'])
+        self.assertTrue(all(not v['views'] and v['video'] for v in versions))
+        self.assertEqual(images[versions[0]['video']], subject / 'v10/motion.mp4')
+        meta.write_text(json.dumps(dict(label='trial', baseline='../base', shots=['hero'])))
+        self.assertEqual([m['name'] for m in board.scan(self.root)[0]['models'] if m.get('gallery')], ['自定义对比'])
 
     def test_video_ranges(self):
-        folder = self.folder.with_name('hero1_cloth_v2')
-        folder.mkdir()
+        folder = self.root / 'screenshots/review/demo/v1'
+        folder.mkdir(parents=True)
+        second=folder.with_name('v2')
+        second.mkdir()
+        (second/'motion.mp4').write_bytes(b'0123456789')
         (folder / 'motion.mp4').write_bytes(b'0123456789')
         http = self.enterContext(board.server(self.root))
         threading.Thread(target=http.serve_forever, daemon=True).start()
@@ -76,38 +69,10 @@ class ModelBoardTest(unittest.TestCase):
             self.assertEqual(error.exception.code, status)
             error.exception.close()
 
-    def test_archive_restore(self):
-        http = self.enterContext(board.server(self.root))
-        threading.Thread(target=http.serve_forever, daemon=True).start()
-        self.addCleanup(http.shutdown)
-        base = f'http://127.0.0.1:{http.server_port}'
 
-        def post(action, name, origin=base):
-            req = Request(base + action, json.dumps(name).encode(), {'Origin': origin, 'Content-Type': 'application/json'})
-            try:
-                with urlopen(req, timeout=5) as response:
-                    return json.load(response)
-            except HTTPError as err:
-                err.close()
-                raise
-
-        with urlopen(base + '/api', timeout=5) as response:
-            v = json.load(response)['models'][0]['parts'][0]['versions'][0]
-        with urlopen(base + '/image/' + v['views']['Front'][0], timeout=5) as response:
-            self.assertEqual(response.read(), b'render')
-        with self.assertRaises(HTTPError) as failed:
-            post('/archive', self.folder.name, 'http://example.org')
-        self.assertEqual(failed.exception.code, 403)
-        with self.assertRaises(HTTPError):
-            post('/archive', '../output/' + self.folder.name)
-        self.assertTrue(post('/archive', self.folder.name))
-        self.assertFalse(self.folder.exists())
-        self.assertEqual(board.scan(self.root)[0]['archive'][0]['name'], self.folder.name)
-        self.folder.mkdir()
-        with self.assertRaises(HTTPError) as failed:
-            post('/restore', self.folder.name)
-        self.assertEqual(failed.exception.code, 409)
-        self.folder.rmdir()
-        self.assertTrue(post('/restore', self.folder.name))
-        self.assertEqual((self.folder / 'shape.blend').read_bytes(), b'original')
-        self.assertEqual(board.scan(self.root)[0]['archive'], [])
+        for action in ('archive','restore'):
+            request=Request(base+'/'+action,data=b'{}',headers={'Content-Type':'application/json','Origin':base})
+            with self.assertRaises(HTTPError) as error:
+                urlopen(request,timeout=5)
+            self.assertEqual(error.exception.code,403)
+            error.exception.close()

@@ -3,6 +3,13 @@ extends Node3D
 const Cap := preload("res://scripts/slime_forms/practice_cap.gd")
 const Effects := preload("res://scripts/slime_forms/water_attack_view.gd")
 
+class RinseTarget extends Area3D:
+	var oil: RefCounted
+
+	func water_hit(_amount: int, _direction: Vector3) -> void:
+		oil.rinse_pending = true
+
+var _rinse_target: RinseTarget
 var _player: Node3D
 var _colony: Node3D
 var _camera: Camera3D
@@ -45,6 +52,8 @@ func _body_changed(id: String, body: Node3D) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if get_tree().has_group(&"open_game_menu"):
+		return
 	if _player.form_id != "water" or _colony.preview or _recovery > 0.0 or _pending != &"":
 		return
 	if event is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -56,7 +65,31 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 
+func _sync_rinse_target() -> void:
+	var home: Node3D = _colony.home
+	if not is_instance_valid(home):
+		return
+	var oil: RefCounted = home.oil_reaction
+	var active: bool = oil.exposed() or oil.burning
+	if active and not is_instance_valid(_rinse_target):
+		_rinse_target = RinseTarget.new()
+		_rinse_target.oil = oil
+		_rinse_target.collision_mask = 0
+		_rinse_target.monitoring = false
+		var collider := CollisionShape3D.new()
+		var sphere := SphereShape3D.new()
+		sphere.radius = 1.0
+		collider.shape = sphere
+		_rinse_target.add_child(collider)
+		home.add_child(_rinse_target)
+	if is_instance_valid(_rinse_target):
+		_rinse_target.position = home._body.position
+		_rinse_target.scale = Vector3.ONE * home._radius
+		_rinse_target.collision_layer = Cap.LAYER if active else 0
+
+
 func _physics_process(delta: float) -> void:
+	_sync_rinse_target()
 	_recovery = maxf(0.0, _recovery - delta)
 	_advance_marbles(delta)
 	if _body_frame == Engine.get_physics_frames():

@@ -1,0 +1,15 @@
+{
+  "id": "slime_ball",
+  "title": "史莱姆",
+  "sources": {
+    "original": {
+      "path": "assets/models/slime_ball.glb",
+      "sha256": "492d6f7fad64f8253c535df2e09ec4009b36dc7519d6b393747bafd426c9e15f"
+    }
+  },
+  "parts": {
+    "whole": {
+      "title": "整体模型"
+    }
+  }
+}

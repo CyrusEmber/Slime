@@ -1,6 +1,13 @@
 ---
 owner_files:
   - scripts/slime_forms/resources.gd
+  - scripts/slime_forms/oil_reaction.gd
+  - scripts/slime_forms/oil_view.gd
+  - scripts/slime_forms/campfire.gd
+  - scripts/slime_forms/build_menu.gd
+  - scripts/slime_forms/build_sites.gd
+  - scripts/slime_forms/family_heat.gd
+  - scripts/slime_forms/heat_field.gd
   - scripts/slime_forms/cargo_physics.gd
   - scripts/slime_forms/cargo_view.gd
   - scripts/slime_forms/fall_damage.gd
@@ -36,7 +43,7 @@ owner_files:
 
 `data/slime_resources.json#carry_slots` allows eight items from Phase 2. Phase 1 retains its five-item limit from `data/phase_one.json#carry_slots`. All courses still check `data/slime_resources.json#capacity_ratio`. Cargo physics includes every item. The gel shader draws up to eight individual items or one backpack. Fall damage retries a blocked resize. Death drops the load and restores the default volume at the checkpoint.
 
-In Phase 2 and survival, B pauses play and opens the transparent 3×3 grid. Hover over an item for its details and direct recipe outputs. Drag between outer slots to move or swap. The life core stays fixed. B or Esc cancels a drag and resumes play. The grid packs in pickup order until the first manual move. The HUD then tracks positions using `summary.ids` until the bag empties. New pickups fill the first gap. The original pickup order still governs processing, release and storage. G uses the kiln. Energy is current and maximum volume multiplied by 100. Run `./verify.ps1 phase_one_resources phase_two_inventory phase_two_kiln`.
+In Phase 2 and survival, B opens the transparent 3×3 grid. Hover over an item for its details and direct recipe outputs. Drag between outer slots to move or swap. The life core stays fixed. B or Esc cancels a drag and closes the inventory. The grid packs in pickup order until the first manual move. The HUD then tracks positions using `summary.ids` until the bag empties. New pickups fill the first gap. The original pickup order still governs processing, release and storage. G uses the kiln. Energy is current and maximum volume multiplied by 100. Run `./verify.ps1 phase_one_resources phase_two_inventory phase_two_kiln`.
 
 The [island cargo prototype](slime.md) has its own single-ball interaction.
 
@@ -52,7 +59,9 @@ The survival course enables eight fixed positions in `resources.space_bag` befor
 
 F5 or `./run-slime.ps1` starts at the west terrace den in `play_test`. In survival the teleport and test drop shortcuts are disabled.
 
-1. Cross the narrow gap with W and Ctrl. E gathers clay on the left and sunberries on the right. C digests one nearby or carried berry. Return with S and Ctrl. The left lane beyond the breakable wall also has berries.
+Before the first crossing, take a Sunberry on the left. Look for chia near the lake on the right. Q releases a carried seed. Three uninterrupted simulation seconds in water turn a loose seed into one edible chia gel. Picking it up early resets soaking. C eats the displayed gel even at full volume. Carrying or building with it leaves digestion inactive. During the 24-second meal, refill in the lake and inspect the fixed core with B. X still controls splitting. See [Water learning](forms.md) for costs.
+
+1. Cross the narrow gap as Water with W and Ctrl. E gathers clay on the left and sunberries on the right. C digests one nearby or carried berry. Return with S and Ctrl. The left lane beyond the breakable wall also has berries.
 2. Near the kiln press G to fire clay and E to take the shell. Use V at the nest to install it, then V to leave one carried berry. The resident feeds itself.
 3. At 120 volume press X at the den to raise the limit to 180. X previews a split, X confirms and N postpones. The first child stays home. The second follows the player's trail. Each receives 35 volume and must leave at least 75 for the parent.
 
@@ -61,6 +70,14 @@ Guidance ends after the first birth. Press X to check the optional second split.
 On the survival terrace, turn left from spawn and look past the nest. The bush grows one berry every 30 seconds after harvest. A nearby rabbit alternates late and early starts. Approach before it finishes eating to scare it back into its burrow. A grown resident automatically brings a berry to the empty leaf. E collects it through normal bag checks, then C can eat it. A full bag leaves the reserve untouched.
 
 Tune rabbit movement under `data/phase_three.json#foraging`. The two original patches refill every 12 seconds up to six loose berries including releases and death drops. Exclude the contested fruit, transport, leaf and fruit still on independently regrowing plants. Pod delivery follows the harvest through storage, milling and mixing. Entering the den or successfully depositing the harvest in the bowl or pool grants credit once.
+
+### Oil fruit
+
+C uses the displayed target. Primitive keeps chia gel priority. For berries and oil fruit, the nearest reachable loose food wins, then the most recently carried eligible item. Collect-only fruit requires E first. A changed target or owner cancels the press. Transport and storage have no digestive effect. Oil fruit grants its nutrition once up to the volume cap, even if growth is zero. A blocked required resize or active oil meal keeps the fruit intact.
+
+The late pass in `family_heat.gd` snapshots all flames before resolving contact. Register sources with `HeatField.GROUP` and implement `emit_heat(field)`. Independent targets join `HeatField.RECEIVERS` and implement `sample_heat(field, delta)`. Call `field.sample(self, center, radius)`, then pass the strongest external power to a persistent `HeatField.Exposure.step(delta, field.power, field.settings)` and apply the returned loss. Zero power cools the target. Submersion alone leaves oil and fire intact. Run `./verify.ps1 fire_damage`.
+
+Each actor owns one `oil_reaction.gd` instance configured from `catalog.oil_reaction`. The late survival pass calls `resources.step_oil(delta)` once per eligible physics step, adding the local contact point and sampled body RID for live contact. It advances digestion and existing burns before checking ignition. The player takes damage through the normal pending damage queue. Only exposed film ignites, once per meal. Leaving Primitive spends the film and ends burning. Resizing preserves progress. Burnout leaves scorch until death or reset. A direct Water whip or marble hit rinses an exposed or burning home companion before damage. Run `./verify.ps1 oil_digestion chia_gel water_combat`.
 
 ### Harvest, processing and home
 
@@ -72,13 +89,19 @@ Use E to take one ripe item. Wheat grows by the ramp, chia near the return route
 | Carry a chia seed for three simulation seconds | Gel, including during travel |
 | Turn or tumble with pulp and flour, or gel and mycelium | Mash (40 points) or substrate |
 
-Processing uses relative cargo motion. Each mixing batch measures turns during continuous travel, capped at one revolution per second. Slowing to 0.45 m/s or less resets its heading. No processing action is required. B pauses the simulation. A different form suspends work. Losing a selected ingredient or tool cancels its batch.
+Processing uses relative cargo motion. Each mixing batch measures turns during continuous travel, capped at one revolution per second. Slowing to 0.45 m/s or less resets its heading. No processing action is required. Processing and digestion continue in all menus. A different form suspends work. Losing a selected ingredient or tool cancels its batch.
 
 - V installs a fired shell. V deposits one whole berry or one pulp batch in an empty shell, even before lining the nest.
 - H at the den spends one gel to line the nest. The following improvements are independent.
 - H spends one gel to build the sac. H then stores the last item and Y takes the last stored item. Capacity is three. Stored items never process.
 - U spends one gel to upgrade the installed shell in place. The pool keeps the meal. V deposits the last compatible food. Overfill keeps the whole batch. One nutrition point adds 0.01 volume. The 60-point pool retains excess at the juvenile cap.
 - K spends one substrate to start a mushroom bed. E harvests at maturity. It regrows independently every 35 seconds.
+
+### Free placement
+
+M opens Build while simulation continues. Build, inventory and F3 menus are mutually exclusive. They reserve the pointer for UI without stopping movement, fire damage or AI. Click a row or press 1–6 to select a campfire, gel nest, storage sac, mushroom bed, feeding bowl or nutrient pool. Point at dry, flat ground within 6 m. Green means available. Red displays the blocking reason. Click or press Enter to place repeatedly. M, Esc or right click closes Build. Payment occurs only on successful placement.
+
+Each placed nest allows splitting and unlocks menu upgrades. Point the pool preview at a placed bowl to upgrade it in place and retain its food. The original den still uses its existing shortcuts. L operates a nearby fire, H and Y store and retrieve from a nearby sac, V deposits food and E collects mature mushrooms. Each placed facility has its own state for the current run. The family dinner still uses the original campsite. Run `./verify.ps1 build_menu homestead survival_transactions`.
 
 ### Catalog ownership
 
@@ -92,7 +115,7 @@ The survival island uses the five full meshes for intact items. The four plant b
 
 Inside the water body, small soft-edged patches of color follow the simulated items. The five-cell atlas contributes pigment only. Stone has three visible cube faces. Grinding brings the berries together and the resulting pulp inherits their mean display offset. The maximum displayed radius is 0.078 m and the trail is limited to 0.8 displayed radii. Set `cargo_sway` in `data/slime_resources.json` before starting play. Zero holds the settled arrangement, 1 follows the full filtered motion and 0.55 is the default. This setting does not change mass, collisions or recipe progress.
 
-Rebuild from the existing `assets/models/source/pickups.blend` with `blender --factory-startup -b --python-exit-code 1 -P assets/models/export_pickups.py`, then use the Godot console with `--headless --path . --script res://tools/bake_pickups.gd`. The intermediate binary and atlas are under `screenshots/harvest/pickups/`. Ship the resulting six `.res` files together. After changing a source mesh, check the triangle counts, pivot and contact before updating the expected values in `test_survival_transactions.gd`.
+Rebuild from the existing `production/models/pickups/model.blend` with `blender --factory-startup -b --python-exit-code 1 -P assets/models/export_pickups.py`, then use the Godot console with `--headless --path . --script res://tools/bake_pickups.gd`. The intermediate binary and atlas are under `screenshots/harvest/pickups/`. Ship the resulting six `.res` files together. After changing a source mesh, check the triangle counts, pivot and contact before updating the expected values in `test_survival_transactions.gd`.
 
 For matched survival views run the Godot console with `--path . --fixed-fps 60 --script res://tools/probe_pickups.gd -- <fresh_label>`. This captures the follow camera, ripe items, cargo, release, storage and bowl under `screenshots/islet/<fresh_label>/` with per-view render counters. The probe uses controlled inventory transactions.
 
@@ -102,4 +125,6 @@ Recipe priorities are unique, highest first. Inputs and retained tools use item 
 
 Run `./verify.ps1 survival_catalog survival_transactions homestead foraging phase_three phase_three_loop phase_two_inventory phase_one_resources`. Use the console executable with `--path . --fixed-fps 60 --script res://tests/test_homestead.gd -- --capture --round=<fresh_label>` for a matched replay. Tests isolate mechanics using controlled starts. Player acceptance requires independent play.
 
-For an input-only replay, run the Godot console executable with `--headless --path . --fixed-fps 60 --script res://tools/probe_survival.gd`. It starts at the den, fires clay, splits, mills both crops on the existing ramp, uses the sac and pool, and waits for two real growth cycles. It uses no grants, manual timer edits or teleportation.
+For an input-only Water replay, run the Godot console executable with `--headless --path . --fixed-fps 60 --script res://tools/probe_water_evolution.gd`. It starts at the den, collects food and naturally soaked gel, confirms assimilation, returns with a berry, refills empty and rebuilds Water on the clay side. It uses no grants, manual timer edits or teleportation. Append `-- --build-first` to spend the first gel on the nest, collect a dry seed and release it into the lake before learning Water.
+
+For the longer home replay, run `--headless --path . --fixed-fps 60 --script res://tools/probe_survival.gd`. It learns Water through the same core interaction, then covers the kiln, splitting, storage, cultivation and feeding. To keep ingredients intact on the climb, it moves the grinding stone into the space bag and retrieves it at the top.

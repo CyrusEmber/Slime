@@ -16,6 +16,7 @@ func _run() -> void:
 	var roof: Vector3 = course.get_node("TunnelRoof").global_position
 	island.camera.set_process_input(false)
 	await physics_frame
+	course.player_state.water_learned = true
 	course.player_state.spawn("water", roof + Vector3(0, 0.02, 3.25))
 	island.camera.reset_orbit()
 	var slime := course.player.get_node("Slime") as SoftBody3D

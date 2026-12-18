@@ -2,5 +2,6 @@
   {"id": "berry_bush","model_id": "plant_berry_bush","harvest_id": "berry_cluster","growth_seconds": 12,"regrow_seconds": 12},
   {"id": "wheat","model_id": "plant_wheat","harvest_id": "grain","growth_seconds": 18,"regrow_seconds": 18},
   {"id": "chia","model_id": "plant_chia","harvest_id": "chia_seed","growth_seconds": 18,"regrow_seconds": 18},
+  {"id": "oil_fruit","model_id": "plant_chia","harvest_id": "oil_pair","growth_seconds": 18,"regrow_seconds": 18},
   {"id": "fungi","model_id": "plant_fungi","harvest_id": "wild_fungi","growth_seconds": 35,"regrow_seconds": 18}
 ]

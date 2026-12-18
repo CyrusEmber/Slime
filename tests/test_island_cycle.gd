@@ -27,7 +27,7 @@ func _run() -> void:
 	var cycle := await _kiln_trip(course, origin)
 	var state: Node3D = course.player_state
 	await _key(KEY_B)
-	var inventory: bool = paused and course.get_node("InventoryHUD/InventoryMenu").visible
+	var inventory: bool = not paused and course.get_node("InventoryHUD/InventoryMenu").visible
 	inventory = inventory and not slime.anchor_crawl_enabled
 	await _key(KEY_B)
 	if paused:

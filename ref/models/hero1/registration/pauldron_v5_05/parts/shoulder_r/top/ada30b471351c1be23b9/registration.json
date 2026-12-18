@@ -1,0 +1,60 @@
+{
+  "model": "hero1",
+  "design": "pauldron_v5_05",
+  "part": "shoulder_r",
+  "view": "top",
+  "side": "right",
+  "visibility": "visible",
+  "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/Right-Pauldron-V5-Design-05.png",
+  "master_sha256": "8be54b4890310e0a3bbbb7d7b0a279d5f39ba97b7db20fd8df6d93fa160d7d2c",
+  "crop": [
+    627,
+    624,
+    1254,
+    1184
+  ],
+  "context": [
+    501,
+    498,
+    1254,
+    1254
+  ],
+  "size": [
+    627,
+    560
+  ],
+  "margin_px": 126,
+  "transform": [
+    [
+      1.0,
+      0,
+      -627.0
+    ],
+    [
+      0,
+      1.0,
+      -624.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "top",
+  "source_side": "right",
+  "dedicated": true,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "ada30b471351c1be23b9",
+  "directory": "assets/models/production/hero1/reference/pauldron_v5_05/parts/shoulder_r/top/ada30b471351c1be23b9",
+  "files": {
+    "context.png": "3bea8e640638755229e9d11b53341a24057225e1f93e07b0b662b50218ec86bf",
+    "crop.png": "fff9e4790bf53c9e0dd20e603eff3e424c50e7958204c191f294d48ae90006ab",
+    "mask.png": "2d82e5d9b65f3d7dfb9a8657c77c1b0b1c4028d3aa8b9e3a1025b71912aa68fa",
+    "registered.png": "fff9e4790bf53c9e0dd20e603eff3e424c50e7958204c191f294d48ae90006ab"
+  }
+}

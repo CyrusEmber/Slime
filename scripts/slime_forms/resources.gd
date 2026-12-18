@@ -8,6 +8,7 @@ const CargoView := preload("res://scripts/slime_forms/cargo_view.gd")
 const ItemTable := preload("res://scripts/slime_forms/item_table.gd")
 const FallDamage := preload("res://scripts/slime_forms/fall_damage.gd")
 const RigidWater := preload("res://scripts/environment/rigid_water_body.gd")
+const OilReaction := preload("res://scripts/slime_forms/oil_reaction.gd")
 const SettingsPath := "res://data/slime_resources.json"
 
 class Pickup extends RigidBody3D:
@@ -27,7 +28,14 @@ class Pickup extends RigidBody3D:
 	var color: Color
 	var motion: RefCounted
 	var water_motion: RefCounted
+	var wet_time := 0.0
 
+var oil_reaction: OilReaction
+var _body_frame := -1
+var hydrate: Dictionary = {}
+var eat_target: Pickup
+var _target_carried := false
+var terrain: Node3D
 var player: Node3D
 var settings: Dictionary
 var carried: Array[Pickup] = []
@@ -47,6 +55,8 @@ func setup(owner_player: Node3D, water_config: Dictionary, items := {}) -> void:
 	water = water_config
 	settings = JSON.parse_string(FileAccess.get_file_as_string(SettingsPath))
 	settings.types = ItemTable.course_items() if items.is_empty() else items
+	if items.has("oil_fruit"):
+		oil_reaction = OilReaction.new(get_parent().catalog.oil_reaction)
 	player.form_changed.connect(_switch_body)
 	_switch_body(player.form_id, player.body)
 
@@ -104,6 +114,21 @@ func take_damage(amount: float) -> void:
 	_damage.record_damage(amount)
 
 
+## Call once after movement. A contact belongs to the sampled body only.
+func step_oil(delta: float, contact_local := Vector3.INF, sampled_body := RID(), power := 1.0) -> bool:
+	if oil_reaction == null or get_tree().paused or delta <= 0.0 or _body_frame == Engine.get_physics_frames():
+		return false
+	var primitive: bool = player.form_id == "primitive"
+	var was_burning := oil_reaction.burning
+	var loss := oil_reaction.step(delta)
+	if primitive and not was_burning:
+		var valid: bool = sampled_body == player.body.body_rid()
+		loss += oil_reaction.receive_heat(delta, contact_local if valid else Vector3.INF, power)
+	if loss > 0.0:
+		take_damage(loss)
+	return not was_burning and oil_reaction.burning
+
+
 func _physics_process(delta: float) -> void:
 	if _damage.needs_respawn(player, settings):
 		respawn()
@@ -113,14 +138,33 @@ func _physics_process(delta: float) -> void:
 		release_last()
 	if Input.is_action_just_pressed("cargo_eat"):
 		eat_resource()
+	var ready: Array[Pickup] = []
 	for item in loose:
 		if not item.freeze and not is_zero_approx(item.rest_offset):
 			# Keep a released pile resting on the bottom of its rolling sphere.
 			var view := item.get_child(1) as MeshInstance3D
 			view.global_basis = Basis.IDENTITY
 			view.global_position = item.global_position - Vector3.UP * item.rest_offset
-		if item.water_motion != null:
+		if item.water_motion != null and item.water_motion.pickup_touches_water():
 			item.water_motion.step(delta)
+		if not hydrate.is_empty() and hydrate.inputs.has(item.kind) and not item.freeze:
+			item.wet_time = item.wet_time + delta if _wet_seed(item) else 0.0
+			var progress := clampf(item.wet_time / hydrate.required_work, 0.0, 1.0)
+			var seed := item.get_child(1) as MeshInstance3D
+			seed.scale = Vector3.ONE * lerpf(1.0, 1.6, progress)
+			seed.global_position += Vector3.UP * item.rest_offset * progress
+			if item.wet_time + 0.000001 >= hydrate.required_work:
+				ready.append(item)
+	for seed in ready:
+		if seed in loose and not seed.is_queued_for_deletion() and _wet_seed(seed):
+			loose.erase(seed)
+			var gel := add_item(hydrate.output, seed.position)
+			gel.linear_velocity = seed.linear_velocity
+			gel.angular_velocity = seed.angular_velocity
+			seed.queue_free()
+	if not hydrate.is_empty():
+		eat_target = _food_target()
+		_target_carried = eat_target != null and eat_target in carried
 	if player.body.has_method("body_surface_mesh"):
 		CargoPhysics.step(player.body, carried, delta)
 	if processing != null:
@@ -128,6 +172,26 @@ func _physics_process(delta: float) -> void:
 	if _cargo_material != null:
 		CargoView.draw(_cargo_material, player.body, carried, show_backpack, player.volume_ratio,
 				settings.cargo_sway, delta)
+
+
+func _over_water(at: Vector3) -> bool:
+	return absf(at.x) <= water.width * 0.5 and at.z >= water.ramp_end_z and at.z <= water.entry_z \
+			and terrain.height_at(at.x, at.z) < water.level
+
+
+func touches_water(body: Node3D) -> bool:
+	var at: Vector3 = body.body_center()
+	if not _over_water(at):
+		return false
+	var slime := body.get_node_or_null("Slime")
+	if slime and is_instance_valid(slime.water_sampler):
+		var contacts: Node = slime.water_sampler.contacts
+		return contacts.wet and at.y - body.body_extent(Vector3.DOWN) <= water.level + contacts.lift
+	return at.y - body.body_extent(Vector3.DOWN) <= water.level
+
+
+func _wet_seed(item: Pickup) -> bool:
+	return _over_water(item.global_position) and item.water_motion.submerged_fraction() > 0.0
 
 
 func carry_slot_limit() -> int:
@@ -199,7 +263,7 @@ func _remove_inputs(items: Array) -> void:
 
 
 func collect_nearest() -> bool:
-	return collect_item(_nearby(""))
+	return collect_item(_nearby([]))
 
 
 func collect_item(item: Pickup) -> bool:
@@ -225,6 +289,7 @@ func _fits(displaced: float, removed: Array) -> bool:
 
 func _attach(item: Pickup) -> void:
 	item.collect_only = false
+	item.wet_time = 0.0
 	item.freeze = true
 	item.collision_layer = 0
 	item.collision_mask = 0
@@ -316,21 +381,62 @@ func retrieve_last(storage: Array) -> bool:
 	return true
 
 
-func eat_resource() -> bool:
+func _food_target() -> Pickup:
 	var kind := food_override
 	if kind.is_empty():
 		kind = player.profiles[player.form_id].get("food_kind", player.form_id)
-	var item := _nearby(kind)
-	if item == null:
-		for index in range(carried.size() - 1, -1, -1):
-			if carried[index].kind == kind:
-				item = carried[index]
-				break
-	if item == null or player.volume_ratio >= float(settings.maximum_volume):
+	var kinds := [kind]
+	if player.form_id == "primitive":
+		if not hydrate.is_empty():
+			var gel := _select_food([hydrate.output])
+			if gel:
+				return gel
+		if oil_reaction != null:
+			kinds.append(oil_reaction.settings.item_id)
+	return _select_food(kinds)
+
+
+func _select_food(kinds: Array) -> Pickup:
+	var nearby := _nearby(kinds)
+	if nearby:
+		return nearby
+	for index in range(mini(carried.size(), carry_slot_limit()) - 1, -1, -1):
+		var item := carried[index]
+		if item.kind in kinds and not item.collect_only and not item.is_queued_for_deletion():
+			return item
+	return null
+
+
+func eat_resource() -> bool:
+	var item := _food_target()
+	if item == null or get_tree().paused:
 		return false
-	var target := minf(player.volume_ratio + float(settings.growth_per_item), float(settings.maximum_volume))
-	if not player.resize(target):
+	if not hydrate.is_empty():
+		if not is_instance_valid(eat_target) or item != eat_target or (item in carried) != _target_carried:
+			return false
+		if item.kind == hydrate.output:
+			if player.gel_time_left > 0.0:
+				return false
+			player.gel_time_left = player.evolution.digestion_s
+			eat_target = null
+			loose.erase(item)
+			_remove_inputs([item])
+			_update_load()
+			return true
+	var oily: bool = oil_reaction != null and item.kind == oil_reaction.settings.item_id
+	var growth := float(settings.growth_per_item)
+	if oily:
+		if not oil_reaction.can_eat():
+			return false
+		growth = settings.types[item.kind].nutrition / 100.0
+	elif player.volume_ratio >= float(settings.maximum_volume):
 		return false
+	var target := minf(player.volume_ratio + growth, settings.maximum_volume)
+	if target > player.volume_ratio and not player.resize(target):
+		return false
+	if oily:
+		oil_reaction.start_meal()
+	eat_target = null
 	carried.erase(item)
 	loose.erase(item)
 	item.queue_free()
@@ -366,13 +472,13 @@ func release_last() -> bool:
 	return true
 
 
-func _nearby(kind: String) -> Pickup:
+func _nearby(kinds: Array) -> Pickup:
 	var nearest: Pickup
 	var distance := pow(float(settings.reach_m), 2.0)
 	var center: Vector3 = player.body.body_center()
 	var space := get_world_3d().direct_space_state
 	for item in loose:
-		if not kind.is_empty() and (item.kind != kind or item.collect_only):
+		if item.is_queued_for_deletion() or (not kinds.is_empty() and (item.kind not in kinds or item.collect_only)):
 			continue
 		var d := center.distance_squared_to(item.global_position)
 		if d > distance:
@@ -384,7 +490,10 @@ func _nearby(kind: String) -> Pickup:
 	return nearest
 
 
-func _switch_body(_id: String, body: Node3D) -> void:
+func _switch_body(id: String, body: Node3D) -> void:
+	_body_frame = Engine.get_physics_frames()
+	if oil_reaction != null and id != "primitive":
+		oil_reaction.leave_primitive()
 	body.connect("landed", _damage.record_landing)
 	_cargo_material = null
 	if body.has_method("body_surface_mesh"):
@@ -397,11 +506,16 @@ func _switch_body(_id: String, body: Node3D) -> void:
 
 func _update_load() -> void:
 	var load_summary := inventory_summary()
+	if oil_reaction:
+		oil_reaction.set_carried(load_summary.counts.has(oil_reaction.settings.item_id))
 	player.apply_load(load_summary.mass_kg)
 	inventory_changed.emit(load_summary)
 
 
 func respawn() -> void:
+	eat_target = null
+	if oil_reaction != null:
+		oil_reaction.reset()
 	var spot: Vector3 = player.body.body_center()
 	var count := carried.size()
 	while not carried.is_empty():

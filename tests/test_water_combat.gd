@@ -31,6 +31,8 @@ func _run() -> void:
 	route.camera.reset_orbit()
 	var combat := route.get_node("WaterCombat")
 	var state: Node3D = route.player_state
+	state.water_learned = true
+	state.spawn("water", state.checkpoint)
 	var caps := combat.get_children().filter(func(item): return item is Cap)
 	var cap: Area3D = caps.front()
 	var base := cap.global_position
@@ -87,14 +89,14 @@ func _run() -> void:
 	state.spawn("water", state.checkpoint)
 	await _ticks(45)
 	await _key(KEY_B)
-	var was_paused := paused
+	var bag_open: bool = route.get_node("InventoryHUD/InventoryMenu").visible and not paused
 	var click := InputEventAction.new()
 	click.action = &"water_whip"
 	click.pressed = true
 	root.push_input(click, true)
 	await _key(KEY_B)
 	await _ticks(3)
-	_check("pause", was_paused and not paused and not combat._swing)
+	_check("inventory_blocks_attack", bag_open and not paused and not combat._swing)
 	state.resize(1.2)
 	await _ticks(35)
 	await _press(&"core_interact")
@@ -111,4 +113,36 @@ func _run() -> void:
 	await _ticks(12)
 	_check("both_caps", cap.health == 2 and caps.back().health == 2)
 	await _shot("sweep_pair")
+	state.spawn("water", state.checkpoint)
+	await _ticks(40)
+	await _press(&"core_interact")
+	await _press(&"core_interact")
+	await _ticks(75)
+	var home: Node3D = route.colony.home
+	if not is_instance_valid(home):
+		_check("rescue_companion", false)
+		quit(1)
+		return
+	var oil: RefCounted = home.oil_reaction
+	for action in [&"water_whip", &"water_marble"]:
+		oil.reset()
+		oil.start_meal()
+		oil.step(oil.settings.film_onset_s)
+		state.spawn("water", home.global_position + Vector3(0, 0.2, 1.45))
+		await _ticks(30)
+		var before: float = home.volume
+		_check("ignite_" + String(action), oil.ignite(Vector3.UP))
+		await _attack(action)
+		await _ticks(33)
+		_check("rescue_" + String(action), not oil.burning and not oil.exposed() and home.volume == before
+				and oil.digesting and not oil.ignite(Vector3.UP) and combat._rinse_target.collision_layer == 0)
+	oil.reset()
+	oil.start_meal()
+	oil.step(oil.settings.film_onset_s)
+	state.spawn("water", home.global_position + Vector3(0, 0.2, 1.45))
+	await _ticks(30)
+	_check("exposed", oil.exposed())
+	await _attack(&"water_marble")
+	await _ticks(33)
+	_check("rinse_before_ignition", oil.digesting and not oil.exposed() and not oil.ignite(Vector3.UP))
 	quit(0 if _passed else 1)

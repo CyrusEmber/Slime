@@ -10,9 +10,9 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 root = Path(__file__).resolve().parents[1]
-out = root / 'assets/models/production/ashen_dawn/work/ashen_dawn_01'
+out = root / 'production/.local/ashen_dawn/build/ashen_dawn_01'
 out.mkdir(parents=True,exist_ok=True)
-source = root / 'assets/models/Ledenary/Ashen Dawn/Ashen Dawn.glb'
+source = root / 'ref/models/ashen_dawn/originals/whole/Ashen Dawn.glb'
 if not bpy.app.background:
     raise RuntimeError('Run in a new background process')
 bpy.ops.wm.read_factory_settings(use_empty=True)

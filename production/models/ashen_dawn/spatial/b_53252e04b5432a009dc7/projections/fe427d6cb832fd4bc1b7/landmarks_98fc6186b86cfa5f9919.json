@@ -1,0 +1,84 @@
+{
+  "knee_l": {
+    "parent": "hip_l",
+    "center_mm": [
+      97.07880161898478,
+      -21.771576534264852,
+      530
+    ],
+    "method": "mean of 1-99% section midpoints",
+    "evidence": "tools/ashen_dawn_greave.py",
+    "mesh": "tripo_part_1",
+    "state": "estimated",
+    "hint_mm": [
+      102,
+      -3,
+      530
+    ],
+    "samples": 7,
+    "axes": [
+      [
+        0.9969468489236006,
+        -0.010262996623652631,
+        0.07740575767736174
+      ],
+      [
+        -0.0,
+        0.9913245597797463,
+        0.13143674211381004
+      ],
+      [
+        -0.07808316349446628,
+        -0.13103544588314683,
+        0.9882978961329936
+      ]
+    ],
+    "axis_method": "proximal direction, projected character left, unconfirmed roll",
+    "projected": [
+      319.5431530685297,
+      70.0,
+      -22.921198381015216
+    ]
+  },
+  "ankle_l": {
+    "parent": "knee_l",
+    "center_mm": [
+      123.5463878326118,
+      22.645066000960234,
+      195
+    ],
+    "method": "mean of 1-99% section midpoints",
+    "evidence": "tools/ashen_dawn_greave.py",
+    "mesh": "tripo_part_1",
+    "state": "estimated",
+    "hint_mm": [
+      132,
+      22,
+      195
+    ],
+    "samples": 7,
+    "axes": [
+      [
+        0.9969468489236006,
+        -0.010262996623652631,
+        0.07740575767736174
+      ],
+      [
+        -0.0,
+        0.9913245597797463,
+        0.13143674211381004
+      ],
+      [
+        -0.07808316349446628,
+        -0.13103544588314683,
+        0.9882978961329936
+      ]
+    ],
+    "axis_method": "proximal direction, projected character left, unconfirmed roll",
+    "projected": [
+      230.70986799807955,
+      740.0,
+      3.5463878326117992
+    ]
+  }
+}

@@ -2,7 +2,12 @@ extends Node3D
 
 ## Children have no player input. The follower retraces the parent's path through
 ## the slot instead of steering straight through the walls on a turn.
+const OilReaction := preload("res://scripts/slime_forms/oil_reaction.gd")
+
 var volume: float
+var adult := false
+var shell: MeshInstance3D
+var oil_reaction: OilReaction
 var brain: BTPlayer
 var _body := Node3D.new()
 var _trail: Array[Vector3] = []
@@ -16,7 +21,7 @@ func setup(center: Vector3, initial: float, stays: bool) -> void:
 	position = center
 	add_child(_body)
 	var gel := Color("78bfeb") if stays else Color("86d6cd")
-	var shell := _ball(Vector3.ZERO, 1.0, gel)
+	shell = _ball(Vector3.ZERO, 1.0, gel)
 	var mat := shell.material_override as StandardMaterial3D
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = Color(gel, 0.68)

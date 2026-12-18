@@ -88,13 +88,13 @@ Mesh: Ico Sphere subdiv 5 → 2562 vertices (`assets/models/make_slime.py`). Vol
 
 See [Forms and courses](forms.md) for switching, diving and stone behavior. See [Inventory](inventory.md) for the backpack, energy and kiln.
 
-In `play_test`, Tab opens the right-hand GM panel in any form without pausing movement or jumps. Choose an unlocked form directly. Pressure and damping preview live, and Reset restores the profile pressure. Save Settings persists the body values. Changing precision, stiffness or base mass also rebuilds the water body. Jump has its own save button. The base mass excludes volume and cargo. Water overrides persist in the `water_slime` section of `user://slime_physics.cfg` across form changes and restarts. Engine and tick rate remain project-wide. Run `./verify.ps1 water_menu` to check the menu with a temporary save file.
+In `play_test`, F3 opens the right-hand GM panel in any form without pausing movement or jumps. Choose an unlocked form directly. VSync toggles vertical synchronization immediately for the current session. Pressure and damping preview live, and Reset restores the profile pressure. Save Settings persists the body values. Changing precision, stiffness or base mass also rebuilds the water body. Jump has its own save button. The base mass excludes volume and cargo. Water overrides persist in the `water_slime` section of `user://slime_physics.cfg` across form changes and restarts. Engine and tick rate remain project-wide. Run `./verify.ps1 water_menu` to check the menu with a temporary save file.
 
 The shore fixture exercises the cargo prototype. E swallows the nearest reachable ball. Turn or land to see it shift inside the gel and press against the shell. Compare the stone and wood balls. Q releases the ball in the horizontal look direction with a slight upward lift. 8 repeats the same dry drop with the current cargo. `python tests/run.py slime_cargo` checks the shore fixture, two-way impacts inside the deforming shell, inertia, underwater release and repeatable drops.
 
 The lakeshore demo and crawl playground use the tunable slime. Hold Space
 to compress the body, then release to jump. The default charge takes 0.65 s
-and targets 2.0 m/s for a tap or 4.2 m/s at full charge. Tab opens the physics
+and targets 2.0 m/s for a tap or 4.2 m/s at full charge. F3 opens the physics
 panel. Its Jump page applies adjustments immediately and can save them for
 the next launch. On the obstacle course, movement uses dual-anchor crawling
 by default, Ctrl squeezes the body, and Shift switches to rolling while held.

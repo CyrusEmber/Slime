@@ -16,7 +16,13 @@ func setup(settings: Dictionary, resources: Node3D) -> void:
 	_resources = resources
 
 
+func emit_heat(field: RefCounted) -> void:
+	field.add_segment(to_global(Vector3(-0.15, 0.26, 0.54)), to_global(Vector3(0.15, 0.26, 0.54)),
+			0.14, field.settings.kiln_heat)
+
+
 func _ready() -> void:
+	add_to_group(preload("res://scripts/slime_forms/heat_field.gd").GROUP)
 	_build_chamber()
 	_build_hearth()
 	_prompt = Label3D.new()

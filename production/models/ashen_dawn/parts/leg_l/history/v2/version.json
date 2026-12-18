@@ -1,0 +1,71 @@
+{
+  "model": "ashen_dawn",
+  "part": "leg_l",
+  "version": "v2",
+  "inputs": {
+    "display": {
+      "label": "V2 留图",
+      "rank": 2,
+      "changes": "",
+      "issues": [],
+      "views": {
+        "Front": {
+          "path": "production/models/ashen_dawn/parts/leg_l/history/v3/legacy/ashen_dawn_03/02-Front.png",
+          "crop": null,
+          "sha256": "73a8d7879eb12036c5a0b1c42be1b3951dc0550bf911fb62cabe7ee1b2077776"
+        },
+        "Back": {
+          "path": "production/models/ashen_dawn/parts/leg_l/history/v3/legacy/ashen_dawn_03/02-Back.png",
+          "crop": null,
+          "sha256": "6169d9938882d0ac93e16e4425da1bfaf43edf51c57456ed8d03b44c417d142d"
+        },
+        "Left": {
+          "path": "production/models/ashen_dawn/parts/leg_l/history/v3/legacy/ashen_dawn_03/02-Left.png",
+          "crop": null,
+          "sha256": "ebd12af2b77a0ad16174d5e8d67e644a27b5bae76c7dd51ed9fb08c8fbafe2f4"
+        },
+        "Oblique": {
+          "path": "production/models/ashen_dawn/parts/leg_l/history/v3/legacy/ashen_dawn_03/02-Oblique.png",
+          "crop": null,
+          "sha256": "5a20414a55e018d3db15d9f1808549cc157d1c0aae1249c2a754e8869a7c59bb"
+        }
+      },
+      "refs": {
+        "Front": {
+          "path": "production/models/ashen_dawn/parts/leg_l/history/v3/legacy/ashen_dawn_03/Review.png",
+          "crop": [
+            0,
+            30,
+            260,
+            500
+          ],
+          "sha256": "1e3be8601cff7b7e7614f087b6bd6326d5d52ee0ca98bb503000883e3cacba08"
+        },
+        "Left": {
+          "path": "production/models/ashen_dawn/parts/leg_l/history/v3/legacy/ashen_dawn_03/Review.png",
+          "crop": [
+            0,
+            560,
+            260,
+            500
+          ],
+          "sha256": "1e3be8601cff7b7e7614f087b6bd6326d5d52ee0ca98bb503000883e3cacba08"
+        },
+        "Back": {
+          "path": "production/models/ashen_dawn/parts/leg_l/history/v3/legacy/ashen_dawn_03/Review.png",
+          "crop": [
+            0,
+            1090,
+            260,
+            500
+          ],
+          "sha256": "1e3be8601cff7b7e7614f087b6bd6326d5d52ee0ca98bb503000883e3cacba08"
+        }
+      },
+      "pairs": {},
+      "projections": {}
+    },
+    "migrated": true
+  },
+  "historical": true
+}

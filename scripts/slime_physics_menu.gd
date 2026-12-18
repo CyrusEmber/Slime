@@ -65,7 +65,6 @@ var _jump_fields: Dictionary[String, SpinBox] = {}
 var _ticks: SpinBox
 var _active_engine: String
 var _previous_mouse_mode: Input.MouseMode
-var _previous_pause: bool
 var _menu_camera: Camera3D
 var _camera_was_processing_input: bool
 var _showing_jump := false
@@ -173,7 +172,7 @@ func _input(event: InputEvent) -> void:
 	if not _overlay.visible and (get_tree().paused or (_gm == null and not is_instance_valid(_slime))):
 		return
 	var toggle: bool = event is InputEventKey and event.is_pressed() and not event.is_echo() \
-			and (event.keycode == KEY_TAB or event.physical_keycode == KEY_TAB)
+			and (event.keycode == KEY_F3 or event.physical_keycode == KEY_F3)
 	if not toggle and not (_overlay.visible and event.is_action_pressed("ui_cancel")):
 		if _overlay.visible and (_showing_jump or _gm != null) and event.is_action("jump"):
 			# Space still reaches the Input action without activating the focused button.
@@ -196,7 +195,8 @@ func _open() -> void:
 	_engine.select(ENGINES.find(_active_engine))
 	_status.hide()
 	_update_apply_button(_engine.selected)
-	_previous_pause = get_tree().paused
+	get_tree().call_group(&"open_game_menu", "close_game_menu")
+	add_to_group(&"open_game_menu")
 	_previous_mouse_mode = Input.mouse_mode
 	_menu_camera = get_viewport().get_camera_3d()
 	if _menu_camera != null:
@@ -214,7 +214,6 @@ func _show_page(show_jump: bool) -> void:
 	_physics_page.visible = not show_jump
 	_jump_page.visible = show_jump
 	_overlay.self_modulate.a = 0.0 if show_jump or _gm != null else 1.0
-	get_tree().paused = _previous_pause or (_gm == null and not show_jump)
 	if show_jump:
 		for property in _jump_fields:
 			_jump_fields[property].set_value_no_signal(_slime.get(property))
@@ -222,11 +221,14 @@ func _show_page(show_jump: bool) -> void:
 	elif is_instance_valid(_slime):
 		_slime.cancel_jump_charge()
 
+func close_game_menu() -> void:
+	_close()
+
+
 func _close() -> void:
 	_overlay.hide()
 	_hint.visible = _player == null
-	if _gm == null:
-		get_tree().paused = _previous_pause
+	remove_from_group(&"open_game_menu")
 	Input.mouse_mode = _previous_mouse_mode
 	if is_instance_valid(_menu_camera):
 		_menu_camera.set_process_input(_camera_was_processing_input)
@@ -327,8 +329,8 @@ func _apply() -> void:
 		if _player != null:
 			_player.profiles.water.body[WATER_BODY[property]] = setting
 	if _player != null:
-		if rebuild:
-			_player.spawn("water", _player.body.body_center())
+		if rebuild and _player.form_id == "water":
+			_player.rebuild_body()
 		_status.text = "Settings saved."
 		_status.show()
 		_update_apply_button(_engine.selected)

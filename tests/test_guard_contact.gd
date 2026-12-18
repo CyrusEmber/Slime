@@ -12,6 +12,7 @@ func _run() -> void:
 	var route: Node3D = entry.get_node("Islet").course
 	camp = route.get_node("Outpost")
 	player = route.player_state
+	player.water_learned = true
 	var yard := camp.global_position + Vector3(-4, 0, -7)
 	# Isolate one actor on the open street. Keep its real BT and skinned clip.
 	for person in camp.people:

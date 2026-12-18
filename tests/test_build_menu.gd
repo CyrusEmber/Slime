@@ -1,0 +1,71 @@
+extends "res://tests/test_phase_three.gd"
+
+var family: Node3D
+var sites: Node3D
+var bag: Node3D
+
+
+func _give(kind: String) -> void:
+	_check("load_" + kind, bag.collect_item(bag.add_item(kind, family.player.body.body_center())))
+
+
+func _find(id: String) -> Vector3:
+	for r in [3.2, 4.5, 5.6, 2.3]:
+		for i in 48:
+			var at: Vector3 = family._den + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 48) * r
+			at.y = bag.terrain.height_at(at.x, at.z)
+			if sites.problem(id, at).is_empty():
+				return at
+	return Vector3.INF
+
+
+func _run() -> void:
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	root.add_child(entry)
+	current_scene = entry
+	await _ticks(45)
+	family = entry.get_node("Islet").course.colony
+	sites = family.garden.sites
+	bag = family.resources
+	family.campfire.toggle()
+	await _key(KEY_M)
+	var phase: float = family.campfire._phase
+	await _ticks(12)
+	_check("menu", not paused and sites.menu.visible and family.campfire._phase > phase)
+	family.campfire.toggle()
+	for i in 6:
+		sites.menu._choose(i)
+		_check("preview_%d" % i, sites.menu._ghost.get_child_count() > 0 and sites.placed.is_empty())
+	await _key(KEY_ESCAPE)
+	_check("cancel", not paused and sites.placed.is_empty())
+	var first: Vector3 = family._den + Vector3.LEFT * 2.15
+	print("first site ",sites.problem("campfire", first))
+	_check("out_of_range", not sites.place("campfire", family._den + Vector3.LEFT * 15))
+	for id in ["campfire", "campfire", "gel_nest", "storage_sac", "storage_sac", "mycelium_bed", "mycelium_bed", "bowl"]:
+		for kind in sites.costs(id):
+			_give(kind)
+		var at := _find(id)
+		print(id, " ",at - family._den)
+		if not sites.place(id, at):
+			_check("placement_" + id, false)
+			quit(1)
+			return
+		_check("paid_" + id, bag.carried.is_empty() and not sites.place("campfire", at))
+	var records: Array = sites.placed
+	records[0].node.toggle()
+	_check("independent_fire", not records[0].node.lit and records[1].node.lit)
+	_check("independent_beds", not is_same(records[5].plot, records[6].plot))
+	_give("berry")
+	_check("meal", family.garden.pour(records[7]))
+	var food: int = records[7].nutrition
+	_give("gel")
+	_check("blocked_refund", not sites.place("storage_sac", records[3].at) and bag.carried.size() == 1)
+	_check("upgrade", sites.place("nutrient_pool", records[7].at) and records.size() == 8 and records[7].nutrition == food)
+	family.player.spawn("primitive", records[3].at + Vector3.UP * 0.52)
+	await _ticks(6)
+	_give("berry")
+	await _press(&"nest_use")
+	_check("separate_storage", records[3].storage.size() == 1 and records[4].storage.is_empty())
+	await _press(&"nest_take")
+	_check("take_back", records[3].storage.is_empty() and bag.carried.size() == 1)
+	quit(0 if _passed else 1)

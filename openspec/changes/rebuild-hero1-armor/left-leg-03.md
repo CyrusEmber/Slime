@@ -1,6 +1,6 @@
 # Hero1 左膝第三轮 · 待造型确认
 
-在仓库根目录运行 `blender --background --factory-startup --python-exit-code 1 --python tools/hero1_leg.py`。输出在 `build/hero1_leg_03/`，手工修改前另存工作副本。打开 `review.html` 查看原图、第二版与第三版。第二版膝部特写来自旧文件的同机位补拍，缺少这些图片时页面仍显示原图与全腿对照。
+在仓库根目录运行 `blender --background --factory-startup --python-exit-code 1 --python tools/hero1_leg.py`。输出在 `output/hero1_leg_03/`，手工修改前另存工作副本。打开 `review.html` 查看原图、第二版与第三版。第二版膝部特写来自旧文件的同机位补拍，缺少这些图片时页面仍显示原图与全腿对照。
 
 ## 侧翼与甲缘
 

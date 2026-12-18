@@ -1,0 +1,164 @@
+{
+  "model": "hero1",
+  "part": "shoulder_r",
+  "version": "v7",
+  "inputs": {
+    "blend": "production/.local/hero1/shoulder_r/v7/model.blend",
+    "blend_sha256": "d3a37c4410ce68bd4282667c01fafbb2371794c788594700ca380ec9a3bcbe79",
+    "external": [],
+    "blocked": "",
+    "preview": {
+      "frame": "hero1/shoulder_r/rest-m",
+      "objects": {
+        "right": {
+          "collection": "10 | Pauldrons",
+          "prefix": [
+            "Pauldron.R",
+            "R."
+          ],
+          "exclude": [
+            "R.Mantle.Return",
+            "R.Pauldron.Underturn"
+          ]
+        }
+      },
+      "mirrored": []
+    },
+    "display": {
+      "label": "V7",
+      "rank": 7,
+      "changes": "",
+      "issues": [],
+      "views": {
+        "Front": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v7/V7-Front.png",
+          "crop": null,
+          "sha256": "fb5ee6bebeea80e4977a3d46cb267d05405089cc115ec78c21726f52d4f86680"
+        },
+        "Back": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v7/V7-Back.png",
+          "crop": null,
+          "sha256": "fe64138ab238dd71576427f8c8506413bef0ef6a330a859fb484d49232ef3c21"
+        },
+        "Right": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v7/V7-Right.png",
+          "crop": null,
+          "sha256": "9b57621a84929e93e57e887cfb4fcc6d4d1cd2c93d4691af82b63bb228031e06"
+        },
+        "Top": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v7/V7-Top.png",
+          "crop": null,
+          "sha256": "add3347d3c751d7f0c6857e878cf0c6a68fc6260cda84459dffcb1ccccc26fe2"
+        },
+        "Oblique": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v7/V7-Oblique.png",
+          "crop": null,
+          "sha256": "61e4670cfdbf03affa3222f1b1c5a7e4a1ec3ee1e8f5b5a4311598e74ea0bf38"
+        }
+      },
+      "refs": {
+        "Front": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v10/Design.png",
+          "crop": [
+            0,
+            40,
+            560,
+            540
+          ],
+          "sha256": "4adca986192213b2f947e3559af01ecca30a656e171660ce7b1d3f363c8a12ee"
+        },
+        "Right": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v10/Design.png",
+          "crop": [
+            560,
+            40,
+            560,
+            540
+          ],
+          "sha256": "4adca986192213b2f947e3559af01ecca30a656e171660ce7b1d3f363c8a12ee"
+        },
+        "Back": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v10/Design.png",
+          "crop": [
+            0,
+            620,
+            560,
+            540
+          ],
+          "sha256": "4adca986192213b2f947e3559af01ecca30a656e171660ce7b1d3f363c8a12ee"
+        },
+        "Top": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v10/Design.png",
+          "crop": [
+            560,
+            620,
+            560,
+            540
+          ],
+          "sha256": "4adca986192213b2f947e3559af01ecca30a656e171660ce7b1d3f363c8a12ee"
+        }
+      },
+      "pairs": {
+        "Front": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v7/V6-Front.png",
+          "crop": null,
+          "sha256": "ef53027e4d4ab8974a266ac3523cdc09380efda539a87b5b91b71cc08cc0833d"
+        },
+        "Back": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v7/V6-Back.png",
+          "crop": null,
+          "sha256": "87918d40ddaa59c6afbf8c3cddecb494504d39a3006a9400d3f651bda64d106a"
+        },
+        "Right": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v7/V6-Right.png",
+          "crop": null,
+          "sha256": "14010e089e5ed402111006bcfd6123ee7fa0f1cad762d5abb65a61852730c6b3"
+        },
+        "Top": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v7/V6-Top.png",
+          "crop": null,
+          "sha256": "f45ddca649cfd492885070bd25e8bbe1e69c8671d6d0cff66379c68a131571c8"
+        },
+        "Oblique": {
+          "path": "production/models/hero1/parts/shoulder_r/history/v7/V6-Oblique.png",
+          "crop": null,
+          "sha256": "d8fa6f20b7adc1f07246a5e9d21c4cb72276bfa03836befd2967ca1d6ecc8931"
+        }
+      },
+      "projections": {
+        "Front": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/front.png",
+          "crop": [
+            182,
+            150,
+            456,
+            520
+          ],
+          "sha256": "70849a7ed2e89034f1e247ba1e6f4f6bd6db21fb90fdfaa1497baab94a22083c"
+        },
+        "Back": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/back.png",
+          "crop": [
+            802,
+            150,
+            456,
+            520
+          ],
+          "sha256": "cc7f671e0cd07fa306604dd8a6b4340f17a7f9eb551a1406259a378062a46af9"
+        },
+        "Right": {
+          "path": "production/models/hero1/spatial/b_581a7581a37a65533332/review/right.png",
+          "crop": [
+            416,
+            150,
+            560,
+            520
+          ],
+          "sha256": "c850708fed014e3e05d92a6f35960049b04fa90a0cdbbe2b6b25e442aa4af052"
+        }
+      }
+    },
+    "migrated": true
+  },
+  "historical": true
+}

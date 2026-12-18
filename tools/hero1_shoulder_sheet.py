@@ -2,8 +2,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 root = Path(__file__).resolve().parents[1]
-out = root / 'assets/models/production/hero1/work/hero1_shoulders_v11'
-ref = Image.open(root / 'assets/models/production/hero1/reference/shoulder_v11/original/shoulder.jpg').convert('RGB')
+out = root / 'production/.local/hero1/build/hero1_shoulders_v11'
+ref = Image.open(root / 'ref/models/hero1/registration/shoulder_v11/original/shoulder.jpg').convert('RGB')
 font=ImageFont.truetype('C:/Windows/Fonts/msyh.ttc',24)
 page=Image.new('RGB',(1440,1966),'white')
 pen=ImageDraw.Draw(page)

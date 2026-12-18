@@ -8,9 +8,10 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 root = Path(__file__).resolve().parents[1]
-out = root / 'assets/models/production/hero1/work/hero1_arms_v4'
+revision = 12
+out = root / f'production/.local/hero1/build/hero1_arms_v{revision}'
 out.mkdir(parents=True,exist_ok=True)
-source = root / 'assets/models/source/Hero1-Armor.blend'
+source = root / 'production/models/hero1/armor.blend'
 views = {
     'Front': ((0, 5, 767), (0, -1, 0), 740, 400),
     'Left': ((0, 5, 742), (1, 0, 0), 270, 340),
@@ -59,17 +60,37 @@ def render(label):
 
 
 if '--before' in sys.argv:
-    bpy.ops.wm.open_mainfile(filepath=str(root/'assets/models/production/hero1/work/hero1_arms_v3/Hero1-Arms.blend'))
+    bpy.ops.wm.open_mainfile(filepath=str(root/f'production/.local/hero1/arms/v{revision-1}/model.blend'))
     scene = bpy.context.scene
     render('Before')
     sys.exit(0)
 
 
+def sleeve_relief(vertices, triangles):
+    selected = vertices[triangles].mean(axis=1)
+    local = (selected[:, 0] > 125) & (selected[:, 0] < 270) & (selected[:, 2] > 710) & (selected[:, 2] < 850)
+    tree = BVHTree.FromPolygons(vertices, triangles[local], all_triangles=True)
+    along = unit(np.array([.64, -.12, -1]))
+    lateral = unit(np.cross([0, 1, 0], -along))
+    angles = np.arange(128)*pi/64
+    rays = np.outer(np.cos(angles), lateral) + np.outer(np.sin(angles), np.cross(lateral, along))
+    centers = [np.array([225.36, 15.72, 737]) + distance*along for distance in np.linspace(-72, -31, 121)]
+    radii = np.array([[46-tree.ray_cast(Vector(center+46*ray), Vector(-ray), 46)[3] for ray in rays]
+                      for center in centers], dtype=float)
+    assert np.isfinite(radii).all()
+    radii = np.minimum(radii, np.median(radii, axis=0)+3)
+    def blur(values, width, axis):
+        padded = np.pad(values, [(width,width) if dim == axis else (0,0) for dim in range(2)],
+                        mode='wrap' if axis else 'edge')
+        weights = np.exp(-.5*(np.arange(-width,width+1)/(width*.45))**2)
+        return np.apply_along_axis(lambda row: np.convolve(row, weights/weights.sum(), 'valid'), axis, padded)
+    surface = blur(blur(radii, 6, 0), 4, 1)
+    return np.clip(surface-blur(surface, 32, 0), -2.5, 2.5)
+
+
 def sections():
-    path = root / 'assets/models/Ledenary/Hero1/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb'
+    path = root / 'ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb'
     cache = out / 'sections.csv'
-    if cache.exists() and cache.stat().st_mtime > path.stat().st_mtime:
-        return np.loadtxt(cache, delimiter=',', skiprows=1)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(path))
     obj = max((o for o in bpy.context.scene.objects if o.type == 'MESH'), key=lambda o: len(o.data.vertices))
@@ -95,7 +116,7 @@ def sections():
             sides.extend([*((low+high)/2), *(high-low)])
         rows.append([z, *sides])
     np.savetxt(cache, rows, delimiter=',', header='z,Lx,Ly,Lwidth,Ldepth,Rx,Ry,Rwidth,Rdepth', fmt='%.6f')
-    return np.loadtxt(cache, delimiter=',', skiprows=1)
+    return np.loadtxt(cache, delimiter=',', skiprows=1), sleeve_relief(v, ids)
 
 
 def unit(a):
@@ -111,7 +132,7 @@ def cubic(rows, t):
     return y[i]*(1+2*f)*(1-f)**2 + y[i+1]*(3-2*f)*f**2 + d*f*(1-f)*((1-f)*m[i]-f*m[i+1])
 
 
-cuts = sections()
+cuts, relief = sections()
 
 def station(z):
     row = cuts[cuts[:, 0] == z][0]
@@ -260,37 +281,47 @@ def pins(name, cap, uv):
 u = np.linspace(0, 1, 121)[:, None]
 a = np.linspace(-pi, pi, 193)[None, :]
 peak = np.maximum(1-np.abs(a-.23)/1.72, 0)
-start = -16 - 25*peak**1.45
-end = 25 + 3*peak + 3*np.sin(a)**2 + 4*np.sin(a)
+start = -16 - 23*peak**1.45
+end = 25 + 3*peak + 3*np.sin(a)**2 + 3*np.sin(a)
 t = start*(1-u) + end*u
 base = station(740)[3]/2 - 1.4
 bulge = cubic([(0, .85), (.23, 0), (.55, .28), (.85, -.5), (1, .5)], u)
 flare = np.clip((np.cos(a)+.38)/.96, 0, 1)
 flare = flare**2*(3-2*flare)
-fold = np.sqrt((u-.535)**2 + .023**2) - .023
-sweep = np.maximum(0, 1-fold/.54)**1.65
-ridge = 4.6*peak**4*(1-.55*u)
-profile = bulge + flare*(2.5*(1-u) + 8.8*sweep)
-cuff = plate('Couter', frame(t, a, base-2+profile+ridge, base+profile), 5.5, 2.05)
+fold = np.sqrt((u-.655)**2 + .029**2) - .029
+sweep = np.maximum(0, 1-fold/(.63-.26*u))**1.55
+ridge = 6.3*peak**3*(1-.55*u)
+profile = bulge + flare*(2.5*(1-u) + (8.5+9*peak**2)*sweep) + 14*sweep*np.maximum(np.sin(a),0)**2
+cuff = plate('Couter', frame(t, a+.21*u, base-2+profile+ridge, base+profile), 5.5, 2.05)
 pins('Couter.Studs', cuff, [(.17, j) for j in (.09, .16, .23, .33, .43, .57, .67, .77, .84, .91)])
+trace('Couter.Keel', cuff, [(.096, .539), (.33, .539), (.67, .539), (.904, .539)], 1.95, .78, False)
+for side in (-1, 1):
+    trace(f'Couter.Fold.{side}', cuff, [(.661, .539+side*.006), (.65, .539+side*.08),
+                                       (.67, .539+side*.14), (.84, .539+side*.21)], 1.45, .63)
 
-extension = 12.0
+extension = 24.0
 stretch = np.clip((u-.16)/.74, 0, 1)
 shaft = 10 + u*(length-10) + extension*stretch**2*(3-2*stretch)
 
 
 def wrist_cut(angle):
-    return shaft + (19*np.cos(angle) - 3*np.sin(angle))*u**4
+    return shaft + (6*np.cos(angle) - 3*np.sin(angle))*u**4
 
 
 for label, offset in [('Dorsal', 0), ('Volar', pi)]:
     a = np.linspace(-pi/2+.015, pi/2-.015, 151)[None, :] + offset
     crest = (1-np.abs(a-offset)/(pi/2))**6
-    t = wrist_cut(a) + 4*u*crest
-    radius = cubic([(0, base-7.7), (.16, 36), (.43, 30), (.73, 24.7), (.9, 24.3), (1, 27.1)], u)
+    t = wrist_cut(a) + 5*u*np.cos(a-offset)**2*(1-np.abs(a-offset)/(pi/2))
+    radius = cubic([(0, base-7.7), (.16, 36), (.43, 30), (.73, 24.7), (.88, 24.1), (1, 27.7)], u)
     w = radius + crest*(3.3 if offset == 0 else 1.25)
     h = radius + 1.4
     cap = plate('Vambrace.' + label, frame(t, a, w, h), 5.2, 1.8, 3.2)
+    for side in (-1, 1):
+        trace(f'Vambrace.{label}.Chevron.{side}', cap,
+              [(.912, .5+side*.006), (.875, .5+side*.14), (.823, .5+side*.29), (.879, .5+side*.43)], 1.6, .58)
+        if offset:
+            trace(f'Vambrace.Volar.Line.{side}', cap,
+                  [(.825, .5+side*.27), (.64, .5+side*.34), (.42, .5+side*.36), (.24, .5+side*.32)], 1.08, .48)
     if not offset:
         for sign in (-1, 1):
             angles = sign*pi/2 + np.linspace(-.19, .19, 17)[None, :]
@@ -308,7 +339,7 @@ for label, offset in [('Dorsal', 0), ('Volar', pi)]:
             for k, (end, span, width) in enumerate([(.835, .35, 1.08), (.692, .26, .95), (.555, .139, .82)]):
                 path = [(end, .5+side*.022), (end-.2, .5+side*.065), (.39, .5+side*span), (.231, .5+side*span)]
                 trace(f'Vambrace.Branch.{side}.{k}', cap, path, width, .44)
-            trace(f'Vambrace.Lancet.{side}', cap, [(.891, .5+side*.24), (.76, .5+side*.387), (.49, .5+side*.38), (.22, .5+side*.39)], .82, .41)
+            trace(f'Vambrace.Lancet.{side}', cap, [(.839, .5+side*.24), (.76, .5+side*.387), (.49, .5+side*.38), (.22, .5+side*.39)], .82, .41)
         pins('Vambrace.Studs', cap, [(i, j) for j in (.085, .915) for i in (.28, .4, .53, .695, .85)])
 
 
@@ -329,8 +360,14 @@ anchor += np.array([-5, 0, 8])
 end = frame(14, a, 31, 32)
 bend = frame(-31, a, 33, 37)
 cloth = (1-u[..., None])**3*anchor + 3*(u*(1-u)**2)[..., None]*(anchor+[18, 0, -25]) + 3*(u*u*(1-u))[..., None]*bend + u[..., None]**3*end
-fold = 2*pi*(4*u + .22*np.sin(3*a+u*6) + .14*np.cos(5*a-u*4))
-cloth += (np.sin(pi*u)*(.86*np.sin(fold)+.41*np.sin(2*fold)))[..., None]*(np.cos(a)[..., None]*outer+np.sin(a)[..., None]*aft)
+source_rows = np.clip((u-.075)*1.95, 0, 1)*120
+folds = np.column_stack([np.interp(source_rows[:, 0], np.arange(121), column) for column in relief.T])
+envelope = np.sin(pi*np.clip((u-.055)/.57, 0, 1))**2
+compression = .35+.65*np.sin(a)**2
+crease = u - .399 - .046*np.cos(a+.35)
+turnback = 2.25*np.exp(-((crease+.053)/.048)**2) - 2.6*np.exp(-(crease/.032)**2)
+relief_mm = envelope*(2.5+1.55*folds+compression*turnback)
+cloth += relief_mm[..., None]*(np.cos(a)[..., None]*outer+np.sin(a)[..., None]*aft)
 fs = grid_faces(len(u), 128, True)
 fs += [tuple(range(128)), tuple(reversed(range(cloth.size//3-128, cloth.size//3)))]
 mesh('Elbow.Doublet', cloth, fs, [4]*len(fs))
@@ -366,8 +403,10 @@ def check():
             assert not hits, (obj.name, len(hits), hits[:3])
             part = obj.name[:-2]
             host = None
-            if part == 'Couter.Studs':
+            if part.startswith('Couter.') and part != 'Couter.Lining':
                 host = 'Couter'
+            elif part.startswith('Vambrace.Volar.'):
+                host = 'Vambrace.Volar'
             elif part.startswith('Vambrace.') and part not in ('Vambrace.Dorsal', 'Vambrace.Volar'):
                 host = 'Vambrace.Dorsal'
             for name, other in others:

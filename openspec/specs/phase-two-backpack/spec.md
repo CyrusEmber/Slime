@@ -16,7 +16,7 @@ Define the shared inventory grid for island survival and the Phase 2 fixture, in
 
 ### Requirement: B 打开二维库存
 
-阶段 2 预览和岛屿生存 SHALL 共用跨形态的 3×3 半透明库存。中央为固定的生命核心，外围八格默认按拾取顺序逐件显示物品图标。打开时暂停关卡。
+阶段 2 预览和岛屿生存 SHALL 共用跨形态的 3×3 半透明库存。中央为固定的生命核心，外围八格默认按拾取顺序逐件显示物品图标。打开时关卡继续运行，物品加工、消化和伤害照常结算。
 
 #### Scenario: 整理格子
 
@@ -34,7 +34,7 @@ Define the shared inventory grid for island survival and the Phase 2 fixture, in
 #### Scenario: 查看库存并回到游戏
 
 - **WHEN** 玩家按 B 查看背包，再按 B 或 Esc
-- **THEN** 第一次按键暂停并显示网格，第二次按键关闭网格，恢复游戏和之前的界面可见状态
+- **THEN** 第一次按键显示网格，第二次按键关闭网格并恢复之前的界面可见状态。全程保持游戏运行
 
 #### Scenario: 物品环绕核心
 

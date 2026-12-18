@@ -1,0 +1,23 @@
+{
+  "id": "harvest",
+  "title": "采集植物",
+  "sources": {
+    "plant_berry_bush": {
+      "path": "assets/models/harvest/plant_berry_bush.res",
+      "sha256": "ca33e882cdc31e3e7c839acd56f4ba06ebb299f403d2fcb561922bd5ec4d0857"
+    },
+    "plant_chia": {
+      "path": "assets/models/harvest/plant_chia.res",
+      "sha256": "8053a84f44d343684e0d90c7dbe8d5490eda7b2b6639cad4e7a3d378352456da"
+    },
+    "plant_fungi": {
+      "path": "assets/models/harvest/plant_fungi.res",
+      "sha256": "108da80b4ddce8b09e00d37f31a899c76dfc83b2141219f881082e4299994e07"
+    },
+    "plant_wheat": {
+      "path": "assets/models/harvest/plant_wheat.res",
+      "sha256": "411b946ef28dfd3c3a28c24495da3ee1833456e0d51cff7b3dfbf092ade35bad"
+    }
+  },
+  "parts": {}
+}

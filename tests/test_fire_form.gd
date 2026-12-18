@@ -19,13 +19,13 @@ func _run() -> void:
 	var bake := gel.get_shader_parameter("fire_bake") as ImageTexture3D
 	_check("fire_volume", bake != null and bake.get_width() == 64 and bake.get_height() == 88
 			and bake.get_depth() == 32 * 48 and fire._plume.get_shader_parameter("fire_bake") == bake)
-	await _key(KEY_TAB)
+	await _key(KEY_F3)
 	_check("burn_control", slider.is_visible_in_tree())
 	for value: float in [0.1, 0.4, 0.7, 1.0]:
 		slider.value = value
 		await _ticks(2)
 		_check("burn_target", is_equal_approx(fire.intensity, value))
-	await _key(KEY_TAB)
+	await _key(KEY_F3)
 	await _ticks(45)
 	_check("heat", is_equal_approx(gel.get_shader_parameter("burn"), 1.0))
 	_check("attached", fire.global_position.distance_to(player.body.body_center()) < 0.2)
@@ -60,6 +60,10 @@ func _run() -> void:
 	contacts.level += 1.0
 	fire._boil(extent)
 	var bubbles: GPUParticles3D = fire._boiling
+	player.water_learned = true
+	player.water_amount = player.evolution.capacity
+	var bag: Node3D = course.resources
+	_check("rebuild_cost", bag.collect_item(bag.add_item("berry", player.checkpoint)))
 	await _gm_action("water")
 	_check("detached_bubbles", is_instance_valid(bubbles) and not bubbles.emitting)
 	_check("clear_boiling", contacts.boiling.is_empty() and ocean.get_shader_parameter("fire_foam") == Vector4.ZERO)

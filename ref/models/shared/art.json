@@ -1,0 +1,377 @@
+{
+  "ref/art-direction/guard/moves.png": {
+    "path": "ref/models/guard/artwork/moves.png",
+    "sha256": "c93d7b4f7e3882e123a9456bf95e8fa9d743e65e015c2a99c0cfe8ef0cec8139",
+    "original": "ref/models/guard/artwork/moves.png"
+  },
+  "ref/art-direction/guard/preview.png": {
+    "path": "ref/models/guard/artwork/preview.png",
+    "sha256": "6edb50b10e278e0d0123fc2be18217740113a2c3811e17247eb1e83aa96243ca",
+    "original": "ref/models/guard/artwork/preview.png"
+  },
+  "ref/art-direction/last-ember/crest-standard-and-fractured.png": {
+    "path": "ref/models/shared/artwork/last-ember/crest-standard-and-fractured.png",
+    "sha256": "7cd213b69cd80e2963ee8212da9c3a4dd99153003932a3f5505ee2126a17e551",
+    "original": "ref/models/shared/artwork/last-ember/crest-standard-and-fractured.png"
+  },
+  "ref/art-direction/last-ember/crest-studies.png": {
+    "path": "ref/models/shared/artwork/last-ember/crest-studies.png",
+    "sha256": "d4d01e228aa41ac1147044d1e0688e7edc103610bc748f24fce9fd7fc7b54340",
+    "original": "ref/models/shared/artwork/last-ember/crest-studies.png"
+  },
+  "ref/art-direction/survival-models/01-plants.png": {
+    "path": "ref/models/shared/artwork/survival-models/01-plants.png",
+    "sha256": "5aaf3bb256a9a05845bcc35d0e422bbb1b24321132bf35eaecc00d9b98b57264",
+    "original": "ref/models/shared/artwork/survival-models/01-plants.png"
+  },
+  "ref/art-direction/survival-models/02-harvest.png": {
+    "path": "ref/models/shared/artwork/survival-models/02-harvest.png",
+    "sha256": "466cd7a33e8d063cd3016f7e27a336a530a904ccbb196238e48c8760c7a7a28e",
+    "original": "ref/models/shared/artwork/survival-models/02-harvest.png"
+  },
+  "ref/art-direction/survival-models/03-products.png": {
+    "path": "ref/models/shared/artwork/survival-models/03-products.png",
+    "sha256": "4d6f31e53ae61c2c4a59ff055f242345bec15a0e9380eb78618c44f85c9ad5a9",
+    "original": "ref/models/shared/artwork/survival-models/03-products.png"
+  },
+  "ref/art-direction/survival-models/04-home.png": {
+    "path": "ref/models/shared/artwork/survival-models/04-home.png",
+    "sha256": "0fe4c604b4fda4905f9ef28e1c3ff9b15ff4d0e79fca0f313bdb56371d341de6",
+    "original": "ref/models/shared/artwork/survival-models/04-home.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/01-定稿-初版.png": {
+    "path": "ref/models/hero1/artwork/01-定稿-初版.png",
+    "sha256": "d5031ce40732544319d521fc9a925ce157c54cc0a0810d00b5861539147db444",
+    "original": "ref/models/hero1/artwork/01-定稿-初版.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/01-定稿.png": {
+    "path": "ref/models/hero1/artwork/01-定稿.png",
+    "sha256": "eec5fab11603cc58d05237fd0edd31e18141501ec7b320c956244119ff732224",
+    "original": "ref/models/hero1/artwork/01-定稿.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/02-纯铠甲-A-Pose-四视图.png": {
+    "path": "ref/models/hero1/artwork/02-纯铠甲-A-Pose-四视图.png",
+    "sha256": "53ba9236ecbcd6867f196046a1ebd9653d73cc68662d6554af11e337ce188bc5",
+    "original": "ref/models/hero1/artwork/02-纯铠甲-A-Pose-四视图.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/03-纯铠甲-A-Pose-四视图.png": {
+    "path": "ref/models/hero1/artwork/03-纯铠甲-A-Pose-四视图.png",
+    "sha256": "32e5f28477c3d99c21d986abbdaae61f1e3179241f8111c6c6e3df3f3782aca3",
+    "original": "ref/models/hero1/artwork/03-纯铠甲-A-Pose-四视图.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/04-纯铠甲-高清正面.png": {
+    "path": "ref/models/hero1/artwork/04-纯铠甲-高清正面.png",
+    "sha256": "c40588de3a563b0e97b0e51a38c114740fc0dcc90d4b39a23d7dfd25aad0049f",
+    "original": "ref/models/hero1/artwork/04-纯铠甲-高清正面.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/03-silver-layered.png": {
+    "path": "ref/models/ashen_dawn/artwork/03-silver-layered.png",
+    "sha256": "e6509f394b21195ac2c0844b1884202db0a7e6e90ffe05fa169898baa536924e",
+    "original": "ref/models/ashen_dawn/artwork/03-silver-layered.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/Silver-HD/01-front.png": {
+    "path": "ref/models/ashen_dawn/artwork/Silver-HD/01-front.png",
+    "sha256": "b8c1c6bebf4f53723f22e85fdd61bcb706e2a6242a2de8203c7e14bb24baac77",
+    "original": "ref/models/ashen_dawn/artwork/Silver-HD/01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/Silver-HD/02-right.png": {
+    "path": "ref/models/ashen_dawn/artwork/Silver-HD/02-right.png",
+    "sha256": "36027d86d2a06adbcba6475eb60d48adf1b86944981d00a70e94091505dda219",
+    "original": "ref/models/ashen_dawn/artwork/Silver-HD/02-right.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/Silver-HD/03-back.png": {
+    "path": "ref/models/ashen_dawn/artwork/Silver-HD/03-back.png",
+    "sha256": "130bc97e10a6ffa1cca8e590af6ed8e3f45b9ae1e09d0ac8cef16adf26a291fd",
+    "original": "ref/models/ashen_dawn/artwork/Silver-HD/03-back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/烬曦圣铠-01-front.png": {
+    "path": "ref/models/ashen_dawn/artwork/烬曦圣铠-01-front.png",
+    "sha256": "ca8999d2bf4a33b6cc2591a368305dd6e1bf038d45bb006e9ecee145bdbb875f",
+    "original": "ref/models/ashen_dawn/artwork/烬曦圣铠-01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Ashen Dawn/烬曦圣铠-02-back.png": {
+    "path": "ref/models/ashen_dawn/artwork/烬曦圣铠-02-back.png",
+    "sha256": "3e120021e1012532f2aba4551736f715ca83c89b7742139951a5fa6771aec103",
+    "original": "ref/models/ashen_dawn/artwork/烬曦圣铠-02-back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Boot-Concept.png": {
+    "path": "ref/models/hero1/artwork/Boot-Concept.png",
+    "sha256": "aec121ab052a25611321159e757c4e1f1b4de1681061992409966e84460dfb61",
+    "original": "ref/models/hero1/artwork/Boot-Concept.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Left-pauldron-top.png": {
+    "path": "ref/models/hero1/artwork/Left-pauldron-top.png",
+    "sha256": "3f0dd8214cec93151f2034b7daa3653c23c7935ba8b876bde3c1ef154b468af4",
+    "original": "ref/models/hero1/artwork/Left-pauldron-top.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V5-Design-01.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-01.png",
+    "sha256": "74f50b966ee807139d0e32e5a2fdbb4e87df4188a80f207d1a575bbb4f54209f",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-01.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V5-Design-02.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-02.png",
+    "sha256": "55ced67663d91ff0666259c5f5e0d7562501f50d66fb4e5e3872088ad8ab855c",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-02.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V5-Design-03.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-03.png",
+    "sha256": "495c9ce25f1ebda642be1048b02fe5de7ffbe7346d3526a34799e47da8d49f1f",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-03.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V5-Design-04.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-04.png",
+    "sha256": "799d0bc083d9c3c1d1b1268639bce75ef20e6b70dac3c851a848175ac26e6491",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-04.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V5-Design-05.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-05.png",
+    "sha256": "8be54b4890310e0a3bbbb7d7b0a279d5f39ba97b7db20fd8df6d93fa160d7d2c",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V5-Design-05.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V6-Front-Outer-45.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V6-Front-Outer-45.png",
+    "sha256": "aac70a2a348c53e07ec8ddbb8d607e6ebc7dc302d95ff6d625445af6b809e0d2",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V6-Front-Outer-45.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V7-Back.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V7-Back.png",
+    "sha256": "22938724ceea8e2fd39d94bd8d265d6e6edd25af449c6dde2234afd439d040a9",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V7-Back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V7-Front.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V7-Front.png",
+    "sha256": "7fb25c0605a65b3bc1f77f8ca8cd271971f563e47bf75a358a4f49389c72e173",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V7-Front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V7-Top.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V7-Top.png",
+    "sha256": "c75222a9c2d05537e9edf5295f7bbc9b8b439646bcfe98ab0419ddcd83bb42ea",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V7-Top.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V8-Top-B.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V8-Top-B.png",
+    "sha256": "e163fc7b552b0fc4dd1843cefaadd27331fd8f1c91dde44ea49f4a0906e4f686",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V8-Top-B.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V9-Back.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V9-Back.png",
+    "sha256": "c5eae523d772f2365a4a4e8e208c0e474eb14670616250e387d39d95c4051ebb",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V9-Back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V9-Front.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V9-Front.png",
+    "sha256": "6a7ce93744dee533daca999d6bcaa9e93d42a7c13658368bb0fb1dc5c552e6cd",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V9-Front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Right-Pauldron-V9-Top.png": {
+    "path": "ref/models/hero1/artwork/Right-Pauldron-V9-Top.png",
+    "sha256": "d9d267aa29efb5d5b0fdeb5c615a0847e7608a7703cd90fbf3937da677a63e1d",
+    "original": "ref/models/hero1/artwork/Right-Pauldron-V9-Top.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo/01-front.png": {
+    "path": "ref/models/hero1/artwork/Tripo/01-front.png",
+    "sha256": "edea57fc81b29ee6dc4c26688e2636734fd5f2bd666e4a37d8dc85296e0c9ead",
+    "original": "ref/models/hero1/artwork/Tripo/01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo/02-right.png": {
+    "path": "ref/models/hero1/artwork/Tripo/02-right.png",
+    "sha256": "1fa1ccc4f742b9de26ca097bc79dfc07cf65a31475e717860a3eca84580724c7",
+    "original": "ref/models/hero1/artwork/Tripo/02-right.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo/03-back.png": {
+    "path": "ref/models/hero1/artwork/Tripo/03-back.png",
+    "sha256": "f7554e75ae86bca6e61b1208b6395f022bce770dd2d2ff28d0746a1acedc88de",
+    "original": "ref/models/hero1/artwork/Tripo/03-back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo/04-left.png": {
+    "path": "ref/models/hero1/artwork/Tripo/04-left.png",
+    "sha256": "3703da0d70af616cbef88a6c08cda551f25773e8ee714cb552aee5467ffa1959",
+    "original": "ref/models/hero1/artwork/Tripo/04-left.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/01-front.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/01-front.png",
+    "sha256": "ea111d58f9ac8b7e15a887f4d9a1b4638a802bca8e01c380938021eb0807ef16",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/02-left-clean.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left-clean.png",
+    "sha256": "354005c4470bb9ac6a09ad3b884c58d13a70ec8355c6efa2ec1e199eaa39ed9e",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left-clean.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/02-left-final.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left-final.png",
+    "sha256": "2829b019576773f204d8e6ab77070bf78d4327a905924b7bc4074e2166c5d5d1",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left-final.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/02-left-fit.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left-fit.png",
+    "sha256": "477e6fb1a7eb4a71a1ec1d7a1aa5d461249a8c4da89d2372da82e33ab3b88678",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left-fit.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/02-left.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left.png",
+    "sha256": "5e5923fbe67783cb143d5ccc01a4061ff60b6a6b9b093e8a99a14b0240a2d296",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/02-left.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/03-right.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/03-right.png",
+    "sha256": "26cc25652df80a9d6156a8767573d3f703f5065acda399f4e4a8888850d67f5e",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/03-right.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-HD/04-back.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/04-back.png",
+    "sha256": "df53f70cdddd7bbbb3e784da69c1217d9ee83a01fd5cc2ad25eaab22d6087a5f",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/04-back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-V1-HD/01-front.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/01-front.png",
+    "sha256": "ea111d58f9ac8b7e15a887f4d9a1b4638a802bca8e01c380938021eb0807ef16",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-V1-HD/02-left.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/02-left.png",
+    "sha256": "354005c4470bb9ac6a09ad3b884c58d13a70ec8355c6efa2ec1e199eaa39ed9e",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/02-left.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-V1-HD/03-right.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/03-right.png",
+    "sha256": "26cc25652df80a9d6156a8767573d3f703f5065acda399f4e4a8888850d67f5e",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/03-right.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-Left-Knee-V1-HD/04-back.png": {
+    "path": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/04-back.png",
+    "sha256": "df53f70cdddd7bbbb3e784da69c1217d9ee83a01fd5cc2ad25eaab22d6087a5f",
+    "original": "ref/models/hero1/artwork/Tripo-Left-Knee-V1-HD/04-back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v2/01-front.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v2/01-front.png",
+    "sha256": "fdc673369123f4857668c9750a5488bbb1f8c7b98352900baddd007bd07f1a16",
+    "original": "ref/models/hero1/artwork/Tripo-v2/01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v2/02-right.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v2/02-right.png",
+    "sha256": "cc88bdabd44891e8d3bba4a7b5d893ed01925b4ef0a90931b5b2a767f864a6ba",
+    "original": "ref/models/hero1/artwork/Tripo-v2/02-right.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v2/03-back.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v2/03-back.png",
+    "sha256": "d29eb605a304ea60af418a7108fdb33df634d048b556620348c2b9802bddf64b",
+    "original": "ref/models/hero1/artwork/Tripo-v2/03-back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v2/04-left.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v2/04-left.png",
+    "sha256": "cd0952a2df58725edf0060207e54e4dac16c955ba72b29b105bb702a05404ba5",
+    "original": "ref/models/hero1/artwork/Tripo-v2/04-left.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD/01-front.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v3-HD/01-front.png",
+    "sha256": "0a4a6567ad1e94f74b808de18b2532725440802916d36f6b0909425f08bd7d1e",
+    "original": "ref/models/hero1/artwork/Tripo-v3-HD/01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD/02-left.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v3-HD/02-left.png",
+    "sha256": "4c76f72c80b9626b82c852425aead5e495dc1851f3fd6bf033d4a7a975d9585e",
+    "original": "ref/models/hero1/artwork/Tripo-v3-HD/02-left.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD/03-right.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v3-HD/03-right.png",
+    "sha256": "ae3cb1c01c8f74920045bd0b2434b50dd5c699d5b5cf892db9893bbb6469dc8a",
+    "original": "ref/models/hero1/artwork/Tripo-v3-HD/03-right.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD/04-back.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v3-HD/04-back.png",
+    "sha256": "674804afc9cb97be5c02535d5ee5514a69896f40206f730557e4fa2f4ea8d43d",
+    "original": "ref/models/hero1/artwork/Tripo-v3-HD/04-back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v3-HD/05-top.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v3-HD/05-top.png",
+    "sha256": "68552d31769f3208f92d54c3622de06564ff1265b82339b4173b0add6c09d008",
+    "original": "ref/models/hero1/artwork/Tripo-v3-HD/05-top.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v4-HD/01-front.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v4-HD/01-front.png",
+    "sha256": "2fa6270fd950d6c8bb21e6111bb56fc4a995ce21b4e9b369f5ed0b904241d79a",
+    "original": "ref/models/hero1/artwork/Tripo-v4-HD/01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v4-HD/02-left.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v4-HD/02-left.png",
+    "sha256": "156fa0adce6718599392295587ae9c783ceb5278148d8700adc0c809f69f3436",
+    "original": "ref/models/hero1/artwork/Tripo-v4-HD/02-left.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v4-HD/03-right.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v4-HD/03-right.png",
+    "sha256": "18cbaa3a6e582c8b3faf0ed61a7b0fa470f334798bf971d9f5c5552b44416838",
+    "original": "ref/models/hero1/artwork/Tripo-v4-HD/03-right.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v4-HD/04-back.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v4-HD/04-back.png",
+    "sha256": "198c3455f19f7a42ac64e133cc5ab92f7ec9748fd6a5763b3561e24987022144",
+    "original": "ref/models/hero1/artwork/Tripo-v4-HD/04-back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v4-HD/05-top.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v4-HD/05-top.png",
+    "sha256": "7b13d69718125aeef443bf632f178fe4b47c9e016a45acbc26c1ab183cb9d399",
+    "original": "ref/models/hero1/artwork/Tripo-v4-HD/05-top.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-final-HD/01-front.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/01-front.png",
+    "sha256": "ea778ce5b5207e38dd2c6792bbd69eec17f99f7e282cbde190d2f580ae7c92c6",
+    "original": "ref/models/hero1/artwork/Tripo-v5-final-HD/01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-final-HD/02-left.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/02-left.png",
+    "sha256": "aa96c93c66d25ba737f6b698d1c210b007003077e17238cfbb0c2d1e0ef805dc",
+    "original": "ref/models/hero1/artwork/Tripo-v5-final-HD/02-left.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-final-HD/03-right.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/03-right.png",
+    "sha256": "b8be6286c25988b5bc005ff1b42d62f6a97c46991efbb569aa0318e91313d966",
+    "original": "ref/models/hero1/artwork/Tripo-v5-final-HD/03-right.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-final-HD/04-back.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/04-back.png",
+    "sha256": "94adb25d637c6fb27b11be4e92f55fdef293c230148e065df6c8803fa2b321fa",
+    "original": "ref/models/hero1/artwork/Tripo-v5-final-HD/04-back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-final-HD/05-top.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v4-HD/05-top.png",
+    "sha256": "7b13d69718125aeef443bf632f178fe4b47c9e016a45acbc26c1ab183cb9d399",
+    "original": "ref/models/hero1/artwork/Tripo-v5-final-HD/05-top.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/Tripo-v5-HD/01-front.png": {
+    "path": "ref/models/hero1/artwork/Tripo-v5-HD/01-front.png",
+    "sha256": "26f9f4881d4f3a3dbdea20dbab4803228baaa1d69709187569d33cbe8a3cc5eb",
+    "original": "ref/models/hero1/artwork/Tripo-v5-HD/01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/定稿四视图-V3/01-front.png": {
+    "path": "ref/models/hero1/artwork/01-定稿.png",
+    "sha256": "eec5fab11603cc58d05237fd0edd31e18141501ec7b320c956244119ff732224",
+    "original": "ref/models/hero1/artwork/定稿四视图-V3/01-front.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/定稿四视图-V3/02-left.png": {
+    "path": "ref/models/hero1/artwork/定稿四视图-V3/02-left.png",
+    "sha256": "fcc812ff6bea8c04d8d7d49310cc905957e5ee919c4b10522c77d8ed32042a8d",
+    "original": "ref/models/hero1/artwork/定稿四视图-V3/02-left.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/定稿四视图-V3/03-right.png": {
+    "path": "ref/models/hero1/artwork/定稿四视图-V3/03-right.png",
+    "sha256": "502eeabf0b5b974ff522b2b1794a744d8c228c2aeca9a6b14d00e0c9691d57ef",
+    "original": "ref/models/hero1/artwork/定稿四视图-V3/03-right.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/定稿四视图-V3/04-back.png": {
+    "path": "ref/models/hero1/artwork/定稿四视图-V3/04-back.png",
+    "sha256": "ccf412399bc0ab5ea92bc72ebdfe68e1568e4240e55435639afa3c50111c22ca",
+    "original": "ref/models/hero1/artwork/定稿四视图-V3/04-back.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/膝甲侧面对比/Knee-pair-left.png": {
+    "path": "ref/models/hero1/artwork/膝甲侧面对比/Knee-pair-left.png",
+    "sha256": "732881a2614d60864bb946e01b160ce421316ffb70606c43caa5f7397bd8ad28",
+    "original": "ref/models/hero1/artwork/膝甲侧面对比/Knee-pair-left.png"
+  },
+  "ref/art-direction/传奇/Ashen Pilgrim/膝甲侧面对比/Knee-pair-right.png": {
+    "path": "ref/models/hero1/artwork/膝甲侧面对比/Knee-pair-right.png",
+    "sha256": "5c35bc918a2805ffbf49b8a4738074843114020700f364fb799fd361fd2157cd",
+    "original": "ref/models/hero1/artwork/膝甲侧面对比/Knee-pair-right.png"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "id": "ashen_dawn",
+  "title": "烬曦圣铠",
+  "sources": {
+    "original": {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn.glb",
+      "sha256": "dd1bc6f9aa1213d382b2af425ed66beb5701f1ecdcf61020b2bdf471e84f57b1"
+    },
+    "textured": {
+      "path": "ref/models/ashen_dawn/originals/whole/Ashen Dawn Texture.glb",
+      "sha256": "23d5849c1ec8e0a2bdadfedbeed29f5003ecb9f74732a24a4e9288ea8d2c3cf9"
+    }
+  },
+  "parts": {
+    "whole": {
+      "title": "整体模型"
+    },
+    "assembly": {
+      "title": "整装对照"
+    },
+    "greave_l": {
+      "title": "左胫甲",
+      "preview": {
+        "frame": "ashen_dawn/greave_l/rest-m",
+        "objects": {
+          "left": {
+            "collection": "11 | Ashen Dawn - Greave plates.L"
+          }
+        },
+        "mirrored": []
+      },
+      "capture": {
+        "side": "left",
+        "center_mm": [
+          111.72,
+          18.87,
+          298.23
+        ],
+        "scale_mm": 540
+      },
+      "baseline": "b_53252e04b5432a009dc7",
+      "design": "silver_hd",
+      "inputs": {
+        "registration": "c3904369b6b0b60abb65",
+        "body": "body_41b6c7ac95636b193aa3",
+        "sections": {
+          "world": {
+            "path": "greave_l_world_638174fee83f97906251.json",
+            "count": 84,
+            "unavailable": [
+              100.0,
+              105.0,
+              110.0,
+              115.0,
+              120.0,
+              125.0,
+              130.0
+            ]
+          },
+          "local": {
+            "path": "greave_l_local_9e90d2e3a8a2720fb2dc.json",
+            "count": 84,
+            "unavailable": [
+              -95.0,
+              -90.0,
+              -85.0,
+              -80.0,
+              -75.0,
+              -70.0,
+              -65.0,
+              -60.0
+            ]
+          }
+        },
+        "adjacent": [
+          "knee_l",
+          "ankle_l"
+        ]
+      }
+    },
+    "leg_l": {
+      "title": "左腿装配"
+    }
+  }
+}

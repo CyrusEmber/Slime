@@ -1,0 +1,60 @@
+{
+  "models": [
+    {
+      "source": "original",
+      "rank": -2000,
+      "label": "原始模型"
+    }
+  ],
+  "current": "v1",
+  "sheets": [
+    {
+      "label": "原模型",
+      "rank": 0,
+      "views": {
+        "Front": {
+          "path": "production/models/ashen_dawn/parts/whole/history/v1/legacy/ashen_dawn_01/Source-Front.png",
+          "sha256": "0b2a897d3653434fb86f85b93fed546f159d03ce12feea35df52a80cf35eec9d",
+          "crop": null
+        },
+        "Back": {
+          "path": "production/models/ashen_dawn/parts/whole/history/v1/legacy/ashen_dawn_01/Source-Back.png",
+          "sha256": "522910833b8a0c23e915e572efdd39e08d878723156fa0a5401c8bc686ada7e4",
+          "crop": null
+        },
+        "Right": {
+          "path": "production/models/ashen_dawn/parts/whole/history/v1/legacy/ashen_dawn_01/Source-Right.png",
+          "sha256": "d1c2a96c414a5e37dc9ed3383d44680cbb359eb418ecfe6dd717ecbc37e05233",
+          "crop": null
+        },
+        "ThreeQuarter": {
+          "path": "production/models/ashen_dawn/parts/whole/history/v1/legacy/ashen_dawn_01/Source-ThreeQuarter.png",
+          "sha256": "bac2a135b523441ad6d6d6e0e2f4c48b6f9cc3e402397f0da3d530c4df92b24d",
+          "crop": null
+        }
+      },
+      "refs": {
+        "Front": {
+          "path": "ref/models/ashen_dawn/artwork/Silver-HD/01-front.png",
+          "sha256": "b8c1c6bebf4f53723f22e85fdd61bcb706e2a6242a2de8203c7e14bb24baac77",
+          "crop": null
+        },
+        "Right": {
+          "path": "ref/models/ashen_dawn/artwork/Silver-HD/02-right.png",
+          "sha256": "36027d86d2a06adbcba6475eb60d48adf1b86944981d00a70e94091505dda219",
+          "crop": null
+        },
+        "Back": {
+          "path": "ref/models/ashen_dawn/artwork/Silver-HD/03-back.png",
+          "sha256": "130bc97e10a6ffa1cca8e590af6ed8e3f45b9ae1e09d0ac8cef16adf26a291fd",
+          "crop": null
+        }
+      },
+      "projections": {}
+    }
+  ],
+  "exports": {},
+  "adopted": [
+    "v1"
+  ]
+}

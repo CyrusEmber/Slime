@@ -8,16 +8,11 @@ var garden: Node3D
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
-	await _ticks(8)
-	route = entry.get_node("Islet").course
-	state = route.player_state
-	bag = route.resources
-	garden = route.colony.garden
-	route.camera.set_process_input(false)
-	route.camera.reset_orbit()
+	await _learn_water()
+	if not _passed:
+		quit(1)
+		return
+	await _go(0, 4.1)
 	_check("kiln", await _kiln_trip(route, route.origin))
 	await _go(-0.6, 3.8)
 	await _press(&"bowl_interact")
@@ -26,11 +21,14 @@ func _run() -> void:
 	await _go(1.92, -4.85)
 	await _go(0.96, -4.85)
 	for i in 2:
+		await _press(&"cargo_collect")
+	_check("picked_food", _count("berry") == 2)
+	await _go(1.92, -4.85)
+	await _go(1.92, 1.45)
+	for i in 2:
 		await _press(&"cargo_eat")
 		await _ticks(25)
 	_check("ate", is_equal_approx(state.volume_ratio, 1.2))
-	await _go(1.92, -4.85)
-	await _go(1.92, 1.45)
 	await _go(-0.6, 3.8)
 	for i in 3:
 		await _press(&"core_interact")
@@ -50,6 +48,98 @@ func _run() -> void:
 	await _second_hill()
 	print("home=", route.colony.home.volume, " remaining=", garden.nutrition)
 	quit(0 if _passed else 1)
+
+
+func _learn_water() -> void:
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(1280, 720)
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	root.add_child(entry)
+	current_scene = entry
+	await _ticks(35)
+	route = entry.get_node("Islet").course
+	state = route.player_state
+	bag = route.resources
+	garden = route.colony.garden
+	route.camera.set_process_input(false)
+	route.camera.reset_orbit()
+	await _go(-4.3, 4.45)
+	await _press(&"cargo_collect")
+	_check("food", _count("berry") == 1)
+	await _go(3.2, 4.1)
+	await _go(6.4, 1.35)
+	var gels: Array = bag.loose.filter(func(item): return item.kind == "gel")
+	_check("fallen_gel", gels.size() == 1)
+	if gels.is_empty():
+		return
+	var where: Vector3 = gels.front().position - route.origin
+	print("gel=", where)
+	await _go(where.x - 0.36, where.z)
+	await _shot("bank")
+	await _press(&"cargo_collect")
+	_check("carried", _count("gel") == 1 and state.gel_time_left == 0.0)
+	if "--build-first" in OS.get_cmdline_user_args():
+		await _go(4.0, 1.35)
+		await _go(0, 4.1)
+		await _press(&"nest_use")
+		_check("first_gel_spent", garden.installed.has("gel_nest") and _count("gel") == 0)
+		await _go(2.25, 0.1)
+		await _press(&"cargo_collect")
+		_check("dry_seed", _count("chia_seed") == 1)
+		await _go(5.0, 1.35)
+		await _go(9.6, 1.35)
+		await _ticks(35)
+		await _press(&"cargo_release")
+		await _ticks(ceili(bag.hydrate.required_work * Engine.physics_ticks_per_second) + 150)
+		var retry: Array = bag.loose.filter(func(item): return item.kind == "gel")
+		_check("dropped_seed_soaked", retry.size() == 1 and _count("chia_seed") == 0)
+		if retry.is_empty():
+			return
+		where = retry.front().position - route.origin
+		await _go(where.x, where.z)
+		await _press(&"cargo_collect")
+		_check("retry_gel", _count("gel") == 1 and state.form_id == "primitive")
+	await _press(&"cargo_eat")
+	_check("digested", state.gel_time_left > 0 and _count("berry") == 1)
+	await _go(8.9, 1.35)
+	await _ticks(180)
+	_check("filled", state.water_amount == state.evolution.capacity)
+	var start := Engine.get_physics_frames()
+	await _go(4.0, 1.35)
+	await _go(0, 1.25)
+	print("walk_s=", float(Engine.get_physics_frames() - start) / Engine.physics_ticks_per_second,
+			" remaining=", state.water_amount, " gel_s=", state.gel_time_left)
+	await _shot("return")
+	await _key(KEY_B)
+	var hud := route.get_node("InventoryHUD")
+	await _click_control(hud._grid.get_child(4))
+	await _shot("preview_water")
+	await _click_control(hud._confirm)
+	await _ticks(30)
+	_check("assimilated", state.water_learned and state.form_id == "water" and bag.carried.is_empty())
+
+
+func _click_control(control: Control, drop: Control = null) -> void:
+	await process_frame
+	var mouse := InputEventMouseMotion.new()
+	mouse.position = control.get_global_transform_with_canvas() * (control.size * 0.5)
+	root.push_input(mouse, true)
+	await process_frame
+	for down in [true, false]:
+		if not down and drop:
+			var drag := InputEventMouseMotion.new()
+			drag.position = drop.get_global_transform_with_canvas() * (drop.size * 0.5)
+			drag.relative = drag.position - mouse.position
+			drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+			root.push_input(drag, true)
+			mouse = drag
+			await process_frame
+		var click := InputEventMouseButton.new()
+		click.position = mouse.position
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		root.push_input(click, true)
+		await process_frame
 
 
 func _gel_trip() -> void:
@@ -126,11 +216,9 @@ func _garden_trip() -> void:
 
 
 func _second_hill() -> void:
+	await _stow_tool()
 	await _go(-4.7, 5.55)
 	await _go(-7.55, 5.55)
-	await _gm_action("stone")
-	await _ticks(26)
-	_check("stone_before_wheat", state.form_id == "stone")
 	await _go(-7.37, 1.9)
 	await _press(&"cargo_collect")
 	_check("grain", _count("grain") == 1)
@@ -160,14 +248,24 @@ func _mill_berries() -> void:
 		await _press(&"cargo_collect")
 	_check("berries", _count("berry") == 3)
 	await _go(-3.4, -4.45)
-	await _gm_action("stone")
-	await _ticks(28)
 	await _press(&"cargo_collect")
 	_check("tool", _count("stone") == 1)
+	await _stow_tool()
 	await _go(-1.7, -4.35)
 	await _go(-1.7, 5.6)
 	await _hill()
 	_check("pulp", _count("pulp") == 1 and _count("stone") == 1)
+
+
+func _stow_tool() -> void:
+	var hud := route.get_node("InventoryHUD")
+	await _key(KEY_B)
+	for slot in hud._slots:
+		if slot.kind == "stone":
+			await _click_control(slot, hud._space_slots[0])
+			break
+	await _key(KEY_B)
+	_check("stowed_tool", _count("stone") == 0 and hud._space_slots[0].kind == "stone")
 
 
 func _hill() -> void:
@@ -175,10 +273,14 @@ func _hill() -> void:
 	await _go(-9.8, -1.42)
 	_check("climbed", _at().y > 1.0)
 	_check("intact_at_top", _count("berry") == 3 or _count("grain") == 1)
-	for id in ["rock", "water"]:
-		await _gm_action(id)
-		await _ticks(15)
-	_check("water", state.form_id == "water")
+	var hud := route.get_node("InventoryHUD")
+	await _key(KEY_B)
+	for slot in hud._slots:
+		if slot.kind.is_empty():
+			await _click_control(hud._space_slots[0], slot)
+			break
+	await _key(KEY_B)
+	_check("water", state.form_id == "water" and _count("stone") == 1)
 	await _go(-9.8, 5.55)
 	_check("milled_at_bottom", _count("flour") == 1 or _count("pulp") == 1)
 	await _go(-4.7, 5.55)
@@ -194,7 +296,7 @@ func _at() -> Vector3:
 
 func _go(x: float, z: float) -> void:
 	var target := Vector2(x, z)
-	var rigid: bool = state.form_id != "water"
+	var rigid: bool = state.form_id not in ["water", "primitive"]
 	for tick in 750:
 		var pos := _at()
 		var offset := target - Vector2(pos.x, pos.z)

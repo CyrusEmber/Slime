@@ -1,0 +1,60 @@
+{
+  "model": "hero1",
+  "design": "cloth_v3",
+  "part": "cape",
+  "view": "left",
+  "side": "center",
+  "visibility": "visible",
+  "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/\u5b9a\u7a3f\u56db\u89c6\u56fe-V3/02-left.png",
+  "master_sha256": "fcc812ff6bea8c04d8d7d49310cc905957e5ee919c4b10522c77d8ed32042a8d",
+  "crop": [
+    0,
+    0,
+    1024,
+    1536
+  ],
+  "context": [
+    0,
+    0,
+    1024,
+    1536
+  ],
+  "size": [
+    1024,
+    1536
+  ],
+  "margin_px": 308,
+  "transform": [
+    [
+      1.0,
+      0,
+      0.0
+    ],
+    [
+      0,
+      1.0,
+      0.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "left",
+  "source_side": "center",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "d042bd3a30e14591387b",
+  "directory": "assets/models/production/hero1/reference/cloth_v3/parts/cape/left/d042bd3a30e14591387b",
+  "files": {
+    "context.png": "cedbadb6b6b6e974ea4a18e00b3206ff7bf8fbc9132232e0377144546377f87f",
+    "crop.png": "cedbadb6b6b6e974ea4a18e00b3206ff7bf8fbc9132232e0377144546377f87f",
+    "mask.png": "4006b019d7644a1c33ad2dd20130f710aba56c41c430f40457a8523692e71895",
+    "registered.png": "cedbadb6b6b6e974ea4a18e00b3206ff7bf8fbc9132232e0377144546377f87f"
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "model": "ashen_dawn",
+  "design": "tripo_v5",
+  "part": "greave_l",
+  "view": "left",
+  "side": "left",
+  "visibility": "visible",
+  "master": "ref/art-direction/\u4f20\u5947/Ashen Pilgrim/Tripo-v5-final-HD/02-left.png",
+  "master_sha256": "aa96c93c66d25ba737f6b698d1c210b007003077e17238cfbb0c2d1e0ef805dc",
+  "crop": [
+    385,
+    1028,
+    625,
+    1506
+  ],
+  "context": [
+    289,
+    932,
+    721,
+    1602
+  ],
+  "size": [
+    480,
+    960
+  ],
+  "margin_px": 96,
+  "transform": [
+    [
+      2.0117187500000004,
+      0,
+      -762.9179687500001
+    ],
+    [
+      0,
+      2.01171875,
+      -2068.6328125
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [
+    505,
+    54,
+    1590
+  ],
+  "mirrored": false,
+  "source_view": "left",
+  "source_side": "left",
+  "dedicated": false,
+  "quality": "estimated",
+  "mask_method": "review visibility polygon intersected with foreground estimate",
+  "registration": 1,
+  "region": [
+    [
+      0,
+      285
+    ],
+    [
+      88,
+      285
+    ],
+    [
+      143,
+      206
+    ],
+    [
+      180,
+      168
+    ],
+    [
+      224,
+      139
+    ],
+    [
+      261,
+      81
+    ],
+    [
+      343,
+      136
+    ],
+    [
+      480,
+      136
+    ],
+    [
+      480,
+      960
+    ],
+    [
+      365,
+      960
+    ],
+    [
+      363,
+      883
+    ],
+    [
+      320,
+      934
+    ],
+    [
+      278,
+      960
+    ],
+    [
+      229,
+      898
+    ],
+    [
+      180,
+      846
+    ],
+    [
+      135,
+      818
+    ],
+    [
+      0,
+      818
+    ]
+  ],
+  "id": "c8be5d62a86419c41bed",
+  "directory": "assets/models/production/ashen_dawn/reference/tripo_v5/parts/greave_l/left/c8be5d62a86419c41bed",
+  "files": {
+    "context.png": "c703b1cff892e74c08c7b8f799f07e168959878006ca9287b375d17e1ca8ca14",
+    "crop.png": "d8f8df3d46a51dcd751c5a73e3cbaec2dfb2d836826eb527a42434e1aafc5ec0",
+    "mask.png": "0c7a7d4e178bf3896937de090b2a00b2601407bfd117bbf002609fe83c59ca23",
+    "registered.png": "187f72119da2372e8d9d2c12bfc52291c5e18627dcfb10fa65a1beeea002873b",
+    "visibility.png": "987a21b890e8a996710f9c8e852b7961006cc93ad2e6a389e3ee6f8d814765e5"
+  }
+}

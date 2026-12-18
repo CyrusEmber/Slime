@@ -16,11 +16,18 @@ func _run() -> void:
 	var state: Node3D = course.player_state
 	var path := "user://test_water_menu_%d.cfg" % OS.get_process_id()
 	menu.profile_path = path
+	state.water_learned = true
+	state.spawn("water", state.checkpoint)
 	for i in 40:
 		await physics_frame
 	await _key(KEY_TAB)
-	if paused or not menu.get_node("Overlay").visible:
-		push_error("Tab did not open water physics")
+	if menu.get_node("Overlay").visible:
+		push_error("Tab still opens GM")
+		quit(1)
+		return
+	await _key(KEY_F3)
+	if paused or not menu.get_node("Overlay").visible or not menu.find_child("VSync", true, false):
+		push_error("F3 did not open water physics with VSync")
 		quit(1)
 		return
 	var pressure := menu.get_node("%Fields/pressure_coefficient") as SpinBox
@@ -50,21 +57,38 @@ func _run() -> void:
 		ok = is_equal_approx(saved.get_value("water_slime", "pressure_coefficient"), target)
 	ok = ok and live and original == state.body and not paused and is_equal_approx(state.body.get_node("Slime").pressure_coefficient, target)
 	print("PASS_pressure_applied=", ok)
+	var precision := menu.get_node("%Fields/simulation_precision") as SpinBox
+	var saved_precision := precision.value
+	state.water_amount = state.evolution.capacity
+	precision.get_line_edit().text = "6" if saved_precision != 6 else "5"
+	menu.get_node("%Apply").pressed.emit()
+	var retained: bool = original != state.body and state.water_amount == state.evolution.capacity
+	precision.get_line_edit().text = str(int(saved_precision))
+	menu.get_node("%Apply").pressed.emit()
+	retained = retained and state.form_id == "water" and state.water_amount == state.evolution.capacity
+	print("PASS_reset_retains_water=", retained)
+	ok = ok and retained
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	await _click(menu.find_child("stone", true, false))
 	await physics_frame
 	await physics_frame
 	ok = ok and state.form_id == "stone" and not paused and menu.get_node("Overlay").visible
 	for i in 35:
 		await physics_frame
+	state.water_amount = state.evolution.capacity
+	var bag: Node3D = course.resources
+	ok = ok and bag.collect_item(bag.add_item("berry", state.checkpoint))
+	await process_frame
+	await process_frame
 	await _click(menu.find_child("water", true, false))
 	await physics_frame
 	await physics_frame
 	ok = ok and state.form_id == "water" and not paused and is_equal_approx(pressure.value, target)
 	ok = ok and is_equal_approx(state.body.get_node("Slime").configured_pressure(), target)
 	await _key(KEY_B)
-	ok = ok and paused and not menu.get_node("Overlay").visible
+	ok = ok and not paused and course.get_node("InventoryHUD/InventoryMenu").visible and not menu.get_node("Overlay").visible
 	await _key(KEY_B)
-	await _key(KEY_TAB)
+	await _key(KEY_F3)
 	await _click(menu.get_node("%ShowJump"))
 	ok = ok and not paused and menu.get_node("%JumpPage").is_visible_in_tree()
 	layout_ok = layout_ok and root.get_visible_rect().encloses(menu.get_node("%JumpPage").get_global_rect())
@@ -84,7 +108,7 @@ func _run() -> void:
 	var delta: Vector3 = state.body.body_center() - before
 	print("GM movement=", delta)
 	ok = ok and delta.x > 0.1 and delta.y > 0.1 and menu.get_node("Overlay").visible
-	await _key(KEY_TAB)
+	await _key(KEY_F3)
 	print("PASS_water_menu=", ok and not paused)
 	quit(0 if ok and not paused else 1)
 

@@ -1,0 +1,67 @@
+{
+  "current": null,
+  "shared": {
+    "source": "armor",
+    "collection": "02 | Left knee"
+  },
+  "sheets": [
+    {
+      "label": "评审版",
+      "rank": -1,
+      "refs": {
+        "Detail": {
+          "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/01-front.png",
+          "crop": [
+            414,
+            800,
+            426,
+            426
+          ],
+          "sha256": "ea111d58f9ac8b7e15a887f4d9a1b4638a802bca8e01c380938021eb0807ef16"
+        }
+      },
+      "views": {
+        "Detail": {
+          "path": "production/models/hero1/parts/knee/sheets/Knee.png",
+          "crop": [
+            533,
+            52,
+            530,
+            531
+          ],
+          "sha256": "f519c4a71f8d0d6b06c8295d66c78549d3e4e7933b108403b2c21a8e9d69c9cf"
+        }
+      },
+      "projections": {}
+    },
+    {
+      "label": "上一版",
+      "rank": -2,
+      "refs": {
+        "Detail": {
+          "path": "ref/models/hero1/artwork/Tripo-Left-Knee-HD/01-front.png",
+          "crop": [
+            414,
+            800,
+            426,
+            426
+          ],
+          "sha256": "ea111d58f9ac8b7e15a887f4d9a1b4638a802bca8e01c380938021eb0807ef16"
+        }
+      },
+      "views": {
+        "Detail": {
+          "path": "production/models/hero1/parts/knee/sheets/Knee.png",
+          "crop": [
+            0,
+            52,
+            530,
+            531
+          ],
+          "sha256": "f519c4a71f8d0d6b06c8295d66c78549d3e4e7933b108403b2c21a8e9d69c9cf"
+        }
+      },
+      "projections": {}
+    }
+  ]
+}

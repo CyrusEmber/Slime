@@ -1,4 +1,6 @@
 .godot/
+/temp/*
+!/temp/.gdignore
 *.tmp
 screenshots/
 *.mp4
@@ -8,8 +10,32 @@ __pycache__/
 /addons/limboai/bin/~*.dll
 
 # Hero1 source models and cloud transfer archives
-/assets/models/Ledenary/20261216175816的全部文件.zip
-/assets/models/Ledenary/Hero1/*.glb
-/assets/models/Ledenary/Hero1/*.fbx
-/assets/models/Ledenary/Hero1/*.obj
 /网盘传输/
+
+# Original deliveries and all local drafts, snapshots, renders and migration records
+/production/.local/
+/ref/models/*/originals/
+/ref/models/**/*.zip
+/ref/models/**/*.blend*
+/ref/models/**/*.glb
+/20261218121931的全部文件.zip
+/production/**/*.npz
+/production/**/.publish.lock
+/production/**/*.zip
+
+# Only stable current projects and exports belong in the production tree.
+/production/**/*.blend*
+/production/**/*.glb
+/production/**/*.obj
+/production/**/*.fbx
+/production/**/*.gltf
+!/production/models/*/model.blend
+!/production/models/*/model.glb
+!/production/models/hero1/armor.blend
+!/production/models/harvest/harvest_lods.blend
+!/production/models/*/assembly/model.blend
+!/production/models/*/assembly/model.glb
+!/production/models/*/parts/*/model.blend
+!/production/models/*/parts/*/model.glb
+!/production/models/*/parts/*/model-left.glb
+!/production/models/*/parts/*/model-right.glb

@@ -14,6 +14,6 @@
 
 ## 纯岩石史莱姆
 
-阶段 1 的第三个可切换形态。按[纯岩石参考图](../../../../ref/PureStoneSlime.png)做成宽底圆肩。整块不透明暖灰岩体有宽钝的风化面、断续的细矿脉和粗糙高光。深色眼窝和暖色颊斑贴在岩面，苔藓沿顶部不规则铺展，其间长少量小花。
+阶段 1 的第三个可切换形态。按[纯岩石参考图](../../../../ref/models/rock_slime/artwork/PureStoneSlime.png)做成宽底圆肩。整块不透明暖灰岩体有宽钝的风化面、断续的细矿脉和粗糙高光。深色眼窝和暖色颊斑贴在岩面，苔藓沿顶部不规则铺展，其间长少量小花。
 
-沿接触面滚动，下坡和撞击由刚体求解器处理，借上坡地形抬升。跳跃和挤压键无动作。共用石侧地形、[成长](../volume.md)与货物隐藏规则。模型和装饰在 [Blender 源文件](../../../../assets/models/source/rock_slime.blend) 中制作，Godot 从 [`rock.json`](../../../../data/slime_forms/rock.json) 读取模型、色调和粗糙度。
+沿接触面滚动，下坡和撞击由刚体求解器处理，借上坡地形抬升。跳跃和挤压键无动作。共用石侧地形、[成长](../volume.md)与货物隐藏规则。模型和装饰在 [Blender 源文件](../../../../production/models/rock_slime/model.blend) 中制作，Godot 从 [`rock.json`](../../../../data/slime_forms/rock.json) 读取模型、色调和粗糙度。

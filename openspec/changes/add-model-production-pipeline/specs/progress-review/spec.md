@@ -37,6 +37,21 @@ The default browser view SHALL expose subject and part selection, current status
 - **THEN** the main area plays the local clip with pause, seek, looping, playback speed and fullscreen controls
 - **AND** seeking works through byte-range requests and switching revisions stops the old clip and shows only the selected revision's media
 
+### Requirement: Local project comparisons
+
+The board SHALL show local gameplay, PCG, LOD, material and slime comparisons without requiring model manifests. New comparisons SHALL support numbered version folders and saved visual rounds. A review entry SHALL NOT imply acceptance or camera calibration.
+
+#### Scenario: Two versions have motion clips
+
+- **WHEN** a reviewer starts video comparison
+- **THEN** both clips use elapsed time from the start, share playback, pause, speed and seek controls and stop or loop at the shorter duration
+- **AND** switching subjects releases both clips and the board warns that actions may differ in timing
+
+#### Scenario: A saved round includes a baseline
+
+- **WHEN** both folders have images for the recorded views
+- **THEN** the reviewer can compare the baseline and candidate in matching named views
+
 ### Requirement: Shared comparison and transparent overlays
 
 The browser and CLI SHALL use the same resolver and export function for registered references, original projections, part revisions and whole assemblies. A comparison SHALL identify its source revisions, view, transform, crop, scale, pose and match quality. Pair and overlay SHALL be directly accessible. Existing split and pixel difference views, three-way reference comparisons and contour evidence SHALL be available on demand. Valid cached inputs SHALL be reusable without running Blender.

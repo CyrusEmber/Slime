@@ -20,16 +20,16 @@ func _run() -> void:
 	course.player_state.spawn("water", Vector3(0.0, 0.53, 11.5))
 	for frame in 36:
 		await physics_frame
-	await _key(KEY_TAB)
+	await _key(KEY_F3)
 	var opened := not menu.visible and not paused
 	var mouse := Input.mouse_mode
 	await _key(KEY_B)
-	opened = opened and grid.is_visible_in_tree() and paused and not energy.is_visible_in_tree()
+	opened = opened and grid.is_visible_in_tree() and not paused and not energy.is_visible_in_tree()
 	opened = opened and grid.columns == 3 and _matches(grid, [])
 	opened = opened and grid.get_global_rect().get_center().distance_to(menu.size / 2.0) <= 1.0
 	opened = opened and menu.find_children("*", "Label", true, false).is_empty()
 	await _key(KEY_B, true)
-	opened = opened and menu.visible and paused
+	opened = opened and menu.visible and not paused
 	await _key(KEY_B)
 	opened = opened and not menu.visible and not paused and energy.is_visible_in_tree()
 	opened = opened and Input.mouse_mode == mouse

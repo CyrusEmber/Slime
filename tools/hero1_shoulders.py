@@ -8,7 +8,11 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
 root=Path(__file__).resolve().parents[1]
-out=root/'assets/models/production/hero1/work/hero1_shoulders_v11'
+revision=int(sys.argv[sys.argv.index('--wing')+1]) if '--wing' in sys.argv else 11
+assert revision in range(11,25)
+if revision>=17 and (root/'production/models/hero1/parts/shoulder_r/history'/f'v{revision}'/'version.json').exists():
+    raise FileExistsError(f'Already recorded v{revision}')
+out=root/f'production/.local/hero1/build/hero1_shoulders_v{revision}'
 out.mkdir(parents=True,exist_ok=True)
 from_source='--from-source' in sys.argv
 sys.path.insert(0, str(root / "tools"))
@@ -284,6 +288,10 @@ flare=flare**2*(3-2*flare)
 R[:,:,0]-=flare*(11*np.exp(-((z-1029)/43)**2)+4*np.exp(-((z-905)/23)**2))
 R[:,:,1]+=flare*7*np.exp(-((z-1020)/47)**2)
 R[:,:,0]+=np.exp(-(u/.24)**2)*(12*np.exp(-((v-.732)/.143)**2)+5*np.exp(-((v-.87)/.09)**2))
+if revision>=17:
+    weight=.18*np.sin(pi*u)**2*np.sin(pi*v)**2*(1-np.exp(-((v-.5)/.11)**2))
+    for iteration in range(40):
+        R[1:-1,1:-1]+=weight[1:-1,1:-1,None]*(R[2:,1:-1]+R[:-2,1:-1]+R[1:-1,2:]+R[1:-1,:-2]-4*R[1:-1,1:-1])
 lcap=armor('Pauldron.L',L,1,7,2.1,True)
 rcap=armor('Pauldron.R',R,-1,7)
 
@@ -337,6 +345,15 @@ for name,(outer,n),sign in [('L',lcap,1),('R',rcap,-1)]:
     for _ in range(15):
         pts[1:-1]+=.24*(pts[:-2]+pts[2:]-2*pts[1:-1])
     # Ruled return with a recessed lip that traces the inside of the crest.
+    if sign<0 and revision>=14:
+        span=np.linspace(-1,1,101)
+        reach=(.28+.51*np.exp(-(span/.41)**4))[:,None]
+        panel=np.array([edge+f*reach*(pts-edge) for f in np.linspace(0,1,17)])
+        faces=[(index,index+101,index+102,index+1) for row in range(16)
+               for index in range(101*row,101*row+100)]
+        plates.append(mesh('R.Inner.Wing',panel.reshape(-1,3),faces,
+                           [1 if row in (0,1,14,15) else 2 if row==2 else 0 for row in range(16) for column in range(100)]))
+        edge=edge+(reach+.005)*(pts-edge)
     verts=np.array([(1-f)*edge+f*pts+[sign*1.6*sin(pi*f),0,0] for f in np.linspace(0,1,10)])
     faces=[(i*101+j,i*101+j+1,i*101+j+102,i*101+j+101) for i in range(9) for j in range(100)]
     if sign<0: faces=[tuple(reversed(f)) for f in faces]
@@ -377,9 +394,30 @@ def sample(cap,u,v):
     return bilerp(g),unit(bilerp(n))
 
 def trace(name,cap,controls,w,h=.55,fade=True):
+    if revision>=22 and name in ('R.Inner.Crest','R.Crown.Ray','R.ReturnRay','R.SweptFillet'):
+        return
     controls=np.array(controls)
     data=[sample(cap,*cubic(controls,t)) for t in np.linspace(0,1,90)]
+    if revision>=16 and cap is rcap:
+        path=np.array([point for point,normal in data])
+        for iteration in range(44):
+            path[1:-1]+=.24*(path[:-2]+path[2:]-2*path[1:-1])
+        surface=cap[0]
+        for index,point in enumerate(path):
+            row,column=np.unravel_index(np.argmin(np.linalg.norm(surface-point,axis=2)),surface.shape[:2])
+            coords=np.array([column/56,row/100])
+            for iteration in range(5):
+                position,normal=sample(cap,*coords)
+                delta=np.array([.0001,0])
+                basis=np.array([sample(cap,*(coords+step))[0]-sample(cap,*(coords-step))[0]
+                                for step in (delta,delta[::-1])])/.0002
+                coords=np.clip(coords+np.linalg.lstsq(basis.T,point-position,rcond=None)[0],0,1)
+            data[index]=sample(cap,*coords)
     verts=[]
+    if revision>=20 and cap is rcap:
+        strength=1.55 if name in ('R.Wing.Ridge','R.SweptFillet','R.Foreleaf.Ridge') else 1.23
+        w*=strength
+        h*=strength
     for i,((p,n),tan) in enumerate(zip(data,np.gradient(np.array([v[0] for v in data]),axis=0))):
         f=i/89
         k=.14+.86*sin(f*pi)**.6 if fade else 1
@@ -387,7 +425,8 @@ def trace(name,cap,controls,w,h=.55,fade=True):
         for x,z in [(-.55,-.24),(-.44,.48),(0,1),(.44,.48),(.55,-.24)]:
             verts.append(p+across*x*k*w+n*(z*h*k+.045))
     fs=[(i,i+1,i+6,i+5) for m in range(89) for i in range(m*5,m*5+4)]
-    mesh(name,verts,fs,[2,1,1,2]*89)
+    colors=[1,1,1,1] if revision>=20 and cap is rcap and w>3 else [2,1,1,2]
+    mesh(name,verts,fs,colors*89)
 
 # Front rays converge on a gilt half-disc. The two long lines follow the wing sweep.
 for u,v in [(.485,.35),(.397,.385)]:
@@ -409,6 +448,24 @@ trace('R.SweptFillet',rcap,[(0,.203,.97),(.15,.252,.901),(.35,.368,.82),(.55,.49
 trace('R.ReturnRay',rcap,[(0,.209,.969),(.24,.386,.89),(.46,.56,.831),(.66,.692,.747),
       (.82,.732,.657),(.94,.697,.564),(1,.65,.51)],3.1,1.05,False)
 trace('R.ReturnRay',rcap,[(0,.213,.972),(.47,.574,.952),(.8,.811,.941),(1,.939,.906)],1.14,.42)
+if revision==15:
+    trace('R.Inner.Crest',rcap,[(0,.045,.505),(.25,.087,.59),(.54,.131,.72),
+          (.8,.158,.85),(1,.192,.967)],4.8,1.4,False)
+    trace('R.Crown.Ray',rcap,[(0,.207,.961),(.3,.241,.784),(.61,.348,.64),
+          (.84,.5,.55),(1,.594,.502)],1.7,.56)
+    trace('R.Crown.Flute',rcap,[(0,.408,.07),(.25,.456,.277),(.53,.452,.397),
+          (.77,.524,.453),(1,.594,.492)],1.25,.42)
+    trace('R.Rim.Flute',rcap,[(0,.435,.048),(.26,.748,.128),(.54,.832,.266),
+          (.8,.858,.433),(1,.844,.582)],1.35,.46)
+if revision>=16:
+    trace('R.Inner.Crest',rcap,[(0,.047,.501),(.26,.055,.60),(.5,.101,.706),
+          (.72,.163,.82),(1,.206,.966)],4.1,1.3,False)
+    trace('R.Crown.Ray',rcap,[(0,.218,.94),(.28,.297,.763),(.61,.397,.618),
+          (.84,.509,.548),(1,.594,.502)],1.25,.46)
+    trace('R.Crown.Flute',rcap,[(0,.404,.08),(.28,.446,.254),(.53,.45,.361),
+          (.77,.519,.438),(1,.594,.492)],1.1,.38)
+    trace('R.Rim.Flute',rcap,[(0,.435,.048),(.26,.743,.128),(.54,.83,.266),
+          (.8,.829,.41),(1,.76,.494)],1.25,.45)
 trace('L.Crest',lcap,[(0,.01,.5),(.47,.38,.5),(.69,.62,.5),(1,.98,.5)],3.2,.8,False)
 for v in (.24,.76):
     trace('L.Scroll',lcap,[(0,.03,v),(.48,.26,.5+(v-.5)*.83),(1,.61,.5+(v-.5)*.45)],1.05)
@@ -434,7 +491,11 @@ centre=np.array([-133,-99,932])
 verts=[]
 for r,z in [(20,-10),(20,0),(19,1),(16,1),(15,0),(14,1),(10,3.4),(5,4.8),(.1,5.2)]:
     for a in np.linspace(0,pi,49):
-        verts.append(centre+[.937*r*cos(a)-.35*z,-.35*r*cos(a)-.937*z+.24*r*sin(a),r*sin(a)])
+        if revision>=21:
+            verts.append(centre+[.937*r*cos(a)-.35*z,-.35*r*cos(a)-.937*z+.67*r*sin(a)-5,
+                                 .91*r*sin(a)+.57*z+1.8])
+        else:
+            verts.append(centre+[.937*r*cos(a)-.35*z,-.35*r*cos(a)-.937*z+.24*r*sin(a),r*sin(a)])
 faces=[(i*49+j,i*49+j+1,i*49+j+50,i*49+j+49) for i in range(8) for j in range(48)]
 mesh('R.Sun.Dome',verts,[tuple(reversed(f)) for f in faces],[m for m in [1,3,1,2,3,1,1,1] for j in range(48)])
 
@@ -457,12 +518,142 @@ return_ob=mesh('R.Pauldron.Underturn',rows.reshape(-1,3),fs,[2 for i in range(le
 return_ob.data.materials[2]=bpy.data.materials['Cuisse | dark lining']
 plates.append(return_ob)
 
+if revision>=12:
+    for piece in group.objects:
+        if piece.name!='Pauldron.R' and not piece.name.startswith('R.'):
+            continue
+        points=np.array([vertex.co[:] for vertex in piece.data.vertices])*1000
+        outward,depth,height=points.T.copy()
+        outward=-outward
+        influence=np.ones(len(points))
+        if piece.name=='R.Mantle.Return':
+            influence=np.repeat(np.linspace(1,0,10),101)
+        if piece==return_ob:
+            influence=np.repeat(np.linspace(1,0,20),count)
+        if revision>=17:
+            front_face=np.clip(-depth/55,0,1)
+            front_face=front_face**2*(3-2*front_face)
+            points[:,1]-=influence*front_face*21*np.exp(-((outward-182)/44)**2)
+            points[:,0]-=influence*front_face*13*np.exp(-((outward-193)/45)**2-((height-950)/57)**2)
+            points[:,1]+=influence*front_face*8*np.exp(-((outward-89)/26)**2)
+            points[:,2]+=influence*11*np.exp(-((outward-86)/25)**2-((depth+105)/31)**2-((height-910)/27)**2)
+            points[:,1]+=influence*np.exp(-((depth-90)/42)**2)*(
+                10*np.exp(-((outward-137)/41)**2)-12*np.exp(-((outward-204)/34)**2)
+                +10*np.exp(-((height-899)/35)**2-((outward-238)/32)**2))
+            points[:,2]-=influence*7*np.exp(-((height-925)/30)**2-((outward-123)/40)**2-((depth-95)/33)**2)
+            if revision>=18:
+                outer_band=np.clip((outward-171)/61,0,1)
+                outer_band=outer_band**2*(3-2*outer_band)
+                aft=np.clip((depth-20)/55,0,1)
+                aft=aft**2*(3-2*aft)
+                points[:,1]+=influence*aft*(
+                    outer_band*(18*np.exp(-((height-912)/37)**2)+6*np.exp(-((height-1007)/44)**2))
+                    -10*np.exp(-((outward-133)/40)**2-((height-919)/49)**2))
+                points[:,2]-=influence*7*np.exp(-((outward-246)/30)**2-((height-882)/34)**2)
+                points[:,1]+=influence*front_face*9*np.exp(-((outward-196)/35)**2)
+                points[:,0]+=influence*5*front_face*np.exp(-((outward-190)/42)**2)
+            if revision>=21:
+                arc=np.exp(-((depth+21)/49)**2-((outward-221)/41)**2)
+                points[:,0]-=influence*arc*13
+                points[:,1]+=influence*front_face*7*np.exp(-((outward-207)/30)**2)
+                points[:,1]-=influence*aft*outer_band*12*np.exp(-((height-877)/28)**2)
+                points[:,1]+=influence*aft*outer_band*7*np.exp(-((height-914)/27)**2)
+                points[:,1]+=influence*9*np.exp(-((outward-238)/37)**2-((height-1031)/41)**2)
+                points[:,2]-=influence*6*np.exp(-((outward-172)/27)**2-((height-1007)/27)**2)
+            piece.data.vertices.foreach_set('co',(points*.001).astype('f').ravel())
+            piece.data.update()
+            continue
+        rear_weight=np.clip((depth-30)/60,0,1)
+        rear_weight=rear_weight**2*(3-2*rear_weight)
+        points[:,1]+=influence*rear_weight*(9*np.exp(-((outward-124)/42)**2)
+            -16*np.exp(-((outward-200)/34)**2)-10*np.exp(-((height-1027)/34)**2))
+        points[:,2]-=influence*rear_weight*9*np.exp(-((outward-151)/52)**2-((height-925)/38)**2)
+        if revision>=13:
+            clearance=np.clip((outward-99)/92,0,1)
+            waist_weight=np.exp(-((height-970)/32)**2)*clearance**2*(3-2*clearance)
+            sweep=7*np.exp(-((outward-190)/34)**2)
+            points[:,1]=depth+influence*rear_weight*(
+                -waist_weight*(8+sweep)+6*np.exp(-((height-1020)/42)**2)
+                -9*np.exp(-((outward-202)/35)**2)+11*np.exp(-((outward-249)/27)**2-((height-880)/24)**2))
+            points[:,2]=height-influence*rear_weight*5*np.exp(-((height-924)/37)**2-((outward-121)/31)**2)
+            points[:,1]+=influence*8*np.exp(-((outward-85)/36)**2-((depth+96)/40)**2)
+            points[:,0]-=influence*9*np.exp(-((height-990)/40)**2-((outward-95)/35)**2-((depth-46)/45)**2)
+        if revision>=14:
+            points[:,0]+=influence*12*np.exp(-((height-985)/40)**2-((outward-95)/35)**2-((depth-46)/45)**2)
+            points[:,1]+=influence*rear_weight*17*np.exp(-((outward-226)/37)**2-((height-914)/34)**2)
+            points[:,1]+=influence*rear_weight*8*np.exp(-((outward-206)/50)**2-((height-985)/36)**2)
+        if revision>=15:
+            front_corner=np.exp(-((outward-86)/29)**2-((depth+105)/33)**2)
+            points[:,2]+=influence*13*front_corner*np.exp(-((height-910)/23)**2)
+            points[:,1]+=influence*6*front_corner
+            points[:,1]-=influence*rear_weight*clearance*8*np.exp(-((height-881)/23)**2)
+            points[:,2]-=influence*6*np.exp(-((height-995)/21)**2-((outward-163)/26)**2-((depth-71)/39)**2)
+        if revision>=16:
+            points[:,1]-=influence*13*np.exp(-((height-938)/39)**2-((outward-188)/39)**2-((depth+66)/42)**2)
+            points[:,1]-=influence*9*np.exp(-((height-1025)/48)**2-((outward-226)/44)**2-((depth-81)/36)**2)
+            points[:,0]-=influence*8*np.exp(-((height-978)/38)**2-((outward-90)/32)**2-((depth-54)/41)**2)
+        piece.data.vertices.foreach_set('co',(points*.001).astype('f').ravel())
+        piece.data.update()
+
+if revision>=19:
+    shell=group.objects['Pauldron.R'].data
+    layers=np.array([vertex.co[:] for vertex in shell.vertices[:2*101*57]]).reshape(2,101,57,3)*1000
+    middle=layers.mean(axis=0)
+    outline=np.vstack((middle[0,:-1],middle[:-1,-1],middle[-1,:0:-1],middle[:0:-1,0]))
+    for iteration in range(3):
+        outline+=.18*(np.roll(outline,1,axis=0)+np.roll(outline,-1,axis=0)-2*outline)
+    tangents=norm(np.roll(outline,-1,axis=0)-np.roll(outline,1,axis=0))
+    frames=[Vector(tangents[0]).orthogonal().normalized()]
+    for index,tangent in enumerate(tangents):
+        rotation=Vector(tangent).rotation_difference(Vector(tangents[(index+1)%len(outline)]))
+        frames.append(rotation@frames[-1])
+    twist=np.arctan2(Vector(tangents[0]).dot(frames[-1].cross(frames[0])),frames[-1].dot(frames[0]))
+    radial=np.array(frames[:-1])
+    transverse=np.cross(tangents,radial)
+    angles=np.arange(16)*pi/8+twist*np.arange(len(outline))[:,None]/len(outline)
+    radius=np.interp(np.arange(len(outline)),[0,24,55,136,171,209,236,262,292,312],
+                     [2.2,3.7,3.4,3.8,3.1,2.7,3.2,1.35,3.15,2.2])
+    rings=outline[:,None,:]+radius[:,None,None]*(np.cos(angles)[:,:,None]*radial[:,None,:]+
+                                               np.sin(angles)[:,:,None]*transverse[:,None,:])
+    faces=[]
+    for index in range(len(outline)):
+        current=16*index
+        following=16*((index+1)%len(outline))
+        for segment in range(16):
+            adjacent=(segment+1)%16
+            faces.append((current+segment,current+adjacent,following+adjacent,following+segment))
+    binding=mesh('R.Rolled.Binding',rings.reshape(-1,3),faces,[1]*len(faces))
+    binding_tree,triangles=tree(binding)
+    overlap=[(first,second) for first,second in binding_tree.overlap(binding_tree)
+             if not set(triangles[first])&set(triangles[second])]
+    assert not overlap,sorted(set(triangles[first][0]//16 for first,second in overlap))
+
+if revision>=22:
+    from hero1_rear import build_rear
+    build_rear(mesh,plates,revision,tree,group,chest)
+
+if revision>=20:
+    finishes={}
+    for slot,color,roughness in [(0,(.092,.071,.058,1),.47),(1,(.79,.377,.072,1),.29)]:
+        finish=mats[slot].copy()
+        finish.name='Right wing | '+mats[slot].name
+        shader=next(node for node in finish.node_tree.nodes if node.type=='BSDF_PRINCIPLED')
+        shader.inputs['Base Color'].default_value=color
+        shader.inputs['Roughness'].default_value=roughness
+        finish.diffuse_color=color
+        finishes[slot]=finish
+    for piece in group.objects:
+        if piece.name=='Pauldron.R' or piece.name.startswith('R.'):
+            for slot,finish in finishes.items():
+                if piece.data.materials[slot]==mats[slot]:
+                    piece.data.materials[slot]=finish
+
 bpy.context.view_layer.update()
 trees=[(o.name,tree(o)[0]) for o in chest.objects if '.Shell' in o.name or '.Gorget.' in o.name]
 for o in plates:
     t,idx=tree(o,o.matrix_world)
     hits=[(i,j) for i,j in t.overlap(t) if not set(idx[i])&set(idx[j])]
-    assert not hits,(o.name,len(hits))
+    assert not hits,(o.name,len(hits),[idx[first][0] for first,second in hits[:12]])
     for name,other in trees:
         hits=t.overlap(other)
         if hits:
@@ -497,6 +688,10 @@ for o in scene.objects:
     if o.type=='LIGHT':
         o.location+=target-Vector((0,-.006,.839))
         o.rotation_euler=(target-o.location).to_track_quat('-Z','Y').to_euler()
+if revision>=12:
+    scene.camera=cams['Oblique']
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Hero1-Shoulders.blend'),compress=True)
+    sys.exit(0)
 def render(prefix,size):
     for view,cam in cams.items():
         lateral=view in ('Left','Right')
@@ -544,7 +739,7 @@ section{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:18px auto}
 figure{background:#fbf9f8;margin:0}figcaption{padding:11px 16px;background:#30353a;color:#ffedd6}
 img,svg{display:block;width:100%}#Left,#Right{max-width:1060px}</style>
 <h2>Hero1　/　双肩甲</h2><p>左右以角色自身为准。左右肩甲和上臂叠甲分别放样。原画中的头盔、前臂与手部未纳入本轮。整体预览中右大腿为镜像参考。</p>"""
-art='../../../../../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
+art='../../reference/originals/Tripo-v5-final-HD/'
 for v,label,file,w,h,box in [
     ('Front','正面','01-front',941,1672,'117 122 706 452'),
     ('Top','上视 · 面朝下','05-top',1774,887,'200 -93 1374 880'),

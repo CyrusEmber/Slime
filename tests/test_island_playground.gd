@@ -46,7 +46,7 @@ func _check() -> void:
 				folder.path_join("start.png")) != OK:
 			quit(1)
 			return
-	await _press(KEY_TAB)
+	await _press(KEY_F3)
 	var gm := entry.get_node("Islet/WestTerrace/SlimePhysics")
 	gm.find_child("Weather", true, false).pressed.emit()
 	var entry_ok: bool = entry.get_node("Islet").weather_preset == "rainy"
@@ -164,7 +164,7 @@ func _is_gameplay(entry: Node) -> bool:
 	return (
 		island.has_node("SurvivalLandscape/BeachPatch") and island.has_node("Water")
 		and island.has_node("WestTerrace/Colony") and island.course.active
-		and island.course.player_state.form_id == "water" and island.camera._target == island.course.player
+		and island.course.player_state.form_id == "primitive" and island.camera._target == island.course.player
 		and not island.has_node("Palms") and not island.has_node("SlimeCargo") and not island.has_node("Slime")
 	)
 

@@ -1,0 +1,26 @@
+{
+  "models": [
+    {
+      "source": "gatewatch_glb",
+      "rank": 0,
+      "label": "原始模型 · 3D"
+    }
+  ],
+  "current": null,
+  "sheets": [
+    {
+      "label": "原始资料",
+      "rank": 0,
+      "views": {
+        "Front": {
+          "path": "ref/models/guard/artwork/preview.png",
+          "sha256": "6edb50b10e278e0d0123fc2be18217740113a2c3811e17247eb1e83aa96243ca",
+          "original": "ref/models/guard/artwork/preview.png",
+          "crop": null
+        }
+      },
+      "refs": {},
+      "projections": {}
+    }
+  ]
+}

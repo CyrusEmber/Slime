@@ -8,7 +8,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
 root=Path(__file__).resolve().parents[1]
-out=root/'assets/models/production/hero1/work/hero1_cuirass_v3'
+out=root/'production/.local/hero1/build/hero1_cuirass_v3'
 out.mkdir(parents=True,exist_ok=True)
 sys.path.insert(0, str(root / "tools"))
 from hero1_source import open_armor
@@ -400,7 +400,7 @@ section{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:18px auto}
 figure{background:#fbf9f8;margin:0}figcaption{padding:11px 16px;background:#30353a;color:#ffedd6}
 img,svg{display:block;width:100%}</style><h2>Hero1　/　胸甲</h2>
 <p>V5 原画与新版。右大腿仅作镜像预览。本轮只制作胸背甲、领甲和腰部衔接，未加肩甲、头盔与手臂。</p>"""
-art='../../../../../../ref/art-direction/传奇/Ashen%20Pilgrim/Tripo-v5-final-HD/'
+art='../../reference/originals/Tripo-v5-final-HD/'
 if all((out.parent/'hero1_cuirass_v2'/f'Study-{v}.png').is_file() for v in ('Front', 'Left', 'Back')):
     page+='<section id="Waist">'
     for path,label in [('../hero1_cuirass_v2/','修改前'),('','修改后')]:

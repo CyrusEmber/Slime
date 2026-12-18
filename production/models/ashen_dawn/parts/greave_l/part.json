@@ -1,0 +1,14 @@
+{
+  "current": "v6",
+  "exports": {
+    "left": {
+      "file": "model.glb",
+      "sha256": "11729f2ed864bbdbad882dd4cb98316254664977028a783f2855d62e61f80a66",
+      "frame": "ashen_dawn/greave_l/rest-m",
+      "mirrored": false
+    }
+  },
+  "adopted": [
+    "v6"
+  ]
+}

@@ -20,6 +20,7 @@ const GRAVITY := 9.81
 @export var accel: float = 30.0
 @export var movement_brake_accel := -1.0
 @export var movement_turn_accel := -1.0
+var partial_squeeze := false
 @export var crawl_enabled := false
 @export var anchor_crawl_enabled := false
 @export var squeeze_speed := 0.85
@@ -217,6 +218,9 @@ func _physics_process(delta: float) -> void:
 		if resist_folds:
 			_squeeze_room = _squeeze_clearance(dir) if squeezing and not under_roof else 1.0
 			pressure = lerpf(minf(CONFINED_PRESSURE, pressure), pressure, _squeeze_room)
+			if not crawl_enabled and not dir.is_zero_approx():
+				var compression := 1.0 - _squeeze_clearance(dir)
+				pressure += compression * 36.0
 		if not is_equal_approx(pressure_coefficient, pressure):
 			pressure_coefficient = move_toward(pressure_coefficient, pressure, PRESSURE_CHANGE_RATE * delta)
 	if not anchor_crawl_enabled or rolling or squeezing or not _on_ground:
@@ -224,7 +228,10 @@ func _physics_process(delta: float) -> void:
 	if jumping or not _on_ground or rolling or diving:
 		_crawl_blend = 0.0
 	else:
-		_crawl_blend = move_toward(_crawl_blend, float(squeezing and not under_roof), squeeze_blend_rate * delta)
+		var strength := float(squeezing)
+		if partial_squeeze and crawl_held:
+			strength = 0.24
+		_crawl_blend = move_toward(_crawl_blend, 0.0 if under_roof else strength, squeeze_blend_rate * delta)
 	if _crawl_blend > 0.0:
 		_handle_crawl(dir, vel, delta)
 	elif anchor_crawl_enabled and _on_ground and not rolling and not jumping and not dir.is_zero_approx():
