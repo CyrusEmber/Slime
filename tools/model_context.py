@@ -221,6 +221,10 @@ def working_context(root, model, part, selector, views, focus, *options, skip_or
 
 
 def brief_context(root, result, views):
+    if __package__:
+        from .model_storage import snapshot_path
+    else:
+        from model_storage import snapshot_path
     fields = ('id', 'revision', 'design', 'art_from', 'review', 'issues', 'gaps', 'checks', 'revision_source')
     brief = {k: result[k] for k in fields if k in result}
     model, part, version = result['id'].split('/')
@@ -228,6 +232,9 @@ def brief_context(root, result, views):
     for name, path in [('draft', base / 'draft.blend'), ('snapshot', base / version / 'model.blend')]:
         if name == 'snapshot' and not result['revision']:
             continue
+        if name == 'snapshot':
+            snap = snapshot_path(local(root,unit(model,part)),local(root,base),version)
+            path = snap.relative_to(root)/'model.blend'
         if local(root, path).is_file():
             brief[name] = path.as_posix()
     roles = {'art', 'render'}

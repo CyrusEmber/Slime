@@ -1,0 +1,72 @@
+{
+  "source": "production/.local/hero1/greave_l/v5/model.blend",
+  "sha256": "318b41d737f46adf4ab647d36239ca0616170ddf4536bb130921940618228128",
+  "profile": {
+    "frame": "hero1/greave_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "04 | Greave.L"
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.05918138474225998,
+          -0.03386000916361809,
+          0.0640999972820282
+        ],
+        [
+          0.1733616441488266,
+          0.07190383225679398,
+          0.3682999908924103
+        ]
+      ],
+      "meshes": 36,
+      "names": [
+        "Calf | diagonal.Inner",
+        "Calf | diagonal.Outer",
+        "Calf | edging.Inner",
+        "Calf | edging.Outer",
+        "Calf | midrib",
+        "Collar.Inner",
+        "Collar.Outer",
+        "Greave | engraved wear and pins.L",
+        "Greave.Shell.L",
+        "Palm | branch A.Inner",
+        "Palm | branch A.Outer",
+        "Palm | branch B.Inner",
+        "Palm | branch B.Outer",
+        "Palm | heart.Inner",
+        "Palm | heart.Outer",
+        "Palm | secondary.Inner",
+        "Palm | secondary.Outer",
+        "Palm | split.Inner",
+        "Palm | split.Outer",
+        "Palm | spur.Inner",
+        "Palm | spur.Outer",
+        "Palm | stem.Inner",
+        "Palm | stem.Outer",
+        "Palm | vein.Inner",
+        "Palm | vein.Outer",
+        "Shin | edge.Inner",
+        "Shin | edge.Outer",
+        "Shin | etch.Inner",
+        "Shin | etch.Outer",
+        "Shin | fork.Inner",
+        "Shin | fork.Outer",
+        "Shin | midrib",
+        "Shin | rear.Inner",
+        "Shin | rear.Outer",
+        "Shin | return.Inner",
+        "Shin | return.Outer"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "92eaa099091fce9d6e1e3c5e02ad80430c7c7b0abdba48f12b79ae43f70c2160",
+      "bytes": 2261020
+    }
+  }
+}

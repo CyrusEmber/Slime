@@ -1,0 +1,56 @@
+{
+  "source": "production/.local/ashen_dawn/greave_l/v6/model.blend",
+  "sha256": "b9e59683b13b3e335e8d15b43ee5f107d7197a45a124abaee416499cc1789a54",
+  "profile": {
+    "frame": "ashen_dawn/greave_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "11 | Ashen Dawn - Greave plates.L"
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.03315537050366402,
+          -0.06018485873937607,
+          0.10297658294439316
+        ],
+        [
+          0.19029206037521362,
+          0.09793221205472946,
+          0.5275635719299316
+        ]
+      ],
+      "meshes": 20,
+      "names": [
+        "Dawn | Calf relief 5.L",
+        "Dawn | Calf.L",
+        "Dawn | Inner relief 10.L",
+        "Dawn | Inner relief 11.L",
+        "Dawn | Inner relief 12.L",
+        "Dawn | Inner relief 9.L",
+        "Dawn | Inner.L",
+        "Dawn | Outer relief 16.L",
+        "Dawn | Outer relief 17.L",
+        "Dawn | Outer relief 18.L",
+        "Dawn | Outer relief 19.L",
+        "Dawn | Outer.L",
+        "Dawn | Shin relief 13.L",
+        "Dawn | Shin relief 14.L",
+        "Dawn | Shin relief 15.L",
+        "Dawn | Shin relief 4.L",
+        "Dawn | Shin relief 6.L",
+        "Dawn | Shin relief 7.L",
+        "Dawn | Shin relief 8.L",
+        "Dawn | Shin.L"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "11729f2ed864bbdbad882dd4cb98316254664977028a783f2855d62e61f80a66",
+      "bytes": 4089364
+    }
+  }
+}

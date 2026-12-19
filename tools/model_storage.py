@@ -47,7 +47,51 @@ def transaction(root, home):
         lock.unlink()
 
 
-def install(scratch, home, store, version):
+def copy_models(source, dest):
+    dest.mkdir()
+    for file in source.iterdir():
+        if file.name in ('model.blend','preview.json') or file.suffix == '.glb':
+            shutil.copyfile(local(source,file.name),dest/file.name)
+
+
+def save_latest(scratch, home, store, version):
+    """Replace one portable snapshot, keeping numbered work local."""
+    rank(version)
+    source = local(store,version)
+    inputs = read(local(home,'history/'+version+'/version.json'))['inputs']
+    staged = scratch/'latest'
+    copy_models(source,staged)
+    if digest(staged/'model.blend') != inputs['blend_sha256']:
+        raise ValueError('最新工程摘要不符')
+    if inputs.get('preview_sha256') and digest(staged/'preview.json') != inputs['preview_sha256']:
+        raise ValueError('最新预览索引摘要不符')
+    if (staged/'preview.json').exists():
+        for item in read(staged/'preview.json')['files'].values():
+            if digest(local(staged,item['file'])) != item['sha256']:
+                raise ValueError('最新导出摘要不符')
+    write(staged/'revision.json',dict(version=version))
+    target = local(home,'latest')
+    prior = scratch/'previous-latest'
+    if target.exists():
+        target.rename(prior)
+    try:
+        staged.rename(target)
+    except Exception:
+        if prior.exists():
+            prior.rename(target)
+        raise
+
+
+def snapshot_path(home, store, version):
+    rank(version)
+    snap = local(store,version)
+    marker = local(home,'latest/revision.json')
+    if not snap.exists() and marker.is_file() and read(marker)['version'] == version:
+        return marker.parent
+    return snap
+
+
+def install(scratch, home, store, version, validate=None):
     rank(version)
     folder = local(home,'history/'+version)
     snap = local(store,version)
@@ -58,14 +102,20 @@ def install(scratch, home, store, version):
     (scratch/'snapshot').rename(snap)
     try:
         (scratch/'history').rename(folder)
+        try:
+            if validate:
+                validate()
+            save_latest(scratch,home,store,version)
+        except Exception:
+            folder.rename(scratch/'history')
+            raise
     except Exception:
         snap.rename(scratch/'snapshot')
         raise
 
 
-def unavailable(store, version, inputs):
-    rank(version)
-    path = local(store,version+'/model.blend')
+def unavailable(snap, inputs):
+    path = local(snap,'model.blend')
     if inputs.get('blocked') or inputs.get('external'):
         return inputs.get('blocked') or '外部依赖尚未固定'
     if not inputs.get('blend_sha256') or not current(path,inputs['blend_sha256']):
@@ -108,7 +158,7 @@ def promote(root, scratch, home, store, config, version, data):
         if digest(target)!=prior['blend_sha256']:
             raise ValueError('当前工程已有修改，请先保存为草稿')
         preserve_current(home,store,config,old,prior,scratch)
-        reason = unavailable(store,old,prior)
+        reason = unavailable(local(store,old),prior)
         if reason:
             raise ValueError(reason)
     elif target.exists():
@@ -190,9 +240,18 @@ def change(root, model, part, version, action, blender='blender'):
         if (data['model'],data['part'],data['version'])!=(model,part,version):
             raise ValueError('版本不匹配')
         inputs = data['inputs']
+        portable = snapshot_path(home,store,version)
+        if portable == home/'latest':
+            reason = unavailable(portable,inputs)
+            if reason:
+                raise ValueError(reason)
+            store.mkdir(parents=True,exist_ok=True)
+            restored = scratch/'restored'
+            copy_models(portable,restored)
+            restored.rename(store/version)
         if action in ('draft','recover','preview','video'):
             preserve_current(home,store,config,version,inputs,scratch)
-        reason = unavailable(store,version,inputs)
+        reason = unavailable(local(store,version),inputs)
         if reason:
             raise ValueError(reason)
         check_evidence(root,folder,data)

@@ -23,7 +23,7 @@ __pycache__/
 /production/**/.publish.lock
 /production/**/*.zip
 
-# Only stable current projects and exports belong in the production tree.
+# Adopted assets and one rolling copy of the latest submitted models.
 /production/**/*.blend*
 /production/**/*.glb
 /production/**/*.obj
@@ -39,3 +39,7 @@ __pycache__/
 !/production/models/*/parts/*/model.glb
 !/production/models/*/parts/*/model-left.glb
 !/production/models/*/parts/*/model-right.glb
+!/production/models/*/parts/*/latest/model.blend
+!/production/models/*/parts/*/latest/*.glb
+!/production/models/*/assembly/latest/model.blend
+!/production/models/*/assembly/latest/*.glb
