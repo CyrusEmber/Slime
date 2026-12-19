@@ -8,14 +8,15 @@
   },
   "beach_frond": {
     "shader": "res://assets/shaders/environment/beach_foliage.gdshader",
-    "uniforms": { "roughness_dry": 0.85, "roughness_wet": 0.54, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.86 }
+    "uniforms": { "roughness_dry": 0.85, "roughness_wet": 0.54, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.86, "wind_response": 0.82, "wind_stiffness": 0.3 }
   },
   "beach_sedge": {
     "shader": "res://assets/shaders/environment/beach_foliage.gdshader",
-    "uniforms": { "roughness_dry": 0.86, "roughness_wet": 0.74, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.95 }
+    "uniforms": { "roughness_dry": 0.86, "roughness_wet": 0.74, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.95, "wind_response": 0.94, "wind_stiffness": 0.78 }
   },
   "beach_bark": {
-    "shader": "res://assets/shaders/environment/beach_bark.gdshader"
+    "shader": "res://assets/shaders/environment/beach_bark.gdshader",
+    "uniforms": { "wind_response": 0.18, "wind_stiffness": 0.92 }
   },
   "beach_stone": {
     "shader": "res://assets/shaders/environment/beach_stone.gdshader",

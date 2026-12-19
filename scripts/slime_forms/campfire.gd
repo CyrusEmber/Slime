@@ -71,7 +71,7 @@ func emit_heat(field: RefCounted) -> void:
 	if not lit:
 		return
 	var base := global_position + Vector3.UP * 0.35
-	field.add_segment(base, base + Vector3.UP * 0.18, FLAME_RADIUS, field.settings.campfire_heat)
+	field.add_flame(base, base + Vector3.UP * 0.18, FLAME_RADIUS, field.settings.campfire_heat)
 	if _from.is_finite():
 		field.add_segment(_from, _to, SPARK_RADIUS, field.settings.spark_heat)
 

@@ -26,6 +26,15 @@ class Batch:
 	var active := PackedInt32Array()
 	var main_view_only := false
 
+	func set_custom(index: int, value: Color) -> void:
+		custom[index] = value
+		# A hidden slot can retain a second copy until the camera turns back.
+		var slot := active.find(index)
+		while slot >= 0:
+			multi.set_instance_custom_data(slot, value)
+			slot = active.find(index, slot + 1)
+
+
 	func filter_visible(view: Array[Plane], sun: Vector3, floor_y: float) -> void:
 		var count := 0
 		for i in boxes.size():
@@ -105,9 +114,9 @@ func _ready() -> void:
 	process_priority = 11
 
 
-func track(multi: MultiMesh, group: Dictionary, main_view_only := false) -> void:
+func track(multi: MultiMesh, group: Dictionary, main_view_only := false) -> Batch:
 	if group.lod_role == "shell":
-		return
+		return null
 	var batch := Batch.new()
 	batch.main_view_only = main_view_only
 	batch.multi = multi
@@ -128,6 +137,19 @@ func track(multi: MultiMesh, group: Dictionary, main_view_only := false) -> void
 		var size := bounds.size * full.basis.get_scale().abs()
 		batch.sizes.append(size[size.max_axis_index()])
 	batches.append(batch)
+	return batch
+
+
+func move_instance(batch: Batch, index: int, pose: Transform3D) -> void:
+	batch.transforms[index] = pose
+	var full: Transform3D = get_parent().global_transform * pose
+	batch.boxes[index] = full * batch.levels[0].get_aabb()
+	batch.centers[index] = batch.boxes[index].get_center()
+	var slot := batch.active.find(index)
+	while slot >= 0:
+		batch.multi.set_instance_transform(slot, pose)
+		slot = batch.active.find(index, slot + 1)
+	_last_view.clear()
 
 
 func _process(_delta: float) -> void:

@@ -12,6 +12,8 @@ uniform vec3 stones[8];
 uniform int stone_count = 0;
 uniform vec4 beach_rect = vec4(0.0);
 uniform sampler2D beach_contacts : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform vec4 scorch_rect = vec4(0.0);
+uniform sampler2D scorch_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec2 wall_x_range = vec2(-10.7, -2.32);
 uniform float facet : hint_range(0.0, 1.0) = 1.0;
 uniform float sand_darkening : hint_range(0.0, 1.0) = 0.0;
@@ -92,4 +94,16 @@ void fragment() {
 
 	ROUGHNESS = mix(0.93, 0.24, wet);
 	SPECULAR = mix(0.22, 0.55, wet);
+	if (scorch_rect.z > 0.0 && world_pos.y > water_clip_y) {
+		float soot = texture(scorch_map, (xz - scorch_rect.xy) / scorch_rect.zw).r;
+		if (soot > 0.0) {
+			float mottling = value_noise(xz * 7.8, ISLET_HASH_SCALE) * 0.5 + grain * 0.5;
+			soot = smoothstep(0.0, 1.0, soot + (mottling - 0.5) * 2.8 * soot * (1.0 - soot));
+			float ash = dot(ALBEDO, vec3(0.21, 0.72, 0.07)) * (0.09 + 0.27 * smoothstep(0.22, 0.8, mottling));
+			ALBEDO = mix(ALBEDO, mix(vec3(ash), ALBEDO * 0.24, 0.16), soot);
+			ROUGHNESS = mix(ROUGHNESS, 0.97, soot);
+			SPECULAR *= 1.0 - 0.7 * soot;
+			EMISSION *= 1.0 - 0.8 * soot;
+		}
+	}
 }

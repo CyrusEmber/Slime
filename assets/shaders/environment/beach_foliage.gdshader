@@ -2,15 +2,41 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
 global uniform float world_wetness;
+uniform float wind_response = 0.0;
+uniform float wind_stiffness = 0.5;
+#include "res://assets/shaders/environment/plant_surface.gdshaderinc"
 uniform float roughness_dry = 0.85;
 uniform float roughness_wet = 0.54;
 uniform float albedo_scale_dry = 1.0;
 uniform float albedo_scale_wet = 0.86;
+instance uniform vec3 crown_joint = vec3(0.0);
 
 varying flat float instance_scale;
+varying flat float condition;
+varying flat float fire_progress;
+varying float blade_height;
+varying flat float is_grass;
+varying float leaf_reach;
+varying flat float burn_back;
 
 void vertex() {
+	blade_height = VERTEX.y;
+	is_grass = step(0.5, INSTANCE_CUSTOM.z);
 	instance_scale = mix(1.0, 0.85, clamp(INSTANCE_CUSTOM.x, 0.0, 1.0));
+	condition = INSTANCE_CUSTOM.y;
+	// Grass starts locally. The crown is the fifth contact zone on a palm.
+	float distance_to_crown = INSTANCE_CUSTOM.z > 0.5 ? 0.0 : 4.0 + INSTANCE_CUSTOM.z;
+	fire_progress = smoothstep(0.0, 1.0, INSTANCE_CUSTOM.w - distance_to_crown);
+	leaf_reach = distance(VERTEX, crown_joint);
+	burn_back = max(0.0, INSTANCE_CUSTOM.w - 5.0);
+	if (condition > 2.5) {
+		// Only grass leaves stubble. The crown has burnt away by touchdown.
+		VERTEX *= vec3(1.0, 0.24, 1.0) * is_grass;
+	}
+	if (condition < 2.5) {
+		VERTEX += wind_offset(MODEL_MATRIX, VERTEX, foliage_weight(VERTEX.y, length(VERTEX.xz), is_grass),
+				wind_response, wind_stiffness);
+	}
 }
 
 void fragment() {
@@ -28,4 +54,27 @@ void fragment() {
 	BACKLIGHT = base * (0.24 + 0.32 * edge) * blade;
 	ROUGHNESS = mix(roughness_dry, roughness_wet, world_wetness);
 	SPECULAR = mix(0.14, 0.38, world_wetness);
+	if (condition > 1.5) {
+		// Consume the outer leaflets first, leaving a narrow glowing rim.
+		float rim = crown_rim(burn_back, leaf_reach, UV.x);
+		if (burn_back > 0.0 && rim < 0.0) { discard; }
+		float ash = dot(base, vec3(0.21, 0.72, 0.07));
+		float amount = condition > 2.5 ? 1.0 : fire_progress;
+		ALBEDO = mix(ALBEDO, mix(base, vec3(ash), 0.90) * 0.12, amount);
+		BACKLIGHT *= 1.0 - amount;
+		ROUGHNESS = mix(ROUGHNESS, 0.98, amount);
+		if (condition < 2.5) {
+			float ember = (0.12 + edge * 0.65 + ash) * mix(0.32, 1.0, is_grass);
+			ember += (1.0 - smoothstep(0.0, 0.07, rim)) * step(0.001, burn_back) * 1.8;
+			EMISSION = vec3(1.0, 0.11, 0.003) * ember * amount;
+		}
+	} else if (condition > 0.5) {
+		float root = 1.0 - smoothstep(0.04, 0.16, blade_height);
+		ALBEDO = base * mix(0.71, 0.47, root);
+		BACKLIGHT *= 0.48;
+		ROUGHNESS = mix(0.42, 0.22, root);
+		SPECULAR = 0.66;
+		float bead = smoothstep(0.75, 0.98, sin(43.0 * blade_height + UV.y * 2.0));
+		EMISSION = vec3(0.11, 0.21, 0.24) * (0.21 + edge + bead * 1.4) * root * blade * is_grass;
+	}
 }

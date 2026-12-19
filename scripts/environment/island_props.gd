@@ -7,10 +7,13 @@ const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
 const PropRecipes = preload("res://scripts/environment/prop_recipes.gd")
 const MeshBatch = preload("res://scripts/environment/mesh_batch.gd")
 const PropLod = preload("res://scripts/environment/prop_lod.gd")
+const VegetationContact = preload("res://scripts/environment/vegetation_contact.gd")
 const SHORE_MASK := 2
 
 var _host: Node3D
 var _regions: Node3D
+var _plants: VegetationContact
+var _definitions: Dictionary
 var _recipes := PropRecipes.new()
 var _library: MaterialLibrary
 var _seed: int
@@ -52,7 +55,10 @@ func build(host: Node3D, environment: Dictionary, library: MaterialLibrary, layo
 		_outpost = layout.outpost.grow(0.85)
 		_ramp = layout.ramp.grow(0.52)
 		_campfire = layout.get("campfire", Rect2())
-		_regions = Node3D.new()
+		_definitions = entries
+		_plants = VegetationContact.new()
+		_plants.lod = _lod
+		_regions = _plants
 		_regions.name = "SurvivalLandscape"
 		_collision = StaticBody3D.new()
 		_collision.name = "PropCollision"
@@ -93,6 +99,11 @@ func _attach(label: String, samples: Array[Dictionary], submerged := false) -> b
 	var groups := MeshBatch.group_placements(samples, _recipes, _library)
 	if groups.is_empty():
 		return samples.is_empty()
+	if _plants and not submerged:
+		for sample in samples:
+			var definition: Dictionary = _definitions[sample.asset]
+			if definition.kind in ["grass", "palm"]:
+				_plants.add_plant(sample.transform, definition.shape, definition.kind == "palm")
 	var region := Node3D.new()
 	region.name = label
 	_regions.add_child(region)
@@ -107,6 +118,14 @@ func _attach(label: String, samples: Array[Dictionary], submerged := false) -> b
 				reef.append_array(placement * surface_faces)
 		if _collision != null and group.lod_role != "stone":
 			group.levels = [group.mesh] as Array[ArrayMesh]
+		var interactive: bool = _plants != null and not submerged and group.lod_role in ["grass", "trunk", "crown"]
+		if group.lod_role == "grass":
+			# Match Plant.show_front() on the first draw, before any water or fire contact.
+			for i in group.custom_data.size():
+				group.custom_data[i].b = 1.0
+			group.has_custom_data = true
+		elif interactive:
+			group.has_custom_data = true
 		var node := MeshBatch.build_group(group)
 		if not submerged and group.lod_role not in ["grass", "shell"]:
 			node.layers |= SHORE_MASK
@@ -114,8 +133,22 @@ func _attach(label: String, samples: Array[Dictionary], submerged := false) -> b
 			# Short ground cover receives shadows but contributes to neither secondary pass.
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		region.add_child(node)
-		_lod.track(node.multimesh, group, node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-		if _collision != null and group.lod_role in ["stone", "trunk"]:
+		var batch := _lod.track(node.multimesh, group, node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		if interactive:
+			var joint := _plants.bind_batch(batch, group.lod_role, group.material)
+			if group.lod_role == "crown":
+				node.set_instance_shader_parameter(&"crown_joint", joint)
+		if interactive and group.lod_role == "trunk":
+			# Each palm can fall independently. Share the local proxy mesh.
+			var trunk := ConcavePolygonShape3D.new()
+			trunk.set_faces(proxy_mesh.get_faces())
+			for placement: Transform3D in group.transforms:
+				var shape_node := CollisionShape3D.new()
+				shape_node.shape = trunk
+				shape_node.transform = placement
+				_collision.add_child(shape_node)
+				_plants.plants[placement.origin].collider = shape_node
+		elif _collision != null and group.lod_role == "stone":
 			# Keep rigid geometry fixed even when the camera culls or reorders a batch.
 			var proxy := proxy_mesh.get_faces()
 			for placement: Transform3D in group.transforms:

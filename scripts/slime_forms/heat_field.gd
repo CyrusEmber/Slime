@@ -23,6 +23,7 @@ class Exposure:
 
 
 var settings: Dictionary
+var flame_contact := Callable()
 var _sources: Array[Dictionary] = []
 var point := Vector3.INF
 var power := 0.0
@@ -35,6 +36,13 @@ func _init(config: Dictionary) -> void:
 func add_segment(start: Vector3, end: Vector3, radius: float, rate: float, emitter: Node = null) -> void:
 	if rate > 0.0:
 		_sources.append({"start": start, "end": end, "radius": radius, "rate": rate, "emitter": emitter})
+
+
+func add_flame(start: Vector3, end: Vector3, radius: float, rate: float, emitter: Node = null) -> void:
+	# Only a continuous flame has a contact footprint. Sparks remain actor-only.
+	if flame_contact.is_valid():
+		flame_contact.call(start, end, radius)
+	add_segment(start, end, radius, rate, emitter)
 
 
 func sample(actor: Node, center: Vector3, radius: float, extent := Callable()) -> void:

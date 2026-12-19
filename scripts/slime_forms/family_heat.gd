@@ -4,6 +4,7 @@ extends Node
 const OilView := preload("res://scripts/slime_forms/oil_view.gd")
 const HeatField := preload("res://scripts/slime_forms/heat_field.gd")
 
+var vegetation: Node3D
 var _player_view := OilView.new()
 var _follower_view := OilView.new()
 var _home_view := OilView.new()
@@ -20,10 +21,15 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var field := HeatField.new(_family.catalog.oil_reaction)
-	get_tree().call_group(HeatField.GROUP, "emit_heat", field)
 	var rebuilding: bool = _family._body_frame == Engine.get_physics_frames()
+	if vegetation:
+		vegetation.step(delta, null if rebuilding else _family.player, _family.resources.oil_reaction.burning)
+		field.flame_contact = vegetation.ignite
+	get_tree().call_group(HeatField.GROUP, "emit_heat", field)
 	if not rebuilding:
 		_emit_family(field)
+	if vegetation:
+		vegetation.emit_heat(field)
 	get_tree().call_group(HeatField.RECEIVERS, "sample_heat", field, delta)
 	if not rebuilding:
 		_receive_family(field, delta)
@@ -40,7 +46,7 @@ func _emit_family(field: HeatField) -> void:
 	for child in [_family.home, _family.follower]:
 		if is_instance_valid(child) and child.oil_reaction.burning and not child.oil_reaction.rinse_pending:
 			var at: Vector3 = child._body.global_position
-			field.add_segment(at, at, child._radius * 1.12, field.settings.slime_heat, child)
+			field.add_flame(at, at, child._radius * 1.12, field.settings.slime_heat, child)
 
 
 func _receive_family(field: HeatField, delta: float) -> void:

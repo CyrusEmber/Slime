@@ -17,7 +17,7 @@ func setup(settings: Dictionary, resources: Node3D) -> void:
 
 
 func emit_heat(field: RefCounted) -> void:
-	field.add_segment(to_global(Vector3(-0.15, 0.26, 0.54)), to_global(Vector3(0.15, 0.26, 0.54)),
+	field.add_flame(to_global(Vector3(-0.15, 0.26, 0.54)), to_global(Vector3(0.15, 0.26, 0.54)),
 			0.14, field.settings.kiln_heat)
 
 

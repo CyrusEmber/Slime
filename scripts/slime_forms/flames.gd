@@ -60,9 +60,13 @@ func setup(gel: ShaderMaterial, radius: float) -> void:
 	_setup_sparks()
 
 
-static func setup_plume(volume: MeshInstance3D, plume: ShaderMaterial) -> void:
+static func fire_bake() -> ImageTexture3D:
 	if _bake == null:
 		_bake = _load_bake()
+	return _bake
+
+
+static func fire_noise() -> NoiseTexture3D:
 	if _noise == null:
 		var field := FastNoiseLite.new()
 		field.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -74,9 +78,13 @@ static func setup_plume(volume: MeshInstance3D, plume: ShaderMaterial) -> void:
 		_noise.depth = 64
 		_noise.seamless = true
 		_noise.noise = field
+	return _noise
+
+
+static func setup_plume(volume: MeshInstance3D, plume: ShaderMaterial) -> void:
 	plume.shader = preload("res://assets/shaders/fire_plume.gdshader")
-	plume.set_shader_parameter("fire_noise", _noise)
-	plume.set_shader_parameter("fire_bake", _bake)
+	plume.set_shader_parameter("fire_noise", fire_noise())
+	plume.set_shader_parameter("fire_bake", fire_bake())
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE * 3.06
 	volume.mesh = box

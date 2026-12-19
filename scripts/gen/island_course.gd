@@ -233,10 +233,14 @@ func start(follow: Camera3D, survival := false) -> void:
 		colony = Colony.new()
 		colony.name = "Colony"
 		add_child(colony)
+		var plants := get_parent().get_node("SurvivalLandscape")
+		plants.ground = get_parent().get_node("SandPoint").material_override
+		colony.heat_pass.vegetation = plants
 		colony.setup(player_state, resources, origin, _vector(_den.spawn), catalog, _survival_settings)
 		var combat := preload("res://scripts/slime_forms/water_combat.gd").new()
 		combat.name = "WaterCombat"
 		add_child(combat)
+		combat.water_contact.connect(plants.wet)
 		combat.setup(player_state, colony, camera, Vector3(wall.global_position.x, origin.y, origin.z))
 		var village := Outpost.new()
 		village.name = "Outpost"

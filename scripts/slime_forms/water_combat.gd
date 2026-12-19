@@ -1,5 +1,7 @@
 extends Node3D
 
+signal water_contact(start: Vector3, end: Vector3, radius: float)
+
 const Cap := preload("res://scripts/slime_forms/practice_cap.gd")
 const Effects := preload("res://scripts/slime_forms/water_attack_view.gd")
 
@@ -163,6 +165,7 @@ func _sweep(start: Vector3, delta: float) -> void:
 				_struck[target] = true
 				target.water_hit(2, direction)
 				_view.splash(end)
+		water_contact.emit(start, end, 0.20)
 	_view.whip(start, end, phase)
 
 
@@ -173,6 +176,7 @@ func _advance_marbles(delta: float) -> void:
 		var step := minf(float(_settings.marble_speed_mps) * delta, marble.remaining)
 		var end: Vector3 = orb.global_position + marble.direction * step
 		var hit := _trace(orb.global_position, end)
+		water_contact.emit(orb.global_position, hit.get("position", end), 0.135)
 		marble.remaining -= step
 		if hit.is_empty() and marble.remaining > 0.0:
 			orb.global_position = end
