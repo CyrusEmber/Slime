@@ -1,4 +1,4 @@
-"""Explicit, immutable publication of a saved Blender working copy."""
+"""Immutable publication of a saved Blender working copy."""
 from datetime import datetime, timezone
 from pathlib import Path
 import shutil
@@ -11,13 +11,13 @@ from PIL import Image
 if __package__:
     from .model_context import references
     from .model_views import STANDARD, review_views, validate_poses
-    from .model_storage import paths, transaction, install, next_version
+    from .model_storage import blender_executable, paths, transaction, install, next_version
     from .model_catalog import current, read, write, validate_glb
     from .model_records import Camera, Media, Model, Revision, digest, identifier, local, rank
 else:
     from model_context import references
     from model_views import STANDARD, review_views, validate_poses
-    from model_storage import paths, transaction, install, next_version
+    from model_storage import blender_executable, paths, transaction, install, next_version
     from model_catalog import current, read, write, validate_glb
     from model_records import Camera, Media, Model, Revision, digest, identifier, local, rank
 
@@ -40,13 +40,21 @@ def capture_plan(root, home, model, part, config, parent):
     return capture, views
 
 
-def publish(root, model, part, version, blend, changes, evidence, blender):
+def recorded_draft(home, model, part, sha):
+    # A new draft can be copied from any old or discarded snapshot. Never resubmit it.
+    records = local(home, 'history').glob('v*/version.json')
+    for path in sorted(records, key=lambda p: rank(p.parent.name), reverse=True):
+        version = path.parent.name
+        data = read(local(home, path.relative_to(home)))
+        if (data['model'], data['part'], data['version']) != (model, part, version):
+            raise ValueError(f'版本与目录不匹配: {path}')
+        if data['inputs'].get('blend_sha256') == sha:
+            return dict(id=f'{model}/{part}/{version}', unchanged=True)
+
+
+def publish(root, model, part, version, blend, changes, evidence, blender, *, automatic=False):
     record = Model.load(root, model)
     config = record.parts[identifier(part)]
-    profile = config['preview']
-    side = config['capture']['side']
-    if side not in profile['objects'] or not changes.strip() or not all(e.strip() for e in evidence) or not evidence:
-        raise ValueError('Check side, change description and evidence')
     home, store = paths(root,model,part)
     path = local(root,blend)
     if path != local(store,'draft.blend'):
@@ -54,13 +62,25 @@ def publish(root, model, part, version, blend, changes, evidence, blender):
     source = config.get('source','original')
     with transaction(root,home) as scratch:
         sha = digest(path)
-        latest = next_version(home,store)
         parent=read(store/'draft.json')['parent'] if (store/'draft.json').exists() else config.get('current')
+        if automatic:
+            existing = recorded_draft(home, model, part, sha)
+            if existing:
+                return existing
+            changes = '草稿自动送审' + (f'（基于 {parent.upper()}）' if parent else '')
+            evidence = ([f'{model}/{part}/{parent}'] if parent else []) + ['sha256:'+sha]
+        if not config.get('preview') or not config.get('capture'):
+            raise ValueError('缺少部件预览或拍摄配置，请检查 part.json')
+        profile = config['preview']
+        side = config['capture']['side']
+        if side not in profile['objects'] or not changes.strip() or not all(e.strip() for e in evidence) or not evidence:
+            raise ValueError('Check side, change description and evidence')
+        latest = next_version(home,store)
         capture, views = capture_plan(root, home, model, part, config, parent)
         settings=dict(blend_sha256=sha,capture=capture,preview=profile)
         previous='v'+str(rank(latest)-1) if rank(latest)>1 else None
         retry=previous if version=='auto' else version
-        if retry and retry!=latest and retry not in config.get('discarded',[]):
+        if not automatic and retry and retry!=latest and retry not in config.get('discarded',[]):
             rank(retry)
             existing=local(home,'history/'+retry)
             if (existing/'version.json').is_file():
@@ -82,29 +102,31 @@ def publish(root, model, part, version, blend, changes, evidence, blender):
                    capture=capture,out=str(out))
         write(scratch/'job.json',[job])
         worker = Path(__file__).with_name('model_preview_blender.py')
-        run = subprocess.run([blender,'-b','--factory-startup','--disable-autoexec','--python-exit-code',
+        run = subprocess.run([blender_executable(blender),'-b','--factory-startup','--disable-autoexec','--python-exit-code',
                               '1','-P',str(worker),'--',str(scratch/'job.json')],cwd=root,
+                             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         if run.returncode:
             raise RuntimeError(run.stdout[-1600:].decode('utf-8','replace'))
         cameras, media, files = [], [], {}
         poses = read(out/'poses.json')
         validate_poses(views, poses)
+        width, height = capture.get('size', [640, 640])
         for view in views:
             transform = poses[view]
             image = out/(view+'.png')
             with Image.open(image) as frame:
-                if frame.size!=(640,640) or all(a==b for a,b in frame.getextrema()):
+                if frame.size!=(width,height) or all(a==b for a,b in frame.getextrema()):
                     raise ValueError('Empty render '+view)
                 frame.load()
             lighting = capture.get('lighting', 'workbench')
-            camera_settings = dict(center_mm=capture['center_mm'], size=[640,640])
+            camera_settings = dict(center_mm=capture['center_mm'], size=[width,height])
             if lighting == 'hero1_studio':
                 camera_settings.update(samples=capture['samples'], exposure=capture['exposure'])
                 if 'inner_fill_w' in capture:
                     camera_settings['inner_fill_w'] = capture['inner_fill_w']
             cameras.append(Camera(view.lower(),view,'rest',transform,capture['scale_mm'],
-                                  [0,0,640,640],lighting,camera_settings))
+                                  [0,0,width,height],lighting,camera_settings))
             media.append(Media(view.lower(),'render',view.lower(),image.name,digest(image)))
         for key in profile['objects']:
             asset = out/(identifier(key)+'.glb')
@@ -116,6 +138,8 @@ def publish(root, model, part, version, blend, changes, evidence, blender):
         write(out/'preview.json',dict(source=fingerprint['blend'],sha256=fingerprint['blend_sha256'],
                                      profile=profile,files=files))
         inputs=dict(config.get('inputs',{}),**fingerprint,preview_sha256=digest(out/'preview.json'),previous_current=config.get('current'))
+        if automatic:
+            inputs['automatic'] = True
         revision = Revision(model,part,version,'both' if len(files)==2 else side,parent,source,
             record.sources[source]['sha256'],config.get('baseline','unmeasured'),config.get('design','unregistered'),
             config.get('dependencies',{}),cameras,media,evidence,inputs,changes,

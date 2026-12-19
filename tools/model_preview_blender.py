@@ -2,6 +2,7 @@
 import json
 import math
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import bpy
@@ -51,7 +52,7 @@ def capture(scene, meshes, settings, out):
     scene.render.use_sequencer = False
     scene.render.use_compositing = False
     scene.render.image_settings.file_format = 'PNG'
-    scene.render.film_transparent = studio
+    scene.render.film_transparent = settings.get('transparent', studio) and not video
     scene.render.pixel_aspect_x = scene.render.pixel_aspect_y = 1
     scene.render.use_file_extension = True
     scene.render.image_settings.color_mode = 'RGBA' if studio else 'RGB'
@@ -65,18 +66,45 @@ def capture(scene, meshes, settings, out):
         camera.location = center + Vector(direction).normalized()*5
         # Tracking is ambiguous at the pole. Match the original Hero1 top camera.
         camera.rotation_euler = (0,0,0) if name == 'Top' else (center-camera.location).to_track_quat('-Z','Y').to_euler()
-        scene.render.resolution_x = scene.render.resolution_y = size
+        scene.render.resolution_x, scene.render.resolution_y = size
         scene.render.filepath = str(out/(name+'.png'))
         bpy.ops.render.render(write_still=True)
         return [list(row) for row in camera.matrix_world.to_3x3().transposed()]
 
-    poses = {view:render(view, axis, 640) for view,axis in review_views(settings).items()}
+    size = settings.get('size', [640, 640])
+    poses = {view:render(view, axis, size) for view,axis in review_views(settings).items()}
     (out/'poses.json').write_text(json.dumps(poses))
     if not settings.get('video'):
         return
     for i in range(72):
         t = i*math.tau/72
-        render(f'frames/{i:03}', (math.sin(t),-math.cos(t),.18),480)
+        render(f'frames/{i:03}', (math.sin(t),-math.cos(t),.18),(480,480))
+
+
+@contextmanager
+def preview_colors(meshes):
+    # Texture-free glTF cannot evaluate procedural color graphs. Keep the studio
+    # renderer's original materials and use their viewport swatches only for GLB.
+    restore = []
+    try:
+        for material in {slot.material for obj in meshes for slot in obj.material_slots}:
+            if not material or not material.node_tree:
+                continue
+            tree = material.node_tree
+            for node in tree.nodes:
+                if node.type != 'BSDF_PRINCIPLED':
+                    continue
+                color = node.inputs['Base Color']
+                if color.is_linked:
+                    link = color.links[0]
+                    restore.append((tree, color, tuple(color.default_value), link.from_socket))
+                    tree.links.remove(link)
+                    color.default_value = material.diffuse_color
+        yield
+    finally:
+        for tree, color, value, source in restore:
+            color.default_value = value
+            tree.links.new(source, color)
 
 
 def export(job):
@@ -96,10 +124,11 @@ def export(job):
         obj.select_set(False)
     profile = job['profile']
     for side, config in profile['objects'].items():
-        collection = bpy.data.collections.get(config['collection'])
+        collection = scene.collection if config.get('scene') else bpy.data.collections.get(config['collection'])
         if not collection:
             raise ValueError(config['collection'])
         meshes = [o for o in collection.all_objects if o.type in ('MESH', 'CURVE') and
+                  (not config.get('scene') or (not o.hide_render and o.visible_get())) and
                   o.name.startswith(tuple(config.get('prefix', ['']))) and o.name not in config.get('exclude', [])]
         if not meshes:
             raise ValueError(f'Empty selection {source} {side}')
@@ -116,10 +145,11 @@ def export(job):
         bounds = [[fn(axis) for axis in zip(*points)] for fn in (min, max)]
         out = Path(job['out']) / (side+'.glb')
         out.parent.mkdir(parents=True, exist_ok=True)
-        bpy.ops.export_scene.gltf(filepath=str(out.resolve()), export_format='GLB', use_selection=True,
-                                  export_apply=True, export_animations=False, export_cameras=False,
-                                  export_lights=False, export_skins=False, export_image_format='NONE',
-                                  export_texcoords=False, export_yup=True)
+        with preview_colors(meshes if config.get('viewport_colors') else []):
+            bpy.ops.export_scene.gltf(filepath=str(out.resolve()), export_format='GLB', use_selection=True,
+                                      export_apply=True, export_animations=False, export_cameras=False,
+                                      export_lights=False, export_skins=False, export_image_format='NONE',
+                                      export_texcoords=False, export_yup=True)
         out.with_suffix('.json').write_text(json.dumps(dict(bounds=bounds, meshes=len(meshes),
                 names=sorted(o.name for o in meshes), blender=bpy.app.version_string)), encoding='utf-8')
         if job.get('capture',{}).get('side') == side:

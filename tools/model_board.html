@@ -69,16 +69,16 @@ main:has(#space:not([hidden])) :is(#stage,footer,#views,#playback,#provenance){d
 </main></div>
 <dialog id="guide"><div class="row"><strong>添加对比和版本</strong><button class="push" onclick="this.closest('dialog').close()">关闭</button></div>
 <p>新对比放在 screenshots/review/项目名/v1/、v2/ 等目录，至少两版。同名 PNG、JPG 或 WebP 图片对应同一视角。每版可放一个 motion.mp4，双视频从零秒同步播放，使用左侧进度条控制。</p>
-<p>模型在 <code>production/models/模型/model.json</code> 登记。选择版本后创建草稿，保存到 <code>production/.local/模型/部件/draft.blend</code>。按拍摄配置运行 <code>python tools/model.py publish --help</code> 所示命令发布。普通保存不会触发渲染。</p>
+<p>模型在 <code>production/models/模型/model.json</code> 登记。创建草稿后保存到 <code>production/.local/模型/部件/draft.blend</code>。看板运行时，连续保存停止约 10 秒后自动生成带编号的候选版和 3D 预览。下次启动会补交离线修改。已登记的内容会跳过，当前版本和验收状态保持不变。</p>
 <p>有预览网格时可选择 3D 对比。只有同侧同坐标系的模型可以联动。灰模用于检查曲面，材质以正式渲染图为准。</p>
 <p>原画放在 <code>ref/models/模型/artwork/</code>，按清单关联视角。支持 Front、Back、Left、Right、Top、Oblique 等视角，支持 PNG、JPG、WebP。</p>
-<p>每 15 秒自动扫描。看板读取已有渲染图，不直接渲染 Blender 文件。整体试装来自布料试装帧，各部件可能已有更新。留图、评审图和试装引用没有独立目录，请从对应源版本查看。</p>
+<p>每 15 秒检查版本变化。B 默认跟随新候选，手动选择后保留所选版本。自动送审需要 Blender 和部件的拍摄、预览配置。可运行 <code>python tools/model.py sync 模型 部件</code> 单独重试。整体试装来自布料试装帧，各部件可能已有更新。</p>
 <p>原画按对侧版本匹配。差异显示两图 RGB 绝对差，越亮变化越大，包含光照、背景与机位差异，不能换算为模型尺寸误差。</p></dialog>
 <script>
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const names={Front:'正面',Back:'背面',Left:'左侧',Right:'右侧',Top:'俯视',Oblique:'斜视',Fit:'试装',Angle:'右前方',High:'斜上方',Overall:'上半身',RearAngle:'右后上方',Side:'侧面',ThreeQuarter:'斜前方',Detail:'细节',Bottom:'仰视',
  Palm:'掌心',Inside:'左手内侧',Web:'虎口',InsideR:'右手内侧',Right45:'右前方',Crest:'纹章',Hem:'下摆',Neck:'领口'}
-let data,model,part,view='Front',preferredView,a,b,mode='pair',zoom=1,x=0,y=0,drag,loading=false
+let data,model,part,view='Front',preferredView,a,b,mode='pair',zoom=1,x=0,y=0,drag,loading=false,followLatest=true
 const stage=$('#stage'), slider=$('input'), ref={label:'原画'}, glb={label:'原始 GLB'}
 const isSource=v=>v===ref||v===glb
 const designName=id=>({silver_hd:'Silver-HD',tripo_v5:'Tripo V5'}[id]||id)
@@ -124,15 +124,18 @@ function chooseModel(id,keep=false){
  choosePart(next||model.parts[0],!!next)
 }
 function choosePart(next,keep=false){
- if(!keep)closeSpace()
+ if(!keep){closeSpace();followLatest=true}
+ const candidate=next.versions.find(v=>v.state==='候选'&&!v.blocked)
+ const incoming=keep&&followLatest&&candidate&&!part.versions.some(v=>v.revision===candidate.revision)
  part=next
  const versions=part.versions, options=optionsFor(versions)
  a=keep&&options.find(v=>key(v)===key(a))||ref
- b=keep&&options.find(v=>key(v)===key(b))||versions.find(v=>v.state==='候选'&&!v.blocked)||versions.find(v=>v.state==='当前')||versions.find(v=>Object.keys(v.views).length||v.video)||versions[0]
+ b=keep&&!incoming&&options.find(v=>key(v)===key(b))||versions.find(v=>v.state==='候选'&&!v.blocked)||versions.find(v=>v.state==='当前')||versions.find(v=>Object.keys(v.views).length||v.video)||versions[0]
  if(model.gallery){
   if(!keep||!options.includes(a)||a===b)a=versions.at(-1)
   if(a===b)a=versions[0]
  }else if(isSource(a)&&isSource(b))b=versions[0]
+ if(incoming&&a===ref)a=versions.find(v=>v!==b&&v.state==='当前')||ref
  if(!keep){
   if(!model.gallery&&b.views[preferredView])view=preferredView
   else view=b.views.Front&&b.refs.Front?'Front':Object.keys(b.views).find(v=>b.refs[v])||Object.keys(b.views)[0]||'Front'
@@ -151,6 +154,7 @@ function choosePart(next,keep=false){
   select.replaceChildren(...options.map((v,i)=>new Option(v.label+(v.design?' · '+designName(v.art_design||v.design):'')+(!isSource(v)&&!Object.keys(v.views).length?(v.video?' · 视频':v.meshes?' · 3D':' · 无图'):''),i)))
   select.onchange=()=>{
    const selected=options[select.value]
+   if(side==='b'||selected===b)followLatest=false
    if(side==='a'){if(selected===b||isSource(selected)&&isSource(b))b=a;a=selected}
    else{if(selected===a||isSource(selected)&&isSource(a))a=b;b=selected}
    compare(true)
@@ -404,12 +408,13 @@ function compare(pick=false){
    if(stage.classList.contains('wide'))panels.forEach(c=>c.current.onload?.())
   })
  }
- $('#info').textContent=part.id==='whole'&&target.label.startsWith('试装')?'全身试装快照 · 未合并后续分件修改':`${matched.length} 个共同视角`
+ $('#info').dataset.summary=part.id==='whole'&&target.label.startsWith('试装')?'全身试装快照 · 未合并后续分件修改':`${matched.length} 个共同视角`
+ showSync()
  $('#note').textContent=model.gallery?(!views.length?'点击同步视频查看录像':both?'同名视角 · 未校准相机与姿态':'当前视角缺图'):!both?'此视角缺图，可切换版本或视角':mode==='diff'?'亮处为像素差，包含背景、光照与机位':
   a===glb||b===glb?'原始 GLB 投影 · 仅供外形对照':a===ref||b===ref?'原画与 '+target.label+' 对照 · 原画未标定物理尺度':'版本对照 · '+(names[view]||view)
  $('.history').replaceChildren()
  for(const v of versions){
-  const el=button(v.label,b===v,()=>{b=v;compare(true)});el.title=v.folder||v.label
+  const el=button(v.label,b===v,()=>{followLatest=false;b=v;compare(true)});el.title=v.folder||v.label
   $('.history').append(el);thumb(el,v)
  }
  $('#path').textContent=target.id||target.label
@@ -428,7 +433,7 @@ function mix(){
 }
 function transform(){for(const c of all('figure canvas'))c.style.transform=`translate(${x}px,${y}px) scale(${zoom})`}
 function reset(){zoom=1;x=y=0;transform()}
-slider.oninput=()=>{mix();updateExport()};$('#reset').onclick=reset;$('#swap').onclick=()=>{[a,b]=[b,a];compare()}
+slider.oninput=()=>{mix();updateExport()};$('#reset').onclick=reset;$('#swap').onclick=()=>{followLatest=false;[a,b]=[b,a];compare()}
 stage.onwheel=e=>{
  e.preventDefault();const r=e.target.closest('figure')?.getBoundingClientRect()||stage.getBoundingClientRect()
  const z=Math.min(8,Math.max(1,zoom*Math.exp(-e.deltaY*.0015)))
@@ -442,6 +447,9 @@ stage.onpointermove=e=>{
  else{x=e.clientX-drag[0];y=e.clientY-drag[1];transform()}
 }
 stage.onlostpointercapture=()=>drag=null
+function showSync(){
+ $('#info').textContent=data.sync?.[model.id+'/'+part.id]||$('#info').dataset.summary
+}
 async function load(force=false){
  if(loading){if(force)await loading;else return}
  let done
@@ -449,7 +457,11 @@ async function load(force=false){
  try{
   const res=await fetch('/api');if(!res.ok)throw Error(res.status)
   const next=await res.json();warn();$('#status').textContent='本地同步 '+new Date().toLocaleTimeString('zh-CN')
-  if(!force&&next.models.length&&JSON.stringify(data)===JSON.stringify(next))return
+  if(!force&&next.models.length&&JSON.stringify(data?.models)===JSON.stringify(next.models)){
+   data=next
+   showSync()
+   return
+  }
   data=next
   $('#model').replaceChildren(...data.models.map(m=>new Option(m.gallery?m.name:`${m.name}  /  ${m.id}`,m.id)))
   if(model)chooseModel(model.id,true)

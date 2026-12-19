@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 if __package__:
     from . import model_catalog as catalog
+    from .model_sync import DraftWatcher
     from .review_media import galleries
     from .model_compare import compare, layer, paired_layers
     from .model_progress import progress, review, summarize
@@ -19,6 +20,7 @@ if __package__:
     from .model_records import histories, rank as revision_rank
 else:
     import model_catalog as catalog
+    from model_sync import DraftWatcher
     from review_media import galleries
     from model_compare import compare, layer, paired_layers
     from model_progress import progress, review, summarize
@@ -215,6 +217,7 @@ class Board(BaseHTTPRequestHandler):
         elif self.path == '/api':
             with self.server.lock:
                 data, self.server.images = scan(self.server.root)
+                data['sync'] = {'/'.join(key): status for key, status in self.server.drafts.status.copy().items()}
             self.send(json.dumps(data, ensure_ascii=False).encode())
         elif self.path.startswith('/export?'):
             query = parse_qs(urlsplit(self.path).query)
@@ -276,11 +279,12 @@ class Board(BaseHTTPRequestHandler):
 def server(root=ROOT, port=0):
     http = ThreadingHTTPServer(('127.0.0.1', port), Board)
     http.root, http.images, http.lock = root, {}, threading.Lock()
+    http.drafts = DraftWatcher(root)
     return http
 
 
 if __name__ == '__main__':
-    with server() as http:
+    with server() as http, http.drafts:
         url = f'http://127.0.0.1:{http.server_port}/'
         print(url, '  Ctrl+C to stop', flush=True)
         webbrowser.open(url)

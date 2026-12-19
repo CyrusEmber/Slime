@@ -19,6 +19,17 @@ def paths(root, model, part):
     return home, local(root, LOCAL/model/part)
 
 
+def blender_executable(blender='blender'):
+    if blender != 'blender' or shutil.which(blender):
+        return blender
+    steam = Path(os.environ.get('ProgramFiles(x86)', 'C:/Program Files (x86)'))/'Steam'
+    for library in (steam, Path('D:/SteamLibrary'), Path('E:/SteamLibrary')):
+        installed = library/'steamapps/common/Blender/blender.exe'
+        if installed.is_file():
+            return str(installed)
+    return blender
+
+
 def state_of(config, version, latest):
     if version == config.get('current'):
         return '当前'
@@ -267,10 +278,7 @@ def change(root, model, part, version, action, blender='blender'):
             (scratch/'draft.blend').rename(draft)
             return draft.relative_to(root).as_posix()
         if action in ('video','preview'):
-            if blender=='blender' and not shutil.which(blender):
-                installed=Path('E:/SteamLibrary/steamapps/common/Blender/blender.exe')
-                if installed.is_file():
-                    blender=str(installed)
+            blender = blender_executable(blender)
             if action=='video':
                 return turntable(root,snap,inputs,Model.load(root,model).parts[part],scratch,blender)
             return previews(root,[(model,part,version,(snap/'model.blend').relative_to(root).as_posix())],blender)

@@ -1,4 +1,45 @@
 {
+  "preview": {
+    "frame": "hero1/assembly/assembly_1",
+    "objects": {
+      "center": { "scene": true, "viewport_colors": true }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "center_mm": [0, 15, 610],
+    "scale_mm": 1400,
+    "size": [768, 1080],
+    "lighting": "hero1_studio",
+    "samples": 8,
+    "exposure": 0,
+    "transparent": false
+  },
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "dependencies": {
+    "hands": "v5",
+    "helmet": "v4",
+    "greave_l": "v5",
+    "arms": "v11",
+    "cape": "v11",
+    "shoulder_r": "v40"
+  },
+  "references": {
+    "Front": {
+      "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/01-front.png",
+      "sha256": "ea778ce5b5207e38dd2c6792bbd69eec17f99f7e282cbde190d2f580ae7c92c6"
+    },
+    "Back": {
+      "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/04-back.png",
+      "sha256": "94adb25d637c6fb27b11be4e92f55fdef293c230148e065df6c8803fa2b321fa"
+    },
+    "Left": {
+      "path": "ref/models/hero1/artwork/Tripo-v5-final-HD/02-left.png",
+      "sha256": "aa96c93c66d25ba737f6b698d1c210b007003077e17238cfbb0c2d1e0ef805dc"
+    }
+  },
   "current": "v1",
   "exports": {
     "center": {

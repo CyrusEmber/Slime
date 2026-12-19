@@ -1,0 +1,367 @@
+{
+  "model": "hero1",
+  "part": "shoulder_r",
+  "version": "v40",
+  "side": "right",
+  "parent": "v39",
+  "source": "original",
+  "source_sha256": "251cc42a9d221ba6445928e935f75710fa68d50c22aa9c8473fb0e0443f2c0bd",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "pauldron_v5_05",
+  "dependencies": {},
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 258,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          -175,
+          2,
+          985
+        ],
+        "size": [
+          640,
+          640
+        ],
+        "samples": 16,
+        "exposure": -0.5,
+        "inner_fill_w": 5.0
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 258,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          -175,
+          2,
+          985
+        ],
+        "size": [
+          640,
+          640
+        ],
+        "samples": 16,
+        "exposure": -0.5,
+        "inner_fill_w": 5.0
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 258,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          -175,
+          2,
+          985
+        ],
+        "size": [
+          640,
+          640
+        ],
+        "samples": 16,
+        "exposure": -0.5,
+        "inner_fill_w": 5.0
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 258,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          -175,
+          2,
+          985
+        ],
+        "size": [
+          640,
+          640
+        ],
+        "samples": 16,
+        "exposure": -0.5,
+        "inner_fill_w": 5.0
+      }
+    },
+    {
+      "id": "top",
+      "view": "Top",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "scale_mm": 258,
+      "crop": [
+        0,
+        0,
+        640,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          -175,
+          2,
+          985
+        ],
+        "size": [
+          640,
+          640
+        ],
+        "samples": 16,
+        "exposure": -0.5,
+        "inner_fill_w": 5.0
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "1c4170ce371a62edf2ac6d05632ed640c0c5e9de59a89f1ec3210a412fda6dba"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "8089fe5e25d09028ae6c105806eb38b5e31ac78690a98c409c46304080154e66"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "366f99b71fc5193a3ced54fcde3dd34c8864b91d63a03718c7954d8ab6a63bb9"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "0393d0035310e0eda7de58578e8e29bed002d16cc57575f963aaa2043ee245bb"
+    },
+    {
+      "id": "top",
+      "role": "render",
+      "camera": "top",
+      "path": "Top.png",
+      "sha256": "7ed3c05923f159f053607e1516a57f51a5d20541acd551303a6c51d3120a9e48"
+    }
+  ],
+  "evidence": [
+    "hero1/shoulder_r/v39",
+    "sha256:88187399fca2888c4f8bdc26e8f74f8df2bb118f76c60482c5e65872c21dcd74"
+  ],
+  "inputs": {
+    "body": "body_6e4fc3ec4e59284d0f55",
+    "adjacent": [
+      "shoulder_r",
+      "elbow_r"
+    ],
+    "registration": "9d3b75757fde227b6da1",
+    "sections": {
+      "world": {
+        "path": "shoulder_r_world_8ba7b16e140743c5c1c5.json",
+        "unavailable": [
+          885.0,
+          890.0,
+          895.0,
+          900.0,
+          930.0,
+          955.0,
+          960.0,
+          965.0,
+          970.0,
+          975.0,
+          980.0,
+          985.0,
+          990.0,
+          995.0,
+          1000.0,
+          1005.0,
+          1010.0,
+          1015.0,
+          1020.0,
+          1025.0,
+          1030.0,
+          1035.0,
+          1040.0,
+          1045.0,
+          1050.0,
+          1055.0,
+          1060.0,
+          1065.0,
+          1070.0,
+          1075.0,
+          1080.0
+        ]
+      }
+    },
+    "blend_sha256": "88187399fca2888c4f8bdc26e8f74f8df2bb118f76c60482c5e65872c21dcd74",
+    "capture": {
+      "side": "right",
+      "extra_views": [
+        "Top"
+      ],
+      "center_mm": [
+        -175,
+        2,
+        985
+      ],
+      "scale_mm": 258,
+      "video_scale_mm": 448,
+      "lighting": "hero1_studio",
+      "samples": 16,
+      "exposure": -0.5,
+      "inner_fill_w": 5.0
+    },
+    "preview": {
+      "frame": "hero1/shoulder_r/rest-m",
+      "objects": {
+        "right": {
+          "collection": "10 | Pauldrons",
+          "prefix": [
+            "Pauldron.R",
+            "R."
+          ],
+          "exclude": [
+            "R.Mantle.Return",
+            "R.Pauldron.Underturn"
+          ]
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/hero1/shoulder_r/v40/model.blend",
+    "preview_sha256": "094cdefafde95883abc33fddd1fa02c4331c32d1cf05f52fdb3aabf676b1b5be",
+    "previous_current": "v24",
+    "automatic": true
+  },
+  "changes": "草稿自动送审（基于 V39）",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-19T12:46:07.479486+00:00"
+}

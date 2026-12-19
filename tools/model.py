@@ -65,6 +65,11 @@ def main():
     assembly.add_argument('--revision', default='latest')
     assembly.add_argument('--confirmed', action='store_true')
     assembly.add_argument('--blender', default='blender')
+    sync = commands.add_parser('sync', help='Submit a changed draft once, or watch all saved drafts with --watch')
+    sync.add_argument('model', nargs='?')
+    sync.add_argument('part', nargs='?')
+    sync.add_argument('--watch', action='store_true')
+    sync.add_argument('--blender', default='blender')
     publish = commands.add_parser('publish', help='Submit draft.blend with required part views and GLBs. Use auto for the next version.')
     for key in ('model','part','version','blend'):
         publish.add_argument(key)
@@ -99,6 +104,21 @@ def main():
         else:
             from model_storage import change
         result=change(ROOT,args.model,args.part,args.version,args.action,args.blender)
+    if args.command == 'sync':
+        if __package__:
+            from .model_sync import DraftWatcher, sync
+        else:
+            from model_sync import DraftWatcher, sync
+        if args.watch:
+            if args.model or args.part:
+                parser.error('use sync --watch without a model or part')
+            try:
+                DraftWatcher(ROOT, args.blender).run()
+            except KeyboardInterrupt:
+                return
+        if not args.model or not args.part:
+            parser.error('use sync <model> <part> or sync --watch')
+        result = sync(ROOT, args.model, args.part, args.blender)
     if args.command == 'publish':
         if __package__:
             from .model_publish import publish

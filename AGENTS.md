@@ -63,6 +63,7 @@ For live Godot inspection, use Godot MCP when connected. If needed, run `./tools
 ## Where to look
 
 - For model creation, editing, asset management or review, use [slime-model](.agents/skills/slime-model/SKILL.md).
+- After editing a model, save its `production/.local/<model>/<part>/draft.blend` and run `python tools/model.py sync <model> <part>` before handoff, even with the board closed. Confirm the returned version, views and GLBs. The board and `python tools/model.py sync --watch` also submit changed drafts after 10 quiet seconds. Rechecking an identical draft adds no version. Report failures. Adoption and acceptance stay manual.
 
 - [Entries and presets](docs/modules/scenes.md) · [Slime physics](docs/modules/slime.md) · [Forms](docs/modules/forms.md) · [Inventory](docs/modules/inventory.md)
 - [Island](docs/modules/islet-environment.md) · [Island AI](docs/modules/island-ai.md) · [Water](docs/modules/water.md) · [Props](docs/modules/procedural-props.md) · [Materials](docs/modules/materials.md) · [Render rig](docs/modules/render-rig.md)
