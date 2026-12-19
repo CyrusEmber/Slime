@@ -1,15 +1,36 @@
 """Character-space review cameras shared by Blender and the publication checks."""
-from math import isclose
+from math import hypot, isclose
 
 
 STANDARD = ('Front', 'Back', 'Left', 'Right')
+PART_STUDIO = 'hero1_part_studio'
+STUDIOS = ('hero1_studio', PART_STUDIO)
 AXES = {
     'Front': (0, -1, 0),
     'Back': (0, 1, 0),
     'Left': (1, 0, 0),
     'Right': (-1, 0, 0),
     'Top': (0, 0, 1),
+    'Detail': tuple(v / hypot(.68, 1, .12) for v in (.68, -1, .12)),
 }
+
+
+def camera_settings(capture, view):
+    _, center = view_target(capture, view)
+    settings = dict(center_mm=center, size=capture.get('size', [640, 640]))
+    if capture.get('lighting') in STUDIOS:
+        settings.update(samples=capture['samples'], exposure=capture['exposure'])
+        if 'inner_fill_w' in capture:
+            settings['inner_fill_w'] = capture['inner_fill_w']
+    return settings
+
+
+def view_target(capture, view):
+    """A paired part can show the outside of each limb in its lateral view."""
+    if view == capture.get('opposite_view') and not capture.get('video'):
+        x, y, z = capture['center_mm']
+        return {'left': 'right', 'right': 'left'}[capture['side']], [-x, y, z]
+    return capture['side'], capture['center_mm']
 
 
 def review_views(capture, inherited=(), references=None):

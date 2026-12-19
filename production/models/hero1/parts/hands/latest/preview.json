@@ -1,14 +1,16 @@
 {
-  "source": "production/.local/hero1/hands/v5/model.blend",
-  "sha256": "c611a40faad9f328c77c95250f7dfec4311b4305ccd3e0f4d58657049f665cc8",
+  "source": "production/.local/hero1/hands/v8/model.blend",
+  "sha256": "1f1eeaeb10c869ce180ab338d1c48a547e85035cd7b4f8b9c58a9cf80efd3e5c",
   "profile": {
     "frame": "hero1/hands/rest-m",
     "objects": {
       "left": {
-        "collection": "13 | Gauntlet.L"
+        "collection": "13 | Gauntlet.L",
+        "viewport_colors": true
       },
       "right": {
-        "collection": "13 | Gauntlet.R"
+        "collection": "13 | Gauntlet.R",
+        "viewport_colors": true
       }
     },
     "mirrored": [
@@ -29,8 +31,9 @@
           0.6510858535766602
         ]
       ],
-      "meshes": 52,
+      "meshes": 53,
       "names": [
+        "13 | Gauntlet.L | Rubs and nicks",
         "Flute.-0.5.L",
         "Flute.0.5.L",
         "Flute.0.L",
@@ -86,8 +89,8 @@
       ],
       "blender": "5.3.1",
       "file": "left.glb",
-      "sha256": "4cccaaf0040da6711b65143b7b51ef458de2702cc95191729e69cf964ff4e488",
-      "bytes": 1239780
+      "sha256": "8c15eb6927e19437d0d6a34e4010017eb8e3b78f09ea48a28e14861528166602",
+      "bytes": 1642768
     },
     "right": {
       "bounds": [
@@ -102,8 +105,9 @@
           0.6510858535766602
         ]
       ],
-      "meshes": 52,
+      "meshes": 53,
       "names": [
+        "13 | Gauntlet.R | Rubs and nicks",
         "Flute.-0.5.R",
         "Flute.0.5.R",
         "Flute.0.R",
@@ -159,8 +163,8 @@
       ],
       "blender": "5.3.1",
       "file": "right.glb",
-      "sha256": "7ab832b736c129da1a87c0bd84a1bfd52ee8e06b2f9560d8ea822086c17b010c",
-      "bytes": 1254996
+      "sha256": "6524fed9229cb948cbb4d0b7be47976e03ecf94385d456b827768c57d18b4f79",
+      "bytes": 1652512
     }
   }
 }

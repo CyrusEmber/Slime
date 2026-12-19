@@ -1,5 +1,6 @@
 import json
 import struct
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,7 +12,7 @@ from PIL import Image
 from tools.model_board import scan
 from tools.model_catalog import read, write
 from tools.model_records import PRODUCTION, digest
-from tools.model_storage import change, paths
+from tools.model_storage import change, paths, snapshot_path
 from tools.model_sync import DraftWatcher, QUIET_SECONDS, sync
 from tools.model_views import review_views
 
@@ -39,7 +40,7 @@ class DraftSyncTest(unittest.TestCase):
         self.watcher = DraftWatcher(self.root)
         self.clock = self.enterContext(patch('tools.model_sync.time'))
         self.worker = self.enterContext(patch('tools.model_publish.subprocess.run', side_effect=self.render))
-        self.enterContext(patch('tools.model_sync.print'))
+        self.report = self.enterContext(patch('tools.model_sync.print'))
 
     def poll(self, seconds):
         self.clock.monotonic.return_value = seconds
@@ -57,9 +58,93 @@ class DraftSyncTest(unittest.TestCase):
         write(out/'poses.json', poses)
         data = json.dumps(dict(meshes=[{}], nodes=[dict(mesh=0)])).encode()
         header = struct.pack('<4sIIII', b'glTF', 2, 20+len(data), len(data), 0x4E4F534A)
-        (out/'center.glb').write_bytes(header+data)
-        write(out/'center.json', dict(meshes=1))
+        for side in job['profile']['objects']:
+            (out/(side+'.glb')).write_bytes(header+data)
+            write(out/(side+'.json'), dict(meshes=1))
         return SimpleNamespace(returncode=0)
+
+    def test_part_lighting_records_the_active_limb_and_studio_settings(self):
+        profile = read(self.home/'part.json')
+        profile['capture'].update(lighting='hero1_part_studio', side='left',
+                                  center_mm=[110, 19, 215], opposite_view='Right',
+                                  samples=16, exposure=-.5, inner_fill_w=5)
+        profile['preview']['objects'] = {'left': {'scene': True}, 'right': {'scene': True}}
+        write(self.home/'part.json', profile)
+        self.draft.write_bytes(b'part lighting')
+        sync(self.root, *self.key)
+        cameras = read(self.home/'history/v2/version.json')['cameras']
+        for camera in cameras:
+            self.assertEqual(camera['lighting'], 'hero1_part_studio')
+            x = -110 if camera['view'] == 'Right' else 110
+            self.assertEqual(camera['settings'], dict(center_mm=[x, 19, 215], size=[16, 24],
+                                                      samples=16, exposure=-.5, inner_fill_w=5))
+
+    def test_capture_change_renders_saved_part_once_and_archives_previous(self):
+        self.draft.write_bytes(b'finished metal')
+        sync(self.root, *self.key)
+        self.assertFalse((self.store/'v2').exists())
+        profile = read(self.home/'part.json')
+        profile['capture'].update(lighting='hero1_part_studio', samples=17, exposure=0)
+        write(self.home/'part.json', profile)
+        self.poll(0)
+        self.poll(QUIET_SECONDS)
+        record = read(self.home/'history/v3/version.json')
+        self.assertEqual(record['parent'], 'v2')
+        self.assertEqual(record['inputs']['capture']['samples'], 17)
+        self.assertEqual((self.store/'v2/model.blend').read_bytes(), self.draft.read_bytes())
+        self.assertTrue((self.store/'v2/center.glb').is_file())
+        self.assertFalse((self.store/'v3').exists())
+        self.assertTrue(sync(self.root, *self.key)['unchanged'])
+        self.assertEqual(self.worker.call_count, 2)
+        self.assertEqual(read(self.home/'part.json')['current'], 'v1')
+
+    def test_sync_checkout_without_draft_reuses_verified_latest(self):
+        self.draft.write_bytes(b'portable')
+        sync(self.root, *self.key)
+        self.draft.unlink()
+        (self.store/'draft.json').unlink()
+        self.assertTrue(sync(self.root, *self.key)['unchanged'])
+        profile = read(self.home/'part.json')
+        profile['capture']['scale_mm'] += 1
+        write(self.home/'part.json', profile)
+        self.assertEqual(sync(self.root, *self.key)['id'], 'sample/assembly/v3')
+        self.assertFalse(self.draft.exists())
+        self.assertEqual((self.home/'latest/model.blend').read_bytes(), b'portable')
+        (self.home/'latest/model.blend').write_bytes(b'changed')
+        with self.assertRaises(ValueError):
+            sync(self.root, *self.key)
+        self.assertEqual(self.worker.call_count, 2)
+
+    def test_latest_can_be_adopted_and_edited_without_changing_its_snapshot(self):
+        (self.home/'model.blend').write_bytes(b'base')
+        self.draft.write_bytes(b'approved')
+        sync(self.root, *self.key)
+        change(self.root, *self.key, 'v2', 'adopt')
+        self.assertFalse((self.store/'v2').exists())
+        self.draft.unlink()
+        change(self.root, *self.key, 'v2', 'draft')
+        self.draft.write_bytes(b'edit')
+        sync(self.root, *self.key)
+        self.assertEqual((self.home/'model.blend').read_bytes(), b'approved')
+        self.assertEqual((self.store/'v2/model.blend').read_bytes(), b'approved')
+        self.assertEqual((self.home/'latest/model.blend').read_bytes(), b'edit')
+        self.assertEqual(read(self.home/'part.json')['current'], 'v2')
+
+    def test_failed_latest_swap_restores_the_previous_revision(self):
+        self.draft.write_bytes(b'first')
+        sync(self.root, *self.key)
+        self.draft.write_bytes(b'second')
+        rename = Path.rename
+        def fail_install(source, target):
+            if source.name == 'snapshot' and target == self.home/'latest':
+                raise PermissionError('busy')
+            return rename(source, target)
+        with patch.object(Path, 'rename', fail_install), self.assertRaises(PermissionError):
+            sync(self.root, *self.key)
+        self.assertFalse((self.home/'history/v3').exists())
+        self.assertEqual(read(self.home/'latest/revision.json')['version'], 'v2')
+        self.assertEqual((self.home/'latest/model.blend').read_bytes(), b'first')
+        self.assertEqual(sync(self.root, *self.key)['id'], 'sample/assembly/v3')
 
     def test_burst_publishes_last_save_once_and_preserves_current(self):
         self.poll(0)
@@ -74,7 +159,7 @@ class DraftSyncTest(unittest.TestCase):
         self.poll(25+QUIET_SECONDS)
         self.assertFalse(self.watcher.status)
         self.assertEqual(read(self.home/'latest/revision.json'), dict(version='v2'))
-        self.assertEqual((self.store/'v2/model.blend').read_bytes(), b'final save')
+        self.assertEqual((snapshot_path(self.home, self.store, 'v2')/'model.blend').read_bytes(), b'final save')
         self.assertEqual(read(self.home/'part.json')['current'], 'v1')
         self.assertFalse((self.home/'review.json').exists())
         data, _ = scan(self.root)
@@ -89,6 +174,40 @@ class DraftSyncTest(unittest.TestCase):
         self.assertTrue(sync(self.root, *self.key)['unchanged'])
         self.worker.assert_called_once()
         self.assertFalse((self.home/'history/v3').exists())
+
+    def test_two_iterations_are_independent_per_part_and_leave_assembly_alone(self):
+        manifest = self.root/PRODUCTION/'sample/model.json'
+        data = read(manifest)
+        parts = ('helmet', 'gorget')
+        for part in parts:
+            data['parts'][part] = {'title': part}
+            home, store = paths(self.root, 'sample', part)
+            profile = read(self.home/'part.json')
+            write(home/'part.json', dict(profile, current=None, adopted=[]))
+            store.mkdir(parents=True)
+            (store/'draft.blend').write_bytes(b'first')
+        write(manifest, data)
+        self.poll(0)
+        # The explicit completion step must preserve round one even within the quiet period.
+        for part in parts:
+            result = sync(self.root, 'sample', part)
+            self.assertEqual(result['id'], f'sample/{part}/v1')
+            _, store = paths(self.root, 'sample', part)
+            write(store/'draft.json', dict(parent='v1'))
+            (store/'draft.blend').write_bytes(b'second')
+        self.poll(1)
+        self.poll(1 + QUIET_SECONDS)
+        self.assertFalse(self.watcher.status)
+        for part in parts:
+            home, store = paths(self.root, 'sample', part)
+            self.assertEqual((store/'v1/model.blend').read_bytes(), b'first')
+            self.assertEqual((snapshot_path(home, store, 'v2')/'model.blend').read_bytes(), b'second')
+            self.assertEqual(read(home/'history/v2/version.json')['parent'], 'v1')
+            self.assertEqual(sync(self.root, 'sample', part), dict(id=f'sample/{part}/v2', unchanged=True))
+            self.assertIsNone(read(home/'part.json')['current'])
+            self.assertFalse((home/'review.json').exists())
+        self.assertEqual(self.worker.call_count, 4)
+        self.assertFalse((self.home/'history/v2').exists())
 
     def test_save_during_render_discards_stale_output_and_retries(self):
         def changed(*args, **kwargs):
@@ -130,17 +249,24 @@ class DraftSyncTest(unittest.TestCase):
         lock = self.home/'.publish.lock'
         lock.touch()
         self.poll(QUIET_SECONDS)
+        self.assertEqual(self.watcher.status[self.key], '等待送审')
+        self.poll(2*QUIET_SECONDS)
+        self.assertEqual(self.watcher.status[self.key], '等待送审')
+        self.report.assert_called_once_with('sample/assembly', '等待送审', flush=True)
         self.assertTrue(lock.exists())
         self.worker.assert_not_called()
         lock.unlink()
-        self.poll(2*QUIET_SECONDS)
+        self.poll(3*QUIET_SECONDS)
+        self.assertNotIn(self.key, self.watcher.status)
         self.assertEqual(read(self.home/'latest/revision.json')['version'], 'v2')
         self.draft.write_bytes(b'bad')
         self.worker.side_effect = RuntimeError('bad render')
         self.poll(40)
         self.poll(40+QUIET_SECONDS)
         self.poll(100)
-        self.assertIn('bad render', self.watcher.status[self.key])
+        message = '草稿自动送审失败 · bad render'
+        self.assertEqual(self.watcher.status[self.key], message)
+        self.report.assert_called_with('sample/assembly', message, file=sys.stderr, flush=True)
         self.assertEqual(self.worker.call_count, 2)
         self.assertFalse((self.store/'v3').exists())
         self.assertEqual((self.home/'latest/model.blend').read_bytes(), b'offline change')

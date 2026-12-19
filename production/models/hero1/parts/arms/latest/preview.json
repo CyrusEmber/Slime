@@ -1,14 +1,16 @@
 {
-  "source": "production/.local/hero1/arms/v11/model.blend",
-  "sha256": "d3cbf5387e8d9f7cf36152fc1590f9fd1108e4d0819002bcc078aab04c6121c9",
+  "source": "production/.local/hero1/arms/v15/model.blend",
+  "sha256": "c233ec82e7ed7136fbfe122df3bc929797b9c7485d5b4d6810b073e7079fb2fc",
   "profile": {
     "frame": "hero1/arms/rest-m",
     "objects": {
       "left": {
-        "collection": "12 | Vambrace.L"
+        "collection": "12 | Vambrace.L",
+        "viewport_colors": true
       },
       "right": {
-        "collection": "12 | Vambrace.R"
+        "collection": "12 | Vambrace.R",
+        "viewport_colors": true
       }
     },
     "mirrored": []
@@ -18,20 +20,18 @@
       "bounds": [
         [
           0.15448515117168427,
-          -0.03844784200191498,
-          0.5969482064247131
+          -0.03358001261949539,
+          0.6201163530349731
         ],
         [
-          0.32197901606559753,
-          0.07691004872322083,
+          0.320616751909256,
+          0.07580173015594482,
           0.8098270893096924
         ]
       ],
-      "meshes": 27,
+      "meshes": 25,
       "names": [
-        "Couter.Fold.-1.L",
-        "Couter.Fold.1.L",
-        "Couter.Keel.L",
+        "12 | Vambrace.L | Rubs and nicks",
         "Couter.L",
         "Couter.Lining.L",
         "Couter.Studs.L",
@@ -59,27 +59,25 @@
       ],
       "blender": "5.3.1",
       "file": "left.glb",
-      "sha256": "1cc32d7d0934c05688ff00f29733a354363baea64ffc6944ed53442fdcdfd598",
-      "bytes": 2976828
+      "sha256": "20354b19998d43d8ecdb4f60c36867f491c58a95aaadb555c8dfdfe04b376657",
+      "bytes": 4227588
     },
     "right": {
       "bounds": [
         [
-          -0.32197901606559753,
-          -0.03844784200191498,
-          0.5969482064247131
+          -0.320616751909256,
+          -0.03358001261949539,
+          0.6201163530349731
         ],
         [
           -0.15448515117168427,
-          0.07691004872322083,
+          0.07580173015594482,
           0.8098270893096924
         ]
       ],
-      "meshes": 27,
+      "meshes": 25,
       "names": [
-        "Couter.Fold.-1.R",
-        "Couter.Fold.1.R",
-        "Couter.Keel.R",
+        "12 | Vambrace.R | Rubs and nicks",
         "Couter.Lining.R",
         "Couter.R",
         "Couter.Studs.R",
@@ -107,8 +105,8 @@
       ],
       "blender": "5.3.1",
       "file": "right.glb",
-      "sha256": "e108b9cde649ceb3cfb8b3728d0bf18562167b47f041c4c11caf7f739babce37",
-      "bytes": 2976892
+      "sha256": "4305d6e77b262f39758e6e0c1b84daa8766d72cd494987b3763c18975a2381ce",
+      "bytes": 4245564
     }
   }
 }

@@ -65,7 +65,7 @@ def main():
     assembly.add_argument('--revision', default='latest')
     assembly.add_argument('--confirmed', action='store_true')
     assembly.add_argument('--blender', default='blender')
-    sync = commands.add_parser('sync', help='Submit a changed draft once, or watch all saved drafts with --watch')
+    sync = commands.add_parser('sync', help='Sync a saved draft or re-render latest with changed settings. Use --watch for drafts.')
     sync.add_argument('model', nargs='?')
     sync.add_argument('part', nargs='?')
     sync.add_argument('--watch', action='store_true')

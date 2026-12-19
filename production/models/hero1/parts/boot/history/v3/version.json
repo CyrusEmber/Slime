@@ -1,0 +1,379 @@
+{
+  "model": "hero1",
+  "part": "boot",
+  "version": "v3",
+  "side": "both",
+  "parent": "v2",
+  "source": "armor",
+  "source_sha256": "97c8c1fccd4d25ff65c1d33b7c021a48e9d99d92ba749b22a2a853405f94d5ab",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "dependencies": {
+    "assembly": "v9"
+  },
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 236,
+      "crop": [
+        0,
+        0,
+        920,
+        848
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          144.3,
+          -37,
+          54
+        ],
+        "size": [
+          920,
+          848
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 236,
+      "crop": [
+        0,
+        0,
+        920,
+        848
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          144.3,
+          -37,
+          54
+        ],
+        "size": [
+          920,
+          848
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 236,
+      "crop": [
+        0,
+        0,
+        920,
+        848
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          144.3,
+          -37,
+          54
+        ],
+        "size": [
+          920,
+          848
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 236,
+      "crop": [
+        0,
+        0,
+        920,
+        848
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          -144.3,
+          -37,
+          54
+        ],
+        "size": [
+          920,
+          848
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "top",
+      "view": "Top",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "scale_mm": 236,
+      "crop": [
+        0,
+        0,
+        920,
+        848
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          144.3,
+          -37,
+          54
+        ],
+        "size": [
+          920,
+          848
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "detail",
+      "view": "Detail",
+      "pose": "rest",
+      "transform": [
+        [
+          0.8269265294075012,
+          0.562309980392456,
+          2.005432264695628e-09
+        ],
+        [
+          -0.05552593246102333,
+          0.08165578544139862,
+          0.9951126575469971
+        ],
+        [
+          0.5595617890357971,
+          -0.8228850364685059,
+          0.09874612092971802
+        ]
+      ],
+      "scale_mm": 236,
+      "crop": [
+        0,
+        0,
+        920,
+        848
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          144.3,
+          -37,
+          54
+        ],
+        "size": [
+          920,
+          848
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "e2e347762efaff41a878bf291ed8bcf4d08b9001b17236f9b38140070aa0dc03"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "6e61d625a1d5ae757d285750d2578cf3f6feae9f94bac4266d2a59e87cd72105"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "a0689e80ac2fb3b27ddf1365da3c1dd7de3e16deef792894ae48f7e7a895f337"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "d70926803f1bf667ccc392a8bacb577ea636ef3b5955c1aa5a9a7f78e09b4499"
+    },
+    {
+      "id": "top",
+      "role": "render",
+      "camera": "top",
+      "path": "Top.png",
+      "sha256": "aff3ef6aaf2c449ff84f94975de5a8c3e7151055e3928488c99a2428a1e2d92d"
+    },
+    {
+      "id": "detail",
+      "role": "render",
+      "camera": "detail",
+      "path": "Detail.png",
+      "sha256": "3a778c91e586cce4a87f1f5ab05cd599f3e3a43cdafae0dce3c5d54b24defdd3"
+    }
+  ],
+  "evidence": [
+    "hero1/boot/v2",
+    "sha256:7f55b52173e56ddc94aa0f3dba21053a67d5fd438054bdf45f4661ea5ad0c227",
+    "hero1/greave_l/v9",
+    "sha256:74a423f38631b88081422015fcd59f9b6fbf789560ef0ce3b446ceb6cf7bf0da",
+    "hero1/assembly/v9",
+    "tripo_v5/01-front",
+    "tripo_v5/02-left",
+    "tripo_v5/03-right",
+    "tripo_v5/04-back",
+    "tripo_v5/05-top",
+    "ref/models/hero1/artwork/Boot-Concept.png"
+  ],
+  "inputs": {
+    "blend_sha256": "643d4f89b8069f8049ecc31f207c9a47ac22b2256d7db79efe231c030a5ee4ee",
+    "capture": {
+      "side": "left",
+      "opposite_view": "Right",
+      "extra_views": [
+        "Top",
+        "Detail"
+      ],
+      "center_mm": [
+        144.3,
+        -37,
+        54
+      ],
+      "scale_mm": 236,
+      "size": [
+        920,
+        848
+      ],
+      "lighting": "hero1_part_studio",
+      "samples": 16,
+      "exposure": 0
+    },
+    "preview": {
+      "frame": "hero1/boot/rest-m",
+      "objects": {
+        "left": {
+          "collection": "05 | Boot.L",
+          "viewport_colors": true
+        },
+        "right": {
+          "collection": "05 | Boot.R",
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/hero1/boot/v3/model.blend",
+    "preview_sha256": "3531fe21cab9402ef517c5c4adfad14bad880862629341af6ebdf3e380ff336b",
+    "previous_current": null
+  },
+  "changes": "双靴按左胫甲 V9 调整钢面、金纹和磨损。加厚靴尖主脊并接回细枝，趾盖接缝顺弧面落向鞋底包边，后跟斜缝收向靴口。补靴尖、脚背叠片与后跟擦伤。",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-19T18:36:42.871172+00:00"
+}

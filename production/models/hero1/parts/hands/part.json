@@ -3,10 +3,12 @@
     "frame": "hero1/hands/rest-m",
     "objects": {
       "left": {
-        "collection": "13 | Gauntlet.L"
+        "collection": "13 | Gauntlet.L",
+        "viewport_colors": true
       },
       "right": {
-        "collection": "13 | Gauntlet.R"
+        "collection": "13 | Gauntlet.R",
+        "viewport_colors": true
       }
     },
     "mirrored": [
@@ -20,7 +22,13 @@
       -13.16,
       581.02
     ],
-    "scale_mm": 212
+    "scale_mm": 212,
+    "opposite_view": "Right",
+    "extra_views": ["Top", "Detail"],
+    "size": [896, 896],
+    "lighting": "hero1_part_studio",
+    "samples": 16,
+    "exposure": 0
   },
   "current": "v5",
   "exports": {

@@ -1,6 +1,7 @@
 """Submit saved local drafts, coalescing saves per model and part."""
 import sys
 import time
+from pathlib import Path
 from threading import Event, Thread
 
 if __package__:
@@ -56,6 +57,7 @@ class DraftWatcher:
         for key in sorted(subjects):
             if self.stop.is_set():
                 break
+            previous_status = self.status.get(key)
             try:
                 saved = signature(self.root, *key)
                 now = time.monotonic()
@@ -73,8 +75,12 @@ class DraftWatcher:
                     print('Published', result['id'], flush=True)
             except Exception as error:
                 # A second board or manual publication may already hold this unit's lock.
-                if isinstance(error, FileExistsError) and str(error.filename).endswith('.publish.lock'):
+                if isinstance(error, FileExistsError) and Path(error.filename or '').name == '.publish.lock':
                     self.due[key] = time.monotonic() + QUIET_SECONDS
+                    self.status[key] = '等待送审'
+                    if previous_status != self.status[key]:
+                        print('/'.join(key), self.status[key], flush=True)
+                    continue
                 message = '草稿自动送审失败 · ' + str(error)[-400:]
                 if self.status.get(key) != message:
                     print('/'.join(key), message, file=sys.stderr, flush=True)

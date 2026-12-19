@@ -1,0 +1,60 @@
+{
+  "model": "hero1",
+  "design": "cloth_v3",
+  "part": "necklace",
+  "view": "right",
+  "side": "center",
+  "visibility": "occluded",
+  "master": "ref/models/hero1/artwork/\u5b9a\u7a3f\u56db\u89c6\u56fe-V3/03-right.png",
+  "master_sha256": "502eeabf0b5b974ff522b2b1794a744d8c228c2aeca9a6b14d00e0c9691d57ef",
+  "crop": [
+    445,
+    248,
+    701,
+    504
+  ],
+  "context": [
+    393,
+    196,
+    753,
+    556
+  ],
+  "size": [
+    256,
+    256
+  ],
+  "margin_px": 52,
+  "transform": [
+    [
+      1.0,
+      0,
+      -445.0
+    ],
+    [
+      0,
+      1.0,
+      -248.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "right",
+  "source_side": "center",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "d22cf2abbb457e72471b",
+  "directory": "ref/models/hero1/registration/cloth_v3/parts/necklace/right/d22cf2abbb457e72471b",
+  "files": {
+    "context.png": "a6ccd53d19b20f6370e18398f17e5a0db3abe5b9639f642e6c0c8b85343040fa",
+    "crop.png": "66cf7e77a702d4b0892d295c65ba4882ae48024f68b57d2166f81b0fdb70b0ed",
+    "mask.png": "5ba9ea5e9b01588531cb49e45a7a3533765d9768d07ad594ed6bdc72f4ee8c4e",
+    "registered.png": "66cf7e77a702d4b0892d295c65ba4882ae48024f68b57d2166f81b0fdb70b0ed"
+  }
+}

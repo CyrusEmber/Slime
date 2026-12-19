@@ -1,11 +1,12 @@
 {
-  "source": "production/.local/hero1/helmet/v4/model.blend",
-  "sha256": "39d1e6671734f6883d7d8b42555af158628c04329bb16283550a94c986040e6f",
+  "source": "production/.local/hero1/helmet/v10/model.blend",
+  "sha256": "627f65e065005098b7c37e2df2b8bd8a8374b155425a32270ee3eb330fe180a2",
   "profile": {
     "frame": "hero1/helmet/rest-m",
     "objects": {
       "center": {
-        "collection": "13 | Helmet"
+        "collection": "13 | Helmet",
+        "viewport_colors": true
       }
     },
     "mirrored": []
@@ -21,11 +22,12 @@
         [
           0.05291297659277916,
           0.05742812156677246,
-          1.1379032135009766
+          1.138093113899231
         ]
       ],
-      "meshes": 23,
+      "meshes": 24,
       "names": [
+        "13 | Helmet | Rubs and nicks",
         "Helm.Brow.Finial",
         "Helm.Brow.Wing.L",
         "Helm.Brow.Wing.R",
@@ -52,8 +54,8 @@
       ],
       "blender": "5.3.1",
       "file": "center.glb",
-      "sha256": "b05162743abe3ed805e5ffe92e0984f35d8a45a83ea22aa28d113cc04ec0701e",
-      "bytes": 3719068
+      "sha256": "65eb193f488ed70468d773935589362d07f198e855bfa34b534a5e73498b2535",
+      "bytes": 4853580
     }
   }
 }

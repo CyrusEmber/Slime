@@ -4,6 +4,26 @@
     "source": "armor",
     "collection": "09 | Cuirass"
   },
+  "source": "armor",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "preview": {
+    "frame": "hero1/cuirass/rest-m",
+    "objects": {
+      "center": { "collection": "09 | Cuirass", "viewport_colors": true }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "extra_views": ["Top", "Detail"],
+    "center_mm": [0, -11, 845],
+    "scale_mm": 354,
+    "size": [896, 960],
+    "lighting": "hero1_part_studio",
+    "samples": 16,
+    "exposure": 0
+  },
   "sheets": [
     {
       "label": "肩胸装配",

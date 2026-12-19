@@ -1,0 +1,369 @@
+{
+  "model": "hero1",
+  "part": "necklace",
+  "version": "v4",
+  "side": "center",
+  "parent": "v3",
+  "source": "last_ember_b",
+  "source_sha256": "7cd213b69cd80e2963ee8212da9c3a4dd99153003932a3f5505ee2126a17e551",
+  "baseline": "unmeasured",
+  "design": "last_ember_b",
+  "dependencies": {
+    "assembly": "v9",
+    "cuirass": "v1"
+  },
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 232,
+      "crop": [
+        0,
+        0,
+        1536,
+        1536
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -17,
+          882
+        ],
+        "size": [
+          1536,
+          1536
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 232,
+      "crop": [
+        0,
+        0,
+        1536,
+        1536
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -17,
+          882
+        ],
+        "size": [
+          1536,
+          1536
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 232,
+      "crop": [
+        0,
+        0,
+        1536,
+        1536
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -17,
+          882
+        ],
+        "size": [
+          1536,
+          1536
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 232,
+      "crop": [
+        0,
+        0,
+        1536,
+        1536
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -17,
+          882
+        ],
+        "size": [
+          1536,
+          1536
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "top",
+      "view": "Top",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "scale_mm": 232,
+      "crop": [
+        0,
+        0,
+        1536,
+        1536
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -17,
+          882
+        ],
+        "size": [
+          1536,
+          1536
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "detail",
+      "view": "Detail",
+      "pose": "rest",
+      "transform": [
+        [
+          0.8269265294075012,
+          0.562309980392456,
+          2.005432264695628e-09
+        ],
+        [
+          -0.05552593246102333,
+          0.08165578544139862,
+          0.9951126575469971
+        ],
+        [
+          0.5595617890357971,
+          -0.8228850364685059,
+          0.09874612092971802
+        ]
+      ],
+      "scale_mm": 232,
+      "crop": [
+        0,
+        0,
+        1536,
+        1536
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -17,
+          882
+        ],
+        "size": [
+          1536,
+          1536
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "7ecc38d3e281a7c637ef67722e367082a994e6cab6d24b87b2c28583477a65b5"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "17de11c46aa4b92592eee9b8b0ecdbd18d2b78d1c1fceeed08e8461e75da188b"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "fc7859c94aec107ab7b9f640e2518973e7ab36d9c66428118313d4b1a07bf633"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "9e9d197f71ed48549a7a4a485a6167c265cc70a23dff3392022817592e2a56c7"
+    },
+    {
+      "id": "top",
+      "role": "render",
+      "camera": "top",
+      "path": "Top.png",
+      "sha256": "2ed5f2dbbb618ea339a26f5880720c5ba830b9564456b0e33ddabcbc3bd5db31"
+    },
+    {
+      "id": "detail",
+      "role": "render",
+      "camera": "detail",
+      "path": "Detail.png",
+      "sha256": "dc9f1d78932e42e369eee165078963c1174db4faecd0063b586a15b3bcc10902"
+    }
+  ],
+  "evidence": [
+    "hero1/necklace/v3",
+    "sha256:fc1b8ed3d23435bdef900e7609a7f46b1daae08ab94e28211a1075b4e7dbcea8"
+  ],
+  "inputs": {
+    "registration": "cb1fc94b63a6b5326117",
+    "blend_sha256": "fc1b8ed3d23435bdef900e7609a7f46b1daae08ab94e28211a1075b4e7dbcea8",
+    "capture": {
+      "side": "center",
+      "center_mm": [
+        0,
+        -17,
+        882
+      ],
+      "scale_mm": 232,
+      "extra_views": [
+        "Top",
+        "Detail"
+      ],
+      "size": [
+        1536,
+        1536
+      ],
+      "lighting": "hero1_studio",
+      "samples": 12,
+      "exposure": 0,
+      "transparent": false
+    },
+    "preview": {
+      "frame": "hero1/necklace/rest-m",
+      "objects": {
+        "center": {
+          "collection": "14 | Necklace",
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/hero1/necklace/v4/model.blend",
+    "preview_sha256": "10406e03bf4c5adc1d25e3d5249f78afd1bede97725db3f34e3678a32dad2725",
+    "previous_current": null,
+    "automatic": true
+  },
+  "changes": "草稿自动送审（基于 V3）",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-19T17:20:05.213873+00:00"
+}

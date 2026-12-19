@@ -3,7 +3,8 @@
     "frame": "hero1/helmet/rest-m",
     "objects": {
       "center": {
-        "collection": "13 | Helmet"
+        "collection": "13 | Helmet",
+        "viewport_colors": true
       }
     },
     "mirrored": []
@@ -15,7 +16,12 @@
       -11.7,
       1046.45
     ],
-    "scale_mm": 304
+    "scale_mm": 304,
+    "extra_views": ["Top", "Detail"],
+    "size": [896, 896],
+    "lighting": "hero1_part_studio",
+    "samples": 16,
+    "exposure": 0
   },
   "current": "v4",
   "exports": {

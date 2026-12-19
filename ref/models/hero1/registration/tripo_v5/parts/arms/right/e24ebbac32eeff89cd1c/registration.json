@@ -1,0 +1,60 @@
+{
+  "model": "hero1",
+  "design": "tripo_v5",
+  "part": "arms",
+  "view": "right",
+  "side": "center",
+  "visibility": "visible",
+  "master": "ref/models/hero1/artwork/Tripo-v5-final-HD/03-right.png",
+  "master_sha256": "b8be6286c25988b5bc005ff1b42d62f6a97c46991efbb569aa0318e91313d966",
+  "crop": [
+    268,
+    447,
+    564,
+    807
+  ],
+  "context": [
+    196,
+    375,
+    636,
+    879
+  ],
+  "size": [
+    296,
+    360
+  ],
+  "margin_px": 72,
+  "transform": [
+    [
+      1.0,
+      0,
+      -268.0
+    ],
+    [
+      0,
+      1.0,
+      -447.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "right",
+  "source_side": "center",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "e24ebbac32eeff89cd1c",
+  "directory": "ref/models/hero1/registration/tripo_v5/parts/arms/right/e24ebbac32eeff89cd1c",
+  "files": {
+    "context.png": "43f52c83f58edcca0a9549220d093a6ab015f24dca0d0162d347ee6ea1778aa3",
+    "crop.png": "f204efa1aa9f94d233cfe91b91680c7b2ade201c1786edf23aef5c3ce604f010",
+    "mask.png": "85882171430ab12383832cc6d29dae98ab0738b678373001909b5da7abf39734",
+    "registered.png": "f204efa1aa9f94d233cfe91b91680c7b2ade201c1786edf23aef5c3ce604f010"
+  }
+}

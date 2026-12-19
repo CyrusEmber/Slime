@@ -3,22 +3,32 @@
     "frame": "hero1/arms/rest-m",
     "objects": {
       "left": {
-        "collection": "12 | Vambrace.L"
+        "collection": "12 | Vambrace.L",
+        "viewport_colors": true
       },
       "right": {
-        "collection": "12 | Vambrace.R"
+        "collection": "12 | Vambrace.R",
+        "viewport_colors": true
       }
     },
     "mirrored": []
   },
   "capture": {
     "side": "left",
-    "center_mm": [
-      238.23,
-      19.23,
-      703.39
-    ],
-    "scale_mm": 354
+    "opposite_view": "Right",
+    "extra_views": ["Top", "Detail"],
+    "center_mm": [238.23, 19.23, 718],
+    "scale_mm": 258,
+    "video_scale_mm": 354,
+    "size": [840, 1024],
+    "lighting": "hero1_part_studio",
+    "samples": 16,
+    "exposure": 0
+  },
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "inputs": {
+    "registration": "3a9fdb7fb7cb9bdc0bea"
   },
   "current": "v11",
   "exports": {

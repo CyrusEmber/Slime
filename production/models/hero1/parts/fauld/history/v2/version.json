@@ -1,0 +1,317 @@
+{
+  "model": "hero1",
+  "part": "fauld",
+  "version": "v2",
+  "side": "center",
+  "parent": "v1",
+  "source": "armor",
+  "source_sha256": "97c8c1fccd4d25ff65c1d33b7c021a48e9d99d92ba749b22a2a853405f94d5ab",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "dependencies": {
+    "assembly": "v9"
+  },
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 366,
+      "crop": [
+        0,
+        0,
+        800,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -10,
+          636
+        ],
+        "size": [
+          800,
+          640
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 366,
+      "crop": [
+        0,
+        0,
+        800,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -10,
+          636
+        ],
+        "size": [
+          800,
+          640
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 366,
+      "crop": [
+        0,
+        0,
+        800,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -10,
+          636
+        ],
+        "size": [
+          800,
+          640
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 366,
+      "crop": [
+        0,
+        0,
+        800,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -10,
+          636
+        ],
+        "size": [
+          800,
+          640
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "top",
+      "view": "Top",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "scale_mm": 366,
+      "crop": [
+        0,
+        0,
+        800,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -10,
+          636
+        ],
+        "size": [
+          800,
+          640
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "d3a9ffe442785e6c3dfc5bba585ecfa2f0a8978135c4627d5d80f368cd7be68e"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "25b1e59ee255a2044a2d5c0319d0852994f57a6e13066c9345da17e2d24f09ad"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "f0066c00db793171c00c6aa1a5d562259681ba1d06f850016f7bffde7bdad398"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "8f7be31d5513ee46f8875c3dc9103f355fb4b6d264a5081b1160669d48c09d06"
+    },
+    {
+      "id": "top",
+      "role": "render",
+      "camera": "top",
+      "path": "Top.png",
+      "sha256": "c9d4d492cf0fd7f66481b5e1421b9d476eb712dc0b8fd3a400a78784bebe0fc6"
+    }
+  ],
+  "evidence": [
+    "hero1/assembly/v9",
+    "sha256:aa118fe21be4701fd5eac40546337f664bc38d1a57fe39969d90affd657d7455",
+    "hero1/fauld/v1"
+  ],
+  "inputs": {
+    "registration": "9e7092de6a3664e5e93f",
+    "blend_sha256": "02bfa1c3e439386a570c6e8cccacb5c53252e14e553c2a7bedaa47e8b1502bb0",
+    "capture": {
+      "side": "center",
+      "extra_views": [
+        "Top"
+      ],
+      "center_mm": [
+        0,
+        -10,
+        636
+      ],
+      "scale_mm": 366,
+      "video_scale_mm": 480,
+      "size": [
+        800,
+        640
+      ],
+      "lighting": "hero1_studio",
+      "samples": 16,
+      "exposure": 0
+    },
+    "preview": {
+      "frame": "hero1/fauld/rest-m",
+      "objects": {
+        "center": {
+          "collection": "07 | Fauld",
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/hero1/fauld/v2/model.blend",
+    "preview_sha256": "1635d57d8f1de1fe06ce260b8b725e0cd6e8b11a06e658415e01f4d960847684",
+    "previous_current": null
+  },
+  "changes": "同步整装 V9 的金属拉丝、擦痕、金边磨损和细小磕痕。",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-19T15:40:33.394147+00:00"
+}

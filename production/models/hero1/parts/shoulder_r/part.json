@@ -27,6 +27,7 @@
     "objects": {
       "right": {
         "collection": "10 | Pauldrons",
+        "viewport_colors": true,
         "prefix": [
           "Pauldron.R",
           "R."
@@ -49,7 +50,7 @@
     ],
     "scale_mm": 258,
     "video_scale_mm": 448,
-    "lighting": "hero1_studio",
+    "lighting": "hero1_part_studio",
     "samples": 16,
     "exposure": -0.5,
     "inner_fill_w": 5.0

@@ -2,6 +2,14 @@
   "id": "hero1",
   "title": "灰烬朝圣者",
   "sources": {
+    "last_ember_b": {
+      "path": "ref/models/shared/artwork/last-ember/crest-standard-and-fractured.png",
+      "sha256": "7cd213b69cd80e2963ee8212da9c3a4dd99153003932a3f5505ee2126a17e551"
+    },
+    "necklace_v3": {
+      "path": "ref/models/hero1/artwork/定稿四视图-V3/01-front.png",
+      "sha256": "eec5fab11603cc58d05237fd0edd31e18141501ec7b320c956244119ff732224"
+    },
     "original": {
       "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb",
       "sha256": "251cc42a9d221ba6445928e935f75710fa68d50c22aa9c8473fb0e0443f2c0bd"
@@ -23,6 +31,9 @@
     },
     "cuirass": {
       "title": "胸背甲"
+    },
+    "necklace": {
+      "title": "残日项链"
     },
     "shoulder_r": {
       "title": "右肩甲",

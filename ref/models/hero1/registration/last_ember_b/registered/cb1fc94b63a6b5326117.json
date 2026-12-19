@@ -1,0 +1,205 @@
+{
+  "model": "hero1",
+  "design": "last_ember_b",
+  "views": [
+    {
+      "model": "hero1",
+      "design": "last_ember_b",
+      "part": "necklace",
+      "view": "front",
+      "side": "center",
+      "visibility": "visible",
+      "master": "ref/models/shared/artwork/last-ember/crest-standard-and-fractured.png",
+      "master_sha256": "7cd213b69cd80e2963ee8212da9c3a4dd99153003932a3f5505ee2126a17e551",
+      "crop": [
+        906,
+        10,
+        1766,
+        710
+      ],
+      "context": [
+        734,
+        0,
+        1774,
+        882
+      ],
+      "size": [
+        860,
+        700
+      ],
+      "margin_px": 172,
+      "transform": [
+        [
+          1.0,
+          0,
+          -906.0
+        ],
+        [
+          0,
+          1.0,
+          -10.0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "anchors": [],
+      "mirrored": false,
+      "source_view": "front",
+      "source_side": "center",
+      "dedicated": true,
+      "quality": "image_only",
+      "mask_method": "foreground estimate, adjacent armor may be included",
+      "registration": 1,
+      "id": "91fe0e2444bf51f0d9c7",
+      "directory": "ref/models/hero1/registration/last_ember_b/parts/necklace/front/91fe0e2444bf51f0d9c7",
+      "files": {
+        "context.png": "61cd4fad6319d0d14f3352ef72cb9b04f017d9c82c1e000f6ab1b0b76df5d31f",
+        "crop.png": "a59ae7a313c4be8d4af598e77d19ee4df5f9968558347792963f451b8375b388",
+        "mask.png": "1d6728db7a9d54b639e2d274525811de64ca752cda417406f69840b73434c1ea",
+        "registered.png": "a59ae7a313c4be8d4af598e77d19ee4df5f9968558347792963f451b8375b388"
+      }
+    },
+    {
+      "model": "hero1",
+      "design": "last_ember_b",
+      "part": "necklace",
+      "view": "left",
+      "side": "center",
+      "visibility": "occluded",
+      "master": "ref/models/hero1/artwork/\u5b9a\u7a3f\u56db\u89c6\u56fe-V3/02-left.png",
+      "master_sha256": "fcc812ff6bea8c04d8d7d49310cc905957e5ee919c4b10522c77d8ed32042a8d",
+      "crop": [
+        321,
+        248,
+        577,
+        504
+      ],
+      "context": [
+        269,
+        196,
+        629,
+        556
+      ],
+      "size": [
+        256,
+        256
+      ],
+      "margin_px": 52,
+      "transform": [
+        [
+          1.0,
+          0,
+          -321.0
+        ],
+        [
+          0,
+          1.0,
+          -248.0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "anchors": [],
+      "mirrored": false,
+      "source_view": "left",
+      "source_side": "center",
+      "dedicated": false,
+      "quality": "image_only",
+      "mask_method": "foreground estimate, adjacent armor may be included",
+      "registration": 1,
+      "id": "f6b1010fa3740d246dca",
+      "directory": "ref/models/hero1/registration/last_ember_b/parts/necklace/left/f6b1010fa3740d246dca",
+      "files": {
+        "context.png": "20c990733313a240168cbe90d2e2d1fedb35996156035662446291478650123f",
+        "crop.png": "116b4cca4bfd7b3636da9669a38d0609623ddc737d679b3d61686aac2a0290c3",
+        "mask.png": "5ba9ea5e9b01588531cb49e45a7a3533765d9768d07ad594ed6bdc72f4ee8c4e",
+        "registered.png": "116b4cca4bfd7b3636da9669a38d0609623ddc737d679b3d61686aac2a0290c3"
+      }
+    },
+    {
+      "model": "hero1",
+      "design": "last_ember_b",
+      "part": "necklace",
+      "view": "right",
+      "side": "center",
+      "visibility": "occluded",
+      "master": "ref/models/hero1/artwork/\u5b9a\u7a3f\u56db\u89c6\u56fe-V3/03-right.png",
+      "master_sha256": "502eeabf0b5b974ff522b2b1794a744d8c228c2aeca9a6b14d00e0c9691d57ef",
+      "crop": [
+        445,
+        248,
+        701,
+        504
+      ],
+      "context": [
+        393,
+        196,
+        753,
+        556
+      ],
+      "size": [
+        256,
+        256
+      ],
+      "margin_px": 52,
+      "transform": [
+        [
+          1.0,
+          0,
+          -445.0
+        ],
+        [
+          0,
+          1.0,
+          -248.0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "anchors": [],
+      "mirrored": false,
+      "source_view": "right",
+      "source_side": "center",
+      "dedicated": false,
+      "quality": "image_only",
+      "mask_method": "foreground estimate, adjacent armor may be included",
+      "registration": 1,
+      "id": "b82b17164b03bd9501d0",
+      "directory": "ref/models/hero1/registration/last_ember_b/parts/necklace/right/b82b17164b03bd9501d0",
+      "files": {
+        "context.png": "a6ccd53d19b20f6370e18398f17e5a0db3abe5b9639f642e6c0c8b85343040fa",
+        "crop.png": "66cf7e77a702d4b0892d295c65ba4882ae48024f68b57d2166f81b0fdb70b0ed",
+        "mask.png": "5ba9ea5e9b01588531cb49e45a7a3533765d9768d07ad594ed6bdc72f4ee8c4e",
+        "registered.png": "66cf7e77a702d4b0892d295c65ba4882ae48024f68b57d2166f81b0fdb70b0ed"
+      }
+    },
+    {
+      "model": "hero1",
+      "design": "last_ember_b",
+      "part": "necklace",
+      "view": "back",
+      "side": "center",
+      "visibility": "missing",
+      "reason": "No annotated view"
+    },
+    {
+      "model": "hero1",
+      "design": "last_ember_b",
+      "part": "necklace",
+      "view": "top",
+      "side": "center",
+      "visibility": "missing",
+      "reason": "No annotated view"
+    }
+  ],
+  "id": "cb1fc94b63a6b5326117"
+}

@@ -1,0 +1,60 @@
+{
+  "model": "hero1",
+  "design": "last_ember_b",
+  "part": "necklace",
+  "view": "front",
+  "side": "center",
+  "visibility": "visible",
+  "master": "ref/models/shared/artwork/last-ember/crest-standard-and-fractured.png",
+  "master_sha256": "7cd213b69cd80e2963ee8212da9c3a4dd99153003932a3f5505ee2126a17e551",
+  "crop": [
+    906,
+    10,
+    1766,
+    710
+  ],
+  "context": [
+    734,
+    0,
+    1774,
+    882
+  ],
+  "size": [
+    860,
+    700
+  ],
+  "margin_px": 172,
+  "transform": [
+    [
+      1.0,
+      0,
+      -906.0
+    ],
+    [
+      0,
+      1.0,
+      -10.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "front",
+  "source_side": "center",
+  "dedicated": true,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "91fe0e2444bf51f0d9c7",
+  "directory": "ref/models/hero1/registration/last_ember_b/parts/necklace/front/91fe0e2444bf51f0d9c7",
+  "files": {
+    "context.png": "61cd4fad6319d0d14f3352ef72cb9b04f017d9c82c1e000f6ab1b0b76df5d31f",
+    "crop.png": "a59ae7a313c4be8d4af598e77d19ee4df5f9968558347792963f451b8375b388",
+    "mask.png": "1d6728db7a9d54b639e2d274525811de64ca752cda417406f69840b73434c1ea",
+    "registered.png": "a59ae7a313c4be8d4af598e77d19ee4df5f9968558347792963f451b8375b388"
+  }
+}

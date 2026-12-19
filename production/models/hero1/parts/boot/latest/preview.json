@@ -1,0 +1,158 @@
+{
+  "source": "production/.local/hero1/boot/v3/model.blend",
+  "sha256": "643d4f89b8069f8049ecc31f207c9a47ac22b2256d7db79efe231c030a5ee4ee",
+  "profile": {
+    "frame": "hero1/boot/rest-m",
+    "objects": {
+      "left": {
+        "collection": "05 | Boot.L",
+        "viewport_colors": true
+      },
+      "right": {
+        "collection": "05 | Boot.R",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.09460891783237457,
+          -0.13462257385253906,
+          0.0
+        ],
+        [
+          0.1941196322441101,
+          0.060555242002010345,
+          0.1080000028014183
+        ]
+      ],
+      "meshes": 48,
+      "names": [
+        "05 | Boot.L | Rubs and nicks",
+        "Boot.Shaft.L",
+        "Boot.Tongue.L",
+        "Gilt stud",
+        "Gilt stud.001",
+        "Gilt stud.002",
+        "Gilt stud.003",
+        "Gilt stud.004",
+        "Gilt stud.005",
+        "Gilt stud.006",
+        "Gilt stud.007",
+        "Gilt stud.008",
+        "Gilt stud.009",
+        "Heel.L",
+        "Lining.Anchor",
+        "Lining.Anchor.001",
+        "Lining.Anchor.002",
+        "Lining.Anchor.003",
+        "Lining.Lip.0",
+        "Lining.Lip.1",
+        "Sabatons.Counter.L",
+        "Sabatons.Instep.0",
+        "Sabatons.Instep.1",
+        "Sabatons.Vamp.L",
+        "Sole.L",
+        "Toe.Crest.Return",
+        "Toe.Midrib",
+        "Toe.Return.L",
+        "Vine.-1.0",
+        "Vine.-1.1",
+        "Vine.-1.2",
+        "Vine.-1.3",
+        "Vine.-1.4",
+        "Vine.-1.5",
+        "Vine.-1.6",
+        "Vine.-1.7",
+        "Vine.-1.8",
+        "Vine.-1.9",
+        "Vine.1.0",
+        "Vine.1.1",
+        "Vine.1.2",
+        "Vine.1.3",
+        "Vine.1.4",
+        "Vine.1.5",
+        "Vine.1.6",
+        "Vine.1.7",
+        "Vine.1.8",
+        "Vine.1.9"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "84af2b2701e53153423b1e599098ea69f036a98dc622fc30431bfc3b769ca6ed",
+      "bytes": 2537860
+    },
+    "right": {
+      "bounds": [
+        [
+          -0.1941196322441101,
+          -0.13462257385253906,
+          0.0
+        ],
+        [
+          -0.09460891783237457,
+          0.060555242002010345,
+          0.1080000028014183
+        ]
+      ],
+      "meshes": 48,
+      "names": [
+        "05 | Boot.R | Rubs and nicks",
+        "Boot.Shaft.R",
+        "Boot.Tongue.R",
+        "Gilt stud.001.R",
+        "Gilt stud.002.R",
+        "Gilt stud.003.R",
+        "Gilt stud.004.R",
+        "Gilt stud.005.R",
+        "Gilt stud.006.R",
+        "Gilt stud.007.R",
+        "Gilt stud.008.R",
+        "Gilt stud.009.R",
+        "Gilt stud.R",
+        "Heel.R",
+        "Lining.Anchor.001.R",
+        "Lining.Anchor.002.R",
+        "Lining.Anchor.003.R",
+        "Lining.Anchor.R",
+        "Lining.Lip.0.R",
+        "Lining.Lip.1.R",
+        "Sabatons.Counter.R",
+        "Sabatons.Instep.0.R",
+        "Sabatons.Instep.1.R",
+        "Sabatons.Vamp.R",
+        "Sole.R",
+        "Toe.Crest.Return.R",
+        "Toe.Midrib.R",
+        "Toe.Return.R",
+        "Vine.-1.0.R",
+        "Vine.-1.1.R",
+        "Vine.-1.2.R",
+        "Vine.-1.3.R",
+        "Vine.-1.4.R",
+        "Vine.-1.5.R",
+        "Vine.-1.6.R",
+        "Vine.-1.7.R",
+        "Vine.-1.8.R",
+        "Vine.-1.9.R",
+        "Vine.1.0.R",
+        "Vine.1.1.R",
+        "Vine.1.2.R",
+        "Vine.1.3.R",
+        "Vine.1.4.R",
+        "Vine.1.5.R",
+        "Vine.1.6.R",
+        "Vine.1.7.R",
+        "Vine.1.8.R",
+        "Vine.1.9.R"
+      ],
+      "blender": "5.3.1",
+      "file": "right.glb",
+      "sha256": "91049e56f695ccd433a9f50ec44d0dbc636d73ba675bbf844b4f5aafae66b5da",
+      "bytes": 2557532
+    }
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "source": "production/.local/hero1/cuisse/v3/model.blend",
+  "sha256": "5a6ef0ddcf8f0ca140add5df64f3a138196ab37372efa14c520b882a458780a4",
+  "profile": {
+    "frame": "hero1/cuisse/rest-m",
+    "objects": {
+      "left": {
+        "collection": "06 | Cuisse.L",
+        "viewport_colors": true
+      },
+      "right": {
+        "collection": "06 | Cuisse.R",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.011374623514711857,
+          -0.07580911368131638,
+          0.3230000138282776
+        ],
+        [
+          0.1428312361240387,
+          0.058226343244314194,
+          0.6377620100975037
+        ]
+      ],
+      "meshes": 18,
+      "names": [
+        "06 | Cuisse.L | Rubs and nicks",
+        "Cuisse.Filigree.-1.0",
+        "Cuisse.Filigree.-1.1",
+        "Cuisse.Filigree.-1.2",
+        "Cuisse.Filigree.-1.7",
+        "Cuisse.Filigree.-1.8",
+        "Cuisse.Filigree.-1.9",
+        "Cuisse.Filigree.1.0",
+        "Cuisse.Filigree.1.1",
+        "Cuisse.Filigree.1.2",
+        "Cuisse.Filigree.1.7",
+        "Cuisse.Filigree.1.8",
+        "Cuisse.Filigree.1.9",
+        "Cuisse.Flex.L",
+        "Cuisse.Front",
+        "Cuisse.Rear",
+        "Cuisse.Shell.L",
+        "Filigree | Thigh.L"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "d7ea255ccb002bf1720cd1db18738a7457ab60e988246915a7649a7a0a7f8ba3",
+      "bytes": 3127792
+    },
+    "right": {
+      "bounds": [
+        [
+          -0.1428312361240387,
+          -0.07580911368131638,
+          0.3230000138282776
+        ],
+        [
+          -0.011374623514711857,
+          0.058226343244314194,
+          0.6377620100975037
+        ]
+      ],
+      "meshes": 18,
+      "names": [
+        "06 | Cuisse.R | Rubs and nicks",
+        "Cuisse.Filigree.-1.0.R",
+        "Cuisse.Filigree.-1.1.R",
+        "Cuisse.Filigree.-1.2.R",
+        "Cuisse.Filigree.-1.7.R",
+        "Cuisse.Filigree.-1.8.R",
+        "Cuisse.Filigree.-1.9.R",
+        "Cuisse.Filigree.1.0.R",
+        "Cuisse.Filigree.1.1.R",
+        "Cuisse.Filigree.1.2.R",
+        "Cuisse.Filigree.1.7.R",
+        "Cuisse.Filigree.1.8.R",
+        "Cuisse.Filigree.1.9.R",
+        "Cuisse.Flex.R",
+        "Cuisse.Front.R",
+        "Cuisse.Rear.R",
+        "Cuisse.Shell.R",
+        "Filigree | Thigh.R"
+      ],
+      "blender": "5.3.1",
+      "file": "right.glb",
+      "sha256": "7ccf5d4f92586295cab38207470482bad62394f78c23b88bc07ceecc1bc3f7d5",
+      "bytes": 3157660
+    }
+  }
+}

@@ -4,6 +4,28 @@
     "source": "armor",
     "collection": "06 | Cuisse.L"
   },
+  "source": "armor",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "preview": {
+    "frame": "hero1/cuisse/rest-m",
+    "objects": {
+      "left": { "collection": "06 | Cuisse.L", "viewport_colors": true },
+      "right": { "collection": "06 | Cuisse.R", "viewport_colors": true }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "left",
+    "opposite_view": "Right",
+    "extra_views": ["Top", "Detail"],
+    "center_mm": [77, -8.65, 480.4],
+    "scale_mm": 366,
+    "size": [746, 1024],
+    "lighting": "hero1_part_studio",
+    "samples": 16,
+    "exposure": 0
+  },
   "sheets": [
     {
       "label": "评审版",

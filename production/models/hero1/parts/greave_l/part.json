@@ -3,7 +3,8 @@
     "frame": "hero1/greave_l/rest-m",
     "objects": {
       "left": {
-        "collection": "04 | Greave.L"
+        "collection": "04 | Greave.L",
+        "viewport_colors": true
       }
     },
     "mirrored": []
@@ -15,7 +16,12 @@
       19.02,
       216.2
     ],
-    "scale_mm": 411
+    "scale_mm": 411,
+    "extra_views": ["Top", "Detail"],
+    "size": [896, 896],
+    "lighting": "hero1_part_studio",
+    "samples": 16,
+    "exposure": 0
   },
   "baseline": "b_581a7581a37a65533332",
   "design": "tripo_v5",

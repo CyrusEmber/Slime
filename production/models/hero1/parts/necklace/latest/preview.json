@@ -1,0 +1,79 @@
+{
+  "source": "production/.local/hero1/necklace/v4/model.blend",
+  "sha256": "fc1b8ed3d23435bdef900e7609a7f46b1daae08ab94e28211a1075b4e7dbcea8",
+  "profile": {
+    "frame": "hero1/necklace/rest-m",
+    "objects": {
+      "center": {
+        "collection": "14 | Necklace",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "center": {
+      "bounds": [
+        [
+          -0.0748291015625,
+          -0.12110251188278198,
+          0.7866309881210327
+        ],
+        [
+          0.0748806893825531,
+          0.08563232421875,
+          0.9717000126838684
+        ]
+      ],
+      "meshes": 42,
+      "names": [
+        "Bail | Eye",
+        "Bail | Swivel",
+        "Chain | Central ring",
+        "Chain | L",
+        "Chain | Nape ring",
+        "Chain | R",
+        "Flame | Fracture",
+        "Flame | High tongue",
+        "Seat | Crescent",
+        "Seat | Crown wick",
+        "Seat | East0",
+        "Seat | East1",
+        "Seat | Ember wick",
+        "Seat | Root",
+        "Seat | Tongue 0",
+        "Seat | Tongue 1",
+        "Seat | Tongue 2",
+        "Seat | Tongue 3",
+        "Seat | Tongue 4",
+        "Seat | Tongue 5",
+        "Seat | Tongue 6",
+        "Seat | West0",
+        "Seat | West1",
+        "Seat | Zenith 414",
+        "Seat | Zenith 445",
+        "Seat | Zenith slit",
+        "Spear | Dawn",
+        "Spear | Dawn return",
+        "Spear | Descending",
+        "Spear | Dusk",
+        "Spear | East",
+        "Spear | West",
+        "Spear | Zenith",
+        "Spear | Zenith return",
+        "Sun | Broken foot",
+        "Sun | Crown shard",
+        "Sun | East",
+        "Sun | Eighth ray",
+        "Sun | Evenfall",
+        "Sun | Morning",
+        "Sun | Splinter",
+        "Sun | West"
+      ],
+      "blender": "5.3.1",
+      "file": "center.glb",
+      "sha256": "6aa980d6ef41b33108e9f3577aa64a7b269eabc323bb112125653fba6c7bc257",
+      "bytes": 1356420
+    }
+  }
+}

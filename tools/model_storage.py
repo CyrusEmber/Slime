@@ -66,12 +66,10 @@ def copy_models(source, dest):
 
 
 def save_latest(scratch, home, store, version):
-    """Replace one portable snapshot, keeping numbered work local."""
+    """Keep one portable snapshot. Archive it locally when it is superseded."""
     rank(version)
-    source = local(store,version)
     inputs = read(local(home,'history/'+version+'/version.json'))['inputs']
-    staged = scratch/'latest'
-    copy_models(source,staged)
+    staged = scratch/'snapshot'
     if digest(staged/'model.blend') != inputs['blend_sha256']:
         raise ValueError('最新工程摘要不符')
     if inputs.get('preview_sha256') and digest(staged/'preview.json') != inputs['preview_sha256']:
@@ -82,13 +80,20 @@ def save_latest(scratch, home, store, version):
                 raise ValueError('最新导出摘要不符')
     write(staged/'revision.json',dict(version=version))
     target = local(home,'latest')
-    prior = scratch/'previous-latest'
+    prior = None
     if target.exists():
+        old = read(local(target,'revision.json'))['version']
+        rank(old)
+        archive = local(store,old)
+        previous = read(local(home,'history/'+old+'/version.json'))['inputs']
+        if not current(local(target,'model.blend'), previous['blend_sha256']):
+            raise ValueError('原最新工程已改变，无法归档')
+        prior = scratch/'previous-latest' if archive.exists() else archive
         target.rename(prior)
     try:
         staged.rename(target)
     except Exception:
-        if prior.exists():
+        if prior is not None:
             prior.rename(target)
         raise
 
@@ -110,18 +115,13 @@ def install(scratch, home, store, version, validate=None):
         raise FileExistsError(version)
     folder.parent.mkdir(parents=True,exist_ok=True)
     store.mkdir(parents=True,exist_ok=True)
-    (scratch/'snapshot').rename(snap)
+    (scratch/'history').rename(folder)
     try:
-        (scratch/'history').rename(folder)
-        try:
-            if validate:
-                validate()
-            save_latest(scratch,home,store,version)
-        except Exception:
-            folder.rename(scratch/'history')
-            raise
+        if validate:
+            validate()
+        save_latest(scratch,home,store,version)
     except Exception:
-        snap.rename(scratch/'snapshot')
+        folder.rename(scratch/'history')
         raise
 
 
@@ -174,7 +174,7 @@ def promote(root, scratch, home, store, config, version, data):
             raise ValueError(reason)
     elif target.exists():
         raise ValueError('存在未登记工程，无法覆盖')
-    snap = local(store,version)
+    snap = snapshot_path(home,store,version)
     staged = scratch/'current'
     staged.mkdir()
     shutil.copyfile(snap/'model.blend',staged/'model.blend')
@@ -252,7 +252,7 @@ def change(root, model, part, version, action, blender='blender'):
             raise ValueError('版本不匹配')
         inputs = data['inputs']
         portable = snapshot_path(home,store,version)
-        if portable == home/'latest':
+        if portable == home/'latest' and action in ('video','preview'):
             reason = unavailable(portable,inputs)
             if reason:
                 raise ValueError(reason)
@@ -260,13 +260,13 @@ def change(root, model, part, version, action, blender='blender'):
             restored = scratch/'restored'
             copy_models(portable,restored)
             restored.rename(store/version)
-        if action in ('draft','recover','preview','video'):
+        if not portable.exists() and action in ('draft','recover','preview','video'):
             preserve_current(home,store,config,version,inputs,scratch)
-        reason = unavailable(local(store,version),inputs)
+        snap = snapshot_path(home,store,version)
+        reason = unavailable(snap,inputs)
         if reason:
             raise ValueError(reason)
         check_evidence(root,folder,data)
-        snap = local(store,version)
         if action=='draft':
             draft = local(store,'draft.blend')
             if draft.exists():

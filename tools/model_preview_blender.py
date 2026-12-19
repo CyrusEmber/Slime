@@ -11,16 +11,30 @@ from mathutils import Vector
 from hashlib import sha256
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from model_views import review_views
+from model_views import PART_STUDIO, STUDIOS, review_views, view_target
 
 
-def capture(scene, meshes, settings, out):
+def part_lights(scene, center):
+    # Worn parts inherit the full suit's rig. Older standalone studios already
+    # have local lights. Take offsets once so switching sides never adds drift.
+    origin = (0, .015, .95) if scene.get('wear_source') else center
+    origin = Vector(scene.get('hero1_light_center_m', origin))
+    lights = {obj: obj.location - origin for obj in scene.objects
+              if obj.type == 'LIGHT' and not obj.hide_render}
+    if not lights:
+        raise ValueError('Missing component studio lights')
+    return lights
+
+
+def aim_lights(lights, center):
+    for obj, offset in lights.items():
+        obj.location = center + offset
+        obj.rotation_euler = (-offset).to_track_quat('-Z', 'Y').to_euler()
+
+
+def capture(scene, subjects, settings, out):
     video = settings.get('video', False)
-    studio = settings.get('lighting') == 'hero1_studio' and not video
-    for obj in scene.objects:
-        if studio and obj.type == 'LIGHT':
-            continue
-        obj.hide_render = obj not in meshes
+    studio = settings.get('lighting') in STUDIOS and not video
     camera = bpy.data.objects.new('Catalog camera', bpy.data.cameras.new('Catalog camera'))
     scene.collection.objects.link(camera)
     scene.camera = camera
@@ -28,6 +42,7 @@ def capture(scene, meshes, settings, out):
     scale = settings.get('video_scale_mm', settings['scale_mm']) if video else settings['scale_mm']
     camera.data.ortho_scale = scale/1000
     center = Vector(settings['center_mm'])/1000
+    rig = part_lights(scene, center) if studio and settings['lighting'] == PART_STUDIO else {}
     scene.render.engine = 'CYCLES' if studio else 'BLENDER_WORKBENCH'
     if studio:
         scene.cycles.samples = settings['samples']
@@ -42,6 +57,8 @@ def capture(scene, meshes, settings, out):
             scene.collection.objects.link(fill)
             fill.location = center + Vector((.22, 0, -.25))
             fill.rotation_euler = (center-fill.location).to_track_quat('-Z','Y').to_euler()
+            if rig:
+                rig[fill] = fill.location - center
     scene.display.shading.color_type = 'MATERIAL'
     scene.display.shading.light = 'STUDIO'
     scene.display.shading.studio_light = 'paint.sl'
@@ -57,12 +74,22 @@ def capture(scene, meshes, settings, out):
     scene.render.use_file_extension = True
     scene.render.image_settings.color_mode = 'RGBA' if studio else 'RGB'
     scene.render.image_settings.color_depth = '8'
-    # Cardinal stills only need the projected extents. A moving camera needs the full sphere.
-    offsets = (o.matrix_world @ Vector(p)-center for o in meshes for p in o.bound_box)
-    if any((max(map(abs, d)) if studio else d.length)*2 > camera.data.ortho_scale for d in offsets):
-        raise ValueError('Outside pinned capture volume')
+    active = None
 
     def render(name, direction, size):
+        nonlocal active
+        side, center_mm = view_target(settings, name)
+        center = Vector(center_mm)/1000
+        if side != active:
+            aim_lights(rig, center)
+            meshes = subjects[side]
+            for obj in scene.objects:
+                if not (studio and obj.type == 'LIGHT'):
+                    obj.hide_render = obj not in meshes
+            offsets = (o.matrix_world @ Vector(p)-center for o in meshes for p in o.bound_box)
+            if any((max(map(abs, d)) if studio else d.length)*2 > camera.data.ortho_scale for d in offsets):
+                raise ValueError('Outside pinned capture volume')
+            active = side
         camera.location = center + Vector(direction).normalized()*5
         # Tracking is ambiguous at the pole. Match the original Hero1 top camera.
         camera.rotation_euler = (0,0,0) if name == 'Top' else (center-camera.location).to_track_quat('-Z','Y').to_euler()
@@ -123,6 +150,7 @@ def export(job):
     for obj in layer.objects:
         obj.select_set(False)
     profile = job['profile']
+    subjects = {}
     for side, config in profile['objects'].items():
         collection = scene.collection if config.get('scene') else bpy.data.collections.get(config['collection'])
         if not collection:
@@ -152,10 +180,11 @@ def export(job):
                                       export_texcoords=False, export_yup=True)
         out.with_suffix('.json').write_text(json.dumps(dict(bounds=bounds, meshes=len(meshes),
                 names=sorted(o.name for o in meshes), blender=bpy.app.version_string)), encoding='utf-8')
-        if job.get('capture',{}).get('side') == side:
-            capture(scene, meshes, job['capture'], out.parent)
+        subjects[side] = set(meshes)
         for obj in meshes:
             obj.select_set(False)
+    if job.get('capture'):
+        capture(scene, subjects, job['capture'], Path(job['out']))
 
 
 if __name__ == '__main__':

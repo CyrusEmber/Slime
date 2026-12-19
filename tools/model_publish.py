@@ -10,14 +10,14 @@ from PIL import Image
 
 if __package__:
     from .model_context import references
-    from .model_views import STANDARD, review_views, validate_poses
-    from .model_storage import blender_executable, paths, transaction, install, next_version
+    from .model_views import STANDARD, camera_settings, review_views, validate_poses
+    from .model_storage import blender_executable, paths, transaction, install, next_version, snapshot_path
     from .model_catalog import current, read, write, validate_glb
     from .model_records import Camera, Media, Model, Revision, digest, identifier, local, rank
 else:
     from model_context import references
-    from model_views import STANDARD, review_views, validate_poses
-    from model_storage import blender_executable, paths, transaction, install, next_version
+    from model_views import STANDARD, camera_settings, review_views, validate_poses
+    from model_storage import blender_executable, paths, transaction, install, next_version, snapshot_path
     from model_catalog import current, read, write, validate_glb
     from model_records import Camera, Media, Model, Revision, digest, identifier, local, rank
 
@@ -41,7 +41,6 @@ def capture_plan(root, home, model, part, config, parent):
 
 
 def recorded_draft(home, model, part, sha):
-    # A new draft can be copied from any old or discarded snapshot. Never resubmit it.
     records = local(home, 'history').glob('v*/version.json')
     for path in sorted(records, key=lambda p: rank(p.parent.name), reverse=True):
         version = path.parent.name
@@ -49,7 +48,7 @@ def recorded_draft(home, model, part, sha):
         if (data['model'], data['part'], data['version']) != (model, part, version):
             raise ValueError(f'版本与目录不匹配: {path}')
         if data['inputs'].get('blend_sha256') == sha:
-            return dict(id=f'{model}/{part}/{version}', unchanged=True)
+            return data
 
 
 def publish(root, model, part, version, blend, changes, evidence, blender, *, automatic=False):
@@ -61,13 +60,27 @@ def publish(root, model, part, version, blend, changes, evidence, blender, *, au
         raise ValueError('请从 production/.local/<模型>/<部件>/draft.blend 送审')
     source = config.get('source','original')
     with transaction(root,home) as scratch:
+        # A clean checkout can render the published project without creating a draft.
+        portable = automatic and not path.exists()
+        if portable:
+            path = local(home, 'latest/model.blend')
         sha = digest(path)
         parent=read(store/'draft.json')['parent'] if (store/'draft.json').exists() else config.get('current')
+        existing = None
         if automatic:
             existing = recorded_draft(home, model, part, sha)
+            marker = local(home, 'latest/revision.json')
+            latest_id = read(marker)['version'] if marker.is_file() else None
+            if portable and (not existing or existing['version'] != latest_id):
+                raise ValueError('最新工程与版本记录不符')
             if existing:
-                return existing
-            changes = '草稿自动送审' + (f'（基于 {parent.upper()}）' if parent else '')
+                # Never revive a historical or discarded copy on a watcher restart.
+                parent = existing['version']
+                unchanged = dict(id=f'{model}/{part}/{parent}', unchanged=True)
+                if (parent != latest_id or parent in config.get('discarded', [])
+                        or not existing['inputs'].get('capture') or not config.get('capture')):
+                    return unchanged
+            changes = ('重渲染' if existing else '草稿自动送审') + (f'（基于 {parent.upper()}）' if parent else '')
             evidence = ([f'{model}/{part}/{parent}'] if parent else []) + ['sha256:'+sha]
         if not config.get('preview') or not config.get('capture'):
             raise ValueError('缺少部件预览或拍摄配置，请检查 part.json')
@@ -78,6 +91,8 @@ def publish(root, model, part, version, blend, changes, evidence, blender, *, au
         latest = next_version(home,store)
         capture, views = capture_plan(root, home, model, part, config, parent)
         settings=dict(blend_sha256=sha,capture=capture,preview=profile)
+        if existing and all(existing['inputs'].get(k)==v for k,v in settings.items()):
+            return unchanged
         previous='v'+str(rank(latest)-1) if rank(latest)>1 else None
         retry=previous if version=='auto' else version
         if not automatic and retry and retry!=latest and retry not in config.get('discarded',[]):
@@ -87,7 +102,7 @@ def publish(root, model, part, version, blend, changes, evidence, blender, *, au
                 old=Revision.read(root,existing,skip_historical=True)
                 if (old and old.changes==changes and old.evidence==evidence
                         and all(old.inputs.get(k)==v for k,v in settings.items())
-                        and current(store/retry/'model.blend',sha)):
+                        and current(snapshot_path(home,store,retry)/'model.blend',sha)):
                     return dict(id=old.id,unchanged=True)
                 if version!='auto':
                     raise FileExistsError(existing)
@@ -120,13 +135,8 @@ def publish(root, model, part, version, blend, changes, evidence, blender, *, au
                     raise ValueError('Empty render '+view)
                 frame.load()
             lighting = capture.get('lighting', 'workbench')
-            camera_settings = dict(center_mm=capture['center_mm'], size=[width,height])
-            if lighting == 'hero1_studio':
-                camera_settings.update(samples=capture['samples'], exposure=capture['exposure'])
-                if 'inner_fill_w' in capture:
-                    camera_settings['inner_fill_w'] = capture['inner_fill_w']
             cameras.append(Camera(view.lower(),view,'rest',transform,capture['scale_mm'],
-                                  [0,0,width,height],lighting,camera_settings))
+                                  [0,0,width,height],lighting,camera_settings(capture, view)))
             media.append(Media(view.lower(),'render',view.lower(),image.name,digest(image)))
         for key in profile['objects']:
             asset = out/(identifier(key)+'.glb')

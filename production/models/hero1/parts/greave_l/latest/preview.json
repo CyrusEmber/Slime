@@ -1,11 +1,12 @@
 {
-  "source": "production/.local/hero1/greave_l/v5/model.blend",
-  "sha256": "318b41d737f46adf4ab647d36239ca0616170ddf4536bb130921940618228128",
+  "source": "production/.local/hero1/greave_l/v9/model.blend",
+  "sha256": "74a423f38631b88081422015fcd59f9b6fbf789560ef0ce3b446ceb6cf7bf0da",
   "profile": {
     "frame": "hero1/greave_l/rest-m",
     "objects": {
       "left": {
-        "collection": "04 | Greave.L"
+        "collection": "04 | Greave.L",
+        "viewport_colors": true
       }
     },
     "mirrored": []
@@ -14,18 +15,19 @@
     "left": {
       "bounds": [
         [
-          0.05918138474225998,
-          -0.03386000916361809,
+          0.05910130590200424,
+          -0.03426981717348099,
           0.0640999972820282
         ],
         [
           0.1733616441488266,
-          0.07190383225679398,
+          0.07220031321048737,
           0.3682999908924103
         ]
       ],
-      "meshes": 36,
+      "meshes": 37,
       "names": [
+        "04 | Greave.L | Rubs and nicks",
         "Calf | diagonal.Inner",
         "Calf | diagonal.Outer",
         "Calf | edging.Inner",
@@ -65,8 +67,8 @@
       ],
       "blender": "5.3.1",
       "file": "left.glb",
-      "sha256": "92eaa099091fce9d6e1e3c5e02ad80430c7c7b0abdba48f12b79ae43f70c2160",
-      "bytes": 2261020
+      "sha256": "4773d106bfe6f7520c649956e8c2cfb4e7e137575086f1977a6f83bf2d58d51c",
+      "bytes": 3714224
     }
   }
 }

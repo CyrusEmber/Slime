@@ -4,6 +4,28 @@
     "source": "armor",
     "collection": "02 | Left knee"
   },
+  "source": "armor",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "preview": {
+    "frame": "hero1/knee/rest-m",
+    "objects": {
+      "left": { "collection": "02 | Left knee", "viewport_colors": true },
+      "right": { "collection": "02 | Right knee", "viewport_colors": true }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "left",
+    "opposite_view": "Right",
+    "extra_views": ["Top", "Detail"],
+    "center_mm": [98.6, -33.7, 373.65],
+    "scale_mm": 172,
+    "size": [800, 896],
+    "lighting": "hero1_part_studio",
+    "samples": 16,
+    "exposure": 0
+  },
   "sheets": [
     {
       "label": "评审版",

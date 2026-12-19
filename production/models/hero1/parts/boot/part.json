@@ -4,6 +4,28 @@
     "source": "armor",
     "collection": "05 | Boot.L"
   },
+  "source": "armor",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "preview": {
+    "frame": "hero1/boot/rest-m",
+    "objects": {
+      "left": { "collection": "05 | Boot.L", "viewport_colors": true },
+      "right": { "collection": "05 | Boot.R", "viewport_colors": true }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "left",
+    "opposite_view": "Right",
+    "extra_views": ["Top", "Detail"],
+    "center_mm": [144.3, -37, 54],
+    "scale_mm": 236,
+    "size": [920, 848],
+    "lighting": "hero1_part_studio",
+    "samples": 16,
+    "exposure": 0
+  },
   "sheets": [
     {
       "label": "评审版",

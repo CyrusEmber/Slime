@@ -4,6 +4,33 @@
     "source": "armor",
     "collection": "07 | Fauld"
   },
+  "source": "armor",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "inputs": {
+    "registration": "9e7092de6a3664e5e93f"
+  },
+  "preview": {
+    "frame": "hero1/fauld/rest-m",
+    "objects": {
+      "center": {
+        "collection": "07 | Fauld",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "extra_views": ["Top"],
+    "center_mm": [0, -10, 636],
+    "scale_mm": 366,
+    "video_scale_mm": 480,
+    "size": [800, 640],
+    "lighting": "hero1_part_studio",
+    "samples": 16,
+    "exposure": 0
+  },
   "sheets": [
     {
       "label": "装配图",

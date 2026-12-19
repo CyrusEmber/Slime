@@ -1,0 +1,323 @@
+{
+  "model": "hero1",
+  "part": "fauld",
+  "version": "v4",
+  "side": "center",
+  "parent": "v3",
+  "source": "armor",
+  "source_sha256": "97c8c1fccd4d25ff65c1d33b7c021a48e9d99d92ba749b22a2a853405f94d5ab",
+  "baseline": "b_581a7581a37a65533332",
+  "design": "tripo_v5",
+  "dependencies": {
+    "assembly": "v9"
+  },
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 366,
+      "crop": [
+        0,
+        0,
+        800,
+        640
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -10,
+          636
+        ],
+        "size": [
+          800,
+          640
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 366,
+      "crop": [
+        0,
+        0,
+        800,
+        640
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -10,
+          636
+        ],
+        "size": [
+          800,
+          640
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 366,
+      "crop": [
+        0,
+        0,
+        800,
+        640
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -10,
+          636
+        ],
+        "size": [
+          800,
+          640
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 366,
+      "crop": [
+        0,
+        0,
+        800,
+        640
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -10,
+          636
+        ],
+        "size": [
+          800,
+          640
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "top",
+      "view": "Top",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "scale_mm": 366,
+      "crop": [
+        0,
+        0,
+        800,
+        640
+      ],
+      "lighting": "hero1_part_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -10,
+          636
+        ],
+        "size": [
+          800,
+          640
+        ],
+        "samples": 16,
+        "exposure": 0
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "84770aed9f721eb19e2d51e4f8e6061045ea2766ea98ad8d524e46f9c8a05880"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "5e152b772516350e25478459d59095a7b52e59dfaeb6d80092cf387ac0d5e6a7"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "fd801ec420ba63f9e4321ed7dfb99ce3cd55545d104cfaaeb1926c4a488f921a"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "80d2a0ba3519dcb4799300a54eaa30f156f9a6b07a034844b16d14a166ec7252"
+    },
+    {
+      "id": "top",
+      "role": "render",
+      "camera": "top",
+      "path": "Top.png",
+      "sha256": "92f8fb34057145ca88525717d26677b50f1b5e9e45ef10e91e2643010d95297d"
+    }
+  ],
+  "evidence": [
+    "hero1/fauld/v3",
+    "sha256:1cb53d72d3424603901408c6e78584669ae4a27939f2bd18a087a156ac8d6c21",
+    "hero1/greave_l/v9",
+    "sha256:74a423f38631b88081422015fcd59f9b6fbf789560ef0ce3b446ceb6cf7bf0da",
+    "hero1/assembly/v9",
+    "b3a26c0fe08baab4f118",
+    "12ebadd2e9b4ecc6273f",
+    "142a59b4bf83dac84245",
+    "ea2df9f752fd36e1535f"
+  ],
+  "inputs": {
+    "registration": "9e7092de6a3664e5e93f",
+    "blend_sha256": "30edb5bf1634d4ee0fbdf6dacbccefbfe1301bafdc12b032078163b25c07c019",
+    "capture": {
+      "side": "center",
+      "extra_views": [
+        "Top"
+      ],
+      "center_mm": [
+        0,
+        -10,
+        636
+      ],
+      "scale_mm": 366,
+      "video_scale_mm": 480,
+      "size": [
+        800,
+        640
+      ],
+      "lighting": "hero1_part_studio",
+      "samples": 16,
+      "exposure": 0
+    },
+    "preview": {
+      "frame": "hero1/fauld/rest-m",
+      "objects": {
+        "center": {
+          "collection": "07 | Fauld",
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/hero1/fauld/v4/model.blend",
+    "preview_sha256": "5dd58e8264cb448c1b6dc10a5ce5225c3ef66da0217c25ecad758ce33a8ef8e7",
+    "previous_current": null
+  },
+  "changes": "按左胫甲 V9 统一暖灰钢、金边与局部磨损。加厚腰部中脊和裙甲角纹，左右髋片的分缝随上下叠片转折，腰前、腰后沿扣位收线，保留原有叠压。",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-19T18:35:41.035563+00:00"
+}

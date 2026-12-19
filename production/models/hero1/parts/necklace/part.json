@@ -1,0 +1,29 @@
+{
+  "current": null,
+  "source": "last_ember_b",
+  "design": "last_ember_b",
+  "inputs": {
+    "registration": "cb1fc94b63a6b5326117"
+  },
+  "dependencies": {
+    "cuirass": "v3"
+  },
+  "preview": {
+    "frame": "hero1/necklace/rest-m",
+    "objects": {
+      "center": { "collection": "14 | Necklace", "viewport_colors": true }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "center_mm": [0, -17, 882],
+    "scale_mm": 232,
+    "extra_views": ["Top", "Detail"],
+    "size": [1536, 1536],
+    "lighting": "hero1_studio",
+    "samples": 12,
+    "exposure": 0,
+    "transparent": false
+  }
+}

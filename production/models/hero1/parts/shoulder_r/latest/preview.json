@@ -1,11 +1,12 @@
 {
-  "source": "production/.local/hero1/shoulder_r/v40/model.blend",
-  "sha256": "88187399fca2888c4f8bdc26e8f74f8df2bb118f76c60482c5e65872c21dcd74",
+  "source": "production/.local/hero1/shoulder_r/v45/model.blend",
+  "sha256": "95db320d04d3f693607a762d7123f88ee919e0f36d51557112aa2d4e12b13580",
   "profile": {
     "frame": "hero1/shoulder_r/rest-m",
     "objects": {
       "right": {
         "collection": "10 | Pauldrons",
+        "viewport_colors": true,
         "prefix": [
           "Pauldron.R",
           "R."
@@ -22,24 +23,25 @@
     "right": {
       "bounds": [
         [
-          -0.30376869440078735,
+          -0.2596149742603302,
           -0.09973966330289841,
-          0.8788883686065674
+          0.8931106925010681
         ],
         [
-          -0.07100731879472733,
+          -0.07340586185455322,
           0.10370559245347977,
-          1.1055349111557007
+          1.0744279623031616
         ]
       ],
-      "meshes": 1,
+      "meshes": 2,
       "names": [
-        "Pauldron.R"
+        "Pauldron.R",
+        "R.Rubs and nicks"
       ],
       "blender": "5.3.1",
       "file": "right.glb",
-      "sha256": "3548f1308e1b608a7c41f33e22a1481e605190d30acaa5df372fe1d55239c370",
-      "bytes": 3386280
+      "sha256": "583e771f6d3d6a591f0c4248c377154d3ace0373ef39df13da6bcd6ac06131da",
+      "bytes": 4495308
     }
   }
 }

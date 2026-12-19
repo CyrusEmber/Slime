@@ -8,11 +8,13 @@ if __package__:
     from .model_body import key, anchor
     from .model_context import resolve, read, verified_checks
     from .model_spatial import write_record
+    from .model_storage import paths, snapshot_path
 else:
     from model_records import PRODUCTION, local, digest
     from model_body import key, anchor
     from model_context import resolve, read, verified_checks
     from model_spatial import write_record
+    from model_storage import paths, snapshot_path
 
 
 def composition(root, selector, confirmed):
@@ -38,6 +40,9 @@ def composition(root, selector, confirmed):
                   renderer=digest(Path(__file__).with_name('model_blend_assembly.py')))
     for name, revision in [('whole', whole), ('leg', leg), ('greave', greave)]:
         path = local(root,revision.inputs['blend'])
+        if not path.exists():
+            home, store = paths(root, revision.model, revision.part)
+            path = local(snapshot_path(home, store, revision.version), 'model.blend')
         sha = digest(path)
         if sha != revision.inputs['blend_sha256']:
             raise ValueError(f'Stale blend: {path}')
