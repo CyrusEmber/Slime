@@ -1,11 +1,11 @@
 {
-  "accepted_version": "v13",
+  "accepted_version": "v14",
   "decisions": [
     {
-      "version": "v13",
+      "version": "v14",
       "decision": "accepted",
       "reason": "",
-      "updated_at": "2026-12-19T18:55:51.391463+00:00"
+      "updated_at": "2026-12-19T19:44:37.222529+00:00"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
-  "source": "production/.local/hero1/assembly/v13/model.blend",
-  "sha256": "07bbc604637e08459a138222f6867ba7f2c9032f0cbb0a3e370ad859e537af52",
+  "source": "production/.local/hero1/assembly/v14/model.blend",
+  "sha256": "31d3ef5252e432ed75bf74954b380c74a4762b8113daf14259f08b15a912f3a8",
   "profile": {
     "frame": "hero1/assembly/assembly_1",
     "objects": {
@@ -741,8 +741,8 @@
       ],
       "blender": "5.3.1",
       "file": "center.glb",
-      "sha256": "f6a23d1f81c174cff15ac422c9d7da5386db97df64504201752978608ca90fbd",
-      "bytes": 74287216
+      "sha256": "31faa100580f20901bd68d2223946dd36fe8f3e4c79b22df132ba780931aa994",
+      "bytes": 74577360
     }
   }
 }

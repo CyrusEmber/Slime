@@ -1,9 +1,9 @@
 {
   "model": "hero1",
   "part": "assembly",
-  "version": "v13",
+  "version": "v14",
   "side": "center",
-  "parent": "v11",
+  "parent": "v13",
   "source": "original",
   "source_sha256": "251cc42a9d221ba6445928e935f75710fa68d50c22aa9c8473fb0e0443f2c0bd",
   "baseline": "b_581a7581a37a65533332",
@@ -15,7 +15,7 @@
     "arms": "v15",
     "cape": "v11",
     "shoulder_r": "v45",
-    "necklace": "v4",
+    "necklace": "v5",
     "cuirass": "v3",
     "fauld": "v4",
     "cuisse": "v3",
@@ -202,57 +202,39 @@
       "role": "render",
       "camera": "front",
       "path": "Front.png",
-      "sha256": "cc7832f1d5d019256bc29ba2060c9bd73e67a9ceee7e3e0b4fbf79e4dd941d3b"
+      "sha256": "77b3579d3e94f840d72680a826842c2229dc3f96b5b7fa59f402dd028963455e"
     },
     {
       "id": "back",
       "role": "render",
       "camera": "back",
       "path": "Back.png",
-      "sha256": "5df3b8eb970d90c3f3a9df2c77de37272994465420042a2d3d1694e0fa8dae89"
+      "sha256": "e2411f271d17fb2e1c36af38a4a06126aa91e64c776f06a778585eb6bceee7d1"
     },
     {
       "id": "left",
       "role": "render",
       "camera": "left",
       "path": "Left.png",
-      "sha256": "87e9fd03e26dea9a7e6b624e255480cae85b30ebc3c3a0277c2724a847e70710"
+      "sha256": "06db9561cd7745b1f4896ac3805dba111d517f527656bfcb51e1c3ce50dd06c3"
     },
     {
       "id": "right",
       "role": "render",
       "camera": "right",
       "path": "Right.png",
-      "sha256": "c8219a7690ff695f04825fb1a3d12ae27c653a89a633a4b78e9c813398699957"
+      "sha256": "884d67769540d3b1ab34aff5e0a12db1d7baed8a36a8a237f3fe160bbab67ea1"
     }
   ],
   "evidence": [
-    "hero1/assembly/v11",
-    "sha256:db85ec7bd8469e32fc6fde377706eaea5028ca5117e9965e12061e9514aeef8e",
-    "hero1/helmet/v10",
-    "sha256:627f65e065005098b7c37e2df2b8bd8a8374b155425a32270ee3eb330fe180a2",
-    "hero1/cuirass/v3",
-    "sha256:1a7f6595de4d8685a42e8dd94fd930df4c962281f0b6baddc372891601252ec0",
-    "hero1/shoulder_r/v45",
-    "sha256:95db320d04d3f693607a762d7123f88ee919e0f36d51557112aa2d4e12b13580",
-    "hero1/arms/v15",
-    "sha256:c233ec82e7ed7136fbfe122df3bc929797b9c7485d5b4d6810b073e7079fb2fc",
-    "hero1/hands/v8",
-    "sha256:1f1eeaeb10c869ce180ab338d1c48a547e85035cd7b4f8b9c58a9cf80efd3e5c",
-    "hero1/fauld/v4",
-    "sha256:30edb5bf1634d4ee0fbdf6dacbccefbfe1301bafdc12b032078163b25c07c019",
-    "hero1/cuisse/v3",
-    "sha256:5a6ef0ddcf8f0ca140add5df64f3a138196ab37372efa14c520b882a458780a4",
-    "hero1/knee/v4",
-    "sha256:39a336976ca2abda7ba0d8930f485b1083faab08b19c8bc6b8b728e695756049",
-    "hero1/boot/v3",
-    "sha256:643d4f89b8069f8049ecc31f207c9a47ac22b2256d7db79efe231c030a5ee4ee",
-    "hero1/greave_l/v9",
-    "sha256:74a423f38631b88081422015fcd59f9b6fbf789560ef0ce3b446ceb6cf7bf0da"
+    "hero1/assembly/v13",
+    "sha256:07bbc604637e08459a138222f6867ba7f2c9032f0cbb0a3e370ad859e537af52",
+    "hero1/necklace/v5",
+    "sha256:bc2011fa8ccb0e2ae5ee9f1bada4c324813eded1cbae72c3a182a7ea03ef0d75"
   ],
   "inputs": {
     "registration": "2cbfb13ee8f95738fb30",
-    "blend_sha256": "07bbc604637e08459a138222f6867ba7f2c9032f0cbb0a3e370ad859e537af52",
+    "blend_sha256": "31d3ef5252e432ed75bf74954b380c74a4762b8113daf14259f08b15a912f3a8",
     "capture": {
       "side": "center",
       "center_mm": [
@@ -280,15 +262,15 @@
       },
       "mirrored": []
     },
-    "blend": "production/.local/hero1/assembly/v13/model.blend",
-    "preview_sha256": "f63426921dad27a3e0e98a0a808e84668667520169c08e597dc9f3198d53440b",
-    "previous_current": "v1"
+    "blend": "production/.local/hero1/assembly/v14/model.blend",
+    "preview_sha256": "eee0926507893d515cdfed279c4fe7f16b44c48aa893d1f55b478dc3b3c246c5",
+    "previous_current": "v13"
   },
-  "changes": "以整装 V11 为底，换装头盔 V10、胸背甲 V3、右肩甲 V45、臂甲 V15、手甲 V8、裙甲 V4、大腿甲 V3、膝甲 V4、靴甲 V3、左胫甲 V9。右胫甲镜像左侧造型，保留右侧独立磨痕。保留 V11 原姿势、披风、项链、焰芯和整装布光。",
+  "changes": "以整装 V13 为底，换装项链 V5，更新吊坠双焰的造型和金属包边。沿用原挂点、转轴、铠甲、披风、姿势和布光。",
   "checks": {
     "media": "passed",
     "fit": "untested"
   },
   "issues": [],
-  "updated_at": "2026-12-19T18:52:25.658126+00:00"
+  "updated_at": "2026-12-19T19:42:30.438417+00:00"
 }

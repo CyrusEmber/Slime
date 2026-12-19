@@ -38,7 +38,7 @@
     "arms": "v15",
     "cape": "v11",
     "shoulder_r": "v45",
-    "necklace": "v4",
+    "necklace": "v5",
     "cuirass": "v3",
     "fauld": "v4",
     "cuisse": "v3",
@@ -59,16 +59,16 @@
       "sha256": "aa96c93c66d25ba737f6b698d1c210b007003077e17238cfbb0c2d1e0ef805dc"
     }
   },
-  "current": "v13",
+  "current": "v14",
   "exports": {
     "center": {
       "file": "model.glb",
-      "sha256": "f6a23d1f81c174cff15ac422c9d7da5386db97df64504201752978608ca90fbd",
+      "sha256": "31faa100580f20901bd68d2223946dd36fe8f3e4c79b22df132ba780931aa994",
       "frame": "hero1/assembly/assembly_1",
       "mirrored": false
     }
   },
   "adopted": [
-    "v13"
+    "v14"
   ]
 }
