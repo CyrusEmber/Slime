@@ -192,8 +192,10 @@ def attach_preview(root, base, item, shot):
 def audit(root):
     if __package__:
         from .model_records import histories
+        from .model_storage import snapshot_path
     else:
         from model_records import histories
+        from model_storage import snapshot_path
     errors, warnings = [], []
     counts = dict(versions=0, meshes=0, art=0)
     for model,part,versions,pending in histories(root):
@@ -255,7 +257,8 @@ def audit(root):
             continue
         counts['numbered']+=1
         if inputs.get('blend_sha256'):
-            snap=local(root,LOCAL/data['model']/data['part']/data['version']/'model.blend')
+            store=local(root,LOCAL/data['model']/data['part'])
+            snap=local(snapshot_path(path.parents[2],store,data['version']),'model.blend')
             if current(snap,inputs['blend_sha256']):
                 counts['snapshots']+=1
                 if not inputs.get('blocked') and not inputs.get('external'):
@@ -270,9 +273,9 @@ def audit(root):
 
 def timeline(root,model,part,config,rows,shot):
     if __package__:
-        from .model_storage import paths, unavailable, state_of
+        from .model_storage import paths, unavailable, state_of, snapshot_path
     else:
-        from model_storage import paths, unavailable, state_of
+        from model_storage import paths, unavailable, state_of, snapshot_path
     home,store=paths(root,model,part)
     for sheet in config.get('sheets',[]):
         row=dict(label=sheet['label'],rank=sheet['rank'],folder='',pairs={})
@@ -310,7 +313,8 @@ def timeline(root,model,part,config,rows,shot):
             row=next((v for v in rows if v.get('version')==version),None)
             if row is None:
                 continue
-        reason=unavailable(store,version,inputs)
+        snap=snapshot_path(home,store,version)
+        reason=unavailable(snap,inputs)
         state=state_of(config,version,latest)
         if (state=='当前' and not (store/version/'model.blend').exists()
                 and not inputs.get('blocked') and not inputs.get('external')
@@ -325,7 +329,7 @@ def timeline(root,model,part,config,rows,shot):
             clip=shot(local(root,inputs['video']) if inputs.get('video') else local(store,version+'/turntable.mp4'))
             if clip: row['video']=clip[0]
         try:
-            attach_preview(root,local(store,version),row,shot)
+            attach_preview(root,snap,row,shot)
         except (OSError, ValueError, KeyError, TypeError) as error:
             row.setdefault('issues',[]).append('3D 预览不可用 · '+str(error))
         if inputs.get('mesh'):

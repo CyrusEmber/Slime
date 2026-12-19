@@ -14,6 +14,29 @@ from PIL import Image
 
 
 class ProductionTest(unittest.TestCase):
+    def test_latest_replaces_exports_and_preserves_local_history(self):
+        from tools.model_storage import install, paths, snapshot_path
+        home, store = paths(self.root,'hero1','arms')
+        for version in ('v1','v2','v3'):
+            scratch = self.root/version
+            project = self.file(f'{version}/snapshot/model.blend',version.encode())
+            if version == 'v1':
+                self.file('v1/snapshot/left.glb')
+            inputs = dict(blend_sha256=digest(project) if version != 'v3' else 'bad')
+            self.file(f'{version}/history/version.json',json.dumps(dict(inputs=inputs)).encode())
+            if version == 'v3':
+                with self.assertRaises(ValueError):
+                    install(scratch,home,store,version)
+            else:
+                install(scratch,home,store,version)
+        self.assertFalse((home/'latest/left.glb').exists())
+        self.assertTrue((store/'v1/left.glb').exists())
+        self.assertFalse((store/'v3').exists())
+        self.assertFalse((home/'history/v3').exists())
+        clean = self.root/'empty'
+        self.assertFalse(snapshot_path(home,clean,'v1').exists())
+        self.assertEqual((snapshot_path(home,clean,'v2')/'model.blend').read_bytes(),b'v2')
+
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.file(PRODUCTION / '.gdignore')

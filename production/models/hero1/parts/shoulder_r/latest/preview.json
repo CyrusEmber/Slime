@@ -1,0 +1,45 @@
+{
+  "source": "production/.local/hero1/shoulder_r/v39/model.blend",
+  "sha256": "2bd6434299935983869723707ef613991e29b3bdd7c797f8263ea34096562a92",
+  "profile": {
+    "frame": "hero1/shoulder_r/rest-m",
+    "objects": {
+      "right": {
+        "collection": "10 | Pauldrons",
+        "prefix": [
+          "Pauldron.R",
+          "R."
+        ],
+        "exclude": [
+          "R.Mantle.Return",
+          "R.Pauldron.Underturn"
+        ]
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "right": {
+      "bounds": [
+        [
+          -0.30376869440078735,
+          -0.09973966330289841,
+          0.8788883686065674
+        ],
+        [
+          -0.07100731879472733,
+          0.10370559245347977,
+          1.1055349111557007
+        ]
+      ],
+      "meshes": 1,
+      "names": [
+        "Pauldron.R"
+      ],
+      "blender": "5.3.1",
+      "file": "right.glb",
+      "sha256": "f040998754510fa3009b49cf32ef2ce3099ab8e13f0b00f36977363ade3ccfbf",
+      "bytes": 3386280
+    }
+  }
+}

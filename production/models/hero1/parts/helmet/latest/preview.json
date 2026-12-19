@@ -1,0 +1,59 @@
+{
+  "source": "production/.local/hero1/helmet/v4/model.blend",
+  "sha256": "39d1e6671734f6883d7d8b42555af158628c04329bb16283550a94c986040e6f",
+  "profile": {
+    "frame": "hero1/helmet/rest-m",
+    "objects": {
+      "center": {
+        "collection": "13 | Helmet"
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "center": {
+      "bounds": [
+        [
+          -0.05291297659277916,
+          -0.08082160353660583,
+          0.9550012350082397
+        ],
+        [
+          0.05291297659277916,
+          0.05742812156677246,
+          1.1379032135009766
+        ]
+      ],
+      "meshes": 23,
+      "names": [
+        "Helm.Brow.Finial",
+        "Helm.Brow.Wing.L",
+        "Helm.Brow.Wing.R",
+        "Helm.BrowRay.L",
+        "Helm.BrowRay.R",
+        "Helm.Coif",
+        "Helm.Crest",
+        "Helm.Crown",
+        "Helm.CrownRay.L",
+        "Helm.CrownRay.R",
+        "Helm.Flare.L",
+        "Helm.Flare.R",
+        "Helm.Hook.L",
+        "Helm.Hook.R",
+        "Helm.Nape.L",
+        "Helm.Nape.R",
+        "Helm.Occiput.L",
+        "Helm.Occiput.R",
+        "Helm.Spur.L",
+        "Helm.Spur.R",
+        "Helm.Temple.L",
+        "Helm.Temple.R",
+        "Helm.Visor"
+      ],
+      "blender": "5.3.1",
+      "file": "center.glb",
+      "sha256": "b05162743abe3ed805e5ffe92e0984f35d8a45a83ea22aa28d113cc04ec0701e",
+      "bytes": 3719068
+    }
+  }
+}

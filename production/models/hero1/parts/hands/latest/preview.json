@@ -1,0 +1,166 @@
+{
+  "source": "production/.local/hero1/hands/v5/model.blend",
+  "sha256": "c611a40faad9f328c77c95250f7dfec4311b4305ccd3e0f4d58657049f665cc8",
+  "profile": {
+    "frame": "hero1/hands/rest-m",
+    "objects": {
+      "left": {
+        "collection": "13 | Gauntlet.L"
+      },
+      "right": {
+        "collection": "13 | Gauntlet.R"
+      }
+    },
+    "mirrored": [
+      "right"
+    ]
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.2523306608200073,
+          -0.05615178123116493,
+          0.5109588503837585
+        ],
+        [
+          0.3168516755104065,
+          0.029837917536497116,
+          0.6510858535766602
+        ]
+      ],
+      "meshes": 52,
+      "names": [
+        "Flute.-0.5.L",
+        "Flute.0.5.L",
+        "Flute.0.L",
+        "Glove.L",
+        "Index.1.Joint.L",
+        "Index.1.L",
+        "Index.2.Joint.L",
+        "Index.2.L",
+        "Index.3.Joint.L",
+        "Index.3.L",
+        "Index.Knuckle.L",
+        "Little.1.Joint.L",
+        "Little.1.L",
+        "Little.2.Joint.L",
+        "Little.2.L",
+        "Little.3.Joint.L",
+        "Little.3.L",
+        "Little.Knuckle.L",
+        "Metacarpal.L",
+        "Middle.1.Joint.L",
+        "Middle.1.L",
+        "Middle.2.Joint.L",
+        "Middle.2.L",
+        "Middle.3.Joint.L",
+        "Middle.3.L",
+        "Middle.Knuckle.L",
+        "Palm.Boss.L",
+        "Palm.Grip.L",
+        "Palm.Heel.L",
+        "Palm.ThumbSaddle.L",
+        "Palm.ThumbWeb.L",
+        "Ring.1.Joint.L",
+        "Ring.1.L",
+        "Ring.2.Joint.L",
+        "Ring.2.L",
+        "Ring.3.Joint.L",
+        "Ring.3.L",
+        "Ring.Knuckle.L",
+        "Rivet.0.L",
+        "Rivet.1.L",
+        "Rivet.2.L",
+        "Rivet.3.L",
+        "Rivet.4.L",
+        "Rivet.5.L",
+        "Rivet.6.L",
+        "Rivet.7.L",
+        "Thumb.1.Joint.L",
+        "Thumb.1.L",
+        "Thumb.2.Joint.L",
+        "Thumb.2.L",
+        "Thumb.3.Joint.L",
+        "Thumb.3.L"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "4cccaaf0040da6711b65143b7b51ef458de2702cc95191729e69cf964ff4e488",
+      "bytes": 1239780
+    },
+    "right": {
+      "bounds": [
+        [
+          -0.3168516755104065,
+          -0.05615178123116493,
+          0.5109588503837585
+        ],
+        [
+          -0.2523306608200073,
+          0.029837917536497116,
+          0.6510858535766602
+        ]
+      ],
+      "meshes": 52,
+      "names": [
+        "Flute.-0.5.R",
+        "Flute.0.5.R",
+        "Flute.0.R",
+        "Glove.R",
+        "Index.1.Joint.R",
+        "Index.1.R",
+        "Index.2.Joint.R",
+        "Index.2.R",
+        "Index.3.Joint.R",
+        "Index.3.R",
+        "Index.Knuckle.R",
+        "Little.1.Joint.R",
+        "Little.1.R",
+        "Little.2.Joint.R",
+        "Little.2.R",
+        "Little.3.Joint.R",
+        "Little.3.R",
+        "Little.Knuckle.R",
+        "Metacarpal.R",
+        "Middle.1.Joint.R",
+        "Middle.1.R",
+        "Middle.2.Joint.R",
+        "Middle.2.R",
+        "Middle.3.Joint.R",
+        "Middle.3.R",
+        "Middle.Knuckle.R",
+        "Palm.Boss.R",
+        "Palm.Grip.R",
+        "Palm.Heel.R",
+        "Palm.ThumbSaddle.R",
+        "Palm.ThumbWeb.R",
+        "Ring.1.Joint.R",
+        "Ring.1.R",
+        "Ring.2.Joint.R",
+        "Ring.2.R",
+        "Ring.3.Joint.R",
+        "Ring.3.R",
+        "Ring.Knuckle.R",
+        "Rivet.0.R",
+        "Rivet.1.R",
+        "Rivet.2.R",
+        "Rivet.3.R",
+        "Rivet.4.R",
+        "Rivet.5.R",
+        "Rivet.6.R",
+        "Rivet.7.R",
+        "Thumb.1.Joint.R",
+        "Thumb.1.R",
+        "Thumb.2.Joint.R",
+        "Thumb.2.R",
+        "Thumb.3.Joint.R",
+        "Thumb.3.R"
+      ],
+      "blender": "5.3.1",
+      "file": "right.glb",
+      "sha256": "7ab832b736c129da1a87c0bd84a1bfd52ee8e06b2f9560d8ea822086c17b010c",
+      "bytes": 1254996
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "source": "production/.local/hero1/cape/v11/model.blend",
+  "sha256": "e516edb47bb2f602be8f533db572379251480f203953f2e91fe97c31d85e218e",
+  "profile": {
+    "frame": "hero1/cape/rest-m",
+    "objects": {
+      "center": {
+        "collection": "12 | Cape"
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "center": {
+      "bounds": [
+        [
+          -0.2686178386211395,
+          -0.1229957863688469,
+          0.044212181121110916
+        ],
+        [
+          0.270477294921875,
+          0.2505381405353546,
+          1.1586004495620728
+        ]
+      ],
+      "meshes": 3,
+      "names": [
+        "Cape | Ashen Pilgrim",
+        "Cape | Folded mantle",
+        "Hood"
+      ],
+      "blender": "5.3.1",
+      "file": "center.glb",
+      "sha256": "933433c910b894d71c6f43dfd786af1f62d0c0fa11d78c562d175e439207ca71",
+      "bytes": 11927052
+    }
+  }
+}

@@ -134,11 +134,5 @@ def publish(root, model, part, version, blend, changes, evidence, blender):
         if record!=Model.load(root,model):
             raise ValueError('Manifest changed during publish')
         write(ready/'version.json',asdict(revision))
-        install(scratch,home,store,version)
-        try:
-            Revision.read(root,dest)
-        except Exception:
-            dest.rename(ready)
-            (store/version).rename(snap)
-            raise
+        install(scratch,home,store,version,lambda: Revision.read(root,dest))
         return dict(id=revision.id,meshes=sum(v['meshes'] for v in files.values()))
