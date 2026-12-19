@@ -2,6 +2,7 @@ extends SceneTree
 
 const BeachPatch = preload("res://scripts/environment/beach_patch.gd")
 const BeachParts = preload("res://scripts/environment/beach_parts.gd")
+const FlameSites = preload("res://scripts/environment/flame_sites.gd")
 const PropRecipes = preload("res://scripts/environment/prop_recipes.gd")
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
 const MeshBatch = preload("res://scripts/environment/mesh_batch.gd")
@@ -47,6 +48,42 @@ func _check_export() -> void:
 	source.rock.uv[0] = uv
 	source.frond.erase("leaf")
 	_check(parts.decode_parts(source) == "frond.leaf", "missing leaflet coordinates")
+
+
+func _check_fire_blades(recipe: Dictionary) -> void:
+	var generator := BeachParts.new()
+	if not generator.load_parts():
+		_check(false, "load fire blade templates")
+		return
+	var material := ShaderMaterial.new()
+	material.set_shader_parameter("wind_response", 1.0)
+	material.set_shader_parameter("wind_stiffness", 0.5)
+	var sites := FlameSites.new()
+	for count in [1, 2, 12]:
+		var entry := recipe.duplicate(true)
+		entry.blades = count
+		entry.shape.type = "reed" if count == 12 else "fan"
+		var source: ArrayMesh = generator.build(entry, 1427, 0).body[0]
+		var ranges: Dictionary = source.get_meta(&"part_ranges")
+		_check(ranges.blade.size() == count, "only real blades are eligible")
+		if count == 12:
+			_check(ranges.has("reed_plume"), "keep the reed plume separate")
+		sites.bind(source, Vector3.ZERO, "grass", material)
+		var sheet := sites.surfaces[source]
+		sheet.finish()
+		sites.bind(source, Vector3.ZERO, "grass", material)
+		_check(sites.surfaces[source] == sheet and sites.tips[source].size() == 1, "reuse grass fire")
+		var points := _vertices(source)
+		var selected := {}
+		for point: Vector3 in sheet.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var k := points.find(point)
+			for i in ranges.blade.size():
+				var blade: Vector2i = ranges.blade[i]
+				if k >= blade.x and k < blade.x + blade.y:
+					selected[i] = true
+					break
+		var expected := [0, 4, 8] if count == 12 else range(count)
+		_check(selected.keys() == expected and sheet.strips == expected.size(), "distinct fire blades %s" % count)
 
 
 func _check_levels(part: Dictionary, label: String, totals: Array) -> void:
@@ -216,6 +253,7 @@ func _run() -> void:
 		quit(1)
 		return
 	_check_geometry(island)
+	_check_fire_blades(entries.sedge)
 	_check_projection(island.tuft)
 	_check_rock_groups()
 	_check_visibility()

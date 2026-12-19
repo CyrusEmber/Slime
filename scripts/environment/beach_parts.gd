@@ -3,13 +3,13 @@ extends RefCounted
 ## Build each recipe variant once from Blender's indexed parts, in Godot metres.
 const ShoreRock = preload("res://scripts/environment/shore_rock.gd")
 const SOURCE := "res://assets/models/beach_parts.json"
-const TYPES := {"stone": ["rock", "ledge", "split", "worn"], "grass": ["fan"], "palm": ["palm"], "shell": ["shell"]}
+const TYPES := {"stone": ["rock", "ledge", "split", "worn"], "grass": ["fan", "reed"], "palm": ["palm"], "shell": ["shell"]}
 const RANGES := {
 	"shell": {"width": [0.01, 0.5], "length": [0.01, 0.5], "height": [0.003, 0.2]},
 	"stone": {"width": [0.05, 8], "height": [0.05, 8], "depth": [0.05, 8], "roughness": [0, 0.15]},
 	"palm": {"height": [0.4, 12], "radius": [0.02, 1], "lean": [-1, 1], "bow": [-1, 1],
 			"fronds": [5, 28], "span": [0.2, 5], "droop": [0, 0.8]},
-	"fan": {"height": [0.03, 1.5], "width": [0.003, 0.25], "arch": [0.01, 1.5]},
+	"grass": {"height": [0.03, 1.5], "width": [0.003, 0.25], "arch": [0.01, 1.5]},
 }
 const ROCK_OPTIONS := {
 	"beds": [1, 6], "rise": [0, 0.75], "dip": [-0.35, 0.35],
@@ -21,13 +21,15 @@ const ROCK_OPTIONS := {
 var _parts: Dictionary
 var _rng := RandomNumberGenerator.new()
 var _surfaces: Array[SurfaceTool] = []
+var _part_ranges := {}
+var _vertex_count := 0
 var _saturation := 1.0
 
 
 static func invalid_field(kind: String, shape: Variant) -> String:
 	if not shape is Dictionary or shape.get("type") not in TYPES[kind]:
 		return "type"
-	var limits: Dictionary = RANGES["stone" if kind == "stone" else shape.type].duplicate()
+	var limits: Dictionary = RANGES[kind].duplicate()
 	limits["value"] = [0.2, 1.5]
 	if shape.has("saturation"):
 		limits["saturation"] = [0.0, 1.0]
@@ -178,6 +180,8 @@ static func _is_number(value: Variant) -> bool:
 
 func _begin(levels: int) -> void:
 	_surfaces.clear()
+	_part_ranges = {}
+	_vertex_count = 0
 	for i in levels:
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -190,6 +194,8 @@ func _commit(tangents := false) -> Array[ArrayMesh]:
 		if tangents:
 			surface.generate_tangents()
 		meshes.append(surface.commit())
+	if not _part_ranges.is_empty():
+		meshes[0].set_meta(&"part_ranges", _part_ranges)
 	return meshes
 
 
@@ -204,6 +210,8 @@ func build(entry: Dictionary, seed_value: int, index: int) -> Dictionary:
 			_shell(entry.shape)
 		"grass":
 			_grass(entry.shape, int(entry.blades))
+			if entry.shape.type == "reed" and index == 0:
+				_reed_plume(entry.shape)
 			if index == 0:
 				var heading := _rng.randf() * TAU
 				for i in int(entry.shape.get("blooms", 0)):
@@ -214,8 +222,10 @@ func build(entry: Dictionary, seed_value: int, index: int) -> Dictionary:
 
 
 func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grain := -1.0) -> void:
-	var points: PackedVector3Array = _parts[id].vertices
-	var indices: PackedInt32Array = _parts[id].indices
+	# The plume reuses the blade template but has its own range, above the leaves.
+	var template: Dictionary = _parts["blade" if id == "reed_plume" else id]
+	var points: PackedVector3Array = template.vertices
+	var indices: PackedInt32Array = template.indices
 	if id == "fibres":
 		var count: int = _parts.fibres.strand_count
 		indices = indices.slice(0, roundi(count * grain) * (indices.size() / count))
@@ -225,7 +235,7 @@ func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grai
 	var uvs := PackedVector2Array()
 	var colors := PackedColorArray()
 	var normals := PackedVector3Array()
-	var leaf: PackedVector3Array = _parts[id].get("leaf", PackedVector3Array())
+	var leaf: PackedVector3Array = template.get("leaf", PackedVector3Array())
 	normals.resize(points.size())
 	for i in points.size():
 		var p := points[i]
@@ -254,8 +264,13 @@ func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grai
 			normals[indices[i + j]] += normal
 	# Share the deformation and smooth normals across LODs. Recompute the wrap
 	# per emitted triangle so coarser bark rings still cross the short UV arc.
+	# LOD0 emits one vertex per index. Keep each blade, root and frond identifiable.
+	if not _part_ranges.has(id):
+		_part_ranges[id] = []
+	_part_ranges[id].append(Vector2i(_vertex_count, indices.size()))
+	_vertex_count += indices.size()
 	for level in _surfaces.size():
-		var selected: PackedInt32Array = indices if level == 0 else _parts[id].lods[level - 1]
+		var selected: PackedInt32Array = indices if level == 0 else template.lods[level - 1]
 		if level > 0 and id == "fibres":
 			var count: int = _parts.fibres.strand_count
 			selected = selected.slice(0, roundi(count * grain) * (selected.size() / count))
@@ -378,6 +393,30 @@ func _grass(s: Dictionary, blades: int) -> void:
 			c = c.lerp(tip, smoothstep(0.31, 1.02, p.x + p.y * 0.43))
 			return c.lerp(Color("a07c3a").srgb_to_linear(), straw) * light
 		_add("blade", curve, pigment, 0.72)
+
+
+func _reed_plume(s: Dictionary) -> void:
+	# Cross two folded blades for the stem. The loose panicle bends with the stem tip.
+	var axis := Basis(Vector3.UP, _rng.randf() * TAU)
+	var height := float(s.height) * 1.24
+	var curve := func(t: float) -> Vector3:
+		return axis * Vector3(0.19 * t * t * t, t, 0.0) * height
+	for i in 2:
+		var side := axis.x if i == 0 else axis.z
+		var stem := func(p: Vector3) -> Vector3:
+			return curve.call(p.x) + side * p.z * 0.007
+		_add("reed_plume", stem, func(_p): return Color("88742d").srgb_to_linear(), 0.8)
+	for i in 11:
+		var base := 0.76 + 0.019 * i
+		var spray := axis * Vector3.RIGHT.rotated(Vector3.UP, i * 2.39996)
+		var length := 0.17 - 0.006 * i
+		var spike := func(p: Vector3) -> Vector3:
+			var t := sqrt(p.x)
+			return (curve.call(base + length * t)
+					+ length * height * (spray * t * 0.40 + spray.cross(Vector3.UP) * p.z * 0.081))
+		var straw := func(p: Vector3) -> Color:
+			return Color("a07c3a").srgb_to_linear().lerp(Color("ffe2a6").srgb_to_linear(), sqrt(p.x))
+		_add("reed_plume", spike, straw, 0.8)
 
 
 func _shell(s: Dictionary) -> void:
