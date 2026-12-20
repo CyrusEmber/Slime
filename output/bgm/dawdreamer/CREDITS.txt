@@ -1,0 +1,5 @@
+Slime: piano and electronic sketches, 96 BPM. Rendered with DawDreamer 0.9.0.
+
+Piano samples: Salamander Grand Piano V2 (Yamaha C5) by Alexander Holm. CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ via https://github.com/Tonejs/audio/tree/master/salamander . Excerpted, aligned, retuned for neighboring keys, sequenced and mixed with reverb.
+
+The electronic sketch uses no piano samples.

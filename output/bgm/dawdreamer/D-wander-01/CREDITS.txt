@@ -1,0 +1,3 @@
+Wander | D 153256 | A major - A minor - A Dorian - A major. Separate right and left hand MIDI tracks.
+Salamander Grand Piano by Alexander Holm, CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ via https://github.com/Tonejs/audio/tree/master/salamander . Aligned, transposed, sequenced and reverberated.
+Run python render.py NEW_FOLDER with numpy, soundfile, mido and dawdreamer 0.9.0.

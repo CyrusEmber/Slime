@@ -1,0 +1,5 @@
+Original Slime theme sketches I-L. Solo piano. DawDreamer 0.9.0.
+Salamander Grand Piano V2, Yamaha C5, recorded by Alexander Holm, CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+Source: https://github.com/Tonejs/audio/tree/master/salamander . Excerpted, retuned for adjacent keys, shaped, sequenced and rendered with room reverb.
+I, J, K and L have 8 bars each. MIDI track 1 is the tempo map, track 2 the melody, track 3 the accompaniment. Audio adds key release, subtle timing and room sound.
+To render again: Python 3.12 with numpy, soundfile, mido and dawdreamer==0.9.0. Pass an empty working directory and a new output folder to render.py. The samples are downloaded separately by the script.

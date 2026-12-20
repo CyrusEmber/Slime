@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音效对比 · Slime</title>
+<style>
+:root{color-scheme:dark;--gold:#edc18b;--line:#414145;--dim:#b2afac}
+*{box-sizing:border-box}
+body{margin:0;background:#18181b;color:#f2eee7;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(930px,94%);margin:4vh auto}
+header,nav,footer,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:18px}
+a{color:var(--gold);text-decoration:none}
+h1{font-size:24px;margin:0 auto 0 8px}
+small,p,output{color:var(--dim);font-size:14px}
+button,select{cursor:pointer;color:inherit;font:inherit;background:#252528;border:1px solid var(--line);border-radius:8px;padding:9px 15px}
+button:hover,select:hover{border-color:var(--gold)}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true],#both{color:#241e17;background:var(--gold);border-color:var(--gold);font-weight:600}
+nav{margin:24px 0 14px}
+article{background:#212124;border:1px solid var(--line);border-radius:14px;padding:18px;margin:12px 0;--accent:var(--gold)}
+#B{--accent:#89d8bd}
+article.active{border-color:var(--accent)}
+strong{font-size:22px;color:var(--accent);width:24px}
+select{flex:1;min-width:0;max-width:320px}
+article button{margin-left:auto;color:var(--accent)}
+canvas{display:block;width:100%;height:100px;margin-top:14px;background:#19191c;border-radius:8px}
+footer{padding:12px 0}
+label{cursor:pointer;display:flex;gap:5px;align-items:center}
+input{accent-color:var(--gold)}
+#status{margin-left:auto}
+#error{color:#ffb294}
+@media(max-width:600px){main{margin:16px auto}header small{display:none}button,select{padding:7px 9px}article{padding:12px}output{order:4;width:100%}canvas{height:66px;margin-top:6px}#status{width:100%}nav{gap:6px;margin-top:14px}}
+</style>
+<main>
+<header><a href="/">‹ 返回看板</a><h1>音效对比</h1><small>原始史莱姆</small></header>
+<nav aria-label="音效分类"></nav>
+<p id="hint"></p>
+<article id="A"><div class="row"><strong>A</strong><select aria-label="A 版本"></select><output></output><button disabled>▶ 播放 A</button></div><canvas></canvas></article>
+<article id="B"><div class="row"><strong>B</strong><select aria-label="B 版本"></select><output></output><button disabled>▶ 播放 B</button></div><canvas></canvas></article>
+<footer>
+<button disabled id="both">▶ 连听 A → B</button><button disabled id="stop">停止</button>
+<label><input type="checkbox" id="loop">循环</label>
+<label title="对齐两段录音的均方根电平，限制峰值以免削波"><input type="checkbox" id="match" checked>音量匹配</label>
+<small role="status" id="status"></small>
+</footer>
+<div id="error" role="alert"></div>
+<small>按 A 或 B 从头试听，空格连听或停止。波形使用相同时间刻度，音量匹配仅影响试听。</small>
+</main>
+<script>
+const $=s=>document.querySelector(s)
+const sides=[...document.querySelectorAll('article')].map(el=>({
+ el,select:el.querySelector('select'),button:el.querySelector('button'),canvas:el.querySelector('canvas')
+}))
+const context=new AudioContext(), cache=new Map()
+let generation=0, source, timer, animation, current, started, span
+async function decode(url){
+ if(cache.has(url))return cache.get(url)
+ const response=await fetch(url)
+ if(!response.ok)throw Error('下载失败')
+ const buffer=await context.decodeAudioData(await response.arrayBuffer())
+ let power=0,peak=0
+ for(let c=0;c<buffer.numberOfChannels;c++){
+  const samples=buffer.getChannelData(c)
+  for(const x of samples){power+=x*x;peak=Math.max(peak,Math.abs(x))}
+ }
+ const clip={buffer,peak,rms:Math.sqrt(power/(buffer.length*buffer.numberOfChannels))}
+ cache.set(url,clip)
+ return clip
+}
+function draw(side,elapsed){
+ const {canvas,clip}=side
+ if(!clip)return
+ const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height
+ ctx.clearRect(0,0,w,h)
+ ctx.fillStyle='#38383b'
+ ctx.fillRect(0,h/2,w,1)
+ ctx.fillStyle=getComputedStyle(side.el).getPropertyValue('--accent')
+ side.bars.forEach((v,i)=>ctx.fillRect(i*4,h/2-v,3,2*v))
+ if(elapsed!=null){
+  ctx.fillStyle='#ffffff19'
+  ctx.fillRect(0,0,w*elapsed/span,h)
+  ctx.fillStyle='white'
+  ctx.fillRect(w*elapsed/span,0,3,h)
+ }
+}
+function prepare(side){
+ const {canvas,clip}=side
+ canvas.width=1600
+ canvas.height=180
+ const samples=clip.buffer.getChannelData(0),step=span*clip.buffer.sampleRate/400
+ side.bars=[]
+ for(let i=0;i<400;i++){
+  let peak=0
+  for(let j=Math.floor(i*step);j<Math.min(samples.length,(i+1)*step);j++)peak=Math.max(peak,Math.abs(samples[j]))
+  side.bars.push(peak*82/Math.max(.0001,clip.peak))
+ }
+ side.el.querySelector('output').textContent=clip.buffer.duration.toFixed(3)+' 秒'
+ draw(side)
+}
+function stop(){
+ clearTimeout(timer)
+ cancelAnimationFrame(animation)
+ if(source){source.onended=null;source.stop();source.disconnect();source=null}
+ if(current){current.el.classList.remove('active');draw(current);current=null}
+ $('#stop').disabled=true
+ $('#status').textContent=''
+}
+function play(order,index=0){
+ stop()
+ if($('#both').disabled)return
+ context.resume().catch(()=>$('#error').textContent='浏览器未允许播放音频。')
+ const side=sides[order[index]],clip=side.clip
+ const gain=context.createGain()
+ if($('#match').checked){
+  const target=Math.min(.1,...sides.map(({clip:c})=>.94*c.rms/Math.max(.0001,c.peak)))
+  gain.gain.value=target/Math.max(.0001,clip.rms)
+ }
+ source=context.createBufferSource()
+ source.buffer=clip.buffer
+ source.connect(gain).connect(context.destination)
+ current=side
+ side.el.classList.add('active')
+ $('#stop').disabled=false
+ $('#status').textContent='正在播放 '+side.el.id
+ source.onended=()=>{
+  stop()
+  if(index+1<order.length||$('#loop').checked){
+   $('#stop').disabled=false
+   $('#status').textContent='即将播放 '+sides[order[(index+1)%order.length]].el.id
+   timer=setTimeout(()=>play(order,(index+1)%order.length),400)
+  }
+ }
+ started=context.currentTime
+ source.start()
+ function tick(){
+  draw(side,context.currentTime-started)
+  animation=requestAnimationFrame(tick)
+ }
+ tick()
+}
+async function load(){
+ stop()
+ const id=++generation
+ $('#error').textContent=''
+ $('#both').disabled=true
+ for(const side of sides){
+  side.button.disabled=true
+  side.el.querySelector('output').textContent='载入中…'
+  side.canvas.width=1600
+ }
+ try{
+  const clips=await Promise.all(sides.map(s=>decode(s.select.value)))
+  if(id!==generation)return
+  span=Math.max(...clips.map(c=>c.buffer.duration))
+  sides.forEach((side,i)=>{side.clip=clips[i];prepare(side);side.button.disabled=false})
+  $('#both').disabled=false
+ }catch{
+  if(id!==generation)return
+  for(const side of sides)side.el.querySelector('output').textContent=''
+  $('#error').textContent='录音读取失败，请检查文件或切换版本。'
+ }
+}
+function choose(button,entries){
+ for(const tab of $('nav').children)tab.setAttribute('aria-pressed',tab===button)
+ const mix=button.textContent==='实机混音'
+ const walk=button.textContent==='树林到海边'
+ const wind=button.textContent==='林间风声'||button.textContent==='海岛风声实录'||walk
+ const swim=button.textContent==='水面划动'||button.textContent==='游泳实录'
+ $('header small').textContent=wind?'海岛环境':swim?'水形态':'原始史莱姆'
+ $('#hint').textContent=mix?'蠕动 → 起跳 → 落地。默认对比第三轮同场录音，动作时间略有差异。':'单独试听动作素材。只列出改动过的版本，起跳和落地原版取第一个变体。'
+ if(wind)$('#hint').textContent=button.textContent==='林间风声'
+  ?'14 秒立体声循环。林缘风声先起，枝叶沙沙声稍后跟上。'
+  :'海岛实机录音。微风逐渐增强，再减弱至无风。取消音量匹配可听游戏原始电平。'
+ if(walk)$('#hint').textContent='同一路线实录 · 林下出发，约 6 秒走到沙滩，9 秒到水边。取消音量匹配可保留游戏电平。'
+ if(swim)$('#hint').textContent=button.textContent==='水面划动'
+  ?'7 秒循环素材。实机中划水声的音量和音高随游速变化。'
+  :'水形态实录 · 向右游，约第 4 秒松开，随后向左游回。留意滑行到停下时的水声。'
+ sides.forEach((side,i)=>{
+  side.select.replaceChildren(...entries.map(e=>new Option(e.label,e.url)))
+  side.select.selectedIndex=i?entries.length-1:mix?Math.max(0,entries.length-2):0
+ })
+ load()
+}
+sides.forEach((side,i)=>{
+ side.button.onclick=()=>play([i])
+ side.select.onchange=load
+})
+$('#both').onclick=()=>play([0,1])
+$('#stop').onclick=stop
+$('#match').onchange=stop
+window.addEventListener('pagehide',stop)
+window.addEventListener('keydown',e=>{
+ if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('select,input'))return
+ if(e.code==='KeyA'||e.code==='KeyB')play([e.code==='KeyA'?0:1])
+ if(e.code==='Space'){e.preventDefault();$('#stop').disabled?play([0,1]):stop()}
+})
+fetch('/api/sfx').then(r=>r.json()).then(catalog=>{
+ for(const [name,entries] of Object.entries(catalog)){
+  const button=document.createElement('button')
+  button.textContent=name
+  button.disabled=entries.length<2
+  if(button.disabled)button.title='本机缺少对比录音'
+  button.onclick=()=>choose(button,entries)
+  $('nav').append(button)
+ }
+ function selectFromLink(){
+  const requested={'#wind':'林间风声','#island':'海岛风声实录','#walk':'树林到海边',
+                   '#stroke':'水面划动','#swim':'游泳实录'}[location.hash]
+  const first=[...$('nav').children].find(b=>!b.disabled&&b.textContent===requested)||$('nav button:enabled')
+  if(first)first.click()
+  else $('#error').textContent='本机还没有可对比的音效版本。'
+ }
+ window.addEventListener('hashchange',selectFromLink)
+ selectFromLink()
+}).catch(()=>$('#error').textContent='无法读取音效目录，请重新加载看板。')
+</script>
+</html>

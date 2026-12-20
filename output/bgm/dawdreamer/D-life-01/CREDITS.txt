@@ -1,0 +1,6 @@
+Slime - D 153256 / O4. 108 BPM. Piano, cello, child, civilization, bass, percussion, arp and pad.
+Piano - Salamander Grand Piano V2, Yamaha C5 by Alexander Holm. CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ sourced via https://github.com/Tonejs/audio/tree/master/salamander . Excerpted, aligned, retuned, filtered and sequenced with delay and reverb.
+Solo cello - Kamila Borowiak, Karoryfer x bigcat Cello v1.001 https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello . Excerpted, retuned, rephrased and mixed with programmed vibrato. Samples are downloaded separately. No recordings of the reference songs were used.
+The MIDI tracks carry the pitched parts and core beat. Synthesis, human timing, transition sounds, layers and mix are in render.py. Each score has a written ending. finale.wav presents bars 43 to 46.
+To reproduce on Windows use Python 3.12 with pip install dawdreamer==0.9.0 mido==1.3.3 numpy==2.3.5 scipy==1.16.3 soundfile==0.14.0
+Run python render.py work new-output where work is an existing empty directory and new-output does not exist yet. The script downloads the samples into work.

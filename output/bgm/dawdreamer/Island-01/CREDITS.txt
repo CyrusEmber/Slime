@@ -1,0 +1,9 @@
+Slime OST · Island 01
+01 Birth / 初生 · 1:02
+02 Wanderer / 远行 · 1:56 · A major, A Dorian, A major · 88 BPM
+Piano samples: Salamander Grand Piano V2 (Yamaha C5), Alexander Holm, CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ via https://github.com/Tonejs/audio/tree/master/salamander . Trimmed, transposed, filtered, layered, sequenced and mixed with reverb.
+Environment: Slime assets/audio/wind.ogg and surf.ogg.
+Cello: Muse Strings, Violoncello (Solo), MusicXML rendered with MuseScore Studio.
+Bass: Ample Bass P Lite II hosted in DawDreamer. Sky: original oscillators. Reverb: Pedalboard.
+Run render.py from project root with the local instrument dependencies. --score rebuilds the cello score only. Re-export Cello.wav through MuseScore with the MuseSounds profile before remixing a changed score.
+Wanderer.mid contains piano and bass. Cello.musicxml holds the bowed line. The five aligned pre-master stems Piano, Strings, Bass, Sky, Shore belong to Wanderer.

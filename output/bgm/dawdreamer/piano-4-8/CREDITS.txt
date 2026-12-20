@@ -1,0 +1,9 @@
+Original piano themes | 88 BPM | A major, A natural minor, A major.
+Salamander Grand Piano by Alexander Holm, CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ via https://github.com/Tonejs/audio/tree/master/salamander . Aligned, transposed, sequenced and reverberated.
+Run python render.py NEW_FOLDER with numpy, soundfile, mido and dawdreamer 0.9.0.
+A 3152
+B 1235
+C 31256
+D 153256
+E 3358653
+F 12353152

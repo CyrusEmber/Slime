@@ -1,0 +1,10 @@
+Wanderer · 88 BPM · A Field / B Starlight / C Horizon
+A and C use Muse Guitars Vol 1 Acoustic Steel Picked. A adds Ganjo by itsclipping (CC0, https://github.com/sfzinstruments/ganjo).
+B adds original stereo synthesizer arpeggios, pads and sub bass. C uses Electric LP - Clean and Big Kit (MuseSounds).
+The three mixes use the same Island-01 piano and cello stems. Source credits follow.
+Piano samples: Salamander Grand Piano V2 (Yamaha C5), Alexander Holm, CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ via https://github.com/Tonejs/audio/tree/master/salamander . Trimmed, transposed, filtered, layered, sequenced and mixed with reverb.
+Environment: Slime assets/audio/wind.ogg and surf.ogg.
+Cello: Muse Strings, Violoncello (Solo), MusicXML rendered with MuseScore Studio.
+Bass: Ample Bass P Lite II hosted in DawDreamer. Sky: original oscillators. Reverb: Pedalboard.
+
+From project root run render.py --score to write Steel, Clean and Kit MIDI. Render these with MuseScore 4 --sound-profile MuseSounds to same-name WAV files. Run render.py to mix using Island-01 stems and the local sample library. ABC.wav compares bars 25–32 of each mix in sequence.

@@ -1,0 +1,25 @@
+{
+  "bpm": 88,
+  "firstBeat": 0.48,
+  "sections": {
+    "启程": 0,
+    "探索": 8,
+    "转调": 16,
+    "展开": 24,
+    "归静": 32
+  },
+  "duration": 116,
+  "tracks": [
+    "piano",
+    "cello",
+    "steel",
+    "banjo",
+    "clean",
+    "arp",
+    "pad",
+    "sky",
+    "bass",
+    "sub",
+    "kit"
+  ]
+}

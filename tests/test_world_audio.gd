@@ -1,0 +1,103 @@
+extends "res://tests/test_phase_three.gd"
+
+const Sounds := preload("res://data/GameAudio.tres")
+
+
+func _run() -> void:
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	root.add_child(entry)
+	current_scene = entry
+	await _ticks(45)
+	var island := entry.get_node("Islet")
+	var course: Node3D = island.course
+	var state: Node3D = course.player_state
+	var bag: Node3D = course.resources
+	var audio := course.get_node("CourseAudio")
+	var motion := audio.get_node("Motion") as AudioStreamPlayer3D
+	var splash := audio.get_node("Splash") as AudioStreamPlayer3D
+	var surf := audio.get_node("Surf") as AudioStreamPlayer
+	var trees := audio.get_node("Canopy") as AudioStreamPlayer
+	for id in ["surf", "canopy"]:
+		var bounds := Sounds.distances(id)
+		_check(id + "_fade", Sounds.attenuation(id, bounds.x) == 1.0
+				and is_equal_approx(Sounds.attenuation(id, (bounds.x + bounds.y) * 0.5), 0.5)
+				and Sounds.attenuation(id, bounds.y) == 0.0)
+	var fire: Node3D = course.colony.campfire
+	var crackle := fire.get_node("Crackle") as AudioStreamPlayer3D
+	for stream: AudioStream in [Sounds.roll, Sounds.crawl, Sounds.surf, Sounds.campfire]:
+		_check("loop_" + stream.resource_path.get_file().get_basename(), stream.has_loop())
+	_check("quiet_den", not motion.playing and not surf.playing and not crackle.playing)
+	var record: AudioEffectRecord
+	if "--record" in OS.get_cmdline_user_args():
+		record = AudioEffectRecord.new()
+		AudioServer.add_bus_effect(0, record)
+		record.set_recording_active(true)
+
+	Input.action_press("move_forward")
+	await _ticks(58)
+	_check("crawl", motion.playing and motion.stream == Sounds.crawl and motion.volume_linear > 0.01)
+	Input.action_release("move_forward")
+	await _ticks(40)
+	_check("stop", not motion.playing)
+	state.spawn("stone", state.checkpoint)
+	await _ticks(22)
+	Input.action_press("move_forward")
+	await _ticks(70)
+	_check("roll", motion.playing and motion.stream == Sounds.roll and motion.volume_linear > 0.01)
+	Input.action_release("move_forward")
+	state.spawn("primitive", state.checkpoint)
+	await _ticks(30)
+	_check("new_body", not motion.playing and not splash.playing)
+
+	var gel: Node3D = bag.add_item("gel", state.body.body_center() + Vector3.FORWARD * 0.55)
+	await _press(&"cargo_collect")
+	_check("swallow", gel in bag.carried and audio.get_node("Swallow").playing)
+	await _ticks(32)
+	await _press(&"cargo_eat")
+	_check("digest", state.gel_time_left > 0 and audio.get_node("Digest").playing)
+	await _ticks(44)
+	_check("rejected_meal", not bag.eat_resource() and not audio.get_node("Digest").playing)
+	_check("rejected_pickup", not bag.collect_item(null) and not audio.get_node("Swallow").playing)
+
+	var lake: Vector2 = island.ORIGIN
+	state.spawn("primitive", Vector3(lake.x, 2.0, lake.y))
+	await _ticks(44)
+	_check("entry", splash.playing and not motion.playing and not surf.playing)
+	await _ticks(78)
+	_check("floating", not splash.playing and not surf.playing)
+	state.spawn("primitive", state.body.body_center())
+	await _ticks(18)
+	_check("wet_spawn", not splash.playing)
+
+	var beach: Vector2 = island.scale_point(lake + Vector2.RIGHT * island.RADII.x)
+	state.spawn("primitive", Vector3(beach.x, island.height_at(beach.x, beach.y) + 0.53, beach.y))
+	await _ticks(102)
+	_check("shore", surf.playing and surf.volume_linear > 0.1)
+	state.spawn("primitive", fire.safe_edge + Vector3.UP * 0.48)
+	await _ticks(65)
+	_check("inland", not surf.playing)
+	await _press(&"campfire_toggle")
+	await _ticks(75)
+	_check("burning", fire.lit and crackle.playing and crackle.max_distance == Sounds.campfire_range)
+	await _press(&"campfire_toggle")
+	await _ticks(24)
+	_check("extinguished", not fire.lit and not crackle.playing)
+	island.weather.change({"wind_speed": 8.5, "gust": 0.0})
+	var grove := Vector2(-18.4, 14.7)
+	state.spawn("primitive", Vector3(grove.x, island.height_at(grove.x, grove.y) + 0.54, grove.y))
+	await _ticks(95)
+	_check("grove", trees.playing and trees.volume_linear > 0.1 and not surf.playing)
+	Sounds.tune_distance("surf", 3.0, 25.0)
+	await _ticks(60)
+	_check("longer_reach", surf.playing and surf.volume_linear > 0.05)
+	Sounds.reset_cue("surf")
+	state.spawn("primitive", Vector3(-27.2, 0.55, 28.1))
+	await _ticks(95)
+	_check("open_beach", not trees.playing and surf.volume_linear > 0.25)
+	if record:
+		record.set_recording_active(false)
+		var wav := record.get_recording()
+		AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
+		if _passed:
+			_check("record", wav.save_to_wav("res://output/slime-world.wav") == OK)
+	quit(0 if _passed else 1)

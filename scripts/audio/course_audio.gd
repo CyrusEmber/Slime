@@ -1,0 +1,261 @@
+extends Node
+## One set of voices per play course. The body can be replaced during a meal.
+
+const Sounds := preload("res://data/GameAudio.tres")
+
+var _player: Node3D
+var _bag: Node3D
+var _motion: AudioStreamPlayer3D
+var _press: AudioStreamPlayer3D
+var _peel: AudioStreamPlayer3D
+var _patch := 0.0
+var _patch_wait := 0.0
+var _swallow: AudioStreamPlayer3D
+var _digest: AudioStreamPlayer3D
+var _splash: AudioStreamPlayer3D
+var _swim: AudioStreamPlayer3D
+var _dive: AudioStreamPlayer3D
+var _charge: AudioStreamPlayer3D
+var _blaze: AudioStreamPlayer3D
+var _charged := false
+var _previous_velocity := Vector3.ZERO
+var _impact_wait := 0.0
+var _surf := AudioStreamPlayer.new()
+var _canopy := AudioStreamPlayer.new()
+var _landscape: Node3D
+var _rigid := false
+var _radius := 0.5
+var _dry_time := 0.0
+var _music: AudioStreamPlayer
+
+
+func start_music() -> void:
+	_music = preload("res://scripts/audio/adaptive_music.gd").new()
+	_music.name = "Music"
+	add_child(_music)
+	_music.begin(_player.checkpoint)
+	_bag.injured.connect(_music.duck)
+	_bag.died.connect(_music.end_life)
+	_player.spawned.connect(_music.relocate)
+
+
+func setup(player: Node3D, bag: Node3D) -> void:
+	_player = player
+	_bag = bag
+	# Sample after the body's normal physics step, even after a form switch.
+	process_physics_priority = 10
+	_motion = Sounds.voice(self, "Motion", "crawl")
+	_press = Sounds.voice(self, "Press", "gel_press")
+	_peel = Sounds.voice(self, "Peel", "gel_peel")
+	_swallow = Sounds.voice(self, "Swallow", "swallow")
+	_digest = Sounds.voice(self, "Digest", "digest")
+	_splash = Sounds.voice(self, "Splash", "splash")
+	_swim = Sounds.voice(self, "Swim", "swim")
+	_dive = Sounds.voice(self, "Dive", "dive")
+	_charge = Sounds.voice(self, "Charge", "charge")
+	_blaze = Sounds.voice(self, "Blaze", "blaze")
+	_surf.name = "Surf"
+	Sounds.bind_voice(_surf, "surf")
+	add_child(_surf)
+	_canopy.name = "Canopy"
+	Sounds.bind_voice(_canopy, "canopy")
+	add_child(_canopy)
+	bag.swallowed.connect(_on_swallowed)
+	player.form_changed.connect(_on_form_changed)
+	player.transformed.connect(_on_transformed)
+	_on_form_changed(player.form_id, player.body)
+
+
+func _on_transformed(form: String, at: Vector3) -> void:
+	var id := "shift_" + form
+	if id in Sounds.GROUPS.Forms[1]:
+		Sounds.play_at(self, id, at)
+
+
+func _on_form_changed(form: String, body: Node3D) -> void:
+	_dry_time = 0.0
+	_previous_velocity = Vector3.ZERO
+	_charged = false
+	_charge.stop()
+	_charge.volume_linear = 0.0
+	_patch = 0.0
+	_patch_wait = 0.4
+	_press.stop()
+	_peel.stop()
+	_motion.stop()
+	_motion.volume_linear = 0.0
+	_rigid = body is RigidBody3D
+	_radius = float(_player.profiles[form].body.radius_m) * pow(_player.volume_ratio, 1.0 / 3.0)
+	var id := "roll" if _rigid else "crawl"
+	if _motion.get_meta(&"cue") != id:
+		Sounds.bind_voice(_motion, id)
+
+
+func _on_swallowed(at: Vector3, digested: bool) -> void:
+	var voice := _digest if digested else _swallow
+	voice.global_position = at
+	voice.play()
+
+
+func _jump_charge(body: Node3D, at: Vector3, delta: float) -> void:
+	var amount: float = body.get_node("Slime").jump_charge_fraction()
+	if amount >= 1.0 and not _charged:
+		Sounds.play_at(self, "charged", at)
+	_charged = amount >= 1.0
+	if amount == 0.0 and not _charge.playing:
+		return
+	_charge.global_position = at
+	if amount > 0.0:
+		_charge.pitch_scale = Sounds.pitch("charge") * lerpf(0.78, 1.5, amount)
+	# Let the completed chime come through on a held jump.
+	var level := 0.32 if _charged else smoothstep(0.05, 0.92, amount)
+	Sounds.fade_loop(_charge, level, delta / 0.075)
+
+
+func rigid_hit(normal: Vector3, incoming: Vector3) -> void:
+	var id := "ice_hit" if _player.form_id == "ice" else "stone_hit"
+	_impact(id, _player.body.body_center(), normal, incoming)
+
+
+func _soft_hit(body: Node3D, at: Vector3, velocity: Vector3) -> void:
+	# Soft bodies have no contact signal. Only query the world on abrupt slowdown,
+	# then require a wall within the deformed surface before sounding a bump.
+	var incoming := _previous_velocity * Vector3(1, 0, 1)
+	_previous_velocity = velocity
+	if _impact_wait > 0.0 or incoming.length_squared() < 1.0:
+		return
+	var direction := incoming.normalized()
+	if (incoming - velocity).dot(direction) < 0.12:
+		return
+	var reach: float = body.body_extent(direction) + 0.06
+	var ray := PhysicsRayQueryParameters3D.create(at, at + direction * reach,
+			body.body_collision_mask(), [body.body_rid()])
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty():
+		_impact("soft_bump", hit.position, hit.normal, incoming)
+
+
+func _impact(id: String, at: Vector3, normal: Vector3, incoming: Vector3) -> void:
+	var speed := -incoming.dot(normal)
+	if _impact_wait > 0.0 or normal.y >= 0.55 or speed < 1.0:
+		return
+	_impact_wait = 0.18
+	Sounds.play_at(self, id, at, clampf(speed / 5.0, 0.35, 1.0))
+
+
+func _water_motion(body: Node3D, at: Vector3, velocity: Vector3, speed: float, wet: bool, delta: float) -> void:
+	if not wet and not _swim.playing and not _dive.playing:
+		return
+	var depth := 0.0
+	var strength := 0.0
+	if wet:
+		# Reuse the body's sampled waterline. Ordinary surface bobbing is silent.
+		var level: float = _bag.water.level
+		var paddle_speed := 0.0
+		if _rigid:
+			level = body.weather_water_level()
+		else:
+			var slime := body.get_node("Slime")
+			paddle_speed = slime.motion_sample.get("paddle_speed", 0.0)
+			if is_instance_valid(slime.water_sampler):
+				var contacts: Node = slime.water_sampler.contacts
+				level = contacts.level + contacts.lift
+			# Allow for the surface stroke's dip before fading into underwater sound.
+			if paddle_speed > 0.0:
+				level -= _radius * 0.20
+		# Crossfade as the top of the slime passes through the surface.
+		depth = smoothstep(_radius * 0.85, _radius * 1.35, level - at.y)
+		var travel := maxf(paddle_speed, maxf(speed, absf(velocity.y) * depth))
+		strength = clampf((travel - 0.18) / 2.4, 0.0, 1.0)
+	_swim.global_position = at
+	_dive.global_position = at
+	_swim.pitch_scale = Sounds.pitch("swim") * (0.83 + strength * 0.32)
+	_dive.pitch_scale = Sounds.pitch("dive") * (0.88 + strength * 0.23)
+	Sounds.fade_loop(_swim, sqrt(strength * (1.0 - depth)), delta / 0.16)
+	Sounds.fade_loop(_dive, sqrt(strength * depth), delta / 0.22)
+
+
+func _gel_motion(slime: SoftBody3D, at: Vector3, wet: bool, delta: float) -> void:
+	var sample: Dictionary = slime.motion_sample
+	_patch_wait = maxf(_patch_wait - delta, 0.0)
+	if wet or sample.is_empty() or sample.contact_fraction <= 0.0:
+		_patch = 0.0
+		Sounds.fade_loop(_motion, 0.0, delta / 0.07)
+		return
+
+	# Power per kilogram. A loaded or enlarged body has more contact mass.
+	var slip: float = sample.floor_work / (delta * slime.total_mass)
+	var strain := smoothstep(0.13, 0.8, sample.strain_rate)
+	var friction := sqrt(clampf((slip - 0.045) / 6.0, 0.0, 1.0))
+	var pitch := 0.77 + 0.32 * friction + 0.21 * strain
+	_motion.pitch_scale = move_toward(_motion.pitch_scale, Sounds.pitch("crawl") * pitch, delta * 3.0)
+	Sounds.fade_loop(_motion, friction * (0.67 + 0.33 * strain), delta / 0.09)
+
+	# The lagging contact area detects a growing or peeling patch. Ignore a
+	# new landing (handled by the jump sounds) and stationary solver jitter.
+	var change: float = sample.contact_fraction - _patch
+	if _patch > 0.0 and _patch_wait <= 0.0 and absf(change) > 0.012 and (strain > 0.08 or friction > 0.15):
+		var voice := _press if change > 0.0 else _peel
+		var id := "gel_press" if change > 0.0 else "gel_peel"
+		voice.global_position = at
+		voice.pitch_scale = Sounds.pitch(id) * (0.86 + 0.35 * strain) * sqrt(0.5 / _radius)
+		voice.volume_linear = db_to_linear(Sounds.db(id)) * clampf(absf(change) * 14.0 + 0.4 * strain, 0.0, 1.0)
+		voice.play()
+		_patch_wait = 0.14
+	_patch = sample.contact_fraction if _patch == 0.0 else lerpf(_patch, sample.contact_fraction, 1.0 - exp(-delta / 0.075))
+
+
+func _physics_process(delta: float) -> void:
+	var body: Node3D = _player.body
+	var at: Vector3 = body.body_center()
+	var velocity: Vector3 = body.body_velocity()
+	_impact_wait = maxf(0.0, _impact_wait - delta)
+	if not _rigid:
+		_jump_charge(body, at, delta)
+		_soft_hit(body, at, velocity)
+	var fire_form: bool = _player.form_id == "fire"
+	var oil: bool = _bag.oil_reaction != null and _bag.oil_reaction.burning
+	var heat: float = body.get_node("Flames").intensity if fire_form else float(oil)
+	Sounds.fire_loop(_blaze, at, heat, delta, not fire_form)
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var wet: bool = body.touches_water()
+	_motion.global_position = at
+	if _rigid:
+		var moving: bool = body.body_is_grounded() and not wet
+		var strength := clampf((speed - 0.12) / 4.5, 0.0, 1.0) if moving else 0.0
+		var rate := Sounds.pitch("roll") * (0.76 + strength * 0.48)
+		_motion.pitch_scale = move_toward(_motion.pitch_scale, rate, delta * 2.0)
+		Sounds.fade_loop(_motion, sqrt(strength), delta / 0.12)
+	else:
+		_gel_motion(body.get_node("Slime"), at, wet, delta)
+	_water_motion(body, at, velocity, speed, wet, delta)
+
+	# Require sustained separation from the surface before another entry can sound.
+	if wet:
+		var entry_speed := maxf(-velocity.y, speed * 0.45)
+		if _dry_time >= 0.12 and entry_speed > 0.22:
+			_splash.global_position = at
+			_splash.volume_db = Sounds.db("splash") + linear_to_db(clampf(entry_speed / 4.5, 0.32, 1.0))
+			_splash.play()
+		_dry_time = 0.0
+	else:
+		_dry_time += delta
+
+	if _bag.terrain != null:
+		var point := Vector2(at.x, at.z)
+		var distance: float = _bag.terrain.coast_distance(point)
+		var shore := Sounds.attenuation("surf", distance)
+		Sounds.fade_loop(_surf, shore, delta / 0.8)
+		if not _landscape:
+			_landscape = _bag.terrain.get_node("SurvivalLandscape")
+		var weather: Node = _bag.terrain.weather
+		var canopy := INF
+		if weather:
+			_canopy.stream_paused = weather.state.held
+			if not weather.state.held:
+				canopy = _landscape.canopy_distance(point)
+				var trees := Sounds.attenuation("canopy", canopy)
+				Sounds.fade_loop(_canopy, trees * weather.breeze_strength(), delta / 0.8)
+		if _music and weather:
+			_music.observe(delta, at, speed, distance, canopy, weather.state.air.rain,
+					_bag.water.level, _bag.terrain, wet, oil)

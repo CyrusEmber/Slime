@@ -1,0 +1,184 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/game_audio.gd" id="bank"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_open.wav" id="ui_open"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_close.wav" id="ui_close"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_select.wav" id="ui_select"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_accept.wav" id="ui_accept"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_deny.wav" id="ui_deny"]
+[ext_resource type="AudioStream" path="res://assets/audio/pack_open.wav" id="pack_open"]
+[ext_resource type="AudioStream" path="res://assets/audio/pack_close.wav" id="pack_close"]
+[ext_resource type="AudioStream" path="res://assets/audio/pack_move.tres" id="pack_move"]
+[ext_resource type="AudioStream" path="res://assets/audio/pack_swap.wav" id="pack_swap"]
+[ext_resource type="AudioStream" path="res://assets/audio/pack_space.wav" id="pack_space"]
+[ext_resource type="AudioStream" path="res://assets/audio/pack_store.wav" id="pack_store"]
+[ext_resource type="AudioStream" path="res://assets/audio/pack_take.wav" id="pack_take"]
+[ext_resource type="AudioStream" path="res://assets/audio/spit.wav" id="spit"]
+[ext_resource type="AudioStream" path="res://assets/audio/pick_fruit.tres" id="pick_fruit"]
+[ext_resource type="AudioStream" path="res://assets/audio/pick_grain.tres" id="pick_grain"]
+[ext_resource type="AudioStream" path="res://assets/audio/pick_fungus.tres" id="pick_fungus"]
+[ext_resource type="AudioStream" path="res://assets/audio/pick_stone.tres" id="pick_stone"]
+[ext_resource type="AudioStream" path="res://assets/audio/pick_clay.wav" id="pick_clay"]
+[ext_resource type="AudioStream" path="res://assets/audio/plant_bed.wav" id="plant_bed"]
+[ext_resource type="AudioStream" path="res://assets/audio/sprout.wav" id="sprout"]
+[ext_resource type="AudioStream" path="res://assets/audio/ripe.wav" id="ripe"]
+[ext_resource type="AudioStream" path="res://assets/audio/harvest.wav" id="harvest"]
+[ext_resource type="AudioStream" path="res://assets/audio/grind.wav" id="grind"]
+[ext_resource type="AudioStream" path="res://assets/audio/pulp.wav" id="pulp"]
+[ext_resource type="AudioStream" path="res://assets/audio/soak.wav" id="soak"]
+[ext_resource type="AudioStream" path="res://assets/audio/blend.wav" id="blend"]
+[ext_resource type="AudioStream" path="res://assets/audio/substrate.wav" id="substrate"]
+[ext_resource type="AudioStream" path="res://assets/audio/swim.ogg" id="swim"]
+[ext_resource type="AudioStream" path="res://assets/audio/dive.ogg" id="dive"]
+[ext_resource type="AudioStream" path="res://assets/audio/whip.tres" id="whip"]
+[ext_resource type="AudioStream" path="res://assets/audio/marble.wav" id="marble"]
+[ext_resource type="AudioStream" path="res://assets/audio/water_hit.tres" id="water_hit"]
+[ext_resource type="AudioStream" path="res://assets/audio/arrow.wav" id="arrow"]
+[ext_resource type="AudioStream" path="res://assets/audio/hurt.wav" id="hurt"]
+[ext_resource type="AudioStream" path="res://assets/audio/flee.wav" id="flee"]
+[ext_resource type="AudioStream" path="res://assets/audio/bite.tres" id="bite"]
+[ext_resource type="AudioStream" path="res://assets/audio/birth.wav" id="birth"]
+[ext_resource type="AudioStream" path="res://assets/audio/delivery.wav" id="delivery"]
+[ext_resource type="AudioStream" path="res://assets/audio/rain.ogg" id="rain"]
+[ext_resource type="AudioStream" path="res://assets/audio/wind.ogg" id="wind"]
+[ext_resource type="AudioStream" path="res://assets/audio/canopy.ogg" id="canopy"]
+[ext_resource type="AudioStream" path="res://assets/audio/snow.ogg" id="snow"]
+[ext_resource type="AudioStream" path="res://assets/audio/build.wav" id="build"]
+[ext_resource type="AudioStream" path="res://assets/audio/kiln.wav" id="kiln"]
+[ext_resource type="AudioStream" path="res://assets/audio/ceramic.wav" id="ceramic"]
+[ext_resource type="AudioStream" path="res://assets/audio/break_wall.wav" id="break_wall"]
+[ext_resource type="AudioStream" path="res://assets/audio/crawl.ogg" id="crawl"]
+[ext_resource type="AudioStream" path="res://assets/audio/gel_press.wav" id="gel_press"]
+[ext_resource type="AudioStream" path="res://assets/audio/gel_peel.wav" id="gel_peel"]
+[ext_resource type="AudioStream" path="res://assets/audio/roll.ogg" id="roll"]
+[ext_resource type="AudioStream" path="res://assets/audio/swallow.tres" id="swallow"]
+[ext_resource type="AudioStream" path="res://assets/audio/digest.tres" id="digest"]
+[ext_resource type="AudioStream" path="res://assets/audio/splash.tres" id="splash"]
+[ext_resource type="AudioStream" path="res://assets/audio/surf.ogg" id="surf"]
+[ext_resource type="AudioStream" path="res://assets/audio/campfire.ogg" id="campfire"]
+[ext_resource type="AudioStream" path="res://assets/audio/jump.tres" id="jump"]
+[ext_resource type="AudioStream" path="res://assets/audio/squish.tres" id="squish"]
+[ext_resource type="AudioStream" path="res://assets/audio/water_jump.tres" id="water_jump"]
+[ext_resource type="AudioStream" path="res://assets/audio/water_land.tres" id="water_land"]
+[ext_resource type="AudioStream" path="res://assets/audio/fire_jump.tres" id="fire_jump"]
+[ext_resource type="AudioStream" path="res://assets/audio/fire_land.tres" id="fire_land"]
+[ext_resource type="AudioStream" path="res://assets/audio/stone_jump.tres" id="stone_jump"]
+[ext_resource type="AudioStream" path="res://assets/audio/stone_land.tres" id="stone_land"]
+[ext_resource type="AudioStream" path="res://assets/audio/rock_land.tres" id="rock_land"]
+[ext_resource type="AudioStream" path="res://assets/audio/ice_land.tres" id="ice_land"]
+[ext_resource type="AudioStream" path="res://assets/audio/shift_primitive.wav" id="shift_primitive"]
+[ext_resource type="AudioStream" path="res://assets/audio/shift_water.wav" id="shift_water"]
+[ext_resource type="AudioStream" path="res://assets/audio/shift_fire.wav" id="shift_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/shift_stone.wav" id="shift_stone"]
+[ext_resource type="AudioStream" path="res://assets/audio/shift_rock.wav" id="shift_rock"]
+[ext_resource type="AudioStream" path="res://assets/audio/shift_ice.wav" id="shift_ice"]
+[ext_resource type="AudioStream" path="res://assets/audio/shift_resonance.wav" id="shift_resonance"]
+[ext_resource type="AudioStream" path="res://assets/audio/charge.ogg" id="charge"]
+[ext_resource type="AudioStream" path="res://assets/audio/charged.wav" id="charged"]
+[ext_resource type="AudioStream" path="res://assets/audio/bow_draw.wav" id="bow_draw"]
+[ext_resource type="AudioStream" path="res://assets/audio/soft_bump.tres" id="soft_bump"]
+[ext_resource type="AudioStream" path="res://assets/audio/stone_hit.tres" id="stone_hit"]
+[ext_resource type="AudioStream" path="res://assets/audio/ice_hit.tres" id="ice_hit"]
+[ext_resource type="AudioStream" path="res://assets/audio/tree_fall.wav" id="tree_fall"]
+[ext_resource type="AudioStream" path="res://assets/audio/ignite.wav" id="ignite"]
+[ext_resource type="AudioStream" path="res://assets/audio/blaze.ogg" id="blaze"]
+[ext_resource type="AudioStream" path="res://assets/audio/brush_fire.ogg" id="brush_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/snuff.wav" id="snuff"]
+[ext_resource type="AudioStream" path="res://assets/audio/scald.tres" id="scald"]
+[ext_resource type="AudioStream" path="res://assets/audio/fall_hurt.wav" id="fall_hurt"]
+[ext_resource type="AudioStream" path="res://assets/audio/companion_hurt.wav" id="companion_hurt"]
+[ext_resource type="AudioStream" path="res://assets/audio/stagger.wav" id="stagger"]
+[ext_resource type="AudioStream" path="res://assets/audio/death.wav" id="death"]
+[ext_resource type="AudioStream" path="res://assets/audio/revive.wav" id="revive"]
+
+[resource]
+script = ExtResource("bank")
+ui_open = ExtResource("ui_open")
+ui_close = ExtResource("ui_close")
+ui_select = ExtResource("ui_select")
+ui_accept = ExtResource("ui_accept")
+ui_deny = ExtResource("ui_deny")
+pack_open = ExtResource("pack_open")
+pack_close = ExtResource("pack_close")
+pack_move = ExtResource("pack_move")
+pack_swap = ExtResource("pack_swap")
+pack_space = ExtResource("pack_space")
+pack_store = ExtResource("pack_store")
+pack_take = ExtResource("pack_take")
+spit = ExtResource("spit")
+pick_fruit = ExtResource("pick_fruit")
+pick_grain = ExtResource("pick_grain")
+pick_fungus = ExtResource("pick_fungus")
+pick_stone = ExtResource("pick_stone")
+pick_clay = ExtResource("pick_clay")
+plant_bed = ExtResource("plant_bed")
+sprout = ExtResource("sprout")
+ripe = ExtResource("ripe")
+harvest = ExtResource("harvest")
+grind = ExtResource("grind")
+pulp = ExtResource("pulp")
+soak = ExtResource("soak")
+blend = ExtResource("blend")
+substrate = ExtResource("substrate")
+swim = ExtResource("swim")
+dive = ExtResource("dive")
+whip = ExtResource("whip")
+marble = ExtResource("marble")
+water_hit = ExtResource("water_hit")
+arrow = ExtResource("arrow")
+hurt = ExtResource("hurt")
+flee = ExtResource("flee")
+bite = ExtResource("bite")
+birth = ExtResource("birth")
+delivery = ExtResource("delivery")
+rain = ExtResource("rain")
+wind = ExtResource("wind")
+canopy = ExtResource("canopy")
+snow = ExtResource("snow")
+build = ExtResource("build")
+kiln = ExtResource("kiln")
+ceramic = ExtResource("ceramic")
+break_wall = ExtResource("break_wall")
+crawl = ExtResource("crawl")
+gel_press = ExtResource("gel_press")
+gel_peel = ExtResource("gel_peel")
+roll = ExtResource("roll")
+swallow = ExtResource("swallow")
+digest = ExtResource("digest")
+splash = ExtResource("splash")
+surf = ExtResource("surf")
+campfire = ExtResource("campfire")
+jump = ExtResource("jump")
+squish = ExtResource("squish")
+water_jump = ExtResource("water_jump")
+water_land = ExtResource("water_land")
+fire_jump = ExtResource("fire_jump")
+fire_land = ExtResource("fire_land")
+stone_jump = ExtResource("stone_jump")
+stone_land = ExtResource("stone_land")
+rock_land = ExtResource("rock_land")
+ice_land = ExtResource("ice_land")
+shift_primitive = ExtResource("shift_primitive")
+shift_water = ExtResource("shift_water")
+shift_fire = ExtResource("shift_fire")
+shift_stone = ExtResource("shift_stone")
+shift_rock = ExtResource("shift_rock")
+shift_ice = ExtResource("shift_ice")
+shift_resonance = ExtResource("shift_resonance")
+charge = ExtResource("charge")
+charged = ExtResource("charged")
+bow_draw = ExtResource("bow_draw")
+soft_bump = ExtResource("soft_bump")
+stone_hit = ExtResource("stone_hit")
+ice_hit = ExtResource("ice_hit")
+tree_fall = ExtResource("tree_fall")
+ignite = ExtResource("ignite")
+blaze = ExtResource("blaze")
+brush_fire = ExtResource("brush_fire")
+snuff = ExtResource("snuff")
+scald = ExtResource("scald")
+fall_hurt = ExtResource("fall_hurt")
+companion_hurt = ExtResource("companion_hurt")
+stagger = ExtResource("stagger")
+death = ExtResource("death")
+revive = ExtResource("revive")
