@@ -24,6 +24,7 @@ owner_files:
   - scripts/gen/river_reach.gd
   - scripts/environment/crest_visibility.gd
   - scripts/environment/crest_host.gd
+  - tools/measure_island_water.gd
   - scripts/environment/crest_mesh.gd
   - scripts/environment/crest_contacts.gd
   - scripts/environment/crest_floating.gd
@@ -46,6 +47,8 @@ owner_files:
 
 # Water, reflections and ripples
 
+The Island preset maps the imported default scene layer to the dedicated shore layer (mask 2) for optional planar reflections. On each mirror refresh the camera passes its sampled plane height and the viewer's side to the island's sand, rock, bark and frond materials. Reflections keep geometry on the viewer's side of the plane. The wet-stone and scorch references stay at the configured water level. The main camera excludes mirror-only geometry. Other Crest profiles retain their imported masks. Check the reflection from both sides and the mirror toggle with `python tools/capture.py --fixed-fps 60 --script res://tests/test_island_lighting.gd`.
+
 The [island generator](islet-environment.md) binds water to the camera and player.
 
 | Scope | Entry and evidence |
@@ -60,7 +63,7 @@ The island uses Crest for both playable and review scenes. The water level and p
 
 ## DX12 island preview
 
-F5 and `./run-slime.ps1` use the island profile and three pattern textures in `data/island_water/`. An unresolved spectrum stops startup. The additional GM districts use the imported package data below. The Godot console identifies the graphics driver and reports `CREST_LIVE` when the arrays are published. See the [implementation record](../../openspec/changes/archive/2026-12-15-add-parametric-water/implementation.md#direct3d-12-preview) for the remaining differences.
+Sessions started with F5 use the island profile and three pattern textures in `data/island_water/`. An unresolved spectrum stops startup. The additional GM districts use the imported package data below. The Godot console identifies the graphics driver and reports `CREST_LIVE` when the arrays are published. See the [implementation record](../../openspec/changes/archive/2026-12-15-add-parametric-water/implementation.md#direct3d-12-preview) for the remaining differences.
 
 Open **F3 → Water** in the GM. Drag the native window by its title bar to any monitor. Overview groups travel, boat control, global water selection and the two shallow foam sliders. Crest edits the active preset. The window stays open during play. Press Esc in the game to release the mouse, then click the game view to resume mouse control. The Island preset adds DepthLod and FlowLod to DynamicWavesLod, AnimatedWavesLod and FoamLod. The isolated quiet test uses depth, dynamic waves and wave composition only.
 
@@ -68,7 +71,9 @@ Run the GPU fixture with `python tools/capture.py --script res://tests/test_cres
 
 The island uses one ocean and a single camera. The island supplies terrain and collision geometry. Crest Shallow Water 1.4.7 Beach reads the 1024 x 1024 main island bed (128 m at 0.125 m per cell) and incident waves before Dynamic Waves are added. It supplies displacement, flow and foam. Water > Overview > Shore foam in shallow water sets the percentage of Crest > Foam > Shore strength retained across the Beach mask and River margin, including distant cascades. The setting survives travel and preset switches within a session. The default 7.5% of Island strength 2 gives the original Beach strength of 0.15. Set 0% to suppress this source or 100% to keep its full strength. Shallow simulation foam independently scales new solver foam from 0% to 300%. At 100% Beach uses 0.5 and River uses 0.3. Previously emitted foam decays over time. Both sliders survive travel and global preset changes until restart. Breaking waves and local inputs remain additive. A 32 m River reach has its own prescribed inlet and 512 x 512 terrain, collision and solver grid. The bed extends the split-channel test procedurally. Exercise Beach and River in isolation with `python tools/capture.py --script res://tools/check_shallow_stage.gd`.
 
-On the ocean beach, thin moving water adds a flow-advected foam pattern controlled by Simulation foam. Shallow sheets use a shorter intersection fade and stronger volume shading. The solver reads incident elevations from array layer 0. Layer 1 records recent liquid coverage for the sand material, fading over four simulated seconds after retreat. The trail resets with the beach simulation and does not feed back into water physics or weather.
+On the Island beach, Simulation foam scales the curvature and flow contribution from Shallow Water 1.4.7 (`ShallowWaterSimulation.compute` lines 881–1069, ported in `crest_fields.glsl`). The surface uses the Crest 5.10 `Surface/Fragment.hlsl` intersection fade of 0.2 m and volume opacity from extinction and optical path length, including at the shallow simulation boundary.
+
+The solver reads incident elevations from array layer 0. Slime records recent liquid coverage in layer 1 for the sand material. Full wetness fades over four simulated seconds without renewed contact. The trail resets with the beach simulation and does not feed back into water physics or weather.
 
 ### Optical ordering
 
@@ -98,7 +103,7 @@ The reference is Crest 5.10 URP with legacy underwater disabled. The camera draw
 
 The surface and volume share Crest’s phase, ambient shadow and opacity functions. After the first rendered frame of a lighting profile the camera projects sky radiance onto the constant part of the second-order diffuse spherical harmonics. The extinction distance comes from the active material. Local colour fields still control per-channel attenuation.
 
-In the water window, **Overview → Island · ShadowLod → Apply to ocean** rebuilds the Island GPU buffers while keeping the current tuning. The original Island profile starts with shadows off. The Forward+ receiver captures directional visibility. The simulation samples it at the displaced, jittered position, rejects terrain bleed and blends separate soft and hard histories. Water optics sample shadow at displaced XZ and colour at undisplaced XZ.
+In the water window, **Overview → Island · ShadowLod → Apply to ocean** rebuilds the Island GPU buffers while keeping the current tuning. The original Island profile starts with shadows off. The surface, underwater camera and ShadowLod share the weather key that lights the water layer. Character-only fills are excluded. The Forward+ receiver captures directional visibility. The simulation samples it at the displaced, jittered position, rejects terrain bleed and blends separate soft and hard histories. Water optics sample shadow at displaced XZ and colour at undisplaced XZ.
 
 **Crest → Camera → Environment** enables depth-dependent lighting. The default is off with weight 1. The mean material absorption drives the sun, ambient energy, sky reflection energy and fog during rendering. The renderer restores them after the frame. Forward+ shares background and reflection energy for sky reflections. Additional lights contribute in the water surface shader. The fullscreen underwater pass has no additional light term, as in Crest URP.
 
@@ -124,7 +129,15 @@ Run `python tools/capture.py --script res://tests/test_water_surface.gd` for sim
 
 ### Ocean regions
 
-F5 and `./run-slime.ps1` enter the same 2048 m square play area. Travel retains the camera, player state, inventory and current global water preset. **Go** moves the player to Home, Beach, Lake, River, any of the eight sample districts or one of the 22 examples. **Drive boat** takes control of the player boat with W/S for thrust and A/D for steering. **Leave helm** returns control to the slime. Distant actors pause outside the active area. Their nodes stay in the world.
+Weather passes a 48-tick history of liquid rain to the surface shader. Each exposed cell tests its own impact time, so falling drops can stop while older rings decay. Only shading changes. The wake solver and body queries receive no rain impulses. The precipitation draw samples the active displacement cascades and near-plane waterline. Its transmitted-air view is composed once by the water surface.
+
+The riverbank uses the same displacement cascades to mask snow and impacts, including retained snow after precipitation stops. The bank's material history is independent of the shallow-water solver. Mobile weather receivers read the contact or buoyancy observation already collected for that body. They never insert another wave probe.
+
+Island water takes the mean wind from weather. The speed in m/s is multiplied by 3.6 for Crest. Heading runs from +X toward +Z. Each FFT dispatch uses the latest mean, keeping the chosen spectrum and swell. Gusts remain local to airborne effects. Editing speed or heading on **Water → Crest** sets a water-only override. Loading a saved water slot or selecting Storm also overrides the wind. **Use island wind** restores the current mean. A reference sample keeps its authored wind until the player returns to Island.
+
+The lake and river use directional normal detail and small broken highlights after the sea suppression. They vanish at zero speed. Rain rings and contact wakes remain independent. The river's shallow solver supplies its local water depth above the raised bed for wake propagation. Wind adds no current. Run `tests/test_weather_wind.gd` through `tools/capture.py --fixed-fps 60` for the turn, release, central lake and drifting swimmer checks.
+
+F5 starts the game in the 2048 m square play area. Travel retains the camera, player state, inventory and current global water preset. **Go** moves the player to Home, Beach, Lake, River, any of the eight sample districts or one of the 22 examples. **Drive boat** takes control of the player boat with W/S for thrust and A/D for steering. **Leave helm** returns control to the slime. Distant actors pause outside the active area. Their nodes stay in the world.
 
 Lake shares the ocean surface and water level. The terrain encloses the basin. Crest excludes incident waves, current and foam inside the lake before adding local wakes. The surface uses bed depth for its green tint. Check the lake bank and still water with `tools/check_ocean_regions.gd`.
 

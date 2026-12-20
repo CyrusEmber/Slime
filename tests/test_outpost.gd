@@ -11,6 +11,8 @@ func _run() -> void:
 	route.camera.set_process_input(false)
 	route.camera.reset_orbit()
 	var camp := route.get_node("Outpost")
+	var cues := []
+	camp.child_entered_tree.connect(func(node): cues.append(node.get_meta(&"cue", "")))
 	var guard: Dictionary = camp.people[0]
 	await _ticks(44)
 	_check("camp", camp.people.size() == 5 and guard.state == "patrol")
@@ -84,6 +86,7 @@ func _run() -> void:
 		caster.body.water_hit(2, Vector3.ZERO)
 		await _ticks(1)
 		_check("interrupted", caster.state == "rest" and camp._caster.is_empty() and not camp._arrow.visible and camp._cooldown == 0.0)
+		_check("stagger_sound", cues.count("stagger") == 1 and not cues.has("death"))
 		await _ticks(10)
 		_check("new_attack", not camp._caster.is_empty() and camp._caster != caster)
 		player.spawn("water", yard)

@@ -26,6 +26,9 @@ func _run() -> void:
 		quit(1)
 		return
 	await _key(KEY_F3)
+	var engines := menu.get_node("%Engine") as OptionButton
+	var uses_jolt := engines.get_item_text(engines.selected) == "Jolt Physics" and engines.is_item_disabled(1)
+	print("PASS_xpbd_engine=", uses_jolt)
 	if paused or not menu.get_node("Overlay").visible or not menu.find_child("VSync", true, false):
 		push_error("F3 did not open water physics with VSync")
 		quit(1)
@@ -51,7 +54,7 @@ func _run() -> void:
 	menu.get_node("%Apply").pressed.emit()
 	await process_frame
 	var saved := ConfigFile.new()
-	var ok := saved.load(path) == OK
+	var ok := saved.load(path) == OK and uses_jolt
 	if ok:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		ok = is_equal_approx(saved.get_value("water_slime", "pressure_coefficient"), target)

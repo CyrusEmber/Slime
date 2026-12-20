@@ -13,6 +13,8 @@ func _run() -> void:
 	await _ticks(5)
 	var island := entry.get_node("Islet")
 	var landscape: VegetationContact = island.get_node("SurvivalLandscape")
+	var sounds := []
+	landscape.child_entered_tree.connect(func(node): sounds.append(node.get_meta(&"cue", "")))
 	var route: Node3D = island.course
 	var state: Node3D = route.player_state
 	var palm := _nearest(landscape, Vector3(-9.7, 1, 4.4), true)
@@ -53,6 +55,7 @@ func _run() -> void:
 	state.body.get_node("Flames").intensity = 0.0
 	await _ticks(12)
 	_check("passive_fire", tuft.state == State.BURNING and _render_state(tuft, State.BURNING))
+	_check("brush_crackle", landscape._fire_sound.playing and sounds.count("brush_fire") == 1)
 	if RenderingServer.get_rendering_device():
 		_check("grass_flame_attachment", _attached(landscape, tuft))
 		_check("terrain_mask", landscape.ground == island.get_node("SandPoint").material_override
@@ -103,22 +106,24 @@ func _run() -> void:
 	await _attack(&"water_whip")
 	await _ticks(25)
 	_check("whip", tree.state == State.WET)
+	island.set_weather("rainy")
 	# Rounding the count before dividing by the duration used to miss the
 	# final placement for some island sizes, including a batch of 31.
 	var shower := VegetationContact.new()
 	island.add_child(shower)
 	for i in 31:
 		shower._rain_order.append(VegetationContact.Plant.new())
-	shower._update_wetness(true)
+	shower.step(0.6)
 	_check("rain_last_plant", shower._wet.size() == 31)
 	shower.free()
-	landscape._update_wetness(true)
+	await _ticks(45)
 	_check("rain_puts_out_fire", landscape._burning.is_empty() and landscape.plants.values().all(
 			func(plant): return plant.state in [State.WET, State.CHARRED]))
-	landscape._clock += 10.0
-	landscape._update_wetness(true)
+	landscape.step(10.0)
 	landscape.ignite(palm, palm, 0.01)
 	_check("rain_keeps_wet", tree.state == State.WET)
+	_check("rain_hush", not landscape._fire_sound.playing and sounds.has("snuff"))
+	island.set_weather("sunset")
 	landscape.step(5.9)
 	_check("rain_stopped", tree.state == State.WET)
 	landscape.step(0.2)
@@ -157,6 +162,7 @@ func _run() -> void:
 	_check("tree_down", absf(fallen.basis.y.normalized().y) < 0.45 and not tree.collider.disabled
 			and tree.collider.transform.is_equal_approx(fallen) and landscape._falling.is_empty())
 	_check("old_trunk_clear", not _solid(landscape, stem - across, stem + across))
+	_check("tree_sound", sounds.has("tree_fall") and sounds.count("brush_fire") == 1)
 	var log_center := fallen * (upright.affine_inverse() * stem)
 	_check("fallen_log_solid", _solid(landscape, log_center + Vector3.UP * 0.25, log_center))
 	camera.look_at_from_position(palm + Vector3(0, 2, 4), palm)
@@ -169,10 +175,17 @@ func _run() -> void:
 	landscape.ignite(palm, palm, 0.5)
 	landscape.step(8.0)
 	_check("spent_log_stays", tree.state == State.CHARRED and trunk.transforms[index] == fallen)
+	island.weather.inspect("wetness", 0.78)
+	island.weather.inspect("cover", 0.67)
+	island.strike_weather(island.camera.global_position + Vector3.RIGHT * 343.0)
 	island._restart()
 	await scene_changed
 	await _ticks(5)
 	var fresh := current_scene.get_node("Islet/SurvivalLandscape") as VegetationContact
+	var weather := current_scene.get_node("Islet/IslandWeather")
+	_check("clean_weather", weather.state.wetness == 0.0 and weather.state.cover == 0.0
+			and weather.state.pending.is_empty() and weather.state.events.is_empty()
+			and root.get_node("WetnessState").get_wetness() == 0.0)
 	_check("clean_ground", fresh.ground.get_shader_parameter("scorch_map") == null)
 	_check("new_game_standing", fresh.plants[palm].collider.transform.is_equal_approx(upright))
 	_check("new_game", fresh.plants.has(palm) and fresh.plants.has(grass) and fresh.plants.values().all(

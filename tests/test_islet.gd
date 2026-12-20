@@ -27,10 +27,13 @@ func _check() -> void:
 	var sky_material: ShaderMaterial = camera.get_world_3d().environment.sky.sky_material
 	# Before the first update the shader uses its declared zero default.
 	var initial_phase = sky_material.get_shader_parameter("cloud_phase")
+	var initial_drift: Vector2 = islet.weather.state.drift
 	for frame in 90:
 		await physics_frame
 	var live_phase = sky_material.get_shader_parameter("cloud_phase")
-	if live_phase == null or live_phase <= (0.0 if initial_phase == null else initial_phase):
+	var drift: Vector2 = islet.weather.state.drift - initial_drift
+	var start_phase: Vector2 = Vector2.ZERO if initial_phase == null else initial_phase
+	if not live_phase is Vector2 or (live_phase - start_phase).dot(drift) <= 0.0:
 		push_error("The playable cloud phase did not advance.")
 		quit(1)
 		return

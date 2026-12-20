@@ -1,0 +1,11 @@
+{
+  "seed": 2485,
+  "regions": [
+    {"id": 1, "x": -14, "z": -10.45, "rx": 13.6, "rz": 11.9, "mode": "fixed", "kind": "village"},
+    {"id": 2, "x": -38, "z": 8, "rx": 7, "rz": 5.5, "mode": "gradient", "kind": "grove", "edge": 12},
+    {"id": 3, "x": -55, "z": 10, "rx": 7.5, "rz": 6, "mode": "weighted", "kind": "rocks", "other": "grove", "chance": 85, "weight": 65},
+    {"id": 4, "x": -47.5, "z": 3, "rx": 5, "rz": 3, "mode": "chance", "kind": "flowers", "chance": 60},
+    {"id": 5, "x": -42.5, "z": 5, "rx": 3.5, "rz": 4, "mode": "exclude", "kind": "all"},
+    {"id": 6, "x": -48, "z": -25, "rx": 35, "rz": 32, "mode": "fixed", "kind": "kingdom", "full_size": true}
+  ]
+}

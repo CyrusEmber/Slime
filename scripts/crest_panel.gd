@@ -18,8 +18,20 @@ const CHANNELS := {
 
 func setup_crest(preview: Preview) -> void:
 	_preview = preview
+	_preview.wind_changed.connect(_sync_wind)
 	_layout()
 	_build_controls()
+
+
+func _sync_wind() -> void:
+	if _page != 0 or not _preview.follows_weather():
+		return
+	for key in ["speed", "heading"]:
+		var bar := _box.find_child(key, true, false) as HSlider
+		if bar:
+			bar.set_value_no_signal(_preview.tuning[key])
+			var label := bar.get_parent().get_child(-1) as Label
+			label.text = str(bar.value)
 
 
 func _reset() -> void:
@@ -52,6 +64,7 @@ func _build_controls() -> void:
 		return
 	if _page in [0, 8] and not _preview.has_fft:
 		_text(_row(), _preview.sample_name + " has no global ShapeFFT.", 370)
+		_text(_row(), "Wind · Reference preset", 270)
 		return
 	if _page == 8:
 		_button(top, "Reset FFT", _reset_fft)
@@ -76,6 +89,16 @@ func _build_controls() -> void:
 	_box.add_theme_constant_override("separation", 2)
 	var values := _preview.tuning
 	var spectrum: Dictionary = values.spectrum
+	var source := _row()
+	if _preview.sample_name == "Island":
+		var caption := "Wind · Water override" if _preview.wind_override else "Wind · Island weather"
+		_text(source, caption, 210).name = "WindSource"
+		_button(source, "Use island wind", func():
+			_preview.follow_weather()
+			_select_page(0)
+		)
+	else:
+		_text(source, "Wind · Reference preset", 270)
 	_control("Wind · km/h", values, "speed", 0, 200, 1)
 	_control("Heading · °", values, "heading", -180, 180, 1)
 	_control("Turbulence", values, "turbulence", 0, 1, 0.005)
@@ -224,7 +247,10 @@ func _presets() -> void:
 			status.text = error_string(error)
 	)
 	_button(row, "Load slot", func():
-		status.text = "Loaded." if Presets.load_slot(_preview, _slot) else "Empty or incompatible slot."
+		var loaded := Presets.load_slot(_preview, _slot)
+		if loaded:
+			_preview.wind_override = true
+		status.text = "Loaded." if loaded else "Empty or incompatible slot."
 	)
 	_button(row, "Restore defaults", func():
 		_preview.tuning.clear()
@@ -292,6 +318,11 @@ func _control(title: String, target: Dictionary, key: String, low: float, high: 
 	var bar := _range_control(row, float(target[key]), low, high, step)
 	bar.name = key
 	bar.value_changed.connect(func(value: float):
+		if key in ["speed", "heading"] and _page == 0:
+			_preview.wind_override = true
+			var source := _box.find_child("WindSource", true, false)
+			if source:
+				source.text = "Wind · Water override"
 		target[key] = value
 		_preview.apply_tuning()
 	)

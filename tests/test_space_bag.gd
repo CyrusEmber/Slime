@@ -21,6 +21,10 @@ func _run() -> void:
 	var route := entry.get_node("Islet/WestTerrace")
 	var bag: Node = route.resources
 	var hud := route.get_node("InventoryHUD")
+	var cues := []
+	hud.child_entered_tree.connect(func(node):
+		if node is AudioStreamPlayer:
+			cues.append(node.get_meta(&"cue")))
 	var left: Array = hud._slots
 	var right: Array = hud._space_slots
 	for i in 30:
@@ -40,6 +44,7 @@ func _run() -> void:
 			and is_equal_approx(bag.inventory_summary().mass_kg, load_before - original[2].mass))
 	await _drag(right[7], right[0])
 	await _drag(left[1], right[0])
+	_check("bag_audio", cues == ["pack_open", "pack_space", "pack_move", "pack_space"])
 	_check("exchange", bag.space_bag[0] == original[1] and bag.carried.back() == original[2]
 			and right[0].kind == "stone" and left[1].kind == "berry")
 	await _drag(right[0], hud._grid.get_child(4))
@@ -52,6 +57,7 @@ func _run() -> void:
 	await _hover(right[0])
 	_check("details", hud._details.visible and hud._title.text == bag.item_label("stone"))
 	await _key(KEY_ESCAPE)
+	_check("escape_sound", cues.count("pack_close") == 1)
 	await _key(KEY_B)
 	_check("reopen", right[0].kind == "stone" and right[1].kind == "grain" and left[3].kind == "berry")
 	if not args.is_empty() and args[0].is_valid_filename():
@@ -62,8 +68,10 @@ func _run() -> void:
 	var capacity: float = bag.settings.capacity_ratio
 	bag.settings.capacity_ratio = 0.0
 	var before: Dictionary = bag.inventory_summary()
+	cues.clear()
 	await _drag(right[0], left[1])
 	await _drag(right[0], left[7])
+	_check("rejected_audio", cues == ["ui_deny", "ui_deny"])
 	_check("rejected", before == bag.inventory_summary() and bag.space_bag[0] == original[1]
 			and left[1].kind == "berry" and left[7].kind == "")
 	bag.settings.capacity_ratio = capacity

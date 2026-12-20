@@ -42,6 +42,7 @@ base mass and relative density. The growth item supplies the food ID unless
 the course overrides it. Environment labels are descriptive only.
 
 Island survival starts at the den in **Primitive**, a neutral translucent soft body.
+Primitive, Water and Fire create a fresh [XPBD player](slime.md) on each form change or resize. Rigid forms keep their rigid controllers. The soft mesh and the cage are scaled together before registration.
 Water starts locked. Eat chia gel in Primitive and refill in the lake to the
 right. Press B and click the fixed life core. Confirm with at least 50 water
 and one carried Sunberry. The next physics tick checks placement and spends
@@ -57,6 +58,8 @@ Run `./verify.ps1 chia_gel water_evolution`. In Water, aim the whip or marble
 at a home companion with exposed oil or flames. The first unobstructed hit
 rinses the film and stops the burn before the next damage tick. A dry companion
 lets shots pass through. Check both attacks with `./verify.ps1 water_combat`.
+
+Fire ignites dry [vegetation](islet-environment.md#vegetation-contact) on body contact at any flame setting. Water wets it and puts out fires even with empty storage. Both water attacks also wet plants along their unobstructed paths. Run `./verify.ps1 vegetation_contact`.
 
 Fire shares water's movement preset. Ice still uses the solid rock preset and
 is only loaded by tests. Phase 1 keeps its three-form rotation.
@@ -141,4 +144,4 @@ On the survival course, water attacks also affect residents inside the gate. Sta
 
 Press F5 and face the spotted practice caps to the left of the gap. While in water form, turn the camera horizontally and click LMB to sweep or RMB to send a water marble. Only this course disables the water body's poke input. Menus and split previews block new attacks while play continues.
 
-`water_combat.gd` samples the attack path against the world and practice caps. The whip counts each cap once per swing. Marbles travel independently until contact or range expiry. `water_attack_view.gd` draws the water effects and projected aim ring. Tune the row and timing under `data/phase_three.json#water_combat`. Run `./verify.ps1 water_combat phase_three island_cycle poke`.
+`water_combat.gd` samples the attack path against the world and practice caps. The whip starts a quarter of the way from the center to the deformed underside. It counts each cap once per swing. The aim ring and marbles share a sight line 6 cm above the center. Marbles travel independently until contact or range expiry. `water_attack_view.gd` draws the water effects and projected aim ring. Tune the row and timing under `data/phase_three.json#water_combat`. Run `./verify.ps1 water_combat phase_three island_cycle poke`.

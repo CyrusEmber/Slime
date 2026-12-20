@@ -1,11 +1,11 @@
 extends Node3D
 
+const Sounds := preload("res://data/GameAudio.tres")
+
 ## The gate faces the existing berry terrace. All paths are relative to the gate.
-const WOOD := Color("503832")
-const TRIM := Color("302930")
-const SLATE := Color("373645")
-const STONE := Color("72665d")
+const Architecture = preload("res://scripts/gen/outpost_architecture.gd")
 const LIGHT := Color("ffb761")
+var weather_cover: Array[AABB] = []
 const CLUB := preload("res://assets/models/Club.glb")
 const BOW := preload("res://assets/models/Bow.glb")
 # Keep the gate and the 0.8 m apron fixed as the deck extends behind the gate.
@@ -45,9 +45,8 @@ var _player: Node3D
 var _settings: Dictionary
 var _flame: Node3D
 var _time := 0.0
-var _materials := {}
 var _resources: Node3D
-var _arrow := Node3D.new()
+var _arrow: Node3D
 var _flight := Vector3.ZERO
 var _flight_left := 0.0
 var _aim: Vector3
@@ -64,13 +63,15 @@ static func footprint(origin: Vector3, gate_z: float) -> Rect2:
 	return Rect2(corner.x, corner.z, DECK_SIZE.x, DECK_SIZE.z)
 
 
-func setup(player: Node3D, settings: Dictionary, origin: Vector3, resources: Node3D) -> void:
+func setup(player: Node3D, settings: Dictionary, resources: Node3D, site: Dictionary) -> void:
 	_player = player
 	player.form_changed.connect(func(_id, _body): _body_frame = Engine.get_physics_frames())
 	_resources = resources
 	_settings = settings
-	global_position = origin + Vector3.BACK * float(settings.gate_z)
-	_build_camp()
+	global_position = site.gate
+	_build_camp(site.get("kind") == "city")
+	Sounds.hearth(self, _flame.position)
+	_arrow = Node3D.new()
 	_arrow.name = "FlyingArrow"
 	_arrow.hide()
 	add_child(_arrow)
@@ -86,34 +87,23 @@ func setup(player: Node3D, settings: Dictionary, origin: Vector3, resources: Nod
 				Vector3(side * 2.6, 0, -5), Vector3(side * 0.6, 0, -8.7)])
 
 
-func _part(host: Node3D, at: Vector3, size: Vector3, tint: Color, cone := 0) -> MeshInstance3D:
-	var part := MeshInstance3D.new()
-	if cone:
-		var roof := CylinderMesh.new()
-		roof.radial_segments = cone
-		roof.top_radius = 0.04
-		roof.bottom_radius = size.x
-		roof.height = size.y
-		part.mesh = roof
-	else:
-		var block := BoxMesh.new()
-		block.size = size
-		part.mesh = block
-	if not _materials.has(tint):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = tint
-		if tint == LIGHT:
-			mat.emission_enabled = true
-			mat.emission = tint
-			mat.emission_energy_multiplier = 2.2
-		_materials[tint] = mat
-	part.material_override = _materials[tint]
-	part.position = at
-	host.add_child(part)
-	return part
+## The preview and playable island share one architectural recipe, with physics only in play.
+func preview(gate: Vector3, city: bool, library: RefCounted) -> void:
+	set_physics_process(false)
+	position = gate
+	_build_camp(city)
+	bind_weather(library)
 
 
-func _solid(at: Vector3, size: Vector3, tint: Color) -> void:
+func bind_weather(library: RefCounted) -> void:
+	Architecture.bind(self, library)
+
+
+func _solid(at: Vector3, size: Vector3) -> void:
+	if size.x > 2.0 and size.z > 1.0:
+		weather_cover.append(AABB(global_position + at - size * 0.5, size))
+	if _player == null:
+		return
 	var body := StaticBody3D.new()
 	body.position = at
 	add_child(body)
@@ -122,48 +112,45 @@ func _solid(at: Vector3, size: Vector3, tint: Color) -> void:
 	shape.size = size
 	collision.shape = shape
 	body.add_child(collision)
-	_part(body, Vector3.ZERO, size, tint)
 
 
-func _build_camp() -> void:
+func _build_camp(city := false) -> void:
 	var edge := floori((HALF_WIDTH - 0.6) / CELL)
 	var rear := ceili((BACK + 0.6) / CELL)
 	_grid.region = Rect2i(-edge, rear, 2 * edge + 1, -rear - 1)
 	_grid.cell_size = Vector2.ONE * CELL
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_grid.update()
-	_solid(DECK_CENTER, DECK_SIZE, WOOD)
-	_solid(Vector3(0, -0.12, 1.05), Vector3(2.3, 0.22, 1.3), WOOD)
-	_solid(Vector3(0, 0.58, BACK + 0.1), Vector3(DECK_SIZE.x, 1.16, 0.2), TRIM)
+	var kit := Architecture.new()
+	kit.deck(DECK_CENTER, DECK_SIZE, city)
+	kit.gate()
+	_solid(DECK_CENTER, DECK_SIZE)
+	_solid(Vector3(0, -0.12, 1.05), Vector3(2.3, 0.22, 1.3))
+	_solid(Vector3(0, 0.58, BACK + 0.1), Vector3(DECK_SIZE.x, 1.16, 0.2))
 	for side: float in [-1.0, 1.0]:
-		_solid(Vector3(side * (HALF_WIDTH - 0.09), 0.58, BACK / 2), Vector3(0.18, 1.16, -BACK), TRIM)
+		_solid(Vector3(side * (HALF_WIDTH - 0.09), 0.58, BACK / 2), Vector3(0.18, 1.16, -BACK))
 		for z in range(-13, 1, 2):
 			for x in [3.7, HALF_WIDTH - 0.3]:
-				_solid(Vector3(side * x, -1.15, z), Vector3(0.28, 2.2, 0.28), TRIM)
+				_solid(Vector3(side * x, -1.15, z), Vector3(0.28, 2.2, 0.28))
 		var span := HALF_WIDTH - 1.0
-		_solid(Vector3(side * (1 + span / 2), 0.63, 0), Vector3(span, 1.26, 0.22), WOOD)
-		var count := roundi(span / 0.27)
-		for i in count:
-			var x := side * (1.0 + (i + 0.5) * span / count)
-			_part(self, Vector3(x, 0.82, 0.11), Vector3(0.235, 1.64, 0.19), TRIM if i % 3 == 0 else WOOD)
-			_part(self, Vector3(x, 1.8, 0.11), Vector3(0.16, 0.32, 0), WOOD, 4)
-		var post := Vector3(side, 1.15, 0)
-		_solid(post, Vector3(0.32, 2.3, 0.45), STONE)
-		_part(self, post + Vector3(0, 0.5, 0.3), Vector3(0.16, 0.33, 0.15), LIGHT)
-		var arch := _part(self, Vector3(side * 0.5, 2.73, 0), Vector3(0.26, 1.55, 0.44), TRIM)
-		arch.rotation.z = side * 0.82
+		_solid(Vector3(side * (1 + span / 2), 0.63, 0), Vector3(span, 1.26, 0.22))
+		_solid(Vector3(side, 1.15, 0), Vector3(0.32, 2.3, 0.45))
 		for row in 3:
-			_house(Vector3(side * 6.45, 0, -3.4 - row * 3.9), 3.6 if row == 1 else 2.25)
-		_house(Vector3(side * 2.45, 0, -11.2), 3.6 if side < 0 else 2.25)
+			var h := 3.6 if row == 1 else 2.25
+			_house(kit, Vector3(side * 6.45, 0, -3.4 - row * 3.9), h, row + (3 if side > 0 else 0))
+		_house(kit, Vector3(side * 2.45, 0, -11.2), 3.6 if side < 0 else 2.25, 6, side < 0 and not city)
+		if city:
+			_house(kit, Vector3(side * 2.45, 0, -1.55), 4.2, 7)
+			_house(kit, Vector3(side * 2.45, 0, -7.7), 4.85, 8)
+	if city:
+		_house(kit, Vector3(0, 0, -9.5), 6.5, 9, true)
 	var hearth := Vector3(0, 0, -2.9)
 	_block(hearth, Vector2(0.72, 0.72))
-	_solid(hearth + Vector3.UP * 0.1, Vector3(0.72, 0.2, 0.72), STONE)
-	_flame = _part(self, hearth + Vector3.UP * 0.46, Vector3(0.29, 0.68, 0), LIGHT, 7)
-	var glow := OmniLight3D.new()
-	glow.light_color = LIGHT
-	glow.omni_range = 3.8
-	glow.position = hearth + Vector3.UP * 0.75
-	add_child(glow)
+	_solid(hearth + Vector3.UP * 0.1, Vector3(0.72, 0.2, 0.72))
+	_flame = kit.hearth(self, hearth)
+	kit.attach(self)
+	for local in kit.weather_cover:
+		weather_cover.append(global_transform * local)
 
 
 func _block(at: Vector3, size: Vector2) -> void:
@@ -176,18 +163,10 @@ func _block(at: Vector3, size: Vector2) -> void:
 				_grid.set_point_solid(cell)
 
 
-func _house(house: Vector3, h: float) -> void:
+func _house(kit: Architecture, house: Vector3, h: float, variant: int, tower := false) -> void:
 	_block(house, Vector2(1.92, 2.3))
-	_solid(house + Vector3.UP * h * 0.5, Vector3(1.92, h, 2.3), STONE)
-	var roof := _part(self, house + Vector3.UP * (h + 1.24), Vector3(1.9, 2.65, 0), SLATE, 4)
-	roof.rotation.y = PI / 4
-	_part(self, house + Vector3.UP * (h + 2.7), Vector3(0.08, 0.85, 0.08), TRIM)
-	for edge in [-0.8, 0.8]:
-		_part(self, house + Vector3(edge, h * 0.5, 1.16), Vector3(0.15, h, 0.13), TRIM)
-	for level in range(1, int(h) + 1):
-		for offset in [-0.31, 0.31]:
-			_part(self, house + Vector3(offset, level - 0.17, 1.16), Vector3(0.18, 0.52, 0.04), LIGHT)
-		_part(self, house + Vector3(0, level - 0.54, 1.16), Vector3(2, 0.1, 0.12), WOOD)
+	_solid(house + Vector3.UP * h * 0.5, Vector3(1.92, h, 2.3))
+	kit.house(house, h, variant, tower)
 
 
 func _person(model: PackedScene, path: Array) -> void:
@@ -202,7 +181,10 @@ func _person(model: PackedScene, path: Array) -> void:
 	hitbox.shape = capsule
 	hitbox.position.y = 0.75
 	body.add_child(hitbox)
-	body.staggered.connect(func(): plans_available = true)
+	body.staggered.connect(func():
+		plans_available = true
+		Sounds.play_at(self, "stagger", body.global_position)
+	)
 	add_child(body)
 	body.position = path[0]
 	var visual := model.instantiate() as Node3D
@@ -274,6 +256,7 @@ func _attack(delta: float) -> void:
 			return
 		_flight = start.direction_to(_aim) * float(_settings.arrow_mps)
 		_flight_left = 1.5
+		Sounds.play_at(self, "arrow", start)
 	elif time >= Contact.SWING_START:
 		if contact.swing_hits(_player.body.body_rid()):
 			_resources.take_damage(_settings.contact_damage)
@@ -351,8 +334,12 @@ func alert(person: Dictionary, delta: float) -> void:
 		_caster = person
 		_aim = _center
 		person.contact.previous.clear()
+		if person.bow:
+			Sounds.play_at(self, "bow_draw", person.body.global_position)
 		var clip := &"BowAttack" if person.bow else &"ClubAttack"
-		var rate := Contact.RELEASE / float(_settings.windup_s)
+		# Align each clip's strike with the windup. The club still needs mesh contact.
+		var strike := Contact.RELEASE if person.bow else Contact.SWING_CENTER
+		var rate := strike / float(_settings.windup_s)
 		anim.play(clip, 0.08, rate)
 	elif anim.current_animation in ["Walk", "Run"]:
 		anim.stop()

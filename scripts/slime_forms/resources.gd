@@ -2,6 +2,9 @@ extends Node3D
 
 signal inventory_changed(summary: Dictionary)
 signal capacity_changed
+signal swallowed(at: Vector3, digested: bool)
+signal injured
+signal died
 
 const CargoPhysics := preload("res://scripts/slime_forms/cargo_physics.gd")
 const CargoView := preload("res://scripts/slime_forms/cargo_view.gd")
@@ -10,9 +13,20 @@ const FallDamage := preload("res://scripts/slime_forms/fall_damage.gd")
 const RigidWater := preload("res://scripts/environment/rigid_water_body.gd")
 const OilReaction := preload("res://scripts/slime_forms/oil_reaction.gd")
 const SettingsPath := "res://data/slime_resources.json"
+const Sounds := preload("res://data/GameAudio.tres")
+const PICK_SOUNDS := {
+	"berry": "pick_fruit", "oil_fruit": "pick_fruit",
+	"grain": "pick_grain", "chia_seed": "pick_grain",
+	"mushroom": "pick_fungus", "mycelium": "pick_fungus",
+	"stone": "pick_stone", "clay": "pick_clay",
+}
+const RECIPE_SOUNDS := {
+	"flour": "grind", "pulp": "pulp", "gel": "soak", "mash": "blend", "substrate": "substrate",
+}
 
 class Pickup extends RigidBody3D:
 	var kind: String
+	var cultivated := false
 	var collect_only := false
 	var crush := 0.0
 	var crush_color: Color
@@ -46,6 +60,7 @@ var show_backpack := false
 var processing: RefCounted
 var food_override := ""
 var _damage := FallDamage.new()
+var _revive: Timer
 var _cargo_material: ShaderMaterial
 var _meshes: Dictionary = {}
 
@@ -57,6 +72,14 @@ func setup(owner_player: Node3D, water_config: Dictionary, items := {}) -> void:
 	settings.types = ItemTable.course_items() if items.is_empty() else items
 	if items.has("oil_fruit"):
 		oil_reaction = OilReaction.new(get_parent().catalog.oil_reaction)
+	_damage.injured.connect(func(cause: String):
+		Sounds.play_at(self, cause, player.body.body_center())
+		injured.emit()
+	)
+	_revive = Timer.new()
+	_revive.one_shot = true
+	_revive.timeout.connect(Sounds.play_ui.bind(self, "revive"))
+	add_child(_revive)
 	player.form_changed.connect(_switch_body)
 	_switch_body(player.form_id, player.body)
 
@@ -125,13 +148,13 @@ func step_oil(delta: float, contact_local := Vector3.INF, sampled_body := RID(),
 		var valid: bool = sampled_body == player.body.body_rid()
 		loss += oil_reaction.receive_heat(delta, contact_local if valid else Vector3.INF, power)
 	if loss > 0.0:
-		take_damage(loss)
+		_damage.record_damage(loss, "scald")
 	return not was_burning and oil_reaction.burning
 
 
 func _physics_process(delta: float) -> void:
 	if _damage.needs_respawn(player, settings):
-		respawn()
+		respawn(true)
 	if Input.is_action_just_pressed("cargo_collect"):
 		collect_nearest()
 	if Input.is_action_just_pressed("cargo_release") and not carried.is_empty():
@@ -161,6 +184,7 @@ func _physics_process(delta: float) -> void:
 			var gel := add_item(hydrate.output, seed.position)
 			gel.linear_velocity = seed.linear_velocity
 			gel.angular_velocity = seed.angular_velocity
+			Sounds.play_at(self, "soak", gel.global_position)
 			seed.queue_free()
 	if not hydrate.is_empty():
 		eat_target = _food_target()
@@ -271,8 +295,13 @@ func collect_item(item: Pickup) -> bool:
 		return false
 	if not _fits(item.displaced, []):
 		return false
+	var at := item.global_position
+	var cue: String = "harvest" if item.cultivated else PICK_SOUNDS.get(item.kind, "")
 	loose.erase(item)
 	_attach(item)
+	if not cue.is_empty():
+		Sounds.play_at(self, cue, at)
+	swallowed.emit(player.body.body_center(), false)
 	return true
 
 
@@ -288,6 +317,7 @@ func _fits(displaced: float, removed: Array) -> bool:
 
 
 func _attach(item: Pickup) -> void:
+	item.cultivated = false
 	item.collect_only = false
 	item.wet_time = 0.0
 	item.freeze = true
@@ -322,6 +352,8 @@ func transform_cargo(inputs: Array, kind: String, tools := []) -> bool:
 	# Continue the ingredients' path instead of flashing at the body centre.
 	product.gel_offset = offset / inputs.size()
 	product.gel_tail = tail / inputs.size()
+	if kind in RECIPE_SOUNDS:
+		Sounds.play_at(self, RECIPE_SOUNDS[kind], player.body.body_center())
 	return true
 
 
@@ -371,6 +403,7 @@ func store_last(storage: Array, limit: int) -> bool:
 	item.motion = null
 	storage.append(item)
 	_update_load()
+	Sounds.play_ui(self, "pack_store")
 	return true
 
 
@@ -378,6 +411,7 @@ func retrieve_last(storage: Array) -> bool:
 	if storage.is_empty() or not _fits(storage.back().displaced, []):
 		return false
 	_attach(storage.pop_back())
+	Sounds.play_ui(self, "pack_take")
 	return true
 
 
@@ -422,6 +456,7 @@ func eat_resource() -> bool:
 			loose.erase(item)
 			_remove_inputs([item])
 			_update_load()
+			swallowed.emit(player.body.body_center(), true)
 			return true
 	var oily: bool = oil_reaction != null and item.kind == oil_reaction.settings.item_id
 	var growth := float(settings.growth_per_item)
@@ -432,6 +467,8 @@ func eat_resource() -> bool:
 	elif player.volume_ratio >= float(settings.maximum_volume):
 		return false
 	var target := minf(player.volume_ratio + growth, settings.maximum_volume)
+	# Growth can replace the body before the new vertices have world positions.
+	var at: Vector3 = player.body.body_center()
 	if target > player.volume_ratio and not player.resize(target):
 		return false
 	if oily:
@@ -441,6 +478,7 @@ func eat_resource() -> bool:
 	loose.erase(item)
 	item.queue_free()
 	_update_load()
+	swallowed.emit(at, true)
 	return true
 
 
@@ -469,6 +507,7 @@ func release_last() -> bool:
 	carried.pop_back()
 	_release(item, center + forward * distance, player.body.body_velocity() + forward * float(settings.spit_speed_mps))
 	_update_load()
+	Sounds.play_at(self, "spit", center)
 	return true
 
 
@@ -512,7 +551,13 @@ func _update_load() -> void:
 	inventory_changed.emit(load_summary)
 
 
-func respawn() -> void:
+func respawn(fatal := false) -> void:
+	# Keep both notes audible across the instantaneous checkpoint teleport.
+	_revive.stop()
+	if fatal:
+		died.emit()
+		Sounds.play_ui(self, "death")
+		_revive.start(0.48)
 	eat_target = null
 	if oil_reaction != null:
 		oil_reaction.reset()

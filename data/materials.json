@@ -1,28 +1,92 @@
 {
   "islet_sand": {
     "shader": "res://assets/shaders/environment/islet_sand.gdshader",
-    "uniforms": { "sand_darkening": 0.28 }
+    "uniforms": { "sand_darkening": 0.28, "roughness_dry": 0.93, "roughness_wet": 0.24 },
+    "response": { "snow_retention": 0.98, "snow_slope": 56 }
   },
   "islet_grass": {
-    "shader": "res://assets/shaders/environment/islet_grass.gdshader"
+    "shader": "res://assets/shaders/environment/islet_grass.gdshader",
+    "uniforms": { "roughness_dry": 0.86, "roughness_wet": 0.86 },
+    "response": { "snow_retention": 0.53, "wind_response": 0.68, "wind_stiffness": 0.64 }
   },
   "beach_frond": {
     "shader": "res://assets/shaders/environment/beach_foliage.gdshader",
-    "uniforms": { "roughness_dry": 0.85, "roughness_wet": 0.54, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.86, "wind_response": 0.82, "wind_stiffness": 0.3 }
+    "uniforms": { "roughness_dry": 0.85, "roughness_wet": 0.54, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.86 },
+    "response": { "drying_rate": 0.145, "snow_retention": 0.74, "snow_slope": 67, "wind_response": 0.82, "wind_stiffness": 0.3 }
   },
   "beach_sedge": {
     "shader": "res://assets/shaders/environment/beach_foliage.gdshader",
-    "uniforms": { "roughness_dry": 0.86, "roughness_wet": 0.74, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.95, "wind_response": 0.94, "wind_stiffness": 0.78 }
+    "uniforms": { "roughness_dry": 0.86, "roughness_wet": 0.74, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.95 },
+    "response": { "drying_rate": 0.17, "snow_retention": 0.64, "snow_slope": 80, "wind_response": 0.94, "wind_stiffness": 0.78 }
   },
   "beach_bark": {
     "shader": "res://assets/shaders/environment/beach_bark.gdshader",
-    "uniforms": { "wind_response": 0.18, "wind_stiffness": 0.92 }
+    "uniforms": { "roughness_dry": 0.95, "roughness_wet": 0.62 },
+    "response": { "wet_darkening": 0.26, "drying_rate": 0.065, "snow_retention": 0.26, "snow_slope": 50, "wind_response": 0.18, "wind_stiffness": 0.92 }
   },
   "beach_stone": {
     "shader": "res://assets/shaders/environment/beach_stone.gdshader",
-    "uniforms": { "roughness_dry": 0.83, "roughness_wet": 0.21, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.43 }
+    "uniforms": { "roughness_dry": 0.83, "roughness_wet": 0.21, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.43 },
+    "response": { "drying_rate": 0.095, "snow_retention": 0.94, "snow_slope": 61 }
   },
   "beach_shell": {
-    "shader": "res://assets/shaders/environment/beach_shell.gdshader"
+    "shader": "res://assets/shaders/environment/beach_shell.gdshader",
+    "uniforms": { "roughness_dry": 0.50, "roughness_wet": 0.22 },
+    "response": { "wet_darkening": 0.16, "drying_rate": 0.16, "snow_retention": 0.68, "snow_slope": 56 }
+  },
+  "outpost_wood": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 1.0 },
+    "response": { "wet_darkening": 0.38, "roughness_wet": 0.39, "drying_rate": 0.055, "snow_retention": 0.86, "snow_slope": 65 }
+  },
+  "outpost_masonry": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 1.0 },
+    "response": { "wet_darkening": 0.26, "roughness_wet": 0.29, "drying_rate": 0.098, "snow_retention": 0.93, "snow_slope": 78 }
+  },
+  "island_wood": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 1.0 },
+    "response": { "wet_darkening": 0.38, "roughness_wet": 0.39, "drying_rate": 0.055, "snow_retention": 0.86, "snow_slope": 65 }
+  },
+  "island_stone": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 1.0 },
+    "response": { "wet_darkening": 0.26, "roughness_wet": 0.29, "drying_rate": 0.098, "snow_retention": 0.93, "snow_slope": 78 }
+  },
+  "kiln_clay": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 0.92 },
+    "response": { "wet_darkening": 0.32, "roughness_wet": 0.4, "drying_rate": 0.095, "snow_retention": 0.82, "snow_slope": 63 }
+  },
+  "river_bank": {
+    "shader": "res://assets/shaders/environment/weather_river.gdshader",
+    "uniforms": { "roughness_dry": 1.0 },
+    "response": { "wet_darkening": 0.28, "roughness_wet": 0.29, "drying_rate": 0.075, "snow_retention": 0.96, "snow_slope": 56 }
+  },
+  "armor_metal": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 1.0 },
+    "response": { "wet_darkening": 0.08, "roughness_wet": 0.19, "drying_rate": 0.115, "snow_retention": 0.74, "snow_slope": 55 }
+  },
+  "armor_leather": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 1.0 },
+    "response": { "wet_darkening": 0.29, "roughness_wet": 0.46, "drying_rate": 0.075, "snow_retention": 0.4, "snow_slope": 52 }
+  },
+  "armor_cloth": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 1.0 },
+    "response": { "wet_darkening": 0.31, "roughness_wet": 0.46, "drying_rate": 0.065, "snow_retention": 0.67, "snow_slope": 58 }
+  },
+  "slime_rock": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 1.0 },
+    "response": { "wet_darkening": 0.29, "roughness_wet": 0.26, "drying_rate": 0.12, "snow_retention": 0.9, "snow_slope": 59 }
+  },
+  "slime_gel": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 1.0 },
+    "response": { "wet_darkening": 0, "roughness_wet": 0.04, "drying_rate": 0.48, "snow_retention": 0.26, "snow_slope": 49 }
   }
 }

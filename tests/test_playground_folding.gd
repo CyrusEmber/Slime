@@ -16,13 +16,19 @@ func _run() -> void:
 		return
 	var playground: Node3D = preload("res://scripts/gen/preset.gd").build("crawl_playground")
 	var slime: SoftBody3D = playground.get_node("Slime")
-	var faces: PackedInt32Array = slime.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
 	root.add_child(playground)
+	if mode == "jump":
+		var spawn := slime.position
+		playground.get_node("HUD/Metrics").free()
+		slime.free()
+		slime = preload("res://tests/jump_body.gd").spawn(playground, spawn)
+		playground.get_node("Camera3D").retarget(slime, spawn)
+	var faces: PackedInt32Array = slime.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
 
 	var ticks := Engine.physics_ticks_per_second
 	var action_start := 2 * ticks
 	var crawl_end := 4 * ticks
-	var charge_end := action_start + ceili(slime.jump_charge_time * ticks)
+	var charge_end := action_start + ceili(slime.jump_charge_time * ticks) if mode == "jump" else action_start
 	var sample_count := 8 * ticks
 	var minimum_y := INF
 	var minimum_volume := INF

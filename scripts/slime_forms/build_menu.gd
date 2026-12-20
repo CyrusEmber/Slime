@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const Sounds := preload("res://data/GameAudio.tres")
 const IDS := ["campfire", "gel_nest", "storage_sac", "mycelium_bed", "bowl", "nutrient_pool"]
 const TITLES := ["Campfire", "Gel nest", "Storage sac", "Mushroom bed", "Feeding bowl", "Nutrient pool"]
 
@@ -58,11 +59,13 @@ func _ready() -> void:
 
 func close_game_menu() -> void:
 	if visible:
-		_toggle()
+		_toggle(false)
 
 
-func _toggle() -> void:
+func _toggle(audible := true) -> void:
 	if visible:
+		if audible:
+			Sounds.play_ui(self, "ui_close")
 		hide()
 		_ghost.free()
 		Input.mouse_mode = _previous
@@ -77,10 +80,13 @@ func _toggle() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_cursor = get_viewport().get_mouse_position()
 		show()
+		Sounds.play_ui(self, "ui_open")
 		_choose(IDS.find(selected))
 
 
 func _choose(index: int) -> void:
+	if selected != IDS[index]:
+		Sounds.play_ui(self, "ui_select")
 	selected = IDS[index]
 	for i in _buttons.size():
 		var style := StyleBoxFlat.new()
@@ -131,8 +137,11 @@ func _process(_delta: float) -> void:
 
 func _place() -> void:
 	if _update_preview():
-		sites.place(selected, _ghost.global_position)
+		if not sites.place(selected, _ghost.global_position):
+			Sounds.play_ui(self, "ui_deny")
 		_update_preview()
+	else:
+		Sounds.play_ui(self, "ui_deny")
 
 
 func _update_preview() -> bool:

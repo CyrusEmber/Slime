@@ -105,7 +105,8 @@ func _physics_process(delta: float) -> void:
 	var prompt := ""
 	if _colony.at_den():
 		_deliver()
-	if not has_plans and _camp.to_local(center).z < 0:
+	var local := _camp.to_local(center)
+	if not has_plans and absf(local.x) < _camp.HALF_WIDTH and local.z > _camp.BACK and local.z < 0:
 		if not _camp.plans_available:
 			prompt = "Outpost   ·   Stagger a resident to uncover the plans"
 		elif center.distance_to(_hearth) > 1.85:

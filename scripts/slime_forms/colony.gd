@@ -1,5 +1,7 @@
 extends Node3D
 
+const Sounds := preload("res://data/GameAudio.tres")
+
 ## Phase 3A lives on the west terrace. The player owns the only controllable body.
 const Companion := preload("res://scripts/slime_forms/companion.gd")
 const Brain := preload("res://scripts/ai/island_brain.gd")
@@ -23,6 +25,8 @@ var preview := false
 var bowl_ready := false
 var bowl_full := false
 var _den: Vector3
+var kingdom_bounds := Rect2()
+var kingdom: Node3D
 var _bowl: Vector3
 var _view: ColonyView
 var catalog: Dictionary
@@ -173,6 +177,7 @@ func _use_core() -> void:
 	baby.name = "HomeSlime" if stays else "Follower"
 	add_child(baby)
 	baby.setup(birth_center, settings.child_volume, stays)
+	Sounds.play_at(self, "birth", birth_center)
 	baby.brain = Brain.attach(baby, COMPANION_TREE, self)
 	if stays:
 		home = baby
@@ -321,8 +326,12 @@ func step_companion_heat(child: Companion, delta: float, point: Vector3, power: 
 	var loss := oil.step(delta)
 	if not burning and not rinsing:
 		loss += oil.receive_heat(delta, point, power)
+	Sounds.fire_loop(child.blaze, child._body.global_position, float(oil.burning), delta)
 	if loss > 0.0:
-		child.grow(-minf(loss, maxf(0.0, child.volume - settings.child_volume)))
+		var actual := minf(loss, maxf(0.0, child.volume - settings.child_volume))
+		child.grow(-actual)
+		if actual > 0.0:
+			Sounds.play_at(self, "companion_hurt", child._body.global_position)
 	if child != home:
 		return
 	if burning and not oil.burning:
@@ -364,6 +373,7 @@ func _use_bowl() -> void:
 	elif not bowl_ready:
 		bowl_ready = resources.consume_carried("fired_shell", 1)
 		if bowl_ready:
+			Sounds.play_at(self, "build", _bowl)
 			_notify("Bowl placed   ·   V to leave a sunberry or pulp")
 		else:
 			_notify("Bowl   ·   Fire lake clay in the kiln and bring the shell")
@@ -387,6 +397,10 @@ func _hint() -> String:
 				before, before - cost, cost, destination]
 	if _remaining > 0.0:
 		return _notification
+	if kingdom and kingdom.encounters:
+		var objective: String = kingdom.encounters.prompt()
+		if not objective.is_empty():
+			return objective
 	if is_instance_valid(foraging.reserve):
 		var distance: float = player.body.body_center().distance_to(foraging.reserve.position)
 		if distance <= float(resources.settings.reach_m):
@@ -398,6 +412,19 @@ func _hint() -> String:
 			if not player.water_learned:
 				if player.gel_time_left > 0.0:
 					return "B  Inspect life core   ·   Refill in shallows and carry a Sunberry"
+				var at: Vector3 = player.body.body_center()
+				if kingdom and kingdom_bounds.has_point(Vector2(at.x, at.z)):
+					var local := kingdom.to_local(at)
+					var abbey: String = kingdom.abbey_hint(local)
+					if not abbey.is_empty():
+						return abbey
+					if local.y < -1.0:
+						if resources.inventory_summary().counts.get("clay", 0) > 0:
+							return "Clay   ·   Return up the ramp to the market smithy   ·   G  Fire"
+						return "Under the keep   ·   Clay beside the canal bridges   ·   E  Take"
+					if local.z < 9.1:
+						return "Market   ·   West ramp to abbey   ·   Arch to canal"
+					return "Kingdom   ·   Cross the south bridge and head east to the village"
 				return "Water locked   ·   Soak chia in the lake to the right   ·   C  Eat gel"
 			if player.form_id != "water":
 				return "F3  Rebuild Water   ·   Hold Ctrl to squeeze through the gap"

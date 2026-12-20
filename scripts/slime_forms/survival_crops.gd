@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Sounds := preload("res://data/GameAudio.tres")
+
 ## Track real, individually collectible pickups. A display socket never grants a second copy.
 var plots: Array[Dictionary] = []
 var quotas: Array[Dictionary] = []
@@ -90,11 +92,14 @@ func plant_plot(source: Dictionary, at: Vector3, ripe: bool) -> Dictionary:
 	var plot := {
 		"id": source.id, "at": at, "primary": primary, "kinds": kinds, "items": [],
 		"cluster": plant.shape == "cluster",
+		"cultivated": source.get("behavior") == "bed",
 		"period": source.regrow_seconds, "duration": plant.growth_seconds,
 		"wait": 0.0 if ripe else plant.growth_seconds,
 		"visual": _view.patch(plant, at, title),
 	}
 	plots.append(plot)
+	if plot.cultivated and not ripe:
+		Sounds.play_at(_bag, "plant_bed", at)
 	_show_harvest(plot)
 	_update(plot, 0.0)
 	return plot
@@ -129,14 +134,21 @@ func _update(plot: Dictionary, delta: float) -> void:
 		plot.wait = plot.period
 		plot.duration = plot.period
 		delta = 0.0
+	var before_growth: float = plot.wait
 	plot.wait = maxf(0.0, plot.wait - delta)
 	var growth: float = 1.0 - plot.wait / plot.duration
 	_view.growth(plot.visual, growth, plot.cluster)
+	if plot.cultivated and before_growth > 0.0:
+		if plot.wait == 0.0:
+			Sounds.play_at(_bag, "ripe", plot.at)
+		elif before_growth > plot.duration * 0.5 and growth >= 0.5:
+			Sounds.play_at(_bag, "sprout", plot.at)
 	if plot.wait > 0.0:
 		return
 	for i in plot.kinds.size():
 		var x: float = (i - (plot.kinds.size() - 1) * 0.5) * 0.38
 		var pickup := _fruit(plot.kinds[i], plot.at + Vector3(x, 0.32, 0))
+		pickup.cultivated = plot.cultivated
 		if plot.visual.has_node("Heads"):
 			_view.seat_pickup(pickup, plot.at)
 		plot.items.append(pickup)

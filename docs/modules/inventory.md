@@ -2,6 +2,7 @@
 owner_files:
   - scripts/slime_forms/resources.gd
   - scripts/slime_forms/oil_reaction.gd
+  - scripts/slime_forms/oil_settings.gd
   - scripts/slime_forms/oil_view.gd
   - scripts/slime_forms/campfire.gd
   - scripts/slime_forms/build_menu.gd
@@ -39,6 +40,8 @@ owner_files:
 
 # Course inventory
 
+F3 → Audio groups interface, inventory, gathering, growing and crafting sounds separately. UI and bag feedback stays centered. Collection plays at the pickup, processing at the body or soaking seed, and cultivation at the planted bed. Only successful transactions play acquisition or product sounds. See [audio controls and recordings](../../assets/audio/README.md). Run `./verify.ps1 action_audio space_bag homestead`.
+
 `resources.gd` owns pickup, consumption and release. After a transaction it updates the player's load and emits `inventory_changed(summary)` with the same read-only snapshot. The HUD calls `inventory_summary()` once at startup. The kiln uses `consume_carried` to take a complete recipe or leave inventory untouched.
 
 `data/slime_resources.json#carry_slots` allows eight items from Phase 2. Phase 1 retains its five-item limit from `data/phase_one.json#carry_slots`. All courses still check `data/slime_resources.json#capacity_ratio`. Cargo physics includes every item. The gel shader draws up to eight individual items or one backpack. Fall damage retries a blocked resize. Death drops the load and restores the default volume at the checkpoint.
@@ -57,7 +60,7 @@ physics because the cargo is inside the body.
 
 The survival course enables eight fixed positions in `resources.space_bag` before building the HUD. B shows these silver slots next to the player grid. Each item stays in exactly one bag. `exchange_space_item` checks incoming capacity after accounting for the outgoing item, then updates the load once. Only `carried` feeds player physics, recipes and death drops. Run `./verify.ps1 space_bag form_inventory phase_two_inventory survival_transactions`.
 
-F5 or `./run-slime.ps1` starts at the west terrace den in `play_test`. In survival the teleport and test drop shortcuts are disabled.
+F5 in the editor opened by `run-slime.bat` starts at the west terrace den in `play_test`. In survival the teleport and test drop shortcuts are disabled.
 
 Before the first crossing, take a Sunberry on the left. Look for chia near the lake on the right. Q releases a carried seed. Three uninterrupted simulation seconds in water turn a loose seed into one edible chia gel. Picking it up early resets soaking. C eats the displayed gel even at full volume. Carrying or building with it leaves digestion inactive. During the 24-second meal, refill in the lake and inspect the fixed core with B. X still controls splitting. See [Water learning](forms.md) for costs.
 
@@ -72,6 +75,8 @@ On the survival terrace, turn left from spawn and look past the nest. The bush g
 Tune rabbit movement under `data/phase_three.json#foraging`. The two original patches refill every 12 seconds up to six loose berries including releases and death drops. Exclude the contested fruit, transport, leaf and fruit still on independently regrowing plants. Pod delivery follows the harvest through storage, milling and mixing. Entering the den or successfully depositing the harvest in the bowl or pool grants credit once.
 
 ### Oil fruit
+
+For [vegetation contact](islet-environment.md#vegetation-contact), use `field.add_flame` for direct contact with a steady flame. `field.add_segment` contributes only to actor damage. This keeps the dinner spark out of vegetation and lets burning grass harm actors without bypassing the plant spread delay.
 
 C uses the displayed target. Primitive keeps chia gel priority. For berries and oil fruit, the nearest reachable loose food wins, then the most recently carried eligible item. Collect-only fruit requires E first. A changed target or owner cancels the press. Transport and storage have no digestive effect. Oil fruit grants its nutrition once up to the volume cap, even if growth is zero. A blocked required resize or active oil meal keeps the fruit intact.
 

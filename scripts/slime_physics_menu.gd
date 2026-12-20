@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const Sounds := preload("res://data/GameAudio.tres")
 const ENGINE_SETTING := "3d/physics_engine"
 const TICKS_SETTING := "common/physics_ticks_per_second"
 const ENGINES := ["Jolt Physics", "GodotPhysics3D"]
@@ -20,12 +21,8 @@ const BODY_PARAMETERS := {
 }
 const JUMP_PARAMETERS := {
 	"jump_charge_time": ["Full Charge Time", 0.05, 3.0, 0.01, "s", "从开始蓄力到蓄满所需的时间。"],
-	"min_jump_speed": ["Tap Launch Speed", 0.0, 12.0, 0.1, "m/s", "轻点空格时的目标起跳速度。"],
-	"max_jump_speed": ["Full Launch Speed", 0.1, 12.0, 0.1, "m/s", "蓄满后松开空格时的目标起跳速度。"],
-	"jump_squeeze_acceleration": ["Squeeze Acceleration", 0.0, 300.0, 0.5, "m/s²",
-		"蓄满时沿地面法线压向地面的加速度。调高会压得更扁，也会增加地面摩擦。"],
 	"jump_charge_exponent": ["Charge Curve Exponent", 0.25, 4.0, 0.05, "",
-		"控制蓄力中途的起跳能量。值越大，能量越集中在蓄力后半段。"],
+		"控制腹部压缩的节奏。值越大，压缩越集中在蓄力后半段。"],
 	"jump_support_margin": ["Jump Support Margin", 0.0, 0.25, 0.005, "m",
 		"判断能否蓄力时，软体顶点与支撑面之间允许的距离。"],
 	"jump_max_rising_speed": ["Max Rise Speed to Charge", 0.0, 3.0, 0.05, "m/s",
@@ -39,8 +36,7 @@ const WATER_BODY := {
 	"pressure_coefficient": "pressure", "damping_coefficient": "damping", "total_mass": "mass_kg",
 }
 const WATER_JUMP := {
-	"jump_charge_time": "jump_charge_s", "min_jump_speed": "jump_min_speed_mps",
-	"max_jump_speed": "jump_max_speed_mps", "jump_squeeze_acceleration": "jump_squeeze_accel_mps2",
+	"jump_charge_time": "jump_charge_s",
 	"jump_charge_exponent": "jump_charge_exponent", "ground_contact_margin": "ground_margin_m",
 	"jump_support_margin": "jump_support_margin_m", "jump_max_rising_speed": "jump_max_rising_speed_mps",
 }
@@ -110,43 +106,43 @@ func configure_slime() -> void:
 		var setting: Variant = ProjectSettings.get_setting("slime/" + property)
 		if setting != null:
 			slime.set(property, setting)
-	for property in JUMP_PARAMETERS:
-		var setting: Variant = ProjectSettings.get_setting("slime/" + property)
-		if setting is float or setting is int:
-			var limits: Array = JUMP_PARAMETERS[property]
-			slime.set(property, clampf(float(setting), limits[1], limits[2]))
 
 func _ready() -> void:
 	if _player != null:
 		_hint.hide()
+		for property in JUMP_PARAMETERS:
+			var parameter: Array = JUMP_PARAMETERS[property]
+			var field := _add_field(_jump_grid, property, parameter, parameter[5])
+			field.suffix = parameter[4]
+			field.value_changed.connect(_change_jump_parameter.bind(property))
+			_jump_fields[property] = field
 	for property in BODY_PARAMETERS:
 		var parameter: Array = BODY_PARAMETERS[property]
 		_body_fields[property] = _add_field(_fields, property, parameter, parameter[5])
-	for property in JUMP_PARAMETERS:
-		var parameter: Array = JUMP_PARAMETERS[property]
-		var field := _add_field(_jump_grid, property, parameter, parameter[5])
-		field.suffix = parameter[4]
-		field.value_changed.connect(_change_jump_parameter.bind(property))
-		_jump_fields[property] = field
 	_ticks = _add_field(_fields, "PhysicsTicks", ["Physics Ticks per Second", 30, 240, 1],
 		"每秒更新物理模拟的次数。\n调高会缩短单步时间，让碰撞和形变算得更细，\n也会增加计算量。")
-	_active_engine = ProjectSettings.get_setting("physics/" + ENGINE_SETTING)
+	_active_engine = ProjectSettings.get_setting_with_override("physics/" + ENGINE_SETTING)
 	for engine in ENGINES:
 		_engine.add_item(engine)
+	# The player cage hooks into Jolt's soft-body job.
+	if _player != null:
+		_engine.set_item_disabled(ENGINES.find("GodotPhysics3D"), true)
 	_engine.item_selected.connect(_update_apply_button)
 	%Defaults.pressed.connect(_load_preset.bind(false))
 	%TestPreset.pressed.connect(_load_preset.bind(true))
-	%ShowJump.pressed.connect(_show_page.bind(true))
-	%ShowPhysics.pressed.connect(_show_page.bind(false))
+	%ShowJump.visible = _player != null
 	%Close.pressed.connect(_close)
-	%CloseJump.pressed.connect(_close)
-	# SpinBox commits the edited text on a deferred focus change.
-	%SaveJump.pressed.connect(_save_jump, CONNECT_DEFERRED)
 	_apply_button.pressed.connect(_apply)
 	if _player != null:
+		%ShowJump.pressed.connect(_show_page.bind(true))
+		%ShowPhysics.pressed.connect(_show_page.bind(false))
+		%CloseJump.pressed.connect(_close)
+		%SaveJump.pressed.connect(_save_jump, CONNECT_DEFERRED)
 		_gm = preload("res://scripts/slime_gm.gd").new()
 		add_child(_gm)
 		_gm.setup(self, _player)
+		for button in [%Defaults, %ShowJump, %ShowPhysics]:
+			button.pressed.connect(Sounds.play_ui.bind(self, "ui_select"))
 
 func _add_field(container: GridContainer, field_name: String, limits: Array, hover_help: String) -> SpinBox:
 	var label := Label.new()
@@ -174,7 +170,7 @@ func _input(event: InputEvent) -> void:
 	var toggle: bool = event is InputEventKey and event.is_pressed() and not event.is_echo() \
 			and (event.keycode == KEY_F3 or event.physical_keycode == KEY_F3)
 	if not toggle and not (_overlay.visible and event.is_action_pressed("ui_cancel")):
-		if _overlay.visible and (_showing_jump or _gm != null) and event.is_action("jump"):
+		if _overlay.visible and _gm != null and event.is_action("jump"):
 			# Space still reaches the Input action without activating the focused button.
 			get_viewport().set_input_as_handled()
 		return
@@ -206,8 +202,9 @@ func _open() -> void:
 	_hint.hide()
 	_overlay.show()
 	if _gm != null:
+		Sounds.play_ui(self, "ui_open")
 		_gm.refresh()
-	_show_page(_showing_jump and _gm == null)
+	_show_page(false)
 
 func _show_page(show_jump: bool) -> void:
 	_showing_jump = show_jump
@@ -218,14 +215,16 @@ func _show_page(show_jump: bool) -> void:
 		for property in _jump_fields:
 			_jump_fields[property].set_value_no_signal(_slime.get(property))
 		_jump_status.hide()
-	elif is_instance_valid(_slime):
+	elif _player != null and is_instance_valid(_slime):
 		_slime.cancel_jump_charge()
 
 func close_game_menu() -> void:
-	_close()
+	_close(false)
 
 
-func _close() -> void:
+func _close(audible := true) -> void:
+	if audible and _gm != null and _overlay.visible:
+		Sounds.play_ui(self, "ui_close")
 	_overlay.hide()
 	_hint.visible = _player == null
 	remove_from_group(&"open_game_menu")
@@ -236,7 +235,7 @@ func _close() -> void:
 
 func _exit_tree() -> void:
 	if _overlay != null and _overlay.visible:
-		_close()
+		_close(false)
 
 func _update_apply_button(_index: int) -> void:
 	var engine_changes := _engine.get_item_text(_engine.selected) != _active_engine
@@ -260,14 +259,7 @@ func _load_preset(test_values: bool) -> void:
 
 func _change_jump_parameter(value: float, property: String) -> void:
 	_slime.set(property, value)
-	if _player != null:
-		_player.profiles.water.control[WATER_JUMP[property]] = value
-	else:
-		ProjectSettings.set_setting(_section + "/" + property, value)
-	if property == "min_jump_speed" and value > _jump_fields["max_jump_speed"].value:
-		_jump_fields["max_jump_speed"].value = value
-	elif property == "max_jump_speed" and value < _jump_fields["min_jump_speed"].value:
-		_jump_fields["min_jump_speed"].value = value
+	_player.profiles.water.control[WATER_JUMP[property]] = value
 	_jump_status.hide()
 
 func _save_jump() -> void:
@@ -293,6 +285,8 @@ func _load_profile(status: Label) -> ConfigFile:
 
 func _save_profile(config: ConfigFile, status: Label) -> bool:
 	var error := config.save(profile_path)
+	if _gm != null:
+		Sounds.play_ui(self, "ui_accept" if error == OK else "ui_deny")
 	if error == OK:
 		return true
 	status.text = "Could not save settings (%s)." % error_string(error)

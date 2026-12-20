@@ -7,6 +7,7 @@ const PITCH := WIDTH / SIDE
 const CENTER := Vector2(64.0, 0.0)
 var pixels := PackedVector4Array()
 var levels := PackedFloat32Array()
+var terrain_mesh := MeshInstance3D.new()
 
 
 func build(level: float) -> void:
@@ -42,7 +43,6 @@ func build(level: float) -> void:
 	add_child(body)
 	body.add_child(collider)
 	body.scale = Vector3.ONE * PITCH
-	var terrain_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * (WIDTH - PITCH)
 	plane.subdivide_width = SIDE - 2

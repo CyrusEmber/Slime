@@ -26,6 +26,7 @@ static func group_placements(
 					"mesh": mesh,
 					"levels": part["levels"],
 					"lod_role": part.lod_role,
+					"lod_group": placement.get("lod_group", ""),
 					"material": material,
 					"transforms": [] as Array[Transform3D],
 					"tints": PackedColorArray(),
@@ -40,6 +41,16 @@ static func group_placements(
 			group["has_tint"] = group["has_tint"] or placement.has("tint")
 			group["has_custom_data"] = group["has_custom_data"] or placement.has("custom_data")
 	return groups
+
+
+## Reuse a single mesh from an existing asset with the same visibility and batching path.
+static func fixed_group(mesh: ArrayMesh, transforms: Array[Transform3D], role: String) -> Dictionary:
+	return {
+		"mesh": mesh, "levels": [mesh] as Array[ArrayMesh], "transforms": transforms,
+		"material": mesh.surface_get_material(0),
+		"lod_role": role, "lod_group": "", "has_tint": false, "has_custom_data": false,
+		"tints": PackedColorArray(), "custom_data": PackedColorArray(),
+	}
 
 
 static func build_group(group: Dictionary) -> MultiMeshInstance3D:

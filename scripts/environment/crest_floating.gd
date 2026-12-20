@@ -5,6 +5,7 @@ const LENGTH_PROBE := 900
 const HULL_PROBE_BASE := 1000
 
 var fraction := 0.0
+var surface_lift := 0.0
 var flow_velocity := Vector3.ZERO
 
 
@@ -48,6 +49,7 @@ static func slime_acceleration(state: Dictionary, surface: Dictionary, center: V
 func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: float,
 		density: float, field: Node, gravity: float) -> bool:
 	var preview = field.sea.crest_preview
+	surface_lift = 0.0
 	if not preview.ready:
 		return false
 	var state: Dictionary = preview.floating
@@ -66,6 +68,7 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 	var main: Dictionary = field.sea.sample(body, center, dims.x * 0.5)
 	flow_velocity = main.surface_velocity if main.valid else Vector3.ZERO
 	if main.valid:
+		surface_lift = main.height
 		field.submit_body(body, Transform3D(axes, pose.origin), dims)
 	if preview.tuning.lift.model:
 		return align_body(body, pose.origin, axes, dims, field, main, gravity, preview.align)

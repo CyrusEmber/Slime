@@ -8,7 +8,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (CAMERA_VISIBLE_LAYERS != 2u || below_mirror_plane(CAMERA_VISIBLE_LAYERS, world_y)) {
+	if (CAMERA_VISIBLE_LAYERS != 2u || outside_shore_mirror(CAMERA_VISIBLE_LAYERS, world_y)) {
 		discard;
 	}
 	ALBEDO = COLOR.rgb;

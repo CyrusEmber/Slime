@@ -19,6 +19,9 @@ func _run() -> void:
 	family = route.colony
 	garden = family.garden
 	state = route.player_state
+	# Exercise harvesting and delivery at the den on the kingdom map.
+	state.checkpoint = route.origin + route._vector(route._den.spawn)
+	state.spawn("primitive", state.checkpoint)
 	bag.inventory_changed.connect(func(_summary): changes += 1)
 	await _ticks(45)
 	_check("empty_bag", bag.carried.is_empty())
@@ -60,11 +63,11 @@ func _check_landscape(island: Node3D) -> void:
 			and not island.has_node("SlimeCargo") and island.has_node("PropLod"))
 	if landscape == null:
 		return
-	for region in ["BeachPatch", "Meadow", "Strandline", "Wall", "Reef", "SeabedDetail", "HabitatEdges"]:
+	for region in ["BeachPatch", "Meadow", "Deadwood", "Understory", "Strandline", "Wall", "Reef", "SeabedDetail", "HabitatEdges"]:
 		var batch := landscape.get_node_or_null(region)
 		_check("pcg_" + region, batch != null and batch.get_child_count() > 0
 				and batch.get_child(0) is MultiMeshInstance3D)
-	for region in ["BeachPatch", "Wall", "Reef", "HabitatEdges"]:
+	for region in ["BeachPatch", "Deadwood", "Wall", "Reef", "HabitatEdges"]:
 		var shape := landscape.get_node_or_null("PropCollision/" + region) as CollisionShape3D
 		_check("solid_" + region, shape != null and shape.shape is ConcavePolygonShape3D
 				and not shape.shape.get_faces().is_empty())
@@ -99,7 +102,7 @@ func _check_landscape(island: Node3D) -> void:
 		for transform: Transform3D in batch.transforms:
 			var at := transform.origin
 			var point := Vector2(at.x, at.z)
-			clear = clear and not layout.outpost.has_point(point) and not layout.ramp.has_point(point)
+			clear = clear and not layout.plan.masked(point) and not layout.ramp.has_point(point)
 	_check("outpost_and_ramp_clear", clear)
 	_check("demo_source_props", full_meshes)
 	_check("survival_rock_lod", rock_lods and rock_meshes.is_empty() and reduced_rocks > 0)

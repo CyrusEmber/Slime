@@ -1,11 +1,11 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
-global uniform float world_wetness;
-uniform float wind_response = 0.0;
-uniform float wind_stiffness = 0.5;
+#include "res://assets/shaders/environment/weather_surface.gdshaderinc"
 #include "res://assets/shaders/environment/plant_surface.gdshaderinc"
+#include "res://assets/shaders/environment/water_clip.gdshaderinc"
 uniform float roughness_dry = 0.85;
+uniform float rain_sheen = 0.0;
 uniform float roughness_wet = 0.54;
 uniform float albedo_scale_dry = 1.0;
 uniform float albedo_scale_wet = 0.86;
@@ -18,9 +18,11 @@ varying float blade_height;
 varying flat float is_grass;
 varying float leaf_reach;
 varying flat float burn_back;
+varying vec2 leaf_anchor;
 
 void vertex() {
 	blade_height = VERTEX.y;
+	leaf_anchor = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	is_grass = step(0.5, INSTANCE_CUSTOM.z);
 	instance_scale = mix(1.0, 0.85, clamp(INSTANCE_CUSTOM.x, 0.0, 1.0));
 	condition = INSTANCE_CUSTOM.y;
@@ -33,7 +35,7 @@ void vertex() {
 		// Only grass leaves stubble. The crown has burnt away by touchdown.
 		VERTEX *= vec3(1.0, 0.24, 1.0) * is_grass;
 	}
-	if (condition < 2.5) {
+	if (weather_submerged < 0.5 && condition < 2.5) {
 		VERTEX += wind_offset(MODEL_MATRIX, VERTEX, foliage_weight(VERTEX.y, length(VERTEX.xz), is_grass),
 				wind_response, wind_stiffness);
 	}
@@ -50,10 +52,15 @@ void fragment() {
 	float blade = step(0.0, UV.x);
 	float pattern = 0.94 + midrib * 0.37 + edge * 0.24 + veins * 0.045;
 	vec3 base = COLOR.rgb * instance_scale * mix(1.35, pattern, blade);
-	ALBEDO = base * mix(albedo_scale_dry, albedo_scale_wet, world_wetness);
+	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (outside_shore_mirror(CAMERA_VISIBLE_LAYERS, p.y)) {
+		discard;
+	}
+	vec2 surface = surface_history(p, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y), leaf_anchor);
+	ALBEDO = base * mix(albedo_scale_dry, albedo_scale_wet, surface.x);
 	BACKLIGHT = base * (0.24 + 0.32 * edge) * blade;
-	ROUGHNESS = mix(roughness_dry, roughness_wet, world_wetness);
-	SPECULAR = mix(0.14, 0.38, world_wetness);
+	ROUGHNESS = mix(roughness_dry, roughness_wet, surface.x);
+	SPECULAR = mix(0.14, 0.38, surface.x);
 	if (condition > 1.5) {
 		// Consume the outer leaflets first, leaving a narrow glowing rim.
 		float rim = crown_rim(burn_back, leaf_reach, UV.x);
@@ -72,9 +79,19 @@ void fragment() {
 		float root = 1.0 - smoothstep(0.04, 0.16, blade_height);
 		ALBEDO = base * mix(0.71, 0.47, root);
 		BACKLIGHT *= 0.48;
-		ROUGHNESS = mix(0.42, 0.22, root);
+		float glaze = rain_sheen * weather_exposure(p);
+		ROUGHNESS = mix(0.42, 0.22, max(root, glaze));
+		ALBEDO *= 1.0 - 0.16 * glaze;
 		SPECULAR = 0.66;
 		float bead = smoothstep(0.75, 0.98, sin(43.0 * blade_height + UV.y * 2.0));
 		EMISSION = vec3(0.11, 0.21, 0.24) * (0.21 + edge + bead * 1.4) * root * blade * is_grass;
 	}
+	// Leave the basal colour and glints readable, including after a short shower.
+	if (condition < 1.5) {
+		float frost = surface.y * mix(1.0, smoothstep(0.10, 0.23, blade_height), is_grass);
+		ALBEDO = snowy_color(ALBEDO, frost);
+		BACKLIGHT *= 1.0 - frost;
+		ROUGHNESS = mix(ROUGHNESS, 0.89, frost);
+	}
+	EMISSION += vec3(0.48, 0.56, 0.64) * drop_splash(p, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
 }

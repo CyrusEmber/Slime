@@ -20,9 +20,8 @@ var _phase_frames := 0
 
 func _initialize() -> void:
 	_room = preload("res://scripts/gen/preset.gd").build("test_room")
-	root.add_child(_room)
 	_slime = _room.get_node("Slime")
-	_slime.position = Vector3(0, 2.0, 0)
+	root.add_child(_room)
 	print("=== TEST: movement + jump ===")
 
 func _physics_process(delta: float) -> bool:
@@ -44,6 +43,9 @@ func _physics_process(delta: float) -> bool:
 				Input.action_release("move_right")
 				_moved = c.x - _start_x
 				_cruise_speed = (c.x - _cruise_x) / (30.0 * delta)
+				_slime.free()
+				_slime = preload("res://tests/jump_body.gd").spawn(_room, c)
+				_room.get_node("Camera3D").retarget(_slime, c)
 				_phase = "rest"
 				_phase_frames = 0
 		"rest":

@@ -1,4 +1,7 @@
 uniform vec4 base_color : source_color;
+instance uniform vec4 receiver_weather : instance_index(12) = vec4(0.0);
+#include "res://assets/shaders/environment/weather_snow.gdshaderinc"
+#include "res://assets/shaders/environment/weather_response.gdshaderinc"
 uniform float roughness : hint_range(0.06, 0.2, 0.01) = 0.18;
 uniform float tint_density : hint_range(0.0, 1.0, 0.01) = 0.67;
 uniform float refractive_index : hint_range(1.0, 1.5, 0.01) = 1.33;
@@ -33,10 +36,40 @@ uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_neare
 #endif
 uniform sampler2D rest_positions : repeat_disable, filter_nearest;
 
+uniform bool use_cage_skin = false;
+uniform sampler2D cage_positions : filter_nearest, repeat_disable;
+uniform sampler2D cage_faces : filter_nearest, repeat_disable;
+uniform vec3 face_center;
+uniform vec3 face_extent = vec3(1.0);
+uniform vec2 face_forward = vec2(0.0, 1.0);
+
 varying vec3 rest_position;
 
+// Same directed one-ring as the GPU skin probe. UV duplicates share normals.
+vec3 cage_position(int id) {
+	return texelFetch(cage_positions, ivec2(id, 0), 0).xyz;
+}
+
+vec3 cage_normal(int id, vec3 p) {
+	ivec2 span = ivec2(texelFetch(cage_faces, ivec2(id, 0), 0).xy);
+	int width = textureSize(cage_faces, 0).x;
+	vec3 sum = vec3(0.0);
+	for (int i = span.x; i < span.y; ++i) {
+		ivec2 pair = ivec2(texelFetch(cage_faces, ivec2(i % width, 1 + i / width), 0).xy);
+		sum += cross(cage_position(pair.y) - p, cage_position(pair.x) - p);
+	}
+	return sum * inversesqrt(max(dot(sum, sum), 1e-20));
+}
+
 void vertex() {
-	rest_position = texelFetch(rest_positions, ivec2(VERTEX_ID, 0), 0).rgb;
+	if (use_cage_skin) {
+		rest_position = normalize(VERTEX);
+		int id = int(CUSTOM0.x);
+		VERTEX = cage_position(id);
+		NORMAL = cage_normal(id, VERTEX);
+	} else {
+		rest_position = texelFetch(rest_positions, ivec2(VERTEX_ID, 0), 0).rgb;
+	}
 #ifdef SLIME_WATER_RECEIVER
 	NORMAL = normalize(NORMAL);
 	VERTEX += NORMAL * (0.016 * retained_water.x);
@@ -238,9 +271,16 @@ void fragment() {
 	vec3 shell_light = vec3(0.46, 0.82, 1.0) * 0.32 * pow(1.0 - facing, 2.0);
 	shell_light += vec3(0.78, 0.92, 1.0) * sheen;
 	shell_light *= 1.0 - contact;
-	vec4 face = expression(rest_position);
+	// Keep the expression upright as the gel rolls. Bubbles stay attached to the skin.
+	vec3 face_position = rest_position;
+	if (use_cage_skin) {
+		vec3 p = (world_point - face_center) / max(face_extent, vec3(0.001));
+		face_position = vec3(dot(p.xz, vec2(face_forward.y, -face_forward.x)), p.y, dot(p.xz, face_forward));
+	}
+	vec4 face = expression(face_position);
 	vec3 cargo_tint = vec3(0.0);
 	float cargo_coverage = 0.0;
+	float covered = 0.0;
 	float cargo_depth = 10000.0;
 	for (int i = 0; i < carried_count; i++) {
 		vec4 sphere = carried_spheres[i];
@@ -331,7 +371,6 @@ void fragment() {
 	shell_light *= vec3(0.92, 0.52, 0.41);
 	internal_light += vec3(1.7, 0.19, 0.012) * burn * smoothstep(0.74, 1.0, -local_point.y);
 #endif
-	float covered = 0.0;
 	if (cargo_sphere.w > 0.0) {
 		vec3 to_cargo = (VIEW_MATRIX * vec4(cargo_sphere.xyz, 1.0)).xyz - VERTEX;
 		float along = dot(to_cargo, -VIEW);
@@ -373,6 +412,23 @@ void fragment() {
 	SPECULAR = 0.25 * (1.0 - contact);
 	CLEARCOAT = 0.24 * (1.0 - contact);
 	CLEARCOAT_ROUGHNESS = 0.13;
+	vec2 deposit = snow_sample(receiver_weather.xyw, world_point.y, (view_to_world * normal).y,
+			rest_position.xz * 1.8, snow_slope, snow_retention);
+	if (deposit.x > 0.0) {
+		vec3 cell = rest_position / body_radius * 13.0;
+		vec3 center = fract(cell) - 0.5;
+		float phase = fract(sin(dot(floor(cell), vec3(41.2, 83.1, 17.3))) * 724.9);
+		float bead = (1.0 - smoothstep(0.05, 0.21, length(center))) * smoothstep(0.36, 0.77, phase);
+		bead *= deposit.x * (1.0 - max(face.a, max(cargo_coverage, covered)));
+		EMISSION += vec3(0.47, 0.61, 0.74) * bead;
+		ALBEDO *= 1.0 - wet_darkening * bead;
+		ROUGHNESS = mix(ROUGHNESS, min(ROUGHNESS, roughness_wet), bead);
+	}
+	float frost = deposit.y * (1.0 - max(face.a, max(cargo_coverage, covered)));
+	ALBEDO = snowy_color(ALBEDO, frost);
+	EMISSION = mix(EMISSION, vec3(0.16, 0.19, 0.23), frost);
+	ROUGHNESS = mix(ROUGHNESS, 0.89, frost);
+	CLEARCOAT *= 1.0 - frost;
 #ifdef SLIME_WATER_RECEIVER
 	if (oil_state != vec4(0.0)) {
 		vec3 local_gel = (world_point - oil_center) / body_radius;

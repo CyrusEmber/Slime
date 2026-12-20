@@ -4,16 +4,32 @@ owner_files:
   - scripts/gen/vegetation.gd
   - scripts/gen/props.gd
   - scripts/gen/islet.gd
+  - scripts/gen/poi_regions.gd
+  - scripts/poi_editor.gd
+  - data/kingdom_world.json
+  - tests/poi_regions.json
   - scripts/gen/island_course.gd
   - scripts/gen/island_outpost.gd
+  - scripts/gen/outpost_architecture.gd
+  - scripts/gen/kingdom.gd
+  - scripts/gen/kingdom_parts.gd
+  - scripts/gen/kingdom_motion.gd
+  - scripts/gen/kingdom_surface.gd
+  - scripts/gen/kingdom_depths.gd
+  - scripts/gen/depths_encounters.gd
+  - scripts/gen/depths_figures.gd
+  - scripts/kingdom_tour.gd
   - scripts/island_playground.gd
   - scripts/environment/islet_graybox.gd
   - scripts/environment/beach_parts.gd
   - scripts/environment/beach_patch.gd
   - scripts/environment/island_props.gd
+  - scripts/environment/island_understory.gd
   - scripts/environment/vegetation_contact.gd
   - scripts/environment/palm_fall.gd
   - scripts/environment/vegetation_fire.gd
+  - scripts/environment/fire_surface_mesh.gd
+  - scripts/environment/flame_sites.gd
   - assets/shaders/environment/plant_surface.gdshaderinc
   - scripts/environment/ground_scorch.gd
   - assets/shaders/environment/vegetation_fire.gdshader
@@ -29,7 +45,15 @@ owner_files:
 
 # Islet environment (terrain, water, vegetation, props)
 
-The Phase 3 course builds a 256 m² stilt village beyond the berry terrace. Eight houses and five patrols share the gate origin from `data/phase_three.json#outpost`. The apron stays 0.8 m deep. The deck footprint excludes scenery before batching and collision generation. Guards share an attack cooldown. An arrow or swinging club must contact the player inside the yard to deal damage. Leaving the yard cancels the encounter. Run `./verify.ps1 outpost guard_contact phase_three_loop survival_transactions` to check pursuit, damage, patrol recovery, progression and scenery clearance.
+The Phase 3 course builds a 256 m² stilt village beyond the berry terrace. Eight houses and five patrols share the gate origin from `data/phase_three.json#outpost`. The apron stays 0.8 m deep. The deck footprint excludes scenery before batching and collision generation. Guards share an attack cooldown. The animation speed aligns `windup_s` with bow release (frame 14) or the midpoint of the club swing (frame 13 of the 9–17 window at 24 fps). An arrow or swinging club must contact the player inside the yard to deal damage. Leaving the yard cancels the encounter. Run `./verify.ps1 outpost guard_contact phase_three_loop survival_transactions` to check pursuit, damage, patrol recovery, progression and scenery clearance.
+
+### Village architecture
+
+The village and walled town share [the Godot architectural generator](../../scripts/gen/outpost_architecture.gd). The village keeps eight lots. One rear house carries a belfry, while the walled town puts it on the keep. The generator batches the gables, slate courses, timber framing, masonry and lights by mesh and material. The [creek village](../../ref/environment/creek-sunset/09-gothic-village.png) is the visual reference. No Blender or GLB building import is required.
+
+Keep the gate passage, lot colliders and patrol grid in `island_outpost.gd` aligned with the visible shell. The architectural generator supplies the eaves, arch roof and belfry slab for the [shelter map](materials.md#3-invariants). Both entries include the deck and apron, even in previews with no colliders. The plank finish stands 4 mm above the terrace to prevent competing depths. The walking surface stays at the original deck height.
+
+In F6 press F7, select the village and use 近看. Check the open gateway from the south and the doorways facing the courtyard. Run `./verify.ps1 poi_regions outpost guard_contact weather_surfaces` for both templates, patrols, weapon contacts and shelter.
 
 ## 1. One-line role
 
@@ -44,17 +68,59 @@ Builds the island world: terrain height + colour bands, water, grass clumps, flo
 
 ### Island playground
 
-Open `scenes/pcg_test.tscn` with F6 to inspect
-the island from the first configured camera shot without spawning the slime.
-Use 1–4 for inspection views and R to reload.
+F5 or F6 on either scene starts at the kingdom gate. Cross the southern bridge and follow the village wall east to the guarded entrance. The den and kiln are south of the village.
 
-F5, F6 on `scenes/play_test.tscn` and `./run-slime.ps1` start the [survival game](inventory.md#island-survival) at the west terrace den. The island validates the catalog and builds the [PCG recipes](procedural-props.md#beach-recipes) directly. Open the GM panel with F3 for forms, anchor crawling, weather, HUD visibility and restart. Use [Water](water.md#ocean-regions) to travel, drive the boat and choose the global water preset. Click Restart twice to confirm.
+### POI regions in F5 and F6
 
-The survival generator uses `beach_seed` for the terrain props and a separate random stream per habitat for ground cover. It scales coastal anchors around the island origin, reserves the outpost deck and ramp footprints and builds static contacts from the same placed rock and trunk meshes at LOD2. The demo displays [source meshes](procedural-props.md#survival-demo-source-meshes) at all distances. The collision proxies stay fixed. Verify with `./verify.ps1 island_playground slime_cargo survival_transactions phase_three_loop homestead`.
+Press F7 in either scene to end the run and open the island plan. P toggles the panel in inspection. Keys 1–4 select review views. Drag a bounding box to draw an ellipse on the water plane. Click a region or pick its number to edit overlapping areas. Use 重画范围 to replace its ellipse, 近看 for a close view, and P to go back. N rerolls the selected region. 换种子 changes the regional seed without moving the terrain or background scatter. Locking pins the region's seed and prevents editing until unlocked. Exclusions and physical clearance still apply.
+
+Both entries load [the kingdom and village](../../data/kingdom_world.json). 保存草稿 writes `user://poi_regions.json` and 载入草稿 restores it explicitly. 恢复示例 restores the world layout. R in inspection discards unsaved edits.
+
+Press F7 or click 开始试玩 to start survival with the current region rolls, including unsaved changes. Restart keeps that layout. F7 ends the run and returns to the editor. Play reserves the starting terrace for traversal and uses the generated villages and towns for guards and collision. The first such settlement hosts the resonance quest. Maps without one omit that quest. The kingdom uses structural blocks and tower shafts for collision.
+
+- Fixed regions request one chosen template. Chance regions draw once per region. Weighted regions first test existence, then choose A or B with the specified share. Invalid footprints report a conflict without another draw.
+- Gradient regions thin natural clusters from full density at the centre to the chosen edge density. Natural placements sample dry land. The village and walled town use a fixed stilt deck with a southern landing, centred in the ellipse. Leave about 27 × 24 m for either template.
+- Exclusions cut selected regional content. 全部 also masks original island prop instances in the preview. Building decks clear surrounding decoration before LOD filtering.
+
+Run `./verify.ps1 poi_regions island_playground outpost` to check seed isolation, masks, preview controls and the two entry paths.
+
+### Kingdom city inspection
+
+In F6 on `pcg_test`, press F7 and select region 06 (王国城市). Choose 分区近看. Use the district buttons and location menu, or ← / → to step through all views. Drag to orbit, scroll to zoom and use 复位 to restore the current view. P or Esc returns to editing. Keys 1–4 leave inspection for the island cameras.
+
+The [kingdom](../../scripts/gen/kingdom.gd) in region 06 uses full scale and a 70 × 64 m ellipse on the expanded western shore. The [compact test fixture](../../tests/poi_regions.json) keeps the 0.35 scale for legacy village-sized regions. A fixed, chance or weighted region can select it. Its regional seed controls finish and small variations. Locking retains these across world seed changes. Existing drafts keep their village or walled town choice.
+
+[Surface](../../scripts/gen/kingdom_surface.gd) builds 5 rural sites, 7 sites in the lower town and 5 on the royal terrace. The mill and camp paths meet the track to the gate. Inside the walls, the main street bends around the fountain and branches into the inn and cart lanes. The [generator](../../scripts/gen/kingdom_parts.gd) lays stones along the curves and keeps grass clear of junctions. The stalls flank an open forecourt. The inn patrons share a table and the pen holds three ewes and two lambs.
+
+[Surface motion](../../scripts/gen/kingdom_motion.gd) updates selected instances in the existing mesh batches. Wind speed drives the mill. The porter walks between the hay cart and the gate. Other residents gesture, raise mugs or strike the anvil. The sheep graze and the cat watches the lane. Each city runs its own animation clock, paused in cutaway view. Preview motion does not advance the island weather or alter regional draws.
+
+In full-size play, the city and [depths](../../scripts/gen/kingdom_depths.gd) share one physics world. The city deck stands 4.25 m above its site so the vault floor clears the island and sea. The south bridge follows the terrain at its far end. The torchlit passage between the west ramp and east stairs descends to a landing above the canal. Turn left or right at the bottom, then follow the canal back toward the market. Both canal bridges lead to the stock rooms, prison and sanctuary. The PCG editor keeps its separate cutaway view.
+
+From the south gate, turn left before the fountain and climb the west ramp. Follow the terrace west to the abbey. Walk up the central aisle, turn right beside the altar and double back down the side passage to the sanctuary crystal. The opening starts inside the nave. The terrace, deck and paving share its footprint. Run `./verify.ps1 abbey` to walk from spawn to the crystal and back outside the abbey with one player body.
+
+Press E to collect clay by a bridge. Bring it up the ramp and follow Cart Lane east of the fountain to the smithy. G fires the clay and E takes the shell. The smithy uses the kiln recipe and the generated forge position. The cellar supplies grain, the prison has mushrooms and the sanctuary has oil fruit. Run `./verify.ps1 kingdom_depths` for the uninterrupted walk, collection, return and firing sequence. Physics uses the generator's original transforms because headless MultiMesh reads cannot reconstruct the buildings.
+
+The generated canal, cask aisle and prison cell supply the three encounter positions. After learning Water, hold Ctrl and crawl across the sluice. Touch the cellar web with Fire for half a second. Take an 8 m run-up in Armor to ram the cell door at the normal wall-breaking speed. Each cleared obstacle stays open for the life of the scene. See [enemy reactions](island-ai.md) and run `./verify.ps1 depths_encounters`.
+
+Use 总览 → 市集街景 to look in from the gate, 总览 → 晾衣巷 for the residential street and 外城区 → 外城全景 to see both branches. A low camera facing out through solid walls limits its depth to the city’s bounding box. If the gate is in view, the horizon stays visible and the island prop batches use two extra planes through the jambs. Leaving inspection restores the full island view.
+
+In 酒馆, wheel zoom and narrow screen fitting adjust the field of view while keeping the orbit radius fixed so the camera stays inside the wall.
+
+Run `./verify.ps1 kingdom poi_regions weather_surfaces` to check route clearance, footprint, repeatability, selection, moving parts, foot placement, layer reuse, weather and camera restoration. The headless renderer does not retain instance transforms. Run `python tools/capture.py --fixed-fps 60 --quit-after 360 --script res://tests/test_kingdom.gd` on the GPU and check for `PASS_KINGDOM_INSTANCES=true` to verify the animated MultiMesh instances.
+
+### Island scenery
+
+Both entries use the same coastal scatter. Dry palm stands grow staggered neighbours, low shore points extend the reef into layered rock ledges, and higher stretches collect curved bands of pebbles and shells. The local slope sets the seaward direction. The smaller objects follow the rendered sand facets. Each group has a separate seed stream so changing its density preserves the other anchors.
+
+Around the inland lake, reeds follow intermittent shallow banks, shrubs border the grass patches and fallen trunks rest beside field stones on gentle ground. Fungi cluster on either side of a log. All four use the sand mesh for placement and leave the terrace and its approaches clear. Reeds share land grass contact behaviour. Fallen wood has fixed collision in survival. The fruitless shrubs and miniature fungi are scenery and do not add harvest sites.
+
+Open the project with `run-slime.bat`. F5 and F6 on `scenes/play_test.tscn` start the [survival game](inventory.md#island-survival) at the kingdom gate. The island validates the catalog and builds the [PCG recipes](procedural-props.md#beach-recipes) directly. Open the GM panel with F3 for forms, anchor crawling, weather, HUD visibility and restart. Choose [Audio](../../assets/audio/README.md) to audition and replace sounds or adjust volume and pitch during play. Use [Water](water.md#ocean-regions) to travel, drive the boat and choose the global water preset. Click Restart twice to confirm.
+
+The survival generator uses `beach_seed` for the terrain props and a separate random stream per habitat for ground cover. It scales coastal anchors around the island origin, reserves the outpost deck and ramp footprints and builds contacts from the same placed rock and trunk meshes at LOD2. The demo displays [source meshes](procedural-props.md#survival-demo-source-meshes) at all distances. Changing render detail leaves the collision proxies unchanged. Verify with `./verify.ps1 island_playground slime_cargo survival_transactions phase_three_loop homestead`.
 
 ### Vegetation contact
 
-The first rainy tick wets the exposed group before fire spreads. Continued rain advances one shared six-second deadline. Water touches can extend individual deadlines, including under cover. Changing shelter preserves each former member's remaining protection. The next due deadline triggers expiry work.
+The first rainy tick wets the exposed group before fire spreads. Continued rain advances one shared six-second deadline. Water touches can extend individual deadlines, including under cover. Changing shelter preserves each former member's remaining protection. The next due deadline triggers expiry work. Prop visibility uses the shadow-casting directional light and ignores the armour fill.
 
 In survival, `SurvivalLandscape` registers land tufts, sedges and palms from the existing placements. Grass uses the height and arch of its recipe. A palm shares one state across roots, trunk and crown. The late family contact pass resolves local rain before sampling the current body, ignition, spread and heat. Water attacks use the same segments clipped by their first solid hit. One rainy step wets every exposed living placement and the full sheen develops within 0.6 s. Each plant dries 6 s after its own last rain or Water contact. Covered grass can dry in a storm. Surface inspection alone has no effect on combustion.
 
@@ -103,10 +169,11 @@ The station location, drop heights and density choices are in `data/environment.
 
 ## 3. Invariants
 
-- One normal per terrain face; vertices not shared; face normal written before commit (faceting is the look, not a bug).
+- The terrain mesh provides vertex normals. The sand shader blends in 18% of the face normal to soften the generated rings under grazing light. Rock facets keep their own weight.
 - Vertex colour computed only from height and slope; transitions are 0.10–0.15 m `smoothstep`, never noise.
 - Wet-sand band survives with water disabled (it is painted by height, not by the water plane).
 - On the full island, outer beach elevations within 0.19 m of sea level are halved before terrace blending. The original profile returns smoothly by 0.54 m. Mesh, collision and depth probes share this grade. The [ocean swash](water.md) darkens recently wetted sand over the base band.
+- Sand and beach stone orient the derivative face normal toward the mesh normal before blending in view space. Sand uses the geometric slope for deposits even when facet shading is softened. The sand reflectance adjustment fades out toward the seabed and turf.
 - Palette hue-group count is fixed; colour variation only via lightness/saturation ramps.
 
 ## 4. Tunables (data/environment.json)

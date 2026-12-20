@@ -47,10 +47,149 @@ func _run() -> void:
 	_check(depth >= 0.3 and depth <= 0.7, "water_lake_equilibrium")
 	_check(absf(floating_water.body_velocity().y) < 0.08, "water_equilibrium_is_stable")
 	print("water_depth_m=%.3f water_impact_mps=%.3f" % [depth, _impact])
+	var start_x := floating_water.body_center().x
+	Input.action_press("move_right")
+	await _ticks(6)
+	_check(absf(floating_water.body_velocity().x) < 0.1, "water_reaches_before_kicking")
+	await _ticks(98)
+	var turn_x := floating_water.body_center().x
+	_check(turn_x > start_x + 0.5, "water_swims_forward")
+	Input.action_release("move_right")
+	Input.action_press("move_left")
+	await _ticks(98)
+	Input.action_release("move_left")
+	var release_x := floating_water.body_center().x
+	_check(release_x < turn_x - 0.2, "water_reverses_stroke")
+	await _ticks(24)
+	_check(floating_water.body_center().x < release_x, "water_coasts_after_stroke")
+	var cage := floating_water.get_node("Slime") as SoftBody3D
+	_check(cage.get_metrics().min_volume > 0.0, "water_swim_no_inversion")
 	floating_water.queue_free()
 	await process_frame
 	await _check_floor_seam(profile)
+	await _check_uphill_shift(profile)
+	await _check_contact_gait(profile)
+	await _check_running_rhythm(profile)
 	quit(1 if _failed else 0)
+
+
+func _check_uphill_shift(profile: Dictionary) -> void:
+	# A loaded return stroke on a mild incline used to drive the slime
+	# backwards for several strides despite continuous directional input.
+	var ramp := _add_floor(Vector3(0, -0.5, -20), Vector3(30, 1, 4))
+	ramp.rotation.z = deg_to_rad(3.0)
+	var form := WaterForm.new()
+	form.setup(profile, Vector3(0, 0.55, -20), Vector3.ZERO, 1.0, {})
+	root.add_child(form)
+	await _ticks(120)
+	Input.action_press("move_right")
+	var start := form.body_center().x
+	var furthest := start
+	var rollback := 0.0
+	for tick in 300:
+		if tick == 90 or tick == 250:
+			Input.action_press("roll")
+		elif tick == 210:
+			Input.action_release("roll")
+		await physics_frame
+		var x := form.body_center().x
+		furthest = maxf(furthest, x)
+		if tick >= 30:
+			rollback = maxf(rollback, furthest - x)
+	Input.action_release("roll")
+	Input.action_release("move_right")
+	var travel := form.body_center().x - start
+	print("uphill_m=%.3f rollback_m=%.3f" % [travel, rollback])
+	_check(travel > 3.0 and rollback < 0.03, "uphill_shift_keeps_advancing")
+	form.queue_free()
+	ramp.queue_free()
+
+
+func _check_contact_gait(profile: Dictionary) -> void:
+	# Identical inputs on two lanes. Only the floor material differs.
+	var lanes: Array[SoftBody3D] = []
+	for z in [20.0, 25.0]:
+		var floor_body := _add_floor(Vector3(0, -0.5, z), Vector3(40, 1, 4))
+		if not lanes.is_empty():
+			floor_body.physics_material_override = PhysicsMaterial.new()
+			floor_body.physics_material_override.friction = 0.0
+		var form := WaterForm.new()
+		form.setup(profile, Vector3(0, 0.55, z), Vector3.ZERO, 1.0, {})
+		root.add_child(form)
+		lanes.append(form.get_node("Slime"))
+	await _ticks(60)
+	var walker := lanes[0]
+	# Track the same skin particles throughout the stroke. A whole-body
+	# shear displaces the crown relative to the equator in both directions.
+	var rest: PackedVector3Array = walker.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var crown := PackedInt32Array()
+	var equator := PackedInt32Array()
+	for i in rest.size():
+		if rest[i].y > 0.32:
+			crown.append(i)
+		elif absf(rest[i].y) < 0.055:
+			equator.append(i)
+	var lean := 0.0
+	var start: float = walker.body_center().x
+	var smooth_start: float = lanes[1].body_center().x
+	var drift := 0.0
+	var walk_gap := 0.0
+	var run_gap := 0.0
+	var midway := 0.0
+	Input.action_press("move_right")
+	for tick in 240:
+		if tick == 120:
+			midway = walker.body_center().x
+			Input.action_press("roll")
+		await physics_frame
+		drift = maxf(drift, absf(lanes[1].body_center().x - smooth_start))
+		var points: PackedVector3Array = walker._points
+		lean = maxf(lean, absf(_mean_x(points, crown) - _mean_x(points, equator)))
+		var gap: float = walker._lowest_point.y - walker.SKIN
+		if tick < 120:
+			walk_gap = maxf(walk_gap, gap)
+		else:
+			run_gap = maxf(run_gap, gap)
+	Input.action_release("move_right")
+	var run: float = walker.body_center().x - midway
+	_check(midway - start > 2.0 and run > midway - start, "contact_stride")
+	_check(walk_gap < 0.03 and run_gap > 0.03, "run_lifts_belly")
+	_check(drift < 0.01, "no_propulsion_without_friction")
+	_check(lean < 0.05, "passive_upper_body")
+	print("peak_upper_offset_m=%.4f" % lean)
+	Input.action_press("move_left")
+	await _ticks(60)
+	Input.action_release("move_left")
+	Input.action_release("roll")
+	var sample: Dictionary = walker.get_metrics()
+	_check(walker.body_velocity().x < 0.0 and sample.min_volume > 0.0
+			and sample.min_total_volume > 0.85, "reverse_loaded_stride")
+	Input.action_press("move_left")
+	Input.action_press("roll")
+	for tick in 60:
+		await physics_frame
+		if walker._lowest_point.y > walker.SKIN + 0.01:
+			break
+	_check(walker._lowest_point.y > walker.SKIN + 0.01, "stride_in_air")
+	Input.action_press("jump")
+	await _ticks(50)
+	Input.action_release("jump")
+	var apex := 0.0
+	for tick in 48:
+		await physics_frame
+		apex = maxf(apex, walker.body_center().y)
+	Input.action_release("move_left")
+	Input.action_release("roll")
+	_check(apex > 0.85 and walker.get_metrics().min_volume > 0.0, "charge_during_stride_hop")
+	print("walk_m=%.3f run_m=%.3f gap_m=%.3f/%.3f frictionless_m=%.5f" % [
+			midway - start, run, walk_gap, run_gap, drift])
+
+
+func _mean_x(points: PackedVector3Array, indices: PackedInt32Array) -> float:
+	var sum := 0.0
+	for i in indices:
+		sum += points[i].x
+	return sum / indices.size()
 
 
 func _check_floor_seam(profile: Dictionary) -> void:
@@ -73,18 +212,34 @@ func _check_floor_seam(profile: Dictionary) -> void:
 	_check(water.body_center().z < -1.0, "water_leaves_floor_seam")
 	await _ticks(90)
 	var rest := water.body_center().y
+	var slime := water.get_node("Slime") as SoftBody3D
+	var height: float = slime.body_extent(Vector3.UP) + slime.body_extent(Vector3.DOWN)
 	Input.action_press("jump")
 	await _ticks(45)
+	var loaded: float = (slime.body_extent(Vector3.UP) + slime.body_extent(Vector3.DOWN)) / height
+	_check(loaded > 0.60 and loaded < 0.71, "water_belly_charge_height")
 	Input.action_release("jump")
 	var rise := 0.0
 	for tick in 60:
 		await physics_frame
 		rise = maxf(rise, water.body_center().y - rest)
+		if tick == 1:
+			_check(slime.body_velocity().y < 2.0, "water_no_instant_launch_impulse")
 	_check(rise > 0.35, "water_jump_after_seam")
-	print("seam_penetration_m=%.3f charged_rise_m=%.3f" % [penetration, rise])
+	await _ticks(60)
+	Input.action_press("jump")
+	await _ticks(1)
+	Input.action_release("jump")
+	var tap := 0.0
+	for tick in 40:
+		await physics_frame
+		tap = maxf(tap, water.body_center().y - rest)
+	_check(tap > 0.15 and tap < rise, "water_tap_jump")
+	_check(slime.get_metrics().min_volume > 0.0, "water_jump_no_inversion")
+	print("seam_penetration_m=%.3f charged_rise_m=%.3f tap_m=%.3f" % [penetration, rise, tap])
 
 
-func _add_floor(center: Vector3, size: Vector3) -> void:
+func _add_floor(center: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = center
 	var collision := CollisionShape3D.new()
@@ -93,6 +248,7 @@ func _add_floor(center: Vector3, size: Vector3) -> void:
 	collision.shape = shape
 	body.add_child(collision)
 	root.add_child(body)
+	return body
 
 
 func _ticks(count: int) -> void:
@@ -103,3 +259,35 @@ func _ticks(count: int) -> void:
 func _check(condition: bool, label: String) -> void:
 	print("PASS_%s=%s" % [label, condition])
 	_failed = _failed or not condition
+
+
+func _check_running_rhythm(profile: Dictionary) -> void:
+	var floor_body := _add_floor(Vector3(0, -0.5, -40), Vector3(40, 1, 4))
+	var form := WaterForm.new()
+	form.setup(profile, Vector3(0, 0.55, -40), Vector3.ZERO, 1.0, {})
+	root.add_child(form)
+	await _ticks(60)
+	var cage := form.get_node("Slime") as SoftBody3D
+	Input.action_press("move_right")
+	Input.action_press("roll")
+	await _ticks(60)
+	# Measure every complete hop after the first landing, including short rebounds.
+	var peaks: Array[float] = []
+	var peak := 0.0
+	var landed_once := false
+	for tick in 180:
+		await physics_frame
+		var gap: float = cage._lowest_point.y - cage.SKIN
+		if gap > 0.001:
+			peak = maxf(peak, gap)
+		else:
+			if landed_once and peak > 0.0:
+				peaks.append(peak)
+			landed_once = true
+			peak = 0.0
+	Input.action_release("roll")
+	Input.action_release("move_right")
+	print("running_hops_m=", peaks)
+	_check(peaks.size() >= 4 and peaks.min() > 0.10, "run_without_short_rebounds")
+	form.queue_free()
+	floor_body.queue_free()

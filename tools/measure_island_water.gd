@@ -98,6 +98,7 @@ func _run() -> void:
 
 func _dive(island: Node, sea: Node, label: String) -> bool:
 	var level: float = sea.contacts.level
+	island.course.player_state.water_learned = true
 	island.course.player_state.spawn("water", Vector3(11.2, level - 0.2, -16.8))
 	var slime: SoftBody3D = sea.contacts.target
 	var camera: Camera3D = island.camera
@@ -109,10 +110,8 @@ func _dive(island: Node, sea: Node, label: String) -> bool:
 	ctrl.pressed = true
 	Input.parse_input_event(ctrl)
 	Input.flush_buffered_events()
-	var motion := InputEventMouseMotion.new()
-	motion.relative = Vector2(0, -150)
-	Input.parse_input_event(motion)
-	Input.flush_buffered_events()
+	# Background captures leave the mouse uncaptured, so orbit input is ignored.
+	camera._orbit_pitch = -150.0 * camera.ORBIT_SENSITIVITY
 	var grounded := 0
 	var saved := true
 	for frame in 180:
@@ -154,6 +153,7 @@ func _steering(island: Node, sea: Node, label: String) -> bool:
 		await process_frame
 	if not views:
 		RenderingServer.call_on_render_thread(_quiet_fixture.bind(preview))
+	island.course.player_state.water_learned = true
 	island.course.player_state.spawn("water", Vector3(11.2, sea.contacts.level - 0.215, -16.8))
 	var slime: SoftBody3D = sea.contacts.target
 	var headings := PackedVector3Array()
@@ -395,6 +395,10 @@ func _surface(island: Node, sea: Node, label: String) -> bool:
 func _check_lighting(sea: Node, camera: Camera3D, level: float, directory: String) -> bool:
 	var preview = sea.crest_preview
 	var surface: ShaderMaterial = sea.get_parent().material_override
+	var rig := sea.get_parent().get_parent().get_node("WeatherRig")
+	if sea._sun != rig._sun or sea._camera._sun != rig._sun:
+		push_error("Water surface and underwater lighting must use the weather key")
+		return false
 	var energy: float = sea._sun.light_energy
 	var env := camera.get_world_3d().environment
 	var original := Vector3(env.ambient_light_energy, env.background_energy_multiplier, env.fog_density)

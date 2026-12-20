@@ -79,6 +79,11 @@ func lowest_height() -> float:
 	return _collider.global_position.y - _vertical_half_extent(_collider.global_basis)
 
 
+## Read the existing centre probe without allocating another wave query.
+func surface_level() -> float:
+	return _level + (_crest.surface_lift if _crest else 0.0)
+
+
 func submerged_fraction() -> float:
 	if _crest:
 		return _crest.fraction

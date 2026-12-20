@@ -9,6 +9,9 @@ func _run() -> void:
 	var route: Node3D = entry.get_node("Islet").course
 	var family: Node3D = route.colony
 	var field: Node3D = family.foraging
+	var cues := []
+	for parent in [family, field]:
+		parent.child_entered_tree.connect(func(node): cues.append(node.get_meta(&"cue", "")))
 	var bag: Node3D = route.resources
 	var state: Node3D = route.player_state
 	var camera: Camera3D = route.camera
@@ -53,6 +56,7 @@ func _run() -> void:
 	await _shot("forage_carry")
 	await _ticks(175)
 	_check("delivered_once", field.reserve == berry and _loose(bag) == 7)
+	_check("family_audio", cues.count("birth") == 1 and cues.count("delivery") == 1)
 	_check("same_leaf_mesh", field.reserve != null and field.reserve.get_child(1).mesh == bag.pickup_mesh("berry"))
 	await _shot("forage_leaf")
 	field._regrow = 0.02

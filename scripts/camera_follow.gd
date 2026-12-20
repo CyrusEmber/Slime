@@ -97,6 +97,8 @@ func follow_form(body: Node3D, camera_profile: Dictionary) -> void:
 
 
 func _capture_mouse() -> void:
+	if OS.get_environment("SLIME_AUTOMATION") == "1":
+		return
 	if current and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -116,6 +118,8 @@ func _input(event: InputEvent) -> void:
 
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if get_viewport().gui_get_hovered_control() is BaseButton:
+				return
 			_capture_mouse()
 			get_viewport().set_input_as_handled()
 		return

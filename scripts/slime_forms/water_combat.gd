@@ -1,5 +1,7 @@
 extends Node3D
 
+const Sounds := preload("res://data/GameAudio.tres")
+
 signal water_contact(start: Vector3, end: Vector3, radius: float)
 
 const Cap := preload("res://scripts/slime_forms/practice_cap.gd")
@@ -102,13 +104,20 @@ func _physics_process(delta: float) -> void:
 		_view.stop_whip()
 		_swing = false
 		return
-	var start: Vector3 = _player.body.body_center() + Vector3.UP * 0.06
+	var center: Vector3 = _player.body.body_center()
+	var aim := center + Vector3.UP * 0.06
+	var start := aim
+	if _pending == &"water_whip" or (_swing and _pending == &""):
+		# The XPBD body sits higher. Sweep from its lower flank and keep
+		# the projectile and aiming ray on the original sight line.
+		start = center + Vector3.DOWN * (0.25 * _player.body.body_extent(Vector3.DOWN))
 	var facing: Vector3 = -_camera.movement_basis().z
 	if _pending != &"":
 		_swing = _pending == &"water_whip"
 		_pending = &""
 		_duration = _settings.whip_duration_s if _swing else _settings.marble_recovery_s
 		_recovery = _duration
+		Sounds.play_at(self, "whip" if _swing else "marble", start)
 		if _swing:
 			_forward = facing
 			_struck.clear()
@@ -118,7 +127,7 @@ func _physics_process(delta: float) -> void:
 			_marbles.append({"orb": orb, "direction": facing, "remaining": _settings.marble_range_m})
 	if _swing:
 		_sweep(start, delta)
-	_show_aim(start, facing)
+	_show_aim(aim, facing)
 
 
 func _trace(start: Vector3, end: Vector3) -> Dictionary:
@@ -165,6 +174,7 @@ func _sweep(start: Vector3, delta: float) -> void:
 				_struck[target] = true
 				target.water_hit(2, direction)
 				_view.splash(end)
+				Sounds.play_at(self, "water_hit", end)
 		water_contact.emit(start, end, 0.20)
 	_view.whip(start, end, phase)
 
@@ -185,5 +195,6 @@ func _advance_marbles(delta: float) -> void:
 			if hit.collider.has_method("water_hit"):
 				hit.collider.water_hit(1, marble.direction)
 			_view.splash(hit.position)
+			Sounds.play_at(self, "water_hit", hit.position)
 		orb.queue_free()
 		_marbles.remove_at(i)

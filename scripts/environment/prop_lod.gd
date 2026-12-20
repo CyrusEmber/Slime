@@ -24,7 +24,10 @@ class Batch:
 	var tints: PackedColorArray
 	var custom: PackedColorArray
 	var active := PackedInt32Array()
+	var shadow_entry := PackedFloat32Array()
+	var shadow_direction := Vector3.ZERO
 	var main_view_only := false
+	var inspection_mask := PackedByteArray()
 
 	func set_custom(index: int, value: Color) -> void:
 		custom[index] = value
@@ -34,15 +37,17 @@ class Batch:
 			multi.set_instance_custom_data(slot, value)
 			slot = active.find(index, slot + 1)
 
-
 	func filter_visible(view: Array[Plane], sun: Vector3, floor_y: float) -> void:
 		var count := 0
+		shadow_direction = Vector3.DOWN if main_view_only else sun
 		for i in boxes.size():
-			if main_view_only:
-				if not could_contribute(boxes[i], view, Vector3.DOWN, boxes[i].end.y):
-					continue
-			elif not could_contribute(boxes[i], view, sun, floor_y):
+			if not inspection_mask.is_empty() and inspection_mask[i]:
 				continue
+			var floor_height := boxes[i].end.y if main_view_only else floor_y
+			var entry := first_contribution(boxes[i], view, shadow_direction, floor_height)
+			if entry == INF:
+				continue
+			shadow_entry[i] = entry
 			if active[count] != i:
 				multi.set_instance_transform(count, transforms[i])
 				if multi.use_colors:
@@ -55,37 +60,44 @@ class Batch:
 			multi.visible_instance_count = count
 
 	static func could_contribute(box: AABB, planes: Array[Plane], sunlight: Vector3, floor_y: float) -> bool:
+		return first_contribution(box, planes, sunlight, floor_y) != INF
+
+	static func first_contribution(box: AABB, planes: Array[Plane], sunlight: Vector3, floor_y: float) -> float:
 		# Sweep the caster to the seabed. Each plane clips the possible travel interval.
 		if sunlight.y >= -0.000001:
-			return true
+			return 0.0
 		var first := 0.0
 		var last := maxf(0.0, (box.end.y - floor_y) / -sunlight.y)
 		var center := box.get_center()
-		var half_size := box.size * 0.5 + Vector3.ONE * (SHADOW_MARGIN + last * SHADOW_SPREAD)
+		var half_size := box.size * 0.5 + Vector3.ONE * SHADOW_MARGIN
 		for plane in planes:
-			var gap := plane.distance_to(center) - half_size.dot(plane.normal.abs())
-			var speed := plane.normal.dot(sunlight)
+			var axis := plane.normal.abs()
+			var gap := plane.distance_to(center) - half_size.dot(axis)
+			# The penumbra grows along the ray. Its full seabed width only applies at the end.
+			var speed := plane.normal.dot(sunlight) - SHADOW_SPREAD * axis.dot(Vector3.ONE)
 			if absf(speed) < 0.000001:
 				if gap > 0.0:
-					return false
+					return INF
 			elif speed > 0.0:
 				last = minf(last, -gap / speed)
 			else:
 				first = maxf(first, -gap / speed)
 			if first > last:
-				return false
-		return true
+				return INF
+		return first
 
 	func update(eye_plane: Plane, scale: float, orthogonal: bool) -> void:
 		var fraction := 0.0
 		var count := multi.visible_instance_count
 		if count == 0:
 			return
+		var depth_gain := maxf(0.0, eye_plane.normal.dot(shadow_direction))
 		for j in (active.size() if count < 0 else count):
 			var i := active[j]
 			var size := sizes[i]
-			# A lateral camera move at constant view depth preserves projected size.
-			var depth := 1.0 if orthogonal else maxf(0.001, eye_plane.distance_to(centers[i]) - size * 0.5)
+			# A caster behind the camera may only cast a distant shadow into the view.
+			var near_depth := eye_plane.distance_to(centers[i]) - size * 0.5
+			var depth := 1.0 if orthogonal else maxf(0.001, near_depth + shadow_entry[i] * depth_gain)
 			fraction = maxf(fraction, scale * size / depth)
 			if fraction > cuts.x * (1.0 + MARGIN):
 				break
@@ -106,6 +118,8 @@ class Batch:
 
 
 var batches: Array[Batch] = []
+# Inspection can limit island props to an opening. Gameplay uses the camera frustum alone.
+var inspection_planes: Array[Plane] = []
 var _last_view := []
 var _sun: DirectionalLight3D
 
@@ -114,25 +128,37 @@ func _ready() -> void:
 	process_priority = 11
 
 
+func reset_preview(first_overlay: int, masked: Callable) -> void:
+	# Keep the authored batches intact so removing an exclusion restores the same instances.
+	batches.resize(first_overlay)
+	for batch in batches:
+		batch.inspection_mask.resize(batch.transforms.size())
+		for i in batch.transforms.size():
+			var pos := batch.transforms[i].origin
+			batch.inspection_mask[i] = int(masked.call(Vector2(pos.x, pos.z)))
+	_last_view.clear()
+
+
 func track(multi: MultiMesh, group: Dictionary, main_view_only := false) -> Batch:
-	if group.lod_role == "shell":
-		return null
 	var batch := Batch.new()
 	batch.main_view_only = main_view_only
 	batch.multi = multi
 	batch.levels = group.levels
 	if batch.levels.size() == 1:
 		batch.level = 0
-	batch.cuts = CUTS[group.lod_role]
+	else:
+		batch.cuts = CUTS.trunk if group.lod_role == "deadwood" else CUTS[group.lod_role]
 	batch.transforms = group.transforms
 	batch.tints = group.tints
 	batch.custom = group.custom_data
 	batch.active = PackedInt32Array(range(multi.instance_count))
+	batch.shadow_entry.resize(multi.instance_count)
 	var bounds := multi.mesh.get_aabb()
+	var bend_margin := 0.24 if group.lod_role in ["grass", "trunk", "crown"] else 0.0
 	var world: Transform3D = get_parent().global_transform if is_inside_tree() else Transform3D.IDENTITY
 	for placement: Transform3D in group.transforms:
 		var full := world * placement
-		batch.boxes.append(full * bounds)
+		batch.boxes.append((full * bounds).grow(bend_margin))
 		batch.centers.append(full * bounds.get_center())
 		var size := bounds.size * full.basis.get_scale().abs()
 		batch.sizes.append(size[size.max_axis_index()])
@@ -157,17 +183,20 @@ func _process(_delta: float) -> void:
 	if camera == null:
 		return
 	if not is_instance_valid(_sun):
-		var lights := get_parent().find_children("*", "DirectionalLight3D", true, false)
+		# The armour fill lights a separate layer and casts no shadows.
+		var lights := get_parent().find_children("*", "DirectionalLight3D", true, false).filter(
+				func(light: DirectionalLight3D) -> bool: return light.shadow_enabled)
 		if lights.size() == 1:
 			_sun = lights[0]
 	var sun := -_sun.global_basis.z if is_instance_valid(_sun) else Vector3.ZERO
 	var projection := camera.get_camera_projection()
 	var pose := camera.get_camera_transform()
-	var state := [pose, projection, sun]
+	var state := [pose, projection, sun, inspection_planes]
 	if state == _last_view:
 		return
 	_last_view = state
 	var view := camera.get_frustum()
+	view.append_array(inspection_planes)
 	var floor_y := float(get_parent().RINGS.back()[1]) - SHADOW_MARGIN
 	var eye_plane := Plane(-pose.basis.z, pose.origin)
 	var orthogonal := camera.projection == Camera3D.PROJECTION_ORTHOGONAL

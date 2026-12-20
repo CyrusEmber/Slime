@@ -276,9 +276,6 @@ def capture(folder, baseline, shots):
     if not (baseline / "shots.json").is_file():
         raise ValueError(f"baseline missing: {baseline}. On the chosen base revision, capture it first with "
                          f"python tools/capture.py --script res://tools/shoot.gd -- {baseline.name} [shots...]")
-    godot = os.getenv("GODOT") or shutil.which("godot") or shutil.which("godot4")
-    if not godot:
-        raise ValueError("set GODOT to the Godot executable")
     commit = git("rev-parse", "--short", "HEAD")
     meta = {"label": folder.name, "baseline": baseline.name, "git_commit": commit,
             "source_sha256": source_hash(),

@@ -2,12 +2,14 @@ extends Node
 ## Island host for Crest rendering, simulation and queries.
 const Preview := preload("res://scripts/environment/crest_preview.gd")
 const Tiles := preload("res://scripts/environment/crest_mesh.gd")
+const CrestCamera := preload("res://scripts/environment/crest_camera.gd")
 const AFTER_ANIMATED_WAVES := 1
 var crest_preview := Preview.new()
 var contacts: Node
 var current := Vector2.ZERO
 var switching := false
 var island_shadows := false
+var shore_materials: Array[ShaderMaterial] = []
 var sand_material: ShaderMaterial
 # Session-wide share of the active preset's shoreline source inside shallow water.
 # Island uses strength 2.0, so 7.5% gives the Beach sample's 0.15.
@@ -31,11 +33,11 @@ var _bound := false
 var _elapsed := 0.0
 var _sun: DirectionalLight3D
 var _tiles: Tiles
-var _camera := preload("res://scripts/environment/crest_camera.gd").new()
+var _camera: CrestCamera
 
 
 func _ready() -> void:
-	get_parent().layers = _camera.WATER_LAYER
+	get_parent().layers = CrestCamera.WATER_LAYER
 	_surface = get_parent().material_override
 	contacts.level = _surface.get_shader_parameter("water_level")
 	if not RenderingServer.get_rendering_device():
@@ -84,8 +86,9 @@ func switch_water(sample: String, district: Node3D, guid: String) -> bool:
 	_pending = null
 	_surface = surface
 	get_parent().material_override = surface
-	_camera.queue_free()
-	_camera = preload("res://scripts/environment/crest_camera.gd").new()
+	if _camera:
+		_camera.queue_free()
+		_camera = null
 	_bound = false
 	_elapsed = 0.0
 	contacts.hulls.clear()
@@ -99,9 +102,11 @@ func _process(delta: float) -> void:
 	if not crest_preview.ready:
 		return
 	if not is_instance_valid(_sun):
-		for light in get_parent().get_parent().find_children("*", "DirectionalLight3D", true, false):
-			_sun = light
-			break
+		# Layer-specific fills can enter the tree before the island sun.
+		for light: DirectionalLight3D in get_parent().get_parent().find_children("*", "DirectionalLight3D", true, false):
+			if light.light_cull_mask & CrestCamera.WATER_LAYER:
+				_sun = light
+				break
 	if is_instance_valid(_sun) and _sun.is_visible_in_tree():
 		var rgb := _sun.light_color.srgb_to_linear()
 		_surface.set_shader_parameter("sun_direction", _sun.global_basis.z.normalized())
@@ -120,6 +125,9 @@ func _process(delta: float) -> void:
 		water.mesh = _tiles.build(crest_preview.renderer)
 		water.ignore_occlusion_culling = true
 		water.show()
+		# A preview can close before the first GPU result. Own the camera as soon as it exists.
+		_camera = CrestCamera.new()
+		_camera.shore_materials = shore_materials
 		add_child(_camera)
 		_camera.setup(_surface, crest_preview)
 	var controls: Dictionary = crest_preview.tuning.camera.duplicate()

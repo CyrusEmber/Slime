@@ -203,6 +203,13 @@ func _check_visibility() -> void:
 		_check(batch.multi.get_instance_custom_data(0) == placements[1].custom_data, "compact custom")
 	batch.filter_visible(view, Vector3(-4, -1, 0).normalized(), -2)
 	_check(batch.multi.visible_instance_count == 2 and batch.active[0] == 0, "keep shadow caster")
+	# The offscreen plant beside the eye contributes only at the distant receiver.
+	batch.update(Plane(Vector3.LEFT, Vector3(6, 0, 0)), 0.1, false)
+	_check(batch.level == 2, "shadow entry depth keeps a nearby hidden caster from forcing LOD0")
+	var box := AABB(Vector3(4.0, 1.0, 0.0), Vector3.ONE)
+	var entry := PropLod.Batch.first_contribution(box, view, Vector3(-0.8, -0.6, 0.0), -9.0)
+	var expected := (3.0 - PropLod.SHADOW_MARGIN) / (0.8 + PropLod.SHADOW_SPREAD)
+	_check(is_equal_approx(entry, expected), "penumbra expands only along the travelled ray")
 	batch.filter_visible([], Vector3.DOWN, -2)
 	_check(batch.multi.visible_instance_count == 3 and batch.active == PackedInt32Array([0, 1, 2]),
 			"restore all original placements")

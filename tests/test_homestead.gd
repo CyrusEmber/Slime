@@ -13,6 +13,10 @@ func _run() -> void:
 	await _ticks(6)
 	route = entry.get_node("Islet").course
 	bag = route.resources
+	var cues := []
+	bag.child_entered_tree.connect(func(node):
+		if node.has_meta(&"cue"):
+			cues.append(node.get_meta(&"cue")))
 	state = route.player_state
 	state.water_learned = true
 	garden = route.colony.garden
@@ -81,6 +85,10 @@ func _run() -> void:
 	_check("retrieved", garden.storage.is_empty() and _count("flour") == 1)
 	await _stir("mash")
 	_check("mixed", _count("pulp") == 0 and _count("flour") == 0)
+	for id in ["substrate", "grind", "pulp", "blend", "pack_store", "pack_take", "plant_bed"]:
+		_check("sound_" + id, cues.count(id) == 1)
+	for id in ["soak", "pick_fruit", "pick_fungus", "pick_grain", "pick_stone"]:
+		_check("sound_" + id, cues.has(id))
 	await _return_home()
 	_check("shell", bag.collect_item(bag.add_item("fired_shell", state.checkpoint)))
 	await _press(&"bowl_interact")
@@ -115,6 +123,7 @@ func _run() -> void:
 		await _press(&"bowl_interact")
 		await _ticks(80)
 		_check("feed_crop", is_equal_approx(route.colony.home.volume, 0.85 + 0.1 * i))
+	_check("harvest_sounds", cues.count("ripe") == 2 and cues.count("harvest") == 2)
 	quit(0 if _passed else 1)
 
 

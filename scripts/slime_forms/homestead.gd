@@ -1,5 +1,7 @@
 extends Node3D
 
+const Sounds := preload("res://data/GameAudio.tres")
+
 signal food_deposited(item: RigidBody3D)
 
 const Processing := preload("res://scripts/slime_forms/body_processing.gd")
@@ -63,6 +65,7 @@ func build(id: String) -> bool:
 	if rule.behavior == "bed":
 		bed = crops.plant_plot(rule, _bed, false)
 	_colony._notify(id.capitalize() + "   ·   Ready")
+	Sounds.play_at(self, "build", _bed if rule.behavior == "bed" else _colony._den)
 	return true
 
 

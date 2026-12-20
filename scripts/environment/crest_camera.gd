@@ -2,6 +2,7 @@ extends Node
 ## Forward+ camera bindings for WaterReflections and UnderwaterRenderer.
 const Waterline := preload("res://scripts/environment/crest_waterline.gd")
 const WATER_LAYER := 1 << 4
+var shore_materials: Array[ShaderMaterial] = []
 var _surface: ShaderMaterial
 var optics := preload("res://scripts/environment/optical_layers.gd").new()
 var _volume := ShaderMaterial.new()
@@ -163,8 +164,10 @@ func _volume_ambient(environment: Environment, fill: Vector3, radiance: Vector3)
 			and environment.background_mode == Environment.BG_SKY)
 	if not use_sky or not environment.sky:
 		return fill
-	var key := [environment.sky, environment.sky_rotation, environment.background_energy_multiplier, radiance,
-			_surface.get_shader_parameter("sun_direction")]
+	# Cache diffuse sky samples in small steps. The direct glint still moves every frame.
+	var direction: Vector3 = _surface.get_shader_parameter("sun_direction")
+	var key := [environment.sky, environment.sky_rotation, environment.background_energy_multiplier,
+			radiance.snapped(Vector3.ONE * 0.05), direction.snapped(Vector3.ONE * 0.025)]
 	var material := environment.sky.sky_material as ShaderMaterial
 	if material:
 		key.append(material.get_shader_parameter("overcast"))
@@ -174,8 +177,9 @@ func _volume_ambient(environment: Environment, fill: Vector3, radiance: Vector3)
 	if _sky_key != key:
 		_sky_key = key
 		_sky_pending = true
-		return fill
-	if _sky_pending:
+		if _sky_probe == Vector3.ZERO:
+			return fill
+	elif _sky_pending:
 		var sky := RenderingServer.sky_bake_panorama(environment.sky.get_rid(), 1.0, false, Vector2i(32, 16))
 		if not sky or sky.is_empty():
 			return fill
@@ -246,6 +250,8 @@ func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D
 	var enabled: bool = bool(controls.mirror) and (controls.side == 0 or controls.side == (2 if below else 1))
 	_surface.set_shader_parameter("reflection_active", enabled)
 	if not enabled:
+		if _target and _target.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+			_target.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	if not _target:
 		_make_mirror()
@@ -262,4 +268,9 @@ func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D
 	var forward := (-pose.basis.z).bounce(Vector3.UP)
 	var up := pose.basis.y.bounce(Vector3.UP)
 	_mirror.global_transform = Transform3D(Basis.looking_at(forward, up), pose.origin)
+	# Clip on the same plane and frame as this reflection. Keep the viewer's half-space.
+	if _mirror.cull_mask == preload("res://scripts/environment/island_props.gd").SHORE_MASK:
+		var plane := Vector2(height, -1.0 if below else 1.0)
+		for material in shore_materials:
+			material.set_shader_parameter("shore_mirror_plane", plane)
 	_target.render_target_update_mode = SubViewport.UPDATE_ONCE

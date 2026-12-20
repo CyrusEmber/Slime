@@ -1,7 +1,5 @@
 """Run a Godot capture on a non-interactive Windows desktop."""
-import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -25,7 +23,7 @@ def render(command):
 
 
 if __name__ == "__main__":
-    godot = os.getenv("GODOT") or shutil.which("godot") or shutil.which("godot4")
+    godot = godot_process.game_executable()
     if not godot:
         sys.exit("Set GODOT to the Godot executable.")
     if "--script" not in sys.argv[1:]:

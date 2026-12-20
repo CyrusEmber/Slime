@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const Slot := preload("res://scripts/slime_forms/inventory_slot.gd")
+const Sounds := preload("res://data/GameAudio.tres")
 const TEXT := Color("eef8fa")
 const PANEL := Color("172f39f5")
 const ACCENT := Color("78bfeb")
@@ -61,6 +62,7 @@ func _build_core(core: Slot) -> void:
 
 func _inspect_core(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		Sounds.play_ui(self, "ui_select")
 		_quote = _player.water_preview()
 		_core_panel.show()
 		_refresh_core()
@@ -85,8 +87,10 @@ func _confirm_water() -> void:
 	if not _core_panel.visible or _confirm.disabled:
 		return
 	if _player.queue_water(_quote, true):
-		_set_inventory_open(false)
+		Sounds.play_ui(self, "ui_accept")
+		_set_inventory_open(false, false)
 	else:
+		Sounds.play_ui(self, "ui_deny")
 		_confirm.disabled = true
 		_water_info.text = "Inventory changed. Inspect the core again."
 
@@ -118,10 +122,12 @@ func _input(event: InputEvent) -> void:
 
 
 func close_game_menu() -> void:
-	_set_inventory_open(false)
+	_set_inventory_open(false, false)
 
 
-func _set_inventory_open(open: bool) -> void:
+func _set_inventory_open(open: bool, audible := true) -> void:
+	if audible and open != _menu.visible:
+		Sounds.play_ui(self, "pack_open" if open else "pack_close")
 	if not open:
 		if get_viewport().gui_is_dragging():
 			get_viewport().gui_cancel_drag()
@@ -201,8 +207,10 @@ func _update_inventory(summary: Dictionary) -> void:
 
 
 func _move_item(source: Slot, target: Slot) -> void:
+	var cue := "pack_move" if target.kind.is_empty() else "pack_swap"
 	if source in _space_slots and target in _space_slots:
 		_resources.reorder_space_bag(_space_slots.find(source), _space_slots.find(target))
+		Sounds.play_ui(self, cue)
 		return
 	var summary: Dictionary = _resources.inventory_summary()
 	var layout: Array[int] = _layout.duplicate()
@@ -222,12 +230,16 @@ func _move_item(source: Slot, target: Slot) -> void:
 		_layout = layout
 		if not _resources.exchange_space_item(outgoing, space_index):
 			_layout = previous
+			Sounds.play_ui(self, "ui_deny")
+		else:
+			Sounds.play_ui(self, "pack_space")
 		return
 	_layout = layout
 	var held := layout[from]
 	layout[from] = layout[to]
 	layout[to] = held
 	_update_inventory(summary)
+	Sounds.play_ui(self, cue)
 
 
 func _notification(what: int) -> void:

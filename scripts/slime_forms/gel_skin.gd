@@ -1,0 +1,86 @@
+extends MeshInstance3D
+## GPU boundary attachment from engine/gpu_skin.gd. The player's visual OBJ
+## shares the rest surface, so each UV copy has one exact particle support.
+const SKIN := preload("res://assets/models/slime_soft.obj")
+
+var _body: SoftBody3D
+var _positions: Image
+var _stream: ImageTexture
+
+
+func bind(body: SoftBody3D, material: ShaderMaterial) -> void:
+	var surface := body.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var faces: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	var lookup := {}
+	for i in points.size():
+		lookup[_direction(points[i])] = i
+	var visual := SKIN.surface_get_arrays(0)
+	var support := PackedFloat32Array()
+	for v: Vector3 in visual[Mesh.ARRAY_VERTEX]:
+		var id: int = lookup.get(_direction(v), -1)
+		# Compressed OBJ positions occasionally round into an adjacent bucket.
+		if id < 0:
+			var direction := v.normalized()
+			for i in points.size():
+				if direction.distance_squared_to(points[i].normalized()) < 1.0e-6:
+					id = i
+					break
+		if id < 0:
+			push_error("Unbound player skin vertex %s" % v)
+			return
+		support.append(id)
+	visual[Mesh.ARRAY_CUSTOM0] = support
+	var bound := ArrayMesh.new()
+	bound.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, visual, [], {},
+			Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	_body = body
+	top_level = true
+	global_transform = Transform3D.IDENTITY
+	_positions = Image.create(points.size(), 1, false, Image.FORMAT_RGBF)
+	_stream = ImageTexture.create_from_image(_positions)
+	material.set_shader_parameter("cage_positions", _stream)
+	material.set_shader_parameter("cage_faces", _adjacency(points.size(), faces))
+	material.set_shader_parameter("use_cage_skin", true)
+	material_override = material
+	mesh = bound
+	body.visible = false
+
+
+static func _direction(p: Vector3) -> Vector3i:
+	return Vector3i((p.normalized() * 1000.0).round())
+
+
+static func _adjacency(count: int, indices: PackedInt32Array) -> ImageTexture:
+	var ring := []
+	for i in count:
+		ring.append([])
+	for f in range(0, indices.size(), 3):
+		for j in 3:
+			ring[indices[f + j]].append(Vector2i(indices[f + (j + 1) % 3], indices[f + (j + 2) % 3]))
+	var image := Image.create(count, 1 + ceili(float(indices.size()) / count), false, Image.FORMAT_RGF)
+	var cursor := 0
+	for i in count:
+		image.set_pixel(i, 0, Color(cursor, cursor + ring[i].size(), 0))
+		for pair: Vector2i in ring[i]:
+			image.set_pixel(cursor % count, 1 + cursor / count, Color(pair.x, pair.y, 0))
+			cursor += 1
+	return ImageTexture.create_from_image(image)
+
+
+func _process(_delta: float) -> void:
+	if not _body:
+		return
+	# Read the completed Jolt step, after physics_frame and before drawing.
+	var bounds := AABB(_body.get_point_transform(0), Vector3.ZERO)
+	for i in _positions.get_width():
+		var p := _body.get_point_transform(i)
+		bounds = bounds.expand(p)
+		_positions.set_pixel(i, 0, Color(p.x, p.y, p.z))
+	custom_aabb = bounds.grow(0.02)
+	# Match the face to this rendered step, including takeoff and landing squash.
+	var material := material_override as ShaderMaterial
+	material.set_shader_parameter("face_center", bounds.get_center())
+	material.set_shader_parameter("face_extent", bounds.size * 0.5)
+	material.set_shader_parameter("face_forward", Vector2(sin(_body.face_yaw), cos(_body.face_yaw)))
+	_stream.update(_positions)

@@ -3,8 +3,12 @@ extends RefCounted
 ## Build each recipe variant once from Blender's indexed parts, in Godot metres.
 const ShoreRock = preload("res://scripts/environment/shore_rock.gd")
 const SOURCE := "res://assets/models/beach_parts.json"
-const TYPES := {"stone": ["rock", "ledge", "split", "worn"], "grass": ["fan", "reed"], "palm": ["palm"], "shell": ["shell"]}
+const TYPES := {
+	"stone": ["rock", "ledge", "split", "worn"], "grass": ["fan", "meadow", "reed"],
+	"palm": ["palm"], "shell": ["shell"], "deadwood": ["log"],
+}
 const RANGES := {
+	"deadwood": {"height": [0.4, 6.0], "radius": [0.02, 0.5]},
 	"shell": {"width": [0.01, 0.5], "length": [0.01, 0.5], "height": [0.003, 0.2]},
 	"stone": {"width": [0.05, 8], "height": [0.05, 8], "depth": [0.05, 8], "roughness": [0, 0.15]},
 	"palm": {"height": [0.4, 12], "radius": [0.02, 1], "lean": [-1, 1], "bow": [-1, 1],
@@ -206,12 +210,18 @@ func build(entry: Dictionary, seed_value: int, index: int) -> Dictionary:
 		return {"body": ShoreRock.new().build(_parts.rock, entry.shape, seed_value)}
 	_begin(1 if entry.kind == "shell" else 3)
 	match entry.kind:
+		"deadwood":
+			_deadwood(entry.shape)
+			return {"body": _commit(true)}
 		"shell":
 			_shell(entry.shape)
 		"grass":
-			_grass(entry.shape, int(entry.blades))
-			if entry.shape.type == "reed" and index == 0:
-				_reed_plume(entry.shape)
+			if entry.shape.type == "meadow":
+				_meadow_grass(entry.shape, int(entry.blades))
+			else:
+				_grass(entry.shape, int(entry.blades))
+				if entry.shape.type == "reed" and index == 0:
+					_reed_plume(entry.shape)
 			if index == 0:
 				var heading := _rng.randf() * TAU
 				for i in int(entry.shape.get("blooms", 0)):
@@ -357,9 +367,90 @@ func _palm(s: Dictionary) -> Dictionary:
 	return {"trunk": trunk, "crown": _commit()}
 
 
+func _deadwood(s: Dictionary) -> void:
+	# Reuse the bark relief without the palm root fan. The first ring is at -1/22.
+	var bend := _rng.randf_range(0.36, 0.72)
+	var wood := func(p: Vector3) -> Vector3:
+		var t := (22.0 * p.y + 1.0) / 23.0
+		var flare := 1.0 + 0.68 * pow(maxf(0.0, 1.0 - 5.0 * p.y), 2)
+		var offset := Vector3(p.x / flare + bend * sin(PI * t), 0, p.z / flare)
+		return Vector3.UP * t * float(s.height) + offset * float(s.radius)
+	var paint := func(p: Vector3) -> Color:
+		var a := atan2(p.z, p.x)
+		var ridge := _bark_ridge(p)
+		var brown := Color("52362a").srgb_to_linear().lerp(Color("aa744b").srgb_to_linear(), ridge)
+		var moss := smoothstep(0.36, 1.18, sin(4.0 * a + 9.0 * p.y) + 0.42 * sin(19.0 * a))
+		return brown.lerp(Color("647024").srgb_to_linear(), moss * smoothstep(0.0, 0.65, -p.z)) * s.value
+	_add("bark", wood, paint, 0.72, 0.84)
+	# Reconstruct the end disks from the unmodified inner bark rings. Concentric
+	# strips expose heartwood at both breaks and keep the grain out of the end face.
+	var vertices: PackedVector3Array = _parts.bark.vertices
+	const RADII := [0.0, 0.32, 0.60, 0.82, 1.0]
+	const WOOD := ["a16b40", "c18a54", "ab7142", "573924"]
+	for height in [vertices[0].y, 1.0]:
+		var normal := Vector3.DOWN if height < 0.0 else Vector3.UP
+		var center := Vector3.ZERO if height < 0.0 else Vector3.UP * float(s.height)
+		var rim: Array[Vector3] = []
+		for p in vertices:
+			if p.y == height:
+				rim.append(wood.call(p) - center)
+		if height > 0.0:
+			rim.reverse()
+		for i in rim.size():
+			var a := rim[i - 1]
+			var b := rim[i]
+			for surface in _surfaces:
+				surface.set_normal(normal)
+				for ring in 4:
+					var outer: float = RADII[ring + 1]
+					var inner: float = RADII[ring]
+					var color := Color(WOOD[ring]).srgb_to_linear()
+					color.a = 0.0
+					surface.set_color(color)
+					var corners := [a * inner, a * outer, b * outer]
+					if ring > 0:
+						corners.append_array([a * inner, b * outer, b * inner])
+					for p: Vector3 in corners:
+						surface.set_uv(Vector2(p.x, p.z))
+						surface.add_vertex(center + p)
+
+
 func _bark_ridge(p: Vector3) -> float:
 	var taper := 1.0 - 0.29 * p.y + 0.68 * pow(maxf(0.0, 1.0 - 5.0 * p.y), 2)
 	return smoothstep(0.85, 1.18, Vector2(p.x, p.z).length() / taper)
+
+
+func _meadow_grass(s: Dictionary, blades: int) -> void:
+	var base := Color("725127").srgb_to_linear()
+	var green := Color("42591c").srgb_to_linear()
+	var tip := Color("9dae39").srgb_to_linear()
+	var arch := float(s.arch)
+	var droop := float(s.get("droop", 0.40))
+	for i in blades:
+		# Spread roots across the contact footprint. Outer blades are shorter and arch farther.
+		var radius := sqrt((i + _rng.randf()) / blades)
+		var yaw := i * 2.39996 + _rng.randf_range(-0.32, 0.32)
+		var foot := Vector3.RIGHT.rotated(Vector3.UP, yaw) * (arch * 0.34 * radius)
+		var axis := Basis(Vector3.UP, yaw + _rng.randf_range(-1.28, 1.28))
+		var height := float(s.height) * _rng.randf_range(0.74, 1.12) * (1.0 - 0.36 * radius * radius)
+		var width := float(s.width) * _rng.randf_range(0.32, 0.60)
+		var bend := arch * (0.32 * radius + _rng.randf_range(0.12, 0.48))
+		var curl := droop * radius * _rng.randf_range(0.25, 1.10)
+		var twist := _rng.randf_range(-1.1, 1.1)
+		var light := float(s.value) * _rng.randf_range(0.75, 1.18)
+		var curve := func(p: Vector3) -> Vector3:
+			# Template x follows the arch, y includes the downturned tip. Keep the folded midrib.
+			var t := sqrt(p.x)
+			var rise := height * lerpf(t, p.y, curl) - 0.62 * foot.length() * (1.0 - t)
+			var across := width * p.z * lerpf(0.57, 1.0, smoothstep(0.0, 0.14, p.x))
+			var forward := bend * lerpf(t, p.x, 0.68) - 0.24 * absf(across)
+			var side := Vector3(sin(twist * t), 0, cos(twist * t))
+			var lean := Vector3.RIGHT * (0.22 * arch * t)
+			return foot + axis * (Vector3(forward, rise, 0) + side * across) + lean
+		var pigment := func(p: Vector3) -> Color:
+			var stem := base.lerp(green, smoothstep(0.0, 0.065, p.x))
+			return stem.lerp(tip, smoothstep(0.04, 0.88, p.x)) * light
+		_add("blade", curve, pigment, 0.72)
 
 
 func _grass(s: Dictionary, blades: int) -> void:

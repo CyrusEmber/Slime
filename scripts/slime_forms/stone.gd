@@ -4,6 +4,7 @@ signal contacted(collider: Object, normal: Vector3, incoming_velocity: Vector3)
 signal landed(impact_speed_mps: float)
 
 const RigidWaterBody := preload("res://scripts/environment/rigid_water_body.gd")
+const Sounds := preload("res://data/GameAudio.tres")
 const StoneArmor := preload("res://scripts/slime_forms/stone_armor.gd")
 const StoneCore := preload("res://scripts/slime_forms/stone_core.gd")
 const RockSurface := preload("res://scripts/slime_forms/rock_surface.gd")
@@ -14,6 +15,7 @@ var _collider: CollisionShape3D
 var _control: Dictionary
 var _water: Dictionary
 var _buoyancy: RefCounted
+var _underwater := false
 var _dry_mass: float
 var _radius: float
 var _relative_density: float
@@ -22,6 +24,8 @@ var _support_normal := Vector3.ZERO
 var _core: StoneCore
 var _rock: RockSurface.Surface
 var _rebound_min_speed: float
+var _jump_sound: AudioStreamPlayer3D
+var _land_sound: AudioStreamPlayer3D
 
 
 static func occupancy_shape(profile: Dictionary, volume_ratio: float) -> Shape3D:
@@ -40,15 +44,20 @@ func _process(_delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var underwater: bool = _buoyancy != null and _buoyancy.step(delta)
+	_underwater = _buoyancy != null and _buoyancy.step(delta)
 	if not body_is_grounded():
 		return
 	var jump_pressed := Input.is_action_just_pressed("jump")
-	if jump_pressed and not underwater and float(_control.jump_speed_mps) > 0.0:
+	if jump_pressed and not _underwater and float(_control.jump_speed_mps) > 0.0:
 		apply_central_impulse(Vector3.UP * float(_control.jump_speed_mps) * _dry_mass)
+		_jump_sound.play()
 		_support_normal = Vector3.ZERO
 		return
-	_roll(delta, underwater)
+	_roll(delta, _underwater)
+
+
+func touches_water() -> bool:
+	return _underwater
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -109,6 +118,16 @@ func setup(profile: Dictionary, center: Vector3, velocity: Vector3,
 	_collider.shape = shape
 	add_child(_collider)
 	_add_visual(profile.visual)
+	var impact := "stone_land"
+	if profile.id == "ice":
+		impact = "ice_land"
+	elif profile.visual.has("solid"):
+		impact = "rock_land"
+	_land_sound = Sounds.voice(self, "LandSound", impact)
+	_land_sound.unit_size = 8.0
+	if float(_control.jump_speed_mps) > 0.0:
+		_jump_sound = Sounds.voice(self, "JumpSound", "stone_jump")
+		_jump_sound.unit_size = 8.0
 	linear_velocity = velocity
 	angular_velocity = Vector3.UP.cross(velocity) / _radius
 	_configure_buoyancy()
@@ -133,6 +152,10 @@ func inherit_visual_from(previous: Node3D) -> void:
 	quaternion = previous.quaternion
 	if _core != null:
 		_core.restore_state(previous.get_node("StoneCore").capture_state())
+
+
+func weather_water_level() -> float:
+	return _buoyancy.surface_level() if _buoyancy else -INF
 
 
 func body_center() -> Vector3:
@@ -212,4 +235,7 @@ func _emit_contact(collider_id: int, normal: Vector3, incoming: Vector3) -> void
 
 func _emit_landing(speed: float) -> void:
 	if is_inside_tree():
+		if speed > 1.0:
+			_land_sound.volume_db = _land_sound.get_meta(&"mix_db") + linear_to_db(clampf(speed / 6.0, 0.25, 1.0))
+			_land_sound.play()
 		landed.emit(speed)

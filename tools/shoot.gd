@@ -3,6 +3,7 @@ extends SceneTree
 ## Render named islet views. User arguments: output label, then optional shot names.
 const ISLET := preload("res://scenes/pcg_test.tscn")
 const FRAME := Vector2i(1280, 720)
+const WeatherState := preload("res://scripts/environment/weather_state.gd")
 
 func _initialize() -> void:
 	_capture.call_deferred()
@@ -32,14 +33,26 @@ func _capture() -> void:
 	root.add_child(viewport)
 	var scene := ISLET.instantiate()
 	var requested_weather := OS.get_environment("SLIME_WEATHER")
-	if not requested_weather.is_empty() and requested_weather not in ["sunset", "rainy"]:
-		push_error("SLIME_WEATHER must be sunset or rainy.")
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	if not requested_weather.is_empty() and WeatherState.resolve(settings, requested_weather).is_empty():
+		push_error("Unknown SLIME_WEATHER preset '%s'." % requested_weather)
 		quit(1)
 		return
 	scene.weather_preset = requested_weather
+	var weather_seed := OS.get_environment("SLIME_WEATHER_SEED")
+	if weather_seed != "":
+		if not weather_seed.is_valid_int():
+			push_error("Invalid SLIME_WEATHER_SEED")
+			quit(1)
+			return
+		# Configure storm timing and both particle fields from the same seed on entry.
+		scene.weather_seed_override = int(weather_seed)
 	viewport.add_child(scene)
 	if viewport.get_camera_3d() == null:
 		push_error("Graybox scene did not finish building its camera.")
+		quit(1)
+		return
+	if not _sample_weather(scene, directory):
 		quit(1)
 		return
 	var shots: Array = scene.camera_settings["shots"]
@@ -94,3 +107,54 @@ func _capture() -> void:
 	metrics_file.close()
 	print("ISLET_CAPTURE ", directory, " ", report.keys())
 	quit()
+
+
+func _sample_weather(scene: Node3D, directory: String) -> bool:
+	var clock: Node = scene.weather
+	var hour := OS.get_environment("SLIME_DAY_HOUR")
+	if hour != "":
+		if not hour.is_valid_float() or not is_finite(float(hour)) or float(hour) < 0 or float(hour) >= 24:
+			push_error("SLIME_DAY_HOUR must be in [0, 24).")
+			return false
+		clock.set_review_hour(float(hour))
+	var state: WeatherState = clock.state
+	var input := OS.get_environment("SLIME_WEATHER_INPUTS")
+	var seconds := OS.get_environment("SLIME_WEATHER_TIME")
+	if input != "":
+		var fields: Variant = JSON.parse_string(input)
+		if not fields is Dictionary:
+			push_error("Invalid SLIME_WEATHER_INPUTS")
+			return false
+		var initial := {}
+		for key in ["wetness", "cover"]:
+			if fields.has(key):
+				var value: Variant = fields[key]
+				if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value) or value < 0 or value > 1:
+					push_error("Invalid SLIME_WEATHER_INPUTS." + key)
+					return false
+				initial[key] = value
+				fields.erase(key)
+		if not fields.is_empty() and not scene.adjust_weather(fields):
+			return false
+		for key in initial:
+			clock.inspect(key, initial[key])
+	if seconds != "" and (not seconds.is_valid_float() or not is_finite(float(seconds)) or float(seconds) < 0 or float(seconds) > 3600):
+		push_error("SLIME_WEATHER_TIME must be between 0 and 3600 seconds.")
+		return false
+	var sample := float(seconds) if seconds != "" else (0.0 if state.preset == "sunset" else 4.0)
+	var start := state.snapshot()
+	start.surfaces = clock.surfaces.snapshot()
+	var ticks := floori(sample * 60.0)
+	for step in ticks:
+		clock.advance(1.0 / 60.0)
+	clock.advance(sample - ticks / 60.0)
+	clock.publish()
+	var report := {"initial": start, "sample": state.snapshot(), "time": sample, "hour": clock.hour(),
+			"island_seed": scene._environment_settings.beach_seed}
+	report.sample.surfaces = clock.surfaces.snapshot()
+	var file := FileAccess.open(directory.path_join("weather.json"), FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(report, "  ", true, true))
+	file.close()
+	return true

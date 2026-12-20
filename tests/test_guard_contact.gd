@@ -11,6 +11,9 @@ func _run() -> void:
 	await _ticks(6)
 	var route: Node3D = entry.get_node("Islet").course
 	camp = route.get_node("Outpost")
+	var cues := []
+	camp.child_entered_tree.connect(func(node): cues.append(node.get_meta(&"cue", "")))
+	route.resources.child_entered_tree.connect(func(node): cues.append(node.get_meta(&"cue", "")))
 	player = route.player_state
 	player.water_learned = true
 	var yard := camp.global_position + Vector3(-4, 0, -7)
@@ -29,7 +32,8 @@ func _run() -> void:
 	_check("raised_club_safe", camp._caster == runner and player.volume_ratio == 1.0)
 	await _ticks(16)
 	runner.body.water_hit(2, Vector3.ZERO)
-	_check("survives_three_whips", runner.body.health == 1 and camp._caster == runner)
+	_check("survives_three_whips", runner.body.health == 1 and camp._caster == runner
+			and player.volume_ratio == 1.0)
 	await _ticks(21)
 	_check("club_hits_once", is_equal_approx(player.volume_ratio, 0.9))
 	await _start(runner, yard, 1.25)
@@ -37,6 +41,7 @@ func _run() -> void:
 	player.spawn("water", yard + Vector3(1.1, 0.55, 1.25))
 	await _ticks(45)
 	_check("swing_miss", camp._cooldown > 0 and is_equal_approx(player.volume_ratio, 0.9))
+	_check("club_sound", cues.count("hurt") == 1)
 	runner.body.rest = 30.0
 	await _start(archer, yard, 2.85)
 	await _release()
@@ -52,6 +57,8 @@ func _run() -> void:
 	archer.body.rest = 30.0
 	await _ticks(35)
 	_check("arrow_hits_once", not camp._arrow.visible and is_equal_approx(player.volume_ratio, 0.8))
+	_check("arrow_sound", cues.count("arrow") == 2 and cues.count("hurt") == 2)
+	_check("draw_sound", cues.count("bow_draw") == 2)
 	# A single long physics step crosses a house before reaching the player.
 	var lane := camp.global_position + Vector3(-6.45, 0.45, -9.2)
 	player.spawn("water", lane + Vector3.BACK * 3.8)

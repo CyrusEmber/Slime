@@ -15,7 +15,6 @@ func _physics_process(delta: float) -> void:
 		"Grounded   %s\n" +
 		"WASD / Arrows  Crawl     Shift + Move  Roll\n" +
 		"Ctrl + Move  Squeeze     R  Reset\n" +
-		"Hold Space  Charge     Release Space  Jump\n" +
 		"Mouse  Look     Left click  Poke     Esc  Release cursor\n" +
 		"1  Start   2  Drop   3  Wall   4  Slot   5  Tunnel   6  Slope   7  Step   8  Ramp"
 	) % [speed, center.y, "yes" if _slime.is_grounded() else "no"]

@@ -43,6 +43,7 @@ owner_files:
   - scripts/environment/beach_parts.gd
   - scripts/environment/beach_patch.gd
   - scripts/environment/island_props.gd
+  - scripts/environment/island_understory.gd
   - scripts/environment/prop_lod.gd
   - tests/test_beach_props.gd
   - scripts/environment/prop_recipes.gd
@@ -72,13 +73,23 @@ Survival and inspection rocks share the three PCG grids and the baked normal and
 
 1. Run `blender --factory-startup -b --python-exit-code 1 -P assets/models/export_demo_high.py` from the repository root. It reads `source/harvest.blend` and the welded 196,608-triangle master in `source/beach_parts.blend`. It checks the full plant and shell templates against the recipe library. Intermediates go to `screenshots/harvest/demo_high/`.
 2. Run the Godot console with `--headless --path . --script res://tools/bake_demo_high.gd`. This writes four plant resources and eight rock variants to `assets/models/demo_high/`. Repeat the bake after changing rock recipes or seeds. Re-export after changing source geometry.
-3. Run `./verify.ps1 survival_catalog survival_transactions` and inspect `./run-slime.ps1`. Check actual mesh resources at spawn and beside each crop. The catalog passes single-mesh resources to `setup_model`. Each batch retains one render mesh while visibility, reflection layers and collision proxies remain independent.
+3. Run `./verify.ps1 survival_catalog survival_transactions` and press F5 in the editor opened by `run-slime.bat`. Check actual mesh resources at spawn and beside each crop. The catalog passes single-mesh resources to `setup_model`. Each batch retains one render mesh while visibility, reflection layers and collision proxies remain independent.
+
+### Survival vegetation
+
+The [survival landscape](islet-environment.md#vegetation-contact) binds each original transform to its batch and index before visibility packing. The foliage and bark shaders preserve `INSTANCE_CUSTOM.x` for pigment. The Y channel carries dry (0), wet (1), burning (2) or charred (3). Z is 1 for short grass and the negated first contact index for palms (root 0, trunk 1–3, crown 4). During ignition W tracks flame progress in grass growth intervals or palm sections. On palms W advances from 5 to 6 as the leaves burn back to the mesh variant’s local `crown_joint`. Spent grass shrinks to stubble. Spent palms lose their crown and fall.
+
+`Batch.set_custom` updates the original value and any cached draw slots. `PropLod.move_instance` updates the pose, bounds and packed slots during a fall. The original planting point remains the key for contact and ground scorch. The log uses the trunk’s LOD2 collision shape at its resting pose.
 
 ### PCG island LOD
 
 The inspection island uses three explicit meshes for each rock, palm part, grass tuft and flower group. The shell stays at one level. Each part exposes the full mesh as `mesh` and all meshes in `levels`, nearest first. The variant seed, root, foliage layout, placement and collision stay fixed. Blender exports the reduced foliage and trunk indices with the original templates. The rock builder selects three grids on the same UV charts. The reduced grids copy only referenced vertices, preserving seams, normals, tangents, colors and both UV sets.
 
-`prop_lod.gd` tracks static placements in each regional MultiMesh. It retains potential shadow casters and mirror contributors, then packs retained transforms, colors and custom data into the visible prefix. The recipe supplies `lod_role` from the geometry kind or the palm part. Changing material preserves the cuts. In the inspection scene a batch uses the largest projected dimension of its retained placements. Perspective projection uses camera-space depth to the near side, so sideways movement at constant depth preserves size. A relative 9% margin in both directions avoids repeated switches near a cut. Rebuild after moving a static placement. In survival, short grass receives shadows and is culled against the main view. Plant clusters and the two terrace edges have independent visibility batches.
+`prop_lod.gd` tracks static placements in each regional MultiMesh. It retains potential shadow casters and mirror contributors, then packs retained transforms, colors and custom data into the visible prefix. The recipe supplies `lod_role` from the geometry kind or the palm part. Changing material preserves the cuts. In the inspection scene a batch uses the largest projected dimension of its retained placements. Perspective projection uses camera-space depth to the near side, so sideways movement at constant depth preserves size. A relative 9% margin in both directions avoids repeated switches near a cut. Rebuild after moving a static placement.
+
+Meadow grass, shoreline pebbles and shells, inland ground cover, deadwood, underwater shoots and loose seabed fragments receive shadows and are culled against the main view. Survival applies this rule to all short grass. Palms, reef ledges and seabed shelves retain their shadow passes. The shadow sweep expands with distance down the sun ray. If only the shadow reaches the camera, its first possible entry depth limits the projected size. Visible instances keep their original cuts. The two coasts select palm detail independently, as do coastal and inland grass.
+
+Shells, shrubs and mushroom clusters use a single level with visibility filtering. The decorative plants reuse the second mesh from the baked harvest library without fruit or collection logic. Inland contact shading uses a separate 256 × 256 mask so the beach retains its original texel density.
 
 | Part | LOD0 / LOD1 | LOD1 / LOD2 |
 |---|---:|---:|
@@ -119,7 +130,9 @@ The 720p side view also checks three interior patches on the chia leaf, mushroom
 
 ### Beach recipes
 
-The recipe id identifies a placement role. The meadow and strandline use `tuft`, `palm` and `shell`. The wall and seabed share `stone`. Land and reef placements reuse the beach rock presets, and flower groups use `sedge` variant zero. All three shore presets use `shape.type = rock`. Combine the optional rock controls in any one `shape` without changing its id, seed or placement. For example, add `gap = 0.08`, `waist = 0.15` and `roundness = 0.5` to `terrace` to split and erode every shelf. The old type names `ledge`, `split` and `worn` alias the same generator. Sizes are nominal metres before deformation and burial.
+The recipe id identifies a placement role. Land grass uses `meadow`, with shorter shoots around the edges of each patch. The seabed keeps `tuft` and flower groups use `sedge` variant zero. All three reuse the same folded blade template. Each land tuft keeps its own wetness and fire state.
+
+The wall and seabed share `stone`. Land and reef placements reuse the beach rock presets. All three shore presets use `shape.type = rock`. Combine the optional rock controls in any one `shape` without changing its id, seed or placement. For example, add `gap = 0.08`, `waist = 0.15` and `roundness = 0.5` to `terrace` to split and erode every shelf. The old type names `ledge`, `split` and `worn` alias the same generator. Sizes are nominal metres before deformation and burial.
 
 | Shape | Controls |
 |---|---|
@@ -134,7 +147,9 @@ The recipe id identifies a placement role. The meadow and strandline use `tuft`,
 | Bark | `fibres` (0–1, default 0) controls longitudinal grain on trunk and roots and the proportion of loose strands at leaf bases. These strands share the trunk batch. |
 | Crown | `fronds` (5–28), `span` in metres and relative `droop` (0–0.8) control the crown. `leaflet_span` (0.4–1.8, default 1) scales each side of a frond across its central stem. |
 | `shell` | `width`, `length` and `height` in metres scale the rays of the scallop. |
-| `fan` | `height`, leaf `width` and outward `arch` in metres. Recipe-level `blades` sets leaf count. Optional `droop` (0–1) lowers the tips. `blooms` (0–4) adds daisies to variant zero. `bloom_size` (0.05–0.30) sets nominal flower radius as a fraction of tuft height. |
+| `log` | The deadwood recipe uses `height` for axial length and `radius` for trunk thickness. Fallen branches reuse the same bark mesh with scaled transforms and use trunk detail cuts. |
+| `reed` | The fan blade controls set leaf form. Variant zero adds a stalk with a feathered panicle. |
+| `meadow`, `fan` | Meadow spreads the roots and bends individual blades. Fan arches leaves from a common base. Both use `height`, leaf `width` and outward `arch` in metres. Recipe-level `blades` sets leaf count. Optional `droop` (0–1) lowers the tips. `blooms` (0–4) adds daisies to variant zero. `bloom_size` (0.05–0.30) sets nominal flower radius as a fraction of tuft height. |
 
 Change `data/environment.json#beach_seed` for a new layout. To rebuild the eight templates, run Blender with `--background --factory-startup --python assets/models/make_beach.py`. Save manual edits first. The script generates an editable source blend, runtime JSON and two linear textures. The red and green channels encode tangent-space normal X and Y. Blue stores cavity or fibre brightness. The rock master has 196,608 triangles. Each runtime block shares its six UV charts at 2,352, 1,200 and 588 triangles, plus moss sprigs in the first two levels. The rock atlas stores intact stone above chipped stone in Godot texture coordinates. The per-vertex `chips` array stores the cut depth and `UV2.x` carries the recipe's blend weight. The game reads the JSON and both textures. The `fibres` mesh packs equal-size strips in a deterministic order, so selecting a prefix changes density without rerolling the crown. The `leaf` channel stores length, width and a brightness multiplier per vertex. A zero multiplier identifies the central stem. Keep the chart grid and winding in sync with `shore_rock.gd`.
 

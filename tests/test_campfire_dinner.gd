@@ -168,8 +168,11 @@ func _home_dinner(route: Node3D, edge: Vector3) -> void:
 		return
 	_check("single_meal", family.leftovers.is_empty() and bag.carried.has(units[0]) and not oil.exposed())
 	var full: float = home.volume
+	var sounds := []
+	family.child_entered_tree.connect(func(node): sounds.append(node.get_meta(&"cue", "")))
 	if not await _until("unattended_ignition", func(): return oil.burning, 13):
 		return
+	_check("child_fire_sound", home.blaze.playing)
 	_check("intervention", oil.elapsed >= oil.settings.film_onset_s + oil.settings.intervention_s
 			and oil.contact_local.length() > 0.4 and fire.warm_at(home.position))
 	var start := home.position.distance_to(fire.global_position)
@@ -180,6 +183,7 @@ func _home_dinner(route: Node3D, edge: Vector3) -> void:
 			and is_equal_approx(home.volume, full - 4 * oil.settings.loss_per_tick))
 	var distance := home.position.distance_to(edge)
 	await _ticks(50)
+	_check("child_burnout_sound", not home.blaze.playing and sounds.count("companion_hurt") == 4)
 	_check("approach_parent", home.position.distance_to(edge) < distance)
 	await _until("resume", func(): return family.reunion <= 0 and oil.can_eat(), 10)
 	if not await _until("regrown", func(): return plot.items.size() == 2, 20):

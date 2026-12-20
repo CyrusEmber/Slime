@@ -9,7 +9,6 @@ const REQUIRED_RECIPES := ["wind_palm", "fault", "terrace", "boulder", "sedge"]
 static func bind_textures(library: MaterialLibrary, level: float) -> void:
 	var bark := library.get_material("beach_bark")
 	bark.set_shader_parameter("grain", preload("res://assets/textures/palm_grain.png"))
-	bark.set_shader_parameter("water_clip_y", level)
 	var rock := library.get_material("beach_stone")
 	rock.set_shader_parameter("relief", preload("res://assets/textures/shore_relief.png"))
 	rock.set_shader_parameter("water_clip_y", level)
@@ -17,8 +16,6 @@ static func bind_textures(library: MaterialLibrary, level: float) -> void:
 
 # One local mask for roots, spalls and grass. Bake once per layout, independent of batch order.
 static func ground_contacts(sand: ShaderMaterial, samples: Array[Dictionary], recipes: PropRecipes) -> void:
-	const SIDE := 256
-	var area := Rect2()
 	var stamps: Array[Dictionary] = []
 	for sample in samples:
 		var tr: Transform3D = sample.transform
@@ -33,11 +30,25 @@ static func ground_contacts(sand: ShaderMaterial, samples: Array[Dictionary], re
 		else:
 			var middle := box.get_center()
 			origin = tr * Vector3(middle.x, 0, middle.z)
-		var point := Vector2(origin.x, origin.z)
-		var span := maxf(axes.x, axes.y) * tr.basis.x.length() * 1.47
-		var rect := Rect2(point - Vector2.ONE * span, Vector2.ONE * 2 * span)
-		area = rect if stamps.is_empty() else area.merge(rect)
-		stamps.append({"point": point, "axes": axes, "inverse": tr.basis.inverse(), "rect": rect})
+		stamps.append(contact_stamp(origin, axes, tr.basis))
+	bake_contacts(sand, stamps, "beach")
+
+
+static func contact_stamp(origin: Vector3, axes: Vector2, basis := Basis.IDENTITY) -> Dictionary:
+	var point := Vector2(origin.x, origin.z)
+	var span := maxf(axes.x, axes.y) * basis.x.length() * 1.47
+	var rect := Rect2(point - Vector2.ONE * span, Vector2.ONE * 2 * span)
+	return {"point": point, "axes": axes, "inverse": basis.inverse(), "rect": rect}
+
+
+static func bake_contacts(sand: ShaderMaterial, stamps: Array[Dictionary], prefix: String) -> void:
+	const SIDE := 256
+	if stamps.is_empty():
+		sand.set_shader_parameter(prefix + "_rect", Vector4.ZERO)
+		return
+	var area: Rect2 = stamps[0].rect
+	for stamp in stamps:
+		area = area.merge(stamp.rect)
 	var pixels := PackedByteArray()
 	pixels.resize(SIDE * SIDE)
 	var step := area.size / SIDE
@@ -55,8 +66,8 @@ static func ground_contacts(sand: ShaderMaterial, samples: Array[Dictionary], re
 				pixels[index] = maxi(pixels[index], roundi(255 * strength))
 	var mask := Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, pixels)
 	mask.generate_mipmaps()
-	sand.set_shader_parameter("beach_contacts", ImageTexture.create_from_image(mask))
-	sand.set_shader_parameter("beach_rect", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
+	sand.set_shader_parameter(prefix + "_contacts", ImageTexture.create_from_image(mask))
+	sand.set_shader_parameter(prefix + "_rect", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
 
 
 static func scatter(height: Callable, center: Vector2, level: float, world_seed: int,

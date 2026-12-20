@@ -80,6 +80,34 @@ uniform vec3 sun_direction;
 uniform vec3 sun_radiance;
 
 #include "res://assets/shaders/environment/crest_cascade.gdshaderinc"
+#include "res://assets/shaders/environment/weather_shelter.gdshaderinc"
+uniform float rain_history[48];
+uniform int rain_tick;
+uniform bool rain_tail = false;
+uniform vec2 inland_wind;
+uniform vec2 inland_travel;
+uniform vec3 river_reach;
+
+// Each cell gets one candidate per cycle. Its birth sample survives later weather edits.
+vec2 rain_normal(vec2 p, float scale) {
+	vec2 grid = p * scale;
+	vec3 random = impact_seed(floor(grid));
+	int age = (rain_tick + int(floor(48.0 * random.z))) % 48;
+	int birth = rain_tick - age;
+	if (birth < 0) { return vec2(0.0); }
+	float intensity = rain_history[birth % 48];
+	vec3 impact = impact_seed(floor(grid) + float(birth / 48) * 3.41);
+	if (intensity <= impact.z) { return vec2(0.0); }
+	vec2 center = floor(grid) + mix(vec2(0.33), vec2(0.67), impact.xy);
+	if (open_sky(vec3(center.x / scale, weather_precipitation.w, center.y / scale)) < 0.5) { return vec2(0.0); }
+	vec2 delta = grid - center;
+	float r = length(delta);
+	float t = float(age) / 48.0;
+	float x = r - 0.032 - 0.30 * sqrt(t);
+	float edge = x * exp(-x*x*1050.0) * 44.0;
+	float trail = (x + 0.058) * exp(-pow(abs(x + 0.058), 2.0)*1350.0) * 17.0;
+	return delta / max(r, 0.002) * (edge + trail) * (1.0 - t) * (1.0 - t);
+}
 
 uniform sampler2D reflection_color : filter_linear, repeat_disable;
 uniform bool reflection_active = false;
@@ -95,7 +123,6 @@ uniform float crest_mesh_density;
 uniform sampler2D shallow_state : filter_linear, repeat_disable;
 uniform float shallow_width = 0.0;
 uniform float shallow_shore_share = 0.0;
-uniform float swash_foam_gain = 0.0;
 uniform vec3 shallow_reach = vec3(0.0);
 uniform vec4 crest_lake = vec4(0.0);
 uniform float crest_lod_black_point;
@@ -250,6 +277,35 @@ void fragment() {
 		}
 		n.xz += norm * strength * (1.0 - lake);
 	}
+	vec2 ring = vec2(0.0);
+	float river = river_reach.z > 0.0 ? 1.0 - smoothstep(0.82, 1.0,
+			length((rest_xz - river_reach.xy) / river_reach.z)) : 0.0;
+	float inland = max(lake, river * 0.65);
+	float wind_glint = 0.0;
+	if (inland > 0.0 && length(inland_wind) > 0.01) {
+		// Fine wind wrinkles affect reflected light only, after incident-wave exclusion.
+		vec2 dir = normalize(inland_wind);
+		vec2 coord = rest_xz - inland_travel * 0.085;
+		vec2 across = vec2(-dir.y, dir.x);
+		float along = dot(coord, dir);
+		float side = dot(rest_xz, across);
+		float warp = 0.9 * sin(8.2 * side + 5.5 * along) + 0.58 * sin(17.4 * side - 6.0 * along);
+		float bands = sin(52.0 * along + warp)
+				+ 0.62 * sin(76.0 * along - 20.7 * side - warp) + 0.36 * sin(99.5 * along + 24.6 * side);
+		float response = inland * smoothstep(0.0, 9.0, length(inland_wind)) * (1.0 - smoothstep(4.0, 15.0, -VERTEX.z));
+		n.xz += response * (dir * bands * 0.058 + across * sin(48.0 * along + 5.0 * side) * 0.016);
+		// A narrow broken sky reflection remains legible over the lake's strong bed tint.
+		float peak = max(0.0, bands - 0.52);
+		float breakup = 0.5 + 0.5 * sin(6.0 * side + 3.2 * along + sin(13.0 * along + 3.7 * side));
+		wind_glint = response * peak * peak * (0.09 + 0.25 * breakup);
+	}
+	if (rain_tail) {
+		float fade = 1.0 - smoothstep(4.0, 13.0, -VERTEX.z);
+		if (fade > 0.0) {
+			ring = (rain_normal(rest_xz, 2.94) + rain_normal(rest_xz, 3.81)) * fade;
+			n.xz += ring * 0.16;
+		}
+	}
 	n = normalize(n);
 	if (_Crest_NormalsStrengthOverall < 1.0) {
 		n = mix(vec3(0.0, 1.0, 0.0), n, _Crest_NormalsStrengthOverall);
@@ -290,22 +346,8 @@ void fragment() {
 	uv = projected.xy / projected.w * 0.5 + 0.5;
 	float direct_depth = textureLod(scene_depth, SCREEN_UV, 0.0).r;
 	vec4 direct = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, direct_depth, 1.0);
-	// Keep the usual intersection fade outside the moving beach shallows.
-	float swash = 0.0;
-	if (!underwater && shallow_width > 0.0 && max(abs(rest_xz.x), abs(rest_xz.y)) < shallow_width * 0.45) {
-		vec4 water = textureLod(shallow_state, rest_xz / shallow_width + 0.5, 0.0);
-		float channel = shallow_reach.z > 0.0 ? 1.0 - smoothstep(0.82, 1.0,
-				length((rest_xz - shallow_reach.xy) / (0.5 * shallow_reach.z))) : 0.0;
-		swash = (1.0 - max(lake, channel)) * smoothstep(0.76, 0.94, water.w)
-				* smoothstep(0.002, 0.018, water.x);
-		// Fast, thin sheets entrain air. Use the existing flow-advected foam pattern.
-		float froth = swash * (1.0 - smoothstep(0.045, 0.20, water.x))
-				* smoothstep(0.08, 0.55, length(water.yz));
-		if (_Crest_FoamEnabled) {
-			density += 1.1 * swash_foam_gain * froth;
-		}
-	}
-	ALPHA = sat((VERTEX.z - direct.z / max(direct.w, 0.00001)) / mix(0.2, 0.055, swash));
+	// Fragment.hlsl feathers transparent intersections over 20 cm.
+	ALPHA = sat((VERTEX.z - direct.z / max(direct.w, 0.00001)) / 0.2);
 	OpticalRay near_ray = optical_ray(SCREEN_UV);
 	trace_optics(near_ray, -near_view.z/near_view.w, -VERTEX.z, underwater, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
 	uv += near_ray.uv - SCREEN_UV;
@@ -410,7 +452,6 @@ void fragment() {
 		additional_volume *= fr.y;
 	} else {
 		vec3 opacity = volume_opacity(extinction, path);
-		opacity = mix(opacity, vec3(1.0), swash * 0.24);
 		additional_volume *= opacity;
 		color = mix(color, lighting, opacity) + far_ray.light;
 		if (lake > 0.0) {
@@ -438,6 +479,14 @@ void fragment() {
 	IRRADIANCE = vec4(0.0, 0.0, 0.0, blocked);
 	ALBEDO = vec3(_Crest_FoamIntensityAlbedo * foam.x);
 	EMISSION = color * (1.0 - foam.x);
+	if (!underwater) {
+		EMISSION += vec3(0.13, 0.17, 0.18) * wind_glint * (1.0 - foam.x);
+	}
+	if (!underwater && rain_tail) {
+		// Break the reflection on the light-facing rim, including in the still basin.
+		float glint = max(0.0, dot(ring, vec2(0.8, 0.6))) + 0.32 * length(ring);
+		EMISSION += vec3(0.24, 0.30, 0.34) * glint * (1.0 - foam.x);
+	}
 	if (_Crest_FoamBioluminescenceEnabled) {
 		float bed = texture(bed_height, displaced.xz / water_extent + 0.5).r;
 		EMISSION += ALPHA * ALPHA * ALPHA * foam_emission(density, foam, displaced.y - bed, sample_lod(crest_displacement, rest_xz, c).w);

@@ -36,7 +36,6 @@
   "follow_distance_m": 1.12,
   "resonance": {"pod": [-3.3, 0.0, 2.55], "regrow_s": 18.0},
   "outpost": {
-    "gate_z": -7.1,
     "notice_m": 3.2,
     "leave_m": 4.4,
     "calm_s": 2.0,

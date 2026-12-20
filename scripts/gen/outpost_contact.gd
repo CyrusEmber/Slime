@@ -7,6 +7,7 @@ const DRAW := 6.0 / 24.0
 const RELEASE := 14.0 / 24.0
 const SWING_START := 9.0 / 24.0
 const SWING_END := 17.0 / 24.0
+const SWING_CENTER := (SWING_START + SWING_END) * 0.5
 
 var skeleton: Skeleton3D
 var hand: int

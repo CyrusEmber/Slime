@@ -1,9 +1,26 @@
 {
+  "meadow": {
+    "kind": "grass", "seed": 9182, "variant_count": 2, "blades": 14,
+    "materials": {"body": "beach_sedge"},
+    "shape": {"type": "meadow", "height": 0.26, "width": 0.020, "arch": 0.20,
+      "droop": 0.40, "saturation": 0.90, "value": 0.91}
+  },
+  "reed": {
+    "kind": "grass", "seed": 1427, "variant_count": 2, "blades": 12,
+    "materials": {"body": "beach_sedge"},
+    "shape": {"type": "reed", "height": 0.78, "width": 0.034, "arch": 0.32,
+      "droop": 0.43, "saturation": 0.81, "value": 0.94}
+  },
   "tuft": {
     "kind": "grass", "seed": 9182, "variant_count": 2, "blades": 12,
     "materials": {"body": "beach_sedge"},
     "shape": {"type": "fan", "height": 0.26, "width": 0.042, "arch": 0.20,
       "droop": 0.84, "saturation": 0.90, "value": 0.91}
+  },
+  "deadwood": {
+    "kind": "deadwood", "seed": 5200, "variant_count": 1,
+    "materials": {"body": "beach_bark"},
+    "shape": {"type": "log", "height": 1.63, "radius": 0.108, "saturation": 0.84, "value": 0.82}
   },
   "stone": {
     "kind": "stone", "seed": 824, "variant_count": 2,

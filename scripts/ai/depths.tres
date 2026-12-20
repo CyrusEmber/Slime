@@ -1,0 +1,27 @@
+[gd_resource type="BehaviorTree" format=3]
+
+[ext_resource type="Script" path="res://scripts/ai/depths_action.gd" id="1"]
+
+[sub_resource type="BlackboardPlan" id="Plan"]
+
+[sub_resource type="BTAction" id="Flee"]
+custom_name = "Flee"
+script = ExtResource("1")
+action = "Flee"
+
+[sub_resource type="BTAction" id="Hunt"]
+custom_name = "Hunt"
+script = ExtResource("1")
+action = "Hunt"
+
+[sub_resource type="BTAction" id="Return"]
+custom_name = "Return"
+script = ExtResource("1")
+action = "Return"
+
+[sub_resource type="BTDynamicSelector" id="Priority"]
+children = [SubResource("Flee"), SubResource("Hunt"), SubResource("Return")]
+
+[resource]
+blackboard_plan = SubResource("Plan")
+root_task = SubResource("Priority")

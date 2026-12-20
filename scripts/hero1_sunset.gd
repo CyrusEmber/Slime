@@ -124,6 +124,13 @@ func _ignite() -> void:
 			continue
 		for i in piece.mesh.get_surface_count():
 			var source: Material = piece.get_active_material(i)
+			if source is ShaderMaterial and source.shader == preload("res://assets/shaders/hero1_vespers_baked.gdshader"):
+				# The baked blade stores the former per-surface glow in a mask.
+				var baked := source.duplicate() as ShaderMaterial
+				_heat.append(baked)
+				_restore.append(piece.set_surface_override_material.bind(i, piece.get_surface_override_material(i)))
+				piece.set_surface_override_material(i, baked)
+				continue
 			var pass_material: ShaderMaterial
 			match source.resource_name:
 				"VP.Cinders | Charcoal":

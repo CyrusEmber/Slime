@@ -11,7 +11,6 @@ var _empty_mass: float
 var _capture_directory := ""
 var _captures_ok := true
 var _passed := true
-var _jump_requested := false
 
 
 func _initialize() -> void:
@@ -19,13 +18,6 @@ func _initialize() -> void:
 	if not args.is_empty():
 		_capture_directory = args[0]
 	_run.call_deferred()
-
-
-func _physics_process(_delta: float) -> bool:
-	if _jump_requested:
-		Input.action_press("jump")
-		_jump_requested = false
-	return false
 
 
 func _run() -> void:
@@ -58,9 +50,14 @@ func _run() -> void:
 	await _ticks(15)
 	Input.action_release("move_back")
 	var jump_start: Vector3 = _island.player.body_center()
+	_island.player.free()
+	_island.player = preload("res://tests/jump_body.gd").spawn(_island, jump_start)
+	_island.camera.retarget(_island.player, jump_start)
+	_cargo.attach_player(_island.player, jump_start)
+	await _ticks(60)
 	var peak := jump_start.y
-	_jump_requested = true
-	await _ticks(2)
+	Input.action_press("jump")
+	await _ticks(45)
 	Input.action_release("jump")
 	var cargo_travel := 0.0
 	for frame in range(28):
@@ -77,6 +74,7 @@ func _run() -> void:
 	_check("dry_release", _cargo.carried_ball == null and not stone.freeze
 			and stone.collision_layer == 1 and stone.global_position.z < spit_origin.z - 0.30
 			and is_equal_approx(_island.player.total_mass, _empty_mass))
+	_island.player.get_parent().free()
 
 	_add_level_ground()
 	var empty_speed := await _measure_start()
@@ -174,8 +172,13 @@ func _pickup(ball: RigidBody3D) -> void:
 func _measure_start() -> float:
 	_island.camera.set_physics_process(false)
 	_island.respawn_slime(LEVEL_GROUND + Vector3.UP * 0.65, 0.0, 0.0)
-	await _ticks(70)
+	await _ticks(2)
+	var initial: Vector3 = _island.player.body_velocity()
+	var free_fall := 2.0 * float(ProjectSettings.get_setting("physics/3d/default_gravity")) / Engine.physics_ticks_per_second
+	_check("spawn_velocity", initial.is_finite() and initial.length() <= free_fall + 0.02)
+	await _ticks(68)
 	var start: Vector3 = _island.player.body_center()
+	_check("inertia_grounded", _island.player.is_grounded() and start.y >= LEVEL_GROUND.y)
 	Input.action_press("move_back")
 	await _ticks(4)
 	Input.action_release("move_back")

@@ -71,7 +71,7 @@ func _ready() -> void:
 		"3  End-first log     4  Broadside log",
 		"5  Wake     6  Slime density     7  Camera",
 		"R  Reset island     F1  Hide controls",
-		"WASD  Move   Space  Jump   Mouse  Look / poke",
+		"WASD  Move   Mouse  Look / poke",
 	]
 	if _island.cargo != null:
 		controls.append("E  Swallow   Q  Spit where you look   8  Drop trial")

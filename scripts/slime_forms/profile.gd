@@ -27,8 +27,7 @@ const SOFT_CONTROL := {
 	"turn_accel_mps2": [0.01, 300.0], "squeeze_speed_mps": [0.01, 20.0],
 	"squeeze_ground_accel_mps2": [0.0, 300.0], "squeeze_blend_rate": [0.01, 100.0],
 	"dive_accel_mps2": [0.01, 300.0],
-	"jump_charge_s": [0.05, 10.0], "jump_min_speed_mps": [0.0, 100.0], "jump_max_speed_mps": [0.01, 100.0],
-	"jump_squeeze_accel_mps2": [0.0, 300.0], "jump_charge_exponent": [0.01, 10.0],
+	"jump_charge_s": [0.05, 10.0], "jump_charge_exponent": [0.01, 10.0],
 	"ground_margin_m": [0.0, 1.0], "jump_support_margin_m": [0.0, 1.0],
 	"jump_max_rising_speed_mps": [0.0, 10.0],
 }
@@ -83,8 +82,6 @@ static func validate(id: String, profile: Dictionary) -> Dictionary:
 	if soft:
 		if typeof(profile.control.get("squeeze_enabled")) != TYPE_BOOL:
 			return _invalid(id, "control.squeeze_enabled", "expected true or false")
-		if profile.control.jump_min_speed_mps > profile.control.jump_max_speed_mps:
-			return _invalid(id, "control.jump_min_speed_mps", "must not exceed jump_max_speed_mps")
 		if typeof(profile.get("material")) != TYPE_DICTIONARY:
 			return _invalid(id, "material", "expected an object")
 		var shader: Variant = profile.material.get("shader")

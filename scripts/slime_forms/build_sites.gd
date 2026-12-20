@@ -1,5 +1,7 @@
 extends Node3D
 
+const Sounds := preload("res://data/GameAudio.tres")
+
 const Campfire := preload("res://scripts/slime_forms/campfire.gd")
 const Menu := preload("res://scripts/slime_forms/build_menu.gd")
 const SIZE := {"campfire": 0.58, "gel_nest": 1.22, "storage_sac": 0.5,
@@ -182,6 +184,7 @@ func place(id: String, point: Vector3) -> bool:
 			site.plot = garden.crops.plant_plot(garden._structures[id], point, false)
 		if id == "nutrient_pool":
 			show_food(site)
+	Sounds.play_at(self, "build", site.at)
 	return true
 
 

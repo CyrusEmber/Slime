@@ -3,6 +3,7 @@ extends SceneTree
 ## Exercise the explicit playground entry and the controls used during play.
 const PLAYGROUND := preload("res://scenes/play_test.tscn")
 const REVIEW := preload("res://scenes/pcg_test.tscn")
+const Hero := preload("res://scripts/hero1.gd")
 const SLIME_WATER_SHADER := preload("res://assets/shaders/slime_jelly_water.gdshader")
 
 
@@ -15,6 +16,7 @@ func _check() -> void:
 	root.add_child(review)
 	var clean := (
 		review.find_child("SpaceSlime", true, false) == null
+		and review.find_child("Hero1", true, false) == null
 		and not review.has_node("PlaygroundTools") and not review.has_node("Slime")
 		and review.has_node("Water") and _has_inspection_props(review) and root.get_camera_3d() != null
 	)
@@ -61,6 +63,14 @@ func _check() -> void:
 	await process_frame
 	await process_frame
 	entry_ok = entry_ok and not is_instance_valid(entry) and _is_gameplay(current_scene)
+	var plan = current_scene.get_node("Islet").pcg_plan
+	await _press(KEY_F7)
+	await process_frame
+	var preview := current_scene.get_node("Islet")
+	entry_ok = entry_ok and preview.has_node("RegionPOI/Kingdom6") and preview.pcg_plan == plan
+	await _press(KEY_F7)
+	await process_frame
+	entry_ok = entry_ok and _is_gameplay(current_scene) and current_scene.get_node("Islet").pcg_plan == plan
 	var restarted := current_scene
 	current_scene = null
 	if restarted != null:
@@ -78,26 +88,29 @@ func _check() -> void:
 	await _press(KEY_T)
 	var clear: bool = island.weather_preset == "sunset" and is_zero_approx(float(grade.get_shader_parameter("rain_intensity")))
 
-	await _press(KEY_3)
+	# Sample the logs and respawned slime at the same physics phase. Two
+	# render frames can span different numbers of falling ticks.
+	await physics_frame
+	await _press(KEY_3, physics_frame)
 	var end_first := island.get_node("WaterTestLog") as RigidBody3D
 	var end_height: float = end_first.water_body.lowest_height()
 	var vertical := absf(end_first.global_basis.z.y) > 0.95
-	await _press(KEY_4)
+	await _press(KEY_4, physics_frame)
 	var broadside := island.get_node("WaterTestLog") as RigidBody3D
 	var broad_height: float = broadside.water_body.lowest_height()
 	var same_drop := (
 			vertical and absf(broadside.global_basis.z.y) < 0.05
 			and absf(end_height - broad_height) < 0.025)
-	await _press(KEY_5)
+	await _press(KEY_5, physics_frame)
 	var wake := island.get_node("WaterTestLog") as RigidBody3D
 	var wake_ok := wake.linear_velocity.x > 0.6
 
 	var first_slime: SoftBody3D = island.player
 	var blue_spawn := _is_blue_player(first_slime)
 	var first_density: float = first_slime.buoyancy_density()
-	await _press(KEY_6)
+	await _press(KEY_6, physics_frame)
 	var test_density: float = first_slime.buoyancy_density()
-	await _press(KEY_2)
+	await _press(KEY_2, physics_frame)
 	var next_slime: SoftBody3D = island.player
 	var blue_respawn := _is_blue_player(next_slime)
 	var drop_y: float = next_slime.body_center().y
@@ -164,15 +177,147 @@ func _is_gameplay(entry: Node) -> bool:
 	return (
 		island.has_node("SurvivalLandscape/BeachPatch") and island.has_node("Water")
 		and island.has_node("WestTerrace/Colony") and island.course.active
+		and island.has_node("Kingdom6") and island.has_node("WestTerrace/Outpost")
+		and island.pcg_plan.buildings.any(func(site): return site.kind == "village")
+		and _has_pilgrim(island)
 		and island.course.player_state.form_id == "primitive" and island.camera._target == island.course.player
 		and not island.has_node("Palms") and not island.has_node("SlimeCargo") and not island.has_node("Slime")
+	)
+
+
+func _has_vespers(hero: Hero) -> bool:
+	const Vespers := preload("res://scripts/hero1_vespers.gd")
+	var sword := hero.sword
+	if not sword or not sword.is_visible_in_tree() or sword.position.y <= 0.0:
+		return false
+	var ash := sword.get_node_or_null("Ash") as GPUParticles3D
+	if not ash or not ash.emitting or ash.local_coords or not ash.draw_pass_1 or not ash.process_material:
+		return false
+	for side in [1, -1]:
+		var suffix := "" if side == 1 else "R"
+		var hand := hero.get_node_or_null("Torso/Hand" + suffix) as Node3D
+		var forearm := hero.get_node_or_null("Torso/Forearm" + suffix) as Node3D
+		if not hand or not forearm or not hand.has_node("Glove_" + ("L" if side == 1 else "R")):
+			return false
+		var mirror := Vector3(side, 1, 1)
+		var grip := sword.to_local(hand.to_global(Vespers.PALM * mirror))
+		var wrist := Vespers.WRIST * mirror
+		if grip.distance_to(Vector3(0, 0.931 + side * 0.038, 0)) > 0.001 \
+				or forearm.to_global(wrist).distance_to(hand.to_global(wrist)) > 0.001:
+			return false
+	return true
+
+
+func _has_armor_finish(hero: Hero) -> bool:
+	var fill := hero.get_node_or_null("ArmorBounce") as DirectionalLight3D
+	var chest := hero.get_node_or_null("Torso/Breast_Shell") as MeshInstance3D
+	if not fill or not chest or fill.light_energy <= 0.0 or fill.light_energy >= 1.0:
+		return false
+	if fill.sky_mode != DirectionalLight3D.SKY_MODE_LIGHT_ONLY or fill.light_cull_mask & 1:
+		return false
+	if not (chest.layers & fill.light_cull_mask):
+		return false
+	for path in ["Visor/Hood", "Visor/Helm_Visor", "Visor/Helm_Coif", "Torso/Cape | Folded mantle"]:
+		var mesh := hero.get_node_or_null(path) as MeshInstance3D
+		if not mesh or mesh.layers & fill.light_cull_mask:
+			return false
+	var steel := chest.get_active_material(0) as ShaderMaterial
+	var gold := chest.get_active_material(1) as ShaderMaterial
+	var pauldron := hero.get_node("Torso/Pauldron_R") as MeshInstance3D
+	var inlay := pauldron.get_active_material(0) as ShaderMaterial
+	if not inlay or inlay.get_shader_parameter("inlay_tint") != Hero.INLAY:
+		return false
+	return steel and gold and is_equal_approx(steel.get_shader_parameter("roughness_dry"), 0.428) \
+			and steel.get_shader_parameter("plate_polish") == 1.0 \
+			and gold.get_shader_parameter("plate_polish") == 0.0 \
+			and gold.get_shader_parameter("base_tint") == Hero.GILT["Rolled gold"] \
+			and is_equal_approx(gold.get_shader_parameter("roughness_dry"), 0.319)
+
+
+func _has_front_wrap(mantle: MeshInstance3D) -> bool:
+	# The nape alone also has folds. Check visible wool in front of the two gorget plates.
+	for surface in mantle.mesh.get_surface_count():
+		var material := mantle.get_active_material(surface) as ShaderMaterial
+		if not material or material.shader != preload("res://scripts/hero1_wool.gdshader"):
+			continue
+		var data := mantle.mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		for index in data[Mesh.ARRAY_INDEX]:
+			var p := points[index]
+			if absf(p.x) < 0.012 and p.y > 0.915 and p.y < 0.96 and p.z > 0.100:
+				return true
+	return false
+
+
+func _has_pilgrim(island: Node) -> bool:
+	const Files := preload("res://addons/hero1_export/files.gd")
+	for key: String in Files.SOURCES:
+		if not Files.resolve(key).get("batched", false):
+			push_error("Expected an up-to-date game export for Hero1 " + key)
+			return false
+	var hero := island.get_node_or_null("WestTerrace/Hero1") as Hero
+	if not hero or not hero.visible or not hero.wearable or not hero.wearable.ring:
+		return false
+	if not _has_vespers(hero) or not _has_armor_finish(hero):
+		return false
+	var folder := "res://production/models/hero1/assembly/latest/"
+	var revision: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "revision.json"))
+	var preview: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "preview.json"))
+	if hero.version != revision.version or hero.digest != preview.files.center.sha256:
+		return false
+	for part: String in ["Visor/Hood", "Torso/Cape | Folded mantle", "Torso/Cape | Ashen Pilgrim"]:
+		var mesh := hero.get_node_or_null(part) as MeshInstance3D
+		var hood := part == "Visor/Hood"
+		var upper := part != "Torso/Cape | Ashen Pilgrim"
+		if not mesh or not mesh.visible or not mesh.mesh or mesh.mesh.get_surface_count() == 0:
+			return false
+		for slot in (1 if upper else mesh.mesh.get_surface_count()):
+			var fabric := mesh.get_active_material(slot) as ShaderMaterial
+			if not fabric or fabric.shader != preload("res://scripts/hero1_wool.gdshader") \
+					or fabric.get_shader_parameter("upper") != upper \
+					or (fabric.get_shader_parameter("simulate") == true) != (hero.wind_receiver != null) \
+					or fabric.get_shader_parameter("hood") != hood \
+					or fabric.get_shader_parameter("linen") != preload("res://assets/textures/hero1/linen_data.png"):
+				return false
+		if not upper:
+			continue
+		if not hood and not _has_front_wrap(mesh):
+			return false
+		var data := mesh.mesh.surface_get_arrays(0)
+		var count := (data[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		if not mesh.visible or mesh.skin or not count or not data[Mesh.ARRAY_TANGENT]:
+			return false
+		# Both the hood facing and the scarf's return folds need the second UV channel.
+		if not data[Mesh.ARRAY_TEX_UV2] or data[Mesh.ARRAY_TEX_UV2].size() != count:
+			return false
+		var fold_data: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+		var has_fold := false
+		for uv in fold_data:
+			if (hood and uv.x > 0.0 and uv.x < 8.0) \
+					or (not hood and uv.x > 920.0 and uv.x < 1020.0 and uv.y > 0.1):
+				has_fold = true
+				break
+		if not has_fold:
+			return false
+	var visor := hero.get_node_or_null("Visor/Helm_Visor") as MeshInstance3D
+	var coif := hero.get_node_or_null("Visor/Helm_Coif") as MeshInstance3D
+	if not visor or not coif or not hero.has_node("Torso/Cape | Ashen Pilgrim"):
+		return false
+	var face := coif.get_surface_override_material(0) as ShaderMaterial
+	var halo := coif.get_node_or_null("BrokenSun") as MeshInstance3D
+	return (
+		face and face.shader == preload("res://assets/shaders/hero1_hollow.gdshader")
+		and not visor.get_surface_override_material(2)
+		and halo and halo.position.z < 0 and halo.material_override is ShaderMaterial
+		and halo.material_override.shader == preload("res://assets/shaders/hero1_halo.gdshader")
+		and is_equal_approx(hero.global_position.y, island.height_at(hero.global_position.x, hero.global_position.z))
 	)
 
 
 func _has_inspection_props(island: Node) -> bool:
 	if island.has_node("Palms"):
 		return false
-	for label in ["BeachPatch", "Meadow", "Strandline", "Wall", "Reef", "SeabedDetail"]:
+	for label in ["BeachPatch", "Meadow", "Deadwood", "Understory", "Strandline", "Wall", "Reef", "SeabedDetail"]:
 		var region := island.get_node_or_null(label)
 		if region == null or region.get_child_count() == 0:
 			return false
@@ -183,7 +328,10 @@ func _has_inspection_props(island: Node) -> bool:
 			var material := batch.material_override as ShaderMaterial
 			if material == null or material.shader == null:
 				return false
-			if not material.shader.resource_path.get_file().begins_with("beach_"):
+			if label == "Understory":
+				if material.shader != preload("res://assets/shaders/environment/harvest.gdshader"):
+					return false
+			elif not material.shader.resource_path.get_file().begins_with("beach_"):
 				return false
 	return true
 
@@ -196,7 +344,7 @@ func _is_blue_player(slime: SoftBody3D) -> bool:
 	return (
 			tint.b > tint.g and tint.g > tint.r
 			and material.get_shader_parameter("rest_positions") is Texture2D
-			and slime.water_enabled and not slime.charged_jump_enabled)
+			and slime.water_enabled and not slime.surface_grounding)
 
 
 func _capture() -> bool:
@@ -219,10 +367,11 @@ func _capture() -> bool:
 	return image != null and image.save_png(directory.path_join("underwater.png")) == OK
 
 
-func _press(key: Key) -> void:
+func _press(key: Key, frame: Signal = process_frame) -> void:
 	var event := InputEventKey.new()
 	event.pressed = true
+	event.keycode = key
 	event.physical_keycode = key
 	root.push_input(event, true)
-	await process_frame
-	await process_frame
+	await frame
+	await frame

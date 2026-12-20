@@ -1,6 +1,7 @@
 shader_type spatial;
 
-global uniform float world_wetness;
+#include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+uniform float water_clip_y = 0.0;
 uniform float roughness_dry = 0.83;
 uniform float roughness_wet = 0.21;
 uniform float albedo_scale_dry = 1.0;
@@ -16,7 +17,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (below_mirror_plane(CAMERA_VISIBLE_LAYERS, world.y)) {
+	if (outside_shore_mirror(CAMERA_VISIBLE_LAYERS, world.y)) {
 		discard;
 	}
 	vec2 uv = world.xz + world.y * vec2(0.62, -1.8);
@@ -28,8 +29,12 @@ void fragment() {
 	float moss = smoothstep(0.03, 0.90, (1.0 - COLOR.a) * (0.71 + detail * 0.58));
 	float strata = value_noise(vec2(uv.x * 7.0, (world.y - world.x * 0.16) * 24.0), DETAIL_HASH_SCALE);
 	float tideline = world.y - water_clip_y + (strata - 0.5) * 0.075 + (detail - 0.5) * 0.025;
-	float wet = max(world_wetness, 1.0 - smoothstep(0.08, 0.20, tideline));
+	vec2 surface = surface_history(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, world.xz);
+	float wet = max(surface.x, 1.0 - smoothstep(0.08, 0.20, tideline));
 	vec3 facet = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	if (dot(facet, NORMAL) < 0.0) {
+		facet = -facet;
+	}
 	NORMAL = normalize(mix(NORMAL, facet, 0.31 * (1.0 - moss)));
 	float cavity = clamp(baked.b * 1.20, 0.18, 1.15);
 	vec3 rock = COLOR.rgb * (0.72 + 0.25 * strata + 0.10 * detail) * cavity;
@@ -38,5 +43,8 @@ void fragment() {
 	AO = mix(min(cavity, 1.0), 0.91, moss);
 	ROUGHNESS = mix(roughness_dry + 0.12 * detail, roughness_wet, wet * (1.0 - 0.8 * moss));
 	NORMAL_MAP = vec3(baked.rg, 1.0);
-	NORMAL_MAP_DEPTH = mix(0.82, 0.14, moss);
+	NORMAL_MAP_DEPTH = mix(0.82, 0.14, moss) * (1.0 - 0.72 * surface.y);
+	ALBEDO = snowy_color(ALBEDO, surface.y);
+	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
+	EMISSION += vec3(0.44, 0.53, 0.61) * drop_splash(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 }

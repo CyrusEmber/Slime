@@ -5,6 +5,7 @@ const PropLod := preload("res://scripts/environment/prop_lod.gd")
 const FireView := preload("res://scripts/environment/vegetation_fire.gd")
 const FlameSites := preload("res://scripts/environment/flame_sites.gd")
 const PalmFall := preload("res://scripts/environment/palm_fall.gd")
+const Sounds := preload("res://data/GameAudio.tres")
 const GRASS_SECONDS := 3.0
 const PALM_SECONDS := 6.0
 const CROWN_FADE_SECONDS := 1.8
@@ -59,6 +60,7 @@ class Plant:
 
 
 var plants: Dictionary[Vector3, Plant] = {}
+var _palms: Array[Plant] = []
 var lod: PropLod
 var ground: ShaderMaterial
 var _cells := {}
@@ -68,6 +70,7 @@ var _burning: Dictionary[Plant, bool] = {}
 var _falling: Dictionary[Plant, PalmFall] = {}
 var _clock := 0.0
 var _fire_view: FireView
+var _fire_sound: AudioStreamPlayer3D
 var _sites := FlameSites.new()
 var _fires_changed := false
 var _raining := false
@@ -94,6 +97,16 @@ func _rain() -> float:
 	return float(weather.state.air.get("rain", 0.0)) if weather else 0.0
 
 
+func canopy_distance(point: Vector2) -> float:
+	var best := INF
+	for plant in _palms:
+		if plant.state == State.CHARRED:
+			continue
+		var crown: Vector3 = plant.zones.back().end
+		best = minf(best, point.distance_squared_to(Vector2(crown.x, crown.z)))
+	return sqrt(best)
+
+
 func add_plant(placement: Transform3D, shape: Dictionary, palm: bool) -> void:
 	var plant := Plant.new()
 	plant.palm = palm
@@ -105,6 +118,7 @@ func add_plant(placement: Transform3D, shape: Dictionary, palm: bool) -> void:
 	var scale_factor := placement.basis.x.length()
 	var base := placement.origin
 	if palm:
+		_palms.append(plant)
 		# Roots, the curved trunk and the elevated crown share one fuel supply.
 		var root := base + Vector3.UP * 0.07 * scale_factor
 		var span := float(shape.get("root_span", shape.radius * 4.3))
@@ -351,6 +365,27 @@ func step(delta: float, player: Node3D = null, burning_oil := false) -> void:
 			plant.collider.transform = pose
 			plant.collider.disabled = false
 			_falling.erase(plant)
+			Sounds.play_at(self, "tree_fall", plant.collider.global_position)
+	if is_inside_tree() and (not _burning.is_empty() or _fire_sound):
+		_fire_audio(player, delta)
+
+
+func _fire_audio(player: Node3D, delta: float) -> void:
+	# One spatial loop for the nearest part of the fire, even across a dense meadow.
+	if not _fire_sound:
+		_fire_sound = Sounds.voice(self, "BrushFire", "brush_fire")
+		_fire_sound.max_distance = 24.0
+	var at := _fire_sound.global_position
+	if not _burning.is_empty():
+		var listener: Vector3 = player.body.body_center() if player else at
+		var nearest := INF
+		for plant: Plant in _burning:
+			var point := plant.zones[plant.first_zone].start
+			var distance := point.distance_squared_to(listener)
+			if distance < nearest:
+				nearest = distance
+				at = point
+	Sounds.fire_loop(_fire_sound, at, float(not _burning.is_empty()), delta)
 
 
 func emit_heat(field: RefCounted) -> void:

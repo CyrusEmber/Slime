@@ -1,6 +1,8 @@
 extends RefCounted
 
 ## Shared Crest renderer for the game profile and explicit reference previews.
+signal wind_changed
+
 const Data := preload("res://scripts/environment/crest_data.gd")
 const Floating := preload("res://scripts/environment/crest_floating.gd")
 const Solver := preload("res://scripts/environment/crest_simulation.gd")
@@ -12,6 +14,8 @@ const MAX_READBACKS := 7 # Query.cs k_MaximumRequests
 const REGISTRATION_FRAMES := 10 # Query.cs SegmentRegistrarRingBuffer.AcquireNew
 var base_scale := 4.0
 var sample_name := "Island"
+var wind_override := false
+var _island_wind := Vector2(10, 0)
 var package_hash := ""
 var example_guid := ""
 var region_offset := Vector3.ZERO
@@ -307,6 +311,7 @@ func select_spectrum(id: String) -> void:
 	selected = id
 	tuning.storm = id == STORM_WAVES
 	if tuning.storm:
+		wind_override = true
 		tuning.speed = storm.renderer._WindSpeed
 		tuning.heading = storm.renderer._WindDirection
 		tuning.turbulence = storm.shape._WindTurbulence
@@ -331,7 +336,41 @@ func set_spectrum_model(model: int) -> void:
 	apply_tuning()
 
 
+func follows_weather() -> bool:
+	return sample_name == "Island" and not wind_override
+
+
+func receive_wind(speed_kmh: float, heading: float) -> void:
+	_island_wind = Vector2(speed_kmh, wrapf(heading, -180, 180))
+	if not follows_weather() or not ready or not has_fft:
+		return
+	if is_equal_approx(tuning.speed, _island_wind.x) and is_equal_approx(tuning.heading, _island_wind.y):
+		return
+	tuning.speed = _island_wind.x
+	tuning.heading = _island_wind.y
+	wind_changed.emit()
+	# Update only the FFT inputs. Preserve authored swell, contacts and field history.
+	RenderingServer.call_on_render_thread(_update_wind.bind(_island_wind))
+
+
+func _update_wind(value: Vector2) -> void:
+	if not _sim.config or _sim.config.shape.is_empty():
+		return
+	var data: Data = _sim.config
+	data.renderer._WindSpeed = value.x
+	data.renderer._WindDirection = value.y
+	data.shape._WindSpeed = value.x
+	data.shape._WaveDirectionHeadingAngle = value.y
+	set_deferred("reported_displacement", data.reported_displacement())
+
+
+func follow_weather() -> void:
+	wind_override = false
+	receive_wind(_island_wind.x, _island_wind.y)
+
+
 func reset_tuning() -> void:
+	wind_override = false
 	selected = STORM_WAVES if original.storm else _default_spectrum
 	for key in original:
 		if key in ["spectrum", "storm", "advanced", "speed", "heading", "turbulence", "alignment"] or not tuning.has(key):
@@ -383,7 +422,6 @@ func follow_view(camera: Camera3D, delta: float, level: float) -> float:
 
 
 func set_shallow_foam_gain(value: float) -> void:
-	_material.set_shader_parameter("swash_foam_gain", value)
 	RenderingServer.call_on_render_thread(_sim.set.bind("shallow_foam_gain", value))
 
 
@@ -557,6 +595,9 @@ func start(surface: ShaderMaterial, host: Node) -> void:
 		return
 	reflection = data.renderer._Reflections.duplicate(true)
 	if island:
+		# Map the imported default scene layer to the island's clipped shore pass.
+		if int(reflection._Layers.m_Bits) == 1:
+			reflection._Layers.m_Bits = preload("res://scripts/environment/island_props.gd").SHORE_MASK
 		volume = data.renderer._Underwater.material
 		meniscus = data.renderer._Meniscus.material
 	else:

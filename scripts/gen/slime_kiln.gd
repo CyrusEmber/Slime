@@ -1,5 +1,7 @@
 extends Node3D
 
+const Sounds := preload("res://data/GameAudio.tres")
+
 var _settings: Dictionary
 var _resources: Node3D
 var _flames: Array[MeshInstance3D] = []
@@ -8,10 +10,14 @@ var _prompt: Label3D
 var _finished: RigidBody3D
 var _remaining := 0.0
 var _fire_time := 0.0
+var _wind := Vector3.ZERO
 var _missing_clay := false
+var _built_in := false
 
 
-func setup(settings: Dictionary, resources: Node3D) -> void:
+func setup(settings: Dictionary, resources: Node3D, built_in := false) -> void:
+	_built_in = built_in
+	add_to_group(&"weather_flames")
 	_settings = settings
 	_resources = resources
 
@@ -23,8 +29,11 @@ func emit_heat(field: RefCounted) -> void:
 
 func _ready() -> void:
 	add_to_group(preload("res://scripts/slime_forms/heat_field.gd").GROUP)
-	_build_chamber()
-	_build_hearth()
+	if not _built_in:
+		_build_chamber()
+		_build_hearth()
+	Sounds.hearth(self, Vector3(0.0, 0.26, 0.54))
+	preload("res://scripts/environment/weather_wind.gd").add_smoke(self, Vector3(0.14, 1.44, -0.06))
 	_prompt = Label3D.new()
 	_prompt.position.y = 1.83
 	_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -35,13 +44,15 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_update_fire(delta)
+	if not _built_in:
+		_update_fire(delta)
 	if _remaining > 0.0:
 		_remaining = maxf(0.0, _remaining - delta)
 		if _remaining <= 0.0:
 			var offset: Array = _settings.output_offset
 			_finished = _resources.add_item(
 					_settings.output, to_global(Vector3(offset[0], offset[1], offset[2])))
+			Sounds.play_at(self, "ceramic", global_position)
 	if is_instance_valid(_finished) and _finished not in _resources.loose:
 		_finished = null
 	var center: Vector3 = _resources.player.body.body_center()
@@ -61,6 +72,7 @@ func _try_fire() -> void:
 	_missing_clay = not _resources.consume_carried(_settings.ingredient, 1)
 	if not _missing_clay:
 		_remaining = float(_settings.firing_seconds)
+		Sounds.play_at(self, "kiln", global_position)
 
 
 func _update_prompt() -> void:
@@ -130,12 +142,17 @@ func _build_hearth() -> void:
 	_cylinder(Vector3(offset[0], 0.04, offset[2]), 0.22, 0.24, 0.08, stone)
 
 
+func set_weather_wind(velocity: Vector3) -> void:
+	_wind = global_basis.inverse() * velocity.limit_length(12.0)
+
+
 func _update_fire(delta: float) -> void:
 	_fire_time += delta
 	for index in _flames.size():
 		var flame := _flames[index]
 		var sway := sin(_fire_time * (8.0 + index * 1.3) + index * 2.1)
-		flame.rotation.z = sway * 0.26
+		flame.rotation.z = sway * 0.26 - _wind.x * 0.046
+		flame.rotation.x = _wind.z * 0.046
 		flame.scale.y = 0.91 + 0.19 * sway
 	_light.light_energy = 1.3 + 0.18 * sin(_fire_time * 11.0)
 

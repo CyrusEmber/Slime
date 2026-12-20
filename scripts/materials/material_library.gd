@@ -6,7 +6,13 @@ const WETNESS_ENDPOINTS := [
 	["albedo_scale_dry", "albedo_scale_wet"],
 ]
 
+const RESPONSE_DEFAULTS := {
+	"wet_darkening": 0.0, "roughness_wet": 1.0, "drying_rate": 0.075, "snow_retention": 0.0,
+	"snow_slope": 90.0, "wind_response": 0.0, "wind_stiffness": 0.5,
+}
+
 var _materials: Dictionary[String, ShaderMaterial] = {}
+var responses := {}
 
 
 func load_config(path := CONFIG_PATH, material_ids: Array[String] = []) -> bool:
@@ -17,6 +23,7 @@ func configure(entries: Variant, material_ids: Array[String] = []) -> bool:
 	if not entries is Dictionary:
 		return _invalid("<table>", "expected an object")
 	var materials: Dictionary[String, ShaderMaterial] = {}
+	var profiles := {}
 	var ids: Array = entries.keys() if material_ids.is_empty() else material_ids
 	for id: String in ids:
 		if not entries.has(id):
@@ -31,9 +38,26 @@ func configure(entries: Variant, material_ids: Array[String] = []) -> bool:
 		if shader == null or shader.get_mode() != Shader.MODE_SPATIAL:
 			return _invalid(id, "shader: expected a spatial shader")
 
-		var uniforms: Variant = entry.get("uniforms", {})
-		if not uniforms is Dictionary:
+		if not entry.get("uniforms", {}) is Dictionary:
 			return _invalid(id, "uniforms: expected an object")
+		if not entry.get("response", {}) is Dictionary:
+			return _invalid(id, "response: expected an object")
+		var uniforms: Dictionary = entry.get("uniforms", {}).duplicate()
+		var response: Dictionary = entry.get("response", {}).duplicate()
+		# Legacy float uniforms must take the same validation and CPU path as response.
+		for key in RESPONSE_DEFAULTS:
+			if not uniforms.has(key) or key == "roughness_wet":
+				continue
+			if key == "drying_rate":
+				return _invalid(id, "uniforms.drying_rate: use response for simulation values")
+			if response.has(key):
+				return _invalid(id, "response.%s: duplicate response" % key)
+			response[key] = uniforms[key]
+			uniforms.erase(key)
+		if response.has("roughness_wet"):
+			if uniforms.has("roughness_wet"):
+				return _invalid(id, "response.roughness_wet: duplicate wet response")
+			uniforms.roughness_wet = response.roughness_wet
 		var declared := {}
 		for parameter: Dictionary in shader.get_shader_uniform_list():
 			declared[String(parameter["name"])] = parameter["type"]
@@ -48,9 +72,54 @@ func configure(entries: Variant, material_ids: Array[String] = []) -> bool:
 			material.set_shader_parameter(name, float(value))
 		if not _validate_wetness(id, uniforms):
 			return false
+		var profile := RESPONSE_DEFAULTS.duplicate()
+		# Resolve the existing endpoints without multiplying their colour loss into the shader twice.
+		if uniforms.has("roughness_wet"):
+			profile.roughness_wet = float(uniforms.roughness_wet)
+		if uniforms.has("sand_darkening"):
+			profile.wet_darkening = float(uniforms.sand_darkening)
+		elif uniforms.has("albedo_scale_wet") and uniforms.albedo_scale_dry > 0:
+			profile.wet_darkening = 1.0 - float(uniforms.albedo_scale_wet) / uniforms.albedo_scale_dry
+		for key in response:
+			if key == "roughness_wet":
+				continue
+			var value: Variant = response[key]
+			var path_key := "response.%s" % key
+			if not profile.has(key):
+				return _invalid(id, path_key + ": unknown response")
+			if uniforms.has(key) or (key == "wet_darkening" and (
+					uniforms.has("sand_darkening") or uniforms.has("albedo_scale_wet"))):
+				return _invalid(id, path_key + ": duplicate wet response")
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)):
+				return _invalid(id, path_key + ": expected a finite number")
+			var upper := 90.0 if key == "snow_slope" else 1.0
+			if key == "drying_rate":
+				upper = INF
+			if value < 0.0 or value > upper or (key == "drying_rate" and value == 0):
+				return _invalid(id, path_key + ": outside response range")
+			if key != "drying_rate":
+				var binding: String = key
+				if key == "wet_darkening":
+					if declared.has("sand_darkening"):
+						binding = "sand_darkening"
+					elif declared.has("albedo_scale_wet"):
+						binding = "albedo_scale_wet"
+				if declared.get(binding) != TYPE_FLOAT:
+					return _invalid(id, path_key + ": expected a declared float uniform")
+				material.set_shader_parameter(binding, 1.0 - value if binding == "albedo_scale_wet" else float(value))
+			profile[key] = float(value)
+		profiles[id] = profile
 		materials[id] = material
 	_materials = materials
+	responses = profiles
 	return true
+
+
+## Custom optical passes keep their own shader and dry appearance.
+func apply_response(material: ShaderMaterial, id: String) -> void:
+	var profile: Dictionary = responses[id]
+	for key in ["wet_darkening", "roughness_wet", "snow_retention", "snow_slope"]:
+		material.set_shader_parameter(key, profile[key])
 
 
 func has_material(id: String) -> bool:

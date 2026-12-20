@@ -3,6 +3,7 @@ extends Node3D
 ## Owns the shoreline balls and transfers their load while one is carried.
 const RigidWaterBody := preload("res://scripts/environment/rigid_water_body.gd")
 const CargoMotion := preload("res://scripts/slime_cargo_motion.gd")
+const Sounds := preload("res://data/GameAudio.tres")
 const REACH := 1.12
 const ENTRY_DURATION := 0.22
 const RELEASE_CLEARANCE := 0.06
@@ -27,9 +28,11 @@ var _previous_center := Vector3.ZERO
 var _entry_offset := Vector3.ZERO
 var _entry_left := 0.0
 var _motion := CargoMotion.new()
+var _swallow_sound: AudioStreamPlayer3D
 
 
 func configure(island: Node3D, config: Dictionary, water: Dictionary) -> void:
+	_swallow_sound = Sounds.voice(self, "Swallow", "swallow")
 	_shape = SphereShape3D.new()
 	_shape.radius = float(config["radius_m"])
 	_volume = 4.0 / 3.0 * PI * pow(_shape.radius, 3.0)
@@ -152,6 +155,8 @@ func _swallow(center: Vector3) -> void:
 	_entry_offset = carried_ball.global_position - center
 	_entry_left = ENTRY_DURATION
 	_apply_load()
+	_swallow_sound.global_position = center
+	_swallow_sound.play()
 
 
 func _apply_load() -> void:

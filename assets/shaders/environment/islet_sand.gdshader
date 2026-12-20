@@ -4,6 +4,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "res://assets/shaders/noise_2d.gdshaderinc"
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
 
+uniform float water_clip_y = 0.0;
 uniform sampler2DArray swash_history : filter_linear, repeat_disable;
 uniform float swash_width = 0.0;
 uniform vec2 islet_origin = vec2(-3.2, 2.8);
@@ -14,13 +15,17 @@ uniform vec3 stones[8];
 uniform int stone_count = 0;
 uniform vec4 beach_rect = vec4(0.0);
 uniform sampler2D beach_contacts : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform vec4 inland_rect = vec4(0.0);
+uniform sampler2D inland_contacts : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform vec4 scorch_rect = vec4(0.0);
 uniform sampler2D scorch_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec2 wall_x_range = vec2(-10.7, -2.32);
 uniform float facet : hint_range(0.0, 1.0) = 1.0;
 uniform float sand_darkening : hint_range(0.0, 1.0) = 0.0;
+uniform float roughness_dry = 0.93;
+uniform float roughness_wet = 0.24;
 instance uniform vec4 fire_light = vec4(0.0);
-global uniform float world_wetness;
+#include "res://assets/shaders/environment/weather_surface.gdshaderinc"
 
 varying vec3 world_pos;
 
@@ -54,10 +59,15 @@ float contact(vec2 xz) {
 }
 
 void fragment() {
-	if (below_mirror_plane(CAMERA_VISIBLE_LAYERS, world_pos.y)) {
+	if (outside_shore_mirror(CAMERA_VISIBLE_LAYERS, world_pos.y)) {
 		discard;
 	}
-	NORMAL = normalize(mix(NORMAL, normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), facet));
+	// Screen derivatives can reverse the face in the main or reflected view.
+	vec3 plane = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	if (dot(plane, NORMAL) < 0.0) {
+		plane = -plane;
+	}
+	NORMAL = normalize(mix(NORMAL, plane, facet));
 	vec2 xz = world_pos.xz;
 	float y = world_pos.y + 0.045 * (value_noise(xz * 1.3, ISLET_HASH_SCALE) - 0.5)
 		+ 0.018 * (value_noise(xz * 4.7, ISLET_HASH_SCALE) - 0.5);
@@ -67,6 +77,9 @@ void fragment() {
 		col = mix(col, BAND_C[i], smoothstep(BAND_Y[i - 1], BAND_Y[i], y));
 	}
 	col = pow(col, vec3(2.2));
+	// Limit reflected light in the sand bands, leaving deep water and turf alone.
+	float sand = smoothstep(-0.54, 0.04, y) * (1.0 - smoothstep(0.55, 0.94, y));
+	col *= 1.0 - 0.32 * sand;
 
 	float ripple_band = smoothstep(-0.62, -0.30, y) * (1.0 - smoothstep(-0.06, 0.02, y));
 	if (ripple_band > 0.0) {
@@ -83,8 +96,15 @@ void fragment() {
 		vec2 local = (xz - beach_rect.xy) / beach_rect.zw;
 		occlusion *= 1.0 - 0.61 * texture(beach_contacts, local).r;
 	}
+	if (inland_rect.z > 0.0) {
+		vec2 local = (xz - inland_rect.xy) / inland_rect.zw;
+		occlusion *= 1.0 - 0.43 * texture(inland_contacts, local).r;
+	}
 	float height_wet = 1.0 - smoothstep(0.03, 0.17, y);
-	float wet = max(height_wet, world_wetness);
+	// Deposits follow the geometric slope even when facet shading is softened.
+	float up = abs((mat3(INV_VIEW_MATRIX) * plane).y);
+	vec2 surface = surface_history(world_pos, up, world_pos.xz);
+	float wet = max(height_wet, surface.x);
 	if (swash_width > 0.0) {
 		vec2 uv = xz / swash_width + 0.5;
 		float trail = textureLod(swash_history, vec3(uv, 1.0), 0.0).r;
@@ -101,8 +121,11 @@ void fragment() {
 				* smoothstep(0.0, 0.3, delta.y) * occlusion;
 	}
 
-	ROUGHNESS = mix(0.93, 0.24, wet);
+	ROUGHNESS = mix(roughness_dry, roughness_wet, wet);
 	SPECULAR = mix(0.22, 0.55, wet);
+	ALBEDO = snowy_color(ALBEDO, surface.y) * mix(1.0, mix(0.94, 1.04, grain) * occlusion, surface.y * 0.65);
+	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
+	SPECULAR = mix(SPECULAR, 0.22, surface.y);
 	if (scorch_rect.z > 0.0 && world_pos.y > water_clip_y) {
 		float soot = texture(scorch_map, (xz - scorch_rect.xy) / scorch_rect.zw).r;
 		if (soot > 0.0) {
@@ -115,4 +138,5 @@ void fragment() {
 			EMISSION *= 1.0 - 0.8 * soot;
 		}
 	}
+	EMISSION += vec3(0.39, 0.48, 0.56) * drop_splash(world_pos, up);
 }

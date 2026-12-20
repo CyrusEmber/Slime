@@ -6,9 +6,7 @@ Usage:
     python tests/run.py              # all project checks
     python tests/run.py bounce movement
 """
-import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -21,13 +19,9 @@ import godot_process
 
 
 def godot_bin() -> str:
-    exe = os.environ.get("GODOT", "").strip()
+    exe = godot_process.game_executable()
     if exe:
         return exe
-    for name in ("godot", "godot4"):
-        path = shutil.which(name)
-        if path:
-            return path
     sys.exit("godot not found: set the GODOT environment variable to the executable path")
 
 

@@ -26,6 +26,8 @@ func _run() -> void:
 	await _ticks(45)
 	family = entry.get_node("Islet").course.colony
 	sites = family.garden.sites
+	var cues := []
+	sites.child_entered_tree.connect(func(node): cues.append(node.get_meta(&"cue", "")))
 	bag = family.resources
 	family.campfire.toggle()
 	await _key(KEY_M)
@@ -41,6 +43,7 @@ func _run() -> void:
 	var first: Vector3 = family._den + Vector3.LEFT * 2.15
 	print("first site ",sites.problem("campfire", first))
 	_check("out_of_range", not sites.place("campfire", family._den + Vector3.LEFT * 15))
+	_check("silent_preview", not cues.has("build"))
 	for id in ["campfire", "campfire", "gel_nest", "storage_sac", "storage_sac", "mycelium_bed", "mycelium_bed", "bowl"]:
 		for kind in sites.costs(id):
 			_give(kind)
@@ -51,6 +54,7 @@ func _run() -> void:
 			quit(1)
 			return
 		_check("paid_" + id, bag.carried.is_empty() and not sites.place("campfire", at))
+		_check("placement_sound_" + id, cues.count("build") == sites.placed.size())
 	var records: Array = sites.placed
 	records[0].node.toggle()
 	_check("independent_fire", not records[0].node.lit and records[1].node.lit)

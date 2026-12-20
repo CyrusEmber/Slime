@@ -1,8 +1,7 @@
 [
   {"resource": "Mat_slime", "type": "ShaderMaterial", "properties": {"resource_local_to_scene": true, "shader": {"asset": "res://assets/shaders/slime_jelly.gdshader"}, "shader_parameter/base_color": {"variant": "Color(0.32, 0.64, 0.98, 1)"}}},
-  {"name": "Slime", "type": "SoftBody3D", "properties": {"collision_layer": 1, "collision_mask": 1, "simulation_precision": 5, "total_mass": 1.0, "linear_stiffness": 0.65, "pressure_coefficient": 14.0, "damping_coefficient": 0.75, "drag_coefficient": 0.0, "mesh": {"asset": "res://assets/models/slime_ball.obj"}, "surface_material_override/0": {"ref": "Mat_slime"}, "script": {"asset": "res://scripts/slime_controller.gd"}, "water_enabled": false, "charged_jump_enabled": true}},
+  {"name": "Slime", "type": "SoftBody3D", "properties": {"collision_layer": 1, "collision_mask": 1, "simulation_precision": 5, "total_mass": 1.0, "linear_stiffness": 0.65, "pressure_coefficient": 14.0, "damping_coefficient": 0.75, "drag_coefficient": 0.0, "mesh": {"asset": "res://assets/models/slime_ball.obj"}, "surface_material_override/0": {"ref": "Mat_slime"}, "script": {"asset": "res://scripts/slime_controller.gd"}, "water_enabled": false}},
   {"name": "Appearance", "type": "Node", "parent": ".", "properties": {"script": {"asset": "res://scripts/slime_appearance.gd"}}},
   {"name": "Interaction", "type": "Node3D", "parent": ".", "properties": {"script": {"asset": "res://scripts/slime_interaction.gd"}}},
-  {"name": "SquishSound", "type": "AudioStreamPlayer3D", "parent": ".", "properties": {"stream": {"asset": "res://assets/audio/squish.wav"}, "unit_size": 8.0}},
-  {"name": "JumpSound", "type": "AudioStreamPlayer3D", "parent": ".", "properties": {"stream": {"asset": "res://assets/audio/jump.wav"}, "unit_size": 8.0}}
+  {"name": "SquishSound", "type": "AudioStreamPlayer3D", "parent": ".", "properties": {"stream": {"asset": "res://assets/audio/squish.tres"}, "unit_size": 8.0}}
 ]

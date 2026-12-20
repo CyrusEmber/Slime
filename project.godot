@@ -37,7 +37,7 @@ project/assembly_name="SlimeGame"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/godot_gpu_cloth/plugin.cfg", "res://addons/godot_mcp/plugin.cfg")
+enabled=PackedStringArray("res://addons/godot_gpu_cloth/plugin.cfg", "res://addons/godot_mcp/plugin.cfg", "res://addons/hero1_export/plugin.cfg")
 
 [input]
 
@@ -175,10 +175,13 @@ bowl_interact={
 
 3d/physics_engine="Jolt Physics"
 jolt_physics_3d/simulation/soft_body_point_radius=0.029
+3d/physics_engine.windows="Jolt Physics"
 
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
+anti_aliasing/quality/msaa_3d=2
 
 [shader_globals]
 
@@ -193,6 +196,10 @@ weather_bend={
 weather_travel={
 "type": "vec2",
 "value": Vector2(0, 0)
+}
+weather_precipitation={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 world_wetness={
 "type": "float",

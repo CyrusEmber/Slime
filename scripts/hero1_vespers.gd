@@ -26,6 +26,15 @@ static func load_latest() -> Node3D:
 	if doc.append_from_file(path, state) != OK:
 		return null
 	print("Vespers ", selected.source, " ", selected.digest, " batched=", selected.batched)
+	# Warm the forged steel only. The crack strata and ember passes keep their own finishes.
+	for material in state.get_materials():
+		if not material is StandardMaterial3D:
+			continue
+		match material.resource_name.get_slice(" | ", 1).get_slice(".", 0):
+			"Left plane", "Right plane", "Aged spine", "Cold fold", "Polished fold", "Dark fold", "Mill scale":
+				material.albedo_color *= Color(0.86, 0.76, 0.68)
+			"Honed", "Cutting edge", "Spine bevel", "Burnished", "Silver arris":
+				material.albedo_color *= Color(0.95, 0.85, 0.73)
 	var sword := doc.generate_scene(state) as Node3D
 	if selected.batched:
 		preload("res://scripts/hero1_shadow.gd").attach(state)

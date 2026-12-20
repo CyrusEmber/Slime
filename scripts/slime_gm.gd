@@ -2,6 +2,8 @@ extends Node
 
 ## Gameplay-only controls around the shared soft-body and jump editors.
 const GMTheme := preload("res://scripts/gm_theme.gd")
+const Sounds := preload("res://data/GameAudio.tres")
+const IslandWeather := preload("res://scripts/environment/island_weather.gd")
 const FORMS := {
 	"primitive": "Primitive", "water": "Water form", "stone": "Armor", "rock": "Rock", "fire": "Fire", "resonance": "Resonance",
 }
@@ -29,6 +31,17 @@ var _places: OptionButton
 var _water_status: Label
 var _island_shadows: CheckBox
 var _helm_button: Button
+var _weather_panel: PanelContainer
+var _condition := Label.new()
+var _auto_weather: Button
+var _manual_weather: Button
+var _hold_weather: Button
+var _rain_clear: Button
+var _day_label := Label.new()
+var _day_time := HSlider.new()
+var _day_pause: Button
+var _day_speed := OptionButton.new()
+var _audio_panel: Control
 
 
 func setup(menu: CanvasLayer, player: Node3D) -> void:
@@ -58,7 +71,8 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_insert(content, _tools, 2)
 	_button(_tools, "Crawl", "Crawl", _course.toggle_crawl)
 	_tools.get_node("Crawl").toggle_mode = true
-	_button(_tools, "Weather", "Weather", _weather)
+	_button(content.get_node("Header"), "WeatherPanel", "Weather…", _toggle_weather)
+	_button(content.get_node("Header"), "AudioPanel", "Audio…", _open_audio)
 	_regions = _island.get_node_or_null("OceanRegions")
 	_button(_tools, "WaterPanel", "Water", _toggle_water).add_theme_color_override("font_color", GMTheme.BLUE)
 	_button(_tools, "HUD", "HUD", _toggle_hud)
@@ -87,9 +101,55 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 		menu._body_fields[property].value_changed.connect(_preview.bind(property))
 	_insert(content, _water_hint, 7)
 	_water_hint.hide()
+	var graphics := preload("res://scripts/render/game_graphics.gd").new()
+	_insert(content, graphics, 3)
+	graphics.setup(_island.get_node("WeatherRig"))
+	var weather_row := HBoxContainer.new()
+	_insert(content, weather_row, 3)
+	_condition.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_condition.clip_text = true
+	_condition.add_theme_color_override("font_color", GMTheme.BLUE)
+	weather_row.add_child(_condition)
+	_auto_weather = _button(weather_row, "AutoWeather", "Auto", _set_weather_mode.bind(true))
+	_manual_weather = _button(weather_row, "ManualWeather", "Manual", _set_weather_mode.bind(false))
+	_hold_weather = _button(weather_row, "HoldWeather", "Hold", _toggle_weather_hold)
+	_rain_clear = _button(weather_row, "Weather", "Rain / Clear", _weather)
+	for control in [_auto_weather, _manual_weather, _hold_weather, _rain_clear]:
+		control.size_flags_horizontal = Control.SIZE_SHRINK_END
+		control.toggle_mode = control != _rain_clear
+	_hold_weather.tooltip_text = "暂停天气变化，昼夜继续。"
+	_rain_clear.tooltip_text = "立即切换晴雨并进入手动模式。"
+	_add_day_controls(content)
 	player.switch_blocked.connect(_blocked)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
+
+
+func _add_day_controls(content: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	_insert(content, row, 4)
+	_day_label.add_theme_color_override("font_color", GMTheme.BLUE)
+	row.add_child(_day_label)
+	_day_time.name = "DayTime"
+	_day_time.max_value = 1439
+	_day_time.step = 1
+	_day_time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_day_time.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_day_time.tooltip_text = "拖动调整岛屿时间，暂停时也可调整。"
+	_day_time.value_changed.connect(func(value: float): _island.weather.set_day_minute(int(value)))
+	row.add_child(_day_time)
+	_day_pause = _button(row, "DayPause", "Pause", func(): _island.weather.toggle_day_pause())
+	_day_pause.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_day_pause.toggle_mode = true
+	_day_pause.tooltip_text = "只暂停昼夜循环，天气和游戏照常运行。"
+	_day_speed.name = "DaySpeed"
+	_day_speed.focus_mode = Control.FOCUS_NONE
+	_day_speed.tooltip_text = "昼夜倍速，1× 为 24 分钟一天。"
+	for speed in IslandWeather.DAY_SPEEDS:
+		_day_speed.add_item("%d×" % speed, speed)
+	_day_speed.item_selected.connect(func(index: int):
+		_island.weather.set_day_speed(_day_speed.get_item_id(index)))
+	row.add_child(_day_speed)
 
 
 func _sync_help() -> void:
@@ -104,6 +164,11 @@ func _fit() -> void:
 	var px := clampi(roundi(minf(size.y / 90.0, size.x / 160.0)) + 8, 14, 26)
 	overlay.theme = GMTheme.build(px)
 	GMTheme.panel(overlay.get_node("Center/Panel"), px)
+	# Leave room for the water physics fields at 720p.
+	if size.y < 800:
+		overlay.get_node("Center/Panel/Content").add_theme_constant_override("separation", 7)
+	_day_label.custom_minimum_size.x = px * 7
+	_day_pause.custom_minimum_size.x = px * 6
 	GMTheme.panel(_menu.get_node("%JumpPage"), px)
 	_menu._engine.custom_minimum_size.x = px * 9
 	_menu._engine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -132,6 +197,7 @@ func _button(row: Control, id: String, title: String, action: Callable) -> Butto
 	button.text = title
 	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(Sounds.play_ui.bind(self, "ui_select"))
 	button.pressed.connect(action)
 	row.add_child(button)
 	return button
@@ -150,6 +216,7 @@ func _sync_vsync() -> void:
 
 func refresh() -> void:
 	_sync_vsync()
+	_sync_weather()
 	var water: bool = _player.form_id == "water"
 	for id: String in FORMS:
 		var button := _forms.get_node(id) as Button
@@ -177,6 +244,7 @@ func refresh() -> void:
 
 func _process(_delta: float) -> void:
 	if _menu.get_node("Overlay").visible:
+		_sync_weather()
 		_refresh_water()
 
 
@@ -209,6 +277,7 @@ func _select(id: String) -> void:
 
 
 func _blocked(_id: String) -> void:
+	Sounds.play_ui(self, "ui_deny")
 	_menu._status.text = "Not enough space to change form."
 	_menu._status.show()
 
@@ -390,8 +459,59 @@ func _apply_water() -> void:
 	apply.disabled = false
 
 
+func _sync_weather() -> void:
+	var weather: IslandWeather = _island.weather
+	if not weather:
+		return
+	var minute := floori(weather.hour() * 60.0 + 1e-8) % 1440
+	_day_label.text = "Time  ·  %02d:%02d" % [floori(minute / 60.0), minute % 60]
+	_day_time.set_value_no_signal(minute)
+	_day_time.editable = weather.can_edit_day()
+	_day_pause.disabled = not _day_time.editable
+	_day_speed.disabled = not _day_time.editable
+	_day_pause.text = "Resume" if weather.day_paused else "Pause"
+	_day_pause.set_pressed_no_signal(weather.day_paused)
+	_day_speed.select(_day_speed.get_item_index(weather.day_speed))
+	var automatic: bool = weather.schedule.automatic
+	var phase: String = weather.schedule.phase if automatic else weather.state.preset
+	_condition.text = "Weather  ·  " + ("Clear" if phase == "sunset" else phase.capitalize())
+	_auto_weather.set_pressed_no_signal(automatic)
+	_manual_weather.set_pressed_no_signal(not automatic)
+	_hold_weather.set_pressed_no_signal(weather.state.held)
+	for control in [_auto_weather, _manual_weather, _hold_weather, _rain_clear]:
+		control.disabled = weather.replaying
+
+
+func _set_weather_mode(automatic: bool) -> void:
+	_island.weather.set_automatic(automatic)
+	_sync_weather()
+
+
+func _toggle_weather_hold() -> void:
+	_island.weather.inspect("held", float(not _island.weather.state.held))
+	_sync_weather()
+
+
 func _weather() -> void:
-	_island.set_weather("rainy" if _island.weather_preset == "sunset" else "sunset")
+	_island.set_weather("sunset" if _island.weather.state.air.rain > 0.0 else "rainy")
+	_sync_weather()
+
+
+func _open_audio() -> void:
+	if not _audio_panel:
+		_audio_panel = preload("res://scripts/audio/audio_editor.gd").new()
+		_menu.get_node("Overlay").add_child(_audio_panel)
+	if _weather_panel:
+		_weather_panel.hide()
+	_audio_panel.open()
+
+
+func _toggle_weather() -> void:
+	if _weather_panel == null:
+		_weather_panel = preload("res://scripts/weather_panel.gd").new()
+		_menu.get_node("Overlay").add_child(_weather_panel)
+		_weather_panel.setup(_island.weather)
+	_weather_panel.visible = not _weather_panel.visible
 
 
 func _toggle_hud() -> void:

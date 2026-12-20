@@ -29,43 +29,45 @@ var _island_scale := 1.0
 var _stretch := Vector2.ONE
 var _terrace: Vector3
 var _material_library := MaterialLibrary.new()
+var inspection_props: IslandProps
+var _coastline := PackedVector2Array()
 
 
-func build_environment(environment: Dictionary, shore_trials: bool, layout: Dictionary) -> bool:
+func build_environment(environment: Dictionary, layout: Dictionary) -> bool:
 	var ids: Array[String] = ["islet_sand", "beach_sedge", "beach_stone", "beach_bark",
 			"beach_frond", "beach_shell"]
-	if shore_trials:
-		ids.append("islet_grass")
-	if not _material_library.load_config(MaterialLibrary.CONFIG_PATH, ids):
+	ids.append_array(["outpost_wood", "outpost_masonry"])
+	if has_node("WestTerrace"):
+		ids.append_array(["island_wood", "island_stone", "kiln_clay", "river_bank",
+				"armor_metal", "armor_leather", "armor_cloth", "slime_rock", "slime_gel"])
+	if not _prepare_land(environment, ids):
 		return false
 	var sand := _material_library.get_material("islet_sand")
+	_island_scale = 2.0
+	environment = environment.duplicate(true)
+	for group in [environment.grass_patches, environment.flower_groups_xz,
+			environment.land_stones_xz, [environment.palm_xz]]:
+		for anchor: Array in group:
+			var pos := scale_point(Vector2(anchor[0], anchor[1]))
+			anchor[0] = pos.x
+			anchor[1] = pos.y
+	_build_land(environment, sand)
+	if layout.has("plan"):
+		layout.plan.generate(height_at, environment.water.level)
+	_build_crest(float(environment.water.level))
+	var props := IslandProps.new()
+	if layout.is_empty():
+		inspection_props = props
+	return props.build(self, environment, _material_library, layout)
+
+
+func _prepare_land(environment: Dictionary, ids: Array[String]) -> bool:
+	if not _material_library.load_config(MaterialLibrary.CONFIG_PATH, ids):
+		return false
 	var stretch: Array = environment["west"]["stretch"]
 	_stretch = Vector2(stretch[0], stretch[1])
 	var den: Array = environment.west.den_origin
 	_terrace = Vector3(den[0], den[1], den[2])
-	_island_scale = 1.0 if shore_trials else 2.0
-	if not shore_trials:
-		environment = environment.duplicate(true)
-		for group in [environment.grass_patches, environment.flower_groups_xz,
-				environment.land_stones_xz, [environment.palm_xz]]:
-			for anchor: Array in group:
-				var pos := scale_point(Vector2(anchor[0], anchor[1]))
-				anchor[0] = pos.x
-				anchor[1] = pos.y
-	_build_land(environment, sand)
-	_build_crest(float(environment.water.level))
-	if not shore_trials:
-		return IslandProps.new().build(self, environment, _material_library, layout)
-	# The shore trials and the forms course keep their original spawn clearances.
-	_build_grass(environment["grass_patches"], _material_library.get_material("islet_grass"))
-	var clipped_rock := ShaderMaterial.new()
-	clipped_rock.shader = preload("res://assets/shaders/environment/shore_rock.gdshader")
-	clipped_rock.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
-	_build_dune_details(environment, clipped_rock)
-	_build_palm(environment)
-	_build_wall(clipped_rock)
-	_build_reef(clipped_rock)
-	add_child(preload("res://scripts/environment/islet_seabed.gd").build(self))
 	return true
 
 
@@ -130,13 +132,27 @@ func _ground_height(x: float, z: float, ground: float) -> float:
 	return lerpf(ground, _terrace.y, apron)
 
 
-func height_at(x: float, z: float) -> float:
+## Normalized radius along the generated outer coast. The shoreline is 1.0.
+func coast_radius_ratio(x: float, z: float) -> float:
 	var point := (Vector2(x, z) - ORIGIN) / _island_scale
 	if point.x < 0.0:
 		var west_x := x if _island_scale == 1.0 else ORIGIN.x + point.x
 		point /= Vector2(_stretch.x, _west_scale(west_x))
 	point /= RADII
-	var radius := point.length() / _coast_radius(point.angle())
+	return point.length() / _coast_radius(point.angle())
+
+
+## Distance in metres to the outer waterline, excluding the inland lake.
+func coast_distance(point: Vector2) -> float:
+	var best := INF
+	for i in _coastline.size():
+		var closest := Geometry2D.get_closest_point_to_segment(point, _coastline[i - 1], _coastline[i])
+		best = minf(best, point.distance_squared_to(closest))
+	return sqrt(best)
+
+
+func height_at(x: float, z: float) -> float:
+	var radius := coast_radius_ratio(x, z)
 	for i in range(1, RINGS.size()):
 		var outer: Array = RINGS[i]
 		if radius <= float(outer[0]):
@@ -145,6 +161,7 @@ func height_at(x: float, z: float) -> float:
 	return RINGS.back()[1]
 
 func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
+	_coastline.clear()
 	# Sub-rings give the faceted shader planes to light; colour comes from height bands in the shader.
 	var profile: Array[Vector2] = []
 	for i in range(1, RINGS.size()):
@@ -185,6 +202,8 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 				point += Vector2.from_angle(angle) * sway * wobble
 				lift = rise * (sin(5.0 * angle + 0.4) + 0.5 * sin(9.0 * angle + 2.1))
 			point = _expand(point)
+			if is_equal_approx(ring.x, 1.0):
+				_coastline.append(point)
 			points.append(Vector3(point.x, _ground_height(point.x, point.y, ring.y + lift), point.y))
 		if i > 0:
 			for j in segments:
@@ -287,6 +306,8 @@ func _build_crest(level: float) -> void:
 	var host := preload("res://scripts/environment/crest_host.gd").new()
 	host.name = "Sea"
 	host.sand_material = _material_library.get_material("islet_sand")
+	for id in ["islet_sand", "beach_stone", "beach_bark", "beach_frond"]:
+		host.shore_materials.append(_material_library.get_material(id))
 	host.contacts = contacts
 	contacts.sea = host
 	contacts.level = level

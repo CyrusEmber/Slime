@@ -19,6 +19,16 @@ func _initialize() -> void:
 func _physics_process(delta: float) -> bool:
 	_frames += 1
 	if _frames == 2:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		var startup_free := Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
+		_cam._input(click)
+		if not _cam.current or not startup_free or Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+			push_error("Automated camera must leave the mouse free at startup and after a click")
+			quit(1)
+			return true
+		print("PASS_mouse_free=true")
 		Input.action_press("move_right")
 	if _frames == 200:
 		Input.action_release("move_right")

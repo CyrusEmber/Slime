@@ -1,6 +1,10 @@
 extends Node3D
 
 signal form_changed(form_id: String, body: Node3D)
+## Only a successful transformation, excluding spawn, resize and rebuild.
+signal transformed(form_id: String, at: Vector3)
+## Same-form rebuilds keep appearance. New lives and transformations start clean.
+signal rebuilding_body(previous: Node3D)
 signal switch_blocked(form_id: String)
 signal spawned(center: Vector3)
 signal water_blocked(reason: String)
@@ -188,6 +192,7 @@ func _change_form(id: String, quote: Dictionary) -> bool:
 		water_learned = true
 		water_pulse = 1.0
 	_commit(id, center, velocity, volume_ratio)
+	transformed.emit(id, center)
 	if not quote.is_empty():
 		_bag.inventory_changed.emit(_bag.inventory_summary())
 	_committing = false
@@ -246,6 +251,8 @@ func _commit(id: String, center: Vector3, velocity: Vector3, ratio: float,
 	next.setup(profiles[id], center, velocity, ratio, _water)
 	if keep_visual and next.has_method("inherit_visual_from"):
 		next.inherit_visual_from(body)
+	if keep_visual:
+		rebuilding_body.emit(body)
 	# Remove the old physics object before registering the replacement.
 	if is_instance_valid(body):
 		remove_child(body)

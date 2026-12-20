@@ -63,18 +63,27 @@ def measure(directory, reference=None, roi=None):
                           delta_sat=abs(scores["saturation_mean"] - ref["saturation_mean"]),
                           delta_edge=abs(scores["edge_density"] - ref["edge_density"]))
         if name == "reef":
-            # This strip crosses clear water left of the rocks. Keep it fixed across revisions.
+            # The scaled view reaches the shore in a narrow gap between rocks.
+            # Water coverage ends at row 396. The brighter offshore band is a caustic.
+            legacy = np.allclose(shot["eye"], [2.6, 6.5398, 2.6004], atol=0.001)
+            scaled = np.allclose(shot["eye"], [8.4, 6.5398, -1.6796], atol=0.001)
             calibrated = (
                 luma.shape == (720, 1280)
+                and shot.get("resolution", [1280, 720]) == [1280, 720]
                 and shot["target_xz"] == [2.6, -1.48]
-                and np.allclose(shot["eye"], [2.6, 6.5398, 2.6004], atol=0.001)
+                and (legacy or scaled)
                 and shot["fov_deg"] == 28
             )
             if not calibrated:
                 raise ValueError("Recalibrate the reef transect for these camera settings.")
-            column = np.median(luma[:, 140:189], axis=1)
-            scores["water_depth_span"] = float(np.ptp(column[24:294]))
-            scores["foam_contrast"] = float(np.ptp(column[318:342]))
+            if scaled:
+                column = np.median(luma[:, 134:154], axis=1)
+                depth, foam = slice(24, 348), slice(372, 396)
+            else:
+                column = np.median(luma[:, 140:189], axis=1)
+                depth, foam = slice(24, 294), slice(318, 342)
+            scores["water_depth_span"] = float(np.ptp(column[depth]))
+            scores["foam_contrast"] = float(np.ptp(column[foam]))
     return results
 
 

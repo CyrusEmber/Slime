@@ -1,6 +1,9 @@
 ---
 owner_files:
   - scripts/ai/island_brain.gd
+  - scripts/ai/depths.tres
+  - scripts/ai/depths_action.gd
+  - scripts/gen/depths_encounters.gd
   - scripts/ai/companion.tres
   - scripts/ai/companion_action.gd
   - scripts/ai/companion_condition.gd
@@ -11,6 +14,10 @@ owner_files:
 ---
 
 # Island behavior trees
+
+In the playable kingdom depths, [the dungeon tree](../../scripts/ai/depths.tres) checks fear before pursuit and falls back to returning home. Each blackboard binds `system` to the encounter controller and `actor` to one inhabitant. The controller checks sight and elevation, cancels windup on a body change and stops aggression at cleared sites.
+
+Rats and mud fear Water and hunt Primitive and Armor respectively. Spiders fear Fire and hunt Water. Guards fear Armor and hunt Fire. Against preferred prey the chase runs at 1.45× speed, windup falls from 0.48 to 0.24 seconds and a hit removes 0.08 volume instead of 0.04. All six share a 1.4 second damage cooldown. Verify with `./verify.ps1 depths_encounters`.
 
 Edit the shared [companion](../../scripts/ai/companion.tres) and [resident](../../scripts/ai/resident.tres) trees in LimboAI. Follow the [decision tables](../design/phase4/behavior-trees.md) and keep the fallback last.
 

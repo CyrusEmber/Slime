@@ -1,5 +1,7 @@
 extends Node3D
 
+const Sounds := preload("res://data/GameAudio.tres")
+
 const Player := preload("res://scripts/slime_forms/player.gd")
 const Resources := preload("res://scripts/slime_forms/resources.gd")
 const CourseData := "res://data/phase_one.json"
@@ -18,6 +20,7 @@ var phase_two := false
 var wall: StaticBody3D
 var camera: Camera3D
 var resources: Node3D
+var _audio: Node
 var _break_requested := false
 var _completed := false
 var _at_exit := false
@@ -99,15 +102,20 @@ func _update_status() -> void:
 
 
 func _on_stone_contact(collider: Object, normal: Vector3, incoming_velocity: Vector3) -> void:
-	if not is_instance_valid(wall) or collider != wall or _break_requested:
-		return
-	if -incoming_velocity.dot(normal) >= float(config.route.wall.ram_speed_mps):
-		_break_requested = true
-		_break_wall.call_deferred()
+	if is_instance_valid(wall) and collider == wall:
+		if _break_requested:
+			return
+		if -incoming_velocity.dot(normal) >= float(config.route.wall.ram_speed_mps):
+			_break_requested = true
+			_break_wall.call_deferred()
+			return
+	if _audio:
+		_audio.rigid_hit(normal, incoming_velocity)
 
 
 func _break_wall() -> void:
 	if is_instance_valid(wall):
+		Sounds.play_at(self, "break_wall", wall.global_position)
 		wall.queue_free()
 		for drop: Array in config.route.wall.drops:
 			resources.add_item("stone", _vector(drop))
@@ -118,6 +126,10 @@ func _add_resources(route: Dictionary) -> void:
 	resources.show_backpack = phase_two
 	add_child(resources)
 	resources.setup(player_state, route.lake, route.get("items", {}))
+	_audio = preload("res://scripts/audio/course_audio.gd").new()
+	_audio.name = "CourseAudio"
+	add_child(_audio)
+	_audio.setup(player_state, resources)
 	if not phase_two:
 		resources.settings.carry_slots = config.carry_slots
 	for preset: Dictionary in route.resources:
@@ -158,7 +170,7 @@ func _physics_process(_delta: float) -> void:
 			if player_state.form_id == "water":
 				_exited_slot = true
 	if center.y < float(route.side_bottom) - 2.0:
-		resources.respawn()
+		resources.respawn(true)
 		return
 	var lake: Dictionary = route.lake
 	if center.z < float(lake.entry_z) and center.z > float(lake.ramp_end_z):

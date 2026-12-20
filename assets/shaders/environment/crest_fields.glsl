@@ -92,6 +92,8 @@ float profile(float x){
 	float t=x*x;
 	return x/(1.0+t*t*t);
 }
+bool inReach(vec2 at);
+vec2 riverUV(vec2 at);
 float acceleration(int s,vec2 at,float wl){
 	float a=0.0;
 	for (int j=0;j<p.sizes.z;j++){
@@ -117,6 +119,9 @@ vec4 advanceWave(int s,int prev,vec2 at,vec2 flow,float dt){
 	float impulse=dt*inputWeight*acceleration(s,at,2.0*dx);
 	int sourceSlice=s+int(p.state.x);
 	float depth=depthAt(s,at);
+	// The generated reach sits above sea level. Its solver already owns the
+	// live water column, including dry banks. Use that depth for wakes only.
+	if(inReach(at)) depth=textureLod(riverLiquid,riverUV(at),0.0).x;
 	if (depth<=0.0 || sourceSlice<0 || sourceSlice>=p.sizes.x) return vec4(0,impulse,0,0);
 	vec4 source=grid(DYNAMIC,prev,true);
 	vec2 pos=at-flow*dt;

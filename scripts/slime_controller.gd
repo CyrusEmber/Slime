@@ -16,7 +16,6 @@ const BEND_CAP := 140.0
 const GRAVITY := 9.81
 
 @export var target_speed: float = 2.2
-@export var jump_impulse: float = 4.0
 @export var accel: float = 30.0
 @export var movement_brake_accel := -1.0
 @export var movement_turn_accel := -1.0
@@ -37,15 +36,7 @@ var partial_squeeze := false
 ## Relative to water. Zero uses the default from environment.json.
 @export_range(0.0, 3.0, 0.01, "or_greater") var relative_density := 0.0
 
-@export_group("Charged Jump")
-@export var charged_jump_enabled := false
-@export_range(0.05, 3.0, 0.01, "suffix:s") var jump_charge_time := 0.65
-@export_range(0.0, 12.0, 0.1, "suffix:m/s") var min_jump_speed := 2.0
-@export_range(0.1, 12.0, 0.1, "suffix:m/s") var max_jump_speed := 4.2
-@export_range(0.0, 300.0, 0.5, "suffix:m/s²") var jump_squeeze_acceleration := 12.0
-@export_range(0.25, 4.0, 0.05) var jump_charge_exponent := 2.0
-@export_range(0.0, 0.25, 0.005, "suffix:m") var jump_support_margin := 0.06
-@export_range(0.0, 3.0, 0.05, "suffix:m/s") var jump_max_rising_speed := 0.8
+var surface_grounding := true
 ## Extra reach below the lowest vertex for the shared ground ray.
 @export_range(0.0, 0.25, 0.005, "suffix:m") var ground_contact_margin := 0.03
 
@@ -59,11 +50,11 @@ var _sample_frame := -1
 var _on_ground := false
 var _was_on_ground := false
 var _ground_hit: Dictionary = {}
-var _jump_charging := false
-var _jump_charge := 0.0
 var _fall_speed := 0.0
 var _absorb_left := 0.0
 var _impact_speed := 0.0
+var _jump_restitution := 0.0
+var _impact_restitution := 0.0
 var _initialized := false
 var _launch_pending := false
 var _anchor_crawl := AnchorCrawl.new()
@@ -89,7 +80,7 @@ var _cargo_restitution := 0.0
 signal landed(impact_speed_mps: float)
 
 @onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
-@onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
+@onready var _landing_db := _squish_sound.volume_db
 var _configured_pressure := 0.0
 
 func _ready() -> void:
@@ -200,20 +191,23 @@ func _physics_process(delta: float) -> void:
 	if not _on_ground:
 		_fall_speed = maxf(-vel.y, 0.0)
 	_handle_landing(vel)
+	_control(vel, delta)
+	_prev_center = c
+
+
+func _control(vel: Vector3, delta: float) -> void:
 	var dir := _movement_direction()
 	var rolling := anchor_crawl_enabled and Input.is_action_pressed("roll")
 	var crawl_held := Input.is_action_pressed("crawl")
-	var diving := crawl_held and _can_dive(c)
+	var diving := crawl_held and _can_dive(_center)
 	var squeezing := crawl_enabled and _on_ground and crawl_held and not rolling and not diving
 	var under_roof := resist_folds and _under_low_roof()
 	if _anchor_crawl.is_stepping() and (rolling or squeezing or not _on_ground
-			or dir.is_zero_approx() or Input.is_action_just_pressed("jump")):
+			or dir.is_zero_approx()):
 		release_crawl_anchors()
-	var jumping := _handle_jump(vel.y, delta)
-	squeezing = squeezing and not jumping
 	if anchor_crawl_enabled or resist_folds:
 		var crawling := (anchor_crawl_enabled and _on_ground and not rolling
-				and not squeezing and not jumping and not dir.is_zero_approx())
+				and not squeezing and not dir.is_zero_approx())
 		var pressure := minf(_configured_pressure, ANCHOR_CRAWL_PRESSURE_LIMIT) if crawling else _configured_pressure
 		if resist_folds:
 			_squeeze_room = _squeeze_clearance(dir) if squeezing and not under_roof else 1.0
@@ -225,7 +219,7 @@ func _physics_process(delta: float) -> void:
 			pressure_coefficient = move_toward(pressure_coefficient, pressure, PRESSURE_CHANGE_RATE * delta)
 	if not anchor_crawl_enabled or rolling or squeezing or not _on_ground:
 		_handle_movement(dir, vel, squeeze_speed if squeezing else target_speed, under_roof)
-	if jumping or not _on_ground or rolling or diving:
+	if not _on_ground or rolling or diving:
 		_crawl_blend = 0.0
 	else:
 		var strength := float(squeezing)
@@ -234,27 +228,27 @@ func _physics_process(delta: float) -> void:
 		_crawl_blend = move_toward(_crawl_blend, 0.0 if under_roof else strength, squeeze_blend_rate * delta)
 	if _crawl_blend > 0.0:
 		_handle_crawl(dir, vel, delta)
-	elif anchor_crawl_enabled and _on_ground and not rolling and not jumping and not dir.is_zero_approx():
+	elif anchor_crawl_enabled and _on_ground and not rolling and not dir.is_zero_approx():
 		_handle_anchor_crawl(dir, vel, delta)
 	_absorb_rebound(vel, delta)
 	if resist_folds:
 		_resist_folds(delta)
 	_step_water(vel, diving)
-	_prev_center = c
 
 
-func _step_water(vel: Vector3, diving: bool) -> void:
+## Return the current from the same support sample used for buoyancy and drag.
+func _step_water(vel: Vector3, diving: bool) -> Vector3:
 	water_force = Vector3.ZERO
 	if not water_enabled or _water.is_empty():
-		return
+		return Vector3.ZERO
 	if not is_instance_valid(water_sampler) or not "crest_preview" in water_sampler or not water_sampler.crest_preview:
 		if DisplayServer.get_name() == "headless":
 			_step_flat_buoyancy(vel, diving)
-		return
+		return Vector3.ZERO
 	var at := Vector2(_center.x, _center.z)
 	var box: Dictionary = water_sampler.crest_preview.floating_box
 	if box.is_empty():
-		return
+		return Vector3.ZERO
 	var water: Dictionary = water_sampler.sample(self, at, box._ObjectWidth * 0.5)
 	var floating := preload("res://scripts/environment/crest_floating.gd")
 	# During a dive lift can balance gravity, but cannot cancel the dive input.
@@ -265,6 +259,7 @@ func _step_water(vel: Vector3, diving: bool) -> void:
 		water_force.y -= (total_mass - _cargo_mass) * float(_water.dive_accel_mps2)
 	for i in _points.size():
 		apply_force(i, water_force / _points.size())
+	return water.get("support_velocity", water.get("surface_velocity", Vector3.ZERO))
 
 
 # Headless physics fixtures have no GPU surface to sample.
@@ -312,32 +307,42 @@ func loaded_buoyancy_density() -> float:
 	return total_mass / (water_density * (_volume + _cargo_volume))
 
 
+func _play_sound(sound: AudioStreamPlayer3D) -> void:
+	# Jolt moves the surface independently of the SoftBody3D transform.
+	sound.global_position = body_center()
+	sound.play()
+
+
 func _handle_landing(velocity: Vector3) -> void:
 	if _was_on_ground or not _on_ground:
 		return
-	if charged_jump_enabled:
+	# The jump's extra rebound applies only to its first landing.
+	_impact_restitution = _jump_restitution
+	_jump_restitution = 0.0
+	if surface_grounding:
 		if _fall_speed < MIN_IMPACT_SPEED:
 			return
 		# Dissipate incoming motion when the mesh reaches the support.
 		var normal: Vector3 = _ground_hit.normal
 		var contact_speed := clampf(-velocity.dot(normal), 0.0, _fall_speed)
 		var absorbed_speed := contact_speed * LANDING_IMPACT_DAMPING
-		absorbed_speed *= 1.0 - maxf(landing_restitution, _cargo_restitution)
+		absorbed_speed *= 1.0 - maxf(_impact_restitution, maxf(landing_restitution, _cargo_restitution))
 		apply_central_impulse(normal * absorbed_speed * total_mass)
 	_impact_speed = _fall_speed
 	_absorb_left = landing_absorb_time
 	if _fall_speed > 1.0:
-		_squish_sound.volume_db = linear_to_db(clampf(_fall_speed / 6.0, 0.25, 1.0))
-		_squish_sound.play()
+		var db: float = _squish_sound.get_meta(&"mix_db", _landing_db)
+		_squish_sound.volume_db = db + linear_to_db(clampf(_fall_speed / 6.0, 0.25, 1.0))
+		_play_sound(_squish_sound)
 	landed.emit(_fall_speed)
 
 func _absorb_rebound(vel: Vector3, delta: float) -> void:
 	if _absorb_left <= 0.0 or landing_absorb_time <= 0.0:
 		return
 	_absorb_left = maxf(_absorb_left - delta, 0.0)
-	var restitution := maxf(landing_restitution, _cargo_restitution)
+	var restitution := maxf(_impact_restitution, maxf(landing_restitution, _cargo_restitution))
 	var max_rise := _impact_speed * restitution
-	if charged_jump_enabled:
+	if surface_grounding:
 		# Give the compressed mesh room to recover while it is still supported.
 		if _on_ground:
 			return
@@ -352,7 +357,7 @@ func _absorb_rebound(vel: Vector3, delta: float) -> void:
 
 func _check_ground(c: Vector3) -> void:
 	var space := get_world_3d().direct_space_state
-	var support_y := _lowest_point.y - ground_contact_margin if charged_jump_enabled else c.y - 0.65
+	var support_y := _lowest_point.y - ground_contact_margin if surface_grounding else c.y - 0.65
 	var query := PhysicsRayQueryParameters3D.create(
 		c, Vector3(c.x, support_y, c.z), collision_mask
 	)
@@ -576,57 +581,6 @@ func _cache_crawl_neighbors(arrays: Array) -> void:
 			_pair_edge(edges, b, c, a)
 			_pair_edge(edges, c, a, b)
 
-func _handle_jump(vertical_speed: float, delta: float) -> bool:
-	if not charged_jump_enabled:
-		if not _on_ground or not Input.is_action_just_pressed("jump"):
-			return false
-		_absorb_left = 0.0
-		# Keep launch energy available under load. Cargo still lowers takeoff speed.
-		var load_scale := sqrt(total_mass / (total_mass - _cargo_mass))
-		apply_central_impulse(Vector3.UP * jump_impulse * load_scale)
-		_jump_sound.play()
-		return true
-
-	# The lower vertices can still be in range just after takeoff.
-	var starting := Input.is_action_just_pressed("jump") and vertical_speed <= jump_max_rising_speed
-	if not _jump_charging and not starting:
-		return false
-	if not _has_jump_support():
-		_jump_charging = false
-		return false
-	if not _jump_charging:
-		_jump_charging = true
-		_jump_charge = 0.0
-	if Input.is_action_just_released("jump") or not Input.is_action_pressed("jump"):
-		# Interpolate energy across the charge curve, then convert it to speed.
-		var minimum := minf(min_jump_speed, max_jump_speed)
-		var charge := pow(_jump_charge, jump_charge_exponent)
-		var speed := sqrt(lerpf(minimum ** 2, max_jump_speed ** 2, charge))
-		_jump_charging = false
-		_absorb_left = 0.0
-		apply_central_impulse(Vector3.UP * maxf(speed - vertical_speed, 0.0) * total_mass)
-		_jump_sound.play()
-		return true
-	_jump_charge = minf(_jump_charge + delta / jump_charge_time, 1.0)
-	# Load the soft body against the floor so its simulated contact patch flattens.
-	var ground_normal: Vector3 = _ground_hit.normal
-	apply_central_impulse(-ground_normal * jump_squeeze_acceleration * _jump_charge * delta * total_mass)
-	return true
-
-func _has_jump_support() -> bool:
-	if not _on_ground:
-		return false
-	var normal: Vector3 = _ground_hit.normal
-	var floor_position: Vector3 = _ground_hit.position
-	for point in _points:
-		if normal.dot(point - floor_position) <= jump_support_margin:
-			return true
-	return false
-
-func cancel_jump_charge() -> void:
-	_jump_charging = false
-	_jump_charge = 0.0
-
 func point_count() -> int:
 	# One weight per render vertex, including seams. Avoid reading back the dynamic mesh.
 	if not _areas.is_empty():
@@ -656,6 +610,17 @@ func _sample_points() -> void:
 
 func is_grounded() -> bool:
 	return _on_ground
+
+
+## Reuse this tick's support sample and lowest vertex. No extra Crest query.
+func touches_water() -> bool:
+	if not water_enabled or _water.is_empty():
+		return false
+	if is_instance_valid(water_sampler):
+		var contacts: Node = water_sampler.contacts
+		return contacts.wet and _lowest_point.y <= contacts.level + contacts.lift
+	return _lowest_point.y <= float(_water.level)
+
 
 ## World-space support plane from the latest ground hit. Valid while grounded.
 func ground_plane() -> Plane:

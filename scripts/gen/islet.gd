@@ -4,6 +4,7 @@ const Preset := preload("res://scripts/gen/preset.gd")
 const SlimeWaterShader := preload("res://assets/shaders/slime_jelly_water.gdshader")
 const FollowCamera = preload("res://scripts/camera_follow.gd")
 const RenderRig := preload("res://scripts/render/islet_sunset.gd")
+const IslandWeather := preload("res://scripts/environment/island_weather.gd")
 const SlimeCargo := preload("res://scripts/slime_cargo.gd")
 
 var camera_settings: Dictionary
@@ -13,122 +14,160 @@ var cargo: Node3D
 var course: Node3D
 var restart_pending := false
 var _render_settings: Dictionary
+var weather_seed_override: Variant
 var _environment_settings: Dictionary
 var _weather_rig: Node3D
+var weather: IslandWeather
+var _poi_editor: Control
 var playable := false
-var shore_trials := false # Only the isolated physics tests use the old shoreline.
+var pcg_plan: IslandProps.PoiRegions
 @export var weather_preset := ""
 
 func _ready() -> void:
-	_render_settings = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
-	_environment_settings = JSON.parse_string(
-			FileAccess.get_file_as_string("res://data/environment.json"))
+	_load_settings()
 	var environment := _environment_settings
-	camera_settings = _render_settings["camera"]
-	if weather_preset.is_empty():
-		weather_preset = str(_render_settings.get("weather", "sunset"))
-	if weather_preset not in ["sunset", "rainy"]:
-		push_warning("Unknown weather preset '%s'. Using sunset." % weather_preset)
-		weather_preset = "sunset"
-	var look := RenderRig.weather_profile(_render_settings, weather_preset)
-	var rain: Dictionary = environment["water"].get("rain", {})
-	var weather: Variant = environment.get("weather")
-	if weather is Dictionary and weather.has("wetness"):
-		var wetness: Variant = weather["wetness"]
-		if typeof(wetness) in [TYPE_FLOAT, TYPE_INT]:
-			get_node("/root/WetnessState").set_wetness(float(wetness))
-		else:
-			push_error("environment.weather.wetness: expected a number")
+	if not pcg_plan:
+		playable = playable or get_tree().current_scene == self
+		pcg_plan = IslandProps.PoiRegions.new()
+		if not pcg_plan.read_file(IslandProps.PoiRegions.WORLD):
+			push_error("Cannot load the kingdom world")
+			get_tree().quit(1)
+			return
 	var layout := {}
 	if playable:
-		course = preload("res://scripts/gen/island_course.gd").new()
-		course.name = "WestTerrace"
-		course.configure(environment.west, environment.water)
-		add_child(course)
-		if not shore_trials:
-			if not course.prepare_survival():
-				return
-			layout = course.survival_layout()
+		if DisplayServer.get_name() != "headless":
+			preload("res://data/GameAudio.tres").load_mix()
+		_create_course(environment)
+		if not course.prepare_survival():
+			return
+		layout = course.survival_layout()
 	var regions: Node3D
-	if playable and not shore_trials and RenderingServer.get_rendering_device():
+	if playable and RenderingServer.get_rendering_device():
 		regions = preload("res://scripts/gen/ocean_regions.gd").new()
 		regions.name = "OceanRegions"
 		add_child(regions)
 		regions.build_river(environment.water.level)
-	if not build_environment(environment, shore_trials, layout):
+	if not build_environment(environment, layout):
 		return
-	_weather_rig = RenderRig.new()
-	_weather_rig.name = "WeatherRig"
-	add_child(_weather_rig)
-	_weather_rig.configure(look, playable, float(rain.get("streak_speed", 1.0)))
+	_start_rig(environment)
 	if playable:
-		if shore_trials:
-			_start_shore_trials(environment)
-		else:
-			camera = FollowCamera.new()
-			if RenderingServer.get_rendering_device():
-				# Crest Main and Wakes sample the meniscus at this near plane.
-				camera.near = 0.3
-			camera.shoulder_offset = 0.0
-			camera.look_height = 0.0
-			camera.critically_damped = true
-			add_child(camera)
-			camera.make_current()
-			course.start(camera, true)
+		camera = FollowCamera.new()
+		if RenderingServer.get_rendering_device():
+			# Crest Main and Wakes sample the meniscus at this near plane.
+			camera.near = 0.3
+		camera.shoulder_offset = 0.0
+		camera.look_height = 0.0
+		camera.critically_damped = true
+		add_child(camera)
+		camera.make_current()
+		var spawn := Vector3.INF
+		for site in pcg_plan.buildings:
+			if site.get("full_size", false):
+				spawn = site.center + Vector3(0, IslandProps.Kingdom.Surface.LIFT + 0.85, 14.5)
+				break
+		course.start(camera, true, spawn)
+		course.get_node("CourseAudio").start_music()
 		_spawn_driftwood(environment)
 	else:
 		camera = Camera3D.new()
 		add_child(camera)
 		camera.make_current()
 		aim_camera(camera_settings["shots"][0])
-	set_physics_process(shore_trials)
+		var layer := CanvasLayer.new()
+		layer.name = "RegionEditor"
+		add_child(layer)
+		_poi_editor = preload("res://scripts/poi_editor.gd").new()
+		layer.add_child(_poi_editor)
+		_poi_editor.setup(self)
+	_track_weather(environment)
+	if playable:
+		for site in pcg_plan.buildings:
+			if site.kind == "kingdom":
+				var city := IslandProps.Kingdom.new()
+				city.name = "Kingdom%d" % site.region_id
+				add_child(city)
+				var center: Vector3 = site.center
+				if site.full_size:
+					center.y += IslandProps.Kingdom.Surface.LIFT
+				city.preview(center, site.seed, _material_library, weather.state, site.full_size, true)
+				if site.full_size:
+					course.colony.kingdom = city
+					city.open_depths(course.resources, course.kiln_settings())
+					course.colony.kingdom_bounds = site.bounds
+				course.settlement_cover.append_array(city.weather_cover)
+	weather.setup(self, _weather_rig, _render_settings)
+	if playable:
+		var back := CanvasLayer.new()
+		add_child(back)
+		var button := Button.new()
+		button.text = "F7   区域编辑"
+		button.theme = preload("res://scripts/gm_theme.gd").build(15)
+		button.focus_mode = Control.FOCUS_NONE
+		back.add_child(button)
+		button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		button.position.y = 12
+		button.pressed.connect(switch_pcg.bind(pcg_plan, false))
+	else:
+		_poi_editor._refresh()
+		if get_tree().current_scene == self or get_tree().current_scene == get_parent():
+			_poi_editor.toggle()
+
+
+func _load_settings() -> void:
+	_render_settings = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	if weather_seed_override != null:
+		_render_settings.weather_seed = weather_seed_override
+	_environment_settings = JSON.parse_string(
+			FileAccess.get_file_as_string("res://data/environment.json"))
+	camera_settings = _render_settings["camera"]
+	if weather_preset.is_empty():
+		weather_preset = str(_render_settings.get("weather", "sunset"))
+	if IslandWeather.WeatherState.resolve(_render_settings, weather_preset).is_empty():
+		push_warning("Unknown weather preset '%s'. Using sunset." % weather_preset)
+		weather_preset = "sunset"
+	get_node("/root/WetnessState").apply_initial(_environment_settings.get("weather"))
+
+
+func _create_course(environment: Dictionary) -> void:
+	course = preload("res://scripts/gen/island_course.gd").new()
+	course.name = "WestTerrace"
+	course.configure(environment.west, environment.water)
+	add_child(course)
+
+
+func _start_rig(environment: Dictionary) -> void:
+	var look := RenderRig.weather_profile(_render_settings, weather_preset)
+	var rain: Dictionary = environment["water"].get("rain", {})
+	_weather_rig = RenderRig.new()
+	_weather_rig.name = "WeatherRig"
+	add_child(_weather_rig)
+	_weather_rig.configure(look, playable, float(rain.get("streak_speed", 1.0)))
+
+
+func _track_weather(environment: Dictionary) -> void:
 	camera.cull_mask &= ~IslandProps.SHORE_MASK
 	_weather_rig.track_camera(camera, float(environment["water"]["level"]))
-	if shore_trials and environment.has("playground"):
-		var tools := preload("res://scripts/island_playground.gd").new()
-		tools.name = "PlaygroundTools"
-		tools.configure(self, environment)
-		add_child(tools)
+	weather = IslandWeather.new()
+	weather.name = "IslandWeather"
+	add_child(weather)
 
 
-func set_weather(preset: String) -> void:
-	if preset not in ["sunset", "rainy"] or preset == weather_preset:
-		return
-	weather_preset = preset
-	var look := RenderRig.weather_profile(_render_settings, weather_preset)
-	_weather_rig.apply_profile(look)
+func set_weather(preset: String, seconds := 0.0) -> void:
+	weather.change({}, seconds, preset)
 
 
-func _start_shore_trials(environment: Dictionary) -> void:
-	var spawn: Array = environment.player_spawn_xz
-	var at := Vector3(spawn[0], height_at(spawn[0], spawn[1]) + 0.65, spawn[1])
-	var slime := respawn_slime(at, 0.0, environment.water.level)
-	var follow := FollowCamera.new()
-	var pitch := deg_to_rad(float(camera_settings["pitch_deg"]))
-	var offset := Vector3(0, sin(pitch), cos(pitch)) * float(camera_settings["distance_m"])
-	follow.offset = offset
-	follow.target_path = NodePath("../Slime")
-	follow.shoulder_offset = 0.0
-	follow.look_height = 0.0
-	follow.smooth = camera_settings["follow_rate"]
-	follow.critically_damped = true
-	camera = follow
-	camera.position = slime.position + offset
-	camera.fov = camera_settings["fov_deg"]
-	add_child(camera)
-	camera.make_current()
-	if environment.has("slime_cargo"):
-		cargo = SlimeCargo.new()
-		cargo.name = "SlimeCargo"
-		add_child(cargo)
-		cargo.attach_player(player, player.body_center())
-		cargo.configure(self, environment.slime_cargo, environment.water)
+func adjust_weather(fields: Dictionary, seconds := 0.0) -> bool:
+	return weather.change(fields, seconds)
+
+
+func strike_weather(point: Vector3) -> void:
+	weather.strike(point)
 
 
 static func create_player_slime() -> SoftBody3D:
 	var slime := Preset.build("tunable_slime") as SoftBody3D
 	slime.water_enabled = true
-	slime.charged_jump_enabled = false
+	slime.surface_grounding = false
 	slime.linear_stiffness = 0.5
 	slime.damping_coefficient = 0.05
 	var material := slime.get_surface_override_material(0) as ShaderMaterial
@@ -144,6 +183,8 @@ func respawn_slime(at: Vector3, density: float, water_level: float) -> SoftBody3
 	var slime := create_player_slime()
 	slime.position = at
 	slime.relative_density = density
+	# Ignore the first local-to-world point transition, as on form spawn.
+	slime.set_spawn_velocity(Vector3.ZERO)
 	add_child(slime)
 	player = slime
 	if cargo != null:
@@ -181,39 +222,57 @@ func _spawn_driftwood(environment: Dictionary) -> void:
 	log.queue_free()
 	push_error("Could not find water deep enough for the driftwood near its anchor.")
 
-func start_course() -> void:
-	if course.active:
-		return
-	if cargo != null:
-		cargo.free()
-		cargo = null
-	player.free()
-	player = null
-	course.start(camera)
-
-
-func _physics_process(_delta: float) -> void:
-	if course.active:
-		return
-	if player.body_center().y < -5.0:
-		_restart()
-
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7:
+		get_viewport().set_input_as_handled()
+		if playable:
+			switch_pcg(pcg_plan, false)
+		else:
+			_poi_editor.start_play()
+		return
 	if not playable and event is InputEventKey and event.pressed and not event.echo:
+		if _poi_editor.handle_key(event.keycode):
+			get_viewport().set_input_as_handled()
+			return
 		var views := {KEY_1: "hero", KEY_2: "beach_props", KEY_3: "palm_detail", KEY_4: "shore_side"}
 		for shot: Dictionary in camera_settings.shots:
 			if shot.name == views.get(event.keycode):
 				aim_camera(shot)
 				get_viewport().set_input_as_handled()
 				return
-	if (not playable or shore_trials) and event.is_action_pressed("reset_playground"):
+	if not playable and event.is_action_pressed("reset_playground"):
 		get_viewport().set_input_as_handled()
 		_restart()
+
+func switch_pcg(plan: IslandProps.PoiRegions, play: bool) -> void:
+	if restart_pending:
+		return
+	restart_pending = true
+	_switch_pcg.call_deferred(plan, play)
+
+
+func _switch_pcg(plan: IslandProps.PoiRegions, play: bool) -> void:
+	var scene := get_tree().current_scene
+	var next := (load(scene.scene_file_path) as PackedScene).instantiate()
+	var island := next.get_node(scene.get_path_to(self))
+	island.pcg_plan = plan
+	island.playable = play
+	get_node("/root/WetnessState").set_wetness(0.0)
+	if get_tree().change_scene_to_node(next) != OK:
+		next.free()
+		restart_pending = false
+		push_error("Could not switch PCG scene")
+
 
 func _restart() -> void:
 	if restart_pending or not get_tree().current_scene:
 		return
+	if playable:
+		switch_pcg(pcg_plan, true)
+		return
 	restart_pending = true
+	weather.set_physics_process(false)
+	get_node("/root/WetnessState").set_wetness(0.0)
 	get_tree().reload_current_scene.call_deferred()
 
 func aim_camera(shot: Dictionary) -> void:

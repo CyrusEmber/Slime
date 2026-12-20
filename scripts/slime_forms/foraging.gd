@@ -1,5 +1,7 @@
 extends Node3D
 
+const Sounds := preload("res://data/GameAudio.tres")
+
 ## The far patches, the bush and the cache have separate refill rules.
 ## Keep the same pickup when the resident takes it off the bush and delivers it.
 const Companion := preload("res://scripts/slime_forms/companion.gd")
@@ -111,6 +113,7 @@ func travel(home: Companion, gathering: bool, delta: float) -> void:
 		reserve = cargo
 		cargo = null
 		reserve.position = leaf + Vector3.UP * 0.22
+		Sounds.play_at(self, "delivery", reserve.position)
 		reserve.collect_only = true
 		_bag.loose.append(reserve)
 	else:
@@ -122,6 +125,7 @@ func _hop(center: Vector3, delta: float) -> void:
 	var seeking := fruit != null and not fled and _wait <= 0.0
 	if seeking and center.distance_to(rabbit + Vector3.UP * 0.32) < float(_settings.scare_m):
 		fled = true
+		Sounds.play_at(self, "flee", rabbit)
 		seeking = false
 	var target := bush + (burrow - bush).normalized() * 0.45 if seeking else burrow
 	var speed: float = _settings.rabbit_mps
@@ -131,6 +135,7 @@ func _hop(center: Vector3, delta: float) -> void:
 		return
 	_bite += delta
 	if _bite >= float(_settings.bite_s):
+		Sounds.play_at(self, "bite", rabbit)
 		_bag.loose.erase(fruit)
 		fruit.queue_free()
 		_picked()

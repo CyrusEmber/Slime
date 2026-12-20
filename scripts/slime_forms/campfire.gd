@@ -2,6 +2,7 @@ extends Node3D
 
 ## One spark per cycle. The rendered point and contact sweep use the same world segment.
 const HeatField := preload("res://scripts/slime_forms/heat_field.gd")
+const Sounds := preload("res://data/GameAudio.tres")
 const REACH := 2.15
 const WARM_RADIUS := 1.55
 const FLAME_RADIUS := 0.26
@@ -20,6 +21,7 @@ var _fire := Node3D.new()
 var _logs := Node3D.new()
 var _spark: MeshInstance3D
 var _light := OmniLight3D.new()
+var _crackle: AudioStreamPlayer3D
 var _phase := 0.0
 var _blocked := false
 var _from := Vector3.INF
@@ -29,6 +31,7 @@ var _to := Vector3.INF
 func setup(family: Node3D, site := Vector3.INF) -> void:
 	_family = family
 	add_to_group(HeatField.GROUP)
+	add_to_group(&"weather_flames")
 	process_physics_priority = 100
 	global_position = site if site.is_finite() else family.settings.campfire_site
 	safe_edge = global_position + Vector3.FORWARD * 1.85
@@ -36,6 +39,14 @@ func setup(family: Node3D, site := Vector3.INF) -> void:
 	dinner = global_position + Vector3.RIGHT * 2.15
 	escape = global_position + Vector3.RIGHT * 2.45
 	_build_view(family.settings.campfire_palette)
+	_crackle = Sounds.voice(self, "Crackle", "campfire")
+	_crackle.position.y = 0.35
+	_crackle.max_distance = Sounds.campfire_range
+
+
+func set_weather_wind(velocity: Vector3) -> void:
+	var air := velocity.limit_length(12.0)
+	_fire.rotation = Vector3(air.z, 0, -air.x) * 0.045
 
 
 func in_reach(center: Vector3) -> bool:
@@ -50,6 +61,7 @@ func toggle() -> void:
 	built = true
 	_logs.show()
 	lit = not lit
+	Sounds.play_at(self, "ignite" if lit else "snuff", _crackle.global_position)
 	_fire.visible = lit
 	_spark.hide()
 	_phase = 0.0
@@ -59,6 +71,8 @@ func toggle() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if lit or _crackle.playing:
+		Sounds.fade_loop(_crackle, float(lit), delta / 0.18)
 	if _family._body_frame == Engine.get_physics_frames():
 		return
 	var body: Node3D = _family.player.body
@@ -147,6 +161,7 @@ func _build_view(palette: Dictionary) -> void:
 	_light.light_color = Color(palette.fire_inner)
 	_light.omni_range = 2.6
 	_fire.add_child(_light)
+	preload("res://scripts/environment/weather_wind.gd").add_smoke(_fire, Vector3.UP * 0.62)
 	_spark = _ball(self, Vector3.ZERO, SPARK_RADIUS, inner)
 	_spark.hide()
 

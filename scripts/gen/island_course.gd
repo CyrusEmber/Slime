@@ -10,6 +10,7 @@ var anchor_crawl := false
 var active := false
 var colony: Node3D
 var catalog: Dictionary
+var settlement_cover: Array[AABB] = []
 var _survival_settings: Dictionary
 var _drop_height: float
 var _water: Dictionary
@@ -197,10 +198,10 @@ func survival_layout() -> Dictionary:
 	return {"habitats": catalog.habitats,
 			"campfire": Rect2(fire.x - 0.85, fire.z - 0.95, 4.05, 1.8),
 			"ramp": Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z),
-			"outpost": Outpost.footprint(origin, _survival_settings.outpost.gate_z)}
+			"plan": get_parent().pcg_plan}
 
 
-func start(follow: Camera3D, survival := false) -> void:
+func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 	active = true
 	_entry_sign.queue_free()
 	camera = follow
@@ -225,7 +226,7 @@ func start(follow: Camera3D, survival := false) -> void:
 			{"kind": "stone", "origin": [origin.x - 4.1, origin.y + 0.22, origin.z - 4.5],
 				"columns": 4, "rows": 2, "spacing": 0.4},
 		]
-	_start_course(route, origin + _vector(_den.spawn), origin)
+	_start_course(route, spawn if spawn.is_finite() else origin + _vector(_den.spawn), origin)
 	if survival:
 		resources.terrain = get_parent()
 		resources.hydrate = catalog.recipes.hydrate
@@ -237,19 +238,16 @@ func start(follow: Camera3D, survival := false) -> void:
 		plants.ground = get_parent().get_node("SandPoint").material_override
 		colony.heat_pass.vegetation = plants
 		colony.setup(player_state, resources, origin, _vector(_den.spawn), catalog, _survival_settings)
+		_spawn_pilgrim()
 		var combat := preload("res://scripts/slime_forms/water_combat.gd").new()
 		combat.name = "WaterCombat"
 		add_child(combat)
 		combat.water_contact.connect(plants.wet)
 		combat.setup(player_state, colony, camera, Vector3(wall.global_position.x, origin.y, origin.z))
-		var village := Outpost.new()
-		village.name = "Outpost"
-		add_child(village)
-		village.setup(player_state, colony.settings.outpost, origin, resources)
-		var progress := preload("res://scripts/slime_forms/resonance.gd").new()
-		progress.name = "Resonance"
-		add_child(progress)
-		progress.setup(colony, village, origin)
+		var plan = get_parent().pcg_plan
+		for site in plan.buildings:
+			if site.get("kind") != "kingdom":
+				_start_outpost(site)
 		var companion := preload("res://scripts/slime_forms/space_slime.gd").new()
 		companion.name = "SpaceSlime"
 		add_child(companion)
@@ -258,6 +256,37 @@ func start(follow: Camera3D, survival := false) -> void:
 		resources.enable_space_bag()
 	_add_inventory(colony.hud if survival else get_node_or_null("../PlaygroundTools"))
 	set_physics_process(true)
+
+
+func kiln_settings() -> Dictionary:
+	return _den.kiln
+
+
+func _start_outpost(site: Dictionary) -> void:
+	var village := Outpost.new()
+	village.name = "Outpost"
+	add_child(village, true)
+	village.setup(player_state, colony.settings.outpost, resources, site)
+	village.bind_weather(get_parent()._material_library)
+	settlement_cover.append_array(village.weather_cover)
+	if not has_node("Resonance"):
+		var progress := preload("res://scripts/slime_forms/resonance.gd").new()
+		progress.name = "Resonance"
+		add_child(progress)
+		progress.setup(colony, village, origin)
+
+
+func _spawn_pilgrim() -> void:
+	# Keep the approach to the kiln and its output on the den side clear.
+	var pilgrim := preload("res://scripts/hero1.gd").new()
+	pilgrim.name = "Hero1"
+	pilgrim.simulate_cape = true
+	var outward := (Vector3.RIGHT + Vector3.BACK).normalized()
+	pilgrim.position = $Kiln.position + outward * float(_den.kiln.reach_m)
+	pilgrim.position.y = get_parent().height_at(pilgrim.position.x, pilgrim.position.z)
+	pilgrim.rotation.y = -PI / 4.0
+	pilgrim.scale = Vector3.ONE * 1.30 # 1.16 m source rig to island resident height.
+	add_child(pilgrim)
 
 
 func drop_trial() -> void:
@@ -289,9 +318,9 @@ func _physics_process(_delta: float) -> void:
 		for sign in _mobility_signs:
 			if is_instance_valid(sign):
 				sign.visible = sign.global_position.distance_squared_to(center) > 2.25
-	var limit := 1024.0 if get_parent().has_node("OceanRegions") else 30.0
+	var limit := 1024.0 if get_parent().has_node("OceanRegions") or get_parent().pcg_plan else 30.0
 	if absf(center.x) > limit or absf(center.z) > limit or center.y < -5.0:
-		resources.respawn()
+		resources.respawn(true)
 		return
 	var local := center - origin
 	var water := player_state.form_id == "water"

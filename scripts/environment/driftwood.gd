@@ -38,5 +38,9 @@ func setup(xz: Vector2, water: Dictionary, ripple_field, driftwood_cfg: Dictiona
 	position = Vector3(xz.x, level + RADIUS * 0.5, xz.y)
 	rotation = Vector3(0, randf_range(0, TAU), 0)
 
+func weather_water_level() -> float:
+	return water_body.surface_level()
+
+
 func _physics_process(delta: float) -> void:
 	water_body.step(delta)

@@ -7,7 +7,7 @@
     "pressure": 4.0,
     "rain": { "streak_speed": 1.0 }
   },
-  "sand_facet": 1.0,
+  "sand_facet": 0.18,
   "palm_xz": [-0.64, -0.18],
   "beach_seed": 2485,
   "player_spawn_xz": [-1.55, 0.70],
@@ -25,7 +25,7 @@
   ],
   "land_stones_xz": [[-0.18, 1.92], [-4.48, 4.10], [-6.25, 2.08], [-3.43, -0.61]],
   "west": {
-    "stretch": [3.8, 2.25],
+    "stretch": [5.5, 3.9],
     "den_origin": [-14.0, 1.0, 3.0],
     "drop_height_m": 8.0
   },

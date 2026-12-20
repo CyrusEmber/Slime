@@ -10,7 +10,10 @@ const INTEGER_RANGES := {
 	"variant_count": [1, 16],
 	"blades": [1, 64],
 }
-const PARTS_BY_KIND := {"grass": ["body"], "stone": ["body"], "palm": ["trunk", "crown"], "shell": ["body"]}
+const PARTS_BY_KIND := {
+	"grass": ["body"], "stone": ["body"], "palm": ["trunk", "crown"],
+	"deadwood": ["body"], "shell": ["body"],
+}
 
 var _variants: Dictionary[String, Array] = {}
 var _beach: BeachParts
@@ -70,7 +73,7 @@ func _validate(id: String, entry: Variant, library: MaterialLibrary) -> bool:
 		return _invalid(id, "expected an object")
 	var kind: Variant = entry.get("kind")
 	if not kind is String or not PARTS_BY_KIND.has(kind):
-		return _invalid(id, "kind: expected grass, stone, palm or shell")
+		return _invalid(id, "kind: expected grass, stone, palm, deadwood or shell")
 	var shape_field := BeachParts.invalid_field(kind, entry.get("shape"))
 	if not shape_field.is_empty():
 		return _invalid(id, "invalid shape." + shape_field)

@@ -1,4 +1,7 @@
 shader_type spatial;
+instance uniform vec4 receiver_weather : instance_index(12) = vec4(0.0);
+#include "res://assets/shaders/environment/weather_snow.gdshaderinc"
+#include "res://assets/shaders/environment/weather_response.gdshaderinc"
 
 uniform vec4 stone_color : source_color = vec4(0.54, 0.51, 0.46, 1.0);
 uniform float roughness : hint_range(0.0, 1.0) = 0.83;
@@ -45,6 +48,12 @@ void fragment() {
 	ALBEDO = stone_color.rgb * COLOR.r * vertex_lightness_scale * lightness;
 	ROUGHNESS = clamp(roughness + contrast * (grains - 0.5) * 0.15, 0.0, 1.0);
 	SPECULAR = stone_specular;
+	float height = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y;
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	vec2 surface = snow_sample(receiver_weather.xyw, height, up, stone_position.xz, snow_slope, snow_retention);
+	ALBEDO = snowy_color(ALBEDO * (1.0 - wet_darkening * surface.x), surface.y);
+	ROUGHNESS = mix(ROUGHNESS, min(ROUGHNESS, roughness_wet), surface.x);
+	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
 
 	float relief = contrast * (grains * 0.0025 - seam * 0.004);
 	vec3 slope_x = cross(dFdy(VERTEX), NORMAL);

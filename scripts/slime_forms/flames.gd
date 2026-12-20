@@ -24,6 +24,7 @@ var _bubbles: ShaderMaterial
 var _sparks := GPUParticles3D.new()
 var _time := 0.0
 var _lean := Vector2.ZERO
+var _wind := Vector3.ZERO
 var _rest := PackedVector3Array()
 
 
@@ -46,6 +47,7 @@ static func _load_bake() -> ImageTexture3D:
 
 
 func setup(gel: ShaderMaterial, radius: float) -> void:
+	add_to_group(&"weather_flames")
 	add_to_group(Optics.GROUP)
 	_radius = radius
 	_gel = gel
@@ -92,6 +94,14 @@ static func setup_plume(volume: MeshInstance3D, plume: ShaderMaterial) -> void:
 	volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	volume.visible = false
 	Optics.register_air(volume)
+
+
+func set_weather_wind(velocity: Vector3) -> void:
+	_wind = velocity.limit_length(12.0)
+	if _steam:
+		_steam.process_material.gravity = Vector3.UP * _radius * 0.75 + _wind * 0.27
+	if _sparks.process_material:
+		_sparks.process_material.gravity = Vector3.UP * _radius + _wind * 0.17
 
 
 func _setup_sparks() -> void:
@@ -274,7 +284,7 @@ func _process(delta: float) -> void:
 		material.set_shader_parameter("burn", _heat)
 		material.set_shader_parameter("fire_time", _time)
 		material.set_shader_parameter("flicker", pulse)
-	_plume.set_shader_parameter("lean", _lean)
+	_plume.set_shader_parameter("lean", _lean + Vector2(_wind.x, _wind.z) * 0.055)
 	if ocean:
 		var materials := [_plume]
 		if _bubbles:

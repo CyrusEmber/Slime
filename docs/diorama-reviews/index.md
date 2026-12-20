@@ -119,6 +119,22 @@ One line per round, newest last. Fields: date | label | commit | change | metric
 | 2026-12-14 | [Parametric water trial](../../openspec/changes/archive/2026-12-15-add-parametric-water/trial.md) | c4a95e5 + working tree | Native FFT, contact, shoreline trial | hero luma_p50=0.4441 draw_calls=64 reef foam_contrast=0.2132 | historical |
 | 2026-12-14 | [Native water comparison](../../openspec/changes/archive/2026-12-15-add-parametric-water/trial.md#native-water-comparison) | c4a95e5 + working tree | Matched ocean and swim | hero luma_p50=0.4437 draw_calls=64 reef foam_contrast=0.2132 | historical |
 | 2026-12-17 | oilgel_review34 | 45446be | | hero luma_p50=0.5695 clip_high=0 saturation_mean=0.4712 shadow_hue_deg=68.35 frame_ms=5.156 draw_calls=64 | pending |
+| 2026-12-19 | grass_1219_2311_patches | 1d84dbd | Narrow land grass blades and cluster shoots in patches | hero luma_p50=0.5681 clip_high=0 saturation_mean=0.4722 shadow_hue_deg=67.73 frame_ms=3.019 draw_calls=63 | pending |
+| 2026-12-19 | coast_1219_2332_places | 1d84dbd | Coastal palm groves, rock ledges and shell beds | hero luma_p50=0.5624 clip_high=0 saturation_mean=0.4733 shadow_hue_deg=66.43 frame_ms=2.736 draw_calls=53 | pending |
+| 2026-12-20 | inland_1220_0014_groves | 1d84dbd | Lakeside reeds, shrubs, fallen wood and fungi | hero luma_p50=0.5622 clip_high=0 saturation_mean=0.4732 shadow_hue_deg=66.23 frame_ms=3.029 draw_calls=54 | pending |
+| 2026-12-20 | weather_sunset_0117 | 1d84dbd | | hero luma_p50=0.5621 clip_high=0 saturation_mean=0.4731 shadow_hue_deg=66.25 frame_ms=3.055 draw_calls=54 | pending |
+| 2026-12-20 | weather_wet_0117 | 1d84dbd | | hero luma_p50=0.5121 clip_high=0.000332 saturation_mean=0.4306 shadow_hue_deg=39.48 frame_ms=3.237 draw_calls=54 | pending |
+| 2026-12-20 | weather_rain_0117 | 1d84dbd | | hero luma_p50=0.5397 clip_high=0.0002029 saturation_mean=0.2056 shadow_hue_deg=100.2 frame_ms=3.208 draw_calls=56 | pending |
+| 2026-12-20 | weather_snow_0117 | 1d84dbd | | hero luma_p50=0.6609 clip_high=0 saturation_mean=0.1284 shadow_hue_deg=40.76 frame_ms=2.997 draw_calls=56 | pending |
+| 2026-12-20 | lighting_1220_0329_ground | 5ca9ebe | | hero luma_p50=0.615 clip_high=1.085e-06 saturation_mean=0.4368 shadow_hue_deg=64.06 frame_ms=2.742 draw_calls=54 | pending |
+| 2026-12-20 | lighting_1220_0329_contact | 5ca9ebe | | hero luma_p50=0.6146 clip_high=0 saturation_mean=0.4373 shadow_hue_deg=62.59 frame_ms=2.836 draw_calls=54 | pending |
+| 2026-12-20 | lighting_1220_0329_grade | 5ca9ebe | | hero luma_p50=0.6179 clip_high=0 saturation_mean=0.4404 shadow_hue_deg=62.66 frame_ms=2.845 draw_calls=54 | pending |
+| 2026-12-20 | lighting_1220_0329_fill | 5ca9ebe | | hero luma_p50=0.5971 clip_high=0 saturation_mean=0.3289 shadow_hue_deg=206.2 frame_ms=3.174 draw_calls=54 | pending |
+| 2026-12-20 | lighting_1220_0329_shadow | b20eab0 | | hero luma_p50=0.6005 clip_high=0 saturation_mean=0.3292 shadow_hue_deg=205.9 frame_ms=3.175 draw_calls=54 | pending |
+| 2026-12-20 | lighting_1220_0329_balance | b20eab0 | | hero luma_p50=0.5886 clip_high=0 saturation_mean=0.3449 shadow_hue_deg=213.2 frame_ms=3.272 draw_calls=54 | pending |
+| 2026-12-20 | lighting_1220_0329_final | b20eab0 | | hero luma_p50=0.596 clip_high=0 saturation_mean=0.3448 shadow_hue_deg=210.7 frame_ms=3.143 draw_calls=54 | pending |
+| 2026-12-20 | lean_light_1220_0446_sand | a9aa59d | | hero luma_p50=0.5988 clip_high=0 saturation_mean=0.3401 shadow_hue_deg=187.7 frame_ms=7.928 draw_calls=54 | pending |
+| 2026-12-20 | lean_light_1220_0446_final | a9aa59d | | hero luma_p50=0.5991 clip_high=0 saturation_mean=0.3395 shadow_hue_deg=204.7 frame_ms=3.257 draw_calls=54 | pending |
 
 ## Phase 1 character reviews
 

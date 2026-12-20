@@ -15,6 +15,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools.model_board import ROOT, server
 from tools.model_records import Camera, Media, PRODUCTION, Revision, digest
+from tools.review_media import HERO1_REVIEWS
 
 
 def fixture(root):
@@ -88,25 +89,68 @@ def inspect(browser, url, output, real=False):
     while json.loads(socket.recv()).get('method') != 'Page.loadEventFired':
         pass
     wait('window.document.querySelector("nav button")')
+    assert evaluate("!part&&performance.getEntriesByType('resource').every(r=>!r.name.includes('/image/')&&!r.name.includes('/api/history'))")
     command('Page.bringToFront')
+    evaluate("$('#audioButton').click()")
+    assert evaluate("$('#audioMenu').matches(':popover-open')&&$('#listen').offsetWidth>0")
+    evaluate("$('#audioMenu').hidePopover()")
     if real and '--storage' in sys.argv:
-        evaluate("chooseModel('hero1');choosePart(model.parts.find(p=>p.id==='hands'))")
+        evaluate("chooseModel('hero1','hands')")
         assert evaluate("b.revision==='v5'&&a.revision==='v4'&&b.state==='当前'&&$('#versions').textContent.includes('从此版恢复')")
         evaluate("$('#spatial').click()")
         wait("location.hash.includes('mode=3d')&&matchingSides().length===2")
         evaluate("choosePart(model.parts.find(p=>p.id==='shoulder_r'))")
-        assert evaluate("b.version==='v24'&&part.name==='右肩甲'")
+        assert evaluate("[a,b].some(v=>v.version==='v24'&&v.state==='当前')&&part.name==='右肩甲'")
         evaluate("choosePart(model.parts.find(p=>p.id==='assembly'))")
-        assert evaluate("b.state==='当前'&&!b.blocked&&b.revision==='v1'")
+        assert evaluate("[a,b].some(v=>v.state==='当前'&&!v.blocked&&v.revision==='v1')")
         print('Hands 3D, shoulder V24 and current assembly passed')
         socket.close()
         return
     if real and '--pairs' in sys.argv:
-        evaluate("chooseModel('review-自定义对比')")
-        for subject in sys.argv[sys.argv.index('--pairs')+1:]:
-            evaluate(f"choosePart(model.parts.find(item=>item.id==={json.dumps(subject)}))")
+        hero_parts = {folder: key for key, (_, folder) in HERO1_REVIEWS.items()}
+        subjects = sys.argv[sys.argv.index('--pairs')+1:]
+        if hero_parts.keys() & set(subjects):
+            labels = "all('nav button').map(b=>b.textContent)"
+            evaluate("chooseModel('hero1')")
+            assert evaluate("$('#categories [data-category=model]').ariaPressed==='true'")
+            assert evaluate(labels) == evaluate("model.parts.filter(p=>!p.gallery).map(p=>p.name)")
+            evaluate("$('#categories [data-category=game]').click()")
+            assert evaluate(labels) == evaluate("model.parts.filter(p=>p.gallery).map(p=>p.name)")
+            assert evaluate("!part&&location.hash.includes('category=game')")
+        for subject in subjects:
+            model = 'hero1' if subject in hero_parts else 'review-自定义对比'
+            part = hero_parts.get(subject, subject)
+            evaluate(f"chooseModel({json.dumps(model)},{json.dumps(part)})")
+            assert evaluate(f"part?.id==={json.dumps(part)}")
+            if model == 'hero1':
+                assert evaluate("$('#categories [data-category=game]').ariaPressed==='true'")
+                assert evaluate("$('nav button[aria-pressed=true]').textContent===part.name")
+            else:
+                assert evaluate("$('#categories').hidden")
             assert evaluate("a.label==='v1'&&b.label==='v2'&&a.video&&b.video")
             assert evaluate("Object.keys(a.views).sort().join()===Object.keys(b.views).sort().join()")
+            if part.startswith('game_gpu_'):
+                assert evaluate("!$('#gpu').hidden&&[a,b].every(v=>v.gpu.chest.p50>0&&v.gpu.back.p95>0)")
+                assert evaluate("all('#gpu tbody tr').length===2")
+                if part == 'game_gpu_final':
+                    assert evaluate("Object.keys(a.views).length===10&&$('#a').selectedOptions[0].text===a.caption")
+                    assert evaluate("$('#gpuScope button').ariaPressed==='true'&&$('#gpu td span').textContent.startsWith(a.gpu.chest.solo.p50.toFixed(2))")
+                    assert evaluate("$('#gpu tbody tr td:last-child').textContent.includes(((b.gpu.chest.solo.p50-a.gpu.chest.solo.p50)*100/a.gpu.chest.solo.p50).toFixed(1)+'%')")
+                    evaluate("$('#gpu tbody button').click()")
+                    wait("view==='单测胸甲'&&all('figure canvas').every(c=>c.current?.naturalWidth===3840)")
+                    evaluate("$('#swap').click()")
+                    assert evaluate("a.label==='v2'&&$('#gpu td span').textContent.startsWith(a.gpu.chest.solo.p50.toFixed(2))")
+                    assert evaluate("$('#gpu tbody tr td:last-child').textContent.includes(((b.gpu.chest.solo.p50-a.gpu.chest.solo.p50)*100/a.gpu.chest.solo.p50).toFixed(1)+'%')")
+                    evaluate("$('#swap').click();$('#gpuScope button:last-child').click()")
+                    assert evaluate("$('#gpu td small').textContent.includes('P95')")
+                    evaluate("$('#gpu tbody button').click()")
+                    wait("view==='胸甲'&&all('figure canvas').every(c=>c.current?.naturalWidth===1920)")
+                else:
+                    assert evaluate("Object.keys(a.views).length===8&&$('#gpuScope').hidden")
+                assert evaluate("$('#gpu td span').textContent.startsWith(a.gpu.chest.p50.toFixed(2))")
+                print(part, evaluate("$('#gpu').innerText"))
+            else:
+                assert evaluate("$('#gpu').hidden")
             wait("all('figure canvas').every(canvas=>canvas.current?.naturalWidth)")
             evaluate("$('#play').click()")
             wait("!video.paused&&!peer.paused&&video.currentTime>.4&&Math.abs(video.currentTime-peer.currentTime)<.12")
@@ -114,17 +158,38 @@ def inspect(browser, url, output, real=False):
             wait("peer.paused&&!peer.seeking&&!video.seeking&&Math.abs(peer.currentTime-video.duration*.65)<.05")
             print(subject, evaluate('[video.duration,peer.duration,video.currentTime,peer.currentTime]'))
             evaluate('stopVideo()')
+            if model == 'hero1':
+                evaluate("$('#directory').click()")
+                assert evaluate("!part&&$('#categories [data-category=game]').ariaPressed==='true'")
         socket.close()
         return
     if real:
-        evaluate("chooseModel('ashen_dawn');choosePart(model.parts.find(p=>p.id==='greave_l'))")
+        evaluate("chooseModel('ashen_dawn','greave_l')")
+        evaluate("a=ref;b=part.versions.find(v=>v.revision==='v4');compare(true)")
         assert evaluate("a===ref&&b.version==='v4'&&b.design==='tripo_v5'")
         assert evaluate("$('#a').selectedOptions[0].text.includes('Silver-HD')&&!b.refs.Right")
-        evaluate("b=part.versions.find(v=>v.version==='v2');compare(true)")
+        evaluate("b=part.versions.find(v=>v.revision==='v2');compare(true)")
         assert evaluate("$('#a').selectedOptions[0].text.includes('Silver-HD')&&$('figure canvas').current.src.endsWith(b.refs.Front[0])")
-        evaluate("a=b;b=part.versions.find(v=>v.version==='v4');compare(true)")
+        evaluate("a=b;b=part.versions.find(v=>v.revision==='v4');compare(true)")
         assert evaluate("!$('#provenance').hidden&&$('#provenance').textContent.includes('跨设计')&&$('figure canvas').current.src.endsWith(a.matched.v4.Front[0])")
     else:
+        evaluate("choosePart(model.parts[0])")
+        evaluate("a=part.versions.find(v=>v.rank===2);b=part.versions.find(v=>v.rank===9);compare(true)")
+        command('Page.reload')
+        while json.loads(socket.recv()).get('method') != 'Page.loadEventFired':
+            pass
+        wait("part&&!switching&&a&&b")
+        assert evaluate("[a.rank,b.rank]") == [2, 9]
+        evaluate("stage.dispatchEvent(new WheelEvent('wheel',{deltaY:-600,clientX:120,clientY:120}))")
+        assert evaluate("zoom>1&&x!==0&&y!==0")
+        evaluate("choosePart(part,true)")
+        assert evaluate("zoom>1&&x!==0&&y!==0")
+        evaluate("chooseModel('sample','greave_l')")
+        assert evaluate("[x,y,zoom]") == [0, 0, 1]
+        assert evaluate("!$('#management').open&&$('#management summary').offsetWidth>0")
+        evaluate("$('#management summary').click()")
+        assert evaluate("$('#versions').offsetHeight>0&&$('#versions').getBoundingClientRect().top>stage.getBoundingClientRect().bottom")
+        evaluate("$('#management summary').click()")
         evaluate("a=part.versions.find(v=>v.rank===2);b=part.versions.find(v=>v.rank===9);compare(true)")
     evaluate("mode='overlay';compare()")
     for value in (0, 50, 100):
@@ -145,7 +210,8 @@ def inspect(browser, url, output, real=False):
         command('Emulation.setDeviceMetricsOverride', width=1440, height=1000, deviceScaleFactor=1, mobile=False)
         for subject, source in [('whole', 'glb'), ('arms', 'ref'), ('arms', 'glb'), ('greave_l', 'ref')]:
             character = 'ashen_dawn' if subject == 'greave_l' else 'hero1'
-            evaluate(f"chooseModel('{character}');choosePart(model.parts.find(p=>p.id==='{subject}'));a={source};compare(true)")
+            evaluate(f"chooseModel('{character}','{subject}')")
+            evaluate(f"a={source};compare(true)")
             wait("all('figure canvas').every(c=>c.current.complete&&c.current.naturalWidth)")
             assert evaluate("view==='Front'&&$('figure canvas').current.src.endsWith((a===glb?b.projections:b.refs).Front[0])")
             evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
@@ -153,8 +219,23 @@ def inspect(browser, url, output, real=False):
             (output / f'{subject}-{source}.png').write_bytes(base64.b64decode(data))
         for group, slug in [('PCG 与材质', 'lod'), ('史莱姆', 'slime')]:
             evaluate(f"chooseModel('review-{group}')")
+            evaluate("choosePart(model.parts[0])")
             wait("all('figure canvas').every(c=>c.current.complete&&c.current.naturalWidth)")
             assert evaluate("a===part.versions.at(-1)&&b===part.versions[0]&&$('#a').options.length===part.versions.length")
+            evaluate("stage.dispatchEvent(new WheelEvent('wheel',{deltaY:-480,clientX:120,clientY:120}))")
+            framing = "[x,y,zoom,...all('figure canvas').map(c=>c.style.transform)]"
+            before = evaluate(framing)
+            assert before[2] > 1 and before[0] and before[1]
+            for side, other in [('b', 'a'), ('a', 'b')]:
+                evaluate(f"$('#{side}').value=$('#{other}').value;$('#{side}').onchange()")
+                assert evaluate(framing) == before
+            if evaluate("all('#views button').length > 1"):
+                original = evaluate("view")
+                evaluate("$('#views button[aria-pressed=false]').click()")
+                assert evaluate("view") != original
+                assert evaluate(framing) == before
+            evaluate("$('#reset').click()")
+            assert evaluate("[x,y,zoom]") == [0, 0, 1]
             if slug == 'slime':
                 evaluate("$('#play').click()")
                 wait("!video.paused&&!peer.paused&&video.currentTime>.4&&peer.currentTime>.2")
@@ -169,9 +250,10 @@ def inspect(browser, url, output, real=False):
         evaluate("choosePart(model.parts[1])")
         command('Emulation.setDeviceMetricsOverride', width=1440, height=1000, deviceScaleFactor=1, mobile=False)
         assert evaluate("peer.hidden&&!peer.hasAttribute('src')&&video.hidden&&$('#play').hidden")
-        evaluate("chooseModel('hero1');choosePart(model.parts.find(p=>p.id==='cloth'));$('#play').click()")
+        evaluate("chooseModel('hero1','cloth')")
     else:
-        evaluate("b=part.versions.find(v=>v.rank===4);compare(true);$('#play').click()")
+        evaluate("b=part.versions.find(v=>v.rank===4);compare(true)")
+    evaluate("$('#play').click()")
     wait('video.readyState>=2&&!video.paused')
     evaluate("video.pause();video.currentTime=video.duration/2;$('#speed').value='1.5';$('#speed').onchange({target:$('#speed')});$('#loop').click()")
     wait('!video.seeking&&Math.abs(video.currentTime-video.duration/2)<.2')
@@ -191,6 +273,7 @@ def inspect(browser, url, output, real=False):
     assert evaluate("video.paused&&!video.hasAttribute('src')&&video.hidden")
     if not real:
         evaluate("chooseModel(model.id==='sample'?data.models.find(m=>m.gallery).id:'sample')")
+        evaluate("choosePart(model.parts[0])")
         wait("!peer.hidden&&peer.duration<video.duration")
         evaluate("video.currentTime=peer.duration-.3;video.play()")
         wait("video.currentTime<.5&&!video.paused&&!peer.paused")

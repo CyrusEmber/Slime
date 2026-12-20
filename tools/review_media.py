@@ -4,25 +4,399 @@ import re
 from pathlib import Path
 
 
-def galleries(root, shot, safe):
+HERO1_REVIEWS = {
+    'game_hero1_reflections': ('全身铠甲 · 金属环境反射', '20261221-011936-hero1-reflections'),
+    'game_hero1_ao': ('全身铠甲 · AO 环境遮蔽烘焙', '20261221-010702-hero1-armor-ao'),
+    'game_hero1_palette': ('全身色调 · 暗金、酒红与长剑', '20261221-004812-hero1-palette'),
+    'game_hero1_finish_art': ('胸甲 · 原画与材质对照', '20261221-001600-hero1-chest-art'),
+    'game_hero1_finish': ('胸甲材质 · 暗金、磨损与锻打', '20261221-000900-hero1-chest-finish'),
+    'game_hero1_cuirass': ('胸甲前片 · 高模细节烘焙', '20261220-234900-hero1-cuirass-bake'),
+    'game_hero1_scores': ('铠甲 · 细划痕恢复', '20261220-234000-hero1-armor-scores'),
+    'game_hero1_compact': ('全身铠甲 · 金边与磨损减面', '20261220-233510-hero1-armor-compact'),
+    'game_hero1_armor': ('全身铠甲 · 自适应减面', '20261220-233100-hero1-armor-adaptive'),
+    'game_vespers_fittings': ('长剑 2 万面 · 交叉缠带与护手金属环', '20261220-230000-hero1-vespers-fittings'),
+    'game_vespers_adaptive': ('长剑 2 万面 · 护手尖翼与剑首凹槽', '20261220-225000-hero1-vespers-adaptive'),
+    'game_vespers_lod': ('长剑 · 整剑减面与裂缝反光', '20261220-223110-hero1-vespers-glint'),
+    'game_vespers_bake': ('长剑 · 源头低模与高模烘焙', '20261220-220830-hero1-vespers-guard'),
+    'game_hero1_parts': ('全身装备 · 分部件减面', '20261220-213740-hero1-parts-brow'),
+    'game_pauldron_detail': ('右肩甲 10% · 高光与金边', '20261220-212515-hero1-pauldron-inlay-detail'),
+    'game_pauldron_inlay_lod': ('右肩甲减面 · 保留金线', '20261220-212031-hero1-pauldron-inlay-lod'),
+    'game_pauldron_gold': ('右肩甲 · 金线还原', '20261220-203115-hero1-pauldron-gold-aa'),
+    'game_pauldron_reduction': ('右肩甲减面 · 金边与高光', '20261220-201639-hero1-pauldron'),
+    'game_cape_hood_relief': ('粗亚麻兜帽 · 后脑暗带', '20261220-200328-hero1-hood-relief'),
+    'game_cape_continuous': ('粗亚麻兜帽 · 消除残留中线', '20261220-200112-hero1-hood-continuous'),
+    'game_cape_hood_seam': ('粗亚麻兜帽 · 后脑与帽口', '20261220-195446-hero1-hood-seam'),
+    'game_cape_linen': ('兜帽、肩披与披风 · 粗亚麻', '20261220-194159-hero1-linen'),
+    'game_cape_paired': ('披风减面 · 10% 双层修正', '20261220-192549-hero1-cape-paired'),
+    'game_cape_reduction': ('披风减面 · 五档对比', '20261220-191953-hero1-cape-reduction'),
+    'game_gpu_final': ('骑士近景 · GPU 对比', '20261220-044220-hero1-gpu-final'),
+    'game_gpu_cache': ('2.1 · 顶点与索引缓存', '20261220-041607-hero1-gpu-cache'),
+    'game_gpu_cull': ('2.2 · 封闭零件背面剔除', '20261220-041608-hero1-gpu-cull'),
+    'game_gpu_shadow': ('2.3 · 全精度投影网格', '20261220-041609-hero1-gpu-shadow'),
+    'game_gpu_weather': ('2.4 · 盔甲天气着色', '20261220-041610-hero1-gpu-weather'),
+    'game_hood_island': ('盔甲与兜帽 · 岛屿', '20261220-021400-hero1-metal-collar-island'),
+    'game_hood': ('盔甲与兜帽 · 跑动', '20261220-021401-hero1-metal-collar-run'),
+    'game_assembly_island': ('装配切换 · 岛屿', '20261220-012944-hero1-assembly-island'),
+    'game_halo': ('光圈与面部暗影 · 初版', '20261219-225455-hero1-run-ember'),
+    'game_island': ('岛屿站位', '20261219-225922-hero1-island-clearance'),
+    'game_arrival': ('初次登岛', '20261219-225147-hero1-island-ember'),
+}
+
+PREVIOUS_HOODS = {
+    'game_hood': {
+        '暗影': '20261220-011707-hero1-shade-run',
+        '帽口': '20261220-010623-hero1-hem-run',
+        '羊毛': '20261220-001807-hero1-wool-run',
+        '垂褶': '20261219-234827-hero1-hood-drape',
+        '早期': '20261219-232924-hero1-hood-aureole',
+    },
+    'game_hood_island': {
+        '装配后': '20261220-012945-hero1-assembly-hood',
+        '装配前': '20261220-011708-hero1-shade-island',
+        '帽口': '20261220-010624-hero1-hem-island',
+        '羊毛': '20261220-001808-hero1-wool-island',
+        '垂褶': '20261219-234828-hero1-hood-island',
+        '早期': '20261219-232925-hero1-island-aureole',
+    },
+}
+
+WOOL_TRIALS = [
+    ('新垂褶 · 原材质', 'drape'),
+    ('短绒 · Rim', 'rim'),
+    ('短绒 · Charlie', 'caban'),
+    ('人字纹 · Charlie', 'herringbone'),
+    ('短绒 · 五层绒毛', 'shell'),
+    ('短绒 · 独立毛丝', 'fibres'),
+]
+
+
+CHEST_REFLECTION_BOX = [1420, 470, 1490, 955]
+
+
+def finish_art(root, shot, safe, watch, views):
+    folder = root / 'ref/models/hero1/artwork'
+    result = {}
+    for title, file, label, crop, frame in [
+        ('胸甲原画', 'Tripo-v5-final-HD/01-front.png', '纯铠甲 V5', [277, 245, 386, 368], [753, 0, 2340, 2160]),
+        ('定稿胸甲', '定稿四视图-V3/01-front.png', '定稿 V3', [350, 293, 350, 236], [673, 245, 2494, 1830]),
+        ('胸甲反光特写', '定稿四视图-V3/01-front.png', '定稿 V3 · 正视', [350, 293, 350, 236], CHEST_REFLECTION_BOX),
+        ('全身定稿', '定稿四视图-V3/01-front.png', '定稿 V3', [42, 0, 940, 1490], [1220, 0, 1400, 2160]),
+        ('披风背面', '定稿四视图-V3/04-back.png', '定稿 V3', [42, 0, 940, 1490], [1220, 0, 1400, 2160]),
+    ]:
+        if title not in views:
+            continue
+        path = folder / file
+        if safe(path, root):
+            if watch:
+                watch(path)
+            image = shot(path, crop)
+            if image:
+                result[title] = dict(art=image, crop=frame, label=label)
+    return result
+
+
+def hood_art(root, shot, safe, watch, island):
+    folder = root / 'ref/models/hero1/artwork/定稿四视图-V3'
+    # Display crops only. The reference links still open the full original.
+    result = {}
+    for view, name, y, size in [('正面', '01-front', 90, 532), ('侧面', '02-left', 60, 584),
+                                ('背面', '04-back', 34, 594)]:
+        path = folder / (name+'.png')
+        if not safe(path, root):
+            continue
+        if watch:
+            watch(path)
+        art = shot(path, [343, 16, 338, 338])
+        if art:
+            if island:
+                # Match the crown and chin of the head-on design at the island FOV.
+                y, size = (50, 600) if view == '正面' else (0, 720)
+            box = [640-size//2, y, size, size]
+            result[view] = dict(art=art, crop=box)
+    return result
+
+
+def _versions(root, shot, safe, folder, revisions, views, clip, menu, watch):
+    base = root / 'screenshots'
+    versions = []
+    for label, prefix in revisions:
+        path = base / folder / prefix
+        if watch and folder and safe(path, root):
+            watch(path)
+        frames = {}
+        for title, file in views.items():
+            frame = shot(base / (prefix+file) if not folder else path / file)
+            if frame:
+                frames[title] = frame
+                if menu:
+                    break
+        movie = shot(path / clip) if clip and not (menu and frames) else None
+        if frames or movie:
+            versions.append(dict(label=label, views=frames, video=movie[0] if movie else None,
+                                 refs={}, pairs={}, id=path.relative_to(root).as_posix()))
+    return versions[::-1]
+
+
+def hero1_reviews(root, shot, safe, *, subject_id=None, menu=False, watch=None):
+    # Game captures share Hero1's directory, but never enter its model revision history.
+    parts = []
+    default_shots = dict(正面='front.png', 半身='bust.png', 全身='body.png', 斜视='oblique.png',
+                         侧面='side.png', 背面='back.png', 主场景='play.png')
+    for key, (name, folder) in HERO1_REVIEWS.items():
+        if subject_id and subject_id != key:
+            continue
+        armor = key in ('game_hero1_armor', 'game_hero1_compact', 'game_hero1_scores')
+        plates = key in ('game_hero1_ao', 'game_hero1_reflections')
+        finish = plates or key in ('game_hero1_palette', 'game_hero1_finish_art', 'game_hero1_finish')
+        if armor or finish or key in ('game_hero1_cuirass', 'game_vespers_fittings', 'game_vespers_adaptive', 'game_vespers_lod', 'game_hero1_parts',
+                   'game_cape_reduction', 'game_cape_paired', 'game_pauldron_reduction',
+                   'game_pauldron_inlay_lod', 'game_pauldron_detail'):
+            # The board opens the last entry on A and the first on B.
+            trials = [('原版 · 401,900 面', 'p100'), ('5% · 20,094 面', 'p5'),
+                      ('10% · 40,190 面', 'p10'), ('50% · 200,948 面', 'p50'),
+                      ('25% · 100,474 面', 'p25')]
+            shots = dict(背面='back.png', 肩背褶皱='folds.png', 中段破口='hem.png', 下摆='tips.png')
+            if key == 'game_cape_paired':
+                trials = [('原版 · 401,900 面', 'p100'), ('旧 10% · 40,190 面', 'p110'),
+                          ('25% · 100,474 面', 'p25'), ('新 10% · 40,188 面', 'p10')]
+                shots['飘动快照'] = 'wind.png'
+            clip = None
+            if key in ('game_pauldron_reduction', 'game_pauldron_inlay_lod', 'game_pauldron_detail'):
+                trials = [('原版 · 149,560 面', 'p100'), ('主片 5% · 20,660 面', 'p5'),
+                          ('主片 10% · 27,444 面', 'p10'), ('主片 25% · 47,796 面', 'p25')]
+                if key == 'game_pauldron_inlay_lod':
+                    trials = [('原版 · 149,560 面', 'p100'), ('主片 25% · 47,798 面', 'p25'),
+                              ('主片 10% · 27,444 面', 'p10')]
+                if key == 'game_pauldron_detail':
+                    trials = [('原版 · 149,560 面', 'p100'), ('上轮 10% · 27,444 面', 'prev'),
+                              ('新 10% · 27,444 面', 'p10')]
+                shots = dict(侧面高光='03-side.png', 正面='01-front.png', 斜前方='02-angle.png',
+                             背面='04-back.png', 半身='05-play.png')
+                clip = 'motion.mp4'
+            if plates:
+                trials = [('当前版 · 未烘焙', 'v1'), ('全身铠甲 · AO 烘焙', 'v3')]
+                shots = dict(全身='body.png', 游戏距离='play.png', 持剑近景='worn.png',
+                             肩甲='shoulder.png', 腰甲='waist.png', 腿甲='leg.png', 披风背面='back.png')
+                if key == 'game_hero1_reflections':
+                    trials = [('AO 烘焙版', 'v1'), ('AO ＋ 环境反射', 'v4')]
+                    shots = dict(胸肩反光='steel.png', 斜侧反光='oblique.png', **shots)
+                clip = 'motion.mp4'
+            if key == 'game_hero1_palette':
+                trials = [('原版', 'v1'), ('1–2 · 暗金与暖黑甲面', 's2'),
+                          ('3–4 · 明暗分区与酒红亚麻', 's4b'), ('5–6 · 甲面反光与长剑', 'sunset')]
+                shots = dict(全身='body.png', 游戏距离='play.png', 持剑近景='worn.png',
+                             披风背面='back.png', 剑身与腿甲='blade.png')
+                clip = 'motion.mp4'
+            if key in ('game_hero1_finish', 'game_hero1_finish_art'):
+                trials = [('A · 游戏原版', 'A'), ('B · 暗金分级', 'B'),
+                          ('C · 暗金与局部磨损', 'C'), ('D · 磨损、锻打与拉丝', 'D')]
+                shots = dict(全身='body.png', 游戏距离='play.png', 持剑近景='worn.png',
+                             胸甲正面='front.png', 斜侧高光='glint.png', 金线与拉丝='grain.png', 下沿磨损='edge.png')
+                clip = 'motion.mp4'
+            if key == 'game_hero1_cuirass':
+                trials = [('原版 · 124,315 面', 'original'), ('当前减面 · 32,337 面', 'current'),
+                          ('低模烘焙 · 4,200 面', 'baked')]
+                shots = dict(正面='front.png', 斜侧='side.png', 金线='gold.png', 划痕='wear.png',
+                             下沿='rim.png', 持剑='worn.png')
+                clip = 'motion.mp4'
+            if armor or key == 'game_hero1_parts':
+                trials = [('原版 · 3,327,398 面', 'p100'), ('目标 25% · 1,616,664 面', 'p25'),
+                          ('目标 10% · 1,325,774 面', 'p10')]
+                shots = dict(全身='front.png', 头盔兜帽='face.png', 胸甲='chest.png', 臂甲='arm.png',
+                             手甲='hands.png', 腰甲='belt.png', 腿甲='legs.png', 战靴='boots.png',
+                             背面披风='back.png', 剑与护手='sword.png')
+                if armor:
+                    trials = [('原版全身 · 3,327,398 面', 'p100'), ('上轮全身 · 1,325,774 面', 'prev'),
+                              ('铠甲自适应 · 全身 1,376,170 面', 'p10')]
+                    if key == 'game_hero1_compact':
+                        trials = [('原版全身 · 3,327,398 面', 'p100'), ('上轮全身 · 1,376,170 面', 'prev'),
+                                  ('铠甲减面 · 全身 1,000,157 面', 'p10')]
+                    if key == 'game_hero1_scores':
+                        trials = [('原版全身 · 3,327,398 面', 'p100'), ('上轮全身 · 1,000,157 面', 'prev'),
+                                  ('恢复细划痕 · 全身 1,009,960 面', 'p10')]
+                    shots = dict(胸甲='chest.png', 臂甲='arm.png', 手甲='hands.png', 腰甲='belt.png',
+                                 腿甲='legs.png', 战靴='boots.png', 头盔='face.png', 全身='front.png')
+                clip = 'motion.mp4'
+            if key in ('game_vespers_lod', 'game_vespers_adaptive', 'game_vespers_fittings'):
+                trials = [('原版 · 291,208 面', 'v1'), ('上轮 · 130,262 面', 'v2'),
+                          ('1 万档 · 9,594 面', '10000'), ('2 万档 · 19,694 面', '20000')]
+                if key == 'game_vespers_adaptive':
+                    trials = [('原版 · 291,208 面', 'v1'), ('上轮 · 19,694 面', 'prev'),
+                              ('自适应 · 19,756 面', '20000')]
+                if key == 'game_vespers_fittings':
+                    trials = [('原版 · 291,208 面', 'v1'), ('上轮 · 19,756 面', 'prev'),
+                              ('整剑自适应 · 19,998 面', '20000')]
+                shots = dict(剑身='steel.png', 全剑='whole.png', 剑尖='tip.png', 反面='reverse.png',
+                             斜侧刃脊='ridge.png', 护手='guard.png', 完整护手='cross.png', 握柄剑首='hilt.png',
+                             残阳点燃='heat.png', 持剑='worn.png')
+                clip = 'motion.mp4'
+            versions = _versions(root, shot, safe, Path('review') / folder, trials, shots, clip, menu, watch)
+            if key == 'game_hero1_finish_art':
+                previous = Path('review') / HERO1_REVIEWS['game_hero1_finish'][1]
+                versions = _versions(root, shot, safe, previous, trials, shots, clip, menu, watch)
+                extra = [('E · 烟灰钢与细金纹', 'E')]
+                versions = _versions(root, shot, safe, Path('review') / folder, extra, shots, clip, menu, watch) + versions
+                trials += extra
+            if len(versions) == len(trials):
+                if finish and not menu:
+                    for version in versions:
+                        views = version['views']
+                        if not {'全身', '游戏距离'} <= views.keys():
+                            continue
+                        version['views'] = {
+                            '全身近看': [views['全身'][0], [1220, 0, 1400, 2160]],
+                            '游戏距离': views['游戏距离'],
+                            '游戏距离放大': [views['游戏距离'][0], [1500, 710, 840, 750]],
+                            **views,
+                        }
+                        if plates:
+                            for name, source, box in [
+                                ('胸甲反光特写', '胸肩反光', CHEST_REFLECTION_BOX),
+                                ('肩峰反光特写', '斜侧反光', [1720, 295, 965, 890]),
+                                ('肩甲下沿', '肩甲', [1080, 430, 1430, 1080]),
+                                ('腰甲叠片', '腰甲', [1130, 40, 1380, 1300]),
+                                ('膝甲接缝', '腿甲', [1320, 360, 1240, 1140]),
+                                ('手甲与胸甲', '持剑近景', [1260, 880, 1270, 1060]),
+                            ]:
+                                if source in views:
+                                    version['views'][name] = [views[source][0], box]
+                        if plates or key == 'game_hero1_palette':
+                            version['views'] = {'全身定稿': views['全身'], **version['views']}
+                        if key == 'game_hero1_finish_art' and '胸甲正面' in views:
+                            version['views'] = {
+                                '胸甲原画': views['胸甲正面'], '定稿胸甲': views['胸甲正面'],
+                                '全身定稿': views['全身'], **version['views'],
+                            }
+                if armor and not menu:
+                    for version in versions:
+                        views = version['views']
+                        version['views'] = {
+                            '左肩高光': [views['胸甲'][0], [1680, 410, 710, 690]],
+                            '胫甲金线': [views['战靴'][0], [1600, 620, 780, 820]],
+                            '腰甲折边': [views['腰甲'][0], [490, 920, 880, 670]],
+                            **views,
+                        }
+                        if key == 'game_hero1_scores':
+                            version['views'] = {
+                                '靴边细痕': [views['战靴'][0], [1960, 1380, 290, 230]],
+                                '腕侧斜痕': [views['手甲'][0], [650, 875, 290, 230]],
+                                '侧甲划痕': [views['臂甲'][0], [1360, 1380, 290, 230]],
+                                **version['views'],
+                            }
+                if key in ('game_vespers_lod', 'game_vespers_adaptive', 'game_vespers_fittings') and not menu:
+                    for version in versions:
+                        steel = version['views'].get('剑身')
+                        if steel:
+                            version['views']['裂缝特写'] = [steel[0], [1120, 660, 1060, 860]]
+                        for title, source, crop in [('护手尖翼', '完整护手', [1450, 44, 870, 878]),
+                                                    ('剑首凹槽', '握柄剑首', [2160, 680, 920, 800])]:
+                            frame = version['views'].get(source)
+                            if frame:
+                                version['views'][title] = [frame[0], crop]
+                        if key == 'game_vespers_adaptive':
+                            views = version['views']
+                            version['views'] = {k: views[k] for k in ('护手尖翼', '剑首凹槽', *views) if k in views}
+                        if key == 'game_vespers_fittings':
+                            views = version['views']
+                            version['views'] = {
+                                '交叉缠带': [views['握柄剑首'][0], [660, 750, 1490, 620]],
+                                '中央金属环': [views['护手'][0], [2480, 520, 1150, 1150]],
+                                **views,
+                            }
+                if key == 'game_pauldron_detail' and not menu:
+                    for version in versions:
+                        side = version['views'].get('侧面高光')
+                        if side:
+                            version['views'] = {'高光特写': [side[0], [1160, 850, 590, 560]],
+                                                '金边转角': [side[0], [610, 1000, 470, 420]],
+                                                **version['views']}
+                part = dict(id=key, name=name, gallery=True)
+                if not menu:
+                    part['versions'] = versions
+                    if plates or key in ('game_hero1_finish_art', 'game_hero1_palette'):
+                        part['artwork'] = finish_art(root, shot, safe, watch, versions[0]['views'])
+                parts.append(part)
+            continue
+        gpu = key.startswith('game_gpu_')
+        shots = dict(胸甲='02-chest.png', 全身='01-front.png', 手甲='03-hand.png', 披风='04-back.png',
+                     湿润='05-rain.png', 积雪='06-snow.png', 挥剑='07-swing.png', 收剑='08-return.png') if gpu else default_shots
+        if key == 'game_gpu_final':
+            shots.update(单测胸甲='solo-chest.png', 单测披风='solo-back.png')
+        if key == 'game_vespers_bake':
+            shots = dict(剑身='steel.png', 全剑='whole.png', 剑尖='tip.png', 反面='reverse.png',
+                         斜侧刃脊='ridge.png', 护手='guard.png', 残阳点燃='heat.png', 持剑='worn.png')
+        if key == 'game_pauldron_gold':
+            shots = dict(正面='01-front.png', 斜前方='02-angle.png', 侧面='03-side.png', 背面='04-back.png', 半身='05-play.png')
+        if key in ('game_cape_hood_seam', 'game_cape_continuous', 'game_cape_hood_relief'):
+            shots = dict(后脑='01-back.png', 斜后方='02-angle.png', 帽口包边='03-hood.png', 正面针脚='04-front.png')
+        if key == 'game_cape_linen':
+            shots = dict(肩披衔接='02-mantle.png', 兜帽='01-hood.png', 披风='03-cape.png',
+                         织纹微距='06-weave.png', 正面='05-front.png', 背面='04-back.png')
+        versions = []
+        for title, capture in [('', folder), *PREVIOUS_HOODS.get(key, {}).items()]:
+            if menu and versions:
+                break
+            prefix = title + ' · ' if versions else ''
+            pair = _versions(root, shot, safe, Path('review') / capture, [(prefix+v, v) for v in ('v1', 'v2')],
+                             shots, 'motion.mp4', menu, watch)
+            if len(pair) == 2:
+                if key == 'game_vespers_bake':
+                    pair[0]['caption'], pair[1]['caption'] = '低模烘焙 · 130,262 面', '原版 · 291,208 面'
+                if key == 'game_pauldron_gold':
+                    pair[0]['caption'], pair[1]['caption'] = '还原金线', '原材质'
+                if key == 'game_cape_hood_relief' and not menu:
+                    pair[0]['caption'], pair[1]['caption'] = '平滑后脑', '上轮无中缝'
+                    for version in pair:
+                        back = version['views'].get('后脑')
+                        if back:
+                            version['views'] = {'暗带特写': [back[0], [860, 530, 680, 850]], **version['views']}
+                if key == 'game_cape_continuous':
+                    pair[0]['caption'], pair[1]['caption'] = '无中缝 · 保留包边', '上轮粗亚麻'
+                if key == 'game_cape_hood_seam':
+                    pair[0]['caption'], pair[1]['caption'] = '去除后脑中缝 · 淡针脚', '原粗亚麻'
+                if key == 'game_cape_linen':
+                    pair[0]['caption'], pair[1]['caption'] = '粗亚麻', '原材质'
+                versions.extend(pair)
+                if not menu and title == '羊毛':
+                    versions.extend(_versions(root, shot, safe, Path('review') / capture,
+                                              reversed(WOOL_TRIALS), default_shots, 'motion.mp4', menu, watch))
+        if versions:
+            part = dict(id=key, name=name, gallery=True)
+            if not menu:
+                if key == 'game_assembly_island':
+                    # The board opens the first and last versions as the matched pair.
+                    versions[1:1] = _versions(root, shot, safe, Path('review') / folder,
+                                              [('持剑 · 环绕', 'vespers')], default_shots, 'motion.mp4', menu, watch)
+                part['versions'] = versions
+                if gpu:
+                    perf = root/'screenshots/review'/folder/'gpu.json'
+                    if safe(perf, root) and perf.is_file():
+                        if watch:
+                            watch(perf)
+                        samples = json.loads(perf.read_text(encoding='utf-8'))
+                        part['benchmark'] = {k: samples[k] for k in ('device', 'resolution', 'preset', 'frames', 'shadows')
+                                             if k in samples}
+                        for version in versions:
+                            version['gpu'] = samples['results'][version['label']]
+                            version['caption'] = samples.get('captions', {}).get(version['label'])
+                if key in PREVIOUS_HOODS:
+                    part['artwork'] = hood_art(root, shot, safe, watch, key == 'game_hood_island')
+            parts.append(part)
+    return parts
+
+
+def galleries(root, shot, safe, *, group_id=None, subject_id=None, menu=False, watch=None):
     groups = {}
     base = root / 'screenshots'
 
     def series(group, subject, folder, revisions, views, clip=None):
-        versions = []
-        for label, prefix in revisions:
-            path = base / folder / prefix
-            frames = {}
-            for title, file in views.items():
-                frame = shot(base / (prefix+file) if not folder else path / file)
-                if frame:
-                    frames[title] = frame
-            movie = shot(path / clip) if clip else None
-            if frames or movie:
-                versions.append(dict(label=label, views=frames, video=movie[0] if movie else None,
-                                     refs={}, pairs={}, id=path.relative_to(root).as_posix()))
+        if (group_id and group_id != 'review-'+group) or (subject_id and subject_id != subject):
+            return
+        if menu and group in groups:
+            return
+        versions = _versions(root, shot, safe, folder, revisions, views, clip, menu, watch)
         if len(versions) >= 2:
-            groups.setdefault(group, []).append(dict(id=subject, name=subject, versions=versions[::-1]))
+            groups.setdefault(group, []).append(dict(id=subject, name=subject, versions=versions))
 
     def png(**views):
         return {name: file+'.png' for name, file in views.items()}
@@ -60,9 +434,18 @@ def galleries(root, shot, safe):
 
     # Only names within the islet directory can come from round metadata.
     islet = base / 'islet'
-    for meta in sorted(islet.glob('*/meta.json')) if safe(islet, root) else ():
+    rounds = safe(islet, root) and group_id in (None, 'review-视觉轮次')
+    if watch and rounds:
+        watch(islet)
+    if menu and rounds and next(islet.glob('*/meta.json'), None):
+        groups['视觉轮次'] = []
+    for meta in sorted(islet.glob('*/meta.json')) if rounds and not menu else ():
+        if subject_id and meta.parent.name != subject_id:
+            continue
         if not safe(meta, root):
             continue
+        if watch:
+            watch(meta)
         try:
             record = json.loads(meta.read_text(encoding='utf-8'))
             name, baseline, shots = record['label'], record['baseline'], record['shots']
@@ -74,6 +457,8 @@ def galleries(root, shot, safe):
                 index = meta.parent / 'shots.json'
                 if not safe(index, root):
                     continue
+                if watch:
+                    watch(index)
                 shots = json.loads(index.read_text(encoding='utf-8'))
             views = {v: v+'.png' for v in shots if isinstance(v, str) and re.fullmatch(r'[\w-]+', v)}
         except (OSError, ValueError, TypeError, KeyError):
@@ -82,10 +467,21 @@ def galleries(root, shot, safe):
 
     # Explicit opt-in for new comparisons. Never crawl arbitrary output trees.
     custom = base / 'review'
-    if safe(custom, root) and custom.is_dir():
+    if watch and safe(custom, root) and group_id in (None, 'review-自定义对比'):
+        watch(custom)
+    if safe(custom, root) and custom.is_dir() and group_id in (None, 'review-自定义对比'):
+        assigned = {folder for _, folder in HERO1_REVIEWS.values()}
+        assigned.update(folder for previous in PREVIOUS_HOODS.values() for folder in previous.values())
         for subject in sorted(custom.iterdir()):
+            if subject.name in assigned or (subject_id and subject.name != subject_id):
+                continue
             if not safe(subject, root) or not subject.is_dir():
                 continue
+            if menu:
+                groups['自定义对比'] = []
+                break
+            if watch:
+                watch(subject)
             versions, views = [], {}
             for path in subject.iterdir():
                 if not re.fullmatch(r'v[0-9]+', path.name) or not safe(path, root) or not path.is_dir():
@@ -97,5 +493,5 @@ def galleries(root, shot, safe):
             versions.sort(key=lambda item: int(item[0][1:]))
             series('自定义对比', subject.name, Path('review') / subject.name, versions, views, 'motion.mp4')
 
-    return [dict(id='review-'+name, name=name, gallery=True, parts=parts, counts=dict(total=0))
+    return [dict(id='review-'+name, name=name, gallery=True, parts=[] if menu else parts, counts=dict(total=0))
             for name, parts in groups.items()]

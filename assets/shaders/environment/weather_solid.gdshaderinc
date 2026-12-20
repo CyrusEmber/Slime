@@ -1,0 +1,157 @@
+#define WEATHER_SOLID
+#include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+uniform float roughness_wet = 0.35;
+uniform float roughness_dry = 1.0;
+uniform vec4 base_tint : source_color = vec4(1.0);
+uniform float metal = 0.0;
+#ifdef HERO1_SOLID
+uniform float plate_polish = 0.0;
+uniform samplerCube plate_environment : filter_linear;
+uniform float plate_energy = -1.0;
+#endif
+#ifdef HERO1_INLAY
+uniform vec4 inlay_tint : source_color = vec4(0.5255, 0.4078, 0.2549, 1.0);
+#endif
+instance uniform vec4 weather_tint : instance_index(13), source_color = vec4(1.0);
+varying vec3 rest;
+#ifndef HERO1_SOLID
+uniform sampler2D base_texture : source_color, hint_default_white;
+uniform sampler2D normal_texture : hint_normal;
+uniform float normal_amount = 0.0;
+uniform bool use_vertex_tint = false;
+// The village's instanced timber and stone use local metres to keep grain aligned to the pieces.
+uniform float joinery = 0.0;
+varying vec2 grain_coord;
+#endif
+
+void vertex() {
+	rest = VERTEX;
+#ifndef HERO1_SOLID
+	grain_coord = vec2(0.0);
+	if (joinery > 0.5) {
+		vec3 extent = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+		vec3 q = VERTEX * extent;
+		vec3 n = abs(NORMAL);
+		if (joinery > 1.5) {
+			// Project blocks onto the face plane, including the ends of a deep stone.
+			grain_coord = n.x > max(n.y, n.z) ? q.zy : (n.y > n.z ? q.xz : q.xy);
+		} else if (extent.y > max(extent.x, extent.z)) {
+			grain_coord = vec2(q.y, q.x + q.z);
+		} else if (extent.x > extent.z) {
+			grain_coord = vec2(q.x, q.y + q.z);
+		} else {
+			grain_coord = vec2(q.z, q.x + q.y);
+		}
+		grain_coord += MODEL_MATRIX[3].xz;
+	}
+#endif
+}
+
+void fragment() {
+#ifdef HERO1_INLAY_DETAIL
+	// Ignore unrelated island samples at coarse mips and grazing UV boundaries.
+	vec3 field = texture(object_normal, UV).rgb * 2.0 - 1.0;
+	vec3 high = mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX * field;
+	high /= max(length(high), 0.0001);
+	float valid = smoothstep(0.38, 0.86, dot(high, NORMAL));
+	valid *= 1.0 - smoothstep(0.23, 0.60, abs(length(field) - 1.0));
+	NORMAL = normalize(mix(NORMAL, high, valid));
+#endif
+#ifdef DOUBLE_SIDED
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+#endif
+	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	float above_water = 1.0;
+#ifdef HERO1_SOLID
+	// The wearer publishes liquid, retained snow and shelter for each finish.
+	vec2 anchor = rest.xz + rest.y * vec2(0.3, 0.5);
+	vec2 surface = snow_sample(wearer_weather.xyw, p.y, up, anchor, snow_slope, snow_retention);
+	float exposed = wearer_weather.z;
+	vec3 tint = weather_tint.rgb * base_tint.rgb;
+#else
+	vec4 receiver = weather_receiver();
+	vec2 anchor = receiver.x >= 0.0 ? rest.xz + rest.y * vec2(0.3, 0.5) : p.xz;
+	vec2 surface = surface_history(p, up, anchor);
+	float exposed = receiver.x >= 0.0 ? receiver.z : 1.0;
+#ifdef RIVER_BANK
+	if (has_waves && p.y < weather_precipitation.w + 2.0 && (surface.y > 0.0 || weather_precipitation.x > 0.0)) {
+		float depth = p.y - weather_precipitation.w - sample_lod(crest_displacement, p.xz, cascade(p.xz)).y;
+		above_water = smoothstep(0.016, 0.10, depth);
+		surface.y *= above_water;
+	}
+#endif
+	vec3 tint = weather_tint.rgb * base_tint.rgb * texture(base_texture, UV).rgb;
+	if (use_vertex_tint) { tint *= COLOR.rgb; }
+	if (joinery > 0.5) {
+		vec2 uv = grain_coord;
+		float broad = snow_grain(uv * 5.0);
+		if (joinery < 1.5) {
+			uv.y += 0.011 * broad + 0.018 * sin(5.0 * uv.x + 6.0 * uv.y);
+			uv *= vec2(3.0, 84.0);
+		} else {
+			uv *= 37.0;
+		}
+		float micro = (snow_grain(uv) - 0.5) * (1.0 - smoothstep(0.4, 1.4, length(fwidth(uv))));
+		tint *= 0.79 + 0.40 * broad + 0.44 * micro;
+	}
+	NORMAL_MAP = texture(normal_texture, UV).rgb;
+	NORMAL_MAP_DEPTH = normal_amount;
+	NORMAL_MAP_DEPTH *= 1.0 - 0.76 * surface.y;
+#endif
+	float dry = roughness_dry;
+	METALLIC = metal;
+#ifdef HERO1_INLAY
+	float gold = texture(gold_mask, UV).r;
+#endif
+#ifdef HERO1_SOLID
+	// Unpainted armor has vertex alpha 1. Keep open faces and accumulated snow unoccluded.
+	// Edge samples on thin triangles can extrapolate the interpolated alpha.
+	float visibility = clamp(COLOR.a, 0.0, 1.0);
+	float cavity = (1.0 - visibility * visibility) * (1.0 - surface.y);
+	AO = 1.0 - 0.84 * cavity;
+	AO_LIGHT_AFFECT = 0.54 * smoothstep(0.0, 0.35, cavity);
+	// Metallic plate receives most of its indirect light through sky reflections.
+	float occluded = 0.82 * metal * cavity;
+	RADIANCE = vec4(0.0, 0.0, 0.0, occluded);
+	if (plate_polish > 0.0) {
+		vec3 reflected = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
+		if (plate_energy >= 0.0) {
+			float sample_luma = textureLod(plate_environment, reflected, 0.0).r;
+			float opening = smoothstep(0.13, 0.34, sample_luma);
+			// Let bright openings shape the broad sky reflection and keep ground bounce soft.
+			float height = 0.42 + 0.21 * opening;
+			float sky = 1.0 - smoothstep(0.0, 0.49, abs(reflected.y - height));
+			float local = 0.08 + 0.22 * opening + 5.8 * opening * opening * opening * sky;
+			// Preserve the existing metal's warmth in the brightest grazing reflections.
+			vec3 finish = mix(vec3(1.0), base_tint.rgb / max(base_tint.r, 0.001), 0.42);
+			float weight = 0.80 * plate_polish * (1.0 - surface.y);
+#ifdef HERO1_INLAY
+			weight *= 1.0 - gold;
+#endif
+			// Blend indirect reflection first, then apply the same vertex visibility to both.
+			float visible = weight * (1.0 - occluded);
+			float blend = occluded + visible;
+			RADIANCE = vec4(finish * (plate_energy * local * visible / max(blend, 0.0001)), blend);
+			dry = mix(dry, 0.39, plate_polish);
+		} else {
+			float band = 1.0 - smoothstep(0.0, 0.44, abs(reflected.y - 0.59));
+			tint += weather_tint.rgb * vec3(0.34, 0.242, 0.151) * (plate_polish * band);
+			dry = mix(dry, 0.47, plate_polish);
+		}
+	}
+#endif
+#ifdef HERO1_INLAY
+	tint = mix(tint, weather_tint.rgb * inlay_tint.rgb, gold);
+	METALLIC = mix(metal, 0.903, gold);
+	dry = mix(dry, 0.37, gold);
+#endif
+	ALBEDO = tint * (1.0 - wet_darkening * surface.x);
+	ROUGHNESS = mix(dry, min(roughness_wet, dry), surface.x);
+	SPECULAR = mix(0.5, 0.65, surface.x);
+	ALBEDO = snowy_color(ALBEDO, surface.y);
+	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
+	METALLIC *= 1.0 - surface.y;
+	// Moving owners can carry water indoors. Only their current exposure admits new impacts.
+	EMISSION = vec3(0.44, 0.53, 0.61) * drop_splash(p, above_water * exposed * up);
+}

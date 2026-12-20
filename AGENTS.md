@@ -12,6 +12,16 @@ Godot 4.7.2 · Forward+ · Jolt Physics
 
 ## Everyday workflow
 
+Choose the workflow by task. The agent drafts and maintains the relevant docs. The user guides creative choices and judges playtests.
+
+| Task | Default approach |
+|---|---|
+| Shadow, color or movement tuning | Make one small adjustment and compare the result in play. |
+| New visual effect | Prototype first. Keep review evidence and document the design once accepted. |
+| Standalone system such as day/night, weather or building | Write a brief design and OpenSpec with acceptance scenarios before implementation. |
+| Core gameplay such as survival, evolution or colony life | Discuss player choices and tradeoffs first. Record key decisions and why they matter. |
+| Bug fix | Fix directly and add a regression test that catches the original failure. |
+
 - For implementation, consult the relevant code and [module guide](#where-to-look). Respect existing work and skip `docs/archive/`. Keep changes small and avoid speculative systems. For a feature, state the goal and how to verify it.
 - Verify the affected behavior with a check that would catch a regression. Inspect visible changes in play or matched views. Report results and remaining risks. Update only affected contracts or instructions.
 - Use OpenSpec when it helps coordinate complex, long-running work. When splitting work, define interfaces and file ownership. Keep implementation, verification and acceptance distinct. Validate changed specs with `openspec validate <name> --strict` and archive after acceptance.
@@ -42,7 +52,7 @@ Godot 4.7.2 · Forward+ · Jolt Physics
 Keep checks in the background and hide console windows. Ask before opening a visible window unless explicitly requested. Use approved desktop execution for Godot in Codex. Sandboxed Mono can report missing assemblies.
 Use the console executable with `--headless --path <repo>` for logic tests. For GPU checks use [capture.py or round.py](docs/playbook.md#visual-rounds).
 
-F5 or `./run-slime.ps1` starts `play_test` directly on the PCG island. F6 on `pcg_test` reviews generation. Keep both entries single-purpose and free of mode-selection arguments.
+Double-click `run-slime.bat` to open this project in the custom editor. F5 and F6 on either scene start at the kingdom gate with the village on the same island. F7 opens region editing. Keep both entries single-purpose and free of mode-selection arguments.
 
 | Goal | Command |
 |---|---|
@@ -63,7 +73,10 @@ For live Godot inspection, use Godot MCP when connected. If needed, run `./tools
 ## Where to look
 
 - For model creation, editing, asset management or review, use [slime-model](.agents/skills/slime-model/SKILL.md).
-- After editing a model, save its `production/.local/<model>/<part>/draft.blend` and run `python tools/model.py sync <model> <part>` before handoff, even with the board closed. Confirm the returned version, views and GLBs. The board and `python tools/model.py sync --watch` also submit changed drafts after 10 quiet seconds. Rechecking an identical draft adds no version. Report failures. Adoption and acceptance stay manual.
+- At the end of each iteration, save the affected part to `production/.local/<model>/<part>/draft.blend` and run `python tools/model.py sync <model> <part>`, even with the board closed. Confirm its version, views and GLBs before starting the next iteration. For multi-part work, sync and verify every requested part independently. An assembly sync covers only the assembly.
+- Register each part's matching design crops in its profile before sync. Verify that each iteration opens against the correct artwork on the board. Flag mirrored, occluded and unavailable angles. Preserve existing version records when adding review art.
+- The board and `python tools/model.py sync --watch` also submit changed drafts after 10 quiet seconds. Rechecking an identical draft adds no version. Report failures. Adoption and acceptance stay manual.
+- For Git, keep only each unit's review images matching `latest/revision.json`. Explicitly stage those images with `git add -f` and untrack older images with `git rm --cached`, preserving local files. Keep Blender projects and board preview GLBs local. Retain required runtime GLBs and version metadata.
 
 - [Entries and presets](docs/modules/scenes.md) · [Slime physics](docs/modules/slime.md) · [Forms](docs/modules/forms.md) · [Inventory](docs/modules/inventory.md)
 - [Island](docs/modules/islet-environment.md) · [Island AI](docs/modules/island-ai.md) · [Water](docs/modules/water.md) · [Props](docs/modules/procedural-props.md) · [Materials](docs/modules/materials.md) · [Render rig](docs/modules/render-rig.md)

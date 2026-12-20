@@ -3,7 +3,9 @@ extends Node3D
 signal landed(impact_speed_mps: float)
 
 const Preset := preload("res://scripts/gen/preset.gd")
-const REST_MESH := preload("res://assets/models/slime_soft.obj")
+const Sounds := preload("res://data/GameAudio.tres")
+static var _rest_points := PackedVector3Array()
+static var _cells := PackedInt32Array()
 
 var _slime: SoftBody3D
 var _spawn_center := Vector3.ZERO
@@ -15,10 +17,18 @@ func setup(
 		water: Dictionary
 ) -> void:
 	_spawn_center = center
-	_slime = Preset.build("tunable_slime") as SoftBody3D
+	_slime = Preset.build("player_cage") as SoftBody3D
+	_slime.set_drive(Vector3.RIGHT, 1.0, 1.0)
+	var jump := _slime.get_node("JumpSound") as AudioStreamPlayer3D
+	var land := _slime.get_node("SquishSound") as AudioStreamPlayer3D
+	var elemental: bool = profile.id in ["water", "fire"]
+	Sounds.bind_voice(jump, profile.id + "_jump" if elemental else "jump")
+	Sounds.bind_voice(land, profile.id + "_land" if elemental else "squish")
 	var body: Dictionary = profile.body
 	_slime.collision_layer = int(body.collision_layer)
-	_slime.mesh = _rest_mesh(REST_MESH, _radius(profile, volume_ratio))
+	if not _set_volume(_slime, _radius(profile, volume_ratio)):
+		push_error("Invalid player tetrahedral mesh")
+		return
 	_slime.resist_folds = true
 	_slime.total_mass = float(body.mass_kg) * volume_ratio
 	_slime.simulation_precision = int(body.simulation_precision)
@@ -96,12 +106,17 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	# Godot 4.7.2 Jolt copies the configured point radius when leaving a space.
-	# Reattach before the first step, before the launch impulse or crawl pins.
-	if ProjectSettings.get_setting("physics/3d/physics_engine") == "Jolt Physics":
+	# Reattach before the first simulation step.
+	if ProjectSettings.get_setting_with_override("physics/3d/physics_engine") == "Jolt Physics":
 		var rid := _slime.get_physics_rid()
 		var space := PhysicsServer3D.soft_body_get_space(rid)
 		PhysicsServer3D.soft_body_set_space(rid, RID())
 		PhysicsServer3D.soft_body_set_space(rid, space)
+	if DisplayServer.get_name() != "headless":
+		var skin := preload("res://scripts/slime_forms/gel_skin.gd").new()
+		skin.name = "GelSkin"
+		add_child(skin)
+		skin.bind(_slime, body_surface_material())
 
 
 func body_center() -> Vector3:
@@ -118,6 +133,10 @@ func body_extent(direction: Vector3) -> float:
 
 func body_is_grounded() -> bool:
 	return _slime.is_grounded()
+
+
+func touches_water() -> bool:
+	return _slime.touches_water()
 
 
 func body_rid() -> RID:
@@ -163,9 +182,6 @@ func _configure_controls(control: Dictionary) -> void:
 	_slime.squeeze_ground_accel = float(control.squeeze_ground_accel_mps2)
 	_slime.squeeze_blend_rate = float(control.squeeze_blend_rate)
 	_slime.jump_charge_time = float(control.jump_charge_s)
-	_slime.min_jump_speed = float(control.jump_min_speed_mps)
-	_slime.max_jump_speed = float(control.jump_max_speed_mps)
-	_slime.jump_squeeze_acceleration = float(control.jump_squeeze_accel_mps2)
 	_slime.jump_charge_exponent = float(control.jump_charge_exponent)
 	_slime.ground_contact_margin = float(control.ground_margin_m)
 	_slime.jump_support_margin = float(control.jump_support_margin_m)
@@ -182,16 +198,13 @@ static func _radius(profile: Dictionary, volume_ratio: float) -> float:
 	return float(profile.body.radius_m) * pow(volume_ratio, 1.0 / 3.0)
 
 
-static func _rest_mesh(source: Mesh, radius: float) -> Mesh:
-	var scale_factor := 2.0 * radius / source.get_aabb().get_longest_axis_size()
-	if is_equal_approx(scale_factor, 1.0):
-		return source
-	var rest_mesh := ArrayMesh.new()
-	for surface in source.get_surface_count():
-		var arrays := source.surface_get_arrays(surface)
-		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		for index in vertices.size():
-			vertices[index] *= scale_factor
-		arrays[Mesh.ARRAY_VERTEX] = vertices
-		rest_mesh.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays)
-	return rest_mesh
+static func _set_volume(cage: SoftBody3D, radius: float) -> bool:
+	if _cells.is_empty():
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/player_tets.json"))
+		_rest_points = PackedFloat32Array(data.points).to_byte_array().to_vector3_array()
+		_cells = PackedInt32Array(data.cells)
+	var scale_factor := radius * 2.0
+	var points := _rest_points
+	if not is_equal_approx(scale_factor, 1.0):
+		points = Transform3D(Basis.from_scale(Vector3.ONE * scale_factor), Vector3.ZERO) * points
+	return cage.set_tetrahedra(points, _cells)
