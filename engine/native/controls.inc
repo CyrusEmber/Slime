@@ -1,11 +1,166 @@
 auto &motion = static_cast<JPH::SoftBodyMotionProperties &>(*jolt_body->GetMotionPropertiesUnchecked());
 const auto *rest = motion.GetSettings();
 if (rest->mSlimeCage) {
-	extern void slime_exchange(ObjectID, float &, float &, uint64_t, float, uint64_t, float);
 	auto &state = motion.mCage;
 	float height = state.height, softness = state.softness;
-	slime_exchange(get_instance_id(), height, softness, state.steps, state.min_volume, state.contacts, state.slip_loss);
-	if (state.height != height || state.softness != softness) {
+	SlimeSnapshot sample;
+	sample.jolt_version = (JPH_VERSION_MAJOR << 16) | (JPH_VERSION_MINOR << 8) | JPH_VERSION_PATCH;
+	sample.timing = motion.mSlimeTiming;
+	sample.timing.update = space->get_slime_update_ns();
+	motion.mSlimeTiming = {};
+	sample.steps = state.steps;
+	sample.min_volume = state.min_volume;
+	sample.min_total_volume = motion.mSlimeMinTotalVolume;
+	sample.supported = motion.mSlimeSupported;
+	sample.confined = state.confined;
+	sample.contacts = state.contacts;
+	sample.slip_loss = state.slip_loss;
+	sample.particles = int(motion.GetVertices().size());
+	sample.cells = int(rest->mVolumeConstraints.size());
+	sample.fem_cells = int(motion.mSlimePlayer.elements.size());
+	sample.edges = int(rest->mEdgeConstraints.size());
+	sample.target_height = state.height;
+	JPH::Vec3 momentum = JPH::Vec3::sZero();
+	JPH::Vec3 center = JPH::Vec3::sZero(), angular = JPH::Vec3::sZero();
+	for (const auto &v : motion.GetVertices()) {
+		if (v.mInvMass > 0) {
+			sample.mass += 1.0f / v.mInvMass;
+			momentum += v.mVelocity / v.mInvMass;
+			center += v.mPosition / v.mInvMass;
+			angular += v.mPosition.Cross(v.mVelocity) / v.mInvMass;
+		}
+	}
+	if (sample.mass > 0) {
+		const auto &transform = jolt_body->GetCenterOfMassTransform();
+		sample.com_velocity = to_godot(transform.Multiply3x3(momentum / sample.mass));
+		sample.angular_momentum = to_godot(transform.Multiply3x3(angular - (center / sample.mass).Cross(momentum)));
+	}
+	const auto &edges = state.edges.empty() ? rest->mEdgeConstraints : state.edges;
+	for (size_t i = 0; i < edges.size(); ++i) {
+		const auto &original = rest->mEdgeConstraints[i];
+		sample.length_delta = MAX(sample.length_delta, Math::abs(edges[i].mRestLength - original.mRestLength));
+		sample.compliance_delta = MAX(sample.compliance_delta, Math::abs(edges[i].mCompliance - original.mCompliance));
+		sample.compliance = MAX(sample.compliance, edges[i].mCompliance);
+	}
+	if (!motion.mSlimeTrace.empty()) {
+		sample.schedule.resize(int(motion.mSlimeTrace.size()));
+		int64_t *out = sample.schedule.ptrw();
+		for (size_t i = 0; i < motion.mSlimeTrace.size(); ++i)
+			out[i] = motion.mSlimeTrace[i];
+	}
+	for (const auto &r : motion.mSlimeReactions) {
+		if (!r.hits)
+			continue;
+		Dictionary reaction;
+		reaction["target"] = r.target.GetIndexAndSequenceNumber();
+		reaction["hits"] = r.hits;
+		reaction["impulse"] = to_godot(r.impulse);
+		reaction["moment"] = to_godot(r.moment);
+		reaction["expected_spin"] = to_godot(r.expected_spin);
+		reaction["linear"] = to_godot(r.linear);
+		reaction["angular"] = to_godot(r.angular);
+		sample.reactions.push_back(reaction);
+	}
+	auto &player = motion.mSlimePlayer;
+	sample.floor_work = player.floor_work;
+	sample.contact_fraction = player.contact_fraction;
+	sample.strain_rate = player.strain_rate;
+	SlimeDrive drive;
+	slime_exchange(get_instance_id(), height, softness, drive, sample);
+	if (!drive.side.is_zero_approx()) {
+		// Keep the existing normalized stiffness control. The default 0.5 maps to 1200 Pa.
+		player.young = 2400.0f * stiffness_coefficient;
+		const JPH::Vec3 side = to_jolt(drive.side);
+		if (player.side != side || player.width != drive.width || player.height != drive.height ||
+				player.shear != drive.shear || player.belly != drive.belly || player.rear != drive.rear ||
+				player.belly_start != drive.belly_start) {
+			player.side = side;
+			player.width = drive.width;
+			player.shear = drive.shear;
+			player.belly = drive.belly;
+			player.rear = drive.rear;
+			player.belly_start = drive.belly_start;
+			state.height = player.height = drive.height;
+			const JPH::Vec3 up = JPH::Vec3::sAxisY();
+			const JPH::Vec3 forward = side.Cross(up);
+			const float length = 1.0f / (drive.height * drive.width);
+			auto &targets = player.targets;
+			targets.resize(rest->mVertices.size());
+			JPH::Vec3 origin = JPH::Vec3::sZero();
+			float bottom = FLT_MAX;
+			for (const auto &vertex : rest->mVertices) {
+				origin += JPH::Vec3(vertex.mPosition);
+				bottom = MIN(bottom, vertex.mPosition.y);
+			}
+			origin /= float(targets.size());
+			const float radius = MAX(1e-6f, origin.GetY() - bottom);
+			const float belly_top = -radius * drive.belly_start;
+			const float belly_height = radius + belly_top;
+			JPH::Vec3 shift = JPH::Vec3::sZero();
+			for (unsigned i = 0; i < targets.size(); ++i) {
+				JPH::Vec3 p = JPH::Vec3(rest->mVertices[i].mPosition) - origin;
+				if (drive.rear != 0) {
+					// Ramp axial strain across the middle fifth. Its integral gives
+					// travel, and the reciprocal cross-section preserves volume.
+					const float aft = -p.Dot(forward) / radius;
+					const float t = CLAMP((aft + 0.2f) / 0.4f, 0.0f, 1.0f);
+					const float strain = drive.rear * t * t * (3 - 2 * t);
+					const float travel = MAX(0.0f, aft - 0.2f) + 0.4f * t * t * t * (1 - 0.5f * t);
+					const float lateral = 1 / (1 + 0.7f * strain);
+					const float vertical = 1 / ((1 + strain) * lateral);
+					p += side * (p.Dot(side) * (lateral - 1)) + up * (p.GetY() * (vertical - 1))
+							- forward * (radius * drive.rear * travel);
+				}
+				// Slide and shorten the lower slices only. Quadratic travel fades
+				// to zero with zero slope at the muscle boundary. Each slice expands in
+				// area by the inverse vertical derivative to preserve volume.
+				if (p.GetY() < belly_top && belly_height > 0 && (drive.shear != 0 || drive.belly != 0)) {
+					const float depth = (belly_top - p.GetY()) / belly_height;
+					const float spread = 1.0f / Math::sqrt(1.0f - 2.0f * drive.belly * depth);
+					const float travel = belly_height * depth * depth;
+					// In a submerged stroke the middle of the wet band braces
+					// against the tip. Both ends of the correction have zero slope.
+					const float rim = 1.0f - depth;
+					const float shear = drive.belly_start > 0 ? drive.shear * (1.0f - 7.0f * rim * rim) : drive.shear;
+					const JPH::Vec3 offset = (p - up * p.GetY()) * (spread - 1.0f) +
+							(up * drive.belly - forward * shear) * travel;
+					p += offset;
+				}
+				targets[i] = length * p + side * (p.Dot(side) * (drive.width - length)) +
+						up * (p.GetY() * (drive.height - length));
+				shift += targets[i];
+			}
+			// The recovery constraint works in the center frame. Remove the
+			// common translation so only contact can propel the body.
+			if (drive.shear != 0 || drive.belly != 0 || drive.rear != 0) {
+				shift /= float(targets.size());
+				for (auto &target : targets)
+					target -= shift;
+			}
+			// Rebuild the inverse rest matrices only when the active shape changes.
+			// Optimize has already placed the cells in their final solver order.
+			if (!rest->mSlimeBoundary.empty()) {
+				player.elements.resize(rest->mVolumeConstraints.size());
+				for (size_t i = 0; i < player.elements.size(); ++i) {
+					auto &e = player.elements[i];
+					const auto *id = rest->mVolumeConstraints[i].mVertex;
+					const auto a = targets[id[1]] - targets[id[0]];
+					const auto b = targets[id[2]] - targets[id[0]];
+					const auto c = targets[id[3]] - targets[id[0]];
+					const float inv_det = 1.0f / a.Dot(b.Cross(c));
+					e.grad[0] = b.Cross(c) * inv_det;
+					e.grad[1] = c.Cross(a) * inv_det;
+					e.grad[2] = a.Cross(b) * inv_det;
+				}
+			}
+			// For FEM these lengths are actuator diagnostics and broad-phase hints only.
+			if (state.edges.empty())
+				state.edges = rest->mEdgeConstraints;
+			for (auto &edge : state.edges)
+				edge.mRestLength = (targets[edge.mVertex[0]] - targets[edge.mVertex[1]]).Length();
+		}
+	} else if (state.height != height || state.softness != softness) {
+		const uint64_t start = SlimeTiming::now();
 		// Keep the requested strain within a single step of what the cage
 		// actually achieved. A blocked actuator cannot wind up indefinitely.
 		unsigned top = 0, bottom = 0;
@@ -24,26 +179,36 @@ if (rest->mSlimeCage) {
 			// An elastic load at a hard stop should not continue to turn the
 			// cage. Back off to the achieved length until clearance returns.
 			target = MIN(target, MAX(0.5f, achieved + 0.9f * p_step));
-			if (state.confined) {
-				// Keep a small preload against both supports so contact
-				// doesn't alternate between full drive and a free rebound.
-				target = MIN(target, MAX(0.5f, Math::abs(axis.GetY()) / span + 0.15f * p_step));
+			if (motion.mSlimeClearance < FLT_MAX) {
+				// Stop adding work at a fixed gap. The contact pass releases
+				// the limit as soon as either plane is no longer present.
+				target = MIN(target, MAX(0.5f, motion.mSlimeClearance / span));
 			}
 		}
 		state.height = target;
 		state.softness = softness;
-		if (state.edges.empty()) {
-			state.edges = rest->mEdgeConstraints;
+		if (state.height == 1.0f && softness == 1.0f) {
+			// Return to Jolt's exact optimized edges and stop expanding the
+			// broad-phase query for an actuator that is no longer running.
+			state.edges.clear();
+		} else {
+			if (state.edges.empty()) {
+				state.edges = rest->mEdgeConstraints;
+			}
+			float horizontal = 1.0f / Math::sqrt(state.height);
+			JPH::Vec3 stretch(horizontal, state.height, horizontal);
+			for (size_t i = 0; i < state.edges.size(); ++i) {
+				auto &edge = state.edges[i];
+				const auto &original = rest->mEdgeConstraints[i];
+				JPH::Vec3 axis_a(rest->mVertices[edge.mVertex[0]].mPosition);
+				JPH::Vec3 axis_b(rest->mVertices[edge.mVertex[1]].mPosition);
+				const auto delta = axis_a - axis_b;
+				// Preserve the adapter's original shrink factor. Always derive
+				// from rest, never from the previous target.
+				edge.mRestLength = original.mRestLength * ((delta * stretch).Length() / delta.Length());
+				edge.mCompliance = softness * original.mCompliance;
+			}
 		}
-		float horizontal = 1.0f / Math::sqrt(state.height);
-		JPH::Vec3 stretch(horizontal, state.height, horizontal);
-		for (size_t i = 0; i < state.edges.size(); ++i) {
-			auto &edge = state.edges[i];
-			const auto &vertices = rest->mVertices;
-			JPH::Vec3 a(vertices[edge.mVertex[0]].mPosition);
-			JPH::Vec3 b(vertices[edge.mVertex[1]].mPosition);
-			edge.mRestLength = ((a - b) * stretch).Length();
-			edge.mCompliance = softness * rest->mEdgeConstraints[i].mCompliance;
-		}
+		motion.mSlimeTiming.targets = SlimeTiming::now() - start;
 	}
 }

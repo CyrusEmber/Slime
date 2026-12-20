@@ -1,4 +1,12 @@
-param([switch]$Console)
+param([switch]$Console, [switch]$Stock)
+
+if (!$Stock) {
+    $bin = Join-Path $PSScriptRoot '../engine/.build/godot-4.7.2-stable/bin'
+    $suffix = if ($Console) { '.console.exe' } else { '.exe' }
+    $engine = Join-Path $bin "godot.windows.editor.x86_64.player.mono$suffix"
+    if (Test-Path -LiteralPath $engine -PathType Leaf) { return (Resolve-Path -LiteralPath $engine).Path }
+    throw 'SlimeCage3D is required. Run ./engine/build.ps1 first.'
+}
 
 $base = 'Godot_v4.7.2-stable_mono_win64'
 $name = if ($Console) { "${base}_console.exe" } else { "$base.exe" }

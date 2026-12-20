@@ -9,16 +9,76 @@ class SlimeContactGroup {
 				&& x.GetCollisionGroup().CanCollide(y.GetCollisionGroup());
 	}
 
-	static AABox Swept(const Context &c) {
-		AABox box = c.mBody->GetWorldSpaceBounds();
+	static AABox Swept(const Body &body, const Motion &motion, float dt) {
+		AABox box = body.GetWorldSpaceBounds();
 		float speed = 0;
-		for (const auto &v : c.mMotionProperties->GetVertices())
+		for (const auto &v : motion.GetVertices())
 			speed = max(speed, v.mVelocity.LengthSq());
-		box.ExpandBy(Vec3::sReplicate(sqrt(speed) * c.mDeltaTime + c.mMotionProperties->GetVertexRadius()));
+		box.ExpandBy(Vec3::sReplicate(sqrt(speed) * dt + motion.GetVertexRadius()));
 		return box;
 	}
 
 	#include "particle_tet.inc"
+	#include "player.inc"
+	#include "fem.inc"
+
+	// A sequence of edge/volume projections can introduce a small rigid
+	// rotation even though every individual correction is internal. Remove
+	// only the translation and rotation added *since* Jolt's prediction.
+	// Use previous positions as lever arms: x1 x (x1-x0) = x0 x (x1-x0).
+	static void BalanceActuation(Motion &m, float dt) {
+		if (m.mCage.edges.empty())
+			return;
+		Vec3 center = Vec3::sZero();
+		float mass = 0;
+		for (const auto &v : m.GetVertices()) {
+			if (v.mInvMass <= 0)
+				return; // Pins can supply external torque.
+			center += v.mPreviousPosition / v.mInvMass;
+			mass += 1.0f / v.mInvMass;
+		}
+		center /= mass;
+		Vec3 shift = Vec3::sZero(), turn = Vec3::sZero();
+		Mat44 inertia = Mat44::sZero();
+		for (const auto &v : m.GetVertices()) {
+			Vec3 r = v.mPreviousPosition - center;
+			Vec3 correction = (v.mPosition - v.mPreviousPosition - dt * v.mVelocity) / v.mInvMass;
+			shift += correction;
+			turn += r.Cross(correction);
+			inertia += (Mat44::sScale(r.LengthSq()) - Mat44::sOuterProduct(r, r)) * (1.0f / v.mInvMass);
+		}
+		Mat44 inverse;
+		if (!inverse.SetInversed3x3(inertia))
+			return;
+		shift /= mass;
+		Vec3 angle = inverse.Multiply3x3(turn);
+		for (auto &v : m.GetVertices())
+			v.mPosition -= shift + angle.Cross(v.mPreviousPosition - center);
+	}
+
+	static void CheckVolume(Motion &m) {
+		float current = 0, rest = 0;
+		for (const auto &v : m.GetVertices())
+			if (!std::isfinite(v.mPosition.LengthSq()) || !std::isfinite(v.mVelocity.LengthSq())) {
+				m.mCage.min_volume = -1;
+				return;
+			}
+		for (const auto &cell : m.GetSettings()->mVolumeConstraints) {
+			auto point = [&](int i) { return m.GetVertex(cell.mVertex[i]).mPosition; };
+			Vec3 o = point(0);
+			float six = (point(1) - o).Dot((point(2) - o).Cross(point(3) - o));
+			float ratio = six / cell.mSixRestVolume;
+			if (!std::isfinite(ratio) || ratio <= 0) {
+				m.mCage.min_volume = -1;
+				return;
+			}
+			m.mCage.min_volume = min(m.mCage.min_volume, ratio);
+			current += six;
+			rest += cell.mSixRestVolume;
+		}
+		float total = current / rest;
+		m.mSlimeMinTotalVolume = std::isfinite(total) ? min(m.mSlimeMinTotalVolume, total) : -1;
+	}
 
 public:
 	// Called before contexts are allocated. Only the prepare job writes
@@ -30,11 +90,7 @@ public:
 			auto *mp = static_cast<Motion *>(source.GetMotionProperties());
 			if (!mp->GetSettings()->mSlimeCage)
 				continue;
-			AABox area = source.GetWorldSpaceBounds();
-			float speed = 0;
-			for (const auto &v : mp->GetVertices())
-				speed = max(speed, v.mVelocity.LengthSq());
-			area.ExpandBy(Vec3::sReplicate(sqrt(speed) * dt));
+			AABox area = Swept(source, *mp, dt);
 			AllHitCollisionCollector<CollideShapeBodyCollector> hits;
 			world.GetBroadPhaseQuery().CollideAABox(area, hits);
 			for (const auto &id : hits.mHits) {
@@ -52,16 +108,23 @@ public:
 	}
 
 	static void Prepare(Context *all, uint count, const PhysicsSystem &world) {
-		// Contexts are job-local to this world step. Freeze ownership before
-		// collision jobs launch. No shared writes during the simulation pass.
+		// Jolt sorted active bodies by ID. Visit each unordered pair once,
+		// keeping only higher indices on the lower endpoint for this tick.
+		uint64 start = SlimeTiming::now();
+		Array<AABox> bounds;
+		Array<uint> cages;
 		for (uint i = 0; i < count; ++i) {
 			if (!all[i].mMotionProperties->GetSettings()->mSlimeCage)
 				continue;
 			all[i].mSlimeLeader = int(i);
-			const AABox bounds = Swept(all[i]);
-			for (uint j = 0; j < i; ++j) {
-				if (all[j].mSlimeLeader < 0 || !Allowed(all[i], all[j], world) || !bounds.Overlaps(Swept(all[j])))
+			auto &m = *all[i].mMotionProperties;
+			m.mSlimePartners.clear();
+			const AABox box = Swept(*all[i].mBody, m, all[i].mDeltaTime);
+			for (size_t n = 0; n < cages.size(); ++n) {
+				uint j = cages[n];
+				if (!box.Overlaps(bounds[n]) || !Allowed(all[i], all[j], world))
 					continue;
+				all[j].mMotionProperties->mSlimePartners.push_back(i);
 				int old = all[j].mSlimeLeader;
 				int leader = all[i].mSlimeLeader;
 				if (old != leader)
@@ -69,10 +132,21 @@ public:
 						if (all[k].mSlimeLeader == old)
 							all[k].mSlimeLeader = leader;
 			}
+			cages.push_back(i);
+			bounds.push_back(box);
 		}
+		if (!cages.empty())
+			all[cages.front()].mMotionProperties->mSlimeTiming.pairs = SlimeTiming::now() - start;
 	}
 
-	static void Solve(Context *all, uint count, uint leader, const PhysicsSystem &world) {
+	static void Solve(Context *all, uint count, uint leader, const PhysicsSystem &world, uint job) {
+		// A single simulation job owns every phase of this component.
+		// Duplicate dispatch must never start a second writer.
+		if (all[leader].mSlimeClaims.fetch_add(1, memory_order_relaxed) != 0)
+			return;
+		auto &timing = all[leader].mMotionProperties->mSlimeTiming;
+		const bool probing = SlimeTiming::enabled();
+		uint64 dispatch = SlimeTiming::now();
 		Array<Context *> group;
 		uint steps = 1;
 		for (uint i = 0; i < count; ++i)
@@ -80,47 +154,91 @@ public:
 				group.push_back(all + i);
 				steps = max(steps, all[i].mMotionProperties->GetNumIterations());
 			}
-		std::sort(group.begin(), group.end(), [](Context *a, Context *b) {
-			return a->mBody->GetID() < b->mBody->GetID();
-		});
+		auto id = [](const Context &c) { return c.mBody->GetID().GetIndexAndSequenceNumber(); };
 		for (auto *c : group) {
 			auto &m = *c->mMotionProperties;
+			m.mSlimeTiming.wait = dispatch - m.mSlimeTiming.stamp;
+			m.mSlimePlayer.floor_work = 0;
+			m.mSlimePlayer.contact_fraction = 0;
+			m.mSlimePlayer.strain_rate = 0;
+			if (probing) {
+				m.mSlimeReactions.clear();
+				m.mSlimeReactions.resize(m.mCollidingShapes.size());
+				auto &trace = m.mSlimeTrace;
+				trace.clear();
+				trace.push_back(id(*c));
+				trace.push_back(id(all[leader]));
+				trace.push_back(job);
+				trace.push_back(uint(group.size()));
+				trace.push_back(uint(m.mSlimePartners.size()));
+				for (uint peer : m.mSlimePartners)
+					trace.push_back(id(all[peer]));
+			}
 			c->mSubStepDeltaTime = c->mDeltaTime / float(steps);
+			uint64 start = SlimeTiming::now();
 			m.DetermineCollisionPlanes(0, uint(m.GetVertices().size()));
 			for (auto &sensor : m.mCollidingSensors)
 				m.DetermineSensorCollisions(sensor);
+			m.mSlimeTiming.query += SlimeTiming::now() - start;
 		}
 		Array<Contact> contacts;
+		uint order = 0;
 		for (uint step = 0; step < steps; ++step) {
 			contacts.clear();
+			uint64 start = SlimeTiming::now();
 			for (auto *c : group) {
 				auto &m = *c->mMotionProperties;
 				c->mNextIteration.store(step + 1, memory_order_relaxed);
 				m.StartNextIteration(*c);
-				for (uint g = 0; g < m.GetSettings()->mUpdateGroups.size(); ++g)
-					m.ProcessGroup(*c, g);
+				if (!m.mSlimePlayer.elements.empty()) {
+					SolvePlayerFEM(m, c->mSubStepDeltaTime);
+				} else {
+					for (uint g = 0; g < m.GetSettings()->mUpdateGroups.size(); ++g)
+						m.ProcessGroup(*c, g);
+				}
+				if (!m.mSlimePlayer.targets.empty())
+					DrivePlayer(m, *c, steps);
+				else
+					BalanceActuation(m, c->mSubStepDeltaTime);
+				if (probing) {
+					m.mSlimeTrace.push_back(step);
+					m.mSlimeTrace.push_back(++order);
+				}
 			}
-			for (uint i = 0; i < group.size(); ++i)
-				for (uint j = i + 1; j < group.size(); ++j)
-					if (Allowed(*group[i], *group[j], world)) {
-						Project(*group[i], *group[j], contacts);
-						Project(*group[j], *group[i], contacts);
-					}
+			uint64 projected = SlimeTiming::now();
+			timing.internal += projected - start;
+			uint begin = ++order;
+			for (auto *c : group)
+				for (uint peer : c->mMotionProperties->mSlimePartners) {
+					Project(*c, all[peer], contacts);
+					Project(all[peer], *c, contacts);
+				}
+			uint end = ++order;
+			uint64 response = SlimeTiming::now();
+			timing.contact += response - projected;
 			for (auto *c : group) {
 				auto &m = *c->mMotionProperties;
 				m.ApplyCollisionConstraintsAndUpdateVelocities(*c);
-				++m.mCage.steps;
-				for (const auto &cell : m.GetSettings()->mVolumeConstraints) {
-					auto point = [&](int i) { return m.GetVertex(cell.mVertex[i]).mPosition; };
-					Vec3 o = point(0);
-					float ratio = (point(1)-o).Dot((point(2)-o).Cross(point(3)-o)) / cell.mSixRestVolume;
-					m.mCage.min_volume = ratio > 0 ? min(m.mCage.min_volume, ratio) : -1;
+				if (probing) {
+					m.mSlimeTrace.push_back(begin);
+					m.mSlimeTrace.push_back(end);
+					m.mSlimeTrace.push_back(++order);
 				}
+				++m.mCage.steps;
 			}
 			// Jolt reconstructs velocities from positions. Friction applied
 			// earlier would be lost. No lambdas survive a substep boundary.
+			uint64 friction = SlimeTiming::now();
+			timing.response += friction - response;
 			for (const auto &contact : contacts)
 				contact.ApplyFriction();
+			timing.contact += SlimeTiming::now() - friction;
+			++order;
+			for (auto *c : group) {
+				CheckVolume(*c->mMotionProperties);
+				if (probing)
+					c->mMotionProperties->mSlimeTrace.push_back(order);
+			}
 		}
 		// Jolt 5.5 compares max_v_sq directly to a speed in m/s.
 		// Convert units only for the opt-in cage's sleep test.
@@ -129,14 +247,34 @@ public:
 		for (auto *c : group) {
 			auto &m = *c->mMotionProperties;
 			bool floor = false, roof = false;
+			float lower = -FLT_MAX, upper = FLT_MAX;
 			for (auto &vertex : m.GetVertices()) {
 				if (vertex.mHasContact) {
 					float y = vertex.mCollisionPlane.GetNormal().GetY();
 					floor |= y > 0.7f;
 					roof |= y < -0.7f;
 				}
+				// Retain the hard stop even on a tick with zero impulse. Only
+				// parallel, fixed planes bound the vertical actuator this way.
+				int shape = vertex.mCollidingShapeIndex;
+				if (shape < 0 || m.mCollidingShapes[shape].mMotionType != EMotionType::Static)
+					continue;
+				const Plane &plane = vertex.mCollisionPlane;
+				float y = plane.GetNormal().GetY();
+				if (abs(y) < 0.999f)
+					continue;
+				float stop = vertex.mPosition.GetY() - (plane.SignedDistance(vertex.mPosition) - m.GetVertexRadius()) / y;
+				if (y > 0)
+					lower = max(lower, stop);
+				else
+					upper = min(upper, stop);
 			}
 			m.mCage.confined = floor && roof;
+			if ((m.mCage.confined || m.mSlimeClearance < FLT_MAX) && lower > -FLT_MAX && upper < FLT_MAX && lower < upper)
+				m.mSlimeClearance = upper - lower;
+			else
+				m.mSlimeClearance = FLT_MAX;
+			m.mSlimeSupported = floor;
 			m.UpdateSoftBodyState(*c, cage_settings);
 			// Native soft-body sleep checks only inspect the per-body flag.
 			// Respect the world's switch, including conservation fixtures.
@@ -144,5 +282,47 @@ public:
 				c->mCanSleep = ECanSleep::CannotSleep;
 			c->mState.store(Context::EState::Done, memory_order_release);
 		}
+		uint64 done = SlimeTiming::now();
+		for (auto *c : group)
+			c->mMotionProperties->mSlimeTiming.stamp = done;
+	}
+
+	// Jolt finalizes only after every simulation job has returned.
+	static void Finish(Context &c, BodyInterface &bodies) {
+		if (c.mSlimeLeader < 0)
+			return;
+		auto &m = *c.mMotionProperties;
+		m.mSlimePartners.clear();
+		if (!SlimeTiming::enabled())
+			return;
+		uint64 start = SlimeTiming::now();
+		m.mSlimeTiming.wait += start - m.mSlimeTiming.stamp;
+		m.mSlimeTiming.stamp = start;
+		m.mSlimeTrace.push_back(c.mSlimeClaims.load(memory_order_relaxed));
+		for (size_t i = 0; i < m.mSlimeReactions.size(); ++i) {
+			auto &r = m.mSlimeReactions[i];
+			if (!r.hits)
+				continue;
+			r.target = m.mCollidingShapes[i].mBodyID;
+			bodies.GetLinearAndAngularVelocity(r.target, r.linear, r.angular);
+			r.expected_spin = bodies.GetInverseInertia(r.target).Multiply3x3(r.moment);
+		}
+	}
+
+	// Finalization is serial. Bracket just this cage's native writeback,
+	// before the next cage can contribute to the same rigid body.
+	static void AfterWrite(Context &c, BodyInterface &bodies) {
+		if (c.mSlimeLeader < 0 || !SlimeTiming::enabled())
+			return;
+		for (auto &r : c.mMotionProperties->mSlimeReactions) {
+			if (!r.hits)
+				continue;
+			Vec3 linear, angular;
+			bodies.GetLinearAndAngularVelocity(r.target, linear, angular);
+			r.linear = linear - r.linear;
+			r.angular = angular - r.angular;
+		}
+		auto &timing = c.mMotionProperties->mSlimeTiming;
+		timing.writeback = SlimeTiming::now() - timing.stamp;
 	}
 };

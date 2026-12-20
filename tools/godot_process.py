@@ -1,6 +1,8 @@
 """Bound Windows Godot output and the lifetime of its console wrapper and engine."""
 from contextlib import ExitStack
 import os
+from pathlib import Path
+import shutil
 import subprocess
 import time
 import uuid
@@ -8,10 +10,30 @@ import uuid
 OUTPUT_LIMIT = 4 * 1024 * 1024
 
 
+def game_executable():
+    override = os.environ.get("GODOT", "").strip()
+    if override:
+        return override
+    if os.name == "nt":
+        root = Path(__file__).resolve().parent.parent
+        exe = root / "engine/.build/godot-4.7.2-stable/bin/godot.windows.editor.x86_64.player.mono.console.exe"
+        if exe.is_file():
+            return str(exe)
+        raise SystemExit("SlimeCage3D is required. Run ./engine/build.ps1 first.")
+    return shutil.which("godot") or shutil.which("godot4")
+
+
 def run(command, cwd, timeout, *, hidden_desktop=False):
+    # Headless Godot already uses Dummy. Give GPU checks the same silent output.
+    if hidden_desktop:
+        options = command[:command.index("--")] if "--" in command else command
+        if "--audio-driver" not in options:
+            command = [command[0], "--audio-driver", "Dummy", *command[1:]]
+    # Only the verification child inherits this flag. Editor runs keep normal input.
+    env = dict(os.environ, SLIME_AUTOMATION="1")
     if os.name != "nt":
         return subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              timeout=timeout)
+                              timeout=timeout, env=env)
 
     import msvcrt
     try:
@@ -51,7 +73,7 @@ def run(command, cwd, timeout, *, hidden_desktop=False):
         os.set_handle_inheritable(int(writer), True)
         process, thread, _, _ = win32process.CreateProcess(
             None, subprocess.list2cmdline(command), None, None, True,
-            win32con.CREATE_NO_WINDOW | win32con.CREATE_SUSPENDED, None, str(cwd), startup)
+            win32con.CREATE_NO_WINDOW | win32con.CREATE_SUSPENDED, env, str(cwd), startup)
         stack.callback(process.Close)
         stack.callback(thread.Close)
         try:

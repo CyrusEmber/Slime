@@ -9,6 +9,7 @@ physics = root / "thirdparty/jolt_physics/Jolt/Physics"
 soft = physics / "SoftBody"
 system = physics / "PhysicsSystem.cpp"
 adapter = root / "modules/jolt_physics/objects/jolt_soft_body_3d.cpp"
+space = root / "modules/jolt_physics/spaces/jolt_space_3d.cpp"
 
 
 def include(name, folder=physics):
@@ -16,6 +17,54 @@ def include(name, folder=physics):
 
 
 changes = [
+    # After driver shutdown there is no next mix to retire fading or paused streams.
+    (root / "servers/audio/audio_server.cpp",
+     "\tfor (int i = 0; i < buses.size(); i++) {\n\t\tmemdelete(buses[i]);\n\t}\n\n\tbuses.clear();",
+     "\tfor (AudioStreamPlaybackListNode *playback : playback_list) {\n"
+     "\t\t_delete_stream_playback_list_node(playback);\n"
+     "\t}\n"
+     "\tplayback_list.maybe_cleanup();\n\n"),
+    (space.with_suffix(".h"), "float last_step = 0.0f;", "uint64_t slime_update_ns = 0;\n\t"),
+    (space.with_suffix(".h"), "float get_last_step() const",
+     "uint64_t get_slime_update_ns() const { return slime_update_ns; }\n\t"),
+    (space, '#include "jolt_space_3d.h"', include("timing.h", space.parent) + "\n"),
+    (space, "const JPH::EPhysicsUpdateError update_error = physics_system->Update",
+     "const uint64_t slime_start = SlimeTiming::now();\n\t"),
+    (space, "if ((update_error & JPH::EPhysicsUpdateError::ManifoldCacheFull)",
+     "slime_update_ns = SlimeTiming::now() - slime_start;\n\t"),
+    (soft / "SoftBodyMotionProperties.h", "JPH_NAMESPACE_BEGIN", include("timing.h", soft) + "\n"),
+    (soft / "SoftBodyMotionProperties.cpp", "struct Collector : public CollideShapeBodyCollector",
+     """const uint64 start = mSettings->mSlimeCage? SlimeTiming::now() : 0;
+    JPH_SCOPE_EXIT([&] {
+        if (start) {
+            mSlimeTiming.stamp = SlimeTiming::now();
+            mSlimeTiming.query = mSlimeTiming.stamp - start;
+        }
+    });
+    """),
+    (adapter, '#include "jolt_soft_body_3d.h"', include("snapshot.h", adapter.parent) + "\n"),
+    (soft / "SoftBodyMotionProperties.cpp", "// Apply restitution (equation 35)\n\t\t\t\t\t\tv.mVelocity -= v_normal;",
+     """if (!mSlimePlayer.targets.empty() && contact_normal.GetY() > 0.55f)
+                        {
+                            // Actual work removed by Jolt's static friction impulse over this substep.
+                            const float after = (v.mVelocity - v_normal).LengthSq();
+                            mSlimePlayer.floor_work += 0.5f * max(0.0f, v_tangential.LengthSq() - after) / v.mInvMass;
+                            mSlimePlayer.contact_fraction += dt / (inContext.mDeltaTime * float(mSettings->mSlimeSurfaceCount));
+                        }
+                        """),
+    (soft / "SoftBodyMotionProperties.h", "using Vertex = SoftBodyVertex;",
+     include("diagnostics.inc", soft) + "\n\t"),
+    (soft / "SoftBodyMotionProperties.cpp", "// Apply impulse to rigid body",
+     """if (!mSlimeReactions.empty())
+                            {
+                                auto &sample = mSlimeReactions[v.mCollidingShapeIndex];
+                                ++sample.hits;
+                                sample.impulse += inContext.mCenterOfMassTransform.Multiply3x3(p);
+                                sample.moment += inContext.mCenterOfMassTransform.Multiply3x3(r2.Cross(p));
+                            }
+                            """),
+    (system, "// Update the position\n\t\tsb_ctx->mBody->SetPositionAndRotationInternal",
+     "SlimeContactGroup::AfterWrite(*sb_ctx, GetBodyInterfaceNoLock());\n\t\t"),
     (soft / "SoftBodyMotionProperties.cpp", "local_bounds.ExpandBy(Vec3::sReplicate(mVertexRadius));",
      """// Include actuator travel that the velocity predictor cannot see.
     if (!mCage.edges.empty())
@@ -45,6 +94,10 @@ changes = [
     """),
     (adapter, "return settings;", include("reference.inc", adapter.parent) + "\n\t"),
     (soft / "SoftBodyUpdateContext.h", "// Input", "int mSlimeLeader = -1;\n\t"),
+    (soft / "SoftBodyUpdateContext.h", "// State of the update", "atomic<uint> mSlimeClaims { 0 };\n\t"),
+    (soft / "SoftBodyMotionProperties.h", "/// Initialize the soft body motion properties", """Array<uint> mSlimePartners;
+    Array<uint32> mSlimeTrace;
+    """),
     (soft / "SoftBodyMotionProperties.h", "friend class SoftBodyManifold;",
      "friend class SlimeContactGroup;\n\t"),
     (adapter, "float multiplier = 1.0f - shrinking_factor;",
@@ -60,7 +113,7 @@ changes = [
     {
         auto *contexts = ioContext->mSoftBodyUpdateContexts;
         if (contexts[i].mSlimeLeader == int(i))
-            SlimeContactGroup::Solve(contexts, num_soft_bodies, i, *this);
+            SlimeContactGroup::Solve(contexts, num_soft_bodies, i, *this, inThreadIndex);
     }
 
     """),
@@ -72,14 +125,25 @@ changes = [
             }
 
             """),
+    (system, "// Apply the rigid body velocity deltas",
+     "SlimeContactGroup::Finish(*sb_ctx, GetBodyInterfaceNoLock());\n\t\t"),
 ]
 
 
 def apply(reverse):
     sources = {}
+    # Upgrade checkouts that already contain the original job hook.
+    previous = b"SlimeContactGroup::Solve(contexts, num_soft_bodies, i, *this);"
+    current = b"SlimeContactGroup::Solve(contexts, num_soft_bodies, i, *this, inThreadIndex);"
+    sources[system] = system.read_bytes().replace(previous, current)
+    sources[system] = sources[system].replace(b"SlimeContactGroup::Finish(*sb_ctx);",
+                                           b"SlimeContactGroup::Finish(*sb_ctx, GetBodyInterfaceNoLock());")
     for file, anchor, hook in changes:
         src = sources.get(file, file.read_bytes())
         a, h = anchor.encode(), hook.encode()
+        if anchor == "// Apply impulse to rigid body":
+            previous = h.replace(b"!mSlimeReactions.empty()", b"mSettings->mSlimeCage")
+            src = src.replace(previous + a, a)
         if src.count(a) != 1:
             raise ValueError(f"Upstream changed in {file.name}: {anchor}")
         if reverse:

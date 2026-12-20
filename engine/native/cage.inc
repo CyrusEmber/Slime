@@ -1,6 +1,7 @@
 // Insert after Jolt generates the skin edges, before Optimize remaps them.
 // Explicit volume assets use their own edges, without surface shear diagonals.
 extern bool slime_is_cage(ObjectID);
+extern bool slime_is_player(ObjectID);
 extern bool slime_topology(ObjectID, PackedVector3Array &, PackedInt32Array &, PackedInt32Array &, PackedInt32Array &);
 PackedVector3Array points;
 PackedInt32Array cells, surface, opposite;
@@ -52,6 +53,7 @@ if (slime_topology(get_instance_id(), points, cells, surface, opposite)) {
 		center += JPH::Vec3(v.mPosition);
 	}
 	const unsigned count = (unsigned)physics_vertices.size();
+	const bool player = slime_is_player(get_instance_id());
 	settings->mSlimeSurfaceCount = count;
 	ERR_FAIL_COND_V(count < 4, nullptr);
 	center /= float(count);
@@ -59,17 +61,18 @@ if (slime_topology(get_instance_id(), points, cells, surface, opposite)) {
 		const unsigned *ids = face.mVertex;
 		auto local = [&](unsigned i) { return JPH::Vec3(physics_vertices[i].mPosition) - center; };
 		const float det = local(ids[0]).Dot(local(ids[1]).Cross(local(ids[2])));
-		if (det <= 1e-9f) {
+		if (!Math::is_finite(det) || det <= 1e-9f) {
 			delete settings;
 			ERR_FAIL_V_MSG(nullptr, "SlimeCage3D requires an outward, convex, nondegenerate skin.");
 		}
-		settings->mVolumeConstraints.emplace_back(count, ids[0], ids[1], ids[2], 1e-7f);
+		settings->mVolumeConstraints.emplace_back(count, ids[0], ids[1], ids[2], player ? 0.00015f : 1e-7f);
 	}
 	JPH::Float3 origin;
 	center.StoreFloat3(&origin);
 	physics_vertices.emplace_back(origin);
 	for (unsigned i = 0; i < count; ++i) {
-		settings->mEdgeConstraints.emplace_back(i, count, inverse_stiffness);
+		// Hundreds of spokes share one center. Distribute radial stiffness over the fan.
+		settings->mEdgeConstraints.emplace_back(i, count, player ? inverse_stiffness * count : inverse_stiffness);
 	}
 	settings->CalculateEdgeLengths();
 	settings->CalculateVolumeConstraintVolumes();

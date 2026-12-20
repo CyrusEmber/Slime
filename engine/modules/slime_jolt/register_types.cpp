@@ -1,6 +1,7 @@
 #include "register_types.h"
 
 #include "slime_cage_3d.h"
+#include "../../native/snapshot.h"
 #include "core/os/mutex.h"
 #include "core/object/class_db.h"
 #include "core/object/worker_thread_pool.h"
@@ -15,10 +16,8 @@ struct CageState {
 	PackedInt32Array opposite;
 	float height = 1;
 	float softness = 1;
-	uint64_t substeps = 0;
-	float min_volume = 1;
-	uint64_t contacts = 0;
-	float slip_loss = 0;
+	SlimeDrive drive;
+	SlimeSnapshot sample;
 };
 HashMap<ObjectID, CageState> registered_cages;
 }
@@ -26,6 +25,12 @@ HashMap<ObjectID, CageState> registered_cages;
 bool slime_is_cage(ObjectID p_id) {
 	MutexLock lock(registry_mutex);
 	return registered_cages.has(p_id);
+}
+
+bool slime_is_player(ObjectID id) {
+	MutexLock lock(registry_mutex);
+	const CageState *state = registered_cages.getptr(id);
+	return state && !state->drive.side.is_zero_approx();
 }
 
 SlimeCage3D::SlimeCage3D() {
@@ -41,7 +46,35 @@ SlimeCage3D::~SlimeCage3D() {
 void SlimeCage3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_tetrahedra", "points", "cells"), &SlimeCage3D::set_tetrahedra);
 	ClassDB::bind_method(D_METHOD("set_stretch", "height", "softness"), &SlimeCage3D::set_stretch);
+	ClassDB::bind_method(D_METHOD("set_drive", "side", "width", "height", "shear", "belly_compression", "rear_strain", "belly_start"),
+			&SlimeCage3D::set_drive, DEFVAL(0.0f), DEFVAL(0.0f), DEFVAL(0.0f), DEFVAL(0.0f));
 	ClassDB::bind_method(D_METHOD("get_metrics"), &SlimeCage3D::get_metrics);
+}
+
+// Enable active reference deformation before adding the body to its physics space.
+void SlimeCage3D::set_drive(Vector3 p_side, float p_width, float p_height, float p_shear, float p_belly,
+		float p_rear, float p_belly_start) {
+	p_side.y = 0;
+	ERR_FAIL_COND(!Math::is_finite(p_shear) || !Math::is_finite(p_belly) || !Math::is_finite(p_rear));
+	ERR_FAIL_COND(!Math::is_finite(p_belly_start));
+	ERR_FAIL_COND(!p_side.is_finite() || p_side.is_zero_approx() || !Math::is_finite(p_width) || !Math::is_finite(p_height));
+	{
+		MutexLock lock(registry_mutex);
+		SlimeDrive &drive = registered_cages[get_instance_id()].drive;
+		const Vector3 side = p_side.normalized();
+		if (drive.side.is_equal_approx(side) && drive.width == p_width && drive.height == p_height &&
+				drive.shear == p_shear && drive.belly == p_belly && drive.rear == p_rear && drive.belly_start == p_belly_start)
+			return;
+		drive.shear = CLAMP(p_shear, -0.5f, 0.5f);
+		drive.belly = CLAMP(p_belly, 0.0f, 0.25f);
+		drive.rear = CLAMP(p_rear, -0.25f, 0.35f);
+		drive.belly_start = CLAMP(p_belly_start, 0.0f, 1.0f);
+		drive.side = side;
+		drive.width = CLAMP(p_width, 0.2f, 2.0f);
+		drive.height = CLAMP(p_height, 0.35f, 2.0f);
+	}
+	if (is_inside_tree())
+		PhysicsServer3D::get_singleton()->soft_body_set_state(get_physics_rid(), PhysicsServer3D::BODY_STATE_SLEEPING, false);
 }
 
 void SlimeCage3D::set_stretch(float p_height, float p_softness) {
@@ -61,13 +94,45 @@ Dictionary SlimeCage3D::get_metrics() const {
 	MutexLock lock(registry_mutex);
 	const CageState &state = registered_cages[get_instance_id()];
 	Dictionary d;
-	d["steps"] = state.substeps;
-	d["min_volume"] = state.min_volume;
-	d["contacts"] = state.contacts;
-	d["slip_loss"] = state.slip_loss;
+	d["jolt_version"] = state.sample.jolt_version;
+	d["steps"] = state.sample.steps;
+	d["min_volume"] = state.sample.min_volume;
+	d["min_total_volume"] = state.sample.min_total_volume;
+	d["supported"] = state.sample.supported;
+	d["confined"] = state.sample.confined;
+	d["contacts"] = state.sample.contacts;
+	d["slip_loss"] = state.sample.slip_loss;
+	d["floor_work"] = state.sample.floor_work;
+	d["contact_fraction"] = state.sample.contact_fraction;
+	d["strain_rate"] = state.sample.strain_rate;
 	d["workers"] = WorkerThreadPool::get_singleton()->get_thread_count();
-	d["particles"] = state.points.size();
-	d["cells"] = state.cells.size() / 4;
+	d["schedule"] = state.sample.schedule;
+	d["reactions"] = state.sample.reactions.duplicate(true);
+	d["particles"] = state.sample.particles ? state.sample.particles : state.points.size();
+	d["fem_cells"] = state.sample.fem_cells;
+	d["cells"] = state.sample.cells ? state.sample.cells : state.cells.size() / 4;
+	d["edges"] = state.sample.edges;
+	d["mass"] = state.sample.mass;
+	d["com_velocity"] = state.sample.com_velocity;
+	d["angular_momentum"] = state.sample.angular_momentum;
+	d["target_height"] = state.sample.target_height;
+	d["length_delta"] = state.sample.length_delta;
+	d["compliance_delta"] = state.sample.compliance_delta;
+	d["compliance"] = state.sample.compliance;
+	const auto &time = state.sample.timing;
+	if (time.update) {
+		Dictionary ns;
+		ns["targets"] = time.targets;
+		ns["pairs"] = time.pairs;
+		ns["query"] = time.query;
+		ns["internal"] = time.internal;
+		ns["contact"] = time.contact;
+		ns["response"] = time.response;
+		ns["writeback"] = time.writeback;
+		ns["wait"] = time.wait;
+		ns["update"] = time.update;
+		d["ns"] = ns;
+	}
 	d["surface"] = state.surface;
 	d["faces"] = state.opposite.size();
 	return d;
@@ -90,16 +155,14 @@ bool slime_topology(ObjectID id, PackedVector3Array &points, PackedInt32Array &c
 #include "topology.inc"
 
 // The adapter snapshots commands before native jobs run. No worker touches a node.
-void slime_exchange(ObjectID p_id, float &r_height, float &r_softness, uint64_t p_steps, float p_min, uint64_t p_contacts, float p_slip_loss) {
+void slime_exchange(ObjectID p_id, float &r_height, float &r_softness, SlimeDrive &r_drive, const SlimeSnapshot &p_sample) {
 	MutexLock lock(registry_mutex);
 	CageState *state = registered_cages.getptr(p_id);
 	if (state) {
-		state->substeps = p_steps;
-		state->min_volume = p_min;
-		state->contacts = p_contacts;
-		state->slip_loss = p_slip_loss;
+		state->sample = p_sample;
 		r_height = state->height;
 		r_softness = state->softness;
+		r_drive = state->drive;
 	}
 }
 

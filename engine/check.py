@@ -1,58 +1,89 @@
 """Run from tools/with-temp.ps1 with the supplied scratch directory."""
 import json
-import configparser
 import math
+import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
-base = Path(__file__).resolve().parent
-exe = base / ".build/godot-4.7.2-stable/bin/godot.windows.editor.x86_64.mono.console.exe"
-work = Path(sys.argv[1])
-shutil.copyfile(base / "probe.gd", work / "probe.gd")
-shutil.copyfile(base / "probe_skin.gd", work / "probe_skin.gd")
-shutil.copyfile(base / "stress.gd", work / "stress.gd")
-shutil.copyfile(base / "lifetime.gd", work / "lifetime.gd")
-shutil.copyfile(base / "tet_probe.gd", work / "tet_probe.gd")
-config = configparser.ConfigParser(interpolation=None)
-config.read(base.parent / "assets/models/slime_soft.obj.import", encoding="utf8")
-skin = base.parent / json.loads(config["remap"]["path"]).removeprefix("res://")
-if not skin.is_file():
-    sys.exit("Missing Godot import for assets/models/slime_soft.obj")
-shutil.copyfile(skin, work / "skin.mesh")
+from probe_setup import PATCHED, configure, prepare, run
+
+work = Path(sys.argv[1]).resolve()
+prepare(work)
 controls = {}
+reactions = {}
 errors = []
+
+
+def run_probe(script, mode, workers, *options):
+    os.environ["SLIME_PROBE_TIMING"] = "1" if script == "schedule" or "trace" in options else "0"
+    try:
+        return run(work, PATCHED, script, mode, *options)
+    except (RuntimeError, subprocess.TimeoutExpired) as error:
+        print(error)
+        errors.append((mode, workers))
+        return ""
+
+
+def compare_surface(log, case):
+    samples = json.loads(log.split("SURFACE ")[1].splitlines()[0])
+    stride = 2 * 18 * 3
+    if len(samples) != 120 * stride or not all(map(math.isfinite, samples)):
+        errors.append(case + " surface samples")
+        return
+    key = "reverse surface" if case == "reverse" else "head surface"
+    ref = controls.setdefault(key, samples)
+    delta = [x - y for x, y in zip(samples, ref)]
+    pos = max(map(abs, delta))
+    speed = max(abs(x - y) * 60 for x, y in zip(delta, delta[stride:]))
+    print("surface delta", pos, speed)
+    if pos > 0.005 or speed > 0.02:
+        errors.append(case + " surface trajectory")
+
+
+fixtures = {
+    "stress": ("dense", "isolated", "thin", "ride", "roof"),
+    "lifetime": ("lifetime",),
+    "tet_probe": ("tet_probe", "inversion"),
+    "schedule": ("schedule",),
+    "cycles": ("cycles", "spin"),
+    "withdraw": ("withdraw",),
+}
+cases = ("head", "reverse", "masked", "shared", "coupled", "separate", "offcenter", "glancing",
+         "ellipsoid", "squashed", "stretch", "wall", "skin", "wake")
+if "--stress" in sys.argv:
+    cases = ()
 for count in (1, 4):
-    (work / "project.godot").write_text(
-        'config_version=5\n[physics]\n3d/physics_engine="Jolt Physics"\n'
-        'jolt_physics_3d/simulation/soft_body_point_radius=0.029\n'
-        'jolt_physics_3d/simulation/allow_sleep=false\n'
-        f'[threading]\nworker_pool/max_threads={count}\n', encoding="utf8")
-    for mode in ("dense", "isolated", "thin", "ride", "roof", "lifetime", "tet_probe"):
-        script = mode if mode in ("lifetime", "tet_probe") else "stress"
-        run = subprocess.run([str(exe), "--headless", "--path", str(work), "--fixed-fps", "60",
-                              "--log-file", str(work / "stress.log"), "--script", f"res://{script}.gd",
-                              "--", mode], capture_output=True, text=True, timeout=120)
-        print(count, run.stdout.strip()[-340:])
-        if run.returncode or "ERROR:" in run.stderr + run.stdout or "valid true" not in run.stdout:
-            errors.append(mode)
-            print(run.stderr[:500])
-    if "--stress" in sys.argv:
-        continue
-    for case in ("head", "reverse", "masked", "shared", "separate", "glancing", "ellipsoid", "squashed", "stretch", "wall", "skin", "wake"):
-        if case == "wake":
-            cfg = work / "project.godot"
-            cfg.write_text(cfg.read_text().replace("allow_sleep=false", "allow_sleep=true"))
-        result = subprocess.run([str(exe), "--headless", "--path", str(work), "--fixed-fps", "60",
-                                 "--log-file", str(work / "run.log"), "--script", "res://probe.gd",
-                                 "--", case, "trace"], capture_output=True, text=True, timeout=120)
-        log = result.stdout + result.stderr
-        print(count, case, *(x for x in log.splitlines() if x.startswith(("BLOCK", "RESULT", "PROBE native"))))
-        if result.returncode or "ERROR:" in log or "RESULT true" not in log or "native=true" not in log or f'"workers": {count}' not in log:
+    for script, mode in ((name, m) for name, modes in fixtures.items() for m in modes):
+        configure(work, count, mode in ("cycles", "spin"))
+        log = run_probe(script, mode, count)
+        print(count, mode, *(x for x in log.splitlines() if x.startswith(
+            ("STRESS", "ROOF", "THIN", "RIDE", "TOPOLOGY", "LIFETIME", "INVERSION", "SCHEDULE", "CYCLES", "SPIN", "WITHDRAW"))))
+        if log and "valid true" not in log:
+            errors.append((mode, count))
+    for case in cases:
+        configure(work, count, case == "wake")
+        log = run_probe("probe", case, count, "trace")
+        if not log:
+            continue
+        if case == "head":
+            print(next(x for x in log.splitlines() if x.startswith("PROBE versions")))
+        print(count, case, *(x for x in log.splitlines() if x.startswith(
+            ("BLOCK", "RESULT", "PROBE native", "WAKE", "REACTION", "SEPARATION"))))
+        if "RESULT true" not in log or "native=true" not in log or f'"workers": {count}' not in log:
             errors.append(case)
             print(log.split("TRACE ")[0][-420:])
             continue
+        if case in ("head", "reverse", "skin"):
+            compare_surface(log, case)
+        if case in ("shared", "coupled", "separate", "offcenter", "wall"):
+            events = json.loads(log.split("IMPULSES ")[1].splitlines()[0])
+            baseline = reactions.setdefault(case, events)
+            if not events or len(events) != len(baseline) or any(
+                    a[:3] != b[:3] or len(a) != 9 or not all(map(math.isfinite, a)) or
+                    math.dist(a[3:6], b[3:6]) > 0.0001 or math.dist(a[6:], b[6:]) > 0.0001
+                    for a, b in zip(events, baseline)):
+                errors.append(case + " impulse trace")
         trace = json.loads(log.split("TRACE ")[1].splitlines()[0])
         if len(trace) != 1440 or not all(map(math.isfinite, trace)):
             errors.append(case)
@@ -67,3 +98,4 @@ for count in (1, 4):
             errors.append(case)
 if errors:
     sys.exit(f"Failed {errors}")
+print("PASS cases per worker", sum(map(len, fixtures.values())) + len(cases), "workers 1, 4")

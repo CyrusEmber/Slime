@@ -156,3 +156,13 @@ func upload() -> bool:
 	stream.update(positions)
 	uploads += 1
 	return true
+
+
+# Called by the correctness probes at frame_pre_draw, outside timed uploads.
+func matches_draw_pose() -> bool:
+	for i in positions.get_width():
+		var texel := positions.get_pixel(i, 0)
+		var p := Vector3(texel.r, texel.g, texel.b)
+		if not p.is_equal_approx(body.get_point_transform(i)):
+			return false
+	return true

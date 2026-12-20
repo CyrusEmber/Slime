@@ -19,9 +19,9 @@ bool SlimeCage3D::set_tetrahedra(const PackedVector3Array &p_points, const Packe
 	HashMap<Vector3i, Face> faces;
 	HashSet<int> used;
 	PackedInt32Array cells = p_cells;
-	int32_t *data = cells.ptrw();
+	int32_t *indices_ptr = cells.ptrw();
 	for (int offset = 0; offset < cells.size(); offset += 4) {
-		int *t = data + offset;
+		int *t = indices_ptr + offset;
 		for (int i = 0; i < 4; ++i) {
 			if (t[i] < 0 || t[i] >= p_points.size()) {
 				return false;
@@ -114,6 +114,7 @@ bool SlimeCage3D::set_tetrahedra(const PackedVector3Array &p_points, const Packe
 		state.cells = cells;
 		state.surface = surface;
 		state.opposite = opposite;
+		state.sample = SlimeSnapshot();
 	}
 	set_mesh(boundary);
 	return true;
