@@ -1,0 +1,296 @@
+{
+  "model": "ashen_dawn",
+  "part": "assembly",
+  "version": "v3",
+  "side": "center",
+  "parent": "v2",
+  "source": "original",
+  "source_sha256": "dd1bc6f9aa1213d382b2af425ed66beb5701f1ecdcf61020b2bdf471e84f57b1",
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "silver_hd",
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v6"
+  },
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 1660,
+      "crop": [
+        0,
+        0,
+        960,
+        1680
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          772.5
+        ],
+        "size": [
+          960,
+          1680
+        ],
+        "samples": 12,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 1660,
+      "crop": [
+        0,
+        0,
+        960,
+        1680
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          772.5
+        ],
+        "size": [
+          960,
+          1680
+        ],
+        "samples": 12,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 1660,
+      "crop": [
+        0,
+        0,
+        960,
+        1680
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          772.5
+        ],
+        "size": [
+          960,
+          1680
+        ],
+        "samples": 12,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 1660,
+      "crop": [
+        0,
+        0,
+        960,
+        1680
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          772.5
+        ],
+        "size": [
+          960,
+          1680
+        ],
+        "samples": 12,
+        "exposure": -0.79
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "6a62e8ce2cdded7642af57430f7dcbbb9540f98d2563ac1775534c9b9bffed12"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "4e1fe6334cf3fe44ed77ae6f8034d21ae16ba8805e154644f2d95739f122cdf3"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "4eaaeab02b24cb3485492cf0f960cf125ff3039b0051cd4be02a338dd4992ece"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "2344e6b9ab6104b5fb68538bc2c0e68e2a67a8085093d708e6dc125cf9e23980"
+    }
+  ],
+  "evidence": [
+    "ashen_dawn/assembly/v2",
+    "ashen_dawn/cuirass/v6",
+    "ashen_dawn/assembly/v2",
+    "silver_hd",
+    "sha256:9dac0e895ba5a3fa9f3bca62a4f149b1c09f3f8e5ad863f2e8aeb5da28ef7c93",
+    "sha256:ea8d3d9c18def1822f14157ca0ef307237f4eebd04eb8c5963690d9873f534e6",
+    "sha256:90691622e9cd68ef506e933789200523f4e79f0e6e25937e0a70f8793842d715",
+    "sha256:970d251f6bd81e7b951f093bef5db38219861c6cdce5ab774c1f8fe9316d245c",
+    "sha256:7fadc0c9b9f95420dfd36ceab6f6e667c44cad3ec63815233d23b0d44c4c572b",
+    "sha256:dbf3c195f00a1cd6606585961809042428dda345c1ae48629f235b38e1552e47",
+    "sha256:8ad3fa72b55cbf6266c3fdb3bb20f851864474efdff2e7bc3aef3a76c91f1b20",
+    "sha256:226e42e9bb38adf5b816c1dcfd275741f802b5972138348c4448fd5b19335704",
+    "sha256:7cbdb6edae469fb6693251f9cbe675043d85be2f4a18954f9c7c237376eaeff6",
+    "ashen_dawn/helmet/v3",
+    "ashen_dawn/gorget/v3",
+    "ashen_dawn/shoulder_l/v3",
+    "ashen_dawn/shoulder_r/v3",
+    "ashen_dawn/rerebrace_l/v3",
+    "ashen_dawn/rerebrace_r/v3",
+    "ashen_dawn/fauld/v3",
+    "ashen_dawn/cuisse_l/v3",
+    "ashen_dawn/cuisse_r/v3",
+    "ashen_dawn/knee_l/v3",
+    "ashen_dawn/knee_r/v3",
+    "ashen_dawn/greave_l/v9",
+    "ashen_dawn/greave_r/v3",
+    "ashen_dawn/boot_l/v3",
+    "ashen_dawn/boot_r/v3",
+    "ashen_dawn/tassets_l/v3",
+    "ashen_dawn/tassets_r/v3",
+    "ashen_dawn/vambrace_l/v3",
+    "ashen_dawn/vambrace_r/v3",
+    "ashen_dawn/gauntlet_l/v3",
+    "ashen_dawn/gauntlet_r/v3"
+  ],
+  "inputs": {
+    "blend_sha256": "020984ac99479e07cf3d8d04ad4ae5f325b27864bff3e01580e198bfed3fd5a5",
+    "capture": {
+      "side": "center",
+      "center_mm": [
+        0,
+        0,
+        772.5
+      ],
+      "scale_mm": 1660,
+      "size": [
+        960,
+        1680
+      ],
+      "lighting": "hero1_studio",
+      "samples": 12,
+      "exposure": -0.79,
+      "transparent": false
+    },
+    "preview": {
+      "frame": "ashen_dawn/assembly/silver_hd_1",
+      "objects": {
+        "center": {
+          "scene": true,
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/ashen_dawn/assembly/v3/model.blend",
+    "preview_sha256": "dd40aef38234a32c767ef72a2feeaa1c284d109c0b18d47977e647697c3e2cb7",
+    "previous_current": null
+  },
+  "changes": "晨翼 · 结构灰模①。装配 21 件第一轮灰模与保留的 B 版 V6 胸甲。按单件快照合装，检查颈肩、腰裙、手腕和双腿。",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-19T18:51:48.263316+00:00"
+}

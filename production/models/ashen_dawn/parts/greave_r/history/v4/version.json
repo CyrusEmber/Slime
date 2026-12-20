@@ -1,0 +1,276 @@
+{
+  "model": "ashen_dawn",
+  "part": "greave_r",
+  "version": "v4",
+  "side": "right",
+  "parent": "v3",
+  "source": "original",
+  "source_sha256": "dd1bc6f9aa1213d382b2af425ed66beb5701f1ecdcf61020b2bdf471e84f57b1",
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "silver_hd",
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v6"
+  },
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 524,
+      "crop": [
+        0,
+        0,
+        576,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          -110,
+          17,
+          331
+        ],
+        "size": [
+          576,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 524,
+      "crop": [
+        0,
+        0,
+        576,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          -110,
+          17,
+          331
+        ],
+        "size": [
+          576,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 524,
+      "crop": [
+        0,
+        0,
+        576,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          -110,
+          17,
+          331
+        ],
+        "size": [
+          576,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 524,
+      "crop": [
+        0,
+        0,
+        576,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          -110,
+          17,
+          331
+        ],
+        "size": [
+          576,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "258cff9d61a8eb059e14a53dda72e992505031add723eccc37c3c79fc5fe44e8"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "87f994622ae7b7608b197b2d10dec3a6ea4b9d6bfe4e22d9a20440b6b55cb384"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "7f57cb9b10dc7ee1b85f262248ad3c66a2bd3e1717c26e70941ceacecb7d328b"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "596152785c3f5e771282c0e25343930cc97b836d89ab9032a1f4cbacedb0b6e7"
+    }
+  ],
+  "evidence": [
+    "ashen_dawn/greave_r/v3",
+    "ashen_dawn/cuirass/v6",
+    "ashen_dawn/assembly/v2",
+    "5d0e1376d6941c3d5e7a",
+    "sha256:46d9727705e8eb9cfa715654945e1dedda691a208aebf03b97010c3130551a78",
+    "sha256:ea8d3d9c18def1822f14157ca0ef307237f4eebd04eb8c5963690d9873f534e6",
+    "sha256:90691622e9cd68ef506e933789200523f4e79f0e6e25937e0a70f8793842d715",
+    "sha256:7fadc0c9b9f95420dfd36ceab6f6e667c44cad3ec63815233d23b0d44c4c572b",
+    "sha256:dbf3c195f00a1cd6606585961809042428dda345c1ae48629f235b38e1552e47",
+    "sha256:8ad3fa72b55cbf6266c3fdb3bb20f851864474efdff2e7bc3aef3a76c91f1b20",
+    "sha256:226e42e9bb38adf5b816c1dcfd275741f802b5972138348c4448fd5b19335704",
+    "sha256:7cbdb6edae469fb6693251f9cbe675043d85be2f4a18954f9c7c237376eaeff6"
+  ],
+  "inputs": {
+    "registration": "5d0e1376d6941c3d5e7a",
+    "blend_sha256": "f0646bb688f2fb106031afa438d7c1ae59d3f8118008048948d889173d987d16",
+    "capture": {
+      "side": "right",
+      "center_mm": [
+        -110,
+        17,
+        331
+      ],
+      "scale_mm": 524,
+      "size": [
+        576,
+        1088
+      ],
+      "video_scale_mm": 839,
+      "lighting": "hero1_studio",
+      "samples": 16,
+      "exposure": -0.79,
+      "transparent": false
+    },
+    "preview": {
+      "frame": "ashen_dawn/greave_r/rest-m",
+      "objects": {
+        "right": {
+          "collection": "09   Greave.R",
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/ashen_dawn/greave_r/v4/model.blend",
+    "preview_sha256": "fafeef6e275a8cc749c7b001118775f500d2b2c466dc50bf84c32e089e45b751",
+    "previous_current": null
+  },
+  "changes": "晨翼 · 细化灰模②。进一步收窄侧缝，以贴面的浅叶纹完善前脊与后片回边，复核膝盖与踝口。 左右膝 0–90° 逐度试装通过（内衬近似弯曲）。",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-19T18:47:07.576712+00:00"
+}

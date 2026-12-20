@@ -1,0 +1,60 @@
+{
+  "model": "ashen_dawn",
+  "design": "silver_hd",
+  "part": "cuirass",
+  "view": "right",
+  "side": "center",
+  "visibility": "partial",
+  "master": "ref/models/ashen_dawn/artwork/Silver-HD/02-right.png",
+  "master_sha256": "36027d86d2a06adbcba6475eb60d48adf1b86944981d00a70e94091505dda219",
+  "crop": [
+    326,
+    253,
+    707,
+    733
+  ],
+  "context": [
+    230,
+    157,
+    803,
+    829
+  ],
+  "size": [
+    381,
+    480
+  ],
+  "margin_px": 96,
+  "transform": [
+    [
+      1.0,
+      0,
+      -326.0
+    ],
+    [
+      0,
+      1.0,
+      -253.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "right",
+  "source_side": "center",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "7ff52cd5191135526217",
+  "directory": "ref/models/ashen_dawn/registration/silver_hd/parts/cuirass/right/7ff52cd5191135526217",
+  "files": {
+    "context.png": "3f95dab100ed32442a115996a2cc6d9290ec69c4fb4ebf46009e8b02e7448214",
+    "crop.png": "b2ea72a7e241b5adeb0f2de97d99bcfe3b1d7a6b16ff3211e3e34f4be7507603",
+    "mask.png": "a095fbc546593499825425f7c851dd68c7ba9f35536144570971f996a1868bdd",
+    "registered.png": "b2ea72a7e241b5adeb0f2de97d99bcfe3b1d7a6b16ff3211e3e34f4be7507603"
+  }
+}

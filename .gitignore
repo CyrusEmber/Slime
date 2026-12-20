@@ -23,7 +23,7 @@ __pycache__/
 /production/**/.publish.lock
 /production/**/*.zip
 
-# Adopted assets and one rolling copy of the latest submitted models.
+# Keep adopted assets and runtime exports. Board projects and previews stay local.
 /production/**/*.blend*
 /production/**/*.glb
 /production/**/*.obj
@@ -39,7 +39,21 @@ __pycache__/
 !/production/models/*/parts/*/model.glb
 !/production/models/*/parts/*/model-left.glb
 !/production/models/*/parts/*/model-right.glb
-!/production/models/*/parts/*/latest/model.blend
-!/production/models/*/parts/*/latest/*.glb
-!/production/models/*/assembly/latest/model.blend
-!/production/models/*/assembly/latest/*.glb
+/production/models/**/history/v*/**/*.png
+/assets/models/hero1/armor.glb
+/assets/models/hero1/armor.glb.import
+!/production/runtime/hero1/assembly.glb
+!/production/runtime/hero1/vespers.glb
+
+# Local builds, model experiments and duplicate source deliveries
+/build/
+/assets/models/Ledenary/Hero1/
+
+# Keep music projects and export inputs, skip local audition renders
+/output/*
+!/output/bgm/
+/output/bgm/*
+!/output/bgm/dawdreamer/
+/output/bgm/dawdreamer/**/*.wav
+!/output/bgm/dawdreamer/Island-01/*.wav
+!/output/bgm/dawdreamer/Wanderer-ABC/*.wav

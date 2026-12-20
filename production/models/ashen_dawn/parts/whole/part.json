@@ -9,6 +9,19 @@
   "current": "v1",
   "sheets": [
     {
+      "label": "第五版原画 · 晨翼全图",
+      "rank": -5,
+      "views": {
+        "Front": {
+          "path": "ref/models/ashen_dawn/artwork/hero2-fit-05.png",
+          "sha256": "964b1335297a49f95ffab10d75fa3bce8be5ba7242ea806c3d7214d855f4a38a",
+          "crop": null
+        }
+      },
+      "refs": {},
+      "projections": {}
+    },
+    {
       "label": "原模型",
       "rank": 0,
       "views": {
@@ -56,5 +69,50 @@
   "exports": {},
   "adopted": [
     "v1"
-  ]
+  ],
+  "preview": {
+    "frame": "ashen_dawn/whole/rest-m",
+    "objects": {
+      "center": {
+        "scene": true,
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "center_mm": [
+      0,
+      0,
+      772.5
+    ],
+    "scale_mm": 1660,
+    "size": [
+      960,
+      1680
+    ],
+    "lighting": "hero1_studio",
+    "samples": 12,
+    "exposure": -0.79,
+    "transparent": false,
+    "extra_views": [
+      "ThreeQuarter"
+    ]
+  },
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "hero2_fit_05",
+  "prior_registrations": {"silver_hd": "c3904369b6b0b60abb65"},
+  "inputs": {
+    "registration": "6186e90f45372c56998c"
+  },
+  "dependencies": {
+    "cuirass": "v22",
+    "fauld": "v10",
+    "tassets_l": "v10",
+    "tassets_r": "v10",
+    "gorget": "v10",
+    "shoulder_l": "v7",
+    "shoulder_r": "v9"
+  }
 }

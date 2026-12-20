@@ -1,0 +1,60 @@
+{
+  "model": "ashen_dawn",
+  "design": "silver_hd",
+  "part": "gauntlet_r",
+  "view": "front",
+  "side": "right",
+  "visibility": "visible",
+  "master": "ref/models/ashen_dawn/artwork/Silver-HD/01-front.png",
+  "master_sha256": "b8c1c6bebf4f53723f22e85fdd61bcb706e2a6242a2de8203c7e14bb24baac77",
+  "crop": [
+    102,
+    734,
+    245,
+    929
+  ],
+  "context": [
+    63,
+    695,
+    284,
+    968
+  ],
+  "size": [
+    143,
+    195
+  ],
+  "margin_px": 39,
+  "transform": [
+    [
+      1.0,
+      0,
+      -102.0
+    ],
+    [
+      0,
+      1.0,
+      -734.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "front",
+  "source_side": "right",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "5877e7798c653539f275",
+  "directory": "ref/models/ashen_dawn/registration/silver_hd/parts/gauntlet_r/front/5877e7798c653539f275",
+  "files": {
+    "context.png": "29c5a6ee4992d5858963fcf5606f051b34448beed71efa123f86d43f605b39ef",
+    "crop.png": "5b3265754aa44219a7116d6f607767f30310cf80cbfe20ae1a7242d705dc4292",
+    "mask.png": "b94be9c3ba2359f921752c4c92f2b014b5cd74e9f8cbe6ea0f279413e3030bef",
+    "registered.png": "5b3265754aa44219a7116d6f607767f30310cf80cbfe20ae1a7242d705dc4292"
+  }
+}

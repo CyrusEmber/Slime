@@ -18,13 +18,56 @@
     "assembly": {
       "title": "整装对照"
     },
+    "helmet": {
+      "title": "头盔"
+    },
+    "gorget": {
+      "title": "颈甲"
+    },
+    "cuirass": {
+      "title": "胸甲"
+    },
+    "shoulder_l": {
+      "title": "左肩甲"
+    },
+    "shoulder_r": {
+      "title": "右肩甲"
+    },
+    "rerebrace_l": {
+      "title": "左上臂甲"
+    },
+    "rerebrace_r": {
+      "title": "右上臂甲"
+    },
+    "elbow_l": {
+      "title": "左肘甲"
+    },
+    "elbow_r": {
+      "title": "右肘甲"
+    },
+    "fauld": {
+      "title": "腰甲"
+    },
+    "cuisse_l": {
+      "title": "左大腿甲"
+    },
+    "cuisse_r": {
+      "title": "右大腿甲"
+    },
+    "knee_l": {
+      "title": "左膝甲"
+    },
+    "knee_r": {
+      "title": "右膝甲"
+    },
     "greave_l": {
       "title": "左胫甲",
       "preview": {
         "frame": "ashen_dawn/greave_l/rest-m",
         "objects": {
           "left": {
-            "collection": "11 | Ashen Dawn - Greave plates.L"
+            "collection": "11 | Ashen Dawn - Greave plates.L",
+            "viewport_colors": true
           }
         },
         "mirrored": []
@@ -32,11 +75,20 @@
       "capture": {
         "side": "left",
         "center_mm": [
-          111.72,
-          18.87,
-          298.23
+          110,
+          17,
+          331
         ],
-        "scale_mm": 540
+        "scale_mm": 524,
+        "size": [
+          576,
+          1088
+        ],
+        "video_scale_mm": 839,
+        "lighting": "hero1_studio",
+        "samples": 16,
+        "exposure": -0.79,
+        "transparent": false
       },
       "baseline": "b_53252e04b5432a009dc7",
       "design": "silver_hd",
@@ -76,7 +128,38 @@
           "knee_l",
           "ankle_l"
         ]
+      },
+      "dependencies": {
+        "whole": "v1",
+        "leg_l": "v3"
       }
+    },
+    "greave_r": {
+      "title": "右胫甲"
+    },
+    "boot_l": {
+      "title": "左甲靴"
+    },
+    "boot_r": {
+      "title": "右甲靴"
+    },
+    "tassets_l": {
+      "title": "左裙甲"
+    },
+    "tassets_r": {
+      "title": "右裙甲"
+    },
+    "vambrace_l": {
+      "title": "左前臂甲"
+    },
+    "vambrace_r": {
+      "title": "右前臂甲"
+    },
+    "gauntlet_l": {
+      "title": "左手甲"
+    },
+    "gauntlet_r": {
+      "title": "右手甲"
     },
     "leg_l": {
       "title": "左腿装配"

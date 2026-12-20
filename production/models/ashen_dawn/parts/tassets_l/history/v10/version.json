@@ -1,0 +1,268 @@
+{
+  "model": "ashen_dawn",
+  "part": "tassets_l",
+  "version": "v10",
+  "side": "left",
+  "parent": "v9",
+  "source": "original",
+  "source_sha256": "dd1bc6f9aa1213d382b2af425ed66beb5701f1ecdcf61020b2bdf471e84f57b1",
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "hero2_fit_05",
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v6"
+  },
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 448,
+      "crop": [
+        0,
+        0,
+        768,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          127,
+          -18,
+          786
+        ],
+        "size": [
+          768,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 448,
+      "crop": [
+        0,
+        0,
+        768,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          127,
+          -18,
+          786
+        ],
+        "size": [
+          768,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 448,
+      "crop": [
+        0,
+        0,
+        768,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          127,
+          -18,
+          786
+        ],
+        "size": [
+          768,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 448,
+      "crop": [
+        0,
+        0,
+        768,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          127,
+          -18,
+          786
+        ],
+        "size": [
+          768,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "17ee3cb3ffc7997960b46f07307145d8ba7579718d332a6458a250ab592e53c1"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "9135398704672904dd9e8a628f2cc861b64d100011dde984d10802439dca751c"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "e673c8290692c3896ce5355b2c38cd52106a7cf651e1be0cc316f07ad01f7fda"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "e6a257d1ef48cf4a76c4e3d85135253ee97992b8f1bdb2ae33aac02a9ccbde06"
+    }
+  ],
+  "evidence": [
+    "ashen_dawn/tassets_l/v9",
+    "ashen_dawn/assembly/v23",
+    "hero2_fit_05/6186e90f45372c56998c",
+    "sha256:ed2363d95c9538c89e01bc796ec9d4b5270f393662771c42beddacc5db2a0cc3"
+  ],
+  "inputs": {
+    "registration": "6186e90f45372c56998c",
+    "blend_sha256": "0ad687bcc4366669ccc96b689ba8a7ad54c9dbb25bc88a00715dda8f0e1b1abe",
+    "capture": {
+      "side": "left",
+      "center_mm": [
+        127,
+        -18,
+        786
+      ],
+      "scale_mm": 448,
+      "size": [
+        768,
+        1088
+      ],
+      "video_scale_mm": 717,
+      "lighting": "hero1_studio",
+      "samples": 16,
+      "exposure": -0.79,
+      "transparent": false
+    },
+    "preview": {
+      "frame": "ashen_dawn/tassets_l/rest-m",
+      "objects": {
+        "left": {
+          "collection": "11   Tassets.L",
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/ashen_dawn/tassets_l/v10/model.blend",
+    "preview_sha256": "6509eb4fec27f791d3e292d7cedbf2b01a0343cd1b397b637b4c4383772f0f7b",
+    "previous_current": null
+  },
+  "changes": "晨翼 V24 · 左裙甲。柔和银甲明暗，保留金边与内衬。",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-20T14:18:30.371091+00:00"
+}

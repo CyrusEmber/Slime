@@ -1,3 +1,49 @@
 {
+  "preview": {
+    "frame": "ashen_dawn/assembly/silver_hd_1",
+    "objects": {
+      "center": { "scene": true, "viewport_colors": true }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "center_mm": [0, 0, 772.5],
+    "scale_mm": 1660,
+    "size": [960, 1680],
+    "lighting": "hero1_studio",
+    "samples": 12,
+    "exposure": -0.79,
+    "transparent": false
+  },
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "hero2_fit_05",
+  "prior_registrations": {"silver_hd": "44519bc4d251f4027e21"},
+  "dependencies": {
+    "whole": "v24",
+    "cuirass": "v22",
+    "fauld": "v10",
+    "tassets_l": "v10",
+    "tassets_r": "v10",
+    "shoulder_r": "v9",
+    "leg_l": "v7",
+    "greave_l": "v12"
+  },
+  "inputs": {"registration": "6186e90f45372c56998c"},
+  "sheets": [
+    {
+      "label": "第五版原画 · 晨翼全图",
+      "rank": -5,
+      "views": {
+        "Front": {
+          "path": "ref/models/ashen_dawn/artwork/hero2-fit-05.png",
+          "sha256": "964b1335297a49f95ffab10d75fa3bce8be5ba7242ea806c3d7214d855f4a38a",
+          "crop": null
+        }
+      },
+      "refs": {},
+      "projections": {}
+    }
+  ],
   "current": null
 }

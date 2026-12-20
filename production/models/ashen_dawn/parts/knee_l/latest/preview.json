@@ -1,0 +1,48 @@
+{
+  "source": "production/.local/ashen_dawn/knee_l/v6/model.blend",
+  "sha256": "de21a72a9a4ae7466a19ae73ea4a06cb5b6f645229511e1aebd376eaa88d8890",
+  "profile": {
+    "frame": "ashen_dawn/knee_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "08   Knee.L",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.05038521811366081,
+          -0.09807009249925613,
+          0.41600000858306885
+        ],
+        [
+          0.15416745841503143,
+          0.054618336260318756,
+          0.6420000195503235
+        ]
+      ],
+      "meshes": 11,
+      "names": [
+        "Cap facet -1.L",
+        "Cap facet 1.L",
+        "Knee gusset.L",
+        "Knee ridge.L",
+        "Kneecap brow.L",
+        "Kneecap point.L",
+        "Kneecap.L",
+        "Lame brow.L",
+        "Lame fillet.L",
+        "Lame point.L",
+        "Lame.L"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "494cd1b8343a984bdefb041c9f384392f062daedebafc3fd08787291f5ac5875",
+      "bytes": 2397060
+    }
+  }
+}

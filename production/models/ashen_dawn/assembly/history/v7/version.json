@@ -1,0 +1,288 @@
+{
+  "model": "ashen_dawn",
+  "part": "assembly",
+  "version": "v7",
+  "side": "center",
+  "parent": "v6",
+  "source": "original",
+  "source_sha256": "dd1bc6f9aa1213d382b2af425ed66beb5701f1ecdcf61020b2bdf471e84f57b1",
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "silver_hd",
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v6"
+  },
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 1660,
+      "crop": [
+        0,
+        0,
+        960,
+        1680
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          772.5
+        ],
+        "size": [
+          960,
+          1680
+        ],
+        "samples": 12,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 1660,
+      "crop": [
+        0,
+        0,
+        960,
+        1680
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          772.5
+        ],
+        "size": [
+          960,
+          1680
+        ],
+        "samples": 12,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 1660,
+      "crop": [
+        0,
+        0,
+        960,
+        1680
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          772.5
+        ],
+        "size": [
+          960,
+          1680
+        ],
+        "samples": 12,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 1660,
+      "crop": [
+        0,
+        0,
+        960,
+        1680
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          772.5
+        ],
+        "size": [
+          960,
+          1680
+        ],
+        "samples": 12,
+        "exposure": -0.79
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "30408cc87ef9dbe8d8e38b6904c0d0db9b97d5feb50ad29c0353e314e3c8a2f8"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "9a78d0d69aa31800315476fb94312b53c51e76ccd248e3b046a1098c054cc83c"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "3047f95630f11c15ee7e05321d7c27ab6027aedb7e5a659a78815544118a6e18"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "036f09a520a363784ffd52d0e73e07564c399a449e41bdf2e5fee255a77f00ac"
+    }
+  ],
+  "evidence": [
+    "ashen_dawn/assembly/v6",
+    "ashen_dawn/cuirass/v7",
+    "sha256:4c0d6839689407bba5091e3b2b8b06720350dd7d9c7b81ce28fc63a31343c865",
+    "ashen_dawn/helmet/v5",
+    "ashen_dawn/gorget/v5",
+    "ashen_dawn/shoulder_r/v5",
+    "ashen_dawn/shoulder_l/v5",
+    "ashen_dawn/rerebrace_l/v5",
+    "ashen_dawn/rerebrace_r/v5",
+    "ashen_dawn/vambrace_l/v5",
+    "ashen_dawn/vambrace_r/v5",
+    "ashen_dawn/elbow_l/v3",
+    "ashen_dawn/elbow_r/v3",
+    "ashen_dawn/gauntlet_l/v5",
+    "ashen_dawn/gauntlet_r/v5",
+    "ashen_dawn/fauld/v5",
+    "ashen_dawn/tassets_l/v5",
+    "ashen_dawn/tassets_r/v5",
+    "ashen_dawn/cuisse_l/v5",
+    "ashen_dawn/cuisse_r/v5",
+    "ashen_dawn/knee_l/v5",
+    "ashen_dawn/knee_r/v5",
+    "ashen_dawn/greave_l/v11",
+    "ashen_dawn/greave_r/v5",
+    "ashen_dawn/boot_l/v5",
+    "ashen_dawn/boot_r/v5"
+  ],
+  "inputs": {
+    "blend_sha256": "fab2f8d341a0feed750c5b2b64de04ecf98c9a9a7a665af8a0f9df0a3c6e5ee0",
+    "capture": {
+      "side": "center",
+      "center_mm": [
+        0,
+        0,
+        772.5
+      ],
+      "scale_mm": 1660,
+      "size": [
+        960,
+        1680
+      ],
+      "lighting": "hero1_studio",
+      "samples": 12,
+      "exposure": -0.79,
+      "transparent": false
+    },
+    "preview": {
+      "frame": "ashen_dawn/assembly/silver_hd_1",
+      "objects": {
+        "center": {
+          "scene": true,
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/ashen_dawn/assembly/v7/model.blend",
+    "preview_sha256": "31d1117cb1b7016ab299737f8c39e1e40ae81d6cd0bd75b1c92790bf893c3a2f",
+    "previous_current": null
+  },
+  "changes": "晨翼 · 首版材质。沿用胸甲 V7 的暖银、香槟金及深棕皮革，保留已审核灰模造型。整装对照",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-20T08:52:44.328660+00:00"
+}

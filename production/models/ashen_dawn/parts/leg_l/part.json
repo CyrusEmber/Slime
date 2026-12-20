@@ -3,5 +3,41 @@
   "exports": {},
   "adopted": [
     "v3"
-  ]
+  ],
+  "preview": {
+    "frame": "ashen_dawn/leg_l/rest-m",
+    "objects": {
+      "left": {
+        "scene": true,
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "left",
+    "center_mm": [
+      113,
+      -24,
+      455
+    ],
+    "scale_mm": 944,
+    "size": [
+      480,
+      1180
+    ],
+    "lighting": "hero1_studio",
+    "samples": 16,
+    "exposure": -0.79,
+    "transparent": false,
+    "extra_views": [
+      "Oblique"
+    ]
+  },
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "silver_hd",
+  "inputs": {
+    "registration": "67f2ed7eb6b3753ccda3"
+  },
+  "dependencies": {}
 }

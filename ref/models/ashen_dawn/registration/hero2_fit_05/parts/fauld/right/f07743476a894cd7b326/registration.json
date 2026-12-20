@@ -1,0 +1,60 @@
+{
+  "model": "ashen_dawn",
+  "design": "hero2_fit_05",
+  "part": "fauld",
+  "view": "right",
+  "side": "center",
+  "visibility": "partial",
+  "master": "ref/models/ashen_dawn/artwork/hero2-fit-05.png",
+  "master_sha256": "964b1335297a49f95ffab10d75fa3bce8be5ba7242ea806c3d7214d855f4a38a",
+  "crop": [
+    591,
+    322,
+    847,
+    578
+  ],
+  "context": [
+    539,
+    270,
+    899,
+    630
+  ],
+  "size": [
+    256,
+    256
+  ],
+  "margin_px": 52,
+  "transform": [
+    [
+      1.0,
+      0,
+      -591.0
+    ],
+    [
+      0,
+      1.0,
+      -322.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "right",
+  "source_side": "center",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "f07743476a894cd7b326",
+  "directory": "ref/models/ashen_dawn/registration/hero2_fit_05/parts/fauld/right/f07743476a894cd7b326",
+  "files": {
+    "context.png": "26c7ae6c56f219e67fbc29ba8f085a49ac66d78d69d265cc083df824cb25f590",
+    "crop.png": "4d8ef8252e50999da9273ab157168ce1739be953c240f5479da4640c65fa538c",
+    "mask.png": "0a344573f7525409b1196e14fc600e707b96ec4d93084d15e891a661ab419661",
+    "registered.png": "4d8ef8252e50999da9273ab157168ce1739be953c240f5479da4640c65fa538c"
+  }
+}

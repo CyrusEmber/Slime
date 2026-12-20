@@ -1,0 +1,237 @@
+{
+  "preview": {
+    "frame": "ashen_dawn/cuirass/rest-m",
+    "objects": {
+      "center": {
+        "collection": "03   Cuirass",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "extra_views": ["Right12", "Detail"],
+    "center_mm": [
+      0,
+      -19,
+      1088
+    ],
+    "scale_mm": 484,
+    "size": [
+      864,
+      1088
+    ],
+    "video_scale_mm": 775,
+    "lighting": "hero1_studio",
+    "samples": 16,
+    "exposure": -0.79,
+    "transparent": false
+  },
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "hero2_fit_05",
+  "prior_registrations": {"silver_hd": "5d0e1376d6941c3d5e7a", "cuirass_b": "572ce2c4c9e096a5a9c7"},
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v6"
+  },
+  "current": null,
+  "inputs": {
+    "registration": "6186e90f45372c56998c",
+    "reference_views": {"right12": "right"}
+  },
+  "sheets": [
+    {
+      "label": "第五版原画 · 晨翼全图",
+      "rank": -5,
+      "views": {
+        "Front": {
+          "path": "ref/models/ashen_dawn/artwork/hero2-fit-05.png",
+          "sha256": "964b1335297a49f95ffab10d75fa3bce8be5ba7242ea806c3d7214d855f4a38a",
+          "crop": null
+        }
+      },
+      "refs": {},
+      "projections": {}
+    },
+    {
+      "label": "原画 A · 初日",
+      "rank": -1,
+      "views": {
+        "Front": {
+          "path": "ref/models/ashen_dawn/artwork/cuirass-01/A-dawn.png",
+          "crop": [
+            72,
+            0,
+            636,
+            801
+          ],
+          "sha256": "0a2427c970febde08f828f34f645539ab37ec8ed52522da969aca0c89aa12818"
+        },
+        "Right": {
+          "path": "ref/models/ashen_dawn/artwork/cuirass-01/A-dawn.png",
+          "crop": [
+            661,
+            0,
+            636,
+            801
+          ],
+          "sha256": "0a2427c970febde08f828f34f645539ab37ec8ed52522da969aca0c89aa12818"
+        },
+        "Back": {
+          "path": "ref/models/ashen_dawn/artwork/cuirass-01/A-dawn.png",
+          "crop": [
+            1250,
+            0,
+            636,
+            801
+          ],
+          "sha256": "0a2427c970febde08f828f34f645539ab37ec8ed52522da969aca0c89aa12818"
+        },
+        "Overall": {
+          "path": "ref/models/ashen_dawn/artwork/cuirass-01/AB-fit.png",
+          "crop": [
+            53,
+            0,
+            774,
+            971
+          ],
+          "sha256": "984d4cba5f6242ba30c45d64dc9ec6095a75a97b2271cc97aa641b2dce085101"
+        }
+      },
+      "refs": {
+        "Front": {
+          "path": "ref/models/ashen_dawn/registration/silver_hd/parts/cuirass/front/a7325a0317db01daddfe/registered.png",
+          "sha256": "d8151337706db0d871763a57489595528ddc57602b86f07561f548c7ef46a27e",
+          "crop": [
+            0,
+            0,
+            360,
+            453
+          ]
+        },
+        "Overall": {
+          "path": "ref/models/ashen_dawn/artwork/Silver-HD/01-front.png",
+          "sha256": "b8c1c6bebf4f53723f22e85fdd61bcb706e2a6242a2de8203c7e14bb24baac77",
+          "crop": [
+            143,
+            0,
+            655,
+            823
+          ]
+        },
+        "Right": {
+          "path": "ref/models/ashen_dawn/registration/silver_hd/parts/cuirass/right/7ff52cd5191135526217/registered.png",
+          "sha256": "b2ea72a7e241b5adeb0f2de97d99bcfe3b1d7a6b16ff3211e3e34f4be7507603",
+          "crop": [
+            0,
+            0,
+            381,
+            480
+          ]
+        },
+        "Back": {
+          "path": "ref/models/ashen_dawn/registration/silver_hd/parts/cuirass/back/86ada0b02f04b18f1fc7/registered.png",
+          "sha256": "9bd6d3e4e51f89f98f020eab6aa329000a5b0a70fa4cba1e97ce216531f0e812",
+          "crop": [
+            0,
+            0,
+            356,
+            448
+          ]
+        }
+      },
+      "projections": {}
+    },
+    {
+      "label": "原画 B · 晨翼",
+      "rank": -2,
+      "views": {
+        "Front": {
+          "path": "ref/models/ashen_dawn/artwork/cuirass-01/B-wings.png",
+          "crop": [
+            69,
+            0,
+            636,
+            801
+          ],
+          "sha256": "a1a7ca631b965ef0dccf66f3747fa071d3960f137dae7f9a387dbcc0d462ddf4"
+        },
+        "Right": {
+          "path": "ref/models/ashen_dawn/artwork/cuirass-01/B-wings.png",
+          "crop": [
+            668,
+            0,
+            636,
+            801
+          ],
+          "sha256": "a1a7ca631b965ef0dccf66f3747fa071d3960f137dae7f9a387dbcc0d462ddf4"
+        },
+        "Back": {
+          "path": "ref/models/ashen_dawn/artwork/cuirass-01/B-wings.png",
+          "crop": [
+            1254,
+            0,
+            636,
+            801
+          ],
+          "sha256": "a1a7ca631b965ef0dccf66f3747fa071d3960f137dae7f9a387dbcc0d462ddf4"
+        },
+        "Overall": {
+          "path": "ref/models/ashen_dawn/artwork/cuirass-01/AB-fit.png",
+          "crop": [
+            829,
+            0,
+            774,
+            971
+          ],
+          "sha256": "984d4cba5f6242ba30c45d64dc9ec6095a75a97b2271cc97aa641b2dce085101"
+        }
+      },
+      "refs": {
+        "Front": {
+          "path": "ref/models/ashen_dawn/registration/silver_hd/parts/cuirass/front/a7325a0317db01daddfe/registered.png",
+          "sha256": "d8151337706db0d871763a57489595528ddc57602b86f07561f548c7ef46a27e",
+          "crop": [
+            0,
+            0,
+            360,
+            453
+          ]
+        },
+        "Overall": {
+          "path": "ref/models/ashen_dawn/artwork/Silver-HD/01-front.png",
+          "sha256": "b8c1c6bebf4f53723f22e85fdd61bcb706e2a6242a2de8203c7e14bb24baac77",
+          "crop": [
+            143,
+            0,
+            655,
+            823
+          ]
+        },
+        "Right": {
+          "path": "ref/models/ashen_dawn/registration/silver_hd/parts/cuirass/right/7ff52cd5191135526217/registered.png",
+          "sha256": "b2ea72a7e241b5adeb0f2de97d99bcfe3b1d7a6b16ff3211e3e34f4be7507603",
+          "crop": [
+            0,
+            0,
+            381,
+            480
+          ]
+        },
+        "Back": {
+          "path": "ref/models/ashen_dawn/registration/silver_hd/parts/cuirass/back/86ada0b02f04b18f1fc7/registered.png",
+          "sha256": "9bd6d3e4e51f89f98f020eab6aa329000a5b0a70fa4cba1e97ce216531f0e812",
+          "crop": [
+            0,
+            0,
+            356,
+            448
+          ]
+        }
+      },
+      "projections": {}
+    }
+  ]
+}

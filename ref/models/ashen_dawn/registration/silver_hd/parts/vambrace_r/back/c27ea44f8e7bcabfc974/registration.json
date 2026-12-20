@@ -1,0 +1,60 @@
+{
+  "model": "ashen_dawn",
+  "design": "silver_hd",
+  "part": "vambrace_r",
+  "view": "back",
+  "side": "right",
+  "visibility": "visible",
+  "master": "ref/models/ashen_dawn/artwork/Silver-HD/03-back.png",
+  "master_sha256": "130bc97e10a6ffa1cca8e590af6ed8e3f45b9ae1e09d0ac8cef16adf26a291fd",
+  "crop": [
+    622,
+    531,
+    831,
+    833
+  ],
+  "context": [
+    561,
+    470,
+    892,
+    894
+  ],
+  "size": [
+    209,
+    302
+  ],
+  "margin_px": 61,
+  "transform": [
+    [
+      1.0,
+      0,
+      -622.0
+    ],
+    [
+      0,
+      1.0,
+      -531.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "back",
+  "source_side": "right",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "c27ea44f8e7bcabfc974",
+  "directory": "ref/models/ashen_dawn/registration/silver_hd/parts/vambrace_r/back/c27ea44f8e7bcabfc974",
+  "files": {
+    "context.png": "d4b66c7b13b478cec474fc83579813628a94601001e5948a4e25d36974411043",
+    "crop.png": "d5f59083f86f1eaf6d658a6ce98b55f6af5c08c2469368fbea5bc0e91599e7de",
+    "mask.png": "6a4dee26bd7077bfcfe5167ba2672238c457667456043e4b9df409c719057d6f",
+    "registered.png": "d5f59083f86f1eaf6d658a6ce98b55f6af5c08c2469368fbea5bc0e91599e7de"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "preview": {
+    "frame": "ashen_dawn/helmet/rest-m",
+    "objects": {
+      "center": {
+        "collection": "01   Helm",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "center_mm": [
+      0,
+      -21,
+      1387
+    ],
+    "scale_mm": 356,
+    "size": [
+      800,
+      1088
+    ],
+    "video_scale_mm": 570,
+    "lighting": "hero1_studio",
+    "samples": 16,
+    "exposure": -0.79,
+    "transparent": false,
+    "extra_views": [
+      "Top"
+    ]
+  },
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "silver_hd",
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v6"
+  },
+  "current": null,
+  "inputs": {
+    "registration": "5d0e1376d6941c3d5e7a"
+  }
+}

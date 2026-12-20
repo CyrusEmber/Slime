@@ -1,0 +1,60 @@
+{
+  "model": "ashen_dawn",
+  "design": "silver_hd",
+  "part": "helmet",
+  "view": "back",
+  "side": "center",
+  "visibility": "visible",
+  "master": "ref/models/ashen_dawn/artwork/Silver-HD/03-back.png",
+  "master_sha256": "130bc97e10a6ffa1cca8e590af6ed8e3f45b9ae1e09d0ac8cef16adf26a291fd",
+  "crop": [
+    346,
+    0,
+    598,
+    343
+  ],
+  "context": [
+    277,
+    0,
+    667,
+    412
+  ],
+  "size": [
+    252,
+    343
+  ],
+  "margin_px": 69,
+  "transform": [
+    [
+      1.0,
+      0,
+      -346.0
+    ],
+    [
+      0,
+      1.0,
+      0.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "back",
+  "source_side": "center",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "ea904b3c69319e7d2819",
+  "directory": "ref/models/ashen_dawn/registration/silver_hd/parts/helmet/back/ea904b3c69319e7d2819",
+  "files": {
+    "context.png": "713b279391de0c9215d27d47223069d57f14448a1aba23ef7c353108e20c51fa",
+    "crop.png": "e9caefebf8b45734c7102a8f672b7d5d9f1c2f3a028011c9578724237ca2744d",
+    "mask.png": "196f64fc750177e6da89ae47b68b715ad184405bcb675ec6eccf41e8036a5a8d",
+    "registered.png": "e9caefebf8b45734c7102a8f672b7d5d9f1c2f3a028011c9578724237ca2744d"
+  }
+}

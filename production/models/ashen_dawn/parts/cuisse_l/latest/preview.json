@@ -1,0 +1,56 @@
+{
+  "source": "production/.local/ashen_dawn/cuisse_l/v6/model.blend",
+  "sha256": "1536d2b36b678dd0827026679dfa501b39cf292971ba5d772a30e42ec514a0d1",
+  "profile": {
+    "frame": "ashen_dawn/cuisse_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "07   Cuisse.L",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.002050410257652402,
+          -0.10629592835903168,
+          0.5702921748161316
+        ],
+        [
+          0.16194035112857819,
+          0.07812534272670746,
+          0.8808644413948059
+        ]
+      ],
+      "meshes": 19,
+      "names": [
+        "Hip return.L",
+        "Knee arch fillet.L",
+        "Knee arch.L",
+        "Rear sweep -1 0.L",
+        "Rear sweep -1 1.L",
+        "Rear sweep -1 2.L",
+        "Rear sweep 1 0.L",
+        "Rear sweep 1 1.L",
+        "Rear sweep 1 2.L",
+        "Thigh lining.L",
+        "Thigh shell.L",
+        "Thigh sweep -1 0.L",
+        "Thigh sweep -1 1.L",
+        "Thigh sweep -1 2.L",
+        "Thigh sweep -1 3.L",
+        "Thigh sweep 1 0.L",
+        "Thigh sweep 1 1.L",
+        "Thigh sweep 1 2.L",
+        "Thigh sweep 1 3.L"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "d213d116a4696a616459c7a90f2b99586238a5d27f1d14d3b5f12978362c9d5a",
+      "bytes": 2385600
+    }
+  }
+}

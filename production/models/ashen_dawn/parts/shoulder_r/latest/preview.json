@@ -1,0 +1,73 @@
+{
+  "source": "production/.local/ashen_dawn/shoulder_r/v9/model.blend",
+  "sha256": "2b3da4f4c534ea2bfeee182f11c37b66bcd1ee250d3bfcbaae49fa8bf6911bce",
+  "profile": {
+    "frame": "ashen_dawn/shoulder_r/rest-m",
+    "objects": {
+      "right": {
+        "collection": "04   Pauldron.R",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "right": {
+      "bounds": [
+        [
+          -0.2841882109642029,
+          -0.1201782375574112,
+          1.1709489822387695
+        ],
+        [
+          -0.05338854342699051,
+          0.13896504044532776,
+          1.4228088855743408
+        ]
+      ],
+      "meshes": 36,
+      "names": [
+        "Crescent crest.R",
+        "Crescent.R",
+        "Cup border.R",
+        "Cup chase.R",
+        "Daybreak 01.R",
+        "Daybreak 02.R",
+        "Daybreak 03.R",
+        "Daybreak 04.R",
+        "Daybreak 05.R",
+        "Daybreak 06.R",
+        "Daybreak 07.R",
+        "Daybreak 08.R",
+        "Daybreak 09.R",
+        "Daybreak 10.R",
+        "Daybreak 11.R",
+        "Daybreak 12.R",
+        "Daybreak 13.R",
+        "Daybreak 14.R",
+        "Daybreak 15.R",
+        "Daybreak 16.R",
+        "Daybreak 17.R",
+        "Half sun.R",
+        "Return 0.R",
+        "Return 1.R",
+        "Shoulder cup.R",
+        "Sunrise hem.R",
+        "Sunset hem.R",
+        "Vesper 02.R",
+        "Vesper 04.R",
+        "Vesper 06.R",
+        "Vesper 08.R",
+        "Vesper 10.R",
+        "Vesper 12.R",
+        "Vesper 13.R",
+        "Vesper 15.R",
+        "Vesper 17.R"
+      ],
+      "blender": "5.3.1",
+      "file": "right.glb",
+      "sha256": "1b7a0225f53821842abca0e11612f69e7dc34adaa19d118c4a346009119f1427",
+      "bytes": 5764116
+    }
+  }
+}

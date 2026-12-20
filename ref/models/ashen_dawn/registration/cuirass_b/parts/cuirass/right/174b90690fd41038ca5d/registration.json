@@ -1,0 +1,60 @@
+{
+  "model": "ashen_dawn",
+  "design": "cuirass_b",
+  "part": "cuirass",
+  "view": "right",
+  "side": "center",
+  "visibility": "visible",
+  "master": "ref/models/ashen_dawn/artwork/cuirass-01/B-wings.png",
+  "master_sha256": "a1a7ca631b965ef0dccf66f3747fa071d3960f137dae7f9a387dbcc0d462ddf4",
+  "crop": [
+    668,
+    0,
+    1304,
+    801
+  ],
+  "context": [
+    507,
+    0,
+    1465,
+    801
+  ],
+  "size": [
+    636,
+    801
+  ],
+  "margin_px": 161,
+  "transform": [
+    [
+      1.0,
+      0,
+      -668.0
+    ],
+    [
+      0,
+      1.0,
+      0.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "right",
+  "source_side": "center",
+  "dedicated": true,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "174b90690fd41038ca5d",
+  "directory": "ref/models/ashen_dawn/registration/cuirass_b/parts/cuirass/right/174b90690fd41038ca5d",
+  "files": {
+    "context.png": "be2fce263c10d59783c82ff2ea99394c6c1580c0a82f108fa0356adc804cdd53",
+    "crop.png": "0b8e2719fa1db16ec4ea1e3bb8db3bfedafe461256ad96f80062da0b5cf98a99",
+    "mask.png": "4e8942c08e096e0afbaf3a5864f03ab927e00f3011b36a01b05533f1a85a2d99",
+    "registered.png": "0b8e2719fa1db16ec4ea1e3bb8db3bfedafe461256ad96f80062da0b5cf98a99"
+  }
+}

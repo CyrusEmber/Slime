@@ -1,0 +1,60 @@
+{
+  "model": "ashen_dawn",
+  "design": "silver_hd",
+  "part": "greave_r",
+  "view": "back",
+  "side": "right",
+  "visibility": "visible",
+  "master": "ref/models/ashen_dawn/artwork/Silver-HD/03-back.png",
+  "master_sha256": "130bc97e10a6ffa1cca8e590af6ed8e3f45b9ae1e09d0ac8cef16adf26a291fd",
+  "crop": [
+    459,
+    1040,
+    739,
+    1569
+  ],
+  "context": [
+    353,
+    934,
+    845,
+    1672
+  ],
+  "size": [
+    280,
+    529
+  ],
+  "margin_px": 106,
+  "transform": [
+    [
+      1.0,
+      0,
+      -459.0
+    ],
+    [
+      0,
+      1.0,
+      -1040.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "back",
+  "source_side": "right",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "683ff1975a5722da5ecd",
+  "directory": "ref/models/ashen_dawn/registration/silver_hd/parts/greave_r/back/683ff1975a5722da5ecd",
+  "files": {
+    "context.png": "1a1d953ef4ae06f5c88297b616b459528f31d0fcfe090c4ba4c7bc1bfb2383e3",
+    "crop.png": "083b25bb62e459a98deb8221287f002236a90d484e7fc9a328f35c0a8f5f424c",
+    "mask.png": "5369b02de22adec66415e38c5fa96daaec14393ad2dfdf614d409a3d441778fb",
+    "registered.png": "083b25bb62e459a98deb8221287f002236a90d484e7fc9a328f35c0a8f5f424c"
+  }
+}

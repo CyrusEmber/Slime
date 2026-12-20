@@ -1,0 +1,48 @@
+{
+  "source": "production/.local/ashen_dawn/gorget/v10/model.blend",
+  "sha256": "08ad606a91bd4b4e04d3903eaf2aec20b7fe9615c70e988da059a8c6e96ae534",
+  "profile": {
+    "frame": "ashen_dawn/gorget/rest-m",
+    "objects": {
+      "center": {
+        "collection": "02   Gorget",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "center": {
+      "bounds": [
+        [
+          -0.08431657403707504,
+          -0.10132275521755219,
+          1.235100507736206
+        ],
+        [
+          0.08431657403707504,
+          0.08727063983678818,
+          1.3315337896347046
+        ]
+      ],
+      "meshes": 11,
+      "names": [
+        "Collar fillet 1",
+        "Collar fillet 2",
+        "Collar fold 1",
+        "Collar fold 2",
+        "Collar pin -1 0",
+        "Collar pin -1 1",
+        "Collar pin 1 0",
+        "Collar pin 1 1",
+        "Gorget 1",
+        "Gorget 2",
+        "Throat return"
+      ],
+      "blender": "5.3.1",
+      "file": "center.glb",
+      "sha256": "008baf7c2e052a6c89eabd191a5f6561e0906c066cc87922773029cd157a42b9",
+      "bytes": 1612264
+    }
+  }
+}

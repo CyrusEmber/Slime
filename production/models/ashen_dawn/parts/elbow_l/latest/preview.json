@@ -1,0 +1,49 @@
+{
+  "source": "production/.local/ashen_dawn/elbow_l/v4/model.blend",
+  "sha256": "c25b2ad3ee8ed5cec85f248c79afd926267212d38184665ed3078cce92055000",
+  "profile": {
+    "frame": "ashen_dawn/elbow_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "14   Couter.L",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.1667693555355072,
+          -0.0072196791879832745,
+          0.9927791357040405
+        ],
+        [
+          0.2443295419216156,
+          0.08309558779001236,
+          1.0670008659362793
+        ]
+      ],
+      "meshes": 12,
+      "names": [
+        "Couter crown.L",
+        "Couter hem.L",
+        "Couter pivot 0.L",
+        "Couter pivot 1.L",
+        "Couter vane -1 0.L",
+        "Couter vane -1 1.L",
+        "Couter vane 1 0.L",
+        "Couter vane 1 1.L",
+        "Elbow cup.L",
+        "Elbow keel.L",
+        "Inside lip 0.L",
+        "Inside lip 1.L"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "720b620fb8b06d45a4c3dd4cec84c67236223c4917eaf55ead18e4a1c7072ca9",
+      "bytes": 1508872
+    }
+  }
+}

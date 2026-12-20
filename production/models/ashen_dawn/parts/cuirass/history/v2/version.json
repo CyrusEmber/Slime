@@ -1,0 +1,268 @@
+{
+  "model": "ashen_dawn",
+  "part": "cuirass",
+  "version": "v2",
+  "side": "center",
+  "parent": "v1",
+  "source": "original",
+  "source_sha256": "dd1bc6f9aa1213d382b2af425ed66beb5701f1ecdcf61020b2bdf471e84f57b1",
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "silver_hd",
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v6"
+  },
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 436,
+      "crop": [
+        0,
+        0,
+        864,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -19,
+          1098
+        ],
+        "size": [
+          864,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 436,
+      "crop": [
+        0,
+        0,
+        864,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -19,
+          1098
+        ],
+        "size": [
+          864,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 436,
+      "crop": [
+        0,
+        0,
+        864,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -19,
+          1098
+        ],
+        "size": [
+          864,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 436,
+      "crop": [
+        0,
+        0,
+        864,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          -19,
+          1098
+        ],
+        "size": [
+          864,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "5d22296c478559cbf322b4ec9e5515eabb246a03b019f13aef0a825a59b19153"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "99bed8c6165ee53ea3a89a1d0fd26bb891540bd642b0d40d8290fbd641199cea"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "addd61841a0a1d99d740da23ae8de6d88c348c64f4f3794426ef0cfe9c643a95"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "81294dbb1ecc112d8fca05339624114cbb3b2de7d773fe15b51cb6fcb51be841"
+    }
+  ],
+  "evidence": [
+    "ashen_dawn/assembly/v2",
+    "sha256:a475fc776481065c01e20888ddc3763738b104d6a90fc717234edd18499207dc",
+    "collection:03   Cuirass",
+    "mesh-sha256:1e46cd6e5d565ff8e9625de4527b42803a061129d1d22a5818c191f48351a148",
+    "ashen_dawn/cuirass/v1"
+  ],
+  "inputs": {
+    "blend_sha256": "abf781620d1717cc622b093a50946bc26d9d1d43f11a880a889921acbd7f0997",
+    "capture": {
+      "side": "center",
+      "center_mm": [
+        0,
+        -19,
+        1098
+      ],
+      "scale_mm": 436,
+      "size": [
+        864,
+        1088
+      ],
+      "video_scale_mm": 698,
+      "lighting": "hero1_studio",
+      "samples": 16,
+      "exposure": -0.79,
+      "transparent": false
+    },
+    "preview": {
+      "frame": "ashen_dawn/cuirass/rest-m",
+      "objects": {
+        "center": {
+          "collection": "03   Cuirass",
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/ashen_dawn/cuirass/v2/model.blend",
+    "preview_sha256": "cdad907c659914180b4d930f2b62f58476e469c39d28823523a5967c56294cd2",
+    "previous_current": null
+  },
+  "changes": "第二轮 · 胸甲 · 调整胸口起伏、日纹与放射线的收束",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-19T14:04:06.804407+00:00"
+}

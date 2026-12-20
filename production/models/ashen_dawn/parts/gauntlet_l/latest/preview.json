@@ -1,0 +1,91 @@
+{
+  "source": "production/.local/ashen_dawn/gauntlet_l/v6/model.blend",
+  "sha256": "90143d26aea4996510ececcfba33dff98655abcf6ce30d326f84816d821fd40d",
+  "profile": {
+    "frame": "ashen_dawn/gauntlet_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "13   Gauntlet.L",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.2436521202325821,
+          -0.06665969640016556,
+          0.6793802380561829
+        ],
+        [
+          0.32505959272384644,
+          0.034362055361270905,
+          0.8366000056266785
+        ]
+      ],
+      "meshes": 54,
+      "names": [
+        "Dorsal scale 1 hem.L",
+        "Dorsal scale 1.L",
+        "Dorsal scale 2 hem.L",
+        "Dorsal scale 2.L",
+        "Dorsal scale 3 hem.L",
+        "Dorsal scale 3.L",
+        "Glove roll.L",
+        "Glove.L",
+        "Index glove.L",
+        "Index joint 1.L",
+        "Index joint 2.L",
+        "Index lip 1.L",
+        "Index lip 2.L",
+        "Index tip.L",
+        "Knuckle 1 hem.L",
+        "Knuckle 1 ridge.L",
+        "Knuckle 1.L",
+        "Knuckle 2 hem.L",
+        "Knuckle 2 ridge.L",
+        "Knuckle 2.L",
+        "Knuckle 3 hem.L",
+        "Knuckle 3 ridge.L",
+        "Knuckle 3.L",
+        "Knuckle 4 hem.L",
+        "Knuckle 4 ridge.L",
+        "Knuckle 4.L",
+        "Little glove.L",
+        "Little joint 1.L",
+        "Little joint 2.L",
+        "Little lip 1.L",
+        "Little lip 2.L",
+        "Little tip.L",
+        "Metacarpal.L",
+        "Middle glove.L",
+        "Middle joint 1.L",
+        "Middle joint 2.L",
+        "Middle lip 1.L",
+        "Middle lip 2.L",
+        "Middle tip.L",
+        "Palm return -1.L",
+        "Palm return 1.L",
+        "Ring glove.L",
+        "Ring joint 1.L",
+        "Ring joint 2.L",
+        "Ring lip 1.L",
+        "Ring lip 2.L",
+        "Ring tip.L",
+        "Thumb glove.L",
+        "Thumb joint 1.L",
+        "Thumb joint 2.L",
+        "Thumb lip 1.L",
+        "Thumb lip 2.L",
+        "Thumb saddle.L",
+        "Thumb tip.L"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "8e2184431fedfd82d180c22e18d9cbf0fa8992cca640e80fe434847ac9785777",
+      "bytes": 2974172
+    }
+  }
+}

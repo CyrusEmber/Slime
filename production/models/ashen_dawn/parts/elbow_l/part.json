@@ -1,0 +1,39 @@
+{
+  "preview": {
+    "frame": "ashen_dawn/elbow_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "14   Couter.L",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "left",
+    "center_mm": [
+      209,
+      36,
+      1033
+    ],
+    "scale_mm": 144,
+    "size": [
+      832,
+      832
+    ],
+    "lighting": "hero1_studio",
+    "samples": 16,
+    "exposure": -0.79,
+    "transparent": false
+  },
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "silver_hd",
+  "dependencies": {
+    "rerebrace_l": "v4",
+    "vambrace_l": "v4"
+  },
+  "current": null,
+  "inputs": {
+    "registration": "ec5a4a65cb82fcfb7ea0"
+  }
+}

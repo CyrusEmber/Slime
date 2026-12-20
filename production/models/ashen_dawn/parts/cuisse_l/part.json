@@ -1,0 +1,41 @@
+{
+  "preview": {
+    "frame": "ashen_dawn/cuisse_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "07   Cuisse.L",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "left",
+    "center_mm": [
+      81,
+      -14,
+      725
+    ],
+    "scale_mm": 356,
+    "size": [
+      736,
+      1088
+    ],
+    "video_scale_mm": 570,
+    "lighting": "hero1_studio",
+    "samples": 16,
+    "exposure": -0.79,
+    "transparent": false
+  },
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "silver_hd",
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v6"
+  },
+  "current": null,
+  "inputs": {
+    "registration": "5d0e1376d6941c3d5e7a"
+  }
+}

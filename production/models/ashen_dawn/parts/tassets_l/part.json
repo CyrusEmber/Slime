@@ -1,0 +1,42 @@
+{
+  "preview": {
+    "frame": "ashen_dawn/tassets_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "11   Tassets.L",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "left",
+    "center_mm": [
+      127,
+      -18,
+      786
+    ],
+    "scale_mm": 448,
+    "size": [
+      768,
+      1088
+    ],
+    "video_scale_mm": 717,
+    "lighting": "hero1_studio",
+    "samples": 16,
+    "exposure": -0.79,
+    "transparent": false
+  },
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "hero2_fit_05",
+  "prior_registrations": {"silver_hd": "5d0e1376d6941c3d5e7a"},
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v6"
+  },
+  "current": null,
+  "inputs": {
+    "registration": "6186e90f45372c56998c"
+  }
+}

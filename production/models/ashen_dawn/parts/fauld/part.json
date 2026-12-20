@@ -1,0 +1,45 @@
+{
+  "preview": {
+    "frame": "ashen_dawn/fauld/rest-m",
+    "objects": {
+      "center": {
+        "collection": "06   Fauld",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "center_mm": [
+      0,
+      -2,
+      847
+    ],
+    "scale_mm": 384,
+    "size": [
+      1024,
+      1024
+    ],
+    "video_scale_mm": 615,
+    "lighting": "hero1_studio",
+    "samples": 16,
+    "exposure": -0.79,
+    "transparent": false,
+    "extra_views": [
+      "Top"
+    ]
+  },
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "hero2_fit_05",
+  "prior_registrations": {"silver_hd": "5d0e1376d6941c3d5e7a"},
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3",
+    "greave_l": "v6"
+  },
+  "current": null,
+  "inputs": {
+    "registration": "6186e90f45372c56998c"
+  }
+}

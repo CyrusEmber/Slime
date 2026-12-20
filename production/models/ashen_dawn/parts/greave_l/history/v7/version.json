@@ -1,0 +1,302 @@
+{
+  "model": "ashen_dawn",
+  "part": "greave_l",
+  "version": "v7",
+  "side": "left",
+  "parent": "v6",
+  "source": "original",
+  "source_sha256": "dd1bc6f9aa1213d382b2af425ed66beb5701f1ecdcf61020b2bdf471e84f57b1",
+  "baseline": "b_53252e04b5432a009dc7",
+  "design": "silver_hd",
+  "dependencies": {
+    "whole": "v1",
+    "leg_l": "v3"
+  },
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 524,
+      "crop": [
+        0,
+        0,
+        576,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          110,
+          17,
+          331
+        ],
+        "size": [
+          576,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 524,
+      "crop": [
+        0,
+        0,
+        576,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          110,
+          17,
+          331
+        ],
+        "size": [
+          576,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 524,
+      "crop": [
+        0,
+        0,
+        576,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          110,
+          17,
+          331
+        ],
+        "size": [
+          576,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 524,
+      "crop": [
+        0,
+        0,
+        576,
+        1088
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          110,
+          17,
+          331
+        ],
+        "size": [
+          576,
+          1088
+        ],
+        "samples": 16,
+        "exposure": -0.79
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "d22d3187ddd699e61e4125cdd3c5633cdaa9c7b6cb85012f318292ef9185f444"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "04378ebd8f38ea2be9b72b87cfa47c8e9375bb78f09025aebd834c24acebac5b"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "8cd023e269cc43c7533b5f490c6453f3adbca683aeaebc422959c1a611b64b27"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "c19cbf5aa036ac98547a57b0e561ad3736e3893ecdd230221b95973af4a42968"
+    }
+  ],
+  "evidence": [
+    "ashen_dawn/assembly/v1",
+    "sha256:77eb1215f511ccae092bc427bc5b7e6f67e3c760c801b1170ed58a8c4d70870d",
+    "collection:09   Greave.L",
+    "mesh-sha256:3064a62c8fda93e525f6ffbf0c8aec45b529e7afa6c84d9ca9a6d2eb57bff517",
+    "ashen_dawn/greave_l/v6"
+  ],
+  "inputs": {
+    "registration": "c3904369b6b0b60abb65",
+    "body": "body_41b6c7ac95636b193aa3",
+    "sections": {
+      "world": {
+        "path": "greave_l_world_638174fee83f97906251.json",
+        "count": 84,
+        "unavailable": [
+          100.0,
+          105.0,
+          110.0,
+          115.0,
+          120.0,
+          125.0,
+          130.0
+        ]
+      },
+      "local": {
+        "path": "greave_l_local_9e90d2e3a8a2720fb2dc.json",
+        "count": 84,
+        "unavailable": [
+          -95.0,
+          -90.0,
+          -85.0,
+          -80.0,
+          -75.0,
+          -70.0,
+          -65.0,
+          -60.0
+        ]
+      }
+    },
+    "adjacent": [
+      "knee_l",
+      "ankle_l"
+    ],
+    "blend_sha256": "140d42ca6ff24673a5a5df4f65319a50b4f91ff50df5475d8cfb13d0af675345",
+    "capture": {
+      "side": "left",
+      "center_mm": [
+        110,
+        17,
+        331
+      ],
+      "scale_mm": 524,
+      "size": [
+        576,
+        1088
+      ],
+      "video_scale_mm": 839,
+      "lighting": "hero1_studio",
+      "samples": 16,
+      "exposure": -0.79,
+      "transparent": false
+    },
+    "preview": {
+      "frame": "ashen_dawn/greave_l/rest-m",
+      "objects": {
+        "left": {
+          "collection": "11 | Ashen Dawn - Greave plates.L",
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/ashen_dawn/greave_l/v7/model.blend",
+    "preview_sha256": "5d5be75d95442b786091a03f914e1166a730cb67887b98ee5add6e0691785da7",
+    "previous_current": "v6"
+  },
+  "changes": "第一轮 · 左胫甲 · 建立胫面、外翼与踝口轮廓",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-19T14:07:27.888092+00:00"
+}

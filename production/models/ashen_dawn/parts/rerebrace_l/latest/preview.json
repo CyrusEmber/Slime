@@ -1,0 +1,50 @@
+{
+  "source": "production/.local/ashen_dawn/rerebrace_l/v6/model.blend",
+  "sha256": "60c76efbd46c7c47b77dd5f0049dea51e952d186a57465892792508c8561a59a",
+  "profile": {
+    "frame": "ashen_dawn/rerebrace_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "05   Rerebrace.L",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.08900000154972076,
+          -0.033726878464221954,
+          0.8370000123977661
+        ],
+        [
+          0.2912968099117279,
+          0.08509039133787155,
+          1.2669999599456787
+        ]
+      ],
+      "meshes": 13,
+      "names": [
+        "Armhole gusset.L",
+        "Deltoid leaf -1.L",
+        "Deltoid leaf 1.L",
+        "Sleeve and elbow.L",
+        "Upper fillet 1.L",
+        "Upper fillet 2.L",
+        "Upper fillet 3.L",
+        "Upper lame 1.L",
+        "Upper lame 2.L",
+        "Upper lame 3.L",
+        "Upper roll 1.L",
+        "Upper roll 2.L",
+        "Upper roll 3.L"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "11e00600e29f3abb9afd30c56dd019f10069e6bb38073b2d5ee178c28befe9ed",
+      "bytes": 2471520
+    }
+  }
+}

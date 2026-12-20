@@ -1,0 +1,60 @@
+{
+  "model": "ashen_dawn",
+  "design": "silver_hd",
+  "part": "boot_r",
+  "view": "right",
+  "side": "right",
+  "visibility": "visible",
+  "master": "ref/models/ashen_dawn/artwork/Silver-HD/02-right.png",
+  "master_sha256": "36027d86d2a06adbcba6475eb60d48adf1b86944981d00a70e94091505dda219",
+  "crop": [
+    352,
+    1373,
+    651,
+    1672
+  ],
+  "context": [
+    292,
+    1313,
+    711,
+    1672
+  ],
+  "size": [
+    299,
+    299
+  ],
+  "margin_px": 60,
+  "transform": [
+    [
+      1.0,
+      0,
+      -352.0
+    ],
+    [
+      0,
+      1.0,
+      -1373.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "right",
+  "source_side": "right",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "d650dc3464c950beb4f0",
+  "directory": "ref/models/ashen_dawn/registration/silver_hd/parts/boot_r/right/d650dc3464c950beb4f0",
+  "files": {
+    "context.png": "ab4ecdd8149676ab48a4b0748d4e83d899d6b46887357408b37dff3b8e0d044f",
+    "crop.png": "dcb5c37e7ea632cdaf1a4b5490def94ab212e7a6cf66f3365316805c5bbdcc84",
+    "mask.png": "d7a97ec8cff85f7417ab58afe66b47e057de28ae6ade30808e5bf6c7931b421e",
+    "registered.png": "dcb5c37e7ea632cdaf1a4b5490def94ab212e7a6cf66f3365316805c5bbdcc84"
+  }
+}

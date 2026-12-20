@@ -1,0 +1,51 @@
+{
+  "source": "production/.local/ashen_dawn/fauld/v10/model.blend",
+  "sha256": "c7ad768ff3e63b4ca9d3668832dc2809cd701c469a0f86dc6548d7188334071d",
+  "profile": {
+    "frame": "ashen_dawn/fauld/rest-m",
+    "objects": {
+      "center": {
+        "collection": "06   Fauld",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "center": {
+      "bounds": [
+        [
+          -0.17051050066947937,
+          -0.13736940920352936,
+          0.6854856610298157
+        ],
+        [
+          0.17051050066947937,
+          0.14762642979621887,
+          0.9452937841415405
+        ]
+      ],
+      "meshes": 14,
+      "names": [
+        "Hip foundation",
+        "Plackart",
+        "Rear fauld 1",
+        "Rear fauld 2",
+        "Rear fauld 3",
+        "Rear fillet 1",
+        "Rear fillet 2",
+        "Rear fillet 3",
+        "Rear fold 1",
+        "Rear fold 2",
+        "Rear fold 3",
+        "Rear keel 1",
+        "Rear keel 2",
+        "Rear keel 3"
+      ],
+      "blender": "5.3.1",
+      "file": "center.glb",
+      "sha256": "6b25c3aeadedb7161a57a3b6f142c174fd34f127b8e0978a539f13190802a066",
+      "bytes": 2182748
+    }
+  }
+}

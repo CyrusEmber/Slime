@@ -1,0 +1,44 @@
+{
+  "source": "production/.local/ashen_dawn/shoulder_l/v7/model.blend",
+  "sha256": "2cb387fbd92bc6a3d5082ca581a941fed7689227217f9d67ea30dc616f98c060",
+  "profile": {
+    "frame": "ashen_dawn/shoulder_l/rest-m",
+    "objects": {
+      "left": {
+        "collection": "04   Pauldron.L",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "files": {
+    "left": {
+      "bounds": [
+        [
+          0.0751132071018219,
+          -0.10519737005233765,
+          1.1641185283660889
+        ],
+        [
+          0.23638106882572174,
+          0.1292930692434311,
+          1.313778042793274
+        ]
+      ],
+      "meshes": 7,
+      "names": [
+        "Bow 0.L",
+        "Bow 1.L",
+        "Sickle fillet.L",
+        "Sickle.L",
+        "Solstice.L",
+        "Wing 0.L",
+        "Wing 1.L"
+      ],
+      "blender": "5.3.1",
+      "file": "left.glb",
+      "sha256": "2f8acefcfce4c3b8f1780972ecca468be22e30e354b461b3d196fe2612c99f71",
+      "bytes": 1847152
+    }
+  }
+}

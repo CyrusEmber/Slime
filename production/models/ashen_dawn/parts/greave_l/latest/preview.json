@@ -1,11 +1,12 @@
 {
-  "source": "production/.local/ashen_dawn/greave_l/v6/model.blend",
-  "sha256": "b9e59683b13b3e335e8d15b43ee5f107d7197a45a124abaee416499cc1789a54",
+  "source": "production/.local/ashen_dawn/greave_l/v12/model.blend",
+  "sha256": "6dbcf4ed6b5be0b2137a1eaeaa9ca83baf5c249efd661dbeb74457618abd7d59",
   "profile": {
     "frame": "ashen_dawn/greave_l/rest-m",
     "objects": {
       "left": {
-        "collection": "11 | Ashen Dawn - Greave plates.L"
+        "collection": "11 | Ashen Dawn - Greave plates.L",
+        "viewport_colors": true
       }
     },
     "mirrored": []
@@ -14,43 +15,50 @@
     "left": {
       "bounds": [
         [
-          0.03315537050366402,
-          -0.06018485873937607,
-          0.10297658294439316
+          0.03453792631626129,
+          -0.06469245254993439,
+          0.11475673317909241
         ],
         [
-          0.19029206037521362,
-          0.09793221205472946,
-          0.5275635719299316
+          0.18560978770256042,
+          0.09421105682849884,
+          0.5569067001342773
         ]
       ],
-      "meshes": 20,
+      "meshes": 27,
       "names": [
-        "Dawn | Calf relief 5.L",
-        "Dawn | Calf.L",
-        "Dawn | Inner relief 10.L",
-        "Dawn | Inner relief 11.L",
-        "Dawn | Inner relief 12.L",
-        "Dawn | Inner relief 9.L",
-        "Dawn | Inner.L",
-        "Dawn | Outer relief 16.L",
-        "Dawn | Outer relief 17.L",
-        "Dawn | Outer relief 18.L",
-        "Dawn | Outer relief 19.L",
-        "Dawn | Outer.L",
-        "Dawn | Shin relief 13.L",
-        "Dawn | Shin relief 14.L",
-        "Dawn | Shin relief 15.L",
-        "Dawn | Shin relief 4.L",
-        "Dawn | Shin relief 6.L",
-        "Dawn | Shin relief 7.L",
-        "Dawn | Shin relief 8.L",
-        "Dawn | Shin.L"
+        "Calf keel.L",
+        "Calf return.L",
+        "Calf sweep -1 0.L",
+        "Calf sweep -1 1.L",
+        "Calf sweep -1 2.L",
+        "Calf sweep 1 0.L",
+        "Calf sweep 1 1.L",
+        "Calf sweep 1 2.L",
+        "Calf.L",
+        "Flute -1 0.L",
+        "Flute -1 1.L",
+        "Flute -1 2.L",
+        "Flute 1 0.L",
+        "Flute 1 1.L",
+        "Flute 1 2.L",
+        "Inner leaf 0.L",
+        "Inner leaf 1.L",
+        "Inner leaf 2.L",
+        "Inner leaf 3.L",
+        "Inner.L",
+        "Outer leaf 0.L",
+        "Outer leaf 1.L",
+        "Outer leaf 2.L",
+        "Outer leaf 3.L",
+        "Outer.L",
+        "Shin keel.L",
+        "Shin.L"
       ],
       "blender": "5.3.1",
       "file": "left.glb",
-      "sha256": "11729f2ed864bbdbad882dd4cb98316254664977028a783f2855d62e61f80a66",
-      "bytes": 4089364
+      "sha256": "e5f3b28875b845ae5cf4b152a15d1219cd33388f231bf02539985e001952ff63",
+      "bytes": 4979348
     }
   }
 }
