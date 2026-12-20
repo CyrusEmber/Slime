@@ -11,7 +11,7 @@ layout(set=0,binding=4,std430) buffer Requests { vec4 query[]; };
 layout(set=0,binding=5,std430) buffer Inputs { vec4 maps[]; };
 layout(set=0,binding=6,std430) buffer Scratch { vec4 blur[]; };
 layout(set=0,binding=7) uniform sampler2D light_visibility;
-layout(set=0,binding=8,rgba32f) uniform writeonly image2DArray incoming;
+layout(set=0,binding=8,rgba32f) uniform image2DArray incoming;
 layout(set=0,binding=9) uniform sampler2D beach;
 layout(set=0,binding=11) uniform sampler2D liquid;
 layout(set=0,binding=12) uniform sampler2D previousFlow;
@@ -497,7 +497,17 @@ void main(){
 	if(p.pass.z==-5){
 		if(any(greaterThanEqual(pixel,ivec2(cfg[378].w)))) return;
 		vec2 pos=cfg[378].xy+((vec2(pixel)+0.5)/cfg[378].w-0.5)*cfg[378].z;
-		imageStore(incoming,ivec3(pixel,0),inLake(pos)?vec4(0):filtered(WAVES,pos,0.0));
+		bool lake=inLake(pos);
+		imageStore(incoming,ivec3(pixel,0),lake?vec4(0):filtered(WAVES,pos,0.0));
+		// Layer 1 is display history only. Layer 0 remains the solver's sole input.
+		ivec3 trail=ivec3(pixel,1);
+		float wet=0.0;
+		if(cfg[377].w>0.0 && !lake){
+			vec4 q=texelFetch(liquid,pixel,0);
+			float contact=smoothstep(0.003,0.018,q.x)*smoothstep(0.75,0.95,q.w);
+			wet=max(contact,imageLoad(incoming,trail).r-p.clock.x/4.0);
+		}
+		imageStore(incoming,trail,vec4(wet));
 		return;
 	}
 	if(p.pass.z>=5){shoreDistance(pixel);return;}

@@ -106,6 +106,7 @@ The station location, drop heights and density choices are in `data/environment.
 - One normal per terrain face; vertices not shared; face normal written before commit (faceting is the look, not a bug).
 - Vertex colour computed only from height and slope; transitions are 0.10–0.15 m `smoothstep`, never noise.
 - Wet-sand band survives with water disabled (it is painted by height, not by the water plane).
+- On the full island, outer beach elevations within 0.19 m of sea level are halved before terrace blending. The original profile returns smoothly by 0.54 m. Mesh, collision and depth probes share this grade. The [ocean swash](water.md) darkens recently wetted sand over the base band.
 - Palette hue-group count is fixed; colour variation only via lightness/saturation ramps.
 
 ## 4. Tunables (data/environment.json)

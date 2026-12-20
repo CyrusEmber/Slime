@@ -34,7 +34,7 @@
       },
       "_WaveSampling": 0,
       "_WaveResolutionMultiplier": 1,
-      "_AttenuationInShallows": 0.95,
+      "_AttenuationInShallows": 0.35,
       "_ShallowsMaximumDepth": 1000,
       "_CollisionSource": 2
     },
@@ -292,7 +292,7 @@
     "_Crest_RefractionStrength": 1.0,
     "_Crest_OcclusionUnderwater": 0.0,
     "_Crest_Anisotropy": 0.5,
-    "_Crest_CausticsStrength": 3.200000047683716,
+    "_Crest_CausticsStrength": 0.35,
     "_Crest_PlanarReflectionsIntensity": 1.0,
     "_Crest_CausticsDistortionScale": 250.0,
     "_Crest_FoamBioluminescenceEnabled": false,

@@ -8,6 +8,7 @@ var contacts: Node
 var current := Vector2.ZERO
 var switching := false
 var island_shadows := false
+var sand_material: ShaderMaterial
 # Session-wide share of the active preset's shoreline source inside shallow water.
 # Island uses strength 2.0, so 7.5% gives the Beach sample's 0.15.
 var shallow_shore_share := 0.075:
@@ -109,6 +110,9 @@ func _process(delta: float) -> void:
 		_surface.set_shader_parameter("sun_radiance", Vector3.ZERO)
 	if not _bound:
 		_bound = true
+		if sand_material:
+			sand_material.set_shader_parameter("swash_history", crest_preview.swash_history)
+			sand_material.set_shader_parameter("swash_width", _surface.get_shader_parameter("shallow_width"))
 		for key in ["displacement", "absorption", "scattering", "albedo", "flow", "foam_map"]:
 			_surface.set_shader_parameter("crest_" + key, crest_preview.get(key))
 		var water := get_parent() as MeshInstance3D

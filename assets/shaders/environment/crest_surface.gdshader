@@ -95,6 +95,7 @@ uniform float crest_mesh_density;
 uniform sampler2D shallow_state : filter_linear, repeat_disable;
 uniform float shallow_width = 0.0;
 uniform float shallow_shore_share = 0.0;
+uniform float swash_foam_gain = 0.0;
 uniform vec3 shallow_reach = vec3(0.0);
 uniform vec4 crest_lake = vec4(0.0);
 uniform float crest_lod_black_point;
@@ -289,8 +290,22 @@ void fragment() {
 	uv = projected.xy / projected.w * 0.5 + 0.5;
 	float direct_depth = textureLod(scene_depth, SCREEN_UV, 0.0).r;
 	vec4 direct = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, direct_depth, 1.0);
-	// Fragment.hlsl feathers transparent intersections over 20 cm.
-	ALPHA = sat((VERTEX.z - direct.z / max(direct.w, 0.00001)) / 0.2);
+	// Keep the usual intersection fade outside the moving beach shallows.
+	float swash = 0.0;
+	if (!underwater && shallow_width > 0.0 && max(abs(rest_xz.x), abs(rest_xz.y)) < shallow_width * 0.45) {
+		vec4 water = textureLod(shallow_state, rest_xz / shallow_width + 0.5, 0.0);
+		float channel = shallow_reach.z > 0.0 ? 1.0 - smoothstep(0.82, 1.0,
+				length((rest_xz - shallow_reach.xy) / (0.5 * shallow_reach.z))) : 0.0;
+		swash = (1.0 - max(lake, channel)) * smoothstep(0.76, 0.94, water.w)
+				* smoothstep(0.002, 0.018, water.x);
+		// Fast, thin sheets entrain air. Use the existing flow-advected foam pattern.
+		float froth = swash * (1.0 - smoothstep(0.045, 0.20, water.x))
+				* smoothstep(0.08, 0.55, length(water.yz));
+		if (_Crest_FoamEnabled) {
+			density += 1.1 * swash_foam_gain * froth;
+		}
+	}
+	ALPHA = sat((VERTEX.z - direct.z / max(direct.w, 0.00001)) / mix(0.2, 0.055, swash));
 	OpticalRay near_ray = optical_ray(SCREEN_UV);
 	trace_optics(near_ray, -near_view.z/near_view.w, -VERTEX.z, underwater, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
 	uv += near_ray.uv - SCREEN_UV;
@@ -395,6 +410,7 @@ void fragment() {
 		additional_volume *= fr.y;
 	} else {
 		vec3 opacity = volume_opacity(extinction, path);
+		opacity = mix(opacity, vec3(1.0), swash * 0.24);
 		additional_volume *= opacity;
 		color = mix(color, lighting, opacity) + far_ray.light;
 		if (lake > 0.0) {

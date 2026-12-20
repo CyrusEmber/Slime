@@ -124,6 +124,8 @@ func _ground_height(x: float, z: float, ground: float) -> float:
 				return 1.35 * (radius * radius - 1.0)
 			var bank := (radius - 1.0) * 2.7
 			return lerpf(bank, ground, smoothstep(1.0, 1.5, radius))
+		# Ease the outer beach through sea level for both the mesh and depth probe.
+		ground *= lerpf(0.50, 1.0, smoothstep(0.19, 0.54, absf(ground)))
 	var apron := 1.0 - smoothstep(1.15, 2.65, _terrace_distance(x, z))
 	return lerpf(ground, _terrace.y, apron)
 
@@ -284,6 +286,7 @@ func _build_crest(level: float) -> void:
 	add_child(contacts)
 	var host := preload("res://scripts/environment/crest_host.gd").new()
 	host.name = "Sea"
+	host.sand_material = _material_library.get_material("islet_sand")
 	host.contacts = contacts
 	contacts.sea = host
 	contacts.level = level

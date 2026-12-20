@@ -36,6 +36,7 @@ var albedo := Texture2DArrayRD.new()
 var visibility: SubViewport
 var foam_map := Texture2DArrayRD.new()
 var _shallow_state := Texture2DRD.new()
+var swash_history := Texture2DArrayRD.new()
 var renderer: Dictionary
 var _height := 0.0
 var _last_eye := Vector3.INF
@@ -382,6 +383,7 @@ func follow_view(camera: Camera3D, delta: float, level: float) -> float:
 
 
 func set_shallow_foam_gain(value: float) -> void:
+	_material.set_shader_parameter("swash_foam_gain", value)
 	RenderingServer.call_on_render_thread(_sim.set.bind("shallow_foam_gain", value))
 
 
@@ -673,6 +675,7 @@ func _publish(textures: Array[RID]) -> void:
 	foam_map.texture_rd_rid = textures[5]
 	if not _sim.shallow.solver.state.is_empty():
 		_shallow_state.texture_rd_rid = _sim.shallow.solver.state[0]
+		swash_history.texture_rd_rid = _sim.shallow.incoming
 		_material.set_shader_parameter("shallow_state", _shallow_state)
 		_material.set_shader_parameter("shallow_width", _sim.maps.DepthLod.width)
 	if not _sim.reach.is_empty():
@@ -818,5 +821,6 @@ func close() -> void:
 	flow.texture_rd_rid = RID()
 	foam_map.texture_rd_rid = RID()
 	_shallow_state.texture_rd_rid = RID()
+	swash_history.texture_rd_rid = RID()
 	RenderingServer.call_on_render_thread(waterline.close)
 	RenderingServer.call_on_render_thread(_sim.close)

@@ -4,6 +4,8 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "res://assets/shaders/noise_2d.gdshaderinc"
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
 
+uniform sampler2DArray swash_history : filter_linear, repeat_disable;
+uniform float swash_width = 0.0;
 uniform vec2 islet_origin = vec2(-3.2, 2.8);
 uniform vec2 islet_radii = vec2(7.3, 5.5);
 uniform vec4 grass_patches[16];
@@ -83,6 +85,13 @@ void fragment() {
 	}
 	float height_wet = 1.0 - smoothstep(0.03, 0.17, y);
 	float wet = max(height_wet, world_wetness);
+	if (swash_width > 0.0) {
+		vec2 uv = xz / swash_width + 0.5;
+		float trail = textureLod(swash_history, vec3(uv, 1.0), 0.0).r;
+		trail *= smoothstep(-0.24, -0.04, world_pos.y - water_clip_y);
+		col *= 1.0 - 0.36 * trail;
+		wet = max(wet, trail);
+	}
 	ALBEDO = col * mix(1.0, occlusion, 0.7) * (1.0 - sand_darkening * (wet - height_wet));
 	AO = occlusion;
 	if (fire_light.w > 0.0) {
