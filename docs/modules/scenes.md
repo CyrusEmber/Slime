@@ -14,6 +14,19 @@ owner_files:
   - scripts/gm_theme.gd
   - scripts/hero1_cloth.gd
   - scripts/hero1_cape.gdshader
+  - assets/shaders/hero1_ember.gdshader
+  - assets/shaders/hero1_flame.gdshader
+  - assets/shaders/hero1_cinders.gdshader
+  - scripts/hero1_vespers.gd
+  - scripts/hero1_sunset.gd
+  - assets/shaders/hero1_sunset.gdshader
+  - assets/shaders/hero1_sunset_ash.gdshader
+  - assets/shaders/hero1_ash_motion.gdshader
+  - assets/shaders/hero1_ash.gdshader
+  - scripts/hero1_shadow.gd
+  - addons/hero1_export/files.gd
+  - scripts/hero1_necklace.gd
+  - scripts/hero1_twin_flame.gd
   - tools/probe_hero1_cloth.gd
   - tools/probe_hero1_run.gd
 ---
@@ -24,6 +37,14 @@ owner_files:
 F6 on `pcg_test` inspects the [island](islet-environment.md) without a player. F5, F6 on `play_test` and `./run-slime.ps1` start [survival gameplay](inventory.md#island-survival) directly on the PCG island. Neither scene accepts mode-selection arguments. Automated tests instantiate the shore, crawl and [phase](forms.md) fixtures independently.
 
 Use ordered rows in `data/presets/`. Declare a resource before its references and a parent before its children. Use one root and unique sibling names. A node uses a Godot type or a nested preset. Properties can use `asset`, `ref` or `variant` descriptors. Each build owns its resources. Script, shader and mesh properties load before dependent fields.
+
+## Hero1 on the island and in the clothing preview
+
+`scripts/hero1_vespers.gd` fits both hands to the island sword at 0.893 and 0.969 m from its tip along local +Y. The walk preview shares the finger pivots and arm fit but keeps its one-handed shoulder carry. The island preserves the sword's steel and emissive crack materials. Both `Vespers/Ash` and the Sunset burst `ShedAsh` alternate dark grey flakes and dark red embers in world space. Keep both counts even for a 1:1 split. Embers pulse independently. `BladeMist` follows the blade in local space and stays out of the burst. Only the point leaves a fine gold arc. Check both wrists, the guard silhouette and the legibility of the cracks from the front and side after a sword or gauntlet revision.
+
+Run `./verify.ps1 hero1_embers` without the model GLBs to check the particle split, mist isolation and cleanup after a failed necklace fitting.
+
+The guard and pendant each have a `LivingFlame` mesh with independent motion and world-space cinders. Call `Vespers.light_guard` after parenting the sword, then advance the wearable after posing the sword. Both crests follow the same skill heat. Preserve the guard's rolled gold and burnished edges. Check both crests through ordinary and repeated empowered swings with `./verify.ps1 hero1_sunset`.
 
 ## Hero1 clothing preview
 
