@@ -56,7 +56,7 @@ def main():
     export.add_argument('--view', default='front')
     export.add_argument('--mode', default='pair')
     export.add_argument('--opacity', type=float, default=.5)
-    export.add_argument('--brief', action='store_true', help='Print only export path and comparison limits')
+    export.add_argument('--brief', action='store_true', help='Print export path, comparison limits and warnings')
     for command in (pair, export):
         command.add_argument('--crop', type=int, nargs=4, metavar=('X','Y','W','H'),
                              help='Same pixel rectangle per panel, measured from top left')
@@ -143,7 +143,7 @@ def main():
             result = assemble(ROOT, args.blender, args.revision, args.confirmed)
         except (ValueError, OSError, KeyError) as error:
             parser.error(str(error))
-        if result['issues']:
+        if result.get('issues'):
             print(json.dumps(result, indent=2))
             raise SystemExit(1)
     if args.command == 'pair':
@@ -169,7 +169,7 @@ def main():
             output.write_bytes(png)
             result['export'] = output.relative_to(ROOT).as_posix()
             if args.brief:
-                result = {k: result[k] for k in ('export', 'limits')}
+                result = {k: result[k] for k in ('export', 'limits', 'warnings') if k in result}
         except (ValueError, OSError, KeyError) as error:
             parser.error(str(error))
     if args.command == 'context':

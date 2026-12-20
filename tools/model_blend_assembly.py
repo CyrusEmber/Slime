@@ -39,7 +39,8 @@ bpy.ops.wm.open_mainfile(filepath=str(root / config['leg']), load_ui=False, use_
 scene = bpy.context.scene
 old = bpy.data.collections['09 | Ashen Dawn - Greave.L']
 original = bpy.data.objects['Ashen | Greave.L']
-if config['version'] in ('v4', 'v5', 'v6'):
+# Only V2 uses the greave built into the original leg scene.
+if config['version'] != 'v2':
     for obj in old.objects:
         if 'insert' not in obj.name:
             obj.hide_render = True

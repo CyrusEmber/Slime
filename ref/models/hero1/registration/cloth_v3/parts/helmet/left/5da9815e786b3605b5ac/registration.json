@@ -1,0 +1,60 @@
+{
+  "model": "hero1",
+  "design": "cloth_v3",
+  "part": "helmet",
+  "view": "left",
+  "side": "center",
+  "visibility": "partial",
+  "master": "ref/models/hero1/artwork/\u5b9a\u7a3f\u56db\u89c6\u56fe-V3/02-left.png",
+  "master_sha256": "fcc812ff6bea8c04d8d7d49310cc905957e5ee919c4b10522c77d8ed32042a8d",
+  "crop": [
+    349,
+    13,
+    685,
+    349
+  ],
+  "context": [
+    281,
+    0,
+    753,
+    417
+  ],
+  "size": [
+    336,
+    336
+  ],
+  "margin_px": 68,
+  "transform": [
+    [
+      1.0,
+      0,
+      -349.0
+    ],
+    [
+      0,
+      1.0,
+      -13.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "left",
+  "source_side": "center",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "5da9815e786b3605b5ac",
+  "directory": "ref/models/hero1/registration/cloth_v3/parts/helmet/left/5da9815e786b3605b5ac",
+  "files": {
+    "context.png": "8b8f0fc4c031145833f58be41dfa635902da8b0f9f285ed698b561ee5e932d01",
+    "crop.png": "6beeefacb79c2a49d7eebf23f1c8613e301ad0cd0f87702af0055f46c9956248",
+    "mask.png": "d2b6b8efb390ed6cc40d3dd994d33e12d81906d4777f9b99c8d549a498f394cd",
+    "registered.png": "6beeefacb79c2a49d7eebf23f1c8613e301ad0cd0f87702af0055f46c9956248"
+  }
+}

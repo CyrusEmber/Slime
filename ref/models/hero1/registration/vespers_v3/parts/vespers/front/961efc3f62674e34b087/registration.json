@@ -1,0 +1,60 @@
+{
+  "model": "hero1",
+  "design": "vespers_v3",
+  "part": "vespers",
+  "view": "front",
+  "side": "center",
+  "visibility": "visible",
+  "master": "ref/models/hero1/artwork/vespers-v3.png",
+  "master_sha256": "38456a4751f01f96f7d2eb80086868fc4224bf05e4729826f8e4d2f02554b618",
+  "crop": [
+    29,
+    0,
+    379,
+    1094
+  ],
+  "context": [
+    0,
+    0,
+    598,
+    1094
+  ],
+  "size": [
+    350,
+    1094
+  ],
+  "margin_px": 219,
+  "transform": [
+    [
+      1.0,
+      0,
+      -29.0
+    ],
+    [
+      0,
+      1.0,
+      0.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "front",
+  "source_side": "center",
+  "dedicated": true,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "961efc3f62674e34b087",
+  "directory": "ref/models/hero1/registration/vespers_v3/parts/vespers/front/961efc3f62674e34b087",
+  "files": {
+    "context.png": "ad73f3929d14b9d1f0f3847c5650228d06493b0d3de607a88935357f6430212d",
+    "crop.png": "01d2ec3481862c4799fbf5f7c007dcef14a6f9d35e711f706105e3cd5a07f13f",
+    "mask.png": "a535c5160f120363153c174b19b600fca32ab857846dc7e0e892414fc528e6e2",
+    "registered.png": "01d2ec3481862c4799fbf5f7c007dcef14a6f9d35e711f706105e3cd5a07f13f"
+  }
+}

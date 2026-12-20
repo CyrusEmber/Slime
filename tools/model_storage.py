@@ -65,7 +65,7 @@ def copy_models(source, dest):
             shutil.copyfile(local(source,file.name),dest/file.name)
 
 
-def save_latest(scratch, home, store, version):
+def save_latest(scratch, home, store, version, root=None):
     """Keep one portable snapshot. Archive it locally when it is superseded."""
     rank(version)
     inputs = read(local(home,'history/'+version+'/version.json'))['inputs']
@@ -79,6 +79,18 @@ def save_latest(scratch, home, store, version):
             if digest(local(staged,item['file'])) != item['sha256']:
                 raise ValueError('最新导出摘要不符')
     write(staged/'revision.json',dict(version=version))
+    # The board keeps its source GLB. Only the two rigid island exports have
+    # a separate game derivative. Restoring a revision uses this same path.
+    part = next((name for name in ('assembly', 'vespers')
+                 if root and home == root/unit('hero1', name)), None)
+    if part and (staged/'preview.json').exists():
+        if __package__:
+            from . import hero1_runtime
+        else:
+            import hero1_runtime
+        hero1_runtime.build(staged, part, scratch/'runtime')
+    else:
+        part = None
     target = local(home,'latest')
     prior = None
     if target.exists():
@@ -92,6 +104,12 @@ def save_latest(scratch, home, store, version):
         target.rename(prior)
     try:
         staged.rename(target)
+        if part:
+            try:
+                hero1_runtime.install(scratch/'runtime', root, part)
+            except Exception:
+                target.rename(staged)
+                raise
     except Exception:
         if prior is not None:
             prior.rename(target)
@@ -107,7 +125,7 @@ def snapshot_path(home, store, version):
     return snap
 
 
-def install(scratch, home, store, version, validate=None):
+def install(scratch, home, store, version, validate=None, *, root=None):
     rank(version)
     folder = local(home,'history/'+version)
     snap = local(store,version)
@@ -119,7 +137,7 @@ def install(scratch, home, store, version, validate=None):
     try:
         if validate:
             validate()
-        save_latest(scratch,home,store,version)
+        save_latest(scratch,home,store,version,root)
     except Exception:
         folder.rename(scratch/'history')
         raise
@@ -321,7 +339,7 @@ def change(root, model, part, version, action, blender='blender'):
             if data.get('historical'):
                 inputs['display'].update(label=new.upper(),rank=rank(new),changes=data['changes'])
             write(scratch/'history/version.json',data)
-            install(scratch,home,store,new)
+            install(scratch,home,store,new,root=root)
             return new
         latest=max(rank(p.parent.name) for p in (home/'history').glob('v*/version.json'))
         if state_of(config,version,latest)!='候选':

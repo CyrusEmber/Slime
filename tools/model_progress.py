@@ -6,11 +6,13 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 if __package__:
-    from .model_records import Progress, PRODUCTION, local, unit
+    from .model_records import Progress, digest, local, unit
     from .model_context import resolve, read, review_states
+    from .model_storage import paths, snapshot_path
 else:
-    from model_records import Progress, PRODUCTION, local, unit
+    from model_records import Progress, digest, local, unit
     from model_context import resolve, read, review_states
+    from model_storage import paths, snapshot_path
 
 
 def summarize(records):
@@ -27,12 +29,42 @@ def summarize(records):
     return counts
 
 
+def verify_delivery(root, revision):
+    """Recheck pinned files from disk, independently of the board's display cache."""
+    inputs = revision.inputs
+    if not inputs.get('blend_sha256') and not inputs.get('preview_sha256'):
+        return
+    home, store = paths(root, revision.model, revision.part)
+    base = snapshot_path(home, store, revision.version)
+    if not base.exists():
+        config = local(home, 'part.json')
+        if config.is_file() and read(config).get('current') == revision.version:
+            base = home
+        elif inputs.get('migrated') and not inputs.get('preview_sha256'):
+            # Portable archives can have only the calibrated stills validated by resolve().
+            return
+    if digest(local(base, 'model.blend')) != inputs.get('blend_sha256'):
+        raise ValueError('Blender 工程与登记版本不符，未记录验收。')
+    index = local(base, 'preview.json')
+    if inputs.get('preview_sha256') or index.is_file():
+        if inputs.get('preview_sha256') and digest(index) != inputs['preview_sha256']:
+            raise ValueError('3D 预览索引与登记版本不符，未记录验收。')
+        preview = read(index)
+        if preview['sha256'] != inputs['blend_sha256'] or not preview['files']:
+            raise ValueError('3D 预览与工程不匹配，未记录验收。')
+        for asset in preview['files'].values():
+            if digest(local(base, asset['file'])) != asset['sha256']:
+                raise ValueError('3D 预览文件已改变，未记录验收。')
+
+
 def review(root, model, part, version, decision, reason=''):
     if decision not in ('accepted', 'changes') or (decision == 'changes' and not reason.strip()):
         raise ValueError('请填写修改原因。')
     revision = resolve(root, model, part, version)
     if revision.version != version:
         raise ValueError('请指定确切版本。')
+    if decision == 'accepted':
+        verify_delivery(root, revision)
     path = local(root, unit(model,part)/'review.json')
     record = read(path) if path.exists() else dict(accepted_version=None, decisions=[])
     record['decisions'].append(dict(version=version, decision=decision, reason=reason.strip(),

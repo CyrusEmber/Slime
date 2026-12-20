@@ -122,6 +122,24 @@
       "role": "artwork"
     },
     {
+      "path": "ref/models/hero1/artwork/vespers-v1.png",
+      "sha256": "21a955738d1f28dca2eb5816ee6d52c520ff59173d7f5b38810bcc9dd6456ed6",
+      "original": "ref/models/hero1/artwork/vespers-v1.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/vespers-v2.png",
+      "sha256": "30f598d1bfaafa834c1172817e4171a6e669e7685fde0ad3d2ff37520ed6cef8",
+      "original": "ref/models/hero1/artwork/vespers-v2.png",
+      "role": "artwork"
+    },
+    {
+      "path": "ref/models/hero1/artwork/vespers-v3.png",
+      "sha256": "38456a4751f01f96f7d2eb80086868fc4224bf05e4729826f8e4d2f02554b618",
+      "original": "ref/models/hero1/artwork/vespers-v3.png",
+      "role": "artwork"
+    },
+    {
       "path": "ref/models/hero1/registration/tripo_v5/registered/6b2b4e7690b5a5123be7.json",
       "sha256": "243cf95e2dfdfc771ed26b57ea99dc6d20c18c23e3b316af5267416316bb2dd5",
       "original": "assets/models/production/hero1/reference/tripo_v5/registered/6b2b4e7690b5a5123be7.json",
@@ -1605,7 +1623,7 @@
     },
     {
       "path": "ref/models/hero1/artwork/Hero1-建模方案.md",
-      "sha256": "f374cdf091d392a3d10d18aec1b132d727e3952edf666e5797cb35a344f8823b",
+      "sha256": "b6af66feb20e90e83b3bf1498b955e01b0c7801b8e8b56b8cee69a39dadd782a",
       "original": "ref/art-direction/传奇/Ashen Pilgrim/Hero1-建模方案.md",
       "role": "artwork"
     },

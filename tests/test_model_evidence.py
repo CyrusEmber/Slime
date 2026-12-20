@@ -10,9 +10,9 @@ from PIL import Image
 
 from tools.model_art import annotations, register_view
 from tools.model_body import key
-from tools.model_context import context, references, resolve, working_context
+from tools.model_context import assembly_records, context, read, references, resolve, working_context
 from tools.model_projection import projection
-from tools.model_records import PRODUCTION, Revision, digest
+from tools.model_records import Model, PRODUCTION, Revision, digest, section_path
 from tools.model_spatial import Surface
 
 
@@ -109,6 +109,22 @@ class ModelEvidenceTest(unittest.TestCase):
         path.write_text(json.dumps(index), encoding='utf-8')
         from types import SimpleNamespace
         revision = SimpleNamespace(model='hero1', design='knee_hd', part='knee_l', inputs={'registration': index['id']})
+        profile = self.root / PRODUCTION / 'hero1/parts/knee_l/part.json'
+        profile.parent.mkdir(parents=True)
+        profile.write_text(json.dumps(dict(design='knee_hd', inputs=revision.inputs)), encoding='utf-8')
+        unpinned = SimpleNamespace(**(vars(revision) | {'inputs': {}}))
+        self.assertEqual(references(self.root, unpinned), {'left': row})
+        self.assertFalse(unpinned.inputs)
+        unpinned.design = 'tripo_v5'
+        self.assertEqual(references(self.root, unpinned), {})
+        # Updating a part's brief must not redirect its old unpinned renders.
+        profile.write_text(json.dumps(dict(design='tripo_v5', inputs={'registration': 'new'},
+                                           prior_registrations={'knee_hd': index['id']})), encoding='utf-8')
+        unpinned.design = 'knee_hd'
+        self.assertEqual(references(self.root, unpinned), {'left': row})
+        self.assertFalse(unpinned.inputs)
+        profile.write_text(json.dumps(dict(design='knee_hd', inputs={'registration':'other'})), encoding='utf-8')
+        self.assertEqual(references(self.root, revision), {'left': row})
         (self.root / master).write_bytes(b'changed')
         self.assertEqual(references(self.root, revision)['left']['visibility'], 'stale')
         self.assertTrue(annotations('hero1', 'pauldron_v5_05')['shoulder_r', 'front']['dedicated'])
@@ -137,11 +153,19 @@ class ModelEvidenceTest(unittest.TestCase):
         result = context(root, v4.model, v4.part, v4.version, ['front', 'left'], ['fit'], [190, 200], feature='front')
         self.assertEqual(len(result['images']), 8)
         self.assertEqual(result['design'], 'silver_hd')
-        self.assertEqual([g['state'] for g in result['gaps']], ['partial'])
+        missing = set()
+        source = Model.load(root, v4.model).sources[v4.source]['path']
+        if not (root / source).is_file():
+            missing.add(source)
+        if not section_path(root, v4, v4.inputs['sections']['world']['path']).is_file():
+            missing.add('world sections')
+        self.assertEqual({g['input'] for g in result['gaps'] if g['state'] == 'missing'}, missing)
+        self.assertEqual([g['state'] for g in result['gaps'] if g['state'] != 'missing'], ['partial'])
         self.assertTrue(all('/silver_hd/' in i['path'] for i in result['images'] if i['role'] in ('art', 'context')))
         with self.assertRaises(ValueError):
             annotations('ashen_dawn', 'tripo_v5')
-        self.assertEqual([r['offset_mm'] for r in result['sections']], [190, 195, 200])
+        expected = [] if 'world sections' in missing else [190, 195, 200]
+        self.assertEqual([r['offset_mm'] for r in result['sections']], expected)
         bad = context(root, v4.model, v4.part, v4.version, ['top'], ['fit'], design=v4.design)
         self.assertEqual(bad['anchors'], result['anchors'])
         self.assertEqual({g['state'] for g in bad['gaps']}, {'missing', 'conflict'})
@@ -150,5 +174,14 @@ class ModelEvidenceTest(unittest.TestCase):
             resolve(root, 'unknown', 'part', 'latest')
         with self.assertRaises(ValueError):
             resolve(root, 'ashen_dawn', 'greave_l', 'v99999')
-        for revision in (v2,v4):
-            self.assertEqual(digest(root/revision.inputs['blend']),revision.inputs['blend_sha256'])
+        for revision in (v2, v4):
+            # The portable checkout retains the verified trial and its input
+            # digests. Numbered Blender projects live only in the local store.
+            trials = [a for a in assembly_records(root, revision) if a['mode'] == 'trial']
+            self.assertTrue(trials)
+            for trial in trials:
+                pinned = read(root / trial['path'] / 'composition.json')
+                self.assertEqual(pinned['hashes']['greave'], revision.inputs['blend_sha256'])
+            project = root / revision.inputs['blend']
+            if project.exists():
+                self.assertEqual(digest(project), revision.inputs['blend_sha256'])

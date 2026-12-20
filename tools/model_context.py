@@ -1,4 +1,5 @@
 """Read pinned local evidence without rendering or writing."""
+import hashlib
 import json
 import struct
 from dataclasses import asdict
@@ -16,6 +17,31 @@ else:
 
 def read(path):
     return json.loads(path.read_text(encoding='utf-8'))
+
+
+def source_evidence(root, revision):
+    """Report missing originals while leaving independently pinned views usable."""
+    model = Model.load(root, revision.model)
+    try:
+        model.source(root, revision.source)
+    except FileNotFoundError:
+        return model.sources[revision.source]['path']
+
+
+def section_profile(root, revision, entry):
+    path = section_path(root, revision, entry['path'])
+    if not path.is_file():
+        return path, None
+    manifest = local(root, PRODUCTION / revision.model / 'spatial' / revision.baseline / 'sections.sha256.json')
+    expected = read(manifest).get(path.name) if manifest.is_file() else None
+    raw = path.read_bytes()
+    if expected is not None and hashlib.sha256(raw).hexdigest() != expected:
+        raise ValueError(f'Stale sections: {path}')
+    data = json.loads(raw)
+    if (data['inputs']['geometry'] != revision.baseline or not path.stem.endswith(key(data['inputs']))
+            or len(data['rows']) != entry['count']):
+        raise ValueError('Incompatible sections')
+    return path, data
 
 
 def review_states(folder):
@@ -66,12 +92,26 @@ def art_design(revision):
     return revision.design
 
 
+def part_registration(profile, design):
+    # A part can receive review art after its immutable renders were published.
+    if not design:
+        return None
+    if profile.get('design') == design:
+        return profile.get('inputs', {}).get('registration')
+    # Keep unpinned, earlier renders on their own design when the brief changes.
+    return profile.get('prior_registrations', {}).get(design)
+
+
 def references(root, revision, views=None):
     design = art_design(revision)
     index_id = revision.inputs.get('registration')
     if design != revision.design and index_id == '2bfce06cbbc0a85b92a5':
         # Immutable pilot registration -> the matching Silver-HD registration.
         index_id = 'c3904369b6b0b60abb65'
+    if not index_id and design:
+        path = local(root, unit(revision.model, revision.part) / 'part.json')
+        if path.is_file():
+            index_id = part_registration(read(path), design)
     if not index_id:
         return {}
     path = local(root, REFERENCES / revision.model / 'registration' / design / 'registered' / (index_id+'.json'))
@@ -80,9 +120,14 @@ def references(root, revision, views=None):
     index = read(path)
     if index.pop('id') != index_id or key(index) != index_id or index['design'] != design or index['model'] != revision.model:
         raise ValueError(f'Conflicting registration: {path}')
+    # An additional review angle can reuse a registered drawing. Keep its
+    # source view and pixel transform intact, and only use the revision's map.
+    shared = revision.inputs.get('reference_views', {})
+    requested = None if views is None else set(views)
+    wanted = None if requested is None else requested | {shared[v] for v in requested if v in shared}
     result = {}
     for row in index['views']:
-        if row['part'] != revision.part or (views is not None and row['view'] not in views):
+        if row['part'] != revision.part or (wanted is not None and row['view'] not in wanted):
             continue
         if 'directory' in row:
             row['directory'] = (REFERENCES/revision.model/'registration'/design/'parts'/revision.part/row['view']/row['id']).as_posix()
@@ -107,7 +152,9 @@ def references(root, revision, views=None):
                     row.update(visibility='stale', reason='Rebuild '+image.relative_to(root).as_posix())
                     break
         result[view] = row
-    return result
+    result.update({view: dict(result[source], view=view) for view, source in shared.items()
+                   if source in result and view not in result})
+    return result if requested is None else {v: row for v, row in result.items() if v in requested}
 
 
 def verified_checks(folder, config):
@@ -122,22 +169,39 @@ def verified_checks(folder, config):
     return check
 
 
-def assembly_records(root, revision):
+def assembly_record(root, folder, config):
+    check = verified_checks(folder, config)
+    poses = [check['static'], *check['motion']]
+    hits = [dict(degrees=row['angle'], interface=name, triangles=measurement['intersections'])
+            for row in poses for name, measurement in row['checks'].items() if measurement['intersections']]
+    return dict(id=folder.name, mode=config['mode'], revisions=config['revisions'], greave_design=config['design'],
+                path=folder.relative_to(root).as_posix(), views=config['views'], issues=hits,
+                untested=check['untested'], poses=[row['angle'] for row in poses], joints=check['joints'],
+                gaps_mm={k: v['sampled_gap_mm'] for k, v in check['static']['checks'].items()})
+
+
+def assembly_records(root, revision, *others, watch=None):
+    """Scan once for the selected versions of one part, in selection order."""
+    groups = {(r.baseline, r.version): [] for r in (revision, *others)}
     directory = local(root, PRODUCTION / revision.model / 'assembly')
+    if watch:
+        watch(directory)
     for path in sorted(directory.glob('*/result.json')):
         folder = local(directory, path.parent.name)
-        config = read(local(folder, 'composition.json'))
-        if (key(config) != folder.name or config['baseline'] != revision.baseline
-                or config['revisions'].get(revision.part) != revision.version):
+        composition = local(folder, 'composition.json')
+        if watch:
+            watch(composition)
+        config = read(composition)
+        if key(config) != folder.name:
             continue
-        check = verified_checks(folder, config)
-        poses = [check['static'], *check['motion']]
-        hits = [dict(degrees=row['angle'], interface=name, triangles=measurement['intersections'])
-                for row in poses for name, measurement in row['checks'].items() if measurement['intersections']]
-        yield dict(id=folder.name, mode=config['mode'], revisions=config['revisions'], greave_design=config['design'],
-                   path=folder.relative_to(root).as_posix(), views=config['views'], issues=hits,
-                   untested=check['untested'], poses=[row['angle'] for row in poses], joints=check['joints'],
-                   gaps_mm={k: v['sampled_gap_mm'] for k, v in check['static']['checks'].items()})
+        group = groups.get((config['baseline'], config['revisions'].get(revision.part)))
+        if group is not None:
+            if watch:
+                watch(local(folder, 'result.json'))
+                watch(local(folder, 'checks.json'))
+            group.append(assembly_record(root, folder, config))
+    for group in groups.values():
+        yield from group
 
 
 def indexed_images(root, home, result, views):
@@ -300,12 +364,11 @@ def context(root, model, part, selector, views, focus, interval=None, frame='wor
                 result['issues'].extend(f"{hit['interface']} at {hit['degrees']} deg: {hit['triangles']} triangle pairs"
                                         for hit in assembly['issues'])
     source_ok = not skip_originals
-    manifest = Model.load(root, model)
     if brief:
-        result['revision_source'] = manifest.sources[revision.source]['path']
+        result['revision_source'] = Model.load(root, model).sources[revision.source]['path']
     try:
-        if not skip_originals:
-            manifest.source(root, revision.source)
+        if not skip_originals and (missing := source_evidence(root, revision)):
+            gaps.append(dict(state='missing', input=missing))
     except (OSError, ValueError) as error:
         gaps.append(dict(state='stale', input=str(error)))
         source_ok = False
@@ -365,11 +428,8 @@ def context(root, model, part, selector, views, focus, interval=None, frame='wor
     if visual_only:
         return brief_context(root, result, views)
     entry = inputs.get('sections', {}).get(frame)
-    path = section_path(root,revision,entry['path']) if entry and source_ok else None
-    if path and path.is_file():
-        sections = read(path)
-        if sections['inputs']['geometry'] != revision.baseline or not path.stem.endswith(key(sections['inputs'])):
-            raise ValueError('Incompatible sections')
+    path, sections = section_profile(root, revision, entry) if entry and source_ok else (None, None)
+    if sections:
         rows = sections['rows']
         if interval is not None:
             low, high = interval

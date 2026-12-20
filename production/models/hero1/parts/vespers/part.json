@@ -1,0 +1,29 @@
+{
+  "current": null,
+  "source": "vespers_v3",
+  "design": "vespers_v3",
+  "inputs": {
+    "registration": "455c93c10ee434082652"
+  },
+  "preview": {
+    "frame": "hero1/vespers/rest-m",
+    "objects": {
+      "center": {
+        "collection": "Vespers | 晚祷",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "center_mm": [0, 0, 525],
+    "scale_mm": 1110,
+    "extra_views": ["Detail"],
+    "size": [576, 1800],
+    "lighting": "hero1_studio",
+    "samples": 12,
+    "exposure": 0,
+    "transparent": false
+  }
+}

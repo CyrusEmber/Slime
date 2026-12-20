@@ -1,7 +1,9 @@
 extends SceneTree
 
 const Cloth = preload("res://scripts/hero1_cloth.gd")
+const Hero := preload("res://scripts/hero1.gd")
 const SOURCE := "res://production/.local/hero1/cloth/v3/"
+const PORTABLE := "res://production/models/hero1/parts/cloth/latest/"
 var capture_dir: String
 const END := 420
 var rig := Cloth.new()
@@ -35,7 +37,17 @@ func _initialize() -> void:
 func _load_glb(file: String) -> Node3D:
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
-	if doc.append_from_file(file if file.begins_with("res://") else SOURCE + file, state) != OK:
+	if not file.begins_with("res://"):
+		var folder := SOURCE
+		if not FileAccess.file_exists(SOURCE + file):
+			var marker: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PORTABLE + "revision.json"))
+			if marker.get("version") != "v3":
+				push_error("The fitting probe requires Hero1 cloth V3.")
+				quit(1)
+				return null
+			folder = PORTABLE
+		file = folder + file
+	if doc.append_from_file(file, state) != OK:
 		quit(1)
 		return null
 	return doc.generate_scene(state)
@@ -53,6 +65,8 @@ func _fit() -> bool:
 		var mesh := rig.find_child(part, true, false) as MeshInstance3D
 		var fabric := mesh.get_active_material(0) as ShaderMaterial
 		if not fabric or not fabric.get_shader_parameter("upper") \
+				or not fabric.get_shader_parameter("simulate") \
+				or fabric.get_shader_parameter("hood") != (part == "Hood") \
 				or fabric.get_shader_parameter("positions") != rig.cape._positions_tex:
 			push_error("Missing GPU shoulder motion on " + part)
 			quit(1)
@@ -78,6 +92,7 @@ func _studio() -> void:
 	env.ambient_light_energy = 0.54
 	armor = _load_glb("Fitting.glb")
 	rig.add_child(armor)
+	Hero.light_visor(armor.get_node("Visor"))
 	var mirror := armor.find_child("Leg", true, false).duplicate() as Node3D
 	armor.add_child(mirror)
 	mirror.scale.x = -1

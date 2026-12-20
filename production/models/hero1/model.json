@@ -10,6 +10,10 @@
       "path": "ref/models/hero1/artwork/定稿四视图-V3/01-front.png",
       "sha256": "eec5fab11603cc58d05237fd0edd31e18141501ec7b320c956244119ff732224"
     },
+    "vespers_v3": {
+      "path": "ref/models/hero1/artwork/vespers-v3.png",
+      "sha256": "38456a4751f01f96f7d2eb80086868fc4224bf05e4729826f8e4d2f02554b618"
+    },
     "original": {
       "path": "ref/models/hero1/originals/whole/16ba05a3-90a0-44dc-97d7-5a598770106e_0.glb",
       "sha256": "251cc42a9d221ba6445928e935f75710fa68d50c22aa9c8473fb0e0443f2c0bd"
@@ -25,6 +29,9 @@
     },
     "assembly": {
       "title": "整装对照"
+    },
+    "rig": {
+      "title": "人形骨架与绑定"
     },
     "helmet": {
       "title": "头盔"
@@ -46,6 +53,9 @@
     },
     "hands": {
       "title": "手甲"
+    },
+    "vespers": {
+      "title": "双手大剑 · 晚祷"
     },
     "fauld": {
       "title": "裙甲"

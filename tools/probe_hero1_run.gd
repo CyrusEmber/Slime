@@ -10,7 +10,8 @@ const SHOULDER := Vector3(0.162, 0.91, -0.004)
 const ELBOW := Vector3(0.218, 0.737, -0.020)
 const STRIDE := 1.18
 const SPEED := 2.08
-var runner: Node3D
+const Assembly := preload("res://scripts/hero1_assembly.gd")
+var runner: Assembly
 var pace := 0.0
 var cycle := 0.0
 var height := 0.0
@@ -57,7 +58,8 @@ func _studio_run() -> void:
 		light.directional_shadow_max_distance = 7
 		light.shadow_bias = 0.016
 		light.shadow_normal_bias = 0.45
-		light.light_angular_distance = 2.5
+		# Use filtered shadow maps. Contact hardening stipples the thin double-sided cloth.
+		light.light_angular_distance = 0.0
 	var floor_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(90, 90)
@@ -134,15 +136,16 @@ func _limbs(side: int) -> void:
 	var boot := shin * _pivot(ANKLE, Basis(Vector3.RIGHT, toe * pace - shin_angle))
 	var stride := _pivot(Vector3(0.084, HIP.y, 0), Basis(Vector3.BACK, -0.10 * pace))
 	var base := root_pose * flip * stride
-	runner.get_node("Thigh" + suffix).transform = base * thigh
-	runner.get_node("Knee" + suffix).transform = base * knee
-	runner.get_node("Shin" + suffix).transform = base * shin
-	runner.get_node("Boot" + suffix).transform = base * boot
+	# Conjugate the pose only. Both sides are already present in the assembly.
+	runner.get_node("Thigh" + suffix).transform = base * thigh * flip
+	runner.get_node("Knee" + suffix).transform = base * knee * flip
+	runner.get_node("Shin" + suffix).transform = base * shin * flip
+	runner.get_node("Boot" + suffix).transform = base * boot * flip
 	var swing := cos(TAU * (phase + 0.065))
 	var upper := _pivot(SHOULDER, Basis(Vector3.RIGHT, (0.26 + 0.59 * swing) * pace))
 	var elbow := _pivot(ELBOW, Basis(Vector3.RIGHT, (-1.35 + 0.15 * swing) * pace) * Basis(Vector3.BACK, -0.46 * pace))
-	runner.get_node("Upper" + suffix).transform = rig.transform * flip * upper
-	runner.get_node("Forearm" + suffix).transform = rig.transform * flip * upper * elbow
+	runner.get_node("Upper" + suffix).transform = rig.transform * flip * upper * flip
+	runner.get_node("Forearm" + suffix).transform = rig.transform * flip * upper * elbow * flip
 
 
 func _stride(frame: int) -> void:
@@ -161,6 +164,8 @@ func _stride(frame: int) -> void:
 	sk.set_bone_pose_rotation(h, Quaternion(Vector3.UP, -twist * 0.78) * Quaternion(Vector3.RIGHT, -lean * 0.76))
 	rig.wind(Vector3.ZERO)
 	runner.get_node("Torso").transform = rig.transform
+	if runner.wearable:
+		runner.wearable.advance(1.0 / 60.0)
 	runner.get_node("Visor").transform = rig.transform * sk.get_bone_global_pose(h) * sk.get_bone_global_rest(h).affine_inverse()
 	for side in 2:
 		_limbs(side)
@@ -172,17 +177,23 @@ func _stride(frame: int) -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-func _run() -> void:
+func _fit_runner(bare := false) -> bool:
 	if not await _fit():
+		return false
+	# The cloth fitting provides the spring rig and GPU simulation only.
+	for label in ["Hood", "Mantle", "Cape"]:
+		rig.find_child(label, true, false).hide()
+	runner = Assembly.new()
+	root.add_child(runner)
+	return runner.load_latest(bare, rig)
+
+
+func _run() -> void:
+	if not await _fit_runner():
+		quit(1)
 		return
 	run_dir = capture_dir + "run/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(run_dir))
-	runner = _load_glb("res://production/models/hero1/parts/run/model.glb")
-	root.add_child(runner)
-	for part in ["Upper", "Forearm", "Thigh", "Knee", "Shin", "Boot"]:
-		var other := runner.get_node(part).duplicate()
-		other.name = part + "R"
-		runner.add_child(other)
 	_studio_run()
 	for tick in 180:
 		await RenderingServer.frame_post_draw

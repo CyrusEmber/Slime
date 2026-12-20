@@ -194,23 +194,40 @@ def arc(grid):
     return np.vstack([np.zeros(grid.shape[1]), np.cumsum(np.linalg.norm(np.diff(grid, axis=0), axis=2), axis=0)])
 
 
-def reflow(g, width, count):
+def reflow(g, width, count, end_width=None):
     along = unit(np.gradient(g, axis=0))
     across = unit(np.gradient(g, axis=1))
     distance = arc(g)
     distance[1:] = np.cumsum(np.diff(distance, axis=0)*np.linalg.norm(np.cross(along, across), axis=2)[1:], axis=0)
-    bands = np.array([0, .45, 1.1, width-1, width-.38, width, width+.54, width+1.32])[:, None]
-    assert distance[-1].min() > 2*bands[-1, 0]
-    target = np.vstack([bands + np.zeros_like(distance[0]), np.linspace(bands[-1], distance[-1]-bands[-1], count+1)[1:-1], distance[-1]-bands[::-1]])
+
+    def bands(w):
+        if w >= 8:
+            return np.array([0, .8, 1.85, 2.28, 2.82, w-1, w, w+.9])[:, None]
+        return np.array([0, .45, 1.1, w-1, w-.38, w, w+.54, w+1.32])[:, None]
+    start, end = bands(width), bands(end_width or width)
+    assert distance[-1].min() > start[-1, 0]+end[-1, 0]
+    target = np.vstack([start + np.zeros_like(distance[0]),
+                        np.linspace(start[-1], distance[-1]-end[-1], count+1)[1:-1],
+                        distance[-1]-end[::-1]])
     return np.stack([np.stack([np.interp(t, d, xyz) for xyz in col.T], axis=1)
                      for col, t, d in zip(g.transpose(1, 0, 2), target.T, distance.T)], axis=1)
 
 
-def plate(name, grid, width, thickness, seam=0):
+def plate(name, grid, width, thickness, seam=0, end_width=None, fold=None, keel=None):
     loop = not seam
     if seam:
         grid = reflow(grid.transpose(1, 0, 2), seam, 72).transpose(1, 0, 2)
-    g = reflow(grid, width, 56)
+    if fold is None:
+        g = reflow(grid, width, 56, end_width)
+    else:
+        # Pin the gold ridge to the actual break between the two facets.
+        top = reflow(grid[:fold+1], width, 26, 2.4)
+        bottom = reflow(grid[fold:], 2.4, 15, end_width or width)
+        ridge_row = len(top)-1
+        g = np.vstack([top, bottom[1:]])
+        # Keep the keel and its gold relief continuous across the crease.
+        for j in (keel-1, keel+1):
+            g[:, j] = .6*g[:, j] + .4*g[:, keel]
     if loop:
         g = g[:, :-1]
     r, c = g.shape[:2]
@@ -221,11 +238,28 @@ def plate(name, grid, width, thickness, seam=0):
     if seam:
         k = np.minimum(k, np.minimum(j, c-1-j))
     rise = np.interp(k, np.arange(8), [.06, .78, 1.09, 1.09, .76, .18, -.14, 0])
+    wide = (k == r-1-i) if fold is None else np.ones_like(i, dtype=bool)
+    rise[wide] = np.interp(k[wide], np.arange(8), [.06, .92, 1.06, .76, .94, .99, .2, -.04])
+    if fold is not None:
+        rise[:, keel] += .49
+        rise += np.interp(abs(i-ridge_row), [0, 1, 2, 4], [.38, .22, .03, 0])
     face = g + n*rise[..., None]
-    back = g - n*thickness
+    # A normal offset crosses itself at the pointed rim and the elbow crease.
+    radial = g-elbow
+    radial -= (radial @ axis)[..., None]*axis
+    back = g - unit(radial)*thickness
     num = r*c
     fs = grid_faces(r, c, loop)
-    ids = [1 if min(k.flat[p] for p in f) < 5 else 0 for f in fs]
+
+    def finish(f):
+        row, col = divmod(f[0], c)
+        if fold is not None and (ridge_row-1 <= row <= ridge_row or col in (keel-1, keel)):
+            return 1
+        band = min(k.flat[p] for p in f)
+        if (fold is not None or row >= r-8) and (loop or 6 <= col < c-7):
+            return (1, 3, 1, 2, 1, 1, 1, 0)[min(band, 7)]
+        return 1 if band < 5 else 0
+    ids = [finish(f) for f in fs]
     fs += [tuple(p+num for p in reversed(f)) for f in fs]
     ids += [2]*len(ids)
     edge = [(j, (j+1)%c) for j in range(c if loop else c-1)]
@@ -280,45 +314,47 @@ def pins(name, cap, uv):
 
 u = np.linspace(0, 1, 121)[:, None]
 a = np.linspace(-pi, pi, 193)[None, :]
-peak = np.maximum(1-np.abs(a-.23)/1.72, 0)
-start = -16 - 23*peak**1.45
+keel = 103
+peak = np.maximum(1-np.abs(a-a[0, keel])/1.72, 0)
+start = -16 - 23*peak
 end = 25 + 3*peak + 3*np.sin(a)**2 + 3*np.sin(a)
 t = start*(1-u) + end*u
 base = station(740)[3]/2 - 1.4
-bulge = cubic([(0, .85), (.23, 0), (.55, .28), (.85, -.5), (1, .5)], u)
+bulge = cubic([(0, .85), (.23, 0), (.55, .28), (.85, -.5), (1, .25)], u)
 flare = np.clip((np.cos(a)+.38)/.96, 0, 1)
 flare = flare**2*(3-2*flare)
-fold = np.sqrt((u-.655)**2 + .029**2) - .029
-sweep = np.maximum(0, 1-fold/(.63-.26*u))**1.55
-ridge = 6.3*peak**3*(1-.55*u)
-profile = bulge + flare*(2.5*(1-u) + (8.5+9*peak**2)*sweep) + 14*sweep*np.maximum(np.sin(a),0)**2
-cuff = plate('Couter', frame(t, a+.21*u, base-2+profile+ridge, base+profile), 5.5, 2.05)
-pins('Couter.Studs', cuff, [(.17, j) for j in (.09, .16, .23, .33, .43, .57, .67, .77, .84, .91)])
-trace('Couter.Keel', cuff, [(.096, .539), (.33, .539), (.67, .539), (.904, .539)], 1.95, .78, False)
-for side in (-1, 1):
-    trace(f'Couter.Fold.{side}', cuff, [(.661, .539+side*.006), (.65, .539+side*.08),
-                                       (.67, .539+side*.14), (.84, .539+side*.21)], 1.45, .63)
+fold = 75
+sweep = np.minimum(u/u[fold], (1-u)/(1-u[fold]))**1.28
+ridge = 6.7*peak**3*(1-.58*u)
+profile = bulge + flare*(2.5*(1-u) + (6.5+11*peak**2)*sweep) + 10*sweep*np.maximum(np.sin(a),0)**2
+cuff = plate('Couter', frame(t, a+.15*u, base-2+profile+ridge, base+profile), 8.6, 2.05,
+             fold=fold, keel=keel)
+pins('Couter.Studs', cuff, [(s, j) for s in (.061, .939)
+                           for j in (.09, .16, .23, .33, .43, .59, .67, .77, .84, .91)])
 
-extension = 24.0
 stretch = np.clip((u-.16)/.74, 0, 1)
-shaft = 10 + u*(length-10) + extension*stretch**2*(3-2*stretch)
+shaft = 10 + u*(length-10)
 
 
 def wrist_cut(angle):
-    return shaft + (6*np.cos(angle) - 3*np.sin(angle))*u**4
+    # Relieve the palm and thumb, keeping a pointed guard over the back of the hand.
+    x = np.cos(angle)
+    tip = 1-np.abs(np.sin(angle))
+    edge = -1 - 2.8*np.sin(angle) + 1.8*tip + np.maximum(x, 0)*(22+10*tip) - 10*np.minimum(x, 0)**2
+    return shaft + edge*stretch**2*(3-2*stretch)
 
 
 for label, offset in [('Dorsal', 0), ('Volar', pi)]:
     a = np.linspace(-pi/2+.015, pi/2-.015, 151)[None, :] + offset
     crest = (1-np.abs(a-offset)/(pi/2))**6
-    t = wrist_cut(a) + 5*u*np.cos(a-offset)**2*(1-np.abs(a-offset)/(pi/2))
-    radius = cubic([(0, base-7.7), (.16, 36), (.43, 30), (.73, 24.7), (.88, 24.1), (1, 27.7)], u)
+    t = wrist_cut(a)
+    radius = cubic([(0, base-7.7), (.16, 36), (.43, 30), (.73, 24.4), (.86, 23.8), (1, 27.7)], u)
     w = radius + crest*(3.3 if offset == 0 else 1.25)
     h = radius + 1.4
-    cap = plate('Vambrace.' + label, frame(t, a, w, h), 5.2, 1.8, 3.2)
+    cap = plate('Vambrace.' + label, frame(t, a, w, h), 5.2, 1.8, 3.2, end_width=8.5)
     for side in (-1, 1):
         trace(f'Vambrace.{label}.Chevron.{side}', cap,
-              [(.912, .5+side*.006), (.875, .5+side*.14), (.823, .5+side*.29), (.879, .5+side*.43)], 1.6, .58)
+              [(.89, .5+side*j) for j in (.021, .14, .29, .425)], 1.35, .51, False)
         if offset:
             trace(f'Vambrace.Volar.Line.{side}', cap,
                   [(.825, .5+side*.27), (.64, .5+side*.34), (.42, .5+side*.36), (.24, .5+side*.32)], 1.08, .48)
@@ -334,13 +370,14 @@ for label, offset in [('Dorsal', 0), ('Volar', pi)]:
             boundary = list(range(c)) + list(range(2*c-1, count, c)) + list(range(count-2, count-c-1, -1)) + list(range(count-2*c, 0, -c))
             fs += [(p, q, q+count, p+count) for p, q in zip(boundary, boundary[1:]+boundary[:1])]
             mesh(f'Underlap.{sign}', [lining, inner], fs, [4]*len(fs))
-        trace('Vambrace.Spine', cap, [(.23, .5), (.42, .5), (.79, .5), (.895, .5)], 1.88, .8, False)
+        trace('Vambrace.Spine', cap, [(.11, .5), (.42, .5), (.79, .5), (.906, .5)], 1.88, .8, False)
         for side in (-1, 1):
             for k, (end, span, width) in enumerate([(.835, .35, 1.08), (.692, .26, .95), (.555, .139, .82)]):
                 path = [(end, .5+side*.022), (end-.2, .5+side*.065), (.39, .5+side*span), (.231, .5+side*span)]
                 trace(f'Vambrace.Branch.{side}.{k}', cap, path, width, .44)
             trace(f'Vambrace.Lancet.{side}', cap, [(.839, .5+side*.24), (.76, .5+side*.387), (.49, .5+side*.38), (.22, .5+side*.39)], .82, .41)
-        pins('Vambrace.Studs', cap, [(i, j) for j in (.085, .915) for i in (.28, .4, .53, .695, .85)])
+        pins('Vambrace.Studs', cap, [(i, j) for j in (.085, .915) for i in (.28, .4, .53, .695, .85)]
+             + [(.856, j) for j in (.26, .448, .552, .74)])
 
 
 def bvh(obj):

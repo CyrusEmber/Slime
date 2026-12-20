@@ -9,7 +9,9 @@ from unittest.mock import patch
 
 from PIL import Image
 
+from tools.model_art import register_view
 from tools.model_board import scan
+from tools.model_body import key
 from tools.model_catalog import read, write
 from tools.model_records import PRODUCTION, digest
 from tools.model_storage import change, paths, snapshot_path
@@ -146,6 +148,20 @@ class DraftSyncTest(unittest.TestCase):
         self.assertEqual((self.home/'latest/model.blend').read_bytes(), b'first')
         self.assertEqual(sync(self.root, *self.key)['id'], 'sample/assembly/v3')
 
+    def test_equipped_review_preserves_runtime_body_and_center_side(self):
+        profile = read(self.home/'part.json')
+        profile['preview']['objects']['equipped'] = {'collection': 'Equipped'}
+        profile['capture']['side'] = 'equipped'
+        write(self.home/'part.json', profile)
+        self.draft.write_bytes(b'equipped assembly')
+        sync(self.root, *self.key)
+        record = read(self.home/'history/v2/version.json')
+        self.assertEqual(record['side'], 'center')
+        self.assertEqual(record['inputs']['capture']['side'], 'equipped')
+        preview = read(self.home/'latest/preview.json')
+        for key in ['center', 'equipped']:
+            self.assertEqual(digest(self.home/'latest'/(key+'.glb')), preview['files'][key]['sha256'])
+
     def test_burst_publishes_last_save_once_and_preserves_current(self):
         self.poll(0)
         self.poll(QUIET_SECONDS)
@@ -208,6 +224,43 @@ class DraftSyncTest(unittest.TestCase):
             self.assertFalse((home/'review.json').exists())
         self.assertEqual(self.worker.call_count, 4)
         self.assertFalse((self.home/'history/v2').exists())
+
+    def test_late_part_art_reaches_prior_round_and_is_pinned_on_next_save(self):
+        manifest = self.root/PRODUCTION/'sample/model.json'
+        data = read(manifest)
+        data['parts']['helmet'] = {'title': 'Helmet'}
+        write(manifest, data)
+        home, store = paths(self.root, 'sample', 'helmet')
+        profile = dict(read(self.home/'part.json'), design='silver_hd', current=None, adopted=[])
+        write(home/'part.json', profile)
+        store.mkdir(parents=True)
+        draft = store/'draft.blend'
+        draft.write_bytes(b'first')
+        sync(self.root, 'sample', 'helmet')
+        first = home/'history/v1/version.json'
+        original = digest(first)
+        master = Path('art.png')
+        Image.new('RGB', (16, 24), 'silver').save(self.root/master)
+        row = register_view(self.root, 'sample', 'silver_hd', 'helmet', 'front', dict(master=master))
+        index = dict(model='sample', design='silver_hd', views=[row])
+        index['id'] = key(index)
+        write(self.root/'ref/models/sample/registration/silver_hd/registered'/(index['id']+'.json'), index)
+        profile['inputs'] = {'registration': index['id']}
+        write(home/'part.json', profile)
+        self.poll(0)
+        self.poll(QUIET_SECONDS)
+        self.assertFalse((home/'history/v2').exists())
+        draft.write_bytes(b'second')
+        self.poll(20)
+        self.poll(20 + QUIET_SECONDS)
+        self.assertFalse(self.watcher.status)
+        self.assertEqual(digest(first), original)
+        self.assertEqual(read(home/'history/v2/version.json')['inputs']['registration'], index['id'])
+        board, images = scan(self.root)
+        rows = next(p['versions'] for p in board['models'][0]['parts'] if p['id'] == 'helmet')
+        self.assertEqual(len(rows), 2)
+        for version in rows:
+            self.assertEqual(images[version['refs']['Front'][0]], self.root/row['directory']/'registered.png')
 
     def test_save_during_render_discards_stale_output_and_retries(self):
         def changed(*args, **kwargs):

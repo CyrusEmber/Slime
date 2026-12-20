@@ -5,6 +5,8 @@
 3. If no suitable original is available, continue from the working mesh, design and relevant images. Report uncertainty where it matters. Ask only if ambiguity changes the intended edit. For joint fit with a reliable source use `--focus fit` with available anchors and sections. Inspect gaps and mirrored evidence. Never claim unverified dimensions.
 4. Edit with the builder or Blender MCP. Preserve confirmed anchors and check the changed region and its neighbors. For requested captures follow the steps below before editing. Record used evidence IDs on release.
 
+For Hero1 armor, see the [Hero1 modeling guide](../../../../ref/models/hero1/artwork/Hero1-建模方案.md).
+
 ## Only for requested screenshots
 
 Reuse matching shots. Otherwise capture the actual starting state including pending edits before changing geometry, then the candidate. Use fresh `screenshots/review/<YYYYMMDD-HHMMSS-subject-change>/v1` and `v2` folders with matching PNG names. Preserve older rounds.

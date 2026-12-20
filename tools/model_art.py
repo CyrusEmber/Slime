@@ -19,19 +19,63 @@ else:
 
 
 VIEWS = ('front', 'left', 'right', 'back', 'top')
-DESIGNS = {'ashen_dawn': ('silver_hd',), 'hero1': ('tripo_v5', 'pauldron_v5_05', 'knee_hd', 'cloth_v3')}
+DESIGNS = {'ashen_dawn': ('silver_hd', 'cuirass_b', 'hero2_fit_05'),
+           'hero1': ('tripo_v5', 'pauldron_v5_05', 'knee_hd', 'cloth_v3', 'vespers_v3', 'last_ember_b')}
 V5 = ART / 'Tripo-v5-final-HD'
 SILVER = {'front': ('01-front', 471, 13, 1616), 'left': ('02-right', 464, 19, 1652),
           'back': ('03-back', 473, 15, 1650)}
 SHOULDER = {'front': (20, 0, 650, 560), 'right': (638, 0, 1254, 560),
             'back': (0, 613, 628, 1173), 'top': (627, 624, 1254, 1184)}
 
+# Native Silver-HD pixels, ordered front, back and character right. The rear
+# drawing reverses the page sides. Only bilateral parts can use the opposite
+# side as a mirrored guide. The low left pauldron has no matching side view.
+SILVER_PARTS = {
+    'helmet': ((347, 0, 593, 335), (346, 0, 598, 343), (383, 0, 639, 350)),
+    'gorget': ((354, 171, 586, 403), (357, 164, 587, 394), (431, 206, 623, 398)),
+    'cuirass': ((291, 241, 651, 694), (294, 242, 650, 690), (326, 253, 707, 733)),
+    'shoulder_l': ((516, 212, 756, 452), (185, 235, 425, 475), None),
+    'shoulder_r': ((117, 48, 477, 470), (490, 80, 852, 504), (245, 36, 647, 507)),
+    'rerebrace_l': ((567, 337, 733, 619), (207, 357, 375, 643), (299, 351, 494, 683)),
+    'rerebrace_r': ((209, 337, 375, 619), (568, 357, 736, 643), (299, 351, 494, 683)),
+    'fauld': ((277, 555, 665, 943), (273, 568, 673, 968), (243, 568, 653, 978)),
+    'cuisse_l': ((437, 706, 677, 1061), (265, 748, 509, 1109), (339, 751, 585, 1115)),
+    'cuisse_r': ((265, 706, 505, 1061), (435, 748, 679, 1109), (339, 751, 585, 1115)),
+    'knee_l': ((471, 941, 675, 1213), (263, 960, 467, 1232), (372, 983, 584, 1266)),
+    'knee_r': ((266, 941, 470, 1213), (476, 960, 680, 1232), (372, 983, 584, 1266)),
+    'greave_r': ((207, 1001, 487, 1530), (459, 1040, 739, 1569), (300, 1032, 594, 1587)),
+    'boot_l': ((492, 1418, 746, 1672), (197, 1419, 450, 1672), (352, 1373, 651, 1672)),
+    'boot_r': ((196, 1418, 450, 1672), (493, 1419, 746, 1672), (352, 1373, 651, 1672)),
+    'tassets_l': ((467, 610, 756, 1020), (175, 625, 479, 1056), (282, 626, 608, 1088)),
+    'tassets_r': ((186, 610, 475, 1020), (465, 625, 769, 1056), (282, 626, 608, 1088)),
+    'vambrace_l': ((630, 511, 831, 802), (113, 531, 322, 833), (310, 546, 525, 857)),
+    'vambrace_r': ((111, 511, 312, 802), (622, 531, 831, 833), (310, 546, 525, 857)),
+    'gauntlet_l': ((697, 734, 840, 929), (105, 760, 249, 956), (375, 776, 535, 994)),
+    'gauntlet_r': ((102, 734, 245, 929), (695, 760, 839, 956), (375, 776, 535, 994)),
+}
+
 
 def annotations(model, design):
     if design not in DESIGNS[model]:
         raise ValueError(f'Unknown design for {model}: {design}')
     entries = {}
-    if model == 'ashen_dawn':
+    if design == 'hero2_fit_05':
+        master = Path('ref/models/ashen_dawn/artwork/hero2-fit-05.png')
+        for part in ('whole', 'assembly'):
+            entries[part, 'front'] = dict(master=master, box=(12, 0, 588, 1008))
+            entries[part, 'right'] = dict(master=master, box=(520, 0, 960, 1008))
+        entries['cuirass', 'front'] = dict(master=master, box=(949, 0, 1505, 998), dedicated=True)
+        entries['cuirass', 'right'] = dict(master=master, box=(635, 132, 877, 462), partial=True)
+        entries['fauld', 'front'] = dict(master=master, box=(177, 322, 433, 578), partial=True)
+        entries['fauld', 'right'] = dict(master=master, box=(591, 322, 847, 578), partial=True)
+        for part, x in [('tassets_r', 128), ('tassets_l', 326)]:
+            entries[part, 'front'] = dict(master=master, box=(x, 362, x+156, 583), partial=True)
+        entries['tassets_r', 'right'] = dict(master=master, box=(610, 362, 766, 583), partial=True)
+    elif design == 'cuirass_b':
+        master = Path('ref/models/ashen_dawn/artwork/cuirass-01/B-wings.png')
+        for view, x in [('front', 69), ('right', 668), ('back', 1254)]:
+            entries['cuirass', view] = dict(master=master, box=(x, 0, x+636, 801), dedicated=True)
+    elif model == 'ashen_dawn':
         for view, (file, axis, top, sole) in SILVER.items():
             master = Path('ref/models/ashen_dawn/artwork/Silver-HD') / (file+'.png')
             scale = (sole-top)/1545
@@ -43,6 +87,37 @@ def annotations(model, design):
                 entries[part, view] = dict(master=master, box=box, size=(w*2, r*2), mirrored=view == 'left',
                                            anchors=[axis, top, sole], quality='estimated')
             entries['whole', file[3:]] = dict(master=master)
+            entries['assembly', file[3:]] = dict(master=master)
+        # The Silver-HD drawing shows the elbow between the sleeve and cuff.
+        # Both are partial views, with no separate couter design sheet.
+        elbows = {
+            'elbow_l': ((606, 470, 758, 622), (181, 478, 333, 630), (327, 485, 479, 637)),
+            'elbow_r': ((186, 470, 338, 622), (608, 478, 760, 630), (327, 485, 479, 637)),
+        }
+        for part, boxes in (SILVER_PARTS | elbows).items():
+            for source, box in zip(('front', 'back', 'right'), boxes, strict=True):
+                if box is None:
+                    continue
+                mirrored = source == 'right' and part.endswith('_l')
+                view = 'left' if mirrored else source
+                master = entries['whole', source]['master']
+                partial = (part.startswith(('rerebrace_', 'elbow_', 'cuisse_', 'knee_'))
+                           or source == 'right' and part in ('helmet', 'cuirass', 'fauld', 'tassets_r')
+                           or part == 'fauld' and source == 'front')
+                entries[part, view] = dict(master=master, box=box, mirrored=mirrored, partial=partial,
+                                           occluded=part == 'gorget' and source == 'right')
+    elif design == 'last_ember_b':
+        # The approved pendant is B. Only the worn side views come from the character sheet.
+        entries['necklace', 'front'] = dict(
+            master=ART.parents[1] / 'shared/artwork/last-ember/crest-standard-and-fractured.png',
+            box=(906, 10, 1766, 710), dedicated=True)
+        worn = annotations(model, 'cloth_v3')
+        for view in ('left', 'right'):
+            entries['necklace', view] = worn['necklace', view]
+    elif design == 'vespers_v3':
+        # Both swords face the viewer. Only the left one shows the resting weapon.
+        entries['vespers', 'front'] = dict(master=ART / 'vespers-v3.png', box=(29, 0, 379, 1094),
+                                            dedicated=True)
     elif design == 'pauldron_v5_05':
         for view, box in SHOULDER.items():
             entries['shoulder_r', view] = dict(master=ART / 'Right-Pauldron-V5-Design-05.png', box=box,
@@ -53,6 +128,12 @@ def annotations(model, design):
     elif design == 'cloth_v3':
         for i, view in enumerate(VIEWS[:4], 1):
             entries['cape', view] = dict(master=ART / '定稿四视图-V3' / f'0{i}-{view}.png', occluded=view == 'front')
+            entries['rig', view] = dict(master=entries['cape', view]['master'])
+        # The mantle covers the back of the chain in all three drawings.
+        for view, box in [('front', (410, 245, 638, 473)), ('left', (321, 248, 577, 504)),
+                          ('right', (445, 248, 701, 504))]:
+            entries['necklace', view] = dict(master=entries['cape', view]['master'], box=box,
+                                             partial=True, occluded=view != 'front')
     else:
         for i, view in enumerate(VIEWS, 1):
             master = V5 / f'0{i}-{view}.png'
@@ -95,7 +176,8 @@ def register_view(root, model, design, part, view, annotation):
         row.update(master_sha256=digest(master), crop=crop, context=context, size=size, margin_px=margin,
                    transform=transform, anchors=annotation.get('anchors', []), mirrored=mirror,
                    source_view='right' if mirror else view, source_side='right' if mirror else side,
-                   visibility='occluded' if annotation.get('occluded') else 'partial' if mirror else 'visible',
+                   visibility='occluded' if annotation.get('occluded') else
+                              'partial' if mirror or annotation.get('partial') else 'visible',
                    dedicated=annotation.get('dedicated', False), quality=annotation.get('quality', 'image_only'),
                    mask_method='foreground estimate, adjacent armor may be included', registration=1)
         if annotation.get('region'):
@@ -135,9 +217,12 @@ def register_view(root, model, design, part, view, annotation):
         return row
 
 
-def register(root, model, design):
+def register(root, model, design, *, parts=None):
     rows = annotations(model, design)
-    parts = sorted({part for part, _ in rows})
+    available = {part for part, _ in rows}
+    parts = sorted(available if parts is None else set(parts))
+    if not parts or not set(parts) <= available:
+        raise ValueError(f'Unknown or empty part selection: {parts}')
     views = [register_view(root, model, design, part, view, rows.get((part, view)))
              for part in parts for view in VIEWS]
     index = dict(model=model, design=design, views=views)

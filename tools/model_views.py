@@ -1,5 +1,5 @@
 """Character-space review cameras shared by Blender and the publication checks."""
-from math import hypot, isclose
+from math import cos, hypot, isclose, radians, sin
 
 
 STANDARD = ('Front', 'Back', 'Left', 'Right')
@@ -10,6 +10,11 @@ AXES = {
     'Back': (0, 1, 0),
     'Left': (1, 0, 0),
     'Right': (-1, 0, 0),
+    # Preserve the two inherited Ashen Dawn review angles. The old camera
+    # records stored the forward vector, Blender tracks local -Z to the model.
+    'ThreeQuarter': tuple(v / hypot(.7, 1) for v in (-.7, -1, 0)),
+    'Oblique': tuple(v / hypot(1, 1) for v in (1, -1, 0)),
+    'Right12': (-cos(radians(12))*cos(radians(4)), -sin(radians(12))*cos(radians(4)), sin(radians(4))),
     'Top': (0, 0, 1),
     'Detail': tuple(v / hypot(.68, 1, .12) for v in (.68, -1, .12)),
 }

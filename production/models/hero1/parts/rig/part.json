@@ -1,0 +1,35 @@
+{
+  "current": null,
+  "source": "necklace_v3",
+  "design": "cloth_v3",
+  "inputs": {
+    "registration": "62763a3a16e90c6eb5fc",
+    "assembly_sha256": "31d3ef5252e432ed75bf74954b380c74a4762b8113daf14259f08b15a912f3a8",
+    "vespers_sha256": "10a1f579d6a39bc214347a767963b388ca5716634870a26eeddc67bcf94df9ee"
+  },
+  "dependencies": {
+    "assembly": "v14",
+    "vespers": "v10"
+  },
+  "preview": {
+    "frame": "hero1/assembly/assembly_1",
+    "objects": {
+      "center": {
+        "collection": "Hero1 | Body",
+        "armature": "Hero1.Rig",
+        "viewport_colors": true
+      }
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "center_mm": [0, 15, 610],
+    "scale_mm": 1400,
+    "size": [768, 1080],
+    "lighting": "hero1_studio",
+    "samples": 8,
+    "exposure": 0,
+    "transparent": false
+  }
+}

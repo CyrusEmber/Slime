@@ -169,6 +169,16 @@ def export(job):
         layer.update()
         if set(bpy.context.selected_objects) != set(meshes):
             raise ValueError('Unexpected mesh selection')
+        armature = config.get('armature')
+        if armature:
+            rig = scene.objects[armature]
+            if rig.type != 'ARMATURE' or any(o.find_armature() != rig for o in meshes):
+                raise ValueError('Incomplete rig binding')
+            # The animator can save a posed rig. Board views and the skin share bind space.
+            rig.data.pose_position = 'REST'
+            rig.select_set(True)
+            layer.objects.active = rig
+            layer.update()
         points = [o.matrix_world @ Vector(corner) for o in meshes for corner in o.bound_box]
         bounds = [[fn(axis) for axis in zip(*points)] for fn in (min, max)]
         out = Path(job['out']) / (side+'.glb')
@@ -176,11 +186,14 @@ def export(job):
         with preview_colors(meshes if config.get('viewport_colors') else []):
             bpy.ops.export_scene.gltf(filepath=str(out.resolve()), export_format='GLB', use_selection=True,
                                       export_apply=True, export_animations=False, export_cameras=False,
-                                      export_lights=False, export_skins=False, export_image_format='NONE',
+                                      export_lights=False, export_skins=bool(armature), export_def_bones=bool(armature),
+                                      export_image_format='NONE',
                                       export_texcoords=False, export_yup=True)
         out.with_suffix('.json').write_text(json.dumps(dict(bounds=bounds, meshes=len(meshes),
                 names=sorted(o.name for o in meshes), blender=bpy.app.version_string)), encoding='utf-8')
         subjects[side] = set(meshes)
+        if armature:
+            rig.select_set(False)
         for obj in meshes:
             obj.select_set(False)
     if job.get('capture'):

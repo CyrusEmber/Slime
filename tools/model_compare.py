@@ -6,12 +6,14 @@ import numpy as np
 from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 if __package__:
-    from .model_context import art_design, assembly_records, resolve, references, read, context, unit
-    from .model_records import section_path, PRODUCTION, local, digest, identifier, rank
+    from .model_context import art_design, assembly_record, assembly_records, resolve, references, read, context, unit
+    from .model_context import section_profile, source_evidence
+    from .model_records import PRODUCTION, local, digest, identifier, rank
     from .model_body import key
 else:
-    from model_context import art_design, assembly_records, resolve, references, read, context, unit
-    from model_records import section_path, PRODUCTION, local, digest, identifier, rank
+    from model_context import art_design, assembly_record, assembly_records, resolve, references, read, context, unit
+    from model_context import section_profile, source_evidence
+    from model_records import PRODUCTION, local, digest, identifier, rank
     from model_body import key
 
 
@@ -93,12 +95,24 @@ def layer(root, revision, view, selector, render=None):
     base = local(root, PRODUCTION / revision.model / 'spatial' / revision.baseline)
     if selector == 'ref':
         row = references(root, revision).get(view)
+        if not row and revision.part == 'assembly':
+            # Numbered assemblies can use a complete drawing directly, without
+            # the per-part registration needed for a cropped armor detail.
+            profile = read(local(root, unit(revision.model, revision.part) / 'part.json'))
+            ref = profile.get('references', {}).get(view.title())
+            if ref and not ref.get('crop') and profile.get('design') == art_design(revision):
+                path = local(root, ref['path'])
+                if digest(path) != ref['sha256']:
+                    raise ValueError(f'Stale assembly reference: {view}')
+                return dict(id=ref['sha256'], design=art_design(revision), role='ref',
+                            quality='master', mirrored=False, visibility='visible', path=path)
         if not row or row['visibility'] not in ('visible', 'partial', 'occluded'):
             raise ValueError(f'Unavailable reference: {art_design(revision)}/{view}')
         return dict(id=row['id'], design=row['design'], role='ref', quality=row['quality'],
                     transform=row['transform'], crop=row['crop'], mirrored=row['mirrored'], visibility=row['visibility'],
                     path=local(root, row['directory'] + '/registered.png'), mask=local(root, row['directory'] + '/mask.png'))
     if selector == 'glb':
+        source_evidence(root, revision)
         entry = revision.inputs.get('projections', {}).get(view)
         if not entry:
             raise ValueError(f'Unavailable projection: {view}')
@@ -189,52 +203,65 @@ def pair_files(a, b, output, crop=None):
 def spatial_metrics(root, revision, view):
     result = {}
     sections = revision.inputs.get('sections', {}).get('world')
-    if sections:
-        path = section_path(root,revision,sections['path'])
-        if path.exists():
-            data = read(path)
-            if data['inputs']['geometry'] == revision.baseline and path.stem.endswith(key(data['inputs'])):
-                valid = [r for r in data['rows'] if r['selected'] is not None]
-                if valid:
-                    result['source_sections'] = dict(count=len(valid), unavailable=sections['unavailable'],
-                        samples=[dict(z_mm=r['offset_mm'], **r['components'][r['selected']]['metrics'])
-                                 for r in valid[::max(1, len(valid)//4)]])
     entry = revision.inputs.get('projections', {}).get(view)
-    if entry:
-        base = local(root, PRODUCTION / revision.model / 'spatial' / revision.baseline)
-        path = local(base, entry['path'])
-        if path.exists():
-            record = read(path)
-            surface = local(path.parent, 'surface.npz')
-            if (record['inputs']['geometry'] == revision.baseline and key(record['inputs']) == entry['id']
-                    and record['inputs']['camera']['view'] == view and surface.exists()
-                    and digest(surface) == record['files']['surface.npz']):
-                with np.load(surface) as arrays:
-                    depth = arrays['depth_mm']
-                    node = record['inputs']['node']
-                    visible = np.isfinite(depth)
-                    if node is not None:
-                        visible &= arrays['source'][:, :, 0] == node
-                    if visible.any():
-                        result['source_surface'] = dict(id=entry['id'], membership=record['membership'],
-                            depth_range_mm=[float(depth[visible].min()), float(depth[visible].max())],
-                            datum=record['depth'])
-    result['assemblies'] = list(assembly_records(root, revision))
+    if not sections and not entry:
+        return result
+    if missing := source_evidence(root, revision):
+        result['warnings'] = ['缺少原始模型 ' + missing]
+    if sections:
+        path, data = section_profile(root, revision, sections)
+        if data is None:
+            result.setdefault('warnings', []).append('缺少截面数据 ' + path.relative_to(root).as_posix())
+        else:
+            valid = [r for r in data['rows'] if r['selected'] is not None]
+            if valid:
+                result['source_sections'] = dict(count=len(valid), unavailable=sections['unavailable'],
+                    samples=[dict(z_mm=r['offset_mm'], **r['components'][r['selected']]['metrics'])
+                             for r in valid[::max(1, len(valid)//4)]])
+    if not entry:
+        return result
+    base = local(root, PRODUCTION / revision.model / 'spatial' / revision.baseline)
+    path = local(base, entry['path'])
+    surface = local(path.parent, 'surface.npz')
+    if not path.is_file():
+        result.setdefault('warnings', []).append('缺少投影数据 ' + path.relative_to(root).as_posix())
+        return result
+    record = read(path)
+    if (record['inputs']['geometry'] != revision.baseline or key(record['inputs']) != entry['id']
+            or record['inputs']['camera']['view'] != view):
+        raise ValueError(f'Stale projection: {path}')
+    if not surface.is_file():
+        result.setdefault('warnings', []).append('缺少表面数据 ' + surface.relative_to(root).as_posix())
+        return result
+    if digest(surface) != record['files']['surface.npz']:
+        raise ValueError(f'Stale projection: {surface}')
+    with np.load(surface) as arrays:
+        depth = arrays['depth_mm']
+        node = record['inputs']['node']
+        visible = np.isfinite(depth)
+        if node is not None:
+            visible &= arrays['source'][:, :, 0] == node
+        if visible.any():
+            result['source_surface'] = dict(id=entry['id'], membership=record['membership'],
+                depth_range_mm=[float(depth[visible].min()), float(depth[visible].max())], datum=record['depth'])
     return result
 
 
 def assembly_layer(root, model, selector, view):
+    if selector.startswith('v') or selector in ('current', 'latest', 'accepted'):
+        revision = resolve(root, model, 'assembly', selector)
+        return layer(root, revision, view, revision.version), revision, None
     if len(selector) != 20 or any(c not in '0123456789abcdef' for c in selector):
         raise ValueError('Expected a pinned assembly ID')
     folder = local(root, PRODUCTION / identifier(model) / 'assembly' / selector)
     config = read(local(folder, 'composition.json'))
     if key(config) != selector or config['model'] != model or view.title() not in config['views']:
         raise ValueError('Unknown assembly or view')
-    name = view.title()+'.png'
-    path = local(folder, name)
-    if digest(path) != read(local(folder, 'result.json'))[name]:
-        raise ValueError('Stale assembly render')
+    record = assembly_record(root, folder, config)
+    path = local(folder, view.title()+'.png')
     whole = resolve(root, model, 'whole', config['revisions']['whole'])
+    if whole.baseline != config['baseline']:
+        raise ValueError('Incompatible whole snapshot')
     profile = next(c for c in whole.cameras if c.view.lower() == view)
     camera = asdict(profile)
     camera['settings'] = dict(profile.settings, samples=8, composition=selector)
@@ -242,7 +269,7 @@ def assembly_layer(root, model, selector, view):
     camera['id'] = 'c_' + key(camera)
     return dict(id=selector, role='assembly', mode=config['mode'], revisions=config['revisions'],
                 baseline=config['baseline'], design=whole.design, greave_design=config['design'],
-                camera=camera, path=path), whole
+                camera=camera, path=path), whole, record
 
 
 def indexed_pair(root, model, part, a, b, view, crop):
@@ -268,9 +295,11 @@ def indexed_pair(root, model, part, a, b, view, crop):
 
 def compare(root, model, part, a, b, view, mode='pair', opacity=.5, *, crop=None):
     if part == 'assembly':
-        pairs = [None if s == 'ref' else assembly_layer(root, model, s, view) for s in (a, b)]
-        if not any(pairs):
+        pinned = {s: assembly_layer(root, model, s, view) for s in sorted({a, b} - {'ref'})}
+        if not pinned:
             raise ValueError('Select a pinned assembly')
+        assemblies = [item[2] for item in pinned.values() if item[2] is not None]
+        pairs = [pinned.get(s) for s in (a, b)]
         selected = [pair[1] if pair else None for pair in pairs]
         target = selected[1] or selected[0]
         layers = [pair[0] if pair else layer(root, target, view, 'ref') for pair in pairs]
@@ -294,6 +323,7 @@ def compare(root, model, part, a, b, view, mode='pair', opacity=.5, *, crop=None
         target = selected[1] or selected[0]
         if not target:
             raise ValueError('Select a pinned revision for the comparison')
+        assemblies = list(assembly_records(root, *(r for r in selected if r)))
         if all(selected):
             layers = list(paired_layers(root, *selected, view))
         else:
@@ -326,16 +356,11 @@ def compare(root, model, part, a, b, view, mode='pair', opacity=.5, *, crop=None
             metrics['silhouette_iou'] = float(np.count_nonzero(left & right)/union)
     delta = ImageChops.difference(ImageOps.pad(images[-2], images[-1].size, color=PAPER), images[-1])
     spatial = spatial_metrics(root, target, view)
-    if part != 'assembly' and all(selected):
-        spatial['assemblies'] = list({item['id']: item for revision in selected
-                                      for item in assembly_records(root, revision)}.values())
-    if part == 'assembly':
-        ids = {item['id'] for item in layers if item['role'] == 'assembly'}
-        spatial['assemblies'] = [item for item in spatial['assemblies'] if item['id'] in ids]
+    spatial['assemblies'] = assemblies
     if not limits:
-        metrics['joint_mm'] = {item['id']: item['joints'] for item in spatial['assemblies']} or None
-        metrics['interference'] = {item['id']: item['issues'] for item in spatial['assemblies']} or None
-        metrics['surface_mm'] = {item['id']: item['gaps_mm'] for item in spatial['assemblies']} or None
+        metrics['joint_mm'] = {item['id']: item['joints'] for item in assemblies} or None
+        metrics['interference'] = {item['id']: item['issues'] for item in assemblies} or None
+        metrics['surface_mm'] = {item['id']: item['gaps_mm'] for item in assemblies} or None
         if metrics['silhouette_iou'] is not None:
             scale = second['scale_mm'] / max(images[1].size)
             valid = left.any(axis=1) & right.any(axis=1)
@@ -345,7 +370,7 @@ def compare(root, model, part, a, b, view, mode='pair', opacity=.5, *, crop=None
                 delta_width = (widths(right)[valid] - widths(left)[valid]) * scale
                 metrics['projected_width_mae_mm'] = float(np.mean(np.abs(delta_width)))
     report = dict(view=view, mode=mode, opacity=opacity, limits=limits, metrics=metrics,
-                  spatial=spatial,
+                  warnings=spatial.pop('warnings', []), spatial=spatial,
                   rgb_mae=float(np.asarray(delta).mean()), layers=[{k: v for k, v in item.items()
                   if k not in ('path', 'mask')} for item in layers])
     buffer = BytesIO()

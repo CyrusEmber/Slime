@@ -42,6 +42,31 @@ def write(path, record):
     os.replace(stream.name, path)
 
 
+def assembly_runs(root, model, config, load=read, exists=Path.is_file):
+    """Use the latest assembly even when no movie for that mesh has been captured."""
+    if not config.get('assembly_runs'):
+        return
+    latest = unit(model, 'assembly') / 'latest'
+    revision = load(local(root, latest/'revision.json'))['version']
+    rank(revision)
+    preview = load(local(root, latest/'preview.json'))
+    if preview['source'] != (LOCAL/model/'assembly'/revision/'model.blend').as_posix():
+        raise ValueError('整装预览与版本不一致，请在同步完成后刷新。')
+    mesh = preview['files']['center']
+    asset = dict(path=(latest/mesh['file']).as_posix(), sha256=mesh['sha256'])
+    config['models'] = []
+    for view in config['assembly_runs']:
+        key = identifier(view['source'])
+        item = dict(view, asset=asset, frame=preview['profile']['frame'])
+        item['label'] = revision.upper() + ' · ' + view['label']
+        movie = LOCAL/model/'run'/mesh['sha256']/(key+'.mp4')
+        if exists(local(root, movie)):
+            item['video'] = movie.as_posix()
+        else:
+            item['label'] += ' · 待录制'
+        config['models'].append(item)
+
+
 def manifests(root):
     base = local(root, PRODUCTION)
     for path in sorted(base.glob('*/model.json')):
@@ -49,10 +74,12 @@ def manifests(root):
         record = manifest_data(local(base, model+'/model.json'))
         if record['id'] != model:
             raise ValueError(path)
+        for config in record.get('parts', {}).values():
+            assembly_runs(root, model, config)
         yield model, record
 
 
-def enrich(root, catalog, groups, shot):
+def enrich(root, catalog, groups, shot, *, versions=None):
     for model, manifest in catalog.items():
         parts = groups.setdefault(model, {})
         if not parts and not manifest.get('parts'):
@@ -63,7 +90,7 @@ def enrich(root, catalog, groups, shot):
                                                           changes=source['path'],issue=state))
         for part, config in manifest.get('parts', {}).items():
             identifier(part)
-            timeline(root,model,part,config,parts.setdefault(part,[]),shot)
+            timeline(root,model,part,config,parts.setdefault(part,[]),shot,versions=versions)
             for model_entry in config.get('models', []):
                 source = model_entry.get('asset') or manifest['sources'][model_entry['source']]
                 file = local(root,source['path'])
@@ -274,7 +301,7 @@ def audit(root):
                     errors.append(file['path'])
     return dict(counts=counts,errors=errors,warnings=warnings)
 
-def timeline(root,model,part,config,rows,shot):
+def timeline(root,model,part,config,rows,shot,*,versions=None):
     if __package__:
         from .model_storage import paths, unavailable, state_of, snapshot_path
     else:
@@ -290,6 +317,8 @@ def timeline(root,model,part,config,rows,shot):
     latest=max((int(p.parent.name[1:]) for p in records if p.parent.name[1:].isdigit()),default=0)
     for path in records:
         version=path.parent.name
+        if versions is not None and version not in versions:
+            continue
         try:
             n=rank(version)
             record=read(local(home,path.relative_to(home)))

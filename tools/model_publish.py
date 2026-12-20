@@ -150,7 +150,9 @@ def publish(root, model, part, version, blend, changes, evidence, blender, *, au
         inputs=dict(config.get('inputs',{}),**fingerprint,preview_sha256=digest(out/'preview.json'),previous_current=config.get('current'))
         if automatic:
             inputs['automatic'] = True
-        revision = Revision(model,part,version,'both' if len(files)==2 else side,parent,source,
+        # Equipped and bind-pose assemblies are two poses of the same body.
+        body_side = 'center' if side == 'equipped' else 'both' if len(files)==2 else side
+        revision = Revision(model,part,version,body_side,parent,source,
             record.sources[source]['sha256'],config.get('baseline','unmeasured'),config.get('design','unregistered'),
             config.get('dependencies',{}),cameras,media,evidence,inputs,changes,
             dict(media='passed',fit='untested'),[],datetime.now(timezone.utc).isoformat())
@@ -168,5 +170,5 @@ def publish(root, model, part, version, blend, changes, evidence, blender, *, au
         if record!=Model.load(root,model):
             raise ValueError('Manifest changed during publish')
         write(ready/'version.json',asdict(revision))
-        install(scratch,home,store,version,lambda: Revision.read(root,dest))
+        install(scratch,home,store,version,lambda: Revision.read(root,dest),root=root)
         return dict(id=revision.id,meshes=sum(v['meshes'] for v in files.values()))

@@ -1,0 +1,18 @@
+{
+  "source_sha256": "fc92e865671cafe1b3035cf1773b1b28cd62a97634db751c2ef4e894971c9017",
+  "sha256": "7518a5518fe1ff6dfb2b2114ca842761d9991d69c9adef5a010745bce35c357c",
+  "source": {
+    "meshes": 230,
+    "surfaces": 913,
+    "materials": 60,
+    "vertices": 672576,
+    "triangles": 291208
+  },
+  "runtime": {
+    "meshes": 15,
+    "surfaces": 109,
+    "materials": 62,
+    "vertices": 672576,
+    "triangles": 291208
+  }
+}

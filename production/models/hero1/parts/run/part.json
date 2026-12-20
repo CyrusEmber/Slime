@@ -1,15 +1,7 @@
 {
-  "models": [
-    {
-      "source": "run_0",
-      "rank": 0,
-      "label": "跑动工程",
-      "video": "production/.local/hero1/run/run.mp4",
-      "asset": {
-        "path": "production/models/hero1/parts/run/model.glb",
-        "sha256": "b92061904171b256708ed489d756645d5e6bed4a5bbdbe6c5e30e42b4435290b"
-      }
-    }
+  "assembly_runs": [
+    { "source": "run_front", "rank": 1, "label": "跑动 · 正面近景" },
+    { "source": "run_0", "rank": 0, "label": "跑动 · 全身环绕" }
   ],
   "current": null
 }

@@ -1,12 +1,41 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 import unittest
 
+from tools.model_context import references, resolve
 from tools.model_publish import capture_plan
 from tools.model_views import review_views, validate_poses, view_target
 
 
 class ReviewViewsTest(unittest.TestCase):
+    def test_ashen_dawn_inherited_obliques_keep_the_original_camera_side(self):
+        root = Path(__file__).resolve().parents[1]
+        for part, version, view in (('whole', 'v1', 'ThreeQuarter'), ('leg_l', 'v3', 'Oblique')):
+            with self.subTest(part=part):
+                parent = resolve(root, 'ashen_dawn', part, version)
+                forward = next(c.transform[2] for c in parent.cameras if c.view == view)
+                axis = review_views({}, inherited=[view])[view]
+                for actual, direction in zip(axis, forward):
+                    self.assertAlmostEqual(actual, -direction)
+                self.assertAlmostEqual(sum(x*x for x in axis), 1)
+
+    def test_cuirass_oblique_keeps_the_pinned_side_drawing(self):
+        root = Path(__file__).resolve().parents[1]
+        parent = resolve(root, 'ashen_dawn', 'cuirass', 'v3')
+        original = references(root, parent)
+        self.assertNotIn('right12', original)
+        inputs = dict(parent.inputs, reference_views={'right12': 'right'})
+        oblique = references(root, replace(parent, inputs=inputs), iter(['right12']))
+        self.assertEqual(oblique, {'right12': dict(original['right'], view='right12')})
+        plan = review_views({}, references=oblique)
+        self.assertEqual(plan['Right'], (-1, 0, 0))
+        x, y, z = plan['Right12']
+        self.assertLess(x, -.95)
+        self.assertLess(y, -.20)
+        self.assertGreater(z, 0)
+        self.assertAlmostEqual(x*x+y*y+z*z, 1)
+
     def test_vambraces_show_both_outer_faces_and_detail(self):
         root = Path(__file__).resolve().parents[1]
         home = root/'production/models/hero1/parts/arms'

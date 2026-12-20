@@ -1,0 +1,315 @@
+{
+  "model": "hero1",
+  "part": "vespers",
+  "version": "v4",
+  "side": "center",
+  "parent": "v3",
+  "source": "vespers_v3",
+  "source_sha256": "38456a4751f01f96f7d2eb80086868fc4224bf05e4729826f8e4d2f02554b618",
+  "baseline": "unmeasured",
+  "design": "vespers_v3",
+  "dependencies": {},
+  "cameras": [
+    {
+      "id": "front",
+      "view": "Front",
+      "pose": "rest",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          -1.6292068494294654e-07
+        ]
+      ],
+      "scale_mm": 1110,
+      "crop": [
+        0,
+        0,
+        576,
+        1800
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          525
+        ],
+        "size": [
+          576,
+          1800
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "back",
+      "view": "Back",
+      "pose": "rest",
+      "transform": [
+        [
+          -1.0,
+          0.0,
+          -1.5099580252808664e-07
+        ],
+        [
+          -1.5099580252808664e-07,
+          7.549790126404332e-08,
+          1.0
+        ],
+        [
+          1.1399865765455465e-14,
+          1.0,
+          -7.549790126404332e-08
+        ]
+      ],
+      "scale_mm": 1110,
+      "crop": [
+        0,
+        0,
+        576,
+        1800
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          525
+        ],
+        "size": [
+          576,
+          1800
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "left",
+      "view": "Left",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          1.0,
+          0.0
+        ],
+        [
+          4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 1110,
+      "crop": [
+        0,
+        0,
+        576,
+        1800
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          525
+        ],
+        "size": [
+          576,
+          1800
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "right",
+      "view": "Right",
+      "pose": "rest",
+      "transform": [
+        [
+          -4.371138828673793e-08,
+          -1.0,
+          0.0
+        ],
+        [
+          -4.371138828673793e-08,
+          1.910685676922942e-15,
+          1.0
+        ],
+        [
+          -1.0,
+          4.371138828673793e-08,
+          -4.371138828673793e-08
+        ]
+      ],
+      "scale_mm": 1110,
+      "crop": [
+        0,
+        0,
+        576,
+        1800
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          525
+        ],
+        "size": [
+          576,
+          1800
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    },
+    {
+      "id": "detail",
+      "view": "Detail",
+      "pose": "rest",
+      "transform": [
+        [
+          0.8269264698028564,
+          0.5623100399971008,
+          2.112615149485464e-08
+        ],
+        [
+          -0.05552595481276512,
+          0.08165577799081802,
+          0.9951126575469971
+        ],
+        [
+          0.5595618486404419,
+          -0.8228850364685059,
+          0.09874612092971802
+        ]
+      ],
+      "scale_mm": 1110,
+      "crop": [
+        0,
+        0,
+        576,
+        1800
+      ],
+      "lighting": "hero1_studio",
+      "settings": {
+        "center_mm": [
+          0,
+          0,
+          525
+        ],
+        "size": [
+          576,
+          1800
+        ],
+        "samples": 12,
+        "exposure": 0
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": "front",
+      "role": "render",
+      "camera": "front",
+      "path": "Front.png",
+      "sha256": "28fefe55cee9536ac29456e1b3aaf61377a37d065eeafbbee3fb312d72062091"
+    },
+    {
+      "id": "back",
+      "role": "render",
+      "camera": "back",
+      "path": "Back.png",
+      "sha256": "2f8b9c11367aea8658906a261f2f717cb37de838a49642fa9e6b1e2ee59289c7"
+    },
+    {
+      "id": "left",
+      "role": "render",
+      "camera": "left",
+      "path": "Left.png",
+      "sha256": "97efaaa57f09a115f2c8fda4f40a5958a7cd13765571d90dbc7d82d0cb03e031"
+    },
+    {
+      "id": "right",
+      "role": "render",
+      "camera": "right",
+      "path": "Right.png",
+      "sha256": "09612857763a4dd0907cad7124415d18620ea4860a86e99adf8ef07c416f056c"
+    },
+    {
+      "id": "detail",
+      "role": "render",
+      "camera": "detail",
+      "path": "Detail.png",
+      "sha256": "78670fa65ae75016f50897f92472760652371efc38da661358fe5a558b181461"
+    }
+  ],
+  "evidence": [
+    "hero1/vespers/v3",
+    "sha256:cc44e181c0e350c1a9689c0dac9445f6f2b34fcd5ce37042ca7b9879f2ed45ac"
+  ],
+  "inputs": {
+    "registration": "455c93c10ee434082652",
+    "blend_sha256": "cc44e181c0e350c1a9689c0dac9445f6f2b34fcd5ce37042ca7b9879f2ed45ac",
+    "capture": {
+      "side": "center",
+      "center_mm": [
+        0,
+        0,
+        525
+      ],
+      "scale_mm": 1110,
+      "extra_views": [
+        "Detail"
+      ],
+      "size": [
+        576,
+        1800
+      ],
+      "lighting": "hero1_studio",
+      "samples": 12,
+      "exposure": 0,
+      "transparent": false
+    },
+    "preview": {
+      "frame": "hero1/vespers/rest-m",
+      "objects": {
+        "center": {
+          "collection": "Vespers | 晚祷",
+          "viewport_colors": true
+        }
+      },
+      "mirrored": []
+    },
+    "blend": "production/.local/hero1/vespers/v4/model.blend",
+    "preview_sha256": "0e76ad5788348aed279b70daa8ab6c94188a047ba79477a62c3510df4313ad5c",
+    "previous_current": null,
+    "automatic": true
+  },
+  "changes": "草稿自动送审（基于 V3）",
+  "checks": {
+    "media": "passed",
+    "fit": "untested"
+  },
+  "issues": [],
+  "updated_at": "2026-12-19T16:18:49.353964+00:00"
+}

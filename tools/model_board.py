@@ -5,6 +5,7 @@ import re
 import threading
 import webbrowser
 import subprocess
+from collections import OrderedDict
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,22 +13,101 @@ from urllib.parse import parse_qs, urlsplit
 
 if __package__:
     from . import model_catalog as catalog
+    from .model_board_index import Inputs, Subject, directory
     from .model_sync import DraftWatcher
-    from .review_media import galleries
+    from .review_media import HERO1_REVIEWS, galleries, hero1_reviews
     from .model_compare import compare, layer, paired_layers
     from .model_progress import progress, review, summarize
     from .model_context import art_design, assembly_records, references
     from .model_records import histories, rank as revision_rank
 else:
     import model_catalog as catalog
+    from model_board_index import Inputs, Subject, directory
     from model_sync import DraftWatcher
-    from review_media import galleries
+    from review_media import HERO1_REVIEWS, galleries, hero1_reviews
     from model_compare import compare, layer, paired_layers
     from model_progress import progress, review, summarize
     from model_context import art_design, assembly_records, references
     from model_records import histories, rank as revision_rank
 
 ROOT = Path(__file__).resolve().parents[1]
+BGM = {'/bgm/OKI.wav': '3152-OKI.wav', '/bgm/O.wav': '3152-01/O.wav',
+       '/bgm/K.wav': '3152-01/K.wav', '/bgm/I.wav': '3152-I-122/I.wav'}
+INSTRUMENTS = Path('output/bgm/instruments')
+LAYERS = Path('output/bgm/dawdreamer/Wanderer-ABC/layers')
+MIXES = Path('production/.local/music/wanderer.json')
+
+
+def valid_mix(mix):
+    def within(value, limit):
+        return type(value) in (int, float) and 0 <= value <= limit
+
+    return (isinstance(mix, dict) and set(mix) == {'scene', 'pace', 'volume', 'tracks'}
+            and isinstance(mix['scene'], list) and len(mix['scene']) == 4
+            and all(type(flag) is bool for flag in mix['scene'])
+            and mix['pace'] in ('walk', 'run', 'rest') and within(mix['volume'], 100)
+            and isinstance(mix['tracks'], list) and len(mix['tracks']) == 12
+            and all(isinstance(row, list) and len(row) == 3 and (row[0] is None or within(row[0], 150))
+                    and type(row[1]) is bool and type(row[2]) is bool for row in mix['tracks']))
+
+
+def mixes(root, update=None):
+    path = root / MIXES
+    if not safe(path, root):
+        raise ValueError('Invalid storage path')
+    data = json.loads(path.read_text('utf-8')) if path.exists() else {}
+    if update is not None:
+        if not isinstance(update, dict) or set(update) != {'name', 'mix'}:
+            raise ValueError('Invalid mix')
+        key, mix = update['name'], update['mix']
+        if not isinstance(key, str) or not 1 <= len(key.strip()) <= 40:
+            raise ValueError('Invalid name')
+        if mix is None:
+            data.pop(key, None)
+        elif valid_mix(mix) and (key in data or len(data) < 50):
+            data[key] = mix
+        else:
+            raise ValueError('Invalid mix or collection full')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix('.tmp')
+        with tmp.open('x', encoding='utf-8') as stream:
+            json.dump(data, stream, ensure_ascii=False)
+        tmp.replace(path)
+    return json.dumps(data, ensure_ascii=False).encode()
+
+
+SFX = {
+    '落地': [('原版', 'assets/audio/squish.wav'),
+             ('V1 · 湿润挤压', 'output/sonniss-primitive-v1/squish.wav'),
+             ('V3 · 短促回弹', 'output/primitive-landing-v3/squish.wav')],
+    '起跳': [('原版', 'assets/audio/jump.wav'),
+             ('V1 · 黏连起跳', 'output/sonniss-primitive-v1/jump.wav'),
+             ('V2 · 清脆气泡', 'output/primitive-pop-v2/jump.wav')],
+    '蠕动摩擦': [('原版', 'assets/audio/crawl.ogg'),
+                 ('V1 · 黏液摩擦', 'output/sonniss-primitive-v1/crawl.wav')],
+    '凝胶贴地': [('原版', 'assets/audio/gel_press.wav'),
+                 ('V1 · 挤压', 'output/sonniss-primitive-v1/gel_press.wav')],
+    '凝胶剥离': [('原版', 'assets/audio/gel_peel.wav'),
+                 ('V1 · 黏连', 'output/sonniss-primitive-v1/gel_peel.wav')],
+    '实机混音': [('原版', 'output/sonniss-primitive-v1/old.wav'),
+                 ('V1 · 湿润版', 'output/sonniss-primitive-v1/new.wav'),
+                 ('V2 · 清脆起跳', 'output/primitive-pop-v2/new.wav'),
+                 ('V2 · 同场重录', 'output/primitive-landing-v3/old.wav'),
+                 ('V3 · 新落地', 'output/primitive-landing-v3/new.wav')],
+    '林间风声': [('原版 · 阵风', 'assets/audio/wind.ogg'),
+                 ('V1 · 林缘与枝叶', 'output/island-wind-v1/canopy.wav')],
+    '海岛风声实录': [('原版 · 阵风', 'output/island-wind-v1/old.wav'),
+                     ('V1 · 林缘与枝叶', 'output/island-wind-v1/new.wav')],
+    '树林到海边': [('原版 · 岛屿半径', 'output/island-walk-v1/old.wav'),
+                   ('V1 · 距离衰减', 'output/island-walk-v1/new.wav')],
+    '水面划动': [('原版 · 合成划水', 'assets/audio/swim.ogg'),
+                 ('V1 · 拨水与轻浪', 'output/swim-v1/stroke.wav')],
+    '游泳实录': [('原版 · 合成划水', 'output/swim-v1/old.wav'),
+                 ('V1 · 拨水与轻浪', 'output/swim-v1/new.wav')],
+}
+SFX_FILES = {f'/sfx/{group}/{index}': path
+             for group, entries in enumerate(SFX.values())
+             for index, (_, path) in enumerate(entries)}
 MODELS = {'hero1': '灰烬朝圣者', 'ashen_dawn': '烬曦圣铠'}
 PARTS = {'whole': '整体模型', 'assembly': '整装对照', 'helmet': '头盔', 'shoulders': '肩甲', 'cuirass': '胸背甲',
          'shoulder_r': '右肩甲', 'arms': '臂甲', 'hands': '手甲', 'fauld': '裙甲', 'cuisse': '大腿甲',
@@ -46,11 +126,23 @@ def safe(path, root):
     return True
 
 
-def scan(root):
+def add_galleries(root, models, shot, *, menu=False, watch=None):
+    for model in models:
+        if model['id'] == 'hero1':
+            model['parts'].extend(hero1_reviews(root, shot, safe, menu=menu, watch=watch))
+    models.extend(galleries(root, shot, safe, menu=menu, watch=watch))
+
+
+def scan(root, *, subject=None, tokens=()):
     images, groups = {}, {}
-    registry = dict(catalog.manifests(root))
+    if subject:
+        registry, entries, selected = subject.selection(tokens)
+    else:
+        registry, entries, selected = dict(catalog.manifests(root)), histories(root), None
     def shot(path, box=None):
         path = root / path
+        if subject:
+            subject.inputs.watch(path)
         if not path.is_file() or not safe(path, root):
             return None
         key = hashlib.sha256(f'{path}:{path.stat().st_mtime_ns}'.encode()).hexdigest()[:24]
@@ -64,7 +156,7 @@ def scan(root):
                           refs={k: v for k, v in refs.items() if v}))
 
     titles = MODELS.copy()
-    for model, part, revisions, pending in histories(root):
+    for model, part, revisions, pending in entries:
         titles[model.id] = model.title
         for index, revision in enumerate(revisions):
             cameras = {c.id: c.view for c in revision.cameras}
@@ -102,10 +194,12 @@ def scan(root):
             group[-1].update(id=revision.id, status='complete', changes=revision.changes, design=revision.design,
                              art_design=art_design(revision), projections=projections, matched=matched,
                              mirrored=[k.title() for k, row in annotations.items() if row.get('mirrored')],
+                             partial=[k.title() for k, row in annotations.items() if row.get('visibility') == 'partial'],
                              occluded=[k.title() for k, row in annotations.items() if row.get('visibility') == 'occluded'],
                              issues=revision.issues, checks=revision.checks, version=revision.version, updated_at=revision.updated_at)
             if part == 'greave_l':
-                for assembly in assembly_records(root, revision):
+                watch = subject.inputs.watch if subject else None
+                for assembly in assembly_records(root, revision, watch=watch):
                     if assembly['issues']:
                         group[-1]['checks']['fit'] = 'failed'
                         group[-1]['issues'].extend(f"{hit['degrees']}° {hit['interface']} 相交 {hit['triangles']} 对三角形"
@@ -119,9 +213,9 @@ def scan(root):
                     group[-1]['video'] = shot(revision.directory(root) / media.path)[0]
         for version, reason in pending.items():
             add(model.id, part, f'{version.upper()} · 待完成', {}, {}, rank=-10000)
-            groups[model.id][part][-1].update(status='pending', issue=reason)
+            groups[model.id][part][-1].update(status='pending', issue=reason, token=version)
 
-    catalog.enrich(root,registry,groups,shot)
+    catalog.enrich(root,registry,groups,shot,versions=selected)
     titles.update({key: value['title'] for key,value in registry.items()})
     models = []
     for key in sorted(groups, key=lambda m: (m != 'hero1', m)):
@@ -149,25 +243,117 @@ def scan(root):
                 parts.append(item)
         if parts:
             models.append(dict(id=key, name=titles.get(key, key), parts=parts, counts=summarize(records)))
-    models.extend(galleries(root, shot, safe))
+    if not subject:
+        add_galleries(root, models, shot)
     return dict(models=models), images
 
 
+def board_data(root, route, query, inputs):
+    images = {}
+    def shot(path, box=None):
+        if not safe(path, root) or not path.is_file():
+            return None
+        if route != '/api/history':
+            return [None, box]
+        key = hashlib.sha256(f'{path}:{inputs.watch(path)}'.encode()).hexdigest()[:24]
+        images[key] = path
+        return [key, box]
+
+    if route == '/api/index':
+        models = directory(root, inputs, PARTS)
+        for name in ('', 'islet', 'review'):
+            inputs.watch(root/'screenshots'/name)
+        add_galleries(root, models, shot, menu=True, watch=inputs.watch)
+        return dict(models=models), {}
+
+    model, part = query['model'][0], query.get('part', [None])[0]
+    if model == 'hero1' and part in HERO1_REVIEWS and route == '/api/history':
+        parts = hero1_reviews(root, shot, safe, subject_id=part, watch=inputs.watch)
+        return (parts[0] if parts else dict(versions=[])), images
+    if model.startswith('review-'):
+        groups = galleries(root, shot, safe, group_id=model, subject_id=part, watch=inputs.watch)
+        if not groups:
+            return dict(parts=[]), {}
+        if route == '/api/gallery' and not part:
+            return dict(parts=[dict(id=p['id'], name=p['name']) for p in groups[0]['parts']]), {}
+        if route == '/api/history' and part:
+            return groups[0]['parts'][0], images
+        raise ValueError('Unknown gallery')
+    if not part:
+        raise ValueError('Missing part')
+    subject = Subject(root, model, part, inputs)
+    if route == '/api/history':
+        return dict(versions=subject.history()), {}
+    tokens = query['key']
+    if route != '/api/detail' or not 1 <= len(tokens) <= 2:
+        raise ValueError('Select one or two versions')
+    data, images = scan(root, subject=subject, tokens=tokens)
+    rows = {}
+    for group in data['models']:
+        for item in group['parts']:
+            if item['id'] != part:
+                continue
+            for row in item['versions']:
+                key = row.get('token') or row.get('revision') or row.get('assembly', {}).get('id')
+                if not key:
+                    key = 'source-'+row['label'] if subject.sources_only else 'sheet'+str(row['rank'])
+                if key in tokens:
+                    rows[key] = row
+    if set(rows) != set(tokens):
+        raise ValueError('版本已变化，请刷新。')
+    return dict(rows=rows), images
+
+
 class Board(BaseHTTPRequestHandler):
-    def send(self, data, mime='application/json', status=200):
+    def send(self, data, mime='application/json', status=200, etag=None):
         self.send_response(status)
+        if etag:
+            self.send_header('ETag', etag)
         self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', 'private, max-age=3600' if mime in TYPES.values() else 'no-store')
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+            # The browser can cancel images while changing subjects.
+            pass
 
     def local(self):
         return self.headers.get('Host') == f'127.0.0.1:{self.server.server_port}'
 
-    def video(self, path):
+    def load_board(self):
+        url = urlsplit(self.path)
+        query = parse_qs(url.query, max_num_fields=4)
+        cache = self.server.cache
+        entry = cache.get(self.path)
+        status = None
+        if url.path == '/api/history':
+            status = self.server.drafts.status.get((query['model'][0], query['part'][0]))
+        if not entry or entry[3] != status or entry[0].changed():
+            inputs = Inputs()
+            data, images = board_data(self.server.root, url.path, query, inputs)
+            if status:
+                data['sync'] = status
+            payload = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode()
+            etag = '"'+hashlib.sha256(payload).hexdigest()+'"'
+            entry = inputs, payload, etag, status
+            self.server.images.update(images)
+            cache[self.path] = entry
+            if len(cache) > 64:
+                cache.popitem(last=False)
+        cache.move_to_end(self.path)
+        _, payload, etag, _ = entry
+        if self.headers.get('If-None-Match') == etag:
+            self.send_response(304)
+            self.send_header('ETag', etag)
+            self.end_headers()
+        else:
+            self.send(payload, etag=etag)
+
+    def stream_media(self, path, content_type):
         size = path.stat().st_size
         header = self.headers.get('Range')
         start, end = 0, size-1
@@ -187,7 +373,7 @@ class Board(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
         self.send_response(206 if header else 200)
-        self.send_header('Content-Type', 'video/mp4')
+        self.send_header('Content-Type', content_type)
         self.send_header('Accept-Ranges', 'bytes')
         self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
         if header:
@@ -216,9 +402,15 @@ class Board(BaseHTTPRequestHandler):
             self.send((Path(__file__).parent/self.path[1:]).read_bytes(),'text/javascript; charset=utf-8')
         elif self.path == '/api':
             with self.server.lock:
-                data, self.server.images = scan(self.server.root)
-                data['sync'] = {'/'.join(key): status for key, status in self.server.drafts.status.copy().items()}
+                data, images = scan(self.server.root)
+                self.server.images.update(images)
             self.send(json.dumps(data, ensure_ascii=False).encode())
+        elif self.path.split('?',1)[0] in ('/api/index','/api/history','/api/detail','/api/gallery'):
+            try:
+                with self.server.lock:
+                    self.load_board()
+            except (ValueError, OSError, KeyError, TypeError) as error:
+                return self.send(json.dumps(str(error)).encode(), status=400)
         elif self.path.startswith('/export?'):
             query = parse_qs(urlsplit(self.path).query)
             try:
@@ -229,12 +421,56 @@ class Board(BaseHTTPRequestHandler):
             if 'report' in query:
                 return self.send(json.dumps(report).encode())
             self.send(image, 'image/png')
+        elif self.path == '/music-lab':
+            page = Path(__file__).with_name('music_lab.html').read_text('utf-8')
+            score = ROOT / LAYERS.parent.parent / 'wanderer.json'
+            song = json.dumps(json.loads(score.read_text('utf-8'))).replace('<', r'\u003c')
+            self.send(page.replace('/*WANDERER_SCORE*/null', song).encode(), 'text/html; charset=utf-8')
+        elif self.path == '/api/mixes':
+            try:
+                self.send(mixes(self.server.root))
+            except (OSError, ValueError):
+                self.send_error(409)
+        elif re.fullmatch(r'/layers/[a-z]+\.flac', self.path):
+            path = self.server.root / LAYERS / self.path.rsplit('/', 1)[1]
+            if not safe(path, self.server.root) or not path.is_file():
+                return self.send_error(404)
+            self.stream_media(path, 'audio/flac')
+        elif self.path == '/sfx':
+            self.send(Path(__file__).with_name('sound_review.html').read_bytes(), 'text/html; charset=utf-8')
+        elif self.path == '/api/sfx':
+            root = self.server.root
+            catalog = {name: [{'label': label, 'url': f'/sfx/{group}/{index}'}
+                              for index, (label, path) in enumerate(entries)
+                              if safe(root / path, root) and (root / path).is_file()]
+                       for group, (name, entries) in enumerate(SFX.items())}
+            self.send(json.dumps(catalog).encode())
+        elif self.path in SFX_FILES:
+            path = self.server.root / SFX_FILES[self.path]
+            if not safe(path, self.server.root) or not path.is_file():
+                return self.send_error(404)
+            self.stream_media(path, 'audio/ogg' if path.suffix == '.ogg' else 'audio/wav')
+        elif self.path == '/api/instruments':
+            path = self.server.root / INSTRUMENTS / 'catalog.json'
+            if not safe(path, self.server.root) or not path.is_file():
+                return self.send_error(404)
+            self.send(path.read_bytes())
+        elif re.fullmatch(r'/instruments/[0-9]{1,6}\.wav', self.path):
+            path = self.server.root / INSTRUMENTS / self.path.rsplit('/', 1)[1]
+            if not safe(path, self.server.root) or not path.is_file():
+                return self.send_error(404)
+            self.stream_media(path, 'audio/wav')
+        elif self.path in BGM:
+            path = self.server.root / 'output/bgm/dawdreamer' / BGM[self.path]
+            if not safe(path, self.server.root) or not path.is_file():
+                return self.send_error(404)
+            self.stream_media(path, 'audio/wav')
         elif self.path.startswith(('/image/', '/video/', '/model/')):
             path = self.server.images.get(self.path[7:])
             if not path or not path.is_file() or not safe(path, self.server.root):
                 return self.send_error(404)
             if self.path.startswith('/video/') and path.suffix.lower() == '.mp4':
-                return self.video(path)
+                return self.stream_media(path, 'video/mp4')
             if self.path.startswith('/model/') and path.suffix.lower() == '.glb':
                 return self.send(path.read_bytes(),'model/gltf-binary')
             if not self.path.startswith('/image/') or path.suffix.lower() not in TYPES:
@@ -245,7 +481,7 @@ class Board(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (not self.local() or self.headers.get('Origin') != 'http://' + self.headers['Host']
-                or self.headers.get('Content-Type') != 'application/json' or self.path not in ('/review', '/version')):
+                or self.headers.get('Content-Type') != 'application/json' or self.path not in ('/review', '/version', '/api/mixes')):
             return self.send_error(403)
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -253,6 +489,8 @@ class Board(BaseHTTPRequestHandler):
                 return self.send_error(400)
             name = json.loads(self.rfile.read(length))
             with self.server.lock:
+                if self.path == '/api/mixes':
+                    return self.send(mixes(self.server.root, name))
                 if self.path == '/version':
                     if __package__:
                         from .model_storage import change
@@ -268,7 +506,7 @@ class Board(BaseHTTPRequestHandler):
                                                            ('model', 'part', 'version', 'decision', 'reason')):
                         return self.send_error(400)
                     review(self.server.root, name['model'], name['part'], name['version'], name['decision'], name['reason'])
-        except (ValueError, OSError, KeyError, RuntimeError, subprocess.SubprocessError) as err:
+        except (ValueError, OSError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as err:
             return self.send(json.dumps(str(err)).encode(), status=409)
         self.send(b'true')
 
@@ -279,6 +517,7 @@ class Board(BaseHTTPRequestHandler):
 def server(root=ROOT, port=0):
     http = ThreadingHTTPServer(('127.0.0.1', port), Board)
     http.root, http.images, http.lock = root, {}, threading.Lock()
+    http.cache = OrderedDict()
     http.drafts = DraftWatcher(root)
     return http
 
