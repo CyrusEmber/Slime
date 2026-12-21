@@ -31,6 +31,7 @@ uniform sampler2D scene_color : hint_screen_texture, filter_linear, repeat_disab
 uniform sampler2D scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float water_extent;
 uniform float crest_far_normals;
+uniform float crest_normal_far_distance = 80.0;
 uniform float _Crest_Fresnel;
 uniform float _Crest_RefractiveIndexOfWater;
 uniform float _Crest_TotalInternalReflectionIntensity;
@@ -263,9 +264,14 @@ void fragment() {
 	if (_Crest_NormalMapEnabled) {
 		vec2 p0 = first + flow * 0.5;
 		vec2 p1 = second + flow * 0.5;
-		vec2 norm = mix(
-			mix(normal_pair(p1, c.z), normal_pair(p1, c.z * 2.0), normal_alpha),
-			mix(normal_pair(p0, c.z), normal_pair(p0, c.z * 2.0), normal_alpha), weight0);
+		vec2 norm;
+		if (-VERTEX.z > crest_normal_far_distance) {
+			norm = normal_pair(mix(p0, p1, weight0), c.z);
+		} else {
+			norm = mix(
+				mix(normal_pair(p1, c.z), normal_pair(p1, c.z * 2.0), normal_alpha),
+				mix(normal_pair(p0, c.z), normal_pair(p0, c.z * 2.0), normal_alpha), weight0);
+		}
 		float strength = _Crest_NormalMapStrength;
 		if (_Crest_NormalMapTurbulenceEnabled && detail.z < _Crest_NormalMapTurbulenceCoverage) {
 			vec3 test_normal = n;

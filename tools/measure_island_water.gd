@@ -13,6 +13,10 @@ func _initialize() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var label := args[0] if not args.is_empty() else ""
+	var render_profile := "baseline"
+	for arg in args:
+		if arg.begins_with("--render-profile="):
+			render_profile = arg.trim_prefix("--render-profile=")
 	if not label.is_valid_filename() or label in ["", ".", ".."] or label.begins_with("--"):
 		push_error("Supply a fresh water measurement label.")
 		quit(1)
@@ -52,6 +56,8 @@ func _run() -> void:
 	if not preview.ready:
 		quit(1)
 		return
+	if render_profile != "baseline":
+		_configure_render_profile(sea, render_profile)
 	print("ISLAND_LIVE damping=", preview.tuning.dynamic._Damping, " horizontal=",
 			preview.tuning.dynamic._HorizontalDisplace, " foam=", preview.tuning.foam._WaveFoamStrength)
 	var layers := ["DepthLod", "FlowLod", "DynamicWavesLod", "AnimatedWavesLod", "FoamLod"]
@@ -152,12 +158,41 @@ func _run() -> void:
 	var ok := saved == OK and ages.size() == 120 and _save_run(label, {
 		"kind": "island_viewport", "resolution": [root.size.x, root.size.y], "seed": 2485,
 		"weather": entry.get_node("Islet").weather_preset, "layers": layers, "warmup_frames": 60,
+		"render_profile": render_profile,
 		"cpu_ms": _series(cpu), "gpu_ms": _series(gpu), "query_age_ticks": _series(ages),
 		"peak_video_memory_bytes": peak, "solver_buffer_bytes": preview._sim.buffer_bytes,
 		"fft_dispatches": preview._sim.fft_dispatches, "rejected": preview.rejected,
 		"dropped": preview.dropped, "screenshot": path, "compute_stages_ms": stages,
 		"beach_steps_ms": beach_steps})
 	quit(int(not ok))
+
+
+
+func _configure_render_profile(sea: Node, profile: String) -> void:
+	var surface := sea.get_parent().material_override as ShaderMaterial
+	match profile:
+		"foam":
+			surface.set_shader_parameter("_Crest_FoamEnabled", false)
+			surface.set_shader_parameter("_Crest_ShorelineFoam", false)
+		"reflection":
+			surface.set_shader_parameter("reflection_active", false)
+			if sea._camera and sea._camera._target:
+				sea._camera._target.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		"caustics":
+			surface.set_shader_parameter("_Crest_CausticsEnabled", false)
+		"optics":
+			surface.set_shader_parameter("_Crest_RefractionEnabled", false)
+			surface.set_shader_parameter("_Crest_RefractionStrength", 0.0)
+		"normals":
+			surface.set_shader_parameter("_Crest_NormalMapEnabled", false)
+		"surface-off":
+			sea.get_parent().mesh = null
+		"volume-off":
+			if sea._camera:
+				sea._camera._quad.visible = false
+				sea._camera._line.visible = false
+		_:
+			push_error("Unknown water render profile: " + profile)
 
 
 func _read_gpu_frame() -> void:

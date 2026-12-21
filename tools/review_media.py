@@ -10,6 +10,7 @@ SHORELINE_VIEWS = {
     '湿沙边缘 1': '202.png', '湿沙边缘 2': '247.png',
 }
 ENVIRONMENT_REVIEWS = {
+    '20261221-wet-sand-aa': ('浅水 · 湿沙抗锯齿', SHORELINE_VIEWS),
     '20261221-183713-shallow-steps': ('浅水 · 平流与波峰', SHORELINE_VIEWS),
     '20261221-182527-water-shoreline': ('浅水 · 岸线近景', SHORELINE_VIEWS),
     '20261221-181023-water-shallow': ('浅水 · 远近景', {str(i): f'{i}.png' for i in range(10)}),

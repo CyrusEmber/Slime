@@ -63,11 +63,12 @@ void fragment() {
 		discard;
 	}
 	// Screen derivatives can reverse the face in the main or reflected view.
+	vec3 smooth_normal = normalize(NORMAL);
 	vec3 plane = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(plane, NORMAL) < 0.0) {
 		plane = -plane;
 	}
-	NORMAL = normalize(mix(NORMAL, plane, facet));
+	NORMAL = normalize(mix(smooth_normal, plane, facet));
 	vec2 xz = world_pos.xz;
 	float y = world_pos.y + 0.045 * (value_noise(xz * 1.3, ISLET_HASH_SCALE) - 0.5)
 		+ 0.018 * (value_noise(xz * 4.7, ISLET_HASH_SCALE) - 0.5);
@@ -112,6 +113,10 @@ void fragment() {
 		col *= 1.0 - 0.36 * trail;
 		wet = max(wet, trail);
 	}
+	// Wet sand has a strong specular response. Suppress the low-poly facet
+	// normal there so the waterline does not expose triangle-shaped highlights.
+	float wet_facet = facet * (1.0 - smoothstep(0.08, 0.42, wet));
+	NORMAL = normalize(mix(smooth_normal, plane, wet_facet));
 	ALBEDO = col * mix(1.0, occlusion, 0.7) * (1.0 - sand_darkening * (wet - height_wet));
 	AO = occlusion;
 	if (fire_light.w > 0.0) {

@@ -70,6 +70,22 @@ The exact zero-velocity shortcut alone reduced the beach median to 1.208 ms. Reu
 
 ## Repeat measurements
 
+## 2026-12-21 · Isolated water rendering
+
+The isolated renderer hides non-water island geometry and measures the water viewport at 2560 × 1440. This separates water shader cost from the full scene. The profile toggles are diagnostic and keep no feature disabled in the game. Each row below uses three alternating runs with 120 measured frames per run.
+
+| Profile | Median GPU P50 | Median GPU P95 | Meaning |
+|---|---:|---:|---|
+| Baseline | 9.069 ms | 10.190 ms | Full surface path |
+| Normals disabled | 8.023 ms | 9.147 ms | Diagnostic lower bound for normal-map work |
+| Far normal LOD at 80 m | 8.928 ms | 10.207 ms | Current tested optimization |
+
+Far normal LOD keeps the existing four normal-pair blends through 80 m and uses one blended pair beyond that distance. The isolated median saving is 0.141 ms, about 1.6% of the water-only render. Full-scene GPU time is not used for this comparison because other scene passes dominate its variance. The disabled-normal row is a diagnostic bound and is not an accepted visual setting.
+
+The first attempt to skip foam gradient taps was rejected. Three alternating full-scene repeats gave a baseline median of 8.164 ms and foam-disabled median of 8.194 ms. The difference is within run variance. The current shader keeps the original foam path.
+
+The isolated records remain in the local ignored runs directory. Promote the three baseline runs and three far-normal runs to `baselines/` after visual acceptance of the distance transition.
+
 Use a fresh label for each command. Run each comparison on an otherwise idle GPU. Keep the same profile, resolution, weather and fixed rate when comparing viewport runs.
 
 ```powershell
