@@ -8,7 +8,7 @@
 
 ## Routes
 
-- Models, including assets and reviews → [slime-model](.agents/skills/slime-model/SKILL.md).
+- Models, including assets and reviews → [slime-model](.agents/skills/slime-model/SKILL.md). Model and motion clip versioning and commits → [catalog](.agents/skills/slime-model/references/catalog.md).
 - Audio → [audio](docs/ai/audio.md). Other modules → [lookup](docs/ai/modules.md).
 - Before visible edits follow [visual rules](docs/ai/visual.md). Models use their own capture procedure.
 - Godot runs → [Windows](docs/ai/windows.md). Keep checks hidden. Ask before opening visible windows.
