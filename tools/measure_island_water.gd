@@ -4,6 +4,7 @@ extends SceneTree
 const Data := preload("res://scripts/environment/crest_data.gd")
 const Solver := preload("res://scripts/environment/crest_simulation.gd")
 const RUNS := "res://docs/performance/water/runs/"
+var _gpu_frames: Array[Dictionary] = []
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -31,6 +32,9 @@ func _run() -> void:
 		return
 	seed(2485)
 	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	var profile_gpu := args.has("--gpu-stages")
+	if profile_gpu:
+		entry.get_node("Islet").weather_preset = "sunset"
 	var lighting := OS.get_cmdline_user_args().has("--lighting")
 	root.add_child(entry)
 	current_scene = entry
@@ -89,8 +93,13 @@ func _run() -> void:
 	var gpu := []
 	var ages := []
 	var peak := 0
+	if profile_gpu:
+		entry.get_node("Islet").set_weather("sunset")
+		RenderingServer.call_on_render_thread(preview._sim.set.bind("profile_gpu", true))
 	for i in 180:
 		await process_frame
+		if profile_gpu:
+			RenderingServer.call_on_render_thread(_read_gpu_frame)
 		var result: Dictionary = preview.sample_fields(sea.get_parent(), Vector2(12, 12), 0.2)
 		if i < 60:
 			continue
@@ -103,6 +112,25 @@ func _run() -> void:
 			" peak bytes ", peak, " samples ", ages.size(), " phase ", sea._elapsed)
 	print("ISLAND_GPU buffer_bytes=", preview._sim.buffer_bytes, " fft=", preview._sim.fft_dispatches,
 			" rejected=", preview.rejected, " dropped=", preview.dropped)
+	var stages := {}
+	if profile_gpu:
+		RenderingServer.call_on_render_thread(preview._sim.set.bind("profile_gpu", false))
+		await process_frame
+		if _gpu_frames.size() < 120:
+			push_error("Incomplete water timestamp frames: %d" % _gpu_frames.size())
+			quit(1)
+			return
+		var frames := _gpu_frames.slice(-120)
+		for stage in frames[0]:
+			var values := []
+			for sample in frames:
+				if not sample.has(stage) or sample[stage] < 0:
+					push_error("Invalid water stage " + stage)
+					quit(1)
+					return
+				values.append(sample[stage])
+			stages[stage] = _series(values)
+			print("WATER_STAGE ", stage, " ", stages[stage].p50, " ", stages[stage].p95)
 	var path := "res://screenshots/islet/" + label + ".png"
 	if FileAccess.file_exists(path) or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir())) != OK:
 		quit(1)
@@ -114,8 +142,29 @@ func _run() -> void:
 		"cpu_ms": _series(cpu), "gpu_ms": _series(gpu), "query_age_ticks": _series(ages),
 		"peak_video_memory_bytes": peak, "solver_buffer_bytes": preview._sim.buffer_bytes,
 		"fft_dispatches": preview._sim.fft_dispatches, "rejected": preview.rejected,
-		"dropped": preview.dropped, "screenshot": path})
+		"dropped": preview.dropped, "screenshot": path, "compute_stages_ms": stages})
 	quit(int(not ok))
+
+
+func _read_gpu_frame() -> void:
+	var rd := RenderingServer.get_rendering_device()
+	var start := -1
+	var last := -1
+	var sample := {}
+	for i in rd.get_captured_timestamps_count():
+		var marker := rd.get_captured_timestamp_name(i)
+		if not marker.begins_with("Water/"):
+			continue
+		var stamp := rd.get_captured_timestamp_gpu_time(i)
+		if marker == "Water/Begin":
+			start = stamp
+		elif start >= 0:
+			sample[marker.trim_prefix("Water/")] = (stamp - last) / 1e6
+			if marker == "Water/Publish":
+				sample.Total = (stamp - start) / 1e6
+				_gpu_frames.append.call_deferred(sample)
+				return
+		last = stamp
 
 
 func _series(samples: Array) -> Dictionary:
@@ -137,7 +186,8 @@ func _save_run(label: String, report: Dictionary) -> bool:
 	var hashes := {}
 	for source in [Data.ISLAND_PATH, "res://scripts/environment/crest_simulation.gd",
 			"res://scripts/environment/crest_data.gd", Solver.FFT.resource_path,
-			Solver.FIELDS.resource_path, get_script().resource_path]:
+			Solver.FIELDS.resource_path, "res://scripts/environment/crest_shallow.gd",
+			"res://assets/shaders/environment/crest_shallow.glsl", get_script().resource_path]:
 		hashes[source] = FileAccess.get_sha256(source)
 	report.merge({"schema": 1, "label": label, "utc": Time.get_datetime_string_from_system(true) + "Z",
 			"godot": Engine.get_version_info().string, "gpu": RenderingServer.get_video_adapter_name(),

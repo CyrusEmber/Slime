@@ -13,6 +13,7 @@ const MAX_QUERIES := 4096
 var config: Data
 var buffer_bytes := 0
 var fft_dispatches := 0
+var profile_gpu := false
 var frame := 0
 var time := 0.0
 var level := 0.0
@@ -439,6 +440,16 @@ func _shore_distance(list: int, push: PackedByteArray, side: int) -> void:
 	_dispatch(list, push, groups, groups, 1)
 
 
+# Godot requires timestamps outside active compute lists. Only split lists
+# for explicit profiling runs, keeping the normal dispatch graph intact.
+func _profile_boundary(stage: String) -> int:
+	_rd.compute_list_end()
+	_rd.capture_timestamp("Water/" + stage)
+	var list := _rd.compute_list_begin()
+	_bind(list, 1)
+	return list
+
+
 func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4Array,
 		spheres := [], blend := 0.0, view := PackedVector4Array()) -> bool:
 	if not _rd or _pending or delta < 0 or scale <= 0 or spheres.size() > MAX_SPHERES or requests.size() > MAX_QUERIES:
@@ -458,8 +469,12 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 	var extra_index := params.size()
 	if config.local_fft:
 		params.append_array(config.local_fft.fft_parameters())
+	if profile_gpu:
+		_rd.capture_timestamp("Water/Begin")
 	if _river_rect.z > 0.0:
 		river.prepare(level + params[364].x, true, delta)
+	if profile_gpu:
+		_rd.capture_timestamp("Water/River")
 	params[375].w = 2.0 if _beach and shallow.is_river() else float(_beach)
 	if _beach:
 		params[377].w = float(shallow.prepare(level + params[364].x, true, delta))
@@ -472,6 +487,8 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 	_write(4, queries)
 	frame += 1
 	time += delta
+	if profile_gpu:
+		_rd.capture_timestamp("Water/FlowAndUpload")
 	var list := _rd.compute_list_begin()
 	var n := config.fft_size
 	if n or config.local_fft:
@@ -488,7 +505,10 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 				fft.append_array(PackedInt32Array([table, start, Data.FFT_ROWS, 0]).to_byte_array())
 				fft_dispatches += 1
 				_dispatch(list, fft, Data.FFT_ROWS if stage == 0 else side, Data.FFT_BANDS, 1)
-	_bind(list, 1)
+	if profile_gpu:
+		list = _profile_boundary("FFT")
+	else:
+		_bind(list, 1)
 	var shift := 0 if _scale == 0.0 else roundi(log(scale / _scale) / log(2.0))
 	var foam := config.layers[Data.FOAM]
 	var filter := mini(config.slices - 2, int(foam.settings.get("_FilterWaves", 2)))
@@ -511,6 +531,8 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 		var groups := ceili(maxi(side, foam.size_px if foam._Enabled else 1) / 8.0)
 		_rd.compute_list_dispatch(list, groups, groups, config.slices)
 	_rd.compute_list_end()
+	if profile_gpu:
+		_rd.capture_timestamp("Water/Publish")
 	if not _shared:
 		_rd.submit()
 	_before = params
@@ -556,17 +578,25 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 					push.encode_s32(8, -1)
 					_dispatch(list, push, groups, groups, config.slices)
 				if _beach and not shallow.is_river():
+					if profile_gpu:
+						list = _profile_boundary("IncidentWaves")
 					# Beach consumes incident waves before the separate Wakes contribution.
 					var tiles := ceili(params[378].w / 8.0)
 					push.encode_s32(4, -1)
 					push.encode_s32(8, -5)
 					_dispatch(list, push, tiles, tiles, 1)
 					_rd.compute_list_end()
+					if profile_gpu:
+						_rd.capture_timestamp("Water/BeachInput")
 					shallow.step(delta)
+					if profile_gpu:
+						_rd.capture_timestamp("Water/Beach")
 					list = _rd.compute_list_begin()
 					_bind(list, 1)
 					push.encode_s32(8, -6)
 					_dispatch(list, push, groups, groups, config.slices)
+					if profile_gpu:
+						list = _profile_boundary("BeachBlend")
 				if _separate_dynamic():
 					# AnimatedWavesLod: query AfterAnimatedWaves before adding wakes.
 					if not _requests.is_empty():
@@ -589,9 +619,13 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 				push.encode_s32(8, 1)
 				_dispatch(list, push, groups, groups, config.slices)
 			layer.fresh = false
+		if profile_gpu:
+			list = _profile_boundary("WakeCombine" if i == Data.WAVES else Data.ORDER[i])
 	if not _requests.is_empty():
 		push.encode_s32(8, 2)
 		_dispatch(list, push, ceili(_requests.size() / 8.0), 1, 1)
+		if profile_gpu:
+			list = _profile_boundary("Queries")
 	return list
 
 

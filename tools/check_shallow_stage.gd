@@ -1,6 +1,56 @@
-extends "res://tools/compare_shallows.gd"
+extends SceneTree
 ## Stage 4.3. Exercise the actual solver clock, not a second CPU integrator.
 const Adapter := preload("res://scripts/environment/island_shallows.gd")
+const Shallow := preload("res://scripts/environment/crest_shallow.gd")
+const DX := 0.125
+const SIDE := 128
+var rd: RenderingDevice
+var failed := false
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _incident(rise: float) -> RID:
+	var format := RDTextureFormat.new()
+	format.width = 1
+	format.height = 1
+	format.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY
+	format.array_layers = 2
+	format.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	return rd.texture_create(format, RDTextureView.new(), [
+		PackedFloat32Array([0, rise, 0, 0]).to_byte_array(),
+		PackedFloat32Array([0, 0, 0, 0]).to_byte_array()])
+
+
+func _observe(raw: PackedFloat32Array, slope: float, tick: int, metrics: Dictionary) -> bool:
+	if raw.size() != SIDE * SIDE * 4:
+		return false
+	var change := 0.0
+	for cell in SIDE * SIDE:
+		var i := 4 * cell
+		var x := (cell % SIDE + 0.5 - SIDE / 2) * DX
+		var rest := clampf(-x * slope, 0.0, 2.0)
+		var h := raw[i]
+		var v := Vector2(raw[i + 1], raw[i + 2])
+		if not is_finite(h) or h < -0.000001 or not v.is_finite() or not is_finite(raw[i + 3]):
+			return false
+		change += h - rest
+		metrics.drift = maxf(metrics.drift, absf(h - rest))
+		metrics.speed = maxf(metrics.speed, v.length())
+		if cell / SIDE != SIDE / 2:
+			continue
+		if rest == 0.0 and h >= 0.001:
+			metrics.front = maxf(metrics.front, x)
+		if cell % SIDE == SIDE / 2 - 8:
+			metrics.trace.append(h - rest)
+			metrics.peak = maxf(metrics.peak, absf(h - rest))
+			if tick > 300:
+				metrics.late = maxf(metrics.late, absf(h - rest))
+	metrics.change = change * DX * DX
+	return true
 
 
 func _run() -> void:
@@ -25,11 +75,12 @@ func _sync() -> void:
 
 func _beach(slope: float, fps: int, forced: bool) -> void:
 	var adapter := Adapter.new()
+	adapter.solver.track_balance = true
 	var pixels := PackedVector4Array()
-	for z in side:
-		for x in side:
-			pixels.append(Vector4((x + 0.5 - side / 2) * DX * slope, 0, 1, 0))
-	if not adapter.create_input(rd, pixels, side * DX):
+	for z in SIDE:
+		for x in SIDE:
+			pixels.append(Vector4((x + 0.5 - SIDE / 2) * DX * slope, 0, 1, 0))
+	if not adapter.create_input(rd, pixels, SIDE * DX):
 		failed = true
 		adapter.close()
 		return
@@ -57,13 +108,24 @@ func _beach(slope: float, fps: int, forced: bool) -> void:
 		_sync()
 		var raw := rd.texture_get_data(solver.state[0], 0).to_float32_array()
 		var before: float = metrics.front
-		if block < 20 and not _observe(raw, slope, true, (block+1)*20, metrics):
+		if block < 20 and not _observe(raw, slope, (block+1)*20, metrics):
 			failed = true
 			break
 		if metrics.front > before:
 			peak_front_time = duration
 		if block == 19:
 			ledger = rd.buffer_get_data(solver.balance).to_float32_array()
+			var display := rd.texture_get_data(solver.state[2], 0).to_float32_array()
+			if ledger.size() != SIDE * SIDE * 4 or display.size() != raw.size():
+				failed = true
+				break
+			for x in SIDE:
+				var i := 4 * (SIDE / 2 * SIDE + x)
+				if not is_finite(display[i]) or not is_equal_approx(display[i + 1], pixels[x].x + 2.0) \
+						or display[i + 2] != 0 or display[i + 3] != raw[i + 3]:
+					push_error("Invalid beach output at column %d" % x)
+					failed = true
+					break
 	adapter.incoming = source
 	var budget := Vector4.ZERO
 	for i in range(0, ledger.size(), 4):

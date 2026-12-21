@@ -36,6 +36,22 @@ Local comparison folders under `screenshots/review/` are excluded from Git.
 
 The island run reported a missing example district mesh at `data/crest510/Island.fbx`. The main island was live and returned all 120 queries. Rebaseline if that mesh or the weather changes. The viewport includes other scene rendering. It cannot isolate individual water passes.
 
+## 2026-12-21 · Shallow water GPU stages
+
+[Before](baselines/20261221-stages-before.json) and [after](baselines/20261221-stages-after.json) used 120 measured frames each at 1920 × 1080, fixed 60 Hz, sunset and seed 2485. Both reported the missing example island mesh. GPU intervals cover simulation through publication. Each timestamp ends a compute list during profiling, so compare these runs with each other. They exclude surface shading, underwater rendering and the rest of the viewport.
+
+| GPU interval | Before p50 (ms) | After p50 (ms) | Before p95 (ms) | After p95 (ms) |
+|---|---:|---:|---:|---:|
+| Beach solver and display | 1.535 | 1.263 | 1.793 | 1.541 |
+| River solver and flow preparation | 0.434 | 0.289 | 0.679 | 0.299 |
+| Incident waves | 0.342 | 0.343 | 0.566 | 0.345 |
+| Foam | 0.254 | 0.256 | 0.256 | 0.261 |
+| All measured compute stages | 3.426 | 3.018 | 4.022 | 3.624 |
+
+The total is measured per frame from the first to the last timestamp. The two shallow solvers now use one float per intermediate margin sample. Only diagnostics accumulate a water budget. The existing 1024² beach and 512² river grids, solver clocks and expansion counts are unchanged.
+
+The ten matched sunset shots in `screenshots/review/20261221-181023-water-shallow` used the same crop as the wake review. Maximum mean absolute RGB error across crops was 0.080/255 or less, with no pixels above 4/255 in any channel. The 30 and 60 Hz pulse fixtures reached 1.1875 m and 0.5625 m on the two slopes. The split channel retained positive flow in both arms.
+
 ## Repeat measurements
 
 Use a fresh label for each command. Run each comparison on an otherwise idle GPU. Keep the same profile, resolution, weather and fixed rate when comparing viewport runs.
@@ -43,8 +59,9 @@ Use a fresh label for each command. Run each comparison on an otherwise idle GPU
 ```powershell
 python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- fresh_wake_label --wake-benchmark
 python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- fresh_island_label
+python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- fresh_stage_label --gpu-stages
 ```
 
-Both commands save a local JSON file under `docs/performance/water/runs/`. Each file contains the UTC timestamp, device, engine, renderer, selected source file hashes, ordered samples, mean, maximum, p50 and p95. Percentiles use the sorted sample at zero-based index `floor(p × count)`. Copy selected reference runs to `baselines/` and commit those with the associated change. Record the workload and any warnings here.
+Each command saves a local JSON file under `docs/performance/water/runs/`. Each file contains the UTC timestamp, device, engine, renderer, selected source file hashes, ordered samples, mean, maximum, p50 and p95. Percentiles use the sorted sample at zero-based index `floor(p × count)`. Copy selected reference runs to `baselines/` and commit those with the associated change. Record the workload and any warnings here.
 
 The wake test times local solver submission through fetch in microseconds. A 1 m sphere at the origin has velocity (1, −1, 0) m/s. The broad test adds an 8192 m source and exercises automatic fallback. The island check records elapsed viewport CPU and GPU milliseconds, query ages in physics ticks and memory in bytes after 60 warmup frames. The screenshot remains under `screenshots/islet/`. Other visual and gameplay flags run their original checks.

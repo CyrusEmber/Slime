@@ -3,11 +3,13 @@
 // Shallow Water 1.4.7. H at centres, u and v on the east and north faces.
 // Positions used for advection are in cells. Surface and bed use world metres.
 layout(local_size_x=8,local_size_y=8) in;
+layout(constant_id=0) const bool TRACK_BALANCE=false;
 layout(set=0,binding=0) uniform sampler2D state;
 layout(set=0,binding=1,rgba32f) uniform writeonly image2D target;
 layout(set=0,binding=2) uniform sampler2D ground;
 layout(set=0,binding=3) uniform sampler2DArray incident;
 layout(set=0,binding=4,std430) buffer Budget { vec4 balance[]; };
+layout(set=0,binding=5,std430) buffer Margins { float margins[]; };
 layout(push_constant,std430) uniform Settings {
 	int pass;
 	float dx;
@@ -83,7 +85,7 @@ float update_height(ivec2 i,vec4 q,int index){
 	vec2 hz=(q.z<=0.0?vec2(q.x,north):vec2(south.x,q.x))-adjustment;
 	float change=-(q.y*hx.y-west.y*hx.x+q.z*hz.y-south.z*hz.x)*p.dt/p.dx;
 	float h=q.x+change+pump+drain-p.evaporation;
-	balance[index]+=vec4(pump,drain,-p.evaporation,max(0.0,-h));
+	if(TRACK_BALANCE) balance[index]+=vec4(pump,drain,-p.evaporation,max(0.0,-h));
 	return max(0.0,h);
 }
 
@@ -120,7 +122,7 @@ vec4 display(ivec2 i,vec4 q){
 	}
 	return vec4(n>0.0?max(0.0,sum/n-bed(i)):0.0,bed(i)-p.level+p.depth,river()?levelInput(i):0.0,q.w);
 }
-float margin(ivec2 i,float h){
+float margin(ivec2 i,float h,int source){
 	float g=bed(i)-p.level;
 	bool mask=p.pass==7;
 	if(mask && h>0.0) return h+g;
@@ -129,7 +131,7 @@ float margin(ivec2 i,float h){
 	for(int z=-1;z<=1;z++) for(int x=-1;x<=1;x++){
 		ivec2 j=i+ivec2(x,z);
 		if(outside(j)) continue;
-		float a=cell(j).x;
+		float a=mask?cell(j).x:margins[source+j.y*side()+j.x];
 		if(mask){
 			if(a>0.0 && a+bed(j)>bed(i)) return g;
 		}else if(a>EMPTY && a<g){sum+=a;n++;}
@@ -156,7 +158,20 @@ void main(){
 		float mask=1.0-clamp((depth-p.minimum_depth)/p.blend_range,0.0,1.0);
 		float h=max(0.0,p.level+(river()?levelInput(i):0.0)-bed(i));
 		imageStore(target,i,vec4(h+p.extra,0,0,mask));
-		balance[index]=vec4(0);
+		if(TRACK_BALANCE) balance[index]=vec4(0);
+		return;
+	}
+	// The mask and all expansions keep the other three display channels intact.
+	if(p.pass==7){
+		margins[index]=margin(i,cell(i).x,0);
+		return;
+	}
+	if(p.pass==8 || p.pass==9 || p.pass==12){
+		int plane=side()*side();
+		int source=p.pass==8?0:plane;
+		float h=margin(i,margins[source+index],source);
+		if(p.pass==12) imageStore(target,i,vec4(h,cell(i).yzw));
+		else margins[plane-source+index]=h;
 		return;
 	}
 	vec4 q=cell(i);
@@ -177,8 +192,6 @@ void main(){
 		q.yz=edge(i)?vec2(0):vec2(accelerate(i,X,q.y,q.x),accelerate(i,Z,q.z,q.x));
 	}else if(p.pass==6){
 		q=display(i,q);
-	}else if(p.pass>=7){
-		q.x=margin(i,q.x);
 	}
 	imageStore(target,i,q);
 }

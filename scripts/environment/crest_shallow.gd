@@ -12,7 +12,9 @@ const RIVER_DT := 0.01666667
 var _dt := DT
 var _river := false
 var state: Array[RID] = []
+var track_balance := false
 var balance: RID
+var _margins: RID
 var flow: RID
 var _flow_views: Array[RID] = []
 var _time_to_simulate := 0.0
@@ -61,7 +63,10 @@ func start(rd: RenderingDevice, bed: RID, width: float, level: float, drain := -
 	_shader = rd.shader_create_from_spirv(code)
 	if not _shader.is_valid():
 		return false
-	_pipeline = rd.compute_pipeline_create(_shader)
+	var diagnostics := RDPipelineSpecializationConstant.new()
+	diagnostics.constant_id = 0
+	diagnostics.value = track_balance
+	_pipeline = rd.compute_pipeline_create(_shader, [diagnostics])
 	var linear := RDSamplerState.new()
 	linear.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
 	linear.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
@@ -75,9 +80,11 @@ func start(rd: RenderingDevice, bed: RID, width: float, level: float, drain := -
 			| RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
 	for i in 2:
 		state.append(rd.texture_create(format, RDTextureView.new()))
-	balance = rd.storage_buffer_create(side * side * 16)
+	balance = rd.storage_buffer_create(side * side * 16 if track_balance else 16)
+	_margins = rd.storage_buffer_create(side * side * 8)
 	_bed = bed
-	return _pipeline.is_valid() and _sampler.is_valid() and balance.is_valid() and state[0].is_valid() and state[1].is_valid()
+	return _pipeline.is_valid() and _sampler.is_valid() and balance.is_valid() and _margins.is_valid() \
+			and state[0].is_valid() and state[1].is_valid()
 
 
 func create_render_targets() -> bool:
@@ -115,7 +122,7 @@ func bind_incident(incident: RID) -> bool:
 	var pair: Array[RID] = []
 	var routes := [[state[0], state[1]], [state[1], state[0]]]
 	if flow.is_valid():
-		routes.append_array([[state[1], state[2]], [state[2], state[1]],
+		routes.append_array([[state[1], state[2]],
 				[state[0], _flow_views[0]], [_flow_views[0], _flow_views[1]]])
 	for route in routes:
 		var bindings: Array[RDUniform] = [
@@ -124,6 +131,7 @@ func bind_incident(incident: RID) -> bool:
 			_binding(2, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, _bed]),
 			_binding(3, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, incident]),
 			_binding(4, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, [balance]),
+			_binding(5, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, [_margins]),
 		]
 		var rid := _rd.uniform_set_create(bindings, _shader, 0)
 		if not rid.is_valid():
@@ -147,8 +155,8 @@ func _dispatch(list: int, pair: Array, source: int, stage: int) -> void:
 func prepare_flow(incident: RID) -> void:
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _pipeline)
-	_dispatch(list, _sets[incident], 4, 10)
-	_dispatch(list, _sets[incident], 5, 11)
+	_dispatch(list, _sets[incident], 3, 10)
+	_dispatch(list, _sets[incident], 4, 11)
 	_rd.compute_list_end()
 
 
@@ -166,8 +174,11 @@ func advance(incident: RID, steps: int, initialize := false) -> void:
 	if flow.is_valid():
 		_dispatch(list, pair, 0, 6) # BlurHeight
 		_dispatch(list, pair, 2, 7) # MaskEdge
-		for i in (8 if _river else 4):
-			_dispatch(list, pair, 3 - i % 2, 8)
+		# Keep display metadata in state[1]. Only the last expansion publishes RGBA.
+		var expansions := 8 if _river else 4
+		for i in expansions - 1:
+			_dispatch(list, pair, 2, 8 + i % 2)
+		_dispatch(list, pair, 2, 12)
 	_rd.compute_list_end()
 
 
@@ -177,7 +188,7 @@ func close() -> void:
 			if _rd.uniform_set_is_valid(rid):
 				_rd.free_rid(rid)
 	_sets.clear()
-	for rid in _flow_views + state + [flow, balance, _sampler, _pipeline, _shader]:
+	for rid in _flow_views + state + [flow, balance, _margins, _sampler, _pipeline, _shader]:
 		if rid.is_valid():
 			_rd.free_rid(rid)
 	state.clear()
