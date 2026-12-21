@@ -122,6 +122,13 @@
       "role": "artwork"
     },
     {
+      "path": "ref/models/hero1/artwork/vespers-ash-profile.png",
+      "sha256": "51e5a40fb648f29954142abc791d518f0e2ded2827e881cb963900702e32a0f8",
+      "original": "ref/models/hero1/artwork/vespers-ash-profile.png",
+      "role": "artwork",
+      "description": "晚祷 · 重构整剑正面。红色纹路默认暗淡，只有激活时才会发光。"
+    },
+    {
       "path": "ref/models/hero1/artwork/vespers-v1.png",
       "sha256": "21a955738d1f28dca2eb5816ee6d52c520ff59173d7f5b38810bcc9dd6456ed6",
       "original": "ref/models/hero1/artwork/vespers-v1.png",
