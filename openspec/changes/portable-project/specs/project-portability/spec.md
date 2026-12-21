@@ -8,11 +8,15 @@ The project SHALL ship runtime dependencies outside screenshot and build directo
 - **THEN** gameplay checks and board reads can use tracked inputs alone
 
 ### Requirement: Resource guard
-Quick verification SHALL reject tracked production intermediates, generated evidence, non-game audio, build debris and missing runtime references. It SHALL report newly added files over 20 MiB.
+Quick verification and the installed commit hook SHALL reject tracked production intermediates, generated evidence, non-game audio, build debris and missing runtime references. They SHALL report added or modified files over 20 MiB.
 
 #### Scenario: Forced staging
 - **WHEN** an ignored review artifact is added forcibly
-- **THEN** verification fails with its path
+- **THEN** a Git commit, including one using --no-verify, fails with its path and preserves the local file
+
+#### Scenario: Incomplete index
+- **WHEN** a staged script, shader or adopted model profile requires a file present only in the working directory
+- **THEN** reject the commit and identify the missing dependency in the proposed tree
 
 ### Requirement: Explicit production recovery
 Tools SHALL support manually rebuilding Hero1 intermediates from adopted sources, verify identities, and inventory required music inputs, versions, locations and recovery steps.

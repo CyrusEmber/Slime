@@ -1,5 +1,9 @@
 import unittest
+import subprocess
+import tempfile
+from pathlib import Path
 from tools.check_resources import forbidden
+from tools.install_resource_guard import install
 
 
 class ResourceGuardTest(unittest.TestCase):
@@ -11,3 +15,48 @@ class ResourceGuardTest(unittest.TestCase):
         for name in ['ref/models/a/artwork/a.png','production/models/a/model.blend',
                      'production/runtime/hero1/assembly.glb','data/crest510/settings.json']:
             self.assertFalse(forbidden(name),name)
+
+    def test_real_commit_hook(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def git(*args, reject=None):
+                result = subprocess.run(['git','-c','user.name=Test','-c','user.email=test@example.invalid',
+                                         '-c','commit.gpgsign=false',*args],cwd=root,
+                                        stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+                if reject:
+                    self.assertNotEqual(result.returncode,0)
+                    self.assertIn(reject.encode(),result.stdout)
+                else:
+                    self.assertEqual(result.returncode,0,result.stdout)
+                return result.stdout
+
+            git('init','-q')
+            install(root)
+            install(root)
+            (root/'.gitignore').write_text('history/\n')
+            git('add','.gitignore')
+            git('commit','-qm','baseline')
+            before = git('rev-parse','HEAD')
+            name = 'production/models/hero1/parts/solar_wheel/history/v1/Front.png'
+            image = root/name
+            image.parent.mkdir(parents=True)
+            image.write_bytes(b'fixture')
+            git('add','-f',name)
+            git('commit','-qm','reject',reject=name)
+            git('commit','--no-verify','-qm','reject',reject=name)
+            self.assertEqual(git('rev-parse','HEAD'),before)
+            self.assertEqual(image.read_bytes(),b'fixture')
+            git('restore','--staged',name)
+            # Real dependencies exist in the worktree but are absent from the index.
+            files = ['tools/check_resources.py','scripts/example.gd','scripts/helper.gd',
+                     'assets/shaders/test.gdshader','production/models/sample/assembly/part.json']
+            for path in files:
+                (root/path).parent.mkdir(parents=True,exist_ok=True)
+                (root/path).touch()
+            (root/files[1]).write_text('preload("res://scripts/helper.gd")\npreload("res://assets/shaders/test.gdshader")')
+            (root/files[-1]).write_text('{"current":"v1"}')
+            git('add',files[0],files[1],files[-1])
+            output = git('commit','--no-verify','-qm','dependencies',reject=files[2])
+            self.assertIn(files[3].encode(),output)
+            self.assertIn(b'production/models/sample/assembly/model.blend',output)
