@@ -1,84 +1,27 @@
-# SlimeGame
+# SlimeGame · Godot 4.7.2 · Forward+ · Jolt
 
-Godot 4.7.2 · Forward+ · Jolt Physics
+## Scope
 
-## Collaboration
+- Follow the current user request. One task at a time unless parallel work is requested. Add features only on request. Preserve other edits. Ask about consequential choices, proceed with reversible steps.
+- Start with the named target. If the answer is already available, stop reading. For implementation inspect the relevant symbol, corresponding guide section and focused test. Expand only to resolve a specific dependency or failure. Scope searches and Git diffs to affected paths. Report failures with the relevant lines.
+- Skip `docs/archive/`. Leave unrelated guides, history, backups, generated files, logs, media and catalogs unopened. Use the route below only when it applies.
 
-- The user's current instructions take precedence over skill guidance. Respect safety and permission boundaries.
-- Work on one task at a time unless the user explicitly requests parallel work. Add features or systems only when requested.
-- When discussing ideas, explore mechanics, tradeoffs and game feel. Leave room for the user to experiment before turning ideas into plans.
-- When tuning game feel, make one small change, verify it and wait for playtest feedback before deciding together what to try next.
-- Proceed with reversible work. Ask when a consequential choice needs the user's judgment.
+## Routes
 
-## Everyday workflow
+- Models, including assets and reviews → [slime-model](.agents/skills/slime-model/SKILL.md).
+- Audio → [audio](docs/ai/audio.md). Other modules → [lookup](docs/ai/modules.md).
+- Before visible edits follow [visual rules](docs/ai/visual.md). Models use their own capture procedure.
+- Godot runs → [Windows](docs/ai/windows.md). Keep checks hidden. Ask before opening visible windows.
 
-Choose the workflow by task. The agent drafts and maintains the relevant docs. The user guides creative choices and judges playtests.
+## Changes
 
-| Task | Default approach |
-|---|---|
-| Shadow, color or movement tuning | Make one small adjustment and compare the result in play. |
-| New visual effect | Prototype first. Keep review evidence and document the design once accepted. |
-| Standalone system such as day/night, weather or building | Write a brief design and OpenSpec with acceptance scenarios before implementation. |
-| Core gameplay such as survival, evolution or colony life | Discuss player choices and tradeoffs first. Record key decisions and why they matter. |
-| Bug fix | Fix directly and add a regression test that catches the original failure. |
-
-- For implementation, consult the relevant code and [module guide](#where-to-look). Respect existing work and skip `docs/archive/`. Keep changes small and avoid speculative systems. For a feature, state the goal and how to verify it.
-- Verify the affected behavior with a check that would catch a regression. Inspect visible changes in play or matched views. Report results and remaining risks. Update only affected contracts or instructions.
-- Use OpenSpec when it helps coordinate complex, long-running work. When splitting work, define interfaces and file ownership. Keep implementation, verification and acceptance distinct. Validate changed specs with `openspec validate <name> --strict` and archive after acceptance.
-
-## Temporary files
-
-- Keep one-off scripts, logs, diagnostic images and other scratch files under `temp/` at the Slime project root. Never scatter them in the root or source directories, regardless of filename prefix.
-- Use `./tools/with-temp.ps1 { param($scratch) ... }` for a task. Pass paths under `$scratch` explicitly for scripts and redirected output. The helper sets `TEMP`, `TMP` and `TMPDIR` for child processes and removes its own folder on exit. Wait for child processes to finish inside the block.
-- Clean up any manually created scratch files when finished. Preserve `temp/.gdignore`, other tasks' files, permanent tools and review evidence in their designated locations.
-
-## Non-model visual comparisons
-
-- For PCG, LOD, slime forms, gameplay tuning and other non-model visual changes, capture **both screenshots and a short video before editing and again afterward**.
-- Capture the actual starting workspace, including relevant uncommitted edits. Use the background capture workflow below or the model's existing render tools. Repeat the same scene, seed, camera, crop, lighting, resolution, input sequence, timing and playback speed. Frame the affected part closely. Use a turntable for static assets, a distance sweep for LOD and the same gameplay action for features. For a new feature, record the same scenario before it exists.
-- Create a fresh `screenshots/review/<YYYYMMDD-HHMMSS-subject-change>/` per iteration. Put the baseline in `v1/` and the result in `v2/` so the board opens that exact pair. Save identically named PNGs for matching views and a browser-playable `motion.mp4` in each folder. Reuse matching visual-round captures when available. Preserve older comparisons.
-- Verify that the project board discovers both versions under **自定义对比** and include the entry name and evidence links in the reply. Inspect the paired images and check synchronized playback and seeking where applicable. Retry failed captures. Report any missing evidence or alignment limits explicitly. Never substitute the result for a missing baseline. Keep gameplay checks and owner acceptance separate.
-
-## Visual design and verification
-
-- When explicitly requested, show Hero1 comparisons from matching cameras alongside the design reference where available.
-- Before adding or substantially changing an effect, inspect it in game, research proven approaches and favor reuse. For small adjustments, inspect the affected view.
-- Consider **physical realism → optical realism → stylization** in that order. Choose the simplest approach that meets the goal in normal play.
-- For significant visual work follow [Visual rounds](docs/playbook.md#visual-rounds). Limit a controlled round to two parameter groups. Record measurements and review matched views or replays before handoff. Publish only after acceptance and authorization.
-- For water and ripples use visible behavior, focused gameplay checks and round metrics. Skip CPU/GPU parity tests and byte-identical capture comparisons.
-
-## Running Slime on Windows
-
-Keep checks in the background and hide console windows. Ask before opening a visible window unless explicitly requested. Use approved desktop execution for Godot in Codex. Sandboxed Mono can report missing assemblies.
-Use the console executable with `--headless --path <repo>` for logic tests. For GPU checks use [capture.py or round.py](docs/playbook.md#visual-rounds).
-
-Double-click `run-slime.bat` to open this project in the custom editor. F5 and F6 on either scene start at the kingdom gate with the village on the same island. F7 opens region editing. Keep both entries single-purpose and free of mode-selection arguments.
-
-| Goal | Command |
-|---|---|
-| Focused gameplay check | `./verify.ps1 bounce movement` |
-| Gameplay integration or full verification | `./verify.ps1` |
-| Docs, scenes and Python tests only | `./verify.ps1 -Quick` |
-| Regenerate both scenes | `python tools/generate_entries.py` |
-| Visual comparison | `python tools/round.py <label> <baseline> [shots…]` |
-
-For live Godot inspection, use Godot MCP when connected. If needed, run `./tools/start-slime-mcp.ps1` before opening the chat.
+- Explore ideas before planning. For core gameplay discuss choices and tradeoffs first. Record key decisions. For game feel change one thing, verify and wait for playtest feedback.
+- State feature goal and verification. For standalone systems write a brief design and OpenSpec scenarios first. Use OpenSpec for complex coordination, define split ownership and interfaces, validate changed specs with `openspec validate <name> --strict`, archive after acceptance.
+- Fix bugs directly with a regression test. Verify affected behavior, including integration when shared behavior changes. Report results and risks, update only affected contracts. Keep user acceptance separate.
+- Wrap scratch work in `./tools/with-temp.ps1 { param($scratch) ... }`. Pass paths under `$scratch` explicitly. Wait for children inside the block. Preserve other files, permanent evidence and `temp/.gdignore`.
 
 ## Hard rules
 
 - Keep exactly two generated scenes, `scenes/pcg_test.tscn` and `scenes/play_test.tscn`. Change `data/entries.json`, presets and generators. Never edit scene nodes by hand or add subscenes.
 - Never hand-place objects to fix a shot. Keep palette hue groups fixed. Vary lightness and saturation.
 - Preserve behavioral thresholds and resolution. Failed assertions must make the command fail. Follow local conventions and the [GDScript style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html).
-
-## Where to look
-
-- For model creation, editing, asset management or review, use [slime-model](.agents/skills/slime-model/SKILL.md).
-- Keep drafts in `production/.local/<model>/<part>/draft.blend`. Saving or opening the board never submits work. Only generate reviews on explicit request with the board or `python tools/model.py sync <model> <part>`. Check matching design crops and views for the requested part.
-- Only manual adoption updates official Blender projects and game GLBs. Track adopted Blender projects, runtime GLBs, settings and design originals. Keep intermediate model GLBs and generated reference images local. Resolve registration views on demand in `temp/model-art/`. Keep model histories, review decisions, images, evidence, previews and latest candidates local. Never force-stage them. Back up local work independently.
-
-- Track only game-referenced audio, scores, scripts, parameters and credits. Keep solo recordings, stems, finished mixes and auditions local.
-
-- [Entries and presets](docs/modules/scenes.md) · [Slime physics](docs/modules/slime.md) · [Forms](docs/modules/forms.md) · [Inventory](docs/modules/inventory.md)
-- [Island](docs/modules/islet-environment.md) · [Island AI](docs/modules/island-ai.md) · [Water](docs/modules/water.md) · [Props](docs/modules/procedural-props.md) · [Materials](docs/modules/materials.md) · [Render rig](docs/modules/render-rig.md)
-- [Design](docs/design/README.md) · [Roadmap](docs/design/roadmap.md) · [Visual contract](docs/contract.md)
-- Adopted behavior lives in `openspec/specs/`, active plans in `openspec/changes/`, and major decisions in `docs/decisions/`.

@@ -1,0 +1,3 @@
+# Geometry inspection
+- Raw GLB analysis → `python tools/model.py inspect-glb "<file.glb>"`. Add `--parts` for per-primitive measurements or `--topology` for exact-position edge checks. For shape use `--sections 25 50 75 --normal 0 1 0 --thickness --curvature` (percent along native XYZ normal). Optional `--svg <new.svg>` and `--details <new.json>` keep full samples out of chat. Normal chords estimate local thickness on closed primitives. Use `--components` or `--symmetry z` only when relevant. Skip when context suffices.
+- Geometry or new shots → [modeling](references/modeling.md). Capture only on request.
