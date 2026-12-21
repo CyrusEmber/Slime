@@ -27,6 +27,8 @@ owner_files:
   - tools/probe_hero1_pilgrim.gd
   - tools/probe_hero1_rig.gd
   - scripts/hero1_vespers.gd
+  - scripts/hero1_reconstruction.gd
+  - assets/shaders/hero1_reconstruction.gdshader
   - scripts/hero1_sunset.gd
   - assets/shaders/hero1_sunset.gdshader
   - assets/shaders/hero1_sunset_ash.gdshader
@@ -66,13 +68,17 @@ The exporter batches compatible rigid parts and uses meshoptimizer to reorder op
 
 Only batches made entirely of closed, outward-wound opaque rigid pieces use backface culling. Keep open or mixed surfaces, named attack overlays, cloth, the visor and necklace double-sided. Keep the motion and finish tables in sync with the Godot loaders. The assembly and sword cast shadows with their visible meshes. The optional position-only mesh in `scripts/hero1_shadow.gd` (experiment 2.3) is disabled because it increased memory use without consistent GPU savings. The `hero1_sunset` regression checks both casters and rejects auxiliary shadow meshes. See Hero1 → 游戏内 → 骑士近景 for the combined 2.1, 2.2 and 2.4 result. The four individual experiments remain available for comparison.
 
-On startup and restart, `addons/hero1_export/files.gd` verifies the source and game digests against the preview and manifest. A missing or stale derivative falls back to the checked original with a warning. The export plugin packs only the selected GLB per part plus revision, preview and any batching manifest under `res://assets/models/hero1/`. Check the shipped vertex streams with `./verify.ps1 -Quick` and check spawn, restart and grips with `./verify.ps1 island_playground hero1_sunset`.
+On startup and restart, `addons/hero1_export/files.gd` verifies the game GLB against its manifest and the adopted `part.json`. A missing or stale derivative can fall back to the checked local intermediate with a warning. The export plugin packs the selected GLB, its part profile and any runtime manifest under `res://assets/models/hero1/`. Local board history is optional. Check the shipped vertex streams with `./verify.ps1 -Quick` and check spawn, restart and grips with `./verify.ps1 island_playground hero1_sunset`.
 
 `scripts/hero1.gd` uses the assembled resting pose and applies island weather to the armor. The running preview drives the same joint groups from its gait. Both draw four tapered gold arcs behind the hood, shade the cheek plates and apply the unlit hollow to surface 0 of `Visor/Helm_Coif`. Keep the inner steel on surface 2 of `Visor/Helm_Visor` intact. The standalone clothing probe still uses the combined fitting visor with its coif on surface 3.
 
 The texture-free preview omits procedural roughness. For those finishes the shared assembly loader uses the V11 Principled values before weather is applied. Keep explicit roughness from later exports. The warm island fill uses render layer 11 on the armor and excludes the head, cloth, sword and sky. On the visor only the outer gold gets its polished finish back.
 
 `scripts/hero1_vespers.gd` fits both hands to the island sword at 0.893 and 0.969 m from its tip along local +Y. The walk preview shares the finger pivots and arm fit but keeps its one-handed shoulder carry. The island preserves the sword's steel and emissive crack materials. Both `Vespers/Ash` and the Sunset burst `ShedAsh` alternate dark grey flakes and dark red embers in world space. Keep both counts even for a 1:1 split. Embers pulse independently. `BladeMist` follows the blade in local space and stays out of the burst. Only the point leaves a fine gold arc. Check both wrists, the guard silhouette and the legibility of the cracks from the front and side after a sword or gauntlet revision.
+
+Vespers V18 uses 20,966 triangles in game, including 2,656 for the crossed leather wrap. The reducer works from the unbatched model to preserve the broken sun as a separate mesh. Both blade shells retain their fracture boundaries. Two embedded PNGs carry the color, heat mask, object-space normal XY, roughness and metalness for both faces. Hero1 reads the emission scale from the GLB during reconstruction and Sunset. The adopted Blender model and board mesh retain the full relief. Review the matched renders under Hero1 → 建模 → 晚祷 → 减面对比.
+
+The mist covers the ash and silver sections only. It fades over the last 60 mm before the 0.77 m cutoff measured from the tip. Keep the guard, grip and pommel clear. The inlay and fissures glow red during Sunset and return to dark red after cooling.
 
 Run `./verify.ps1 hero1_embers` without the model GLBs to check the particle split, mist isolation and cleanup after a failed necklace fitting.
 

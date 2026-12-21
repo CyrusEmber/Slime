@@ -1,5 +1,7 @@
 """Bake Vespers onto a ruled blade or two complete relief-preserving sword tiers."""
 import argparse
+from copy import deepcopy
+from io import BytesIO
 from pathlib import Path
 import json
 import hashlib
@@ -14,6 +16,7 @@ else:
 WIDTH, HEIGHT = 384, 4864
 BLADE = '01 · Blade | Folded steel, ash and cinders'
 CINDERS = '01b · Cinders | 碎炭与余星'
+ASH = '01b · Ash | 灰烬剑身'
 
 
 def uv(points):
@@ -229,6 +232,86 @@ def raster(triangles, normals, materials, side, facets=False):
     return out
 
 
+def worn_blade(atlas):
+    """Reconstruct the long polishing grain and dark root omitted by the GLB swatches."""
+    rng = np.random.default_rng(1801)
+    h, w = atlas.shape[:2]
+    depth = ((np.arange(h)+.5) * .824 / h - .012)[:, None]
+    x = ((np.arange(w) % WIDTH + .5) / WIDTH - .5) * .064
+    # Protect both the enamel and the underlying glow map.
+    steel = (depth < .188 + .42*x) & (atlas[:, :, 3] >= 200) & (atlas[:, :, 11] == 0)
+    ash = (depth > .188 + .42*x) & (atlas[:, :, 11] == 0)
+    noise = np.zeros((h, w), dtype=np.float32)
+    for rows, cols, weight in [(46, 240, .6), (155, 580, .39), (h, w, .18)]:
+        values = rng.standard_normal((rows, cols), dtype=np.float32)
+        def interp(field, length):
+            t = np.linspace(0, len(field)-1.001, length, dtype=np.float32)[:, None]
+            i = t.astype(int).ravel()
+            return field[i] + (t-i[:, None]) * (field[i+1]-field[i])
+        noise += weight * interp(interp(values.T, w).T, h)
+    falloff = .085 + .915*np.clip((depth-.013)/.049, 0, 1)
+    factor = np.where(steel, np.clip(.94+.32*noise, .46, 1.56)*falloff,
+                      np.where(ash, np.clip(.91+.24*noise, .53, 1.42), 1.))
+    atlas[:, :, :3] = np.clip(np.rint(atlas[:, :, :3]*np.sqrt(factor[:, :, None])), 0, 255)
+    atlas[:, :, 7] = np.clip(atlas[:, :, 7] + np.where(steel, 19*noise, 0), 0, 255)
+
+
+def split_sword(blob):
+    """Bake both faces into the game GLB. Keep the two cut surfaces independently closed."""
+    from PIL import Image
+    if __package__:
+        from .vespers_lod import mesh_data, rebuild
+    else:
+        from vespers_lod import mesh_data, rebuild
+    doc, raw = decode(blob)
+    if ([n['name'] for n in doc['nodes'][:2]] != [BLADE, ASH] or
+            any(n['mesh'] != i for i, n in enumerate(doc['nodes'])) or
+            doc['nodes'][0]['translation'] != doc['nodes'][1]['translation']):
+        raise ValueError('Unexpected split blade hierarchy')
+    out = deepcopy(doc)
+    out.update(accessors=[], bufferViews=[], textures=[], images=[])
+    binary = bytearray()
+    rebuild(doc, raw, out, binary, 21000, uv, split=True)
+    # The two charts share a guard-local projection. Encode relative heat rather than
+    # baking a lit frame. Preserve four-sample coverage of the finest filaments.
+    power = {'Charcoal': .12, 'Deep': .48, 'Carmine': .75, 'Vermilion': 1., 'Amber': 1.6,
+             'Garnet': .45, 'Ember': 1.}
+    if doc['nodes'][-1]['name'] == 'Wheel | fractured collar':
+        # Store the V18 Blender activation ramp in opaque alpha. One unit of
+        # texture intensity represents 2.1 units of linear red emission.
+        power = {k: 1.6 * v / 2.1 for k, v in {
+            'Charcoal': .032, 'Deep': .14, 'Carmine': .52, 'Vermilion': 1.18,
+            'Amber': 2.1, 'Garnet': .32, 'Ember': 1.04}.items()}
+        out['asset'].setdefault('extras', {})['vespers_emission_scale'] = 2.1
+    finishes = []
+    for material in doc['materials']:
+        values = finish(material)
+        values[-1] = power.get(material['name'].split(' | ')[-1], 0.) * 9 / 1.6
+        finishes.append(values)
+    xyz, normals, ids = (np.concatenate(items) for items in zip(
+        *(mesh_data(doc, raw, mesh) for mesh in doc['meshes'][:2])))
+    colors = np.array(finishes, dtype='f')[ids]
+    atlas = np.concatenate([raster(xyz, normals, colors, side) for side in (1, -1)], axis=1)
+    if doc['nodes'][-1]['name'] == 'Wheel | fractured collar':
+        worn_blade(atlas)
+    # Standard glTF color and metallic-roughness slots. Store heat in unused
+    # opaque alpha and signed object-space normal XY in spare R/A channels.
+    for channels in ((0, 1, 2, 11), (4, 7, 3, 5)):
+        stream = BytesIO()
+        Image.fromarray(atlas[:, :, channels]).save(stream, format='PNG')
+        data = stream.getvalue()
+        binary.extend(b'\0' * (-len(binary) % 4))
+        out['textures'].append(dict(source=len(out['images'])))
+        out['images'].append(dict(bufferView=len(out['bufferViews']), mimeType='image/png'))
+        out['bufferViews'].append(dict(buffer=0, byteOffset=len(binary), byteLength=len(data)))
+        binary.extend(data)
+    out['materials'].append(dict(name='VP.Baked | Split', doubleSided=True, pbrMetallicRoughness={
+        'baseColorTexture': dict(index=0), 'metallicRoughnessTexture': dict(index=1)}))
+    for mesh in out['meshes'][:2]:
+        mesh['primitives'][0]['material'] = len(out['materials']) - 1
+    return encode(out, binary)
+
+
 def build(folder, scratch, tiers=False):
     blob = (OUTPUT / 'vespers.glb').read_bytes()
     doc, raw = decode(blob)
@@ -257,7 +340,6 @@ def build(folder, scratch, tiers=False):
     for i, node in enumerate(out['nodes']):
         node['mesh'] = i
     if tiers:
-        from copy import deepcopy
         if __package__:
             from .vespers_lod import BUDGETS, rebuild
         else:

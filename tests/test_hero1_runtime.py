@@ -140,7 +140,14 @@ class Hero1RuntimeTest(unittest.TestCase):
                     self.assertEqual(info['source_sha256' if key == 'source' else 'sha256'],
                                      hashlib.sha256(data).hexdigest())
                 self.assertLess(info['runtime']['surfaces'], info['source']['surfaces'])
-                self.check_streams(part, source, result)
+                if part == 'vespers' and runtime.decode(result)[0].get('images'):
+                    from tools.bake_vespers import split_sword
+                    batched = runtime.optimize(source, part)
+                    self.check_streams(part, source, batched)
+                    prepared = runtime.prepare_geometry(source, part)
+                    self.assertEqual(hashlib.sha256(split_sword(prepared)).hexdigest(), info['sha256'])
+                else:
+                    self.check_streams(part, source, result)
 
     def test_uvs_tangents_and_index_promotion(self):
         source = runtime.encode(*fixture(32769))

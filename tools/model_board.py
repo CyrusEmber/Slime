@@ -302,6 +302,80 @@ def board_data(root, route, query, inputs):
                     rows[key] = row
     if set(rows) != set(tokens):
         raise ValueError('版本已变化，请刷新。')
+    if (model, part) == ('hero1', 'vespers'):
+        for version, selected in rows.items():
+            if not re.fullmatch(r'v[0-9]+', version):
+                continue
+            folder = subject.store/'review'/('activation-'+version)
+            marker = folder/'source.json'
+            if not safe(marker, root) or not inputs.watch(marker):
+                continue
+            source = inputs.read(marker)
+            record = inputs.read(subject.folder/version/'version.json')
+            if (source.get('version') != version or source.get('activation') != [0, 1]
+                    or source.get('blend_sha256') != record['inputs'].get('blend_sha256')):
+                continue
+            pairs = {}
+            for name in ('Front', 'Guard', 'Break', 'Blade', 'Tip', 'Art'):
+                paths = [folder/(state+'-'+name+'.png') for state in ('Rest','Lit')]
+                if name == 'Art':
+                    if not selected.get('refs', {}).get('Front'):
+                        continue
+                    paths[0] = images[selected['refs']['Front'][0]]
+                if all(safe(path, root) and inputs.watch(path) and path.is_file() for path in paths):
+                    pairs[name] = []
+                    for path in paths:
+                        token = hashlib.sha256(f'{path}:{inputs.watch(path)}'.encode()).hexdigest()[:24]
+                        images[token] = path
+                        pairs[name].append([token, None])
+            if pairs:
+                selected['activation'] = pairs
+        for version, row in rows.items():
+            high = row.get('meshes', {}).get('center')
+            if not high or not re.fullmatch(r'v[0-9]+', version):
+                continue
+            # A local reduction may be reviewed before it becomes the game export.
+            trial = subject.store/'reduction'/(version+'.json')
+            candidate = (version != subject.config.get('current')
+                         and safe(trial, root) and inputs.watch(trial))
+            if candidate:
+                digest = inputs.read(trial).get('sha256', '')
+                if not re.fullmatch('[0-9a-f]{64}', digest):
+                    continue
+                base = subject.store/'reduction'/digest[:24]
+                manifest, low = base/'pair.json', base/'vespers.glb'
+            elif version == subject.config.get('current'):
+                base = root/'production/runtime/hero1'
+                manifest, low = base/'vespers.json', base/'vespers.glb'
+            else:
+                continue
+            if not all(safe(p, root) and inputs.watch(p) for p in (manifest, low)):
+                continue
+            info = inputs.read(manifest)
+            if candidate and digest != info.get('sha256'):
+                continue
+            before = info.get('source', {}).get('triangles', 0)
+            after = info.get('runtime', {}).get('triangles', 0)
+            if (0 < after < before and catalog.current(images[high['key']], info.get('source_sha256'))
+                    and catalog.current(low, info.get('sha256'))):
+                key = info['sha256'][:24]
+                images[key] = low
+                folder = subject.store/'reduction'/key
+                index = folder/'pair.json'
+                pairs = {}
+                if safe(index, root) and inputs.watch(index) and inputs.read(index) == info:
+                    for name in ('Front','LitFront','Guard','LitGuard','Root','Grip','Wrap','Through',
+                                 'Break','LitBreak','Blade','LitBlade','Tip','LitTip','Detail','Back','Side','Clay'):
+                        files = [folder/side/(name+'.png') for side in ('high','low')]
+                        if not all(safe(p, root) and inputs.watch(p) and p.is_file() for p in files):
+                            continue
+                        pairs[name] = []
+                        for path in files:
+                            token = hashlib.sha256(f'{path}:{inputs.watch(path)}'.encode()).hexdigest()[:24]
+                            images[token] = path
+                            pairs[name].append([token, None])
+                row['reduction'] = dict(key=key, frame=high['frame'], before=before, after=after,
+                                        candidate=bool(candidate), pairs=pairs)
     return dict(rows=rows), images
 
 

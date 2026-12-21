@@ -89,6 +89,8 @@ export function viewer(host, message) {
   orbit.minZoom=.15
   orbit.maxZoom=30
   const clay = new T.MeshStandardMaterial({color:0xb6b8bc,roughness:.77,side:T.DoubleSide})
+  const edges = new T.MeshStandardMaterial({color:0xeac98a,roughness:1,wireframe:true})
+  let wireframe=false
   let scenes=[], frame='', span=1, grey=false, controller, generation=0
   let applyEmbers, states, reflection
   const closeUp=()=>reset(8.5)
@@ -106,7 +108,7 @@ export function viewer(host, message) {
       if(applyEmbers)applyEmbers(states[i])
       renderer.setViewport(i*panel,0,panel,h)
       renderer.setScissor(i*panel,0,panel-1,h)
-      scene.overrideMaterial=grey&&!applyEmbers?clay:null
+      scene.overrideMaterial=wireframe?edges:grey&&!applyEmbers?clay:null
       renderer.render(scene,camera)
     })
   }
@@ -215,5 +217,6 @@ export function viewer(host, message) {
   orbit.addEventListener('change',draw)
   new ResizeObserver(draw).observe(host)
   return {show,clear,reset,orient,closeUp,shade(value){grey=value;draw()},
+    wire(value){wireframe=value;draw()},
     embers(value){if(applyEmbers){states=value;draw()}}}
 }

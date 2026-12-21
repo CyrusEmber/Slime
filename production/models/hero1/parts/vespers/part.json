@@ -1,9 +1,12 @@
 {
-  "current": null,
-  "source": "vespers_v3",
-  "design": "vespers_v3",
+  "current": "v18",
+  "source": "vespers_ash_profile",
+  "design": "vespers_ash_profile",
+  "prior_registrations": {
+    "vespers_v3": "455c93c10ee434082652"
+  },
   "inputs": {
-    "registration": "455c93c10ee434082652"
+    "registration": "9222900c1d55a0ca4a8f"
   },
   "preview": {
     "frame": "hero1/vespers/rest-m",
@@ -17,13 +20,31 @@
   },
   "capture": {
     "side": "center",
-    "center_mm": [0, 0, 525],
+    "center_mm": [
+      0,
+      0,
+      525
+    ],
     "scale_mm": 1110,
-    "extra_views": ["Detail"],
-    "size": [576, 1800],
+    "extra_views": [
+      "Detail"
+    ],
+    "size": [
+      576,
+      1800
+    ],
     "lighting": "hero1_studio",
     "samples": 12,
     "exposure": 0,
     "transparent": false
-  }
+  },
+  "exports": {
+    "center": {
+      "file": "model.glb",
+      "sha256": "a13a5c31b9c5dd7c7847cf9d4ec9d6fd89962b41d7ac136e8e9975cafcbab2f8",
+      "frame": "hero1/vespers/rest-m",
+      "mirrored": false
+    }
+  },
+  "blend_sha256": "91e12f258f0ec8ccb31e249aa62b178bca9454d004daa8e30ac2d58f9cc07e7a"
 }

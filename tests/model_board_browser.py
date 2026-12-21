@@ -180,8 +180,18 @@ def inspect(browser, url, output, real=False):
             pass
         wait("part&&!switching&&a&&b")
         assert evaluate("[a.rank,b.rank]") == [2, 9]
+        wait("all('figure canvas').every(c=>c.current?.naturalWidth)")
+        # Zoom must rasterize the original on both sides, not scale the fitted canvas.
+        evaluate("""all('figure canvas').forEach(c=>{
+          const ctx=c.getContext('2d'), draw=ctx.drawImage
+          ctx.drawImage=function(img,...args){
+            if(img===c.current)c.sampleHeight=args.at(-1)
+            return draw.call(this,img,...args)
+          }
+        })""")
         evaluate("stage.dispatchEvent(new WheelEvent('wheel',{deltaY:-600,clientX:120,clientY:120}))")
         assert evaluate("zoom>1&&x!==0&&y!==0")
+        assert evaluate("all('figure canvas').every(c=>c.sampleHeight>Math.min(c.height,c.width*2)*2)")
         evaluate("choosePart(part,true)")
         assert evaluate("zoom>1&&x!==0&&y!==0")
         evaluate("chooseModel('sample','greave_l')")

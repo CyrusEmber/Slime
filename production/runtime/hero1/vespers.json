@@ -1,18 +1,18 @@
 {
-  "source_sha256": "fc92e865671cafe1b3035cf1773b1b28cd62a97634db751c2ef4e894971c9017",
-  "sha256": "7518a5518fe1ff6dfb2b2114ca842761d9991d69c9adef5a010745bce35c357c",
+  "source_sha256": "a13a5c31b9c5dd7c7847cf9d4ec9d6fd89962b41d7ac136e8e9975cafcbab2f8",
+  "sha256": "629813d1429710821b5e226c16a1ca5bca6f6a9891c1c0fa46b1c38a72b8eb6e",
   "source": {
-    "meshes": 230,
-    "surfaces": 913,
+    "meshes": 16,
+    "surfaces": 102,
     "materials": 60,
-    "vertices": 672576,
-    "triangles": 291208
+    "vertices": 1219989,
+    "triangles": 1409910
   },
   "runtime": {
-    "meshes": 15,
-    "surfaces": 109,
-    "materials": 62,
-    "vertices": 672576,
-    "triangles": 291208
+    "meshes": 16,
+    "surfaces": 65,
+    "materials": 61,
+    "vertices": 52953,
+    "triangles": 20966
   }
 }

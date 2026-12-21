@@ -260,10 +260,9 @@ func _has_pilgrim(island: Node) -> bool:
 		return false
 	if not _has_vespers(hero) or not _has_armor_finish(hero):
 		return false
-	var folder := "res://production/models/hero1/assembly/latest/"
-	var revision: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "revision.json"))
-	var preview: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "preview.json"))
-	if hero.version != revision.version or hero.digest != preview.files.center.sha256:
+	var folder := "res://production/models/hero1/assembly/"
+	var profile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "part.json"))
+	if hero.version != profile.current or hero.digest != profile.exports.center.sha256:
 		return false
 	for part: String in ["Visor/Hood", "Torso/Cape | Folded mantle", "Torso/Cape | Ashen Pilgrim"]:
 		var mesh := hero.get_node_or_null(part) as MeshInstance3D

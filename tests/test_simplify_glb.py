@@ -174,4 +174,8 @@ class SimplifyGlbTest(unittest.TestCase):
 
     def test_unknown_node(self):
         with self.assertRaisesRegex(ValueError, 'unshared mesh'):
-            reduce_glb((OUTPUT / 'vespers.glb').read_bytes(), ['not present'], 0.5)
+            reduce_glb((OUTPUT / 'assembly.glb').read_bytes(), ['not present'], 0.5)
+
+    def test_baked_sword_cannot_be_reduced_as_untextured(self):
+        with self.assertRaisesRegex(ValueError, 'untextured GLB'):
+            reduce_glb((OUTPUT / 'vespers.glb').read_bytes(), ['Grip | foundation'], 0.5)

@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 
 uniform sampler3D fire_noise : repeat_enable, filter_linear;
+uniform float mist_end = 0.0;
+varying float blade_height;
 varying flat vec4 ash;
 
 void vertex() {
@@ -16,6 +18,7 @@ void vertex() {
 	float c = cos(roll);
 	float s = sin(roll);
 	vec2 offset = mat2(vec2(c, s), vec2(-s, c)) * (VERTEX.xy * size);
+	blade_height = -ash.w - 1.0 + dot(offset, normalize(MODELVIEW_MATRIX[1].xyz).xy);
 	vec4 center = MODELVIEW_MATRIX[3];
 	center.xy += offset * length(MODEL_MATRIX[0].xyz);
 	POSITION = PROJECTION_MATRIX * center;
@@ -31,6 +34,9 @@ void fragment() {
 		float field = texture(fire_noise, uv * 2.6 + warp * 0.60).r;
 		float density = smoothstep(0.38, 0.74, field * 0.58 + warp * 0.42);
 		opacity = 0.16 * density * max(0.0, 1.0 - dot(p, p));
+		if (mist_end > 0.0) {
+			opacity *= 1.0 - smoothstep(mist_end - 0.06, mist_end, blade_height);
+		}
 	}
 	ALBEDO = COLOR.rgb;
 	ALPHA = opacity * COLOR.a;

@@ -36,6 +36,10 @@ func _run() -> void:
 		return
 	var motion := base.process_material
 	var flame := hero.wearable.flame_energy
+	if hero.sword.has_method("set_reconstruction") and not _check_reconstruction():
+		push_error("Split blade, ash or emissive mask mismatch")
+		quit(1)
+		return
 	for active in [false, true, true]:
 		if not _swing(active, glow):
 			push_error("Sunset swing, grip or light mismatch")
@@ -51,6 +55,100 @@ func _run() -> void:
 			return
 	print("PASS_sunset=", gap < 0.001 and clearance > 0.0, " grip_m=", gap, " clearance_m=", clearance)
 	quit(0 if gap < 0.001 and clearance > 0.0 else 1)
+
+
+func _steel_heat(blade: MeshInstance3D, inlay: StandardMaterial3D) -> float:
+	if inlay:
+		return inlay.emission_energy_multiplier
+	return blade.get_instance_shader_parameter("blade_heat")
+
+
+func _check_sword_mist(heat: float) -> bool:
+	var mist := hero.sword.get_node("BladeMist") as GPUParticles3D
+	var flakes := hero.sword.get_node("Ash") as GPUParticles3D
+	var material := mist.process_material as ShaderMaterial
+	var end: float = material.get_shader_parameter("mist_end")
+	if hero.sword.has_node("EmberGlow") or end <= 0.62 or end > 0.77 \
+			or not is_equal_approx(end, mist.material_override.get_shader_parameter("mist_end")) \
+			or material.get_shader_parameter("ash_only") or mist.amount != 42 \
+			or not flakes.process_material.get_shader_parameter("ash_only") \
+			or not is_equal_approx(material.get_shader_parameter("blade_heat"), heat):
+		return false
+	for label in ["Wheel | fractured collar", "Grip | crossing seam", "Pommel | fluted stone"]:
+		var piece := hero.sword.get_node_or_null(label) as MeshInstance3D
+		if piece and piece.get_surface_override_material(0):
+			return false
+	return true
+
+
+func _check_reconstruction() -> bool:
+	var blade := hero.sword.get_node("01 · Blade | Folded steel, ash and cinders") as MeshInstance3D
+	var ash := hero.sword.get_node("01b · Ash | 灰烬剑身") as MeshInstance3D
+	var gathering := hero.sword.get_node("GatheringAsh") as GPUParticles3D
+	var mist := hero.sword.get_node("BladeMist") as GPUParticles3D
+	var inlay: StandardMaterial3D
+	for i in blade.mesh.get_surface_count():
+		if blade.get_active_material(i).resource_name == "VP.Enamel | Ember":
+			inlay = blade.get_active_material(i)
+	var baked := blade.get_active_material(0) as ShaderMaterial
+	if baked:
+		if not baked.get_shader_parameter("silver") or not baked.get_shader_parameter("baked"):
+			return false
+		if hero.sword.has_node("Wheel | fractured collar"):
+			if not is_equal_approx(baked.get_shader_parameter("emission_scale"), 2.1):
+				return false
+			print("PASS_vespers_baked_emission=true")
+		for key in ["pigment", "relief"]:
+			var atlas := baked.get_shader_parameter(key) as Texture2D
+			if not atlas or atlas.get_size() != Vector2(768, 4864):
+				return false
+	elif not inlay or not inlay.emission_enabled:
+		return false
+	if _steel_heat(blade, inlay) != 0.0:
+		return false
+	var heat := 0.0
+	for i in ash.mesh.get_surface_count():
+		var layer := ash.get_active_material(i) as ShaderMaterial
+		if not layer or layer.shader != preload("res://assets/shaders/hero1_reconstruction.gdshader"):
+			return false
+		if baked:
+			if layer.get_shader_parameter("silver") or not layer.get_shader_parameter("baked") \
+					or layer.get_shader_parameter("pigment") != baked.get_shader_parameter("pigment"):
+				return false
+		else:
+			heat = maxf(heat, layer.get_shader_parameter("coal"))
+	if (not baked and heat < 1.0) or blade.mesh == ash.mesh or ash.visible:
+		return false
+	for requested: float in [-1.0, 0.5, 2.0, 0.25, 0.0]:
+		hero.sword.set_reconstruction(requested)
+		var p := clampf(requested, 0.0, 1.0)
+		if not _check_sword_mist(ash.get_instance_shader_parameter("blade_heat")):
+			return false
+		if not blade.visible or ash.visible != (p > 0.0) or gathering.visible != (p > 0.0 and p < 1.0) \
+				or ash.get_instance_shader_parameter("reconstruction") != p \
+				or gathering.process_material.get_shader_parameter("reconstruction") != p \
+				or mist.visible != (p > 0.0) or mist.process_material.get_shader_parameter("reconstruction") != p:
+			return false
+	hero.sword.set_reconstruction(1.0)
+	var lit: float = ash.get_instance_shader_parameter("blade_heat")
+	var steel := _steel_heat(blade, inlay)
+	hero.sword._process(0.8)
+	hero.sword.set_reconstruction(1.0)
+	var cooling: float = ash.get_instance_shader_parameter("blade_heat")
+	if cooling <= 0.0 or cooling >= lit or _steel_heat(blade, inlay) >= steel or not _check_sword_mist(cooling):
+		return false
+	hero.sword._process(1.0)
+	if _steel_heat(blade, inlay) != 0.0 or ash.get_instance_shader_parameter("blade_heat") != 0.0 \
+			or not _check_sword_mist(0.0):
+		return false
+	hero.sword.set_skill_heat(1.0)
+	if _steel_heat(blade, inlay) <= steel or ash.get_instance_shader_parameter("blade_heat") <= lit \
+			or not _check_sword_mist(1.0):
+		return false
+	hero.sword.set_skill_heat(0.0)
+	hero.sword.set_reconstruction(0.0)
+	print("PASS_vespers_reconstruction=true")
+	return true
 
 
 func _guard_fire() -> bool:
@@ -106,6 +204,15 @@ func _swing(active: bool, glow: MeshInstance3D) -> bool:
 		return false
 	for frame in 216:
 		hero._physics_process(1.0 / 60.0)
+		if hero.sword.has_method("set_reconstruction"):
+			var p: float = hero.sword.progress
+			if frame == 215 and not _check_sword_mist(0.0):
+				return false
+			if frame == 99 and active and hero.sword.extension.get_instance_shader_parameter("blade_heat") < 0.99:
+				return false
+			if (frame in [38, 174] and not (p > 0.0 and p < 1.0)) \
+					or (frame == 99 and p != 1.0) or (frame == 215 and p != 0.0):
+				return false
 		var pose := hero.sword.global_transform
 		if not active:
 			reference.append(pose)

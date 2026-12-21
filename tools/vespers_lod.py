@@ -11,6 +11,7 @@ else:
 
 # Blade, guard, two flame insets, wrap, grip, pommel and throat bands, in runtime order.
 BUDGETS = {
+    21000: (3940, 12400, 450, 450, 2656, 164, 90, 392, 168, 100, 96, 96, 100, 190),
     20000: (3940, 12400, 450, 450, 1472, 164, 90, 392, 168, 100, 96, 96, 100, 190),
     10000: (4100, 3210, 350, 350, 930, 140, 70, 200, 130, 80, 72, 72, 80, 150),
 }
@@ -30,9 +31,10 @@ def mesh_data(doc, raw, mesh):
     return np.vstack(pos), np.vstack(normals), np.asarray(materials)
 
 
-def reduce_shell(tris, normals, target, blade=False, detail=None, silhouette=False):
+def reduce_shell(tris, normals, target, blade=False, detail=None, silhouette=False, fracture=False,
+                 *, exact=False):
     pts = tris.reshape(-1, 3)
-    _, first, reverse = np.unique(pts.round(6), axis=0, return_index=True, return_inverse=True)
+    _, first, reverse = np.unique(pts if exact else pts.round(6), axis=0, return_index=True, return_inverse=True)
     pos = pts[first]
     ids = reverse.reshape(-1, 3)
     avg = np.zeros_like(pos)
@@ -53,6 +55,13 @@ def reduce_shell(tris, normals, target, blade=False, detail=None, silhouette=Fal
         theta = np.arange(64) * (2*np.pi/64)
         directions = np.stack([np.cos(theta), np.sin(theta)])
         locks = np.unique(np.argmax((pos[:, :2] / np.ptp(pos[:, :2], axis=0)) @ directions, axis=0))
+    if fracture:
+        # Keep the matching jagged end walls of the two independent meshes.
+        wall = (tris[:, :, 2].min(1) < 0) & (tris[:, :, 2].max(1) > 0)
+        wall &= np.abs(tris[:, :, 1].mean(1) + .188 + .42 * tris[:, :, 0].mean(1)) < .002
+        if not wall.any():
+            raise ValueError('Missing Vespers break')
+        locks = np.union1d(locks, ids[wall].ravel())
     dst, _ = simplify(ids, pos, stream, target / len(ids), 1.0, uv=attributes, locked=locks)
     faces = dst.reshape(-1, 3)
     # A collapsed thin fold may leave two coincident, opposite triangles.
@@ -101,7 +110,7 @@ def transfer(pos, ids, faces, normals, materials):
     return unit(shading.reshape(-1, 3, 3) + .12*n[:, None]), materials[chosen]
 
 
-def guard_components(tris):
+def guard_components(tris, *, separate_collar=False):
     # The three coaxial rings are independent closed components. Identify them
     # by their bounds so the pierced wings, rays and studs stay in the source.
     _, inv = np.unique(tris.reshape(-1, 3).round(6), axis=0, return_inverse=True)
@@ -120,7 +129,7 @@ def guard_components(tris):
     np.maximum.at(hi, labels, tris.max(1))
     rings = np.flatnonzero((lo[:, :2] < -.028).all(1) & (hi[:, :2] > .028).all(1)
                            & (hi[:, :2] < .033).all(1))
-    if len(rings) != 3:
+    if len(rings) != (0 if separate_collar else 3):
         raise ValueError('Unexpected guard construction')
     return labels, lo, hi, rings
 
@@ -160,8 +169,8 @@ def guard_plate(doc, points):
     return np.vstack(xyz), np.vstack(normals), np.asarray(mat)
 
 
-def adaptive_guard(doc, high, normals, mat, target):
-    labels, lo, hi, rings = guard_components(high)
+def adaptive_guard(doc, high, normals, mat, target, *, separate_collar=False):
+    labels, lo, hi, rings = guard_components(high, separate_collar=separate_collar)
     span = hi - lo
     wings = (span[:, 0] > .1) & (span[:, 1] > .04)
     pommel = lo[:, 1] > .2
@@ -180,7 +189,9 @@ def adaptive_guard(doc, high, normals, mat, target):
     panels = (np.minimum(abs(lo[:, 2]), abs(hi[:, 2])) > .009) & (lo[:, 2]*hi[:, 2] > 0)
     panels &= (span[:, 2] > .002) & (np.maximum(abs(lo[:, 1]), abs(hi[:, 1])) < .034)
     caps = (arches | diamonds)[labels]
-    pieces = [lathe(doc, 36, compact=True), (high[caps], normals[caps], mat[caps])]
+    pieces = [(high[caps], normals[caps], mat[caps])]
+    if not separate_collar:
+        pieces.insert(0, lathe(doc, 36, compact=True))
     for k in np.unique(labels[panels[labels]]):
         points = high[labels == k].reshape(-1, 3)
         if np.linalg.norm(points[:, :2], axis=1).max() > .03:
@@ -267,6 +278,57 @@ def wrap(doc, sides, crossed=False):
     return tuple(np.concatenate(pair) for pair in zip(base, overlay))
 
 
+def fitted_wrap(doc):
+    """Two opposing helices in the V14 grip frame, dimensions in mm."""
+    names = {m['name'].split(' | ')[-1]: i for i, m in enumerate(doc['materials'])}
+    sides = 16
+
+    def ribbon(turns, winding, offsets, heights, finishes):
+        index = np.arange(turns*sides + 1)[:, None]
+        phase = index / sides
+        angle = winding * (index % sides) * (2*np.pi/sides)
+        # Express the broad strip's common lip in absolute turns so its
+        # trailing edge meets the next turn even where the pitch varies.
+        if winding > 0:
+            t = phase + offsets
+            y = -87.0 + 19.6*t + 1.05*np.sin(t*2.32 + angle) + .43*np.sin(3*angle - .87*t)
+        else:
+            width = 1 + .105*np.sin(phase*3.21) + .065*np.cos(phase*7.3)
+            y = -81.0 + 21.5*phase + width*offsets + .87*np.sin(phase*4.7 + .4)
+        # The crossing lace presses the leather beneath it. Tuck both ends
+        # under the fittings, beyond the visible span of -68.4 to +66 mm.
+        pressure = np.cos(2*np.pi*(y+78)/21.5 + angle)
+        ripple = .13*np.sin(angle*2 + .21*y) + .075*np.cos(angle*3 - .51*y)
+        r = 11.0 + .94*((y+3)/78)**2 + heights + ripple
+        if winding > 0:
+            r -= .34*np.maximum(pressure, 0)**3
+        else:
+            r += .16*np.sin(angle - 2*np.pi*(y+87)/19.6)
+        tuck = np.clip((np.abs(y+1.2)-62.4)/6, 0, 1)
+        r += ((11.48 if winding > 0 else 11.22)-r)*tuck*tuck*(3-2*tuck)
+        p = np.stack([r*np.cos(angle), y, .92*r*np.sin(angle)], axis=-1)*.001
+        # Derive normals from the actual rolled section. Normalize each
+        # segment before averaging so the broad face cannot flatten the lip.
+        across = unit(np.diff(p, axis=1))
+        tangent = np.concatenate([across[:, :1], across[:, :-1]+across[:, 1:], across[:, -1:]], axis=1)
+        n = unit(winding*np.cross(tangent, np.gradient(p, axis=0)))
+        def strips(v):
+            quads = np.stack([v[:-1, :-1], v[:-1, 1:], v[1:, 1:], v[1:, :-1]], axis=2)
+            return quads[:, :, [0,1,2,0,2,3]].reshape(-1,3,3)[:, ::winding]
+        labels = np.tile(np.repeat([names[k] for k in finishes], 2), turns*sides)
+        return strips(p), strips(n), labels
+
+    broad = ribbon(8, 1, [0, .045, .13, .47, .82, .945, 1],
+                   [.46, 1.46, 1.79, 1.56, 1.34, 1.03, .46],
+                   ['leather crease', 'hand polished oxblood', 'claret leather',
+                    'claret leather', 'hand polished oxblood', 'leather crease'])
+    lace = ribbon(7, -1, [0, .78, 1.54, 4.58, 5.34, 6.15],
+                  [.65, 2.02, 2.31, 2.27, 1.99, .65],
+                  ['leather crease', 'hand polished oxblood', 'claret leather',
+                   'raw edge', 'leather crease'])
+    return tuple(np.concatenate(pair) for pair in zip(broad, lace))
+
+
 def write_surface(doc, binary, xyz, normals, material, tex=None):
     data = [('POSITION', xyz.reshape(-1, 3)), ('NORMAL', normals.reshape(-1, 3))]
     if tex is not None:
@@ -283,27 +345,64 @@ def write_surface(doc, binary, xyz, normals, material, tex=None):
     return dict(attributes=attrs, indices=idx, material=int(material))
 
 
-def rebuild(source, raw, out, binary, budget, uv):
+def rebuild(source, raw, out, binary, budget, uv, *, split=False):
     counts = {}
-    for mesh, target in zip(out['meshes'], BUDGETS[budget], strict=True):
+    targets = BUDGETS[budget]
+    if split:
+        # Silver shell and the longer, tapered ash extension share the old blade allowance.
+        targets = (1440, 2300, *targets[1:])
+    separate_collar = source['nodes'][-1]['name'] == 'Wheel | fractured collar'
+    if separate_collar:
+        if not split:
+            raise ValueError('Fractured collar requires a split blade')
+        # Retain the actual broken arc and the extra relief at the damaged seat.
+        targets = ((1740, 2130, 10200, *targets[3:], 2050) if budget >= 20000 else
+                   (1440, 2000, 2690, *targets[3:], 1160))
+    for mesh, target in zip(out['meshes'], targets, strict=True):
         high, normals, mat = mesh_data(source, raw, mesh)
-        blade = not counts
+        if separate_collar and mesh is out['meshes'][-1]:
+            # V18's raised wire loops are already represented by the guard plates.
+            # Reducing the hair-thin loops in place produces folded edges.
+            core = np.abs(high[:, :, 2]).min(axis=1) < .012
+            high, normals, mat = high[core], normals[core], mat[core]
+        blade = len(counts) < (2 if split else 1)
+        if split and not counts:
+            # The inlaid wire and enamel are relief in the atlas, not floating shells.
+            keep = np.array([m['name'].startswith(('VP.Silver | ', 'VP.Break | ')) for m in source['materials']])[mat]
+            high, normals, mat = high[keep], normals[keep], mat[keep]
         guard = mesh['name'] == 'Arch | recess.L'
-        adaptive = guard and budget == 20000
-        if adaptive:
-            xyz, normal, labels = adaptive_guard(source, high, normals, mat, target)
+        adaptive = guard and budget >= 20000
+        leather = mesh['name'] == 'Grip | crossing seam'
+        if leather:
+            if budget == 21000:
+                xyz, normal, labels = fitted_wrap(source)
+            else:
+                xyz, normal, labels = wrap(source, 16 if budget == 20000 else 19, budget == 20000)
+        elif adaptive:
+            xyz, normal, labels = adaptive_guard(source, high, normals, mat, target,
+                                                 separate_collar=separate_collar)
+            if budget == 21000:
+                # V14 batches a separate leather repair at the pommel into
+                # the guard node. The new continuous wrap covers that joint.
+                leather_slots = [i for i, m in enumerate(source['materials'])
+                                 if m['name'].split(' | ')[-1] in
+                                 ('claret leather', 'hand polished oxblood', 'leather crease', 'raw edge')]
+                keep = ~((xyz[:, :, 1].min(1) > .160) & np.isin(labels, leather_slots))
+                xyz, normal, labels = xyz[keep], normal[keep], labels[keep]
         else:
-            if guard:
+            if guard and not separate_collar:
                 groups, _, _, rings = guard_components(high)
                 keep = ~np.isin(groups, rings)
                 high, normals, mat = high[keep], normals[keep], mat[keep]
                 ring = lathe(source, 32)
                 target -= len(ring[0])
             detail = None
-            if budget == 20000 and mesh['name'].startswith(('Pommel |', 'Throat |', 'Fire |')):
+            if budget >= 20000 and mesh['name'].startswith(('Pommel |', 'Throat |', 'Fire |')):
                 tones = np.unique(mat)
                 detail = np.column_stack([mat == tones[0], mat == tones[-1]])
-            pos, ids, faces = reduce_shell(high, normals, target, blade, detail, blade and budget == 20000)
+            pos, ids, faces = reduce_shell(high, normals, target, blade, detail,
+                                          blade and (split or budget >= 20000), split and blade,
+                                          exact=separate_collar and blade and not counts)
             xyz = pos[faces]
         counts[mesh['name']] = len(xyz)
         if blade:
@@ -312,12 +411,10 @@ def rebuild(source, raw, out, binary, budget, uv):
             normal = np.repeat(orientation(xyz)[:, None], 3, axis=1)
             surfaces = [write_surface(out, binary, xyz, normal, mat[0], tex)]
         else:
-            if not adaptive:
+            if not adaptive and not leather:
                 normal, labels = transfer(pos, ids, faces, normals, mat)
-            if guard and not adaptive:
+            if guard and not adaptive and not separate_collar:
                 xyz, normal, labels = [np.concatenate(pair) for pair in zip((xyz, normal, labels), ring)]
-            if mesh['name'] == 'Grip | crossing seam':
-                xyz, normal, labels = wrap(source, 16 if budget == 20000 else 19, budget == 20000)
             counts[mesh['name']] = len(xyz)
             surfaces = []
             for p in mesh['primitives']:

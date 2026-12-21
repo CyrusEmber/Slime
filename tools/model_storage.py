@@ -229,7 +229,10 @@ def promote(root, scratch, home, store, config, version, data):
             from . import hero1_runtime
         else:
             import hero1_runtime
-        hero1_runtime.build(snap, data['part'], scratch/'runtime')
+        built = hero1_runtime.build(snap, data['part'], scratch/'runtime')
+        trial = local(store, 'reduction/'+version+'.json')
+        if data['part'] == 'vespers' and trial.is_file() and built['sha256'] != read(trial)['sha256']:
+            raise ValueError('重建的晚祷与已评审减面版不一致，未替换当前版本')
     config.update(current=version, exports=assets, blend_sha256=data['inputs']['blend_sha256'])
     names = [p.name for p in staged.iterdir()]
     installed = []

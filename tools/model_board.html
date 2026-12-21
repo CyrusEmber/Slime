@@ -37,6 +37,11 @@ details{margin-top:10px;color:var(--dim)}summary{cursor:pointer}details .row{pad
 @media(max-width:600px){#stage.wide.pair,#stage.wide.dual{height:110vw}}
 #space{height:clamp(340px,57vh,800px);border-radius:10px;overflow:hidden}
 #space canvas{width:100%;height:100%;display:block;touch-action:none}
+main:has(#reduction[aria-pressed=true]) :is(.choose,#review,#management,#side,#info,#provenance,#embers,#export,#play){display:none}
+main:has(#reduction[aria-pressed=true]) #stage.pair{grid-template-columns:1fr 1fr;grid-template-rows:1fr;height:clamp(360px,calc(100dvh - 276px),1300px)}
+#lodLabels:not([hidden]){display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:1px;font-size:14px;color:var(--gold)}
+#lodLabels span{background:#2c2c31;padding:9px 4px;border-radius:6px}
+main:has(#activation[aria-pressed=true]) :is(.choose,#review,#management,#info,#provenance,#embers,#export,#play,#spatial,#reduction){display:none}
 #spatialTools{gap:6px}
 #spatialTools :is(button,select){padding:5px 11px}
 #spatialTools #home3d{margin-left:6px}
@@ -278,6 +283,8 @@ button#accept{border-color:#46665d;color:#a6dece}
  <div class="row modes" role="group" aria-label="对比模式">
   <button data-mode="pair">并排</button><button data-mode="overlay">叠加</button>
   <button id="play" hidden>视频</button><button id="spatial" hidden>3D 对比</button>
+  <button id="reduction" hidden aria-pressed="false">减面对比</button>
+  <button id="activation" hidden aria-pressed="false">发光态对比</button>
   <button id="embers" hidden aria-pressed="false">余烬对比</button>
  </div>
 </div>
@@ -287,6 +294,7 @@ button#accept{border-color:#46665d;color:#a6dece}
 <div class="row" id="spatialTools" hidden>
 <select id="side" aria-label="模型侧别"></select>
 <button id="clay" aria-pressed="false">灰模</button>
+<button id="wire" hidden aria-pressed="false">线框</button>
 <button id="face">正面</button><button id="rear">背面</button><button id="profile">侧面</button><button id="home3d">复位</button>
 <button id="bladeClose" hidden>剑身特写</button></div>
 <small id="info"></small>
@@ -308,6 +316,7 @@ button#accept{border-color:#46665d;color:#a6dece}
   <button type="reset" aria-label="恢复技能默认值">还原</button>
  </form>
 </div>
+<div id="lodLabels" hidden><span></span><span></span></div>
 <div id="space" hidden><canvas aria-label="3D 模型视窗"></canvas></div>
 <small id="meshStatus" role="status"></small>
 <div id="stage" class="pair">
@@ -475,22 +484,29 @@ function fitStage(){
 function render(canvas,shot){
  const ctx=canvas.getContext('2d'),caption=canvas.parentElement.querySelector('figcaption')
  const img=new Image();canvas.current=img
+ const modelView=!part?.gallery&&stage.contains(canvas)
+ canvas.redrawModel=modelView?draw:null
+ if(modelView)canvas.style.transform=''
  function draw(){
   if(canvas.current!==img)return
   if(shot&&!img.complete)return
   // Keep the capture pixels available for linked CSS zoom, without enlarging thumbnails.
-  const native=(part?.id?.startsWith('game_cape_')||part?.id?.startsWith('game_pauldron_')||part?.id?.startsWith('game_hero1_')||part?.id?.startsWith('game_vespers_'))&&canvas.closest('figure')&&canvas.clientWidth&&canvas.clientHeight
+  const native=(!$('#lodLabels').hidden||part?.id?.startsWith('game_cape_')||part?.id?.startsWith('game_pauldron_')||part?.id?.startsWith('game_hero1_')||part?.id?.startsWith('game_vespers_'))&&canvas.closest('figure')&&canvas.clientWidth&&canvas.clientHeight
    ?Math.min(4096/Math.max(canvas.clientWidth,canvas.clientHeight),Math.max(img.naturalWidth/canvas.clientWidth,img.naturalHeight/canvas.clientHeight)):0
-  const k=Math.max(native,Math.min(2,devicePixelRatio||1)),w=canvas.width=Math.round(canvas.clientWidth*k),h=canvas.height=Math.round(canvas.clientHeight*k)
-  ctx.fillStyle=part?.gallery?'#111114':'#f7f5f5';ctx.fillRect(0,0,w,h)
+  const k=Math.max(native,Math.min(2,devicePixelRatio||1)),w=Math.round(canvas.clientWidth*k),h=Math.round(canvas.clientHeight*k)
+  if(canvas.width!==w)canvas.width=w
+  if(canvas.height!==h)canvas.height=h
+  ctx.fillStyle=!$('#lodLabels').hidden?'#211f23':part?.gallery?'#111114':'#f7f5f5';ctx.fillRect(0,0,w,h)
   if(!shot||!img.naturalWidth){
    if(caption)caption.textContent=shot?'图片读取失败，请刷新':'暂无该视角图片'
    else{ctx.fillStyle='#83796e';ctx.textAlign='center';ctx.font=`${11*k}px sans-serif`;ctx.fillText('—',w/2,h/2)}
    return
   }
   if(caption)caption.textContent=''
-  const [sx,sy,sw,sh]=shot[1]||[0,0,img.width,img.height],scale=Math.min(w/sw,h/sh)
-  ctx.drawImage(img,sx,sy,sw,sh,(w-sw*scale)/2,(h-sh*scale)/2,sw*scale,sh*scale)
+  // Sample the source at the requested zoom instead of magnifying the fitted bitmap.
+  const [sx,sy,sw,sh]=shot[1]||[0,0,img.width,img.height],scale=Math.min(w/sw,h/sh)*(modelView?zoom:1)
+  const dx=(w-sw*scale)/2+(modelView?x*k:0),dy=(h-sh*scale)/2+(modelView?y*k:0)
+  ctx.drawImage(img,sx,sy,sw,sh,dx,dy,sw*scale,sh*scale)
  }
  if(caption)caption.textContent=''
  if(shot){img.onload=img.onerror=draw;img.src='/image/'+shot[0]}else draw()
@@ -570,7 +586,10 @@ async function chooseModel(id,requested,initialMode,section='model',selection=nu
   if(selected){
    const restored=await choosePart(selected,false,null,selection)
    if(part?.id===selected.id&&part.versions.length&&!spatial){
-    if(initialMode==='embers'&&!$('#embers').hidden)$('#embers').click()
+    if(initialMode==='activation'&&!$('#activation').hidden)showActivation(selection?.get('shot')||'Front')
+    else if(initialMode==='lod'&&!$('#reduction').hidden)showReduction(selection?.get('shot')||'Front')
+    else if(initialMode==='lod3d'&&!$('#reduction').hidden)showSpace(false,true)
+    else if(initialMode==='embers'&&!$('#embers').hidden)$('#embers').click()
     else if(initialMode==='3d'&&!$('#spatial').hidden){
      if(restored)showSpace()
      else $('#spatial').click()
@@ -796,11 +815,17 @@ function emberMode(active){
 function spaceHash(){
  const params=new URLSearchParams({model:model.id,part:part.id,a:key(a)})
  params.set(followLatest?'b':'version',key(b))
- if(spatial)params.set('mode',$('#emberTools').hidden?'3d':'embers')
+ if(!$('#lodLabels').hidden){
+  params.set('mode',showingActivation()?'activation':spatial?'lod3d':'lod')
+  if(!spatial)params.set('shot',reductionView)
+ }
+ else if(spatial)params.set('mode',$('#emberTools').hidden?'3d':'embers')
  history.replaceState(null,'','#'+params)
 }
 function closeSpace(){
  spatial=false;request++;viewer?.clear()
+ $('#activation').setAttribute('aria-pressed',false)
+ reductionMode(false)
  emberMode(false)
  $('#space').hidden=$('#spatialTools').hidden=true
  $('#spatial').setAttribute('aria-pressed',false)
@@ -817,10 +842,62 @@ function matchingSides(){
  const sides=Object.keys(items[0]||{})
  return sides.filter(s=>items.every(meshes=>meshes[s]?.frame===items[0][s].frame))
 }
-async function showSpace(embers=false){
+function reductionMode(active){
+ $('#reduction').setAttribute('aria-pressed',active)
+ $('#lodLabels').hidden=!active
+ $('#wire').hidden=!active||!spatial
+ if(!active&&$('#wire').getAttribute('aria-pressed')==='true')$('#wire').click()
+ if(!active)return
+ const current=b.reduction?b:a
+ const {before,after}=current.reduction
+ const labels=all('#lodLabels span')
+ labels[0].textContent='A · '+current.revision.toUpperCase()+' 高模 · '+before.toLocaleString()+' 三角面'
+ labels[1].textContent=(current.reduction.candidate?'B · 减面候选 · ':'B · 减面后 · ')+after.toLocaleString()+' 三角面'
+ $('#spatial').textContent=spatial?'返回图片':'3D 对比'
+}
+let reductionView='Front'
+const showingActivation=()=>$('#activation').getAttribute('aria-pressed')==='true'
+function showActivation(selected='Front'){
+ const current=b.activation?b:a
+ const pairs=current.activation
+ if(!pairs)return
+ stopVideo();closeSpace()
+ $('#activation').setAttribute('aria-pressed',true)
+ $('#lodLabels').hidden=false
+ const title=current.revision.toUpperCase()
+ const labels=all('#lodLabels span')
+ labels[0].textContent=selected==='Art'?'A · 原画':'A · '+title+' 常态'
+ labels[1].textContent='B · '+title+' 满发光'
+ showStillPair(pairs,selected,{Front:'整剑',Guard:'圣火与珐琅',Break:'断口',Blade:'灰烬剑身',Tip:'剑尖',Art:'原画对照'},showActivation)
+ if(selected==='Art')$('#note').textContent='原画与满发光态 · 原画未标定物理尺度'
+}
+$('#activation').onclick=()=>{
+ if(!showingActivation())return showActivation()
+ closeSpace();reset();compare()
+}
+function showReduction(selected='Front'){
+ const pairs=(b.reduction||a.reduction).pairs
+ if(!Object.keys(pairs).length)return showSpace(false,true)
+ stopVideo();closeSpace();reductionMode(true)
+ const titles={Front:'正面',LitFront:'满发光',Grip:'剑柄缠带',Wrap:'剑柄灰模',Through:'护手透空',
+  Detail:'斜侧',Back:'背面',Side:'侧面',Guard:'护手',LitGuard:'护手发光',Root:'剑根',
+  Break:'断口',LitBreak:'断口发光',Blade:'灰烬剑身',LitBlade:'剑身发光',Tip:'剑尖',LitTip:'剑尖发光',Clay:'灰模细节'}
+ showStillPair(pairs,selected,titles,showReduction)
+}
+function showStillPair(pairs,selected,titles,select){
+ if(!Object.hasOwn(pairs,selected))selected=Object.keys(pairs)[0]
+ reductionView=selected
+ $('#views').replaceChildren(...Object.keys(pairs).map(k=>button(titles[k],k===selected,()=>select(k))))
+ reset();mode='pair';stage.className=mode;mix()
+ all('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',false))
+ all('figure canvas').forEach((canvas,i)=>render(canvas,pairs[selected][i]))
+ $('#note').textContent='同机位 · 同光照 · 正交渲染'
+ spaceHash()
+}
+async function showSpace(embers=false,reduced=false){
  const id=++request, sides=matchingSides()
  if(!sides.length){closeSpace();return}
- stopVideo();spatial=true;emberMode(embers)
+ stopVideo();spatial=true;emberMode(embers);reductionMode(reduced)
  const select=$('#side'), prior=select.value
  const posed=sides.includes('equipped')
  const keep=posed===!!select.querySelector('option[value=equipped]')
@@ -828,9 +905,10 @@ async function showSpace(embers=false){
  select.replaceChildren(...sides.map(s=>new Option(labels[s]||s,s)))
  if(keep&&sides.includes(prior))select.value=prior
  const side=select.value, target=b.meshes?b:a
- const entries=(embers?[target]:[a,b]).map(v=>reviewMeshes(v)?.[side]).filter(Boolean)
+ const current=b.reduction?b:a
+ const entries=reduced?[current.meshes.center,current.reduction]:(embers?[target]:[a,b]).map(v=>reviewMeshes(v)?.[side]).filter(Boolean)
  $('#space').hidden=$('#spatialTools').hidden=false
- $('#spatial').setAttribute('aria-pressed',!embers)
+ $('#spatial').setAttribute('aria-pressed',!embers&&!reduced)
  all('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',false))
  try{
   const module=await import('/model_viewer.js')
@@ -847,10 +925,20 @@ async function showSpace(embers=false){
  }
 }
 $('#embers').onclick=()=>{if($('#emberTools').hidden)showSpace(true)}
+$('#reduction').onclick=()=>{
+ if($('#lodLabels').hidden)return showReduction()
+ closeSpace();reset();compare()
+}
+$('#wire').onclick=e=>{
+ const active=e.target.getAttribute('aria-pressed')!=='true'
+ e.target.setAttribute('aria-pressed',active)
+ viewer?.wire(active)
+}
 $('#bladeClose').onclick=()=>viewer?.closeUp()
 $('#spatial').onclick=async()=>{
+ if(!$('#lodLabels').hidden)return spatial?showReduction(reductionView):showSpace(false,true)
  if(spatial){
-  const regular=$('#emberTools').hidden
+  const regular=$('#emberTools').hidden&&$('#lodLabels').hidden
   closeSpace()
   if(regular){compare();return}
  }
@@ -1117,11 +1205,14 @@ async function compare(pick=false,initial=false,fresh=null){
  $('#path').textContent=part.gallery?'A · '+a.id+'\nB · '+b.id:target.id||target.label
  updateExport()
  $('#spatial').hidden=!matchingSides().length
+ $('#reduction').hidden=!(b.reduction||a.reduction)
+ $('#activation').hidden=!(b.activation||a.activation)
  const sword=b.meshes?b:a
  $('#embers').hidden=model.id!=='hero1'||part.id!=='vespers'||!sword.meshes||sword.rank<5
  $('#spatial').textContent=a.meshes&&b.meshes||isSource(a)&&part.versions.some(v=>v.rank<b.rank&&v.hasMesh)?'3D 对比':'3D 查看'
  if(a.meshes&&b.meshes&&!matchingSides().length)$('#description').textContent+=' · 两版坐标系或侧别不同，请单独查看'
- if(spatial||(!views.length&&target.meshes&&!target.video))showSpace(!$('#emberTools').hidden&&!$('#embers').hidden)
+ if(showingActivation()&&!$('#activation').hidden)showActivation(reductionView)
+ else if(spatial||(!views.length&&target.meshes&&!target.video))showSpace(!$('#emberTools').hidden&&!$('#embers').hidden,!$('#lodLabels').hidden&&!$('#reduction').hidden)
  else if(!views.length&&(a.video||b.video)){
   showVideo(false);$('#play').hidden=true
  }
@@ -1130,7 +1221,12 @@ function mix(){
  $('#mix').hidden=!['split','overlay'].includes(mode);$('#mix span').textContent=mode==='split'?'分割位置':'B 不透明度'
  $('output').value=slider.value+'%';stage.style.setProperty('--mix',slider.value/100);stage.style.setProperty('--cut',slider.value+'%')
 }
-function transform(){for(const c of all('#stage canvas'))c.style.transform=`translate(${x}px,${y}px) scale(${zoom})`}
+function transform(){
+ for(const c of all('#stage canvas')){
+  if(!part?.gallery&&c.redrawModel)c.redrawModel()
+  else c.style.transform=`translate(${x}px,${y}px) scale(${zoom})`
+ }
+}
 function reset(){zoom=1;x=y=0;transform()}
 slider.oninput=()=>{mix();updateExport()};$('#reset').onclick=reset;$('#swap').onclick=()=>{followLatest=false;[a,b]=[b,a];compare()}
 stage.onwheel=e=>{
@@ -1205,7 +1301,13 @@ for(const tab of all('#categories button'))tab.onclick=()=>{
 $('#directory').onclick=()=>chooseModel(model.id,null,false,category)
 $('#refresh').onclick=()=>load(true)
 let resizeTimer
-window.onresize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(part&&!switching&&video.hidden&&!spatial)compare()},120)}
+window.onresize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{
+ if(part&&!switching&&video.hidden&&!spatial){
+  if(showingActivation())showActivation(reductionView)
+  else if(!$('#lodLabels').hidden)showReduction(reductionView)
+  else compare()
+ }
+},120)}
 load();setInterval(()=>{if(!document.hidden&&!drag)load()},15000)
 </script>
 </html>

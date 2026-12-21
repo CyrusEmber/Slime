@@ -39,6 +39,10 @@ func _init(actor: Node3D, active: bool) -> void:
 func advance(delta: float) -> bool:
 	elapsed += delta
 	_pose(elapsed)
+	if sword.has_method("set_reconstruction"):
+		var growing := smoothstep(0.08, START - 0.09, elapsed)
+		var remaining := 1.0 - smoothstep(STOP + HANG, DURATION - 0.05, elapsed)
+		sword.set_reconstruction(growing * remaining)
 	if empowered:
 		_burn(elapsed)
 		_sweep(elapsed)
@@ -120,12 +124,12 @@ func _ignite() -> void:
 			continue
 		if piece.name.begins_with("Fire | "):
 			_overlay(piece, sun)
-		if not piece.name.begins_with("01"):
+		if not piece.name.begins_with("01") or sword.has_method("set_skill_heat"):
 			continue
 		for i in piece.mesh.get_surface_count():
 			var source: Material = piece.get_active_material(i)
 			if source is ShaderMaterial and source.shader == preload("res://assets/shaders/hero1_vespers_baked.gdshader"):
-				# The baked blade stores the former per-surface glow in a mask.
+				# Keep the reveal mask in the same pass as the fissure glow.
 				var baked := source.duplicate() as ShaderMaterial
 				_heat.append(baked)
 				_restore.append(piece.set_surface_override_material.bind(i, piece.get_surface_override_material(i)))
@@ -169,6 +173,8 @@ func _burn(t: float) -> void:
 	var pulse := smoothstep(0.48, 0.76, t) * (0.65 + 0.35 * smoothstep(1.17, 1.53, t))
 	var fade := 1.0 - smoothstep(2.11, 2.9, t)
 	pendant.skill_heat = pulse * fade
+	if sword.has_method("set_skill_heat"):
+		sword.set_skill_heat(pendant.skill_heat)
 	_light.light_energy = 0.32 * pendant.skill_heat
 	var phase := Vector2(pendant.skill_heat, smoothstep(2.06, 2.77, t))
 	for layer in _heat:

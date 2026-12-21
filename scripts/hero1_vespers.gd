@@ -40,6 +40,10 @@ static func load_latest() -> Node3D:
 		preload("res://scripts/hero1_shadow.gd").attach(state)
 	if sword:
 		sword.name = "Vespers"
+		if sword.has_node("01b · Ash | 灰烬剑身"):
+			sword.set_script(preload("res://scripts/hero1_reconstruction.gd"))
+			var extras: Dictionary = state.json.get("asset", {}).get("extras", {})
+			sword.bind_blade(float(extras.get("vespers_emission_scale", 0.0)))
 	return sword
 
 
@@ -53,6 +57,8 @@ static func equip(hero: Node3D) -> Node3D:
 		grasp(hero, side)
 	hold(torso, sword, REST_AXIS.normalized(), REST_CENTER, 0.0)
 	add_ash(sword)
+	if sword.has_method("set_reconstruction"):
+		sword.set_reconstruction(0.0)
 	light_guard(sword, hero.wearable)
 	return sword
 
@@ -118,6 +124,8 @@ static func add_ash(sword: Node3D) -> void:
 	haze.set_shader_parameter("fire_noise", preload("res://scripts/slime_forms/flames.gd").fire_noise())
 	mist.material_override = haze
 	sword.add_child(mist)
+	if sword.has_method("bind_ash"):
+		sword.bind_ash(ash, mist)
 
 
 static func fit_arm(torso: Node3D, hand: Node3D, side: int,

@@ -291,6 +291,15 @@ def stats(doc):
                 triangles=sum(doc['accessors'][p['indices']]['count'] for p in primitives) // 3)
 
 
+def prepare_geometry(source, part):
+    # The reviewed split-collar bake consumes the original mesh order and
+    # vertex streams. Batching first would merge the broken ring with the guard.
+    if part == 'vespers' and any(n['name'] == 'Wheel | fractured collar'
+                                 for n in decode(source)[0]['nodes']):
+        return source
+    return optimize(source, part)
+
+
 def build(folder, part, stage, *, adopted=False):
     if adopted:
         config = json.loads((folder/'part.json').read_text(encoding='utf-8'))
@@ -302,10 +311,18 @@ def build(folder, part, stage, *, adopted=False):
     origin = hashlib.sha256(source).hexdigest()
     if origin != preview['sha256']:
         raise ValueError('Hero1 preview changed during export')
-    runtime = optimize(source, part)
+    runtime = prepare_geometry(source, part)
     before, after = stats(decode(source)[0]), stats(decode(runtime)[0])
     if (not adopted and before['meshes'] != preview['meshes']) or any(before[k] != after[k] for k in ('vertices', 'triangles')):
         raise ValueError('Geometry counts changed')
+    if part == 'vespers':
+        if __package__:
+            from .bake_vespers import ASH, split_sword
+        else:
+            from bake_vespers import ASH, split_sword
+        if any(n['name'] == ASH for n in decode(runtime)[0]['nodes']):
+            runtime = split_sword(runtime)
+            after = stats(decode(runtime)[0])
     info = dict(source_sha256=origin, sha256=hashlib.sha256(runtime).hexdigest(),
                 source=before, runtime=after)
     stage.mkdir(parents=True, exist_ok=True)

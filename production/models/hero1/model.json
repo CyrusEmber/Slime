@@ -10,6 +10,10 @@
       "path": "ref/models/hero1/artwork/定稿四视图-V3/01-front.png",
       "sha256": "eec5fab11603cc58d05237fd0edd31e18141501ec7b320c956244119ff732224"
     },
+    "vespers_ash_profile": {
+      "path": "ref/models/hero1/artwork/vespers-ash-profile.png",
+      "sha256": "51e5a40fb648f29954142abc791d518f0e2ded2827e881cb963900702e32a0f8"
+    },
     "vespers_v3": {
       "path": "ref/models/hero1/artwork/vespers-v3.png",
       "sha256": "38456a4751f01f96f7d2eb80086868fc4224bf05e4729826f8e4d2f02554b618"

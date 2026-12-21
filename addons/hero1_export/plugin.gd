@@ -13,13 +13,12 @@ class AssemblyExport extends EditorExportPlugin:
 			if selected.is_empty():
 				push_error("Invalid Hero1 source for " + part)
 				return
-			var files := {"revision.json": selected.folder + "revision.json",
-					"preview.json": selected.folder + "preview.json"}
+			var files := {"part.json": selected.folder + "part.json"}
 			if selected.batched:
 				files["runtime.json"] = selected.manifest
 				files["runtime.glb"] = selected.file
 			else:
-				files["center.glb"] = selected.file
+				files["model.glb"] = selected.file
 			for file in files:
 				var source: String = files[file]
 				var data := FileAccess.get_file_as_bytes(source)

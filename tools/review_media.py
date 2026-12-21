@@ -18,6 +18,7 @@ ENVIRONMENT_REVIEWS = {
 
 
 HERO1_REVIEWS = {
+    'game_vespers_split': ('晚祷 V14 · 分体剑身减面与重构', '20261221-163915-hero1-vespers-v14-lod'),
     'game_hero1_reflections': ('全身铠甲 · 金属环境反射', '20261221-011936-hero1-reflections'),
     'game_hero1_ao': ('全身铠甲 · AO 环境遮蔽烘焙', '20261221-010702-hero1-armor-ao'),
     'game_hero1_palette': ('全身色调 · 暗金、酒红与长剑', '20261221-004812-hero1-palette'),
@@ -338,6 +339,9 @@ def hero1_reviews(root, shot, safe, *, subject_id=None, menu=False, watch=None):
         if key == 'game_vespers_bake':
             shots = dict(剑身='steel.png', 全剑='whole.png', 剑尖='tip.png', 反面='reverse.png',
                          斜侧刃脊='ridge.png', 护手='guard.png', 残阳点燃='heat.png', 持剑='worn.png')
+        if key == 'game_vespers_split':
+            shots = dict(完整剑身='037.png', 断剑='000.png', 起手='020.png', 横斩='049.png',
+                         余火='061.png', 收势='086.png', 重构='114.png', 成形='125.png', 冷却='143.png')
         if key == 'game_pauldron_gold':
             shots = dict(正面='01-front.png', 斜前方='02-angle.png', 侧面='03-side.png', 背面='04-back.png', 半身='05-play.png')
         if key in ('game_cape_hood_seam', 'game_cape_continuous', 'game_cape_hood_relief'):
@@ -353,6 +357,8 @@ def hero1_reviews(root, shot, safe, *, subject_id=None, menu=False, watch=None):
             pair = _versions(root, shot, safe, Path('review') / capture, [(prefix+v, v) for v in ('v1', 'v2')],
                              shots, 'motion.mp4', menu, watch)
             if len(pair) == 2:
+                if key == 'game_vespers_split':
+                    pair[0]['caption'], pair[1]['caption'] = '游戏版 · 19,804 面', 'V14 高模 · 1,111,010 面'
                 if key == 'game_vespers_bake':
                     pair[0]['caption'], pair[1]['caption'] = '低模烘焙 · 130,262 面', '原版 · 291,208 面'
                 if key == 'game_pauldron_gold':
