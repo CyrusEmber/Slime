@@ -52,6 +52,22 @@ The total is measured per frame from the first to the last timestamp. The two sh
 
 The ten matched sunset shots in `screenshots/review/20261221-181023-water-shallow` used the same crop as the wake review. Maximum mean absolute RGB error across crops was 0.080/255 or less, with no pixels above 4/255 in any channel. The 30 and 60 Hz pulse fixtures reached 1.1875 m and 0.5625 m on the two slopes. The split channel retained positive flow in both arms.
 
+## 2026-12-21 · Shallow water substeps
+
+[Before](baselines/20261221-beach-base2.json) and [after](baselines/20261221-beach-scalar.json) use the same sunset view, 1920 × 1080 and 120 measured frames. The first baseline had simultaneous spikes across GPU stages (total p95 8.310 ms). We repeated it before editing and used that second run for the comparison. All three runs had similar stage ordering. Substep timestamps split compute lists, so use the same profiling flags for both sides.
+
+| GPU interval | Before p50 (ms) | After p50 (ms) | Before p95 (ms) | After p95 (ms) |
+|---|---:|---:|---:|---:|
+| Advection | 0.300 | 0.246 | 0.301 | 0.256 |
+| Height | 0.224 | 0.176 | 0.232 | 0.183 |
+| Peak correction | 0.180 | 0.079 | 0.185 | 0.081 |
+| Velocity | 0.177 | 0.184 | 0.185 | 0.193 |
+| Beach total | 1.269 | 1.068 | 1.325 | 1.096 |
+| River and flow preparation | 0.288 | 0.248 | 0.291 | 0.254 |
+| All measured water compute | 3.032 | 2.770 | 3.098 | 2.814 |
+
+The exact zero-velocity shortcut alone reduced the beach median to 1.208 ms. Reusing scalar height planes then reduced peak and height costs, with a small increase in the velocity pass. The shader uses the same grid and simulation rates. Both slopes retained their run-up distances at 30 and 60 Hz. Six matched 1080p stills in `screenshots/review/20261221-183713-shallow-steps` measured zero mean absolute RGB difference at capture precision. See 环境 → 浅水 · 平流与波峰 for three synchronized shoreline shots.
+
 ## Repeat measurements
 
 Use a fresh label for each command. Run each comparison on an otherwise idle GPU. Keep the same profile, resolution, weather and fixed rate when comparing viewport runs.
@@ -60,8 +76,9 @@ Use a fresh label for each command. Run each comparison on an otherwise idle GPU
 python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- fresh_wake_label --wake-benchmark
 python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- fresh_island_label
 python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- fresh_stage_label --gpu-stages
+python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- fresh_beach_label --gpu-stages --shallow-steps
 ```
 
-Each command saves a local JSON file under `docs/performance/water/runs/`. Each file contains the UTC timestamp, device, engine, renderer, selected source file hashes, ordered samples, mean, maximum, p50 and p95. Percentiles use the sorted sample at zero-based index `floor(p × count)`. Copy selected reference runs to `baselines/` and commit those with the associated change. Record the workload and any warnings here.
+Each command saves a local JSON file under `docs/performance/water/runs/`. Each file contains the UTC timestamp, device, engine, renderer, selected source file hashes, ordered samples, mean, maximum, p50 and p95. Percentiles use the sorted sample at zero-based index `floor(p × count)`. The optional `beach_steps_ms` breakdown sums repeated steps per frame and is already included in `compute_stages_ms.Beach`. Copy selected reference runs to `baselines/` and commit those with the associated change. Record the workload and any warnings here.
 
 The wake test times local solver submission through fetch in microseconds. A 1 m sphere at the origin has velocity (1, −1, 0) m/s. The broad test adds an 8192 m source and exercises automatic fallback. The island check records elapsed viewport CPU and GPU milliseconds, query ages in physics ticks and memory in bytes after 60 warmup frames. The screenshot remains under `screenshots/islet/`. Other visual and gameplay flags run their original checks.

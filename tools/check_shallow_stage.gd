@@ -141,6 +141,11 @@ func _beach(slope: float, fps: int, forced: bool) -> void:
 		failed = true
 	if forced and metrics.front <= 0.0:
 		failed = true
+	# Check the same run-up after 30 Hz batches and the delayed 60 Hz frame.
+	var expected := 1.1875 if slope == 0.1 else 0.5625
+	if forced and absf(metrics.front - expected) > DX:
+		push_error("Run-up changed by more than one cell on slope %s at %d Hz" % [slope, fps])
+		failed = true
 	adapter.close()
 	rd.free_rid(still)
 	rd.free_rid(pulse)

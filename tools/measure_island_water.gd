@@ -95,6 +95,8 @@ func _run() -> void:
 	var peak := 0
 	if profile_gpu:
 		entry.get_node("Islet").set_weather("sunset")
+		if args.has("--shallow-steps"):
+			RenderingServer.call_on_render_thread(preview._sim.shallow.solver.set.bind("profile_steps", true))
 		RenderingServer.call_on_render_thread(preview._sim.set.bind("profile_gpu", true))
 	for i in 180:
 		await process_frame
@@ -113,8 +115,11 @@ func _run() -> void:
 	print("ISLAND_GPU buffer_bytes=", preview._sim.buffer_bytes, " fft=", preview._sim.fft_dispatches,
 			" rejected=", preview.rejected, " dropped=", preview.dropped)
 	var stages := {}
+	var beach_steps := {}
 	if profile_gpu:
 		RenderingServer.call_on_render_thread(preview._sim.set.bind("profile_gpu", false))
+		if args.has("--shallow-steps"):
+			RenderingServer.call_on_render_thread(preview._sim.shallow.solver.set.bind("profile_steps", false))
 		await process_frame
 		if _gpu_frames.size() < 120:
 			push_error("Incomplete water timestamp frames: %d" % _gpu_frames.size())
@@ -129,8 +134,16 @@ func _run() -> void:
 					quit(1)
 					return
 				values.append(sample[stage])
-			stages[stage] = _series(values)
-			print("WATER_STAGE ", stage, " ", stages[stage].p50, " ", stages[stage].p95)
+			var stats := _series(values)
+			if stage.begins_with("Beach/"):
+				beach_steps[stage.trim_prefix("Beach/")] = stats
+			else:
+				stages[stage] = stats
+			print("WATER_STAGE ", stage, " ", stats.p50, " ", stats.p95)
+		if args.has("--shallow-steps") and beach_steps.size() != 7:
+			push_error("Missing shallow water GPU steps")
+			quit(1)
+			return
 	var path := "res://screenshots/islet/" + label + ".png"
 	if FileAccess.file_exists(path) or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir())) != OK:
 		quit(1)
@@ -142,7 +155,8 @@ func _run() -> void:
 		"cpu_ms": _series(cpu), "gpu_ms": _series(gpu), "query_age_ticks": _series(ages),
 		"peak_video_memory_bytes": peak, "solver_buffer_bytes": preview._sim.buffer_bytes,
 		"fft_dispatches": preview._sim.fft_dispatches, "rejected": preview.rejected,
-		"dropped": preview.dropped, "screenshot": path, "compute_stages_ms": stages})
+		"dropped": preview.dropped, "screenshot": path, "compute_stages_ms": stages,
+		"beach_steps_ms": beach_steps})
 	quit(int(not ok))
 
 
@@ -150,15 +164,26 @@ func _read_gpu_frame() -> void:
 	var rd := RenderingServer.get_rendering_device()
 	var start := -1
 	var last := -1
+	var beach_mark := -1
 	var sample := {}
 	for i in rd.get_captured_timestamps_count():
 		var marker := rd.get_captured_timestamp_name(i)
+		if marker.begins_with("Beach/") and beach_mark >= 0:
+			# The 100 Hz beach clock can advance twice in one 60 Hz frame.
+			var now := rd.get_captured_timestamp_gpu_time(i)
+			sample[marker] = sample.get(marker, 0.0) + (now - beach_mark) / 1e6
+			beach_mark = now
+			continue
 		if not marker.begins_with("Water/"):
 			continue
 		var stamp := rd.get_captured_timestamp_gpu_time(i)
 		if marker == "Water/Begin":
 			start = stamp
 		elif start >= 0:
+			if marker == "Water/BeachInput":
+				beach_mark = stamp
+			elif marker == "Water/Beach" and beach_mark > last:
+				sample["Beach/Expansion"] = (stamp - beach_mark) / 1e6
 			sample[marker.trim_prefix("Water/")] = (stamp - last) / 1e6
 			if marker == "Water/Publish":
 				sample.Total = (stamp - start) / 1e6

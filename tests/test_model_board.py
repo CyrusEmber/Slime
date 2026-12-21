@@ -84,6 +84,22 @@ class ModelBoardTest(unittest.TestCase):
         meta.write_text(json.dumps(dict(label='trial', baseline='../base', shots=['hero'])))
         self.assertEqual([m['name'] for m in board.scan(self.root)[0]['models'] if m.get('gallery')], ['自定义对比'])
 
+    def test_shoreline_comparison_only_appears_under_environment(self):
+        folder = self.root / 'screenshots/review/20261221-182527-water-shoreline'
+        for version in ('v1', 'v2'):
+            path = folder / version
+            path.mkdir(parents=True)
+            (path / 'motion.mp4').touch()
+            (path / '022.png').touch()
+        data, media = board.scan(self.root)
+        self.assertEqual([m['name'] for m in data['models'] if m.get('gallery')], ['环境'])
+        item = next(m for m in data['models'] if m['name'] == '环境')['parts'][0]
+        self.assertEqual(item['name'], '浅水 · 岸线近景')
+        for row, version, label in zip(item['versions'], ('v2', 'v1'), ('优化后', '优化前'), strict=True):
+            self.assertEqual(row['label'], label)
+            self.assertEqual(media[row['video']], folder / version / 'motion.mp4')
+            self.assertEqual(media[row['views']['沙滩水线 1'][0]], folder / version / '022.png')
+
     def test_hero1_game_reviews_share_model_menu_only(self):
         home = self.root / 'production/models/hero1'
         home.mkdir(parents=True)

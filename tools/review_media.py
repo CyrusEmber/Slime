@@ -4,6 +4,18 @@ import re
 from pathlib import Path
 
 
+SHORELINE_VIEWS = {
+    '沙滩水线 1': '022.png', '沙滩水线 2': '067.png',
+    '浅滩礁石 1': '112.png', '浅滩礁石 2': '157.png',
+    '湿沙边缘 1': '202.png', '湿沙边缘 2': '247.png',
+}
+ENVIRONMENT_REVIEWS = {
+    '20261221-183713-shallow-steps': ('浅水 · 平流与波峰', SHORELINE_VIEWS),
+    '20261221-182527-water-shoreline': ('浅水 · 岸线近景', SHORELINE_VIEWS),
+    '20261221-181023-water-shallow': ('浅水 · 远近景', {str(i): f'{i}.png' for i in range(10)}),
+}
+
+
 HERO1_REVIEWS = {
     'game_hero1_reflections': ('全身铠甲 · 金属环境反射', '20261221-011936-hero1-reflections'),
     'game_hero1_ao': ('全身铠甲 · AO 环境遮蔽烘焙', '20261221-010702-hero1-armor-ao'),
@@ -401,6 +413,9 @@ def galleries(root, shot, safe, *, group_id=None, subject_id=None, menu=False, w
     def png(**views):
         return {name: file+'.png' for name, file in views.items()}
 
+    for folder, (title, views) in ENVIRONMENT_REVIEWS.items():
+        series('环境', title, Path('review') / folder, [('优化前', 'v1'), ('优化后', 'v2')], views, 'motion.mp4')
+
     space = '史莱姆'
     series(space, '空间 · 移动与眨眼', 'islet', [('眨眼 15', 'space_blink15'), ('漫游 15b', 'space_roam15b')],
            png(跟随='follow', 待机='idle_120', 岸边='shore', 下潜='dive'), 'space-slime.mp4')
@@ -471,6 +486,7 @@ def galleries(root, shot, safe, *, group_id=None, subject_id=None, menu=False, w
         watch(custom)
     if safe(custom, root) and custom.is_dir() and group_id in (None, 'review-自定义对比'):
         assigned = {folder for _, folder in HERO1_REVIEWS.values()}
+        assigned.update(ENVIRONMENT_REVIEWS)
         assigned.update(folder for previous in PREVIOUS_HOODS.values() for folder in previous.values())
         for subject in sorted(custom.iterdir()):
             if subject.name in assigned or (subject_id and subject.name != subject_id):

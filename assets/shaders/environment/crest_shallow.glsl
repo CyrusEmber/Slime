@@ -9,7 +9,8 @@ layout(set=0,binding=1,rgba32f) uniform writeonly image2D target;
 layout(set=0,binding=2) uniform sampler2D ground;
 layout(set=0,binding=3) uniform sampler2DArray incident;
 layout(set=0,binding=4,std430) buffer Budget { vec4 balance[]; };
-layout(set=0,binding=5,std430) buffer Margins { float margins[]; };
+// Height and peak correction finish before the display passes reuse both planes.
+layout(set=0,binding=5,std430) buffer HeightScratch { float heights[]; };
 layout(push_constant,std430) uniform Settings {
 	int pass;
 	float dx;
@@ -52,7 +53,11 @@ vec2 velocity(vec2 at){
 // Advect: backtrace, reverse the prediction and correct the departure point.
 float advect(vec2 at,int channel){
 	float step_size=p.dt/p.dx;
-	vec2 prediction=at-step_size*velocity(at);
+	vec2 flow=velocity(at);
+	// With zero transport both traces end at their starting point.
+	// At a face, the corresponding velocity component is already zero.
+	if(all(equal(flow,vec2(0)))) return channel==0?height(at):0.0;
+	vec2 prediction=at-step_size*flow;
 	vec2 predicted_velocity=velocity(prediction);
 	vec2 corrected=prediction-0.5*(prediction+step_size*predicted_velocity-at);
 	if(channel==0) return height(corrected);
@@ -89,12 +94,14 @@ float update_height(ivec2 i,vec4 q,int index){
 	return max(0.0,h);
 }
 
-float reduce_peak(ivec2 i,float h){
+float reduce_peak(ivec2 i,int index){
+	float h=heights[index];
 	if(edge(i)) return h;
 	float y=h+bed(i);
 	for(int axis=0;axis<2;axis++){
 		ivec2 d=axis==0?X:Z;
-		float a=cell(i-d).x,b=cell(i+d).x;
+		int stride=axis==0?1:side();
+		float a=heights[index-stride],b=heights[index+stride];
 		float lo=a+bed(i-d),hi=b+bed(i+d);
 		if(y-lo>2.0*p.dx && y>hi) h+=p.overshoot*(max(0.0,0.5*(h+b))-h);
 		if(y-hi>2.0*p.dx && y>lo) h+=p.overshoot*(max(0.0,0.5*(h+a))-h);
@@ -102,8 +109,7 @@ float reduce_peak(ivec2 i,float h){
 	return h;
 }
 
-float accelerate(ivec2 i,ivec2 d,float v,float h){
-	float other=cell(i+d).x;
+float accelerate(ivec2 i,ivec2 d,float v,float h,float other){
 	float a=-p.gravity*((other+bed(i+d))-(h+bed(i)))/p.dx;
 	if((h<DRY && other<DRY) || (a<0.0 && other<DRY) || (a>0.0 && h<DRY)) return 0.0;
 	return v+a*p.dt;
@@ -131,7 +137,7 @@ float margin(ivec2 i,float h,int source){
 	for(int z=-1;z<=1;z++) for(int x=-1;x<=1;x++){
 		ivec2 j=i+ivec2(x,z);
 		if(outside(j)) continue;
-		float a=mask?cell(j).x:margins[source+j.y*side()+j.x];
+		float a=mask?cell(j).x:heights[source+j.y*side()+j.x];
 		if(mask){
 			if(a>0.0 && a+bed(j)>bed(i)) return g;
 		}else if(a>EMPTY && a<g){sum+=a;n++;}
@@ -163,15 +169,23 @@ void main(){
 	}
 	// The mask and all expansions keep the other three display channels intact.
 	if(p.pass==7){
-		margins[index]=margin(i,cell(i).x,0);
+		heights[index]=margin(i,cell(i).x,0);
 		return;
 	}
 	if(p.pass==8 || p.pass==9 || p.pass==12){
 		int plane=side()*side();
 		int source=p.pass==8?0:plane;
-		float h=margin(i,margins[source+index],source);
+		float h=margin(i,heights[source+index],source);
 		if(p.pass==12) imageStore(target,i,vec4(h,cell(i).yzw));
-		else margins[plane-source+index]=h;
+		else heights[plane-source+index]=h;
+		return;
+	}
+	if(p.pass==3){
+		heights[index]=update_height(i,cell(i),index);
+		return;
+	}
+	if(p.pass==4){
+		heights[side()*side()+index]=reduce_peak(i,index);
 		return;
 	}
 	vec4 q=cell(i);
@@ -184,12 +198,11 @@ void main(){
 		q.w=sum/n;
 	}else if(p.pass==2){
 		q.xyz=vec3(advect(vec2(i),0),advect(vec2(i)+0.5*X,1),advect(vec2(i)+0.5*Z,2));
-	}else if(p.pass==3){
-		q.x=update_height(i,q,index);
-	}else if(p.pass==4){
-		q.x=reduce_peak(i,q.x);
 	}else if(p.pass==5){
-		q.yz=edge(i)?vec2(0):vec2(accelerate(i,X,q.y,q.x),accelerate(i,Z,q.z,q.x));
+		int j=side()*side()+index;
+		q.x=heights[j];
+		if(edge(i)) q.yz=vec2(0);
+		else q.yz=vec2(accelerate(i,X,q.y,q.x,heights[j+1]),accelerate(i,Z,q.z,q.x,heights[j+side()]));
 	}else if(p.pass==6){
 		q=display(i,q);
 	}

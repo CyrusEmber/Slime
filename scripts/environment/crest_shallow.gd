@@ -6,6 +6,7 @@ const DT := 0.01
 const MASK_BLURS := 10
 const ADVECT := 2
 const VELOCITY := 5
+const STEP_NAMES := ["Advection", "Height", "Peak", "Velocity"]
 const RIVER_MAX := 768
 const RIVER_TEXEL := 0.0625
 const RIVER_DT := 0.01666667
@@ -13,8 +14,9 @@ var _dt := DT
 var _river := false
 var state: Array[RID] = []
 var track_balance := false
+var profile_steps := false
 var balance: RID
-var _margins: RID
+var _height_scratch: RID
 var flow: RID
 var _flow_views: Array[RID] = []
 var _time_to_simulate := 0.0
@@ -81,9 +83,9 @@ func start(rd: RenderingDevice, bed: RID, width: float, level: float, drain := -
 	for i in 2:
 		state.append(rd.texture_create(format, RDTextureView.new()))
 	balance = rd.storage_buffer_create(side * side * 16 if track_balance else 16)
-	_margins = rd.storage_buffer_create(side * side * 8)
+	_height_scratch = rd.storage_buffer_create(side * side * 8)
 	_bed = bed
-	return _pipeline.is_valid() and _sampler.is_valid() and balance.is_valid() and _margins.is_valid() \
+	return _pipeline.is_valid() and _sampler.is_valid() and balance.is_valid() and _height_scratch.is_valid() \
 			and state[0].is_valid() and state[1].is_valid()
 
 
@@ -131,7 +133,7 @@ func bind_incident(incident: RID) -> bool:
 			_binding(2, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, _bed]),
 			_binding(3, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_sampler, incident]),
 			_binding(4, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, [balance]),
-			_binding(5, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, [_margins]),
+			_binding(5, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, [_height_scratch]),
 		]
 		var rid := _rd.uniform_set_create(bindings, _shader, 0)
 		if not rid.is_valid():
@@ -160,6 +162,14 @@ func prepare_flow(incident: RID) -> void:
 	_rd.compute_list_end()
 
 
+func _mark_step(name: String) -> int:
+	_rd.compute_list_end()
+	_rd.capture_timestamp("Beach/" + name)
+	var list := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(list, _pipeline)
+	return list
+
+
 func advance(incident: RID, steps: int, initialize := false) -> void:
 	var pair: Array = _sets[incident]
 	var list := _rd.compute_list_begin()
@@ -170,10 +180,18 @@ func advance(incident: RID, steps: int, initialize := false) -> void:
 			_dispatch(list, pair, i % 2, 1)
 	for step in steps:
 		for stage in range(ADVECT, VELOCITY + 1):
-			_dispatch(list, pair, stage % 2, stage)
+			# Advection writes state[1]. Height and peak touch only the scalar
+			# planes, so velocity still reads the advected faces from state[1].
+			_dispatch(list, pair, 0 if stage == ADVECT else 1, stage)
+			if profile_steps:
+				list = _mark_step(STEP_NAMES[stage - ADVECT])
 	if flow.is_valid():
 		_dispatch(list, pair, 0, 6) # BlurHeight
+		if profile_steps:
+			list = _mark_step("Display")
 		_dispatch(list, pair, 2, 7) # MaskEdge
+		if profile_steps:
+			list = _mark_step("Mask")
 		# Keep display metadata in state[1]. Only the last expansion publishes RGBA.
 		var expansions := 8 if _river else 4
 		for i in expansions - 1:
@@ -188,7 +206,7 @@ func close() -> void:
 			if _rd.uniform_set_is_valid(rid):
 				_rd.free_rid(rid)
 	_sets.clear()
-	for rid in _flow_views + state + [flow, balance, _margins, _sampler, _pipeline, _shader]:
+	for rid in _flow_views + state + [flow, balance, _height_scratch, _sampler, _pipeline, _shader]:
 		if rid.is_valid():
 			_rd.free_rid(rid)
 	state.clear()
