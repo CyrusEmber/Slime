@@ -291,15 +291,20 @@ def stats(doc):
                 triangles=sum(doc['accessors'][p['indices']]['count'] for p in primitives) // 3)
 
 
-def build(folder, part, stage):
-    source = (folder/'center.glb').read_bytes()
-    preview = json.loads((folder/'preview.json').read_text(encoding='utf-8'))['files']['center']
+def build(folder, part, stage, *, adopted=False):
+    if adopted:
+        config = json.loads((folder/'part.json').read_text(encoding='utf-8'))
+        preview = config['exports']['center']
+        source = (folder/'model.glb').read_bytes()
+    else:
+        source = (folder/'center.glb').read_bytes()
+        preview = json.loads((folder/'preview.json').read_text(encoding='utf-8'))['files']['center']
     origin = hashlib.sha256(source).hexdigest()
     if origin != preview['sha256']:
         raise ValueError('Hero1 preview changed during export')
     runtime = optimize(source, part)
     before, after = stats(decode(source)[0]), stats(decode(runtime)[0])
-    if before['meshes'] != preview['meshes'] or any(before[k] != after[k] for k in ('vertices', 'triangles')):
+    if (not adopted and before['meshes'] != preview['meshes']) or any(before[k] != after[k] for k in ('vertices', 'triangles')):
         raise ValueError('Geometry counts changed')
     info = dict(source_sha256=origin, sha256=hashlib.sha256(runtime).hexdigest(),
                 source=before, runtime=after)
@@ -329,15 +334,67 @@ def install(stage, root, part):
         raise
 
 
+def recover(root, part, stage, blender, *, temporary=False):
+    """Rebuild a local intermediate from the adopted project only."""
+    import subprocess
+    folder = root/'production/models/hero1'/PARTS[part]
+    config = json.loads((folder/'part.json').read_text(encoding='utf8'))
+    blend = folder/'model.blend'
+    if not config.get('current') or not blend.exists() or not config.get('exports', {}).get('center'):
+        raise ValueError(f'{part}: no adopted source. Keep the installed game GLB and restore the approved project first.')
+    sha = hashlib.sha256(blend.read_bytes()).hexdigest()
+    if config.get('blend_sha256') != sha:
+        raise ValueError(f'{part}: adopted Blender digest mismatch')
+    target = folder/'model.glb'
+    expected = config['exports']['center']['sha256']
+    if target.exists():
+        if hashlib.sha256(target.read_bytes()).hexdigest() != expected:
+            raise ValueError(f'{part}: existing intermediate changed')
+        return target
+    job = dict(source=blend.relative_to(root).as_posix(), sha256=sha, profile=config['preview'],
+               out=str(stage/part), require_packed=True)
+    jobs = stage/'jobs.json'
+    jobs.write_text(json.dumps([job]), encoding='utf8')
+    subprocess.run([blender,'-b','--factory-startup','--disable-autoexec','--python-exit-code','1',
+                    '-P',str(root/'tools/model_preview_blender.py'),'--',str(jobs)],cwd=root,check=True,
+                   creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    fresh = stage/part/'center.glb'
+    if hashlib.sha256(blend.read_bytes()).hexdigest()!=sha or hashlib.sha256(fresh.read_bytes()).hexdigest()!=expected:
+        raise ValueError(f'{part}: source or export changed. Check Blender version and adopted profile.')
+    if temporary:
+        return fresh
+    fresh.rename(target)
+    return target
+
+
+def assembly_test_source():
+    """Supply an isolated fixture for explicit geometry checks on fresh clones."""
+    if __package__:
+        from .model_storage import blender_executable
+    else:
+        from model_storage import blender_executable
+    with tempfile.TemporaryDirectory(dir=ROOT/'temp') as name:
+        path = recover(ROOT, 'assembly', Path(name), blender_executable(), temporary=True)
+        return path.read_bytes()
+
+
 def main():
+    import argparse
+    from model_storage import blender_executable
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--part', choices=PARTS, required=True)
+    parser.add_argument('--blender',default='blender')
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=ROOT/'temp') as name:
         stage = Path(name)
-        for part, relative in PARTS.items():
-            source = ROOT/'production/models/hero1'/relative/'latest'
-            info = build(source, part, stage)
-            print(part, info['source'], '->', info['runtime'])
-        for part in PARTS:
-            install(stage, ROOT, part)
+        recover(ROOT,args.part,stage,blender_executable(args.blender))
+        folder = ROOT/'production/models/hero1'/PARTS[args.part]
+        info = build(folder,args.part,stage,adopted=True)
+        installed = json.loads((ROOT/OUTPUT/(args.part+'.json')).read_text(encoding='utf8'))
+        if info['sha256'] != installed['sha256']:
+            raise ValueError('Rebuild differs from installed release. Use explicit adoption to change it.')
+        install(stage,ROOT,args.part)
+        print(args.part,info['runtime'])
 
 
 if __name__ == '__main__':

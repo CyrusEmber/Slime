@@ -97,7 +97,7 @@ class VerificationTests(unittest.TestCase):
 
     def test_python_failure_stops_full_run(self):
         with patch.object(sys, "argv", ["run.py"]), patch.object(run.subprocess, "run") as command:
-            command.side_effect = [run.subprocess.CompletedProcess([], code) for code in (0, 0, 1)]
+            command.side_effect = [run.subprocess.CompletedProcess([], code) for code in (0, 0, 0, 1)]
             self.assertEqual(run.main(), 1)
             self.assertIn("unittest", command.call_args.args[0])
 

@@ -415,7 +415,7 @@ async function prepare(){
   waveform();ready=true;$('#play').disabled=false
   status('空格播放或暂停，数字 1 / 2 / 3 切换版本。')
   if(requested)await toggle()
- }catch(e){status('分轨加载失败，请检查本地音频后刷新。'+e.message)}
+ }catch(e){status('本地分轨缺失或无法解码，请恢复 Wanderer-ABC/layers 下的 FLAC 后刷新。'+e.message)}
 }
 update();paint();collection();prepare()
 </script>

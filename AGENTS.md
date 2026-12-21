@@ -73,12 +73,12 @@ For live Godot inspection, use Godot MCP when connected. If needed, run `./tools
 ## Where to look
 
 - For model creation, editing, asset management or review, use [slime-model](.agents/skills/slime-model/SKILL.md).
-- At the end of each iteration, save the affected part to `production/.local/<model>/<part>/draft.blend` and run `python tools/model.py sync <model> <part>`, even with the board closed. Confirm its version, views and GLBs before starting the next iteration. For multi-part work, sync and verify every requested part independently. An assembly sync covers only the assembly.
-- Register each part's matching design crops in its profile before sync. Verify that each iteration opens against the correct artwork on the board. Flag mirrored, occluded and unavailable angles. Preserve existing version records when adding review art.
-- The board and `python tools/model.py sync --watch` also submit changed drafts after 10 quiet seconds. Rechecking an identical draft adds no version. Report failures. Adoption and acceptance stay manual.
-- For Git, keep only each unit's review images matching `latest/revision.json`. Explicitly stage those images with `git add -f` and untrack older images with `git rm --cached`, preserving local files. Keep Blender projects and board preview GLBs local. Retain required runtime GLBs and version metadata.
+- Keep drafts in `production/.local/<model>/<part>/draft.blend`. Saving or opening the board never submits work. Only generate reviews on explicit request with the board or `python tools/model.py sync <model> <part>`. Check matching design crops and views for the requested part.
+- Only manual adoption updates official Blender projects and game GLBs. Track adopted Blender projects, runtime GLBs, settings and design originals. Keep intermediate model GLBs and generated reference images local. Resolve registration views on demand in `temp/model-art/`. Keep model histories, review decisions, images, evidence, previews and latest candidates local. Never force-stage them. Back up local work independently.
+
+- Track only game-referenced audio, scores, scripts, parameters and credits. Keep solo recordings, stems, finished mixes and auditions local.
 
 - [Entries and presets](docs/modules/scenes.md) · [Slime physics](docs/modules/slime.md) · [Forms](docs/modules/forms.md) · [Inventory](docs/modules/inventory.md)
 - [Island](docs/modules/islet-environment.md) · [Island AI](docs/modules/island-ai.md) · [Water](docs/modules/water.md) · [Props](docs/modules/procedural-props.md) · [Materials](docs/modules/materials.md) · [Render rig](docs/modules/render-rig.md)
-- [Design](docs/design/README.md) · [Roadmap](docs/design/roadmap.md) · [Visual contract](docs/contract.md) · [Reviews](docs/diorama-reviews/index.md)
+- [Design](docs/design/README.md) · [Roadmap](docs/design/roadmap.md) · [Visual contract](docs/contract.md)
 - Adopted behavior lives in `openspec/specs/`, active plans in `openspec/changes/`, and major decisions in `docs/decisions/`.

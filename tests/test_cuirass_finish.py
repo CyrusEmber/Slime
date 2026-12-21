@@ -4,12 +4,12 @@ import unittest
 import numpy as np
 
 from tools.cuirass_finish_trial import BATCH, SHELL, WEAR, tag, sources
-from tools.hero1_runtime import OUTPUT, decode, read_array
+from tools.hero1_runtime import OUTPUT, assembly_test_source, decode, read_array
 
 
 class ChestFinishTest(unittest.TestCase):
     def test_tags_only_original_chest_samples(self):
-        high = Path('production/models/hero1/assembly/latest/center.glb').read_bytes()
+        high = assembly_test_source()
         blob = (OUTPUT/'assembly.glb').read_bytes()
         layers = sources(*decode(high))
         result, roles = tag(*decode(blob), layers)

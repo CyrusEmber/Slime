@@ -11,7 +11,7 @@ import tempfile
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT/'engine/.build'
+BUILD = Path(os.environ.get('SLIME_ENGINE_BUILD', ROOT/'engine/.build'))
 SOURCE = BUILD/'godot-4.7.2-stable/thirdparty/meshoptimizer'
 FUNCTIONS = ('meshopt_optimizeVertexCache', 'meshopt_optimizeOverdraw', 'meshopt_optimizeVertexFetchRemap')
 

@@ -1,4 +1,4 @@
-"""Read pinned local evidence without rendering or writing."""
+"""Read pinned local evidence and cache requested design views."""
 import hashlib
 import json
 import struct
@@ -102,6 +102,25 @@ def part_registration(profile, design):
     return profile.get('prior_registrations', {}).get(design)
 
 
+def design_master(root, model, row):
+    master = local(root,row['master'])
+    if not master.is_file():
+        index_path = local(root,REFERENCES/model/'reference.json')
+        if index_path.is_file():
+            asset = next((f for f in read(index_path)['files'] if f['role']=='artwork'
+                          and f['sha256']==row['master_sha256']),None)
+            if asset:
+                master = local(root,asset['path'])
+    if not master.is_file():
+        # Older registrations can share artwork across models.
+        for candidate in (root/REFERENCES).glob('*/artwork/**/'+master.name):
+            candidate = local(root,candidate.relative_to(root))
+            if candidate.is_file() and digest(candidate)==row['master_sha256']:
+                master = candidate
+                break
+    return master
+
+
 def references(root, revision, views=None):
     design = art_design(revision)
     index_id = revision.inputs.get('registration')
@@ -136,21 +155,15 @@ def references(root, revision, views=None):
             result[view] = {'visibility': 'ambiguous', 'reason': 'Multiple registrations'}
             continue
         if row['visibility'] != 'missing':
-            master = local(root,row['master'])
-            if not master.is_file():
-                index_path = local(root,REFERENCES/revision.model/'reference.json')
-                if index_path.is_file():
-                    asset = next((f for f in read(index_path)['files'] if f['role']=='artwork'
-                                  and f['sha256']==row['master_sha256']),None)
-                    if asset:
-                        master = local(root,asset['path'])
+            master = design_master(root,revision.model,row)
             if not master.is_file() or digest(master) != row['master_sha256']:
                 row.update(visibility='stale', reason='Register changed master '+row['master'])
-            for file, sha in row['files'].items():
-                image = local(root, Path(row['directory']) / file)
-                if not image.is_file() or digest(image) != sha:
-                    row.update(visibility='stale', reason='Rebuild '+image.relative_to(root).as_posix())
-                    break
+            else:
+                if __package__:
+                    from .model_art import cached_view
+                else:
+                    from model_art import cached_view
+                row['directory'] = cached_view(root,row,master)
         result[view] = row
     result.update({view: dict(result[source], view=view) for view, source in shared.items()
                    if source in result and view not in result})
@@ -225,6 +238,18 @@ def indexed_images(root, home, result, views):
             if any(i['role'] == role and i['view'] == view for i in result['images']):
                 continue
             image = local(root, item['path'])
+            if role == 'art' and image.name == 'registered.png' and not image.exists():
+                record = image.parent/'registration.json'
+                if record.is_file():
+                    row = read(record)
+                    master = design_master(root, row['model'], row)
+                    if master.is_file() and digest(master) == row['master_sha256']:
+                        if __package__:
+                            from .model_art import cached_view
+                        else:
+                            from model_art import cached_view
+                        image = local(root,cached_view(root,row,master)) / image.name
+                        item = dict(item,path=image.relative_to(root).as_posix())
             if (role == 'render' and not valid) or not image.is_file() or digest(image) != item['sha256']:
                 result['gaps'].append(dict(view=view, state='stale', input=role))
                 continue

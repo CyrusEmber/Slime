@@ -4,13 +4,13 @@ from pathlib import Path
 import numpy as np
 
 from tools.bake_cuirass import SHELL, BATCH, WEAR, project, rebuild, sources
-from tools.hero1_runtime import OUTPUT, decode, read_array
+from tools.hero1_runtime import OUTPUT, assembly_test_source, decode, read_array
 from tools.simplify_glb import boundary
 
 
 class CuirassTest(unittest.TestCase):
     def test_projection_and_closed_front_shell(self):
-        doc, raw = decode(Path('production/models/hero1/assembly/latest/center.glb').read_bytes())
+        doc, raw = decode(assembly_test_source())
         layers = sources(doc, raw)
         for t, _, _ in layers:
             uv = project(t)

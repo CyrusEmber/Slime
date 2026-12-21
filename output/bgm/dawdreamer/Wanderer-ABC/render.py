@@ -20,6 +20,7 @@ mode.add_argument('--layer', choices=layers, help='Export just one lab track')
 mode.add_argument('--only', choices=['A','B','C','ABC'])
 mode.add_argument('--all', action='store_true', help='Write mixes, comparison and lab layers together')
 parser.add_argument('--base', type=Path, default=source.parent/'Island-01', help='Aligned base WAV directory')
+parser.add_argument('--lossless', action='store_true', help='Local FLAC references for sample checks')
 args = parser.parse_args()
 out = args.out
 out.mkdir(parents=True, exist_ok=True)
@@ -175,7 +176,10 @@ def master(name,x):
  finish(x)
  assert abs(x).max()<.95
  print(name,np.round(np.mean(x*x)**.5,4),abs(x).max())
- sf.write(out/(name+'.wav'),x,sr,subtype='PCM_16')
+ if args.lossless or name=='BirthMusic':
+  sf.write(out/(name+'.flac'),x,sr,subtype='PCM_16')
+ else:
+  sf.write(out/(name+'.ogg'),x,sr,subtype='VORBIS',compression_level=.4)
 
 names = {'A':'A-Field', 'B':'B-Starlight', 'C':'C-Horizon'}
 
@@ -185,13 +189,16 @@ def comparison():
  start=at(song['sections']['展开']*4)-round(.16*sr)
  end=at(song['sections']['归静']*4)+round(.23*sr)
  for name in names.values():
-  path=(out if args.all else source)/(name+'.wav')
+  path=(out if args.all else source)/(name+('.flac' if args.lossless else '.ogg'))
   clip,rate=sf.read(path,start=start,stop=end,dtype='float32')
   assert rate==sr and clip.shape==(end-start,2)
   clip[:5400]*=np.linspace(0,1,5400)[:,None]
   clip[-41000:]*=np.linspace(1,0,41000)[:,None]
   clips.extend([clip,np.zeros((round(.42*sr),2),'f')])
- sf.write(out/'ABC.wav',np.concatenate(clips),sr,subtype='PCM_16')
+ if args.lossless:
+  sf.write(out/'ABC.flac',np.concatenate(clips),sr,subtype='PCM_16')
+ else:
+  sf.write(out/'ABC.ogg',np.concatenate(clips),sr,subtype='VORBIS',compression_level=.4)
 
 def render():
  mixes=set() if args.lab or args.layer else set(args.only or 'ABC')

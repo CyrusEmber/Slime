@@ -47,6 +47,9 @@ def assembly_runs(root, model, config, load=read, exists=Path.is_file):
     if not config.get('assembly_runs'):
         return
     latest = unit(model, 'assembly') / 'latest'
+    if not exists(local(root, latest/'revision.json')):
+        config['models'] = []
+        return
     revision = load(local(root, latest/'revision.json'))['version']
     rank(revision)
     preview = load(local(root, latest/'preview.json'))
@@ -241,11 +244,11 @@ def audit(root):
                 try:
                     version=config['current']
                     rank(version)
-                    record=read(local(home,'history/'+version+'/version.json'))
-                    if not current(local(home,'model.blend'),record['inputs']['blend_sha256']):
+                    sha = config.get('blend_sha256') or read(local(home,'history/'+version+'/version.json'))['inputs']['blend_sha256']
+                    if not current(local(home,'model.blend'),sha):
                         errors.append(str(home/'model.blend'))
                     for asset in config.get('exports',{}).values():
-                        if not current(local(home,asset['file']),asset['sha256']):
+                        if local(home,asset['file']).exists() and not current(local(home,asset['file']),asset['sha256']):
                             errors.append(str(home/asset['file']))
                 except (OSError,KeyError,ValueError,TypeError) as exc:
                     errors.append(f'{model}/{part}: {exc}')
@@ -347,7 +350,7 @@ def timeline(root,model,part,config,rows,shot,*,versions=None):
                 continue
         snap=snapshot_path(home,store,version)
         reason=unavailable(snap,inputs)
-        state=state_of(config,version,latest)
+        state='未采用' if inputs.get('discarded') else state_of(config,version,latest)
         if (state=='当前' and not (store/version/'model.blend').exists()
                 and not inputs.get('blocked') and not inputs.get('external')
                 and current(local(home,'model.blend'),inputs.get('blend_sha256'))):

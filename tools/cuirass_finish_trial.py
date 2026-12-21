@@ -82,7 +82,7 @@ def tag(doc, raw, layers):
 
 
 def build(folder):
-    high = Path('production/models/hero1/assembly/latest/center.glb').read_bytes()
+    high = Path('production/models/hero1/assembly/model.glb').read_bytes()
     blob = (OUTPUT/'assembly.glb').read_bytes()
     ref = json.loads((OUTPUT/'assembly.json').read_text())
     if hashlib.sha256(high).hexdigest() != ref['source_sha256'] or hashlib.sha256(blob).hexdigest() != ref['sha256']:

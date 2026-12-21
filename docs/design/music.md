@@ -1,6 +1,12 @@
 # 配乐制作工具
 
-曲目规划、主题与试听见[项目配乐方案](bgm.md)。[《远行》配器草案](bgm.md#远行的配器与试听)沿用钢琴主奏，独奏大提琴优先使用 **MuseScore Studio + Muse Strings**。
+## 文件管理
+
+见[制作环境与原始录音校验清单](../../production/music/sources.json)。
+
+Git 只同步游戏引用的音频和制作资料（脚本、乐谱、参数、署名、音色目录）。独奏原件、分轨、成曲和试听录音均在本机，跨电脑前另行备份。曲目链接依赖本地文件。
+
+默认成曲为 OGG Vorbis 可变码率，制作检查用 `--lossless` 生成本机 FLAC 基准。游戏运行无需这些基准。重新混音读取独奏和对齐分轨，导出游戏配乐需要本地无损分轨和 Salamander 采样。完整复核前先恢复与原制作版本匹配的基准。
 
 ## 制作流程
 
@@ -15,7 +21,7 @@
 | 阶段 | 现有入口 | 交接时检查 |
 |---|---|---|
 | 大提琴谱 | [Island-01/render.py](../../output/bgm/dawdreamer/Island-01/render.py) 加 `--score` | 只生成 `Cello.musicxml`，仍读取旧 O5 乐谱的文件头。参照[独奏导出示例](#复现-muse-strings-独奏)在 MuseScore 导出 `Cello.wav` 和 `tracks.json`，核对 Violoncello (Solo) |
-| 两首基础成曲 | 同一脚本不加参数做两首，`--only birth` 或 `--only wanderer` 单做一首。只更新大提琴用 `--only cello` | 生成 Birth、Wanderer 的 MIDI 和 WAV，以及《远行》的 Piano、Strings、Bass、Sky、Shore 浮点 WAV。后续读取的是已对齐的 Strings，原始 Cello 仍供重混使用 |
+| 两首基础成曲 | 同一脚本不加参数做两首，`--only birth` 或 `--only wanderer` 单做一首。只更新大提琴用 `--only cello` | 生成 Birth、Wanderer 的 MIDI 和 OGG，以及《远行》的 Piano、Strings、Bass、Sky、Shore 浮点 WAV。后续读取的是已对齐的 Strings，原始 Cello 仍供重混使用 |
 | 新增乐器 | [Wanderer-ABC/render.py](../../output/bgm/dawdreamer/Wanderer-ABC/render.py) 加 `--score` | 生成 Steel、Clean、Kit 的 MIDI。用 MuseScore 的 MuseSounds 配置分别导出同名 WAV 与 JSON，检查 Acoustic Steel Picked、Electric LP - Clean、Big Kit |
 | 固定配器 | 后一脚本不加参数做三版，也可用 `--only A`、`--only B` 或 `--only C` | 分别输出 A-Field、B-Starlight、C-Horizon。只更新联听时用 `--only ABC`，读取当前工程内的三份成曲，剪出第 25–32 小节 |
 | 动态配器 | 后一脚本加 `--lab` 做全部分轨，或用 `--layer clean` 只更新清音电吉他 | 单轨模式只写一份 FLAC。电子三轨共用合成过程。打开[看板](../../model-board.cmd)的「动态配乐」，试 B 加大海、奔跑转驻足、预约展开后取消 |
@@ -37,7 +43,7 @@
 
 比对基准是项目内当前文件，先检查再覆盖。工具检查各模式实际写出的文件集合、谱面字节、音频格式和所有解码样本，允许浮点 WAV 文件头的时间戳不同。它不重新录制 MuseScore 原始独奏，也不替代游戏内的试听。
 
-**本次核对**　检查两份脚本、四份音源报告、15 份 WAV 和 12 份 FLAC。文件均为双声道，样本数值有限，采样峰值低于满刻度。MuseScore 的四条原始录音是 44.1 kHz，时长各异。混音时转成 48 kHz，保留开头休止，按谱面对齐。共用分轨已经含有 0.48 秒首拍偏移，不能再加一次。《远行》五条基础分轨与十二条实验室分轨均为每声道 5,568,000 帧，时长 116 秒，含尾音。长度相同仍需听第 1、9、17、25、33 小节的重拍与交接。
+**核对范围**　检查两份脚本、四份音源报告、9 份制作 WAV 和 18 份 FLAC。文件均为双声道，样本数值有限，采样峰值低于满刻度。MuseScore 的四条原始录音是 44.1 kHz，时长各异。混音时转成 48 kHz，保留开头休止，按谱面对齐。共用分轨已经含有 0.48 秒首拍偏移，不能再加一次。《远行》五条基础分轨与十二条实验室分轨均为每声道 5,568,000 帧，时长 116 秒，含尾音。长度相同仍需听第 1、9、17、25、33 小节的重拍与交接。
 
 **容量和适用范围**　看板的 12 份 FLAC 合计约 35.7 MiB。按 48 kHz 双声道、每样本 4 字节计算，全曲全部解码约占 510 MiB，尚未计入浏览器额外开销。实验室用这部分内存换取任意独奏与即时切换。
 
@@ -76,14 +82,14 @@ DawDreamer 负责把各轨声音组织起来。要做出自然的弦乐和钢琴
 
 | 需要的声音 | 已验证的做法 | 工作区示例 |
 |---|---|---|
-| 独奏大提琴 · 首选 | [Muse Strings](https://www.musehub.com/muse-sounds/muse-strings) 的 `Violoncello (Solo)`。按乐句划分连弓，在换弓处留出呼吸。其他弦乐可从同库试起，逐件试听。 | [新旧联听](../../output/bgm/dawdreamer/O5-cello-AB/A-B.wav) · [试奏谱](../../output/bgm/dawdreamer/D-life-02/O5-cello-legato.musicxml) |
-| 大提琴 · 旧工程 | [Karoryfer × bigcat Cello](https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello)，Kamila Borowiak 演奏。按力度和弓向选录音，用脚本控制单音衔接。保留用于复现早期作品。 | [固定力度](../../output/bgm/dawdreamer/vespers-flat.wav) · [加入演奏处理](../../output/bgm/dawdreamer/vespers-celli.wav) |
-| 钢琴 | [Salamander Grand Piano](https://github.com/Tonejs/audio/blob/master/salamander/README)，Alexander Holm 录制的 Yamaha C5。使用时保留 [CC BY 3.0 署名及处理说明](../../output/bgm/dawdreamer/CREDITS.txt)。 | [双手 MIDI](../../output/bgm/dawdreamer/slime-piano.mid) · [钢琴试听](../../output/bgm/dawdreamer/slime-piano.wav) |
-| 电子乐 | 用 Faust 合成主旋律、低音、琶音和鼓，随时间改变泛音强度。无需另找乐器采样。 | [电子试听](../../output/bgm/dawdreamer/slime-electronic.wav) |
+| 独奏大提琴 · 首选 | [Muse Strings](https://www.musehub.com/muse-sounds/muse-strings) 的 `Violoncello (Solo)`。按乐句划分连弓，在换弓处留出呼吸。其他弦乐可从同库试起，逐件试听。 | [新旧联听](../../output/bgm/dawdreamer/O5-cello-AB/A-B.ogg) · [试奏谱](../../output/bgm/dawdreamer/D-life-02/O5-cello-legato.musicxml) |
+| 大提琴 · 旧工程 | [Karoryfer × bigcat Cello](https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello)，Kamila Borowiak 演奏。按力度和弓向选录音，用脚本控制单音衔接。保留用于复现早期作品。 | [固定力度](../../output/bgm/dawdreamer/vespers-flat.ogg) · [加入演奏处理](../../output/bgm/dawdreamer/vespers-celli.ogg) |
+| 钢琴 | [Salamander Grand Piano](https://github.com/Tonejs/audio/blob/master/salamander/README)，Alexander Holm 录制的 Yamaha C5。使用时保留 [CC BY 3.0 署名及处理说明](../../output/bgm/dawdreamer/CREDITS.txt)。 | [双手 MIDI](../../output/bgm/dawdreamer/slime-piano.mid) · [钢琴试听](../../output/bgm/dawdreamer/slime-piano.ogg) |
+| 电子乐 | 用 Faust 合成主旋律、低音、琶音和鼓，随时间改变泛音强度。无需另找乐器采样。 | [电子试听](../../output/bgm/dawdreamer/slime-electronic.ogg) |
 
 ## 大提琴音色对比
 
-[连续试听 A → B](../../output/bgm/dawdreamer/O5-cello-AB/A-B.wav) · [A 旧版 Karoryfer](../../output/bgm/dawdreamer/O5-cello-AB/A-Karoryfer.wav) · [B 新版 Muse Strings](../../output/bgm/dawdreamer/O5-cello-AB/B-MuseStrings.wav)
+[连续试听 A → B](../../output/bgm/dawdreamer/O5-cello-AB/A-B.ogg) · [A 旧版 Karoryfer](../../output/bgm/dawdreamer/O5-cello-AB/A-Karoryfer.ogg) · [B 新版 Muse Strings](../../output/bgm/dawdreamer/O5-cello-AB/B-MuseStrings.ogg)
 
 取《生命之歌》O5 第 33–38 小节，108 BPM。两段均为 48 kHz 立体声，响度对齐至 −19 LUFS，B 从第 14.25 秒开始。重点听第三小节 A2 → E3 → C3 → B2 的连续换音，以及下一小节 E3 → F♯3 后的长音。
 

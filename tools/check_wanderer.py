@@ -6,14 +6,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'production/.local/instruments/python'))
-import numpy as np
-import soundfile as sf
 
 BASE = ROOT / 'output/bgm/dawdreamer/Island-01'
 ABC = BASE.parent / 'Wanderer-ABC'
 
 
 def compare(actual, expected):
+    import numpy as np
+    import soundfile as sf
     if actual.suffix not in ('.wav', '.flac'):
         if actual.read_bytes() != expected.read_bytes():
             raise ValueError(f'Score changed: {expected}')
@@ -30,31 +30,53 @@ def compare(actual, expected):
 
 
 def check(scratch, full):
+    required = {BASE: 'Cello',
+                ABC: 'Steel Clean Kit'}
+    if not full:
+        required[BASE] += ' Strings Piano Shore Sky Bass'
+    missing = [f'{folder.name}/{name}.wav' for folder, names in required.items()
+               for name in names.split() if not (folder / (name+'.wav')).is_file()]
+    if missing:
+        raise FileNotFoundError('请先恢复 output/bgm/dawdreamer 下的原始独奏和对齐分轨：'
+                                + ', '.join(missing))
+
     def render(project, target, expected, *args):
         folder = scratch / target
         folder.mkdir()
         subprocess.run([sys.executable, '-B', str(project / 'render.py'), '--out',
-                        str(folder), *args], cwd=ROOT, check=True)
+                        str(folder), '--lossless', *args], cwd=ROOT, check=True)
         files = {p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()}
         if files != set(expected):
             raise ValueError(f'{target}: unexpected or missing files {files ^ set(expected)}')
         for name in sorted(files):
-            compare(folder / name, project / name)
-        print(f'{target}: {len(files)} matched', flush=True)
+            reference = project / name
+            if name.endswith('.wav') and not reference.exists():
+                # A full rebuild creates fresh float stems. The downstream
+                # FLAC layers and masters still receive exact sample checks.
+                import soundfile as sf
+                import numpy as np
+                with sf.SoundFile(folder / name) as audio:
+                    if (audio.channels, audio.samplerate, len(audio), audio.subtype) != (2, 48000, 5568000, 'FLOAT'):
+                        raise ValueError(name)
+                    if not all(np.isfinite(block).all() for block in audio.blocks(65536)):
+                        raise ValueError(name)
+            else:
+                compare(folder / name, reference)
+        print(f'{target}: {len(files)} checked', flush=True)
         return folder
 
     base = BASE
     if full:
-        render(BASE, 'birth', ['Birth.mid', 'Birth.wav'], '--only', 'birth')
-        base = render(BASE, 'wanderer', ['Wanderer.wav', 'Wanderer.mid', 'Piano.wav',
+        render(BASE, 'birth', ['Birth.mid', 'Birth.flac'], '--only', 'birth')
+        base = render(BASE, 'wanderer', ['Wanderer.flac', 'Wanderer.mid', 'Piano.wav',
                       'Strings.wav', 'Bass.wav', 'Shore.wav', 'Sky.wav'], '--only', 'wanderer')
     render(BASE, 'bowing', ['Cello.musicxml'], '--score')
     render(BASE, 'strings', ['Strings.wav'], '--only', 'cello')
     render(ABC, 'scores', ['Steel.mid', 'Clean.mid', 'Kit.mid'], '--score')
     render(ABC, 'clean', ['layers/clean.flac'], '--layer', 'clean')
-    render(ABC, 'starlight', ['B-Starlight.wav', 'Pulse.mid', 'Sub.mid'], '--only', 'B')
+    render(ABC, 'starlight', ['B-Starlight.flac', 'Pulse.mid', 'Sub.mid'], '--only', 'B', '--base', str(base))
     tracks = 'piano cello shore bass steel banjo arp pad sub clean kit sky'.split()
-    render(ABC, 'all', ['A-Field.wav', 'B-Starlight.wav', 'C-Horizon.wav', 'ABC.wav',
+    render(ABC, 'all', ['A-Field.flac', 'B-Starlight.flac', 'C-Horizon.flac', 'ABC.flac',
            'Ganjo.mid', 'Pulse.mid', 'Sub.mid', *(f'layers/{name}.flac' for name in tracks)],
            '--all', '--base', str(base))
 

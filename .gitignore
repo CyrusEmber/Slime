@@ -4,7 +4,9 @@
 *.tmp
 screenshots/
 *.mp4
-!docs/diorama-reviews/**/*.mp4
+/docs/diorama-reviews/
+/*.unitypackage
+/ref/models/*/registration/*/parts/**/*.png
 __pycache__/
 *.pyc
 /addons/limboai/bin/~*.dll
@@ -30,16 +32,20 @@ __pycache__/
 /production/**/*.fbx
 /production/**/*.gltf
 !/production/models/*/model.blend
-!/production/models/*/model.glb
 !/production/models/hero1/armor.blend
 !/production/models/harvest/harvest_lods.blend
 !/production/models/*/assembly/model.blend
-!/production/models/*/assembly/model.glb
 !/production/models/*/parts/*/model.blend
-!/production/models/*/parts/*/model.glb
-!/production/models/*/parts/*/model-left.glb
-!/production/models/*/parts/*/model-right.glb
-/production/models/**/history/v*/**/*.png
+/production/models/**/history/
+/production/models/**/latest/
+/production/models/**/evidence/
+/production/models/**/review.json
+/production/models/*/assembly/????????????????????/
+/production/models/*/spatial/*/projections/
+/production/models/*/spatial/*/review/
+/production/models/**/.publish.lock
+!/production/runtime/hero1/assembly.glb
+!/production/runtime/hero1/vespers.glb
 /assets/models/hero1/armor.glb
 /assets/models/hero1/armor.glb.import
 !/production/runtime/hero1/assembly.glb
@@ -49,11 +55,18 @@ __pycache__/
 /build/
 /assets/models/Ledenary/Hero1/
 
-# Keep music projects and export inputs, skip local audition renders
+# Track production recipes and runtime audio. Recordings and mixes stay local.
 /output/*
 !/output/bgm/
 /output/bgm/*
 !/output/bgm/dawdreamer/
-/output/bgm/dawdreamer/**/*.wav
-!/output/bgm/dawdreamer/Island-01/*.wav
-!/output/bgm/dawdreamer/Wanderer-ABC/*.wav
+!/output/bgm/instruments/
+/output/bgm/instruments/*
+!/output/bgm/instruments/catalog.json
+/output/**/*.wav
+/output/**/*.flac
+/output/**/*.ogg
+/output/**/*.mp3
+/output/**/*.m4a
+/output/**/*.opus
+/screenshots/**/*.wav

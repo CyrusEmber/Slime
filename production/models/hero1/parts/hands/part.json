@@ -24,8 +24,14 @@
     ],
     "scale_mm": 212,
     "opposite_view": "Right",
-    "extra_views": ["Top", "Detail"],
-    "size": [896, 896],
+    "extra_views": [
+      "Top",
+      "Detail"
+    ],
+    "size": [
+      896,
+      896
+    ],
     "lighting": "hero1_part_studio",
     "samples": 16,
     "exposure": 0
@@ -45,7 +51,5 @@
       "mirrored": true
     }
   },
-  "adopted": [
-    "v5"
-  ]
+  "blend_sha256": "c611a40faad9f328c77c95250f7dfec4311b4305ccd3e0f4d58657049f665cc8"
 }

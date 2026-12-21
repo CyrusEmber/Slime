@@ -1,9 +1,6 @@
 {
   "current": "v3",
   "exports": {},
-  "adopted": [
-    "v3"
-  ],
   "preview": {
     "frame": "ashen_dawn/leg_l/rest-m",
     "objects": {
@@ -39,5 +36,6 @@
   "inputs": {
     "registration": "67f2ed7eb6b3753ccda3"
   },
-  "dependencies": {}
+  "dependencies": {},
+  "blend_sha256": "c37ca05b76c709638e1aa6d642e6816510085e3426aeb278144179c75b009762"
 }

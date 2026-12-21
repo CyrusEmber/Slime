@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 if __package__:
     from . import model_catalog as catalog
     from .model_board_index import Inputs, Subject, directory
-    from .model_sync import DraftWatcher
+    from .model_sync import sync
     from .review_media import HERO1_REVIEWS, galleries, hero1_reviews
     from .model_compare import compare, layer, paired_layers
     from .model_progress import progress, review, summarize
@@ -23,7 +23,7 @@ if __package__:
 else:
     import model_catalog as catalog
     from model_board_index import Inputs, Subject, directory
-    from model_sync import DraftWatcher
+    from model_sync import sync
     from review_media import HERO1_REVIEWS, galleries, hero1_reviews
     from model_compare import compare, layer, paired_layers
     from model_progress import progress, review, summarize
@@ -31,8 +31,8 @@ else:
     from model_records import histories, rank as revision_rank
 
 ROOT = Path(__file__).resolve().parents[1]
-BGM = {'/bgm/OKI.wav': '3152-OKI.wav', '/bgm/O.wav': '3152-01/O.wav',
-       '/bgm/K.wav': '3152-01/K.wav', '/bgm/I.wav': '3152-I-122/I.wav'}
+BGM = {'/bgm/OKI.ogg': '3152-OKI.ogg', '/bgm/O.ogg': '3152-01/O.ogg',
+       '/bgm/K.ogg': '3152-01/K.ogg', '/bgm/I.ogg': '3152-I-122/I.ogg'}
 INSTRUMENTS = Path('output/bgm/instruments')
 LAYERS = Path('output/bgm/dawdreamer/Wanderer-ABC/layers')
 MIXES = Path('production/.local/music/wanderer.json')
@@ -283,7 +283,8 @@ def board_data(root, route, query, inputs):
         raise ValueError('Missing part')
     subject = Subject(root, model, part, inputs)
     if route == '/api/history':
-        return dict(versions=subject.history()), {}
+        return dict(versions=subject.history(),
+                    can_generate=bool(subject.config.get('capture') and subject.config.get('preview'))), {}
     tokens = query['key']
     if route != '/api/detail' or not 1 <= len(tokens) <= 2:
         raise ValueError('Select one or two versions')
@@ -329,23 +330,18 @@ class Board(BaseHTTPRequestHandler):
         query = parse_qs(url.query, max_num_fields=4)
         cache = self.server.cache
         entry = cache.get(self.path)
-        status = None
-        if url.path == '/api/history':
-            status = self.server.drafts.status.get((query['model'][0], query['part'][0]))
-        if not entry or entry[3] != status or entry[0].changed():
+        if not entry or entry[0].changed():
             inputs = Inputs()
             data, images = board_data(self.server.root, url.path, query, inputs)
-            if status:
-                data['sync'] = status
             payload = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode()
             etag = '"'+hashlib.sha256(payload).hexdigest()+'"'
-            entry = inputs, payload, etag, status
+            entry = inputs, payload, etag
             self.server.images.update(images)
             cache[self.path] = entry
             if len(cache) > 64:
                 cache.popitem(last=False)
         cache.move_to_end(self.path)
-        _, payload, etag, _ = entry
+        _, payload, etag = entry
         if self.headers.get('If-None-Match') == etag:
             self.send_response(304)
             self.send_header('ETag', etag)
@@ -450,11 +446,22 @@ class Board(BaseHTTPRequestHandler):
             if not safe(path, self.server.root) or not path.is_file():
                 return self.send_error(404)
             self.stream_media(path, 'audio/ogg' if path.suffix == '.ogg' else 'audio/wav')
+        elif self.path == '/api/bgm':
+            folder = self.server.root / 'output/bgm/dawdreamer'
+            available = [url for url, name in BGM.items()
+                         if safe(folder / name, self.server.root) and (folder / name).is_file()]
+            self.send(json.dumps(available).encode())
         elif self.path == '/api/instruments':
             path = self.server.root / INSTRUMENTS / 'catalog.json'
             if not safe(path, self.server.root) or not path.is_file():
-                return self.send_error(404)
-            self.send(path.read_bytes())
+                return self.send(b'[]')
+            items = []
+            for item in json.loads(path.read_text(encoding='utf8')):
+                name = str(item['id']) + '.wav'
+                if (re.fullmatch(r'[0-9]{1,6}\.wav', name) and safe(path.parent / name, self.server.root)
+                        and (path.parent / name).is_file()):
+                    items.append(item)
+            self.send(json.dumps(items).encode())
         elif re.fullmatch(r'/instruments/[0-9]{1,6}\.wav', self.path):
             path = self.server.root / INSTRUMENTS / self.path.rsplit('/', 1)[1]
             if not safe(path, self.server.root) or not path.is_file():
@@ -464,7 +471,7 @@ class Board(BaseHTTPRequestHandler):
             path = self.server.root / 'output/bgm/dawdreamer' / BGM[self.path]
             if not safe(path, self.server.root) or not path.is_file():
                 return self.send_error(404)
-            self.stream_media(path, 'audio/wav')
+            self.stream_media(path, 'audio/ogg')
         elif self.path.startswith(('/image/', '/video/', '/model/')):
             path = self.server.images.get(self.path[7:])
             if not path or not path.is_file() or not safe(path, self.server.root):
@@ -481,7 +488,7 @@ class Board(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (not self.local() or self.headers.get('Origin') != 'http://' + self.headers['Host']
-                or self.headers.get('Content-Type') != 'application/json' or self.path not in ('/review', '/version', '/api/mixes')):
+                or self.headers.get('Content-Type') != 'application/json' or self.path not in ('/review', '/version', '/generate', '/api/mixes')):
             return self.send_error(403)
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -491,6 +498,12 @@ class Board(BaseHTTPRequestHandler):
             with self.server.lock:
                 if self.path == '/api/mixes':
                     return self.send(mixes(self.server.root, name))
+                if self.path == '/generate':
+                    if not isinstance(name,dict) or not all(isinstance(name.get(k),str) for k in ('model','part')):
+                        return self.send_error(400)
+                    result = sync(self.server.root, name['model'], name['part'])
+                    self.server.cache.clear()
+                    return self.send(json.dumps(result).encode())
                 if self.path == '/version':
                     if __package__:
                         from .model_storage import change
@@ -518,12 +531,11 @@ def server(root=ROOT, port=0):
     http = ThreadingHTTPServer(('127.0.0.1', port), Board)
     http.root, http.images, http.lock = root, {}, threading.Lock()
     http.cache = OrderedDict()
-    http.drafts = DraftWatcher(root)
     return http
 
 
 if __name__ == '__main__':
-    with server() as http, http.drafts:
+    with server() as http:
         url = f'http://127.0.0.1:{http.server_port}/'
         print(url, '  Ctrl+C to stop', flush=True)
         webbrowser.open(url)

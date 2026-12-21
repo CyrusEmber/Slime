@@ -1,0 +1,49 @@
+{
+  "environment": {
+    "Python": "3.12",
+    "MuseScore Studio": "MuseSounds",
+    "packages": [
+      "numpy",
+      "soundfile",
+      "mido",
+      "pedalboard",
+      "dawdreamer"
+    ]
+  },
+  "versions": "See docs/design/music.md. Exact unrecorded plugin and package versions must be confirmed on the authoring machine.",
+  "local_root": "production/.local/instruments",
+  "libraries": [
+    "Salamander",
+    "Ganjo",
+    "BassPlugin/app/ABPL2.dll"
+  ],
+  "source_credits": "docs/design/music.md",
+  "recordings": [
+    {
+      "path": "output/bgm/dawdreamer/Island-01/Cello.wav",
+      "instrument": "Muse Strings solo cello",
+      "sha256": "6c23ec713c6c6d764d1ce29d2f7b529537a87df5310cb22216e2ba466ea1ee9d"
+    },
+    {
+      "path": "output/bgm/dawdreamer/Wanderer-ABC/Steel.wav",
+      "instrument": "Acoustic Steel Picked",
+      "sha256": "bf044324311fd310ed44ad0c87968b3653f58f2c62359f762087fac27f707c44"
+    },
+    {
+      "path": "output/bgm/dawdreamer/Wanderer-ABC/Clean.wav",
+      "instrument": "Electric LP - Clean",
+      "sha256": "2e094a50ae9f2df89edfbd22692c1fd96cacde392c2e988f952b9662e8a0b2a8"
+    },
+    {
+      "path": "output/bgm/dawdreamer/Wanderer-ABC/Kit.wav",
+      "instrument": "Big Kit",
+      "sha256": "010baea1ac45144073a1eb32a9d0c7bbf1fb229f92fcea9accd5f70df1b1a992"
+    }
+  ],
+  "steps": [
+    "Restore the four original takes and instrument libraries before rendering.",
+    "python output/bgm/dawdreamer/Island-01/render.py --only wanderer",
+    "python output/bgm/dawdreamer/Wanderer-ABC/render.py --lab",
+    "./tools/with-temp.ps1 { param($scratch) python tools/export_music.py $scratch }"
+  ]
+}

@@ -40,6 +40,10 @@ class ModelBoardTest(unittest.TestCase):
                 profile=dict(frame='hero1/assembly'), files=dict(center=dict(file='center.glb', sha256=sha)))))
             return self.root / 'production/.local/hero1/run' / sha / 'run_front.mp4'
 
+        before, _ = board.board_data(self.root, '/api/history',
+                                    dict(model=['hero1'], part=['run']), board.Inputs())
+        self.assertEqual(before['versions'], [])
+        self.assertFalse((latest/'revision.json').exists())
         movie = refresh('v10')
         movie.parent.mkdir(parents=True)
         movie.write_bytes(b'clip')
@@ -180,16 +184,18 @@ class ModelBoardTest(unittest.TestCase):
         folder = self.root / 'output/bgm/dawdreamer'
         for version in ('3152-01', '3152-I-122'):
             (folder / version).mkdir(parents=True)
-            (folder / version / 'I.wav').write_bytes(version.encode())
+            (folder / version / 'I.ogg').write_bytes(version.encode())
         http = self.enterContext(board.server(self.root))
         threading.Thread(target=http.serve_forever, daemon=True).start()
         self.addCleanup(http.shutdown)
         base = f'http://127.0.0.1:{http.server_port}/bgm/'
-        with urlopen(Request(base+'I.wav', headers={'Range': 'bytes=-3'}), timeout=5) as response:
+        with urlopen(f'http://127.0.0.1:{http.server_port}/api/bgm', timeout=5) as response:
+            self.assertEqual(json.load(response), ['/bgm/I.ogg'])
+        with urlopen(Request(base+'I.ogg', headers={'Range': 'bytes=-3'}), timeout=5) as response:
             self.assertEqual(response.status, 206)
-            self.assertEqual(response.headers['Content-Type'], 'audio/wav')
+            self.assertEqual(response.headers['Content-Type'], 'audio/ogg')
             self.assertEqual(response.read(), b'122')
-        for missing in ('O.wav', '3152-01/I.wav'):
+        for missing in ('O.ogg', '3152-01/I.ogg'):
             with self.assertRaises(HTTPError) as error:
                 urlopen(base+missing, timeout=5)
             self.assertEqual(error.exception.code, 404)
@@ -225,7 +231,7 @@ class ModelBoardTest(unittest.TestCase):
     def test_instrument_catalog_and_seek(self):
         folder = self.root / board.INSTRUMENTS
         folder.mkdir(parents=True)
-        (folder / 'catalog.json').write_text('[{"id":106}]', encoding='utf8')
+        (folder / 'catalog.json').write_text('[{"id":106},{"id":404}]', encoding='utf8')
         (folder / '106.wav').write_bytes(b'RIFFtest')
         (folder / 'other.wav').write_bytes(b'private')
         http = self.enterContext(board.server(self.root))

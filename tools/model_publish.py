@@ -28,7 +28,10 @@ def capture_plan(root, home, model, part, config, parent):
         if not version:
             continue
         rank(version)
-        record = read(local(home, 'history/'+version+'/version.json'))
+        path = local(home, 'history/'+version+'/version.json')
+        if not path.exists():
+            continue
+        record = read(path)
         inherited.extend(c['view'] for c in record.get('cameras', []) if c['pose'] == 'rest')
     target = SimpleNamespace(model=model, part=part, design=config.get('design'),
                              inputs=config.get('inputs', {}))
@@ -64,6 +67,11 @@ def publish(root, model, part, version, blend, changes, evidence, blender, *, au
         portable = automatic and not path.exists()
         if portable:
             path = local(home, 'latest/model.blend')
+            if not path.exists():
+                path = local(home, 'model.blend')
+                if not current(path, config.get('blend_sha256')):
+                    raise ValueError('没有本地草稿或可验证的正式工程')
+                portable = False
         sha = digest(path)
         parent=read(store/'draft.json')['parent'] if (store/'draft.json').exists() else config.get('current')
         existing = None
@@ -74,13 +82,13 @@ def publish(root, model, part, version, blend, changes, evidence, blender, *, au
             if portable and (not existing or existing['version'] != latest_id):
                 raise ValueError('最新工程与版本记录不符')
             if existing:
-                # Never revive a historical or discarded copy on a watcher restart.
+                # Never revive a historical or discarded copy when rendering again.
                 parent = existing['version']
                 unchanged = dict(id=f'{model}/{part}/{parent}', unchanged=True)
-                if (parent != latest_id or parent in config.get('discarded', [])
+                if (existing['inputs'].get('discarded') or parent != latest_id or parent in config.get('discarded', [])
                         or not existing['inputs'].get('capture') or not config.get('capture')):
                     return unchanged
-            changes = ('重渲染' if existing else '草稿自动送审') + (f'（基于 {parent.upper()}）' if parent else '')
+            changes = ('重渲染' if existing else '手动生成评审') + (f'（基于 {parent.upper()}）' if parent else '')
             evidence = ([f'{model}/{part}/{parent}'] if parent else []) + ['sha256:'+sha]
         if not config.get('preview') or not config.get('capture'):
             raise ValueError('缺少部件预览或拍摄配置，请检查 part.json')
@@ -91,7 +99,9 @@ def publish(root, model, part, version, blend, changes, evidence, blender, *, au
         latest = next_version(home,store)
         capture, views = capture_plan(root, home, model, part, config, parent)
         settings=dict(blend_sha256=sha,capture=capture,preview=profile)
-        if existing and all(existing['inputs'].get(k)==v for k,v in settings.items()):
+        if (existing and all(existing['inputs'].get(k)==v for k,v in settings.items())
+                and all(current(local(home,'history/'+parent+'/'+m['path']),m['sha256'])
+                        for m in existing.get('media',[]))):
             return unchanged
         previous='v'+str(rank(latest)-1) if rank(latest)>1 else None
         retry=previous if version=='auto' else version

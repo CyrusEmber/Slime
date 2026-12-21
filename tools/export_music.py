@@ -33,7 +33,7 @@ def export(scratch):
     subprocess.run([sys.executable, '-B', str(SOURCE / 'Island-01/render.py'),
                     '--only', 'birth_music', '--out', str(scratch)], cwd=ROOT, check=True)
     rate = song['sampleRate']
-    encode(scratch / 'BirthMusic.wav', scratch / 'birth.ogg', 62, rate)
+    encode(scratch / 'BirthMusic.flac', scratch / 'birth.ogg', 62, rate)
     for track in TRACKS:
         encode(SOURCE / 'Wanderer-ABC/layers' / (track + '.flac'),
                scratch / (track + '.ogg'), song['duration'], rate)

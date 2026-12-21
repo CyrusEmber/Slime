@@ -121,7 +121,7 @@ class Subject:
                     raise ValueError('Version mismatch')
                 settings = data['inputs']
                 display = settings.get('display', {})
-                state = state_of(self.config, version, latest)
+                state = '未采用' if data['inputs'].get('discarded') else state_of(self.config, version, latest)
                 blocked = bool(settings.get('blocked') or settings.get('external') or not settings.get('blend_sha256'))
                 if state == '候选' and not blocked:
                     snap = snapshot_path(self.home, self.store, version)

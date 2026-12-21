@@ -67,9 +67,6 @@
     }
   ],
   "exports": {},
-  "adopted": [
-    "v1"
-  ],
   "preview": {
     "frame": "ashen_dawn/whole/rest-m",
     "objects": {
@@ -102,7 +99,9 @@
   },
   "baseline": "b_53252e04b5432a009dc7",
   "design": "hero2_fit_05",
-  "prior_registrations": {"silver_hd": "c3904369b6b0b60abb65"},
+  "prior_registrations": {
+    "silver_hd": "c3904369b6b0b60abb65"
+  },
   "inputs": {
     "registration": "6186e90f45372c56998c"
   },
@@ -114,5 +113,6 @@
     "gorget": "v10",
     "shoulder_l": "v7",
     "shoulder_r": "v9"
-  }
+  },
+  "blend_sha256": "c4a5f9752fde850ab9ab91b94e3120cc59615e78576861bd149e09d47f93b8b5"
 }

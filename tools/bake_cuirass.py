@@ -170,7 +170,7 @@ def rebuild(doc, raw, layers, budget):
 
 
 def build(source, folder, scratch, budget=4200):
-    original = Path('production/models/hero1/assembly/latest/center.glb').read_bytes()
+    original = Path('production/models/hero1/assembly/model.glb').read_bytes()
     ref = json.loads((OUTPUT/'assembly.json').read_text())
     previous = json.loads((source.parent/'report.json').read_text(encoding='utf8'))
     if (hashlib.sha256(original).hexdigest() != ref['source_sha256']

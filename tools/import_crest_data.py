@@ -440,7 +440,7 @@ def preserve_ids(value):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
-    parser.add_argument("--output", type=Path, default=Path("screenshots/islet/crest510/settings.json"))
+    parser.add_argument("--output", type=Path, default=Path("production/.local/crest510/settings.json"))
     args = parser.parse_args()
     data = preserve_ids(read(args.package, args.output.parent))
     args.output.parent.mkdir(parents=True, exist_ok=True)

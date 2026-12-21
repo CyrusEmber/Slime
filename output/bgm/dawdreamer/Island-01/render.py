@@ -15,6 +15,7 @@ parser.add_argument('--out', type=Path, default=source, help='Write outputs here
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument('--score', action='store_true')
 mode.add_argument('--only', choices=['birth','wanderer','cello','birth_music'])
+parser.add_argument('--lossless', action='store_true', help='Local FLAC references for sample checks')
 args = parser.parse_args()
 out = args.out
 out.mkdir(parents=True, exist_ok=True)
@@ -114,7 +115,10 @@ def master(name,x,g):
  x[-sr*3:]*=np.linspace(1,0,sr*3)[:,None]**1.6
  print(name,len(x)/sr,rms(x),abs(x).max())
  assert np.isfinite(x).all()
- sf.write(out/(name+'.wav'),x,sr,subtype='PCM_16')
+ if args.lossless or name=='BirthMusic':
+  sf.write(out/(name+'.flac'),x,sr,subtype='PCM_16')
+ else:
+  sf.write(out/(name+'.ogg'),x,sr,subtype='VORBIS',compression_level=.4)
 def midi(name,parts):
  mid=mido.MidiFile(ticks_per_beat=480)
  for c,(label,program,notes) in enumerate(parts):

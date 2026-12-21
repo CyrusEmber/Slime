@@ -60,7 +60,7 @@ The [editable animation rig](../../production/models/hero1/parts/rig/README.md) 
 
 Use the same scratch directory and GPU setup as the cloth probe below. Run `python tools/capture.py --fixed-fps 60 --resolution 1280x720 --script res://tools/probe_hero1_rig.gd` to check that the submitted GLB has a single skeleton, every mesh is skinned and the three garments retain skinning when bound to the GPU cloth solver. The check also measures hem travel under wind.
 
-The survival course places Hero1 beside the kiln on the west terrace. Both the island and the running preview use the newest submitted assembly and separately equipped Vespers. Publishing or restoring either part builds a game GLB and a hash manifest under `production/runtime/hero1/`. The board keeps its original `latest/center.glb`, Blender project and revision history. To regenerate the two game files from the current snapshots, use `python tools/hero1_runtime.py` with NumPy.
+The survival course places Hero1 beside the kiln on the west terrace. The island and running preview use the installed Hero1 assembly and Vespers in `production/runtime/hero1/`. Only explicit adoption updates their GLBs and hash manifests. Submitting or restoring a local candidate leaves both unchanged.
 
 The exporter batches compatible rigid parts and uses meshoptimizer to reorder opaque triangles and vertex fetches. Each attribute follows the same vertex permutation. It preserves oriented triangles, unused seam vertices, material slots with runtime bindings and all UV channels. The current board GLBs contain positions and normals. Cloth coordinates are generated at runtime. Windows exports use Visual Studio x64 C++ tools to compile the three meshoptimizer routines from the source tree prepared by `engine/build.ps1`. The DLL stays in `engine/.build` and is cached by source digest. Running the game from the shipped GLBs needs no compiler.
 
@@ -75,6 +75,8 @@ The texture-free preview omits procedural roughness. For those finishes the shar
 `scripts/hero1_vespers.gd` fits both hands to the island sword at 0.893 and 0.969 m from its tip along local +Y. The walk preview shares the finger pivots and arm fit but keeps its one-handed shoulder carry. The island preserves the sword's steel and emissive crack materials. Both `Vespers/Ash` and the Sunset burst `ShedAsh` alternate dark grey flakes and dark red embers in world space. Keep both counts even for a 1:1 split. Embers pulse independently. `BladeMist` follows the blade in local space and stays out of the burst. Only the point leaves a fine gold arc. Check both wrists, the guard silhouette and the legibility of the cracks from the front and side after a sword or gauntlet revision.
 
 Run `./verify.ps1 hero1_embers` without the model GLBs to check the particle split, mist isolation and cleanup after a failed necklace fitting.
+
+For split Vespers models, `sword.set_reconstruction(value)` clamps progress to 0–1. The silver mesh stays visible. The independent ash mesh uses a local mask from the slanted fracture to the tip. `GatheringAsh` follows the front during reconstruction. Mist and drifting embers fade in behind the moving front. After the blade reaches full length its enamel and embers cool over 1.65 seconds. Sunset can raise both to full brightness during cooling. Both swing previews grow the sword before the cut and retract it during recovery. The empowered pass adds heat inside the same mask. The earlier one-piece asset keeps its original behavior.
 
 In a debug build, press `O` near the kiln to preview 残阳 or `Shift + O` for the same low sweep with ordinary lighting. The island calls `hero.swing_vespers(empowered)` once and ignores overlapping requests until recovery. The pose runs before necklace simulation. The empowered pass lights the pendant, guard and fissures together, records the last 0.48 seconds of the edge path and sheds ash in world space. This is a visual preview with no hit or heat transfer. Run `./verify.ps1 hero1_sunset island_playground` for grip alignment, pose parity, cleanup, repeat casts and restart.
 
@@ -103,3 +105,7 @@ Run `python tools/hero1_cloth_review.py <baseline-frame-directory>` inside the s
 ## Verification
 
 Run `./verify.ps1 presets island_playground` to check property types, preset graphs and both roots. Only the preset test enumerates Godot property lists. `python tools/generate_entries.py --check` detects extra, missing or stale scenes without writing files.
+
+### Rebuilding Hero1 locally
+
+Use `python tools/hero1_runtime.py --part assembly` or `--part vespers` after installing Blender and building the engine. The tool checks the adopted source, intermediate and runtime digests. An unadopted unit retains its packaged GLB. For a separate clean checkout set `SLIME_ENGINE_BUILD` to a trusted existing engine build directory containing the matching meshoptimizer source.

@@ -91,7 +91,7 @@ class ModelEvidenceTest(unittest.TestCase):
         args = self.root, 'hero1', 'knee_hd', 'knee_l', 'left'
         options = dict(master=master, box=[4, 3, 12, 15], mirrored=True, dedicated=True)
         row = register_view(*args, options)
-        dest = self.root / row['directory']
+        dest = self.root / 'temp/model-art' / row['id']
         self.assertTrue(row['dedicated'])
         self.assertEqual(row['source_side'], 'right')
         self.assertEqual(Image.open(dest / 'crop.png').getpixel((0, 0)), (10, 20, 30))
@@ -101,7 +101,7 @@ class ModelEvidenceTest(unittest.TestCase):
         self.assertEqual(register_view(*args, None)['visibility'], 'missing')
         hidden = register_view(*args, options | {'occluded': True})
         self.assertEqual(hidden['visibility'], 'occluded')
-        self.assertIsNone(Image.open(self.root / hidden['directory'] / 'mask.png').getbbox())
+        self.assertIsNone(Image.open(self.root / 'temp/model-art' / hidden['id'] / 'mask.png').getbbox())
         index = dict(model='hero1', design='knee_hd', views=[row])
         index['id'] = key(index)
         path = self.root / 'ref/models/hero1/registration/knee_hd/registered' / (index['id']+'.json')
@@ -113,7 +113,10 @@ class ModelEvidenceTest(unittest.TestCase):
         profile.parent.mkdir(parents=True)
         profile.write_text(json.dumps(dict(design='knee_hd', inputs=revision.inputs)), encoding='utf-8')
         unpinned = SimpleNamespace(**(vars(revision) | {'inputs': {}}))
+        row = dict(row, directory=dest.relative_to(self.root).as_posix())
+        (dest/'registered.png').unlink()
         self.assertEqual(references(self.root, unpinned), {'left': row})
+        self.assertTrue((dest/'registered.png').exists())
         self.assertFalse(unpinned.inputs)
         unpinned.design = 'tripo_v5'
         self.assertEqual(references(self.root, unpinned), {})
@@ -144,7 +147,8 @@ class ModelEvidenceTest(unittest.TestCase):
 
     def test_pilot_context_and_rollback(self):
         root = Path(__file__).resolve().parents[1]
-        if not (root / PRODUCTION / 'ashen_dawn/parts/greave_l/history/v4/version.json').exists():
+        history = root / PRODUCTION / 'ashen_dawn/parts/greave_l/history'
+        if not (history/'v4/legacy/ashen_dawn_04/04-Back.png').is_file():
             self.skipTest('Legacy snapshots not staged locally')
         v4 = resolve(root, 'ashen_dawn', 'greave_l', 'v4')
         v2 = resolve(root, 'ashen_dawn', 'greave_l', 'v2')

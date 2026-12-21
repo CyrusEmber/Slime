@@ -1,0 +1,1 @@
+Keep existing local paths to avoid moving drafts or invalidating evidence hashes. Track the current source digest independently of local history. Validate and stage Hero1 derivatives before replacing adopted files. Roll back if installation fails. A clean checkout can render from an adopted project. Back up local work separately before pulling the migration on another machine.

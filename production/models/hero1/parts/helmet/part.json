@@ -17,8 +17,14 @@
       1046.45
     ],
     "scale_mm": 304,
-    "extra_views": ["Top", "Detail"],
-    "size": [896, 896],
+    "extra_views": [
+      "Top",
+      "Detail"
+    ],
+    "size": [
+      896,
+      896
+    ],
     "lighting": "hero1_part_studio",
     "samples": 16,
     "exposure": 0
@@ -32,7 +38,5 @@
       "mirrored": false
     }
   },
-  "adopted": [
-    "v4"
-  ]
+  "blend_sha256": "39d1e6671734f6883d7d8b42555af158628c04329bb16283550a94c986040e6f"
 }

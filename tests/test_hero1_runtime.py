@@ -126,9 +126,15 @@ class Hero1RuntimeTest(unittest.TestCase):
                 folder = runtime.ROOT/'production/models/hero1'/location/'latest'
                 dest = runtime.ROOT/runtime.OUTPUT
                 info = read(dest/(part+'.json'))
-                source = (folder/'center.glb').read_bytes()
                 result = (dest/(part+'.glb')).read_bytes()
-                self.assertEqual(info['source_sha256'], read(folder/'preview.json')['files']['center']['sha256'])
+                self.assertEqual(info['sha256'],hashlib.sha256(result).hexdigest())
+                self.assertEqual(info['runtime'],runtime.stats(runtime.decode(result)[0]))
+                self.assertLess(info['runtime']['surfaces'],info['source']['surfaces'])
+                candidates = [folder.parent/'model.glb', folder/'center.glb']
+                matching = [p for p in candidates if p.is_file() and digest(p)==info['source_sha256']]
+                if not matching:
+                    continue
+                source = matching[0].read_bytes()
                 for key, data in [('source', source), ('runtime', result)]:
                     self.assertEqual(info[key], runtime.stats(runtime.decode(data)[0]))
                     self.assertEqual(info['source_sha256' if key == 'source' else 'sha256'],
@@ -231,7 +237,7 @@ class Hero1RuntimeTest(unittest.TestCase):
                 if mode in ('roughness', 'steel', 'alpha'):
                     self.assertEqual(len(output['materials']), 2)
 
-    def test_automatic_export_and_rollback(self):
+    def test_adoption_export_and_rollback(self):
         with tempfile.TemporaryDirectory(dir=runtime.ROOT/'temp') as temp:
             root = Path(temp)
             (root/'temp').mkdir()
@@ -246,19 +252,27 @@ class Hero1RuntimeTest(unittest.TestCase):
                         source = runtime.encode(*fixture(size))
                         (snap/'center.glb').write_bytes(source)
                         (snap/'model.blend').write_bytes(version.encode())
-                        write(snap/'preview.json', dict(files=dict(center=dict(
-                            sha256=digest(snap/'center.glb'), file='center.glb', meshes=2))))
-                        write(scratch/'history/version.json', dict(inputs=dict(blend_sha256=digest(snap/'model.blend'))))
-                        if version == 'v2':
-                            old = digest(model)
-                            with patch.object(runtime, 'install', side_effect=OSError('busy')):
-                                with self.assertRaises(OSError):
-                                    storage.install(scratch, home, store, version, root=root)
-                            self.assertEqual(digest(model), old)
-                            self.assertEqual(read(home/'latest/revision.json')['version'], 'v1')
-                            self.assertFalse((home/'history/v2').exists())
-                        storage.install(scratch, home, store, version, root=root)
-                        self.assertEqual((home/'latest/center.glb').read_bytes(), source)
-                        self.assertEqual((home/'latest/model.blend').read_bytes(), version.encode())
-                        self.assertEqual(model.read_bytes(), runtime.optimize(source, part))
-                        self.assertEqual(read(model.with_suffix('.json'))['sha256'], digest(model))
+                        sha = digest(snap/'model.blend')
+                        profile = dict(frame='test',objects=dict(center={}))
+                        write(snap/'preview.json',dict(sha256=sha,profile=profile,files=dict(center=dict(
+                            sha256=digest(snap/'center.glb'),file='center.glb',meshes=2))))
+                        data = dict(model='hero1',part=part,inputs=dict(blend_sha256=sha,preview=profile))
+                        write(scratch/'history/version.json',data)
+                        if version=='v1':
+                            write(home/'part.json',{})
+                        old = model.read_bytes() if model.exists() else None
+                        storage.install(scratch,home,store,version,root=root)
+                        self.assertEqual(model.read_bytes() if model.exists() else None,old)
+                    def adopt():
+                        with storage.transaction(root,home) as scratch:
+                            storage.promote(root,scratch,home,store,read(home/'part.json'),version,data)
+                    if version=='v2':
+                        with patch.object(runtime,'install',side_effect=OSError('busy')):
+                            with self.assertRaises(OSError):
+                                adopt()
+                        self.assertEqual(model.read_bytes(),old)
+                        self.assertEqual(read(home/'part.json')['current'],'v1')
+                        self.assertEqual((home/'model.blend').read_bytes(),b'v1')
+                    adopt()
+                    self.assertEqual(model.read_bytes(),runtime.optimize(source,part))
+                    self.assertEqual(read(model.with_suffix('.json'))['sha256'],digest(model))

@@ -42,7 +42,9 @@
   },
   "capture": {
     "side": "right",
-    "extra_views": ["Top"],
+    "extra_views": [
+      "Top"
+    ],
     "center_mm": [
       -175,
       2,
@@ -112,7 +114,5 @@
       "mirrored": false
     }
   },
-  "adopted": [
-    "v24"
-  ]
+  "blend_sha256": "429a1d4aea85f9af55c01bf29e705ea7c7c98598368464ee9620d389c2767f1d"
 }

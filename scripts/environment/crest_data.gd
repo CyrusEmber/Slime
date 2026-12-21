@@ -2,7 +2,7 @@ extends RefCounted
 ## Normalize the island profile and explicit sample configurations into the same GPU layout.
 
 const ISLAND_PATH := "res://data/island_water/settings.json"
-const DEFAULT_PATH := "res://screenshots/islet/crest510/settings.json"
+const DEFAULT_PATH := "res://data/crest510/settings.json"
 const ORDER := ["DepthLod", "LevelLod", "FlowLod", "DynamicWavesLod", "AnimatedWavesLod",
 	"FoamLod", "AbsorptionLod", "ScatteringLod", "ClipLod", "AlbedoLod", "ShadowLod"]
 const DYNAMIC := 3

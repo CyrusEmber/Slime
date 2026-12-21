@@ -1,12 +1,29 @@
 import json
+import threading
 import tempfile
 import unittest
 from pathlib import Path
 
-from tools import model_board as board
+from unittest.mock import patch
+from urllib.request import urlopen
+
+from tools import check_wanderer, model_board as board
 
 
 class MusicLabTest(unittest.TestCase):
+    def test_absent_recordings_do_not_generate_files(self):
+        http = self.enterContext(board.server(self.root))
+        threading.Thread(target=http.serve_forever, daemon=True).start()
+        self.addCleanup(http.shutdown)
+        for group in ('bgm', 'instruments'):
+            with urlopen(f'http://127.0.0.1:{http.server_port}/api/{group}', timeout=5) as response:
+                self.assertEqual(json.load(response), [])
+        with patch.object(check_wanderer, 'BASE', self.root/'Island-01'), \
+                patch.object(check_wanderer, 'ABC', self.root/'Wanderer-ABC'):
+            with self.assertRaisesRegex(FileNotFoundError, 'Cello.wav.*Steel.wav'):
+                check_wanderer.check(self.root, True)
+        self.assertEqual(list(self.root.iterdir()), [])
+
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.mix = dict(scene=[True, True, False, False], pace='walk', volume=75,

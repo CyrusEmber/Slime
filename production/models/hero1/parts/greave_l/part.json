@@ -17,8 +17,14 @@
       216.2
     ],
     "scale_mm": 411,
-    "extra_views": ["Top", "Detail"],
-    "size": [896, 896],
+    "extra_views": [
+      "Top",
+      "Detail"
+    ],
+    "size": [
+      896,
+      896
+    ],
     "lighting": "hero1_part_studio",
     "samples": 16,
     "exposure": 0
@@ -48,9 +54,6 @@
       "mirrored": false
     }
   },
-  "adopted": [
-    "v5"
-  ],
   "sheets": [
     {
       "label": "评审版",
@@ -132,5 +135,6 @@
         }
       }
     }
-  ]
+  ],
+  "blend_sha256": "318b41d737f46adf4ab647d36239ca0616170ddf4536bb130921940618228128"
 }

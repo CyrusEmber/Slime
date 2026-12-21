@@ -13,6 +13,9 @@ class ReviewViewsTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         for part, version, view in (('whole', 'v1', 'ThreeQuarter'), ('leg_l', 'v3', 'Oblique')):
             with self.subTest(part=part):
+                folder = root/'production/models/ashen_dawn/parts'/part/'history'/version
+                if not (folder/'version.json').exists() or not any(folder.rglob('*.png')):
+                    self.skipTest('Local camera review missing')
                 parent = resolve(root, 'ashen_dawn', part, version)
                 forward = next(c.transform[2] for c in parent.cameras if c.view == view)
                 axis = review_views({}, inherited=[view])[view]
@@ -22,6 +25,8 @@ class ReviewViewsTest(unittest.TestCase):
 
     def test_cuirass_oblique_keeps_the_pinned_side_drawing(self):
         root = Path(__file__).resolve().parents[1]
+        if not (root/'production/models/ashen_dawn/parts/cuirass/history/v3/Front.png').is_file():
+            self.skipTest('Local cuirass review missing')
         parent = resolve(root, 'ashen_dawn', 'cuirass', 'v3')
         original = references(root, parent)
         self.assertNotIn('right12', original)

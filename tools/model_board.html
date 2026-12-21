@@ -223,6 +223,7 @@ button#accept{border-color:#46665d;color:#a6dece}
 <svg viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M16 2 30 10 16 18 2 10Z M2 17 16 25 30 17 M2 24 16 32 30 24 M16 2V18"/></svg>
 <strong>项目对比看板</strong><select id="model" aria-label="切换对比分类"></select>
 <small class="push" id="status"></small>
+<button id="generate" hidden>生成评审图和预览</button>
 <button id="refresh">刷新</button>
 <button id="audioButton" popovertarget="audioMenu">♫ 音频 ▾</button>
 </header>
@@ -258,7 +259,7 @@ button#accept{border-color:#46665d;color:#a6dece}
 <button data-track="O" aria-pressed="false">O　群星苏醒<span>112 BPM · 1:22</span></button>
 <button data-track="K" aria-pressed="false">K　盛夏的微光<span>98 BPM · 1:14</span></button>
 <button data-track="I" aria-pressed="false">I　潮汐之下<span>122 BPM · 1:24</span></button>
-<audio controls preload="none" src="/bgm/OKI.wav" aria-label="配乐试听"></audio>
+<audio controls preload="none" hidden aria-label="配乐试听"></audio>
 <small id="bgmError" role="alert"></small>
 </section>
 <p id="warning" role="alert" hidden></p>
@@ -333,10 +334,10 @@ button#accept{border-color:#46665d;color:#a6dece}
 </main></div>
 <dialog id="guide"><div class="row"><strong>添加对比和版本</strong><button class="push" onclick="this.closest('dialog').close()">关闭</button></div>
 <p>新对比放在 screenshots/review/项目名/v1/、v2/ 等目录，至少两版。同名 PNG、JPG 或 WebP 图片对应同一视角。每版可放一个 motion.mp4，双视频从零秒同步播放，使用左侧进度条控制。</p>
-<p>模型在 <code>production/models/模型/model.json</code> 登记。创建草稿后保存到 <code>production/.local/模型/部件/draft.blend</code>。看板运行时，连续保存停止约 10 秒后自动生成带编号的候选版和 3D 预览。下次启动会补交离线修改。已登记的内容会跳过，当前版本和验收状态保持不变。</p>
+<p>将草稿保存到 <code>production/.local/模型/部件/draft.blend</code>。点击「生成评审图和预览」手动渲染。草稿、候选和评审文件只保存在本机。正式采用才更新游戏资产。</p>
 <p>有预览网格时可选择 3D 对比。只有同侧同坐标系的模型可以联动。灰模用于检查曲面，材质以正式渲染图为准。</p>
 <p>原画放在 <code>ref/models/模型/artwork/</code>，按清单关联视角。支持 Front、Back、Left、Right、Top、Oblique 等视角，支持 PNG、JPG、WebP。</p>
-<p>每 15 秒检查版本变化。B 默认跟随新候选，手动选择后保留所选版本。自动送审需要 Blender 和部件的拍摄、预览配置。可运行 <code>python tools/model.py sync 模型 部件</code> 单独重试。整体试装来自布料试装帧，各部件可能已有更新。</p>
+<p>每 15 秒检查版本变化。B 默认跟随新候选，手动选择后保留所选版本。手动生成需要 Blender 和部件的拍摄、预览配置，也可运行 <code>python tools/model.py sync 模型 部件</code>。整体试装来自布料试装帧，各部件可能已有更新。</p>
 <p>原画按对侧版本匹配。差异显示两图 RGB 绝对差，越亮变化越大，包含光照、背景与机位差异，不能换算为模型尺寸误差。</p></dialog>
 <script>
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
@@ -412,6 +413,7 @@ addEventListener('keydown',event=>{
    const response=await fetch('/api/instruments')
    if(!response.ok)throw Error()
    items=await response.json()
+   if(!items.length){error.textContent='本机暂无乐器试听录音，请恢复 output/bgm/instruments 下的 WAV。';return}
    for(const family of new Set(items.map(s=>s.group)))group.add(new Option(family,family))
    error.textContent=''
    showResults()
@@ -429,13 +431,26 @@ soundtrack.onerror=()=>{
  musicStatus()
  $('#bgmError').textContent='无法播放，请检查本地配乐文件。'
 }
-for(const item of all('#bgm [data-track]'))item.onclick=()=>{
+const auditions=all('#bgm [data-track]')
+for(const item of auditions)item.disabled=true
+fetch('/api/bgm').then(r=>r.json()).then(urls=>{
+ for(const item of auditions){
+  item.disabled=!urls.includes('/bgm/'+item.dataset.track+'.ogg')
+  item.setAttribute('aria-pressed','false')
+ }
+ const first=auditions.find(item=>!item.disabled)
+ if(!first){$('#bgmError').textContent='本机暂无试听录音，请恢复 output/bgm/dawdreamer 下的 OGG。';return}
+ first.setAttribute('aria-pressed','true')
+ soundtrack.src='/bgm/'+first.dataset.track+'.ogg'
+ soundtrack.hidden=false
+}).catch(()=>{$('#bgmError').textContent='无法读取本地配乐目录。'})
+for(const item of auditions)item.onclick=()=>{
  if(item.getAttribute('aria-pressed')==='true'&&!soundtrack.paused&&!soundtrack.error)return soundtrack.pause()
  $('#bgmError').textContent=''
  if(item.getAttribute('aria-pressed')!=='true'||soundtrack.error){
   $('#bgm [aria-pressed=true]').setAttribute('aria-pressed','false')
   item.setAttribute('aria-pressed','true')
-  soundtrack.src='/bgm/'+item.dataset.track+'.wav'
+  soundtrack.src='/bgm/'+item.dataset.track+'.ogg'
  }
  soundtrack.play().catch(error=>{
   if(error.name!=='AbortError'&&!soundtrack.error)$('#bgmError').textContent='请使用下方播放器开始试听。'
@@ -536,6 +551,7 @@ async function chooseModel(id,requested,initialMode,section='model',selection=nu
  model=data.models.find(m=>m.id===id)||data.models[0]
  category=section==='game'?'game':'model'
  part=a=b=activeHistory=activeDetails=activeMenu=null
+ $('#generate').hidden=true
  warn();busy(true)
  try{
   if(!model){menu();return}
@@ -553,7 +569,7 @@ async function chooseModel(id,requested,initialMode,section='model',selection=nu
   const selected=model.parts.find(p=>p.id===requested||p.aliases?.includes(requested))
   if(selected){
    const restored=await choosePart(selected,false,null,selection)
-   if(part?.id===selected.id&&!spatial){
+   if(part?.id===selected.id&&part.versions.length&&!spatial){
     if(initialMode==='embers'&&!$('#embers').hidden)$('#embers').click()
     else if(initialMode==='3d'&&!$('#spatial').hidden){
      if(restored)showSpace()
@@ -583,6 +599,18 @@ function setOptions(){
   }
  }
 }
+$('#generate').onclick=async()=>{
+ const target=part, owner=model
+ if(!target||target.gallery||!confirm('为 '+owner.name+' · '+target.name+' 生成本地评审图和 3D 预览？'))return
+ $('#generate').disabled=true
+ try{
+  const res=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({model:owner.id,part:target.id})})
+  const result=await res.json()
+  if(!res.ok)throw Error(result)
+  if(model===owner&&part===target)await choosePart(target)
+ }catch(e){warn(e.message)}finally{$('#generate').disabled=false}
+}
 async function choosePart(next,keep=false,rows=null,selection=null){
  const op=++epoch
  busy(true);warn()
@@ -590,7 +618,14 @@ async function choosePart(next,keep=false,rows=null,selection=null){
  try{
   const result=rows||await readBoard('history',{model:model.id,part:next.id})
   if(op!==epoch)return
-  if(!result.versions?.length)throw Error(result.sync||'该项目暂无版本，请刷新。')
+  $('#generate').hidden=!!(next.gallery||model.gallery||!result.can_generate)
+  $('main').hidden=!result.versions?.length
+  if(!result.versions?.length){
+   activeHistory=result;activeDetails=null;part={...next,versions:[]};a=b=null
+   menu()
+   warn(next.name+' · 本机暂无评审记录。'+(result.can_generate?'可手动生成评审图和预览。':'请先准备工程和拍摄配置。'))
+   return
+  }
   const candidate=result.versions.find(v=>v.state==='候选'&&!v.blocked)
   const incoming=keep&&followLatest&&candidate&&!activeHistory.versions.some(v=>v.token===candidate.token)
   activeHistory=result;activeDetails=null
@@ -870,7 +905,7 @@ function versionActions(v){
   bar.append(el)
  }
  if(v.state==='候选'){
-  if(!v.can_preview)add('adopt','设为当前')
+  if(!v.can_preview)add('adopt','正式采用')
   add('discard','放弃候选')
  }
  add('recover','从此版恢复')

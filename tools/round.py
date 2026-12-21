@@ -18,7 +18,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 SS_ROOT = ROOT / "screenshots" / "islet"
-REVIEWS = ROOT / "docs" / "diorama-reviews"
+REVIEWS = ROOT / "screenshots" / "diorama-reviews"
 INDEX = REVIEWS / "index.md"
 REFERENCE = ROOT / "ref" / "ref.png"
 TARGETS_FILE = ROOT / "data" / "metric_targets.json"
@@ -125,6 +125,7 @@ def metrics_line(folder, shots):
 @contextmanager
 def index_lock():
     # OS releases the lock if the process exits. Only the short index/publish step is serialized.
+    SS_ROOT.mkdir(parents=True, exist_ok=True)
     with (SS_ROOT / ".round.lock").open("a+b") as lock:
         if os.name == "nt":
             import msvcrt
@@ -138,7 +139,8 @@ def index_lock():
 
 def record_index(label, commit, metrics, publish=None):
     with index_lock():
-        lines = INDEX.read_text(encoding="utf-8").splitlines()
+        INDEX.parent.mkdir(parents=True, exist_ok=True)
+        lines = INDEX.read_text(encoding="utf-8").splitlines() if INDEX.exists() else []
         matches = []
         for i, line in enumerate(lines):
             cells = line.strip("|").split("|")

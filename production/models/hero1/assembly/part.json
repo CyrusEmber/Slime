@@ -68,7 +68,5 @@
       "mirrored": false
     }
   },
-  "adopted": [
-    "v14"
-  ]
+  "blend_sha256": "31d3ef5252e432ed75bf74954b380c74a4762b8113daf14259f08b15a912f3a8"
 }

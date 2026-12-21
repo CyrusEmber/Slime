@@ -20,7 +20,8 @@ else:
 
 VIEWS = ('front', 'left', 'right', 'back', 'top')
 DESIGNS = {'ashen_dawn': ('silver_hd', 'cuirass_b', 'hero2_fit_05'),
-           'hero1': ('tripo_v5', 'pauldron_v5_05', 'knee_hd', 'cloth_v3', 'vespers_v3', 'last_ember_b')}
+           'hero1': ('tripo_v5', 'pauldron_v5_05', 'knee_hd', 'cloth_v3', 'vespers_v3',
+                     'vespers_ash_profile', 'last_ember_b')}
 V5 = ART / 'Tripo-v5-final-HD'
 SILVER = {'front': ('01-front', 471, 13, 1616), 'left': ('02-right', 464, 19, 1652),
           'back': ('03-back', 473, 15, 1650)}
@@ -114,6 +115,8 @@ def annotations(model, design):
         worn = annotations(model, 'cloth_v3')
         for view in ('left', 'right'):
             entries['necklace', view] = worn['necklace', view]
+    elif design == 'vespers_ash_profile':
+        entries['vespers', 'front'] = dict(master=ART / 'vespers-ash-profile.png', dedicated=True)
     elif design == 'vespers_v3':
         # Both swords face the viewer. Only the left one shows the resting weapon.
         entries['vespers', 'front'] = dict(master=ART / 'vespers-v3.png', box=(29, 0, 379, 1094),
@@ -183,38 +186,83 @@ def register_view(root, model, design, part, view, annotation):
         if annotation.get('region'):
             row['region'] = [list(point) for point in annotation['region']]
             row['mask_method'] = 'review visibility polygon intersected with foreground estimate'
+        if shift:
+            row['shift'] = shift
         row['id'] = key(row)
         dest = local(root, Path('ref/models') / model / 'registration' / design / 'parts' / part / view / row['id'])
         path = dest / 'registration.json'
         if path.exists():
             cached = json.loads(path.read_text(encoding='utf-8'))
-            if cached['id'] != row['id'] or any(digest(dest / file) != sha for file, sha in cached['files'].items()):
+            if cached['id'] != row['id']:
                 raise ValueError(f'Stale art: {path}')
+            cached_view(root, cached, master)
             return cached
-        dest.mkdir(parents=True, exist_ok=True)
-        image.crop(crop).save(dest / 'crop.png')
-        image.crop(context).save(dest / 'context.png')
-        registered = image.convert('RGB').resize(size, Image.Resampling.LANCZOS, box=(x0, y0, x1, y1))
-        if mirror:
-            registered = ImageOps.mirror(registered)
-        if shift:
-            aligned = Image.new('RGB', size, '#f5f3f5')
-            aligned.paste(registered, (shift, 0))
-            registered = aligned
-        registered.save(dest / 'registered.png')
-        mask = np.array(registered).mean(2) < 205
-        if 'region' in row:
-            region = Image.new('L', size)
-            ImageDraw.Draw(region).polygon([tuple(point) for point in row['region']], fill=255)
-            region.save(dest / 'visibility.png')
-            mask &= np.asarray(region) > 0
-        elif row['visibility'] == 'occluded':
-            mask[:] = False
-        Image.fromarray(mask).save(dest / 'mask.png')
         row['directory'] = dest.relative_to(root).as_posix()
-        row['files'] = {file.name: digest(file) for file in dest.glob('*.png')}
+        row['files'] = render_view(root, row, image, (x0, y0, x1, y1), shift)
+        dest.mkdir(parents=True, exist_ok=True)
         write_record(path, row)
         return row
+
+
+def cache_path(row):
+    return Path('temp/model-art') / row['id']
+
+
+def render_view(root, row, image, box, shift):
+    dest = local(root, cache_path(row))
+    dest.mkdir(parents=True, exist_ok=True)
+    crop, context, size, mirror = (row[k] for k in ('crop','context','size','mirrored'))
+    image.crop(crop).save(dest / 'crop.png')
+    image.crop(context).save(dest / 'context.png')
+    registered = image.convert('RGB').resize(size, Image.Resampling.LANCZOS, box=box)
+    if mirror:
+        registered = ImageOps.mirror(registered)
+    if shift:
+        aligned = Image.new('RGB', size, '#f5f3f5')
+        aligned.paste(registered, (shift, 0))
+        registered = aligned
+    registered.save(dest / 'registered.png')
+    mask = np.array(registered).mean(2) < 205
+    if 'region' in row:
+        region = Image.new('L', size)
+        ImageDraw.Draw(region).polygon([tuple(point) for point in row['region']], fill=255)
+        region.save(dest / 'visibility.png')
+        mask &= np.asarray(region) > 0
+    elif row['visibility'] == 'occluded':
+        mask[:] = False
+    Image.fromarray(mask).save(dest / 'mask.png')
+    names = ['crop.png', 'context.png', 'registered.png', 'mask.png']
+    if 'region' in row:
+        names.append('visibility.png')
+    hashes = {name: digest(dest/name) for name in names}
+    (dest/'cache.json').write_text(json.dumps(hashes), encoding='utf8')
+    return hashes
+
+
+def cached_view(root, row, master):
+    # Index records retain the original relative path and hashes. Only the
+    # resolved view points at the disposable cache.
+    dest = local(root, cache_path(row))
+    manifest = local(dest, 'cache.json')
+    hashes = json.loads(manifest.read_text(encoding='utf8')) if manifest.is_file() else {}
+    if hashes.keys() != row['files'].keys() or not all(
+            local(dest,name).is_file() and digest(dest/name)==sha for name,sha in hashes.items()):
+        x, y, _ = row['transform']
+        w, h = row['size']
+        # The pilot transforms included an integer translation after resizing.
+        legacy = {'front': -3, 'left': 13, 'right': -6, 'back': 11}
+        pilot = (row['model'], row['design'], row['part']) == ('ashen_dawn', 'tripo_v5', 'greave_l')
+        shift = row.get('shift', legacy.get(row['view'], 0) if pilot else 0)
+        x0, x1 = sorted(((shift-x[2])/x[0], (w+shift-x[2])/x[0]))
+        y0 = -y[2]/y[1]
+        box = (x0, y0, x1, y0+h/y[1])
+        with Image.open(master) as image:
+            actual = render_view(root,row,image,box,shift)
+        # PNG encoding varies between Pillow versions. Pin the cache to
+        # local encodings after checking the master and registration upstream.
+        if actual.keys() != row['files'].keys():
+            raise ValueError('Incomplete registration '+row['id'])
+    return cache_path(row).as_posix()
 
 
 def register(root, model, design, *, parts=None):

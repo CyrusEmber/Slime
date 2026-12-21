@@ -16,11 +16,21 @@
   "capture": {
     "side": "left",
     "opposite_view": "Right",
-    "extra_views": ["Top", "Detail"],
-    "center_mm": [238.23, 19.23, 718],
+    "extra_views": [
+      "Top",
+      "Detail"
+    ],
+    "center_mm": [
+      238.23,
+      19.23,
+      718
+    ],
     "scale_mm": 258,
     "video_scale_mm": 354,
-    "size": [840, 1024],
+    "size": [
+      840,
+      1024
+    ],
     "lighting": "hero1_part_studio",
     "samples": 16,
     "exposure": 0
@@ -45,7 +55,5 @@
       "mirrored": false
     }
   },
-  "adopted": [
-    "v11"
-  ]
+  "blend_sha256": "d3cbf5387e8d9f7cf36152fc1590f9fd1108e4d0819002bcc078aab04c6121c9"
 }

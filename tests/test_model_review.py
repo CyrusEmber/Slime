@@ -27,8 +27,14 @@ PART = 'greave_l'
 BASE = PRODUCTION / MODEL
 
 
+def staged(part, version):
+    home = ROOT/BASE/('assembly' if part=='assembly' else 'parts/'+part)/'history'/version
+    record = home/'version.json'
+    return record.is_file() and all((home/m['path']).is_file() for m in read(record).get('media', []))
+
+
 class LocalEvidenceTest(unittest.TestCase):
-    @unittest.skipUnless((ROOT/BASE/'assembly/history/v6/version.json').is_file(), 'No paired couters')
+    @unittest.skipUnless(staged('assembly', 'v6') and staged('assembly', 'v5'), 'No paired couters')
     def test_couters_have_separate_art_and_match_their_assembly_round(self):
         for side, lateral in (('l', 'Left'), ('r', 'Right')):
             part = 'elbow_' + side
@@ -45,7 +51,7 @@ class LocalEvidenceTest(unittest.TestCase):
                 self.assertTrue(set(row['refs']) <= row['views'].keys())
                 self.assertIn(row['id'], resolve(ROOT, MODEL, 'assembly', f'v{index}').evidence)
 
-    @unittest.skipUnless((ROOT/BASE/'assembly/history/v4/version.json').is_file(), 'No clay assemblies')
+    @unittest.skipUnless(staged('assembly', 'v4') and staged('assembly', 'v3'), 'No clay assemblies')
     def test_clay_assemblies_pin_each_round_and_keep_the_same_b_cuirass(self):
         parts = (set(SILVER_PARTS) | {'greave_l'}) - {'cuirass'}
         self.assertEqual(len(parts), 21)
@@ -73,7 +79,7 @@ class LocalEvidenceTest(unittest.TestCase):
                 self.assertEqual(a['views'].keys(), b['views'].keys())
                 self.assertNotEqual(a['views']['Front'], b['views']['Front'])
 
-    @unittest.skipUnless((ROOT/BASE/'assembly/history/v4/version.json').is_file(), 'No clay assemblies')
+    @unittest.skipUnless(staged('assembly', 'v4') and staged('assembly', 'v3'), 'No clay assemblies')
     def test_numbered_assembly_compares_the_board_drawing_and_both_clay_rounds(self):
         args = (ROOT, MODEL, 'assembly')
         expected = read(ROOT/BASE/'assembly/part.json')['references']['Front']
@@ -86,7 +92,7 @@ class LocalEvidenceTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Stale assembly reference'):
                 compare(*args, 'ref', 'v4', 'front')
 
-    @unittest.skipUnless((ROOT/BASE/'parts/helmet/history/v2/version.json').is_file(), 'Armor rounds not staged')
+    @unittest.skipUnless(staged('helmet', 'v1') and staged('helmet', 'v2'), 'Armor rounds not staged')
     def test_both_armor_rounds_have_the_same_part_art(self):
         parts = set(SILVER_PARTS) | {'greave_l'}
         self.assertEqual(len(parts), 22)
@@ -113,7 +119,7 @@ class LocalEvidenceTest(unittest.TestCase):
                     folder = files[image].parents[1]
                     self.assertEqual((folder.parent.name, folder.name), (part, view.lower()))
 
-    @unittest.skipUnless((ROOT/BASE/'parts/cuirass/history/v3/version.json').is_file(), 'No Morning Wings study')
+    @unittest.skipUnless(staged('cuirass', 'v3'), 'No Morning Wings study')
     def test_cuirass_clay_matches_selected_b_sheet(self):
         query = dict(model=[MODEL], part=['cuirass'], key=['v3', 'sheet-2'])
         detail, files = board_data(ROOT, '/api/detail', query, Inputs())
@@ -162,7 +168,7 @@ class LocalEvidenceTest(unittest.TestCase):
         self.assertTrue(any(gap['state'] == 'stale' for gap in stale['gaps']))
 
 
-@unittest.skipUnless((ROOT / BASE / 'parts/greave_l/history/v4/version.json').exists(), 'Pilot not staged')
+@unittest.skipUnless(staged(PART, 'v4') and staged(PART, 'v2'), 'Pilot not staged')
 class ReviewTest(unittest.TestCase):
     def setUp(self):
         self.old, self.new = [resolve(ROOT, MODEL, PART, v) for v in ('v2', 'v4')]

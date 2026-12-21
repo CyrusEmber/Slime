@@ -168,7 +168,7 @@ python tools/capture.py --script res://tests/test_crest_data.gd
 python tools/capture.py --script res://tools/check_crest_panel.gd
 ```
 
-The importer writes `settings.json`, surface textures, the Albedo logo, Island FBX and example WAV files under `screenshots/islet/crest510/`. Headless checks cover registration, settings and scheduling. Without the package they exercise only scheduling and grid snapping. The graphical data test also runs all nine sample configurations, the Wakes replay and the all-layer fixture when the local data is present.
+The importer writes `settings.json`, surface textures, the Albedo logo, Island FBX and example WAV files under `production/.local/crest510/`. Copy only settings.json, Logomark.png, caustics.png, foam.png and normals.png into `data/crest510/` for the project. Headless checks cover registration, settings and scheduling. Without the package they exercise only scheduling and grid snapping. The graphical data test also runs all nine sample configurations, the Wakes replay and the all-layer fixture when the local data is present.
 
 Create `crest_data.gd` and call `configure` with the imported dictionary and a package-relative path such as `Samples~/Wakes/Prefabs/Wakes_Scene.prefab`. Pass it to `crest_simulation.gd` with `start`. Set the map capacity to the total input pixel count. Inputs are keyed by layer name. A map supplies a world XZ center, width in metres and a square PackedVector4Array in row order. The shadow map stores soft and hard light visibility, distance fade and frustum coverage. Constants provide each map's outside value.
 

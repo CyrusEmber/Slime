@@ -43,6 +43,10 @@ def state_of(config, version, latest):
 def next_version(home, store):
     used = [rank(p.name) for folder in (home/'history',store) for p in folder.glob('v*')
             if p.is_dir() and p.name[1:].isdigit()]
+    if (home/'part.json').is_file():
+        selected = read(home/'part.json').get('current')
+        if selected:
+            used.append(rank(selected))
     return 'v'+str(max(used,default=0)+1)
 
 
@@ -79,18 +83,6 @@ def save_latest(scratch, home, store, version, root=None):
             if digest(local(staged,item['file'])) != item['sha256']:
                 raise ValueError('最新导出摘要不符')
     write(staged/'revision.json',dict(version=version))
-    # The board keeps its source GLB. Only the two rigid island exports have
-    # a separate game derivative. Restoring a revision uses this same path.
-    part = next((name for name in ('assembly', 'vespers')
-                 if root and home == root/unit('hero1', name)), None)
-    if part and (staged/'preview.json').exists():
-        if __package__:
-            from . import hero1_runtime
-        else:
-            import hero1_runtime
-        hero1_runtime.build(staged, part, scratch/'runtime')
-    else:
-        part = None
     target = local(home,'latest')
     prior = None
     if target.exists():
@@ -98,18 +90,12 @@ def save_latest(scratch, home, store, version, root=None):
         rank(old)
         archive = local(store,old)
         previous = read(local(home,'history/'+old+'/version.json'))['inputs']
-        if not current(local(target,'model.blend'), previous['blend_sha256']):
+        if (target/'model.blend').exists() and not current(local(target,'model.blend'), previous['blend_sha256']):
             raise ValueError('原最新工程已改变，无法归档')
         prior = scratch/'previous-latest' if archive.exists() else archive
         target.rename(prior)
     try:
         staged.rename(target)
-        if part:
-            try:
-                hero1_runtime.install(scratch/'runtime', root, part)
-            except Exception:
-                target.rename(staged)
-                raise
     except Exception:
         if prior is not None:
             prior.rename(target)
@@ -183,7 +169,8 @@ def promote(root, scratch, home, store, config, version, data):
     target = local(home,'model.blend')
     if old:
         rank(old)
-        prior = read(local(home,'history/'+old+'/version.json'))['inputs']
+        prior = (dict(blend_sha256=config['blend_sha256']) if config.get('blend_sha256')
+                 else read(local(home,'history/'+old+'/version.json'))['inputs'])
         if digest(target)!=prior['blend_sha256']:
             raise ValueError('当前工程已有修改，请先保存为草稿')
         preserve_current(home,store,config,old,prior,scratch)
@@ -236,8 +223,14 @@ def promote(root, scratch, home, store, config, version, data):
         if file.exists() and digest(file)!=asset['sha256']:
             raise ValueError('当前导出已有修改，无法覆盖')
         old_names.add(name)
-    config.update(current=version,exports=assets)
-    config.setdefault('adopted',[]).append(version)
+    runtime = data['model']=='hero1' and data['part'] in ('assembly','vespers')
+    if runtime:
+        if __package__:
+            from . import hero1_runtime
+        else:
+            import hero1_runtime
+        hero1_runtime.build(snap, data['part'], scratch/'runtime')
+    config.update(current=version, exports=assets, blend_sha256=data['inputs']['blend_sha256'])
     names = [p.name for p in staged.iterdir()]
     installed = []
     try:
@@ -250,12 +243,16 @@ def promote(root, scratch, home, store, config, version, data):
             if name in names:
                 os.replace(staged/name,path)
                 installed.append(path)
-        write(home/'part.json',config)
+        profile_path = home/'part.json'
+        shutil.copyfile(profile_path, before/'part.json')
+        write(profile_path,config)
+        if runtime:
+            hero1_runtime.install(scratch/'runtime', root, data['part'])
     except Exception:
         for path in installed:
             path.rename(staged/path.name)
         for path in before.iterdir():
-            path.rename(home/path.name)
+            os.replace(path, home/path.name)
         raise
 
 
@@ -317,6 +314,7 @@ def change(root, model, part, version, action, blender='blender'):
                 raise ValueError('恢复点改变')
             inputs.pop('migrated',None)
             inputs.update(restored_from=version,previous_current=config.get('current'))
+            inputs.pop('discarded',None)
             data.update(version=new,parent=version,updated_at=datetime.now(timezone.utc).isoformat(),
                         changes='恢复自 '+version.upper())
             inputs['blend']=(store/new/'model.blend').relative_to(root).as_posix()
@@ -342,11 +340,11 @@ def change(root, model, part, version, action, blender='blender'):
             install(scratch,home,store,new,root=root)
             return new
         latest=max(rank(p.parent.name) for p in (home/'history').glob('v*/version.json'))
-        if state_of(config,version,latest)!='候选':
+        if data['inputs'].get('discarded') or state_of(config,version,latest)!='候选':
             raise ValueError('此版本已处理，请从历史恢复为新候选')
         if action=='discard':
-            config.setdefault('discarded',[]).append(version)
-            write(home/'part.json',config)
+            inputs['discarded'] = True
+            write(folder/'version.json',data)
         elif action=='adopt':
             promote(root,scratch,home,store,config,version,data)
         else:
