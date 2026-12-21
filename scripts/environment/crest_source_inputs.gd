@@ -44,7 +44,7 @@ static func collect(data: RefCounted, source: Dictionary) -> Array:
 			# Examples uses a constant opaque texture as the local FFT footprint.
 			input.layer = "AnimatedWavesLod"
 			input.transform = _footprint(pose.origin, pose.basis.x, pose.basis.z)
-			input.value = Vector4(32 * data.fft_size * data.fft_size, data.local_fft.fft_size,
+			input.value = Vector4(data.fft_texels(), data.local_fft.fft_size,
 					data.layers[4]._WaveResolutionMultiplier, 7)
 			input._FeatherWidth = settings._FeatherWidth
 			inputs.append(input)

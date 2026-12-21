@@ -59,6 +59,8 @@ The [island generator](islet-environment.md) binds water to the camera and playe
 
 ## Water settings
 
+See [water performance history](../performance/water/README.md) for FFT and wake measurements, recorded samples and the two repeatable benchmarks. Keep a fresh JSON run for each performance comparison.
+
 The island uses Crest for both playable and review scenes. The water level and physics fixture settings live in `data/environment.json`. The Island profile and surface textures live in `data/island_water/`. Historical captures remain in `screenshots/islet/`.
 
 ## DX12 island preview
@@ -117,7 +119,11 @@ The active camera supplies the corrected XZ centre and height for simulation, su
 
 Players, rigid bodies and the visible surface share the camera cascades. Distant queries can use coarser cells. The camera teleport threshold is 100 m.
 
+Each of the 16 FFT bands has nonzero modes only between −7 and +7 on each axis. The row transform stores those 15 rows after the full spatial output. The column transform supplies zeros for the omitted rows and writes every output texel. The local spectrum starts at `fft_texels()` of the global spectrum. The Island wake pass alternates two scratch slices, reads only the coarser wake and adds the current wake directly to the incident field. The shore distance pass can reuse that storage.
+
 The 16 ocean bands feed nine view cascades. Dynamic Waves maintains nine 384² slices and reprojects their history when the view moves or changes scale. At base scale 4 the finest slice spans 16 m at 1/24 m per cell. After the ambient query, contact displacement combines from coarse to fine and is added once before foam, full queries and rendering. Horizontal and Clamp control the lateral displacement. The default spectrum uses 10 km/h wind. Dynamic Waves uses damping 0.05, Courant number 0.7, horizontal displacement 3 and a clamp of 0.3.
+
+On Island each 8 × 8 group records whether any stored height or vertical velocity is nonzero. Propagation tests the source footprint after reprojection and advection. Empty footprints skip the wave stencil. New impulses, area inputs and coarser wakes still contribute. The renderer dispatches the original grids and skips work within the shader. Dynamic grids with partial groups and area sources as wide as the outer cascade in both axes use dense evaluation. When that input ends the next step rebuilds activity from the last field. Use `start(data, 1, false, false)` for a dense reference in local GPU tests.
 
 The player drives a single SphereWaterInteraction at the body centre with the component defaults (radius 1 m, weight 1). It queries displacement and flow at a diameter of 2 m. Substep travel uses world velocity. Force uses clamped velocity minus sampled current once. Dynamic Waves and Foam handle the contact without a separate crossing impulse, particle system or contact foam source.
 

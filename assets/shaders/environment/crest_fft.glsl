@@ -54,10 +54,9 @@ vec2 spectrum(ivec2 coord,int slice,float facing,float density,float phase) {
 }
 
 
-vec4 wave(ivec2 id,int slice) {
-	ivec2 mode=(id+n/2)%n-n/2;
+vec4 wave(ivec2 mode,int slice) {
 	int band=max(abs(mode.x),abs(mode.y));
-	if (band==0 || band>=8 || (slice<15 && band<4) || p.gravity<=0.0) return vec4(0);
+	if (band==0 || (slice<15 && band<4) || p.gravity<=0.0) return vec4(0);
 	float dk=TAU/(0.5*float(1<<slice));
 	float k=length(vec2(mode))*dk;
 	float octave=clamp(log2(TAU/k)+4.0,0.0,13.0);
@@ -80,11 +79,19 @@ vec4 wave(ivec2 id,int slice) {
 
 void main() {
 	int row=int(gl_WorkGroupID.x),slice=int(gl_WorkGroupID.y);
-	int base=p.table.y+slice*n*n, scratch=16*n*n;
+	int rows=p.table.z;
+	int base=p.table.y+slice*n*n;
+	int scratch=p.table.y+16*n*n+slice*rows*n;
 	int lane=int(gl_LocalInvocationID.x);
 	for (int i=lane;i<n;i+=128) {
 		int rev=int(bitfieldReverse(uint(i)) >> (32-findMSB(n)));
-		line[rev]=p.stage==0 ? wave(ivec2(i,row),slice) : fft[scratch+base+i*n+row];
+		// Store only the nonzero frequency rows. The column FFT still spans all n samples.
+		int mode=i<n/2 ? i : i-n;
+		line[rev]=vec4(0);
+		if (abs(mode)<=rows/2) {
+			if (p.stage==0) line[rev]=wave(ivec2(mode,row-rows/2),slice);
+			else line[rev]=fft[scratch+(mode+rows/2)*n+row];
+		}
 	}
 	barrier();
 	for (int span=1;span<n;span*=2) {
@@ -101,7 +108,7 @@ void main() {
 	}
 	for (int i=lane;i<n;i+=128) {
 		vec4 v=line[i];
-		if (p.stage==0) fft[scratch+base+row*n+i]=v;
+		if (p.stage==0) fft[scratch+row*n+i]=v;
 		else fft[base+i*n+row]=vec4(v.z,v.x,v.w,1);
 	}
 }

@@ -46,7 +46,9 @@ func _run() -> void:
 	_check_contact_bindings(island)
 	_check_queries()
 	if DisplayServer.get_name() != "headless":
+		_check_island_spectrum(island)
 		_check_quiet(island)
+		_check_wake_tiles(island)
 	if OS.get_cmdline_user_args().has("--island-only"):
 		print("ISLAND_RUNTIME_PASS ", not failed)
 		quit(int(failed))
@@ -150,6 +152,12 @@ func _check_examples(source: Dictionary) -> void:
 			_check(bool(data.layers[7]._Enabled), "Scattering override")
 		if name == "Examples_WavePatch":
 			_check(data.spectrum._PowerDisabled.size() == 14 and data.spectrum._Chop == 1.6, "Wind default")
+		if name == "Examples_OverrideGlobalWaves":
+			var inputs := preload("res://scripts/environment/crest_source_inputs.gd").collect(data, source)
+			var patches := inputs.filter(func(item): return item.layer == "AnimatedWavesLod" and item.value.w == 7)
+			_check(patches.size() == 1 and patches[0].value.x == data.fft_texels(), "Local FFT offset")
+			if DisplayServer.get_name() != "headless":
+				_smoke(data, inputs)
 		var cameras := 0
 		for row in source.objects.get(guid, []):
 			if row["class"] == "Camera" and row.enabled and row.get("active", true):
@@ -158,8 +166,9 @@ func _check_examples(source: Dictionary) -> void:
 	_check(source.get("animations", {}).size() == 3, "Example animator bindings")
 
 
-func _smoke(profile: Data) -> void:
+func _smoke(profile: Data, inputs := []) -> void:
 	var sim := Simulation.new()
+	sim.set_inputs(inputs)
 	if not sim.start(profile):
 		_check(false, profile.source_path)
 		sim.close()
@@ -360,6 +369,79 @@ func _check_queries() -> void:
 	preview._accept(fields)
 	_check(preview._samples.is_empty() and preview.rejected == 2, "Delayed generation")
 	owner.free()
+
+
+func _check_island_spectrum(profile: Dictionary) -> void:
+	var settings := profile.duplicate(true)
+	var points := PackedVector4Array([Vector4.ZERO, Vector4(1.25, 2.75, 0, 0)])
+	for side in [32, 64, 128, 256, 512]:
+		settings.shape._Resolution = side
+		var data := Data.new()
+		var sim := Simulation.new()
+		if not data.configure_island(settings) or not sim.start(data):
+			_check(false, "Island FFT setup %d" % side)
+			sim.close()
+			return
+		_check(data.fft_texels() == 16 * side * (side + 15), "Packed FFT rows")
+		_check(sim.submit(1.0 / 60, Vector2.ZERO, 4.0, points), "Island FFT submit")
+		var fields := sim.fetch()
+		_check(fields.size() == points.size() and sim.fft_dispatches == 2, "Island FFT readback")
+		for sample in fields:
+			var incident: Vector4 = sample.after_animated
+			_check(incident.is_finite() and not incident.is_zero_approx(), "Missing wind waves %d" % side)
+			_check(incident.is_equal_approx(sample.AnimatedWavesLod), "Wake pass repeated incident waves")
+		sim.close()
+
+
+func _check_wake_tiles(profile: Dictionary) -> void:
+	var settings := profile.duplicate(true)
+	settings.renderer._FlowLod._Enabled = 1
+	settings.renderer._DepthLod._Enabled = 1
+	var dense := Simulation.new()
+	var tiled := Simulation.new()
+	for sim in [dense, tiled]:
+		var data := Data.new()
+		if not data.configure_island(settings) or not sim.start(data, 1, false, sim == tiled):
+			_check(false, "Wake replay setup")
+			dense.close()
+			tiled.close()
+			return
+		sim.constants.DepthLod = Vector4(-2, 0, 0, 0)
+		sim.constants.FlowLod = Vector4(1.25, -0.25, 0, 0)
+	_check(dense._wake_tiles == 0 and tiled._wake_tiles == 9 * 48 * 48, "Wake tile layout")
+	var points := PackedVector4Array()
+	for x in [-0.34, 0.0, 0.32, 0.35, 0.66, 0.68, 1.0, 20.0]:
+		points.append(Vector4(x, 0, 0, 0))
+	var pulse := [{"position": Vector3(0.32, 0, 0), "velocity": Vector3.DOWN * 2, "radius": 0.36}]
+	var area := [{"layer": "DynamicWavesLod", "transform": Transform3D(Basis.IDENTITY, Vector3(20, 0, 0)),
+			"value": Vector4(1, 0, 0, 0)}]
+	var broad := [{"layer": "DynamicWavesLod", "transform": Transform3D.IDENTITY.scaled(Vector3.ONE * 8192),
+			"value": Vector4(0.02, 0, 0, 0)}]
+	for tick in 40:
+		var zoomed := tick >= 12 and tick < 22
+		var center := Vector2(4.25, -0.5) if zoomed else Vector2.ZERO
+		var sources := pulse if tick in [1, 2, 32] else []
+		for sim in [dense, tiled]:
+			sim.set_inputs(area if tick == 5 else (broad if tick == 21 else []))
+			_check(sim.submit(1.0 / 30 if tick == 12 else 1.0 / 60, center,
+					8.0 if zoomed else 4.0, points, sources), "Wake replay submit")
+		var reference := dense.fetch()
+		var actual := tiled.fetch()
+		if reference.size() != points.size() or actual.size() != points.size():
+			_check(false, "Wake replay readback")
+			break
+		for i in points.size():
+			for key in ["DynamicWavesLod", "AnimatedWavesLod", "after_animated", "FoamLod"]:
+				var value: Vector4 = actual[i][key]
+				_check(value.is_equal_approx(reference[i][key]), "%s at tick %d point %d" % [key, tick, i])
+		if tick == 5:
+			_check(absf(actual.back().DynamicWavesLod.y) > 0, "Distant input wakes a quiet tile")
+		if tick == 10:
+			_check(absf(actual[4].DynamicWavesLod.x) > 0, "Propagation beyond the source tile")
+		if tick in [21, 22]:
+			_check((tiled._before[363 + Data.DYNAMIC].z == 0) == (tick == 21), "Dense source transition")
+	dense.close()
+	tiled.close()
 
 
 func _check_quiet(profile: Dictionary) -> void:

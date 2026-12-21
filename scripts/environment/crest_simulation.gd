@@ -23,6 +23,7 @@ var _rd: RenderingDevice
 var _buffers: Array[RID] = []
 var _programs: Array[Array] = []
 var _before := PackedVector4Array()
+var _wake_tiles := 0
 var _scale := 0.0
 var _pending := false
 var _requests := PackedVector4Array()
@@ -128,7 +129,7 @@ func _separate_dynamic() -> bool:
 	return config.source_path == Data.ISLAND_PATH and config.layers[Data.DYNAMIC]._Enabled
 
 
-func start(data: Data, map_capacity := 1, shared := false) -> bool:
+func start(data: Data, map_capacity := 1, shared := false, use_wake_tiles := true) -> bool:
 	if _rd != null or data.layers.size() != 11:
 		return false
 	config = data
@@ -148,18 +149,25 @@ func start(data: Data, map_capacity := 1, shared := false) -> bool:
 		return false
 	_map_capacity = maxi(1, map_capacity)
 	var scratch := 1
+	_wake_tiles = 0
 	if _shared and maps.has("DepthLod"):
 		scratch = 2 * maps.DepthLod.pixels.size()
-	# Crest's temporary DynamicWavesTarget has the Animated Waves layout.
+	# Each cascade only reads its coarser neighbour before publishing its own sum.
 	if _separate_dynamic():
 		var side: int = config.layers[Data.WAVES].size_px
-		scratch = maxi(scratch, config.slices * side * side)
+		scratch = maxi(scratch, 2 * side * side)
+		# Only full 8x8 workgroups can synchronize during history publication.
+		var dynamic_side: int = config.layers[Data.DYNAMIC].size_px
+		if use_wake_tiles and dynamic_side % 8 == 0:
+			_wake_tiles = config.slices * (dynamic_side >> 3) * (dynamic_side >> 3)
 	for layer in config.layers:
 		if layer._Enabled and layer._Blur:
 			scratch = maxi(scratch, mini(4, config.slices) * layer.size_px * layer.size_px)
-	var extra_size: int = config.local_fft.fft_size if config.local_fft else 0
-	var counts := [424 + 4 * MAX_SPHERES + INPUT_STRIDE * MAX_INPUTS + 14 + 2 * 1024, config.texels, config.history_texels,
-			32 * (config.fft_size * config.fft_size + extra_size * extra_size), 12 * MAX_QUERIES, _map_capacity, scratch]
+	var fft_texels := config.fft_texels()
+	if config.local_fft:
+		fft_texels += config.local_fft.fft_texels()
+	var counts := [424 + 4 * MAX_SPHERES + INPUT_STRIDE * MAX_INPUTS + 14 + 2 * 1024, config.texels, config.history_texels + _wake_tiles,
+			fft_texels, 12 * MAX_QUERIES, _map_capacity, scratch]
 	for count in counts:
 		var bytes := maxi(1, count) * 16
 		var buffer := _rd.storage_buffer_create(bytes)
@@ -274,6 +282,7 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 			pixels.append_array(bed.pixels)
 	_write(5, pixels)
 	_static_maps_uploaded = _shared
+	params[363 + Data.DYNAMIC].z = config.history_texels if _wake_tiles else 0
 	params[363 + Data.DYNAMIC].w = float(_separate_dynamic())
 	# Foam input uses XY. Z scales solver injection and W retains depth-based shoreline foam.
 	params[363 + Data.FOAM].z = shallow_foam_gain
@@ -348,6 +357,11 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 			params.append(Vector4(item.get("_Weight", 1.0), item.get("_FeatherWidth", 0),
 					item.get("_Blend", 0), item.get("_Primitive", 3)))
 			var size := pose.basis.get_scale().abs()
+			# A source spanning the outer cascade leaves little empty water to skip.
+			if i == Data.DYNAMIC and _wake_tiles:
+				var outer := params[11 + Data.MAX_SLICES * i + config.slices - 1]
+				if minf(size.x, size.z) >= outer.w:
+					params[363 + Data.DYNAMIC].z = 0
 			params.append(Vector4(pose.origin.x, pose.origin.z, size[size.max_axis_index()],
 					float(item.get("_Inverted", false))))
 	if not config.swell_waves.is_empty():
@@ -466,13 +480,14 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 			var side: int = n if index == 0 else config.local_fft.fft_size
 			if not side:
 				continue
-			var start := 0 if index == 0 else 32 * n * n
+			var start := 0 if index == 0 else config.fft_texels()
 			for stage in 2:
 				var fft := PackedInt32Array([side, stage]).to_byte_array()
 				fft.append_array(PackedFloat32Array([time, config.gravity]).to_byte_array())
-				fft.append_array(PackedInt32Array([341 if index == 0 else extra_index, start, 0, 0]).to_byte_array())
+				var table := 341 if index == 0 else extra_index
+				fft.append_array(PackedInt32Array([table, start, Data.FFT_ROWS, 0]).to_byte_array())
 				fft_dispatches += 1
-				_dispatch(list, fft, side, 16, 1)
+				_dispatch(list, fft, Data.FFT_ROWS if stage == 0 else side, Data.FFT_BANDS, 1)
 	_bind(list, 1)
 	var shift := 0 if _scale == 0.0 else roundi(log(scale / _scale) / log(2.0))
 	var foam := config.layers[Data.FOAM]
@@ -513,6 +528,13 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 		var persistent := i in Data.PERSISTENT
 		var count := counts[i]
 		var groups := ceili(layer.size_px / 8.0)
+		if i == Data.DYNAMIC and params[363 + i].z > 0 \
+				and not _before.is_empty() and _before[363 + i].z == 0:
+			# Rebuild activity from the last dense result before reading its history.
+			push.encode_s32(0, i)
+			push.encode_s32(4, -1)
+			push.encode_s32(8, 1)
+			_dispatch(list, push, groups, groups, config.slices)
 		for step in maxi(1, count):
 			push.encode_s32(0, i)
 			push.encode_s32(4, -1)
@@ -554,9 +576,6 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 					for slice in range(config.slices - 1, -1, -1):
 						push.encode_s32(4, slice)
 						_dispatch(list, push, groups, groups, 1)
-					push.encode_s32(4, -1)
-					push.encode_s32(8, -4)
-					_dispatch(list, push, groups, groups, config.slices)
 			else:
 				_dispatch(list, push, groups, groups, config.slices)
 			if layer._Blur and scale < 32.0 and step + 1 == maxi(1, count):

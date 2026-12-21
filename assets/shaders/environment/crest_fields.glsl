@@ -42,10 +42,14 @@ int address(int layer,int slice,ivec2 cell,bool old){
 	int n=sizeOf(layer);
 	return int(old?cfg[layer].z:cfg[layer].y)+(slice*n+cell.y)*n+cell.x;
 }
+int wakeAddress(int slice,ivec2 cell){
+	int n=sizeOf(WAVES);
+	return ((slice&1)*n+cell.y)*n+cell.x;
+}
 vec4 readAt(int layer,int slice,ivec2 cell,bool old){
 	cell=clamp(cell,ivec2(0),ivec2(sizeOf(layer)-1));
+	if(layer==WAVES && p.pass.z==-3) return blur[wakeAddress(slice,cell)];
 	int i=address(layer,slice,cell,old);
-	if(layer==WAVES && p.pass.z==-3) return blur[i-int(cfg[WAVES].y)];
 	return old?history[i]:field[i];
 }
 vec4 sampleGrid(int layer,int slice,vec2 at,bool old){
@@ -94,6 +98,33 @@ float profile(float x){
 }
 bool inReach(vec2 at);
 vec2 riverUV(vec2 at);
+// One flag per 8x8 workgroup, appended to the history allocation. Published
+// after inputs, quantization and any blur, before the next step or composition.
+shared uint tileActive;
+int tileBase(){return int(cfg[363+DYNAMIC].z);}
+int tileIndex(int s,ivec2 tile){
+	int n=sizeOf(DYNAMIC)/8;
+	return tileBase()+(s*n+tile.y)*n+tile.x;
+}
+void publishWakeTile(int s,vec2 state){
+	if(gl_LocalInvocationIndex==0) tileActive=0u;
+	barrier();
+	if(any(notEqual(state,vec2(0)))) atomicOr(tileActive,1u);
+	barrier();
+	if(gl_LocalInvocationIndex==0)
+		history[tileIndex(s,ivec2(gl_WorkGroupID.xy))]=vec4(float(tileActive),0,0,0);
+}
+bool wakeNearby(int s,vec4 g,vec2 pos){
+	if(tileBase()==0) return true;
+	// The five-point stencil plus bilinear interpolation fits within three
+	// cells of its centre, spanning at most two tiles along each axis.
+	int n=sizeOf(DYNAMIC);
+	vec2 cell=((pos-g.xy)/g.w+0.5)*float(n);
+	ivec2 a=ivec2(clamp(cell-3.0,0.0,float(n-1)))/8;
+	ivec2 b=ivec2(clamp(cell+3.0,0.0,float(n-1)))/8;
+	return history[tileIndex(s,a)].x+history[tileIndex(s,b)].x+
+		history[tileIndex(s,ivec2(a.x,b.y))].x+history[tileIndex(s,ivec2(b.x,a.y))].x>0.0;
+}
 float acceleration(int s,vec2 at,float wl){
 	float a=0.0;
 	for (int j=0;j<p.sizes.z;j++){
@@ -118,13 +149,14 @@ vec4 advanceWave(int s,int prev,vec2 at,vec2 flow,float dt){
 	float inputWeight=sat(min(edgeNow.x,edgeNow.y)*10.0);
 	float impulse=dt*inputWeight*acceleration(s,at,2.0*dx);
 	int sourceSlice=s+int(p.state.x);
+	vec4 source=grid(DYNAMIC,prev,true);
+	vec2 pos=at-flow*dt;
+	if(sourceSlice<0 || sourceSlice>=p.sizes.x || !wakeNearby(prev,source,pos)) return vec4(0,impulse,0,0);
 	float depth=depthAt(s,at);
 	// The generated reach sits above sea level. Its solver already owns the
 	// live water column, including dry banks. Use that depth for wakes only.
 	if(inReach(at)) depth=textureLod(riverLiquid,riverUV(at),0.0).x;
-	if (depth<=0.0 || sourceSlice<0 || sourceSlice>=p.sizes.x) return vec4(0,impulse,0,0);
-	vec4 source=grid(DYNAMIC,prev,true);
-	vec2 pos=at-flow*dt;
+	if (depth<=0.0) return vec4(0,impulse,0,0);
 	vec2 edge=0.5-abs(pos-source.xy)/source.w;
 	float feather=sat(min(edge.x,edge.y)*10.0);
 	vec2 q=sampleGrid(DYNAMIC,prev,pos,true).xy;
@@ -188,6 +220,7 @@ vec3 ambient(int s,vec2 at,float dx){
 }
 // Cascade.hlsl SampleDynamicWavesDisplacement
 vec3 dynamicDisplacement(int s,vec2 at){
+	if(!wakeNearby(s,grid(DYNAMIC,s,false),at)) return vec3(0);
 	vec3 result=vec3(0);
 	vec2 h=vec2(grid(DYNAMIC,s,false).z,0);
 	vec2 grad=vec2(getField(DYNAMIC,s,at+h).x-getField(DYNAMIC,s,at-h).x,
@@ -535,7 +568,9 @@ void main(){
 		return;
 	}
 	if(p.pass.z==1){
-		history[address(layer,s,pixel,true)]=field[index];
+		vec4 value=field[index];
+		history[address(layer,s,pixel,true)]=value;
+		if(layer==DYNAMIC && tileBase()>0) publishWakeTile(s,value.xy);
 		return;
 	}
 	int prev=clamp(s+int(p.state.x),0,p.sizes.x-1);
@@ -571,11 +606,10 @@ void main(){
 	if(p.pass.z==-3){
 		vec3 wave=dynamicDisplacement(s,at);
 		if(s+1<p.sizes.x) wave+=getField(WAVES,s+1,at).xyz;
-		blur[index-int(cfg[WAVES].y)]=encodeField(WAVES,vec4(wave,0));
-		return;
-	}
-	if(p.pass.z==-4){
-		field[index]=encodeField(WAVES,field[index]+blur[index-int(cfg[WAVES].y)]);
+		// Only the next finer dispatch needs the wake alone. Never feed ambient waves back.
+		vec4 wake=encodeField(WAVES,vec4(wave,0));
+		if(s>0) blur[wakeAddress(s,pixel)]=wake;
+		field[index]=encodeField(WAVES,field[index]+wake);
 		return;
 	}
 	if(p.pass.z==-1){

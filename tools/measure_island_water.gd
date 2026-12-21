@@ -1,14 +1,33 @@
 extends SceneTree
 ## Run with capture.py --fixed-fps 60 --script ... -- label
 
+const Data := preload("res://scripts/environment/crest_data.gd")
+const Solver := preload("res://scripts/environment/crest_simulation.gd")
+const RUNS := "res://docs/performance/water/runs/"
+
 func _initialize() -> void:
 	_run.call_deferred()
 
 
 func _run() -> void:
-	var label := OS.get_cmdline_user_args()[0]
-	if not label.is_valid_filename() or label in [".", ".."]:
+	var args := OS.get_cmdline_user_args()
+	var label := args[0] if not args.is_empty() else ""
+	if not label.is_valid_filename() or label in ["", ".", ".."] or label.begins_with("--"):
+		push_error("Supply a fresh water measurement label.")
 		quit(1)
+		return
+	if (args.size() == 1 or args.has("--wake-benchmark")) and FileAccess.file_exists(RUNS + label + ".json"):
+		push_error("Water record already exists for " + label)
+		quit(1)
+		return
+	if args.has("--wake-benchmark"):
+		var single := _measure_wakes(false)
+		var broad := _measure_wakes(true)
+		var ok := not single.is_empty() and not broad.is_empty() and _save_run(label, {
+			"kind": "local_solver", "step_hz": 60, "queries": 3, "scale": 4,
+			"warmup_steps_per_path": 100, "alternating_batch_size": 50,
+			"single_sphere": single, "broad_source": broad})
+		quit(int(not ok))
 		return
 	seed(2485)
 	var entry := preload("res://scenes/play_test.tscn").instantiate()
@@ -82,10 +101,6 @@ func _run() -> void:
 			ages.append(Engine.get_physics_frames() - result.tick)
 	print("ISLAND ", RenderingServer.get_video_adapter_name(), " ", root.size, " ", entry.get_node("Islet").weather_preset,
 			" peak bytes ", peak, " samples ", ages.size(), " phase ", sea._elapsed)
-	for series in [cpu, gpu, ages]:
-		series.sort()
-		if not series.is_empty():
-			print("p50/p95/max ", series[series.size() / 2], " ", series[floori(0.95 * series.size())], " ", series.back())
 	print("ISLAND_GPU buffer_bytes=", preview._sim.buffer_bytes, " fft=", preview._sim.fft_dispatches,
 			" rejected=", preview.rejected, " dropped=", preview.dropped)
 	var path := "res://screenshots/islet/" + label + ".png"
@@ -93,7 +108,93 @@ func _run() -> void:
 		quit(1)
 		return
 	var saved := root.get_texture().get_image().save_png(path)
-	quit(int(saved != OK or ages.size() != 120))
+	var ok := saved == OK and ages.size() == 120 and _save_run(label, {
+		"kind": "island_viewport", "resolution": [root.size.x, root.size.y], "seed": 2485,
+		"weather": entry.get_node("Islet").weather_preset, "layers": layers, "warmup_frames": 60,
+		"cpu_ms": _series(cpu), "gpu_ms": _series(gpu), "query_age_ticks": _series(ages),
+		"peak_video_memory_bytes": peak, "solver_buffer_bytes": preview._sim.buffer_bytes,
+		"fft_dispatches": preview._sim.fft_dispatches, "rejected": preview.rejected,
+		"dropped": preview.dropped, "screenshot": path})
+	quit(int(not ok))
+
+
+func _series(samples: Array) -> Dictionary:
+	var ordered := samples.duplicate()
+	ordered.sort()
+	var count := ordered.size()
+	var p50 = ordered[count / 2]
+	var p95 = ordered[floori(0.95 * count)]
+	print("p50/p95/max ", p50, " ", p95, " ", ordered.back())
+	return {"count": count, "p50": p50, "p95": p95, "max": ordered.back(),
+			"mean": float(samples.reduce(func(a, b): return a + b)) / count, "samples": samples}
+
+
+func _save_run(label: String, report: Dictionary) -> bool:
+	var path := RUNS + label + ".json"
+	if FileAccess.file_exists(path) or DirAccess.make_dir_recursive_absolute(RUNS) != OK:
+		push_error("Cannot create a fresh water record at " + path)
+		return false
+	var hashes := {}
+	for source in [Data.ISLAND_PATH, "res://scripts/environment/crest_simulation.gd",
+			"res://scripts/environment/crest_data.gd", Solver.FFT.resource_path,
+			Solver.FIELDS.resource_path, get_script().resource_path]:
+		hashes[source] = FileAccess.get_sha256(source)
+	report.merge({"schema": 1, "label": label, "utc": Time.get_datetime_string_from_system(true) + "Z",
+			"godot": Engine.get_version_info().string, "gpu": RenderingServer.get_video_adapter_name(),
+			"driver": RenderingServer.get_current_rendering_driver_name(),
+			"renderer": RenderingServer.get_current_rendering_method(), "source_sha256": hashes})
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if not file:
+		push_error("Cannot open " + path)
+		return false
+	file.store_line(JSON.stringify(report))
+	file.flush()
+	var saved := file.get_error() == OK
+	file.close()
+	if saved:
+		print("WATER_RECORD ", path)
+	return saved
+
+
+func _measure_wakes(broad: bool) -> Dictionary:
+	var profile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Data.ISLAND_PATH))
+	var solvers: Array[Solver] = [Solver.new(), Solver.new()]
+	var report := _compare_wakes(profile, solvers, broad)
+	for sim in solvers:
+		sim.close()
+	return report
+
+
+func _compare_wakes(profile: Dictionary, solvers: Array[Solver], broad: bool) -> Dictionary:
+	var points := PackedVector4Array([Vector4(7.25, -1.5, 0, 0), Vector4.ZERO, Vector4(1.25, 2.75, 0, 0)])
+	var pulse := [{"position": Vector3.ZERO, "velocity": Vector3(1, -1, 0), "radius": 1.0}]
+	for idx in 2:
+		var data := Data.new()
+		if not data.configure_island(profile) or not solvers[idx].start(data, 1, false, idx == 1):
+			push_error("Wake benchmark setup failed")
+			return {}
+		if broad:
+			solvers[idx].set_inputs([{"layer": "DynamicWavesLod", "value": Vector4(0.02, 0, 0, 0),
+					"transform": Transform3D.IDENTITY.scaled(Vector3.ONE * 8192.0)}])
+	var samples := [[], []]
+	for batch in 22:
+		for idx in ([0, 1] if batch % 2 == 0 else [1, 0]):
+			var sim := solvers[idx]
+			for step in 50:
+				var begin := Time.get_ticks_usec()
+				if not sim.submit(1.0 / 60, Vector2.ZERO, 4.0, points, pulse):
+					push_error("Wake benchmark submission failed")
+					return {}
+				var values := sim.fetch()
+				var elapsed := Time.get_ticks_usec() - begin
+				if values.size() != points.size() or not values[0].AnimatedWavesLod.is_finite():
+					push_error("Wake benchmark readback failed")
+					return {}
+				if batch >= 2:
+					samples[idx].append(elapsed)
+	print("WAKE_BENCHMARK broad=", broad, " dense then automatic in microseconds")
+	return {"dense_us": _series(samples[0]), "automatic_us": _series(samples[1]),
+			"dense_buffer_bytes": solvers[0].buffer_bytes, "automatic_buffer_bytes": solvers[1].buffer_bytes}
 
 
 func _dive(island: Node, sea: Node, label: String) -> bool:

@@ -11,6 +11,9 @@ const FOAM := 5
 const SHADOW := 10
 const PERSISTENT := [DYNAMIC, FOAM, SHADOW]
 const MAX_SLICES := 15
+const FFT_BANDS := 16
+# Only signed modes -7 through 7 can contribute to the first transform.
+const FFT_ROWS := 15
 
 var records: Array = []
 var renderer: Dictionary
@@ -162,6 +165,11 @@ func _configure_fft(data: Dictionary) -> bool:
 	else:
 		spectrum = data.assets[guid].settings
 	return _valid_fft()
+
+
+func fft_texels() -> int:
+	# Full spatial output followed by packed intermediate rows.
+	return FFT_BANDS * fft_size * (fft_size + FFT_ROWS)
 
 
 func _valid_fft() -> bool:

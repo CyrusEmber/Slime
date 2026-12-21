@@ -3,6 +3,7 @@
 !/temp/.gdignore
 *.tmp
 screenshots/
+/docs/performance/water/runs/
 *.mp4
 /docs/diorama-reviews/
 /*.unitypackage
