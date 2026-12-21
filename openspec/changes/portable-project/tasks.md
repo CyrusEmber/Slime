@@ -5,5 +5,5 @@
 - [x] 1.4 Verify the clean staged tree and commit without unrelated work.
 ## 2. Git maintenance
 - [x] 2.1 Verify backup and clean inactive Git temporary files.
-- [ ] 2.2 Compact obsolete binary history and compare retained tips in isolation.
+- [x] 2.2 Compact obsolete binary history and compare retained tips in isolation.
 - [ ] 2.3 Owner acceptance before remote publication.

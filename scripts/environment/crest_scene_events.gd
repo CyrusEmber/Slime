@@ -25,7 +25,13 @@ func configure(rows: Array, source: Dictionary, checking: bool) -> void:
 		elif row["class"] == "AudioSource":
 			var player := AudioStreamPlayer.new()
 			var path: String = source.paths[s.m_audioClip.guid]
-			var folder := preload("res://scripts/environment/crest_data.gd").DEFAULT_PATH.get_base_dir()
+			var folder := "res://production/.local/crest510"
+			if not FileAccess.file_exists(folder.path_join(path.get_file().get_basename() + ".wav")):
+				if FileAccess.file_exists("res://screenshots/islet/crest510/" + path.get_file().get_basename() + ".wav"):
+					folder = "res://screenshots/islet/crest510"
+				else:
+					player.free()
+					continue
 			var wav := AudioStreamWAV.load_from_file(folder.path_join(path.get_file().get_basename() + ".wav"))
 			if not wav:
 				player.free()

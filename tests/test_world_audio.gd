@@ -91,7 +91,15 @@ func _run() -> void:
 	await _ticks(60)
 	_check("longer_reach", surf.playing and surf.volume_linear > 0.05)
 	Sounds.reset_cue("surf")
-	state.spawn("primitive", Vector3(-27.2, 0.55, 28.1))
+	# Use the generated shoreline so changes to island scale do not put this probe inland.
+	var landscape := island.get_node("SurvivalLandscape")
+	var open_beach: Vector2 = beach
+	for point: Vector2 in island._coastline:
+		if landscape.canopy_distance(point) > landscape.canopy_distance(open_beach):
+			open_beach = point
+	_check("open_beach_location", island.coast_distance(open_beach) <= Sounds.distances("surf").x
+			and landscape.canopy_distance(open_beach) >= Sounds.distances("canopy").y)
+	state.spawn("primitive", Vector3(open_beach.x, island.height_at(open_beach.x, open_beach.y) + 0.55, open_beach.y))
 	await _ticks(95)
 	_check("open_beach", not trees.playing and surf.volume_linear > 0.25)
 	if record:

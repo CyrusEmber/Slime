@@ -101,9 +101,15 @@ func _run() -> void:
 						"_WaveFoamStrength": 1.0, "_WaveFoamCoverage": 0.55, "_FilterWaves": 2.0}, true)
 			else:
 				imported.settings.merge({"_Damping": 0.05, "_CourantNumber": 0.7, "_HorizontalDisplace": 3.0}, true)
+		if layer == Data.WAVES:
+			_check(is_equal_approx(imported._AttenuationInShallows, 0.95), "Crest shallow attenuation")
+			imported._AttenuationInShallows = 0.35
 		_check(actual.layers[layer] == imported, "Island layer settings " + Data.ORDER[layer])
 	# The runtime converts absorption from XYZ to RGB during configuration.
-	_check(island.material == source.surface_defaults, "Default surface material")
+	var material: Dictionary = source.surface_defaults.duplicate()
+	_check(is_equal_approx(material._Crest_CausticsStrength, 3.2), "Crest caustics strength")
+	material._Crest_CausticsStrength = 0.35
+	_check(island.material == material, "Island surface material")
 	_check(actual.spectrum == source.default_spectrum, "Default spectrum")
 	_check(data.layers[3].size_px == 384 and data.layers[3].settings._Damping == 0, "Wakes overrides")
 	_check(data.layers[5]._SimulationFrequency == 30 and not data.layers[2]._Enabled, "Wakes flags")
