@@ -1,0 +1,22 @@
+Slime | Element themes 01 | 12 bars, 6/8, dotted quarter 80
+water-stone-fire.mp3 | Water 0:00 | Stone 0:20 | Fire 0:40
+
+Water: Muse Woodwinds Flute 2 (119) and Etherealwinds Harp II Community Edition
+by Etherealwinds and Versilian Studios, Iona Celtic harp.
+Stone: Muse Woodwinds Bassoon (133) and Karoryfer Lecolds Horse Pulse
+plucked bass tagelharpa (2022, CC0, local instrument library).
+Fire: Muse Strings violin (104) and Ganjo six-string banjo by itsclipping
+(CC0, https://github.com/sfzinstruments/ganjo).
+All three: Salamander Grand Piano by Alexander Holm, Yamaha C5.
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Sample processing includes onset alignment, pitch and level adjustment,
+articulation envelopes, room reflections and stereo mixing.
+
+From the Slime root, run python -B output/bgm/dawdreamer/element-themes-01/score.py.
+Render each .musicxml through MuseScore 4 with --sound-profile MuseSounds
+and output the matching <name>-lead.wav at 44100 Hz. Check --tracks-diff
+against the instrument names and IDs above before mixing.
+Run python -B output/bgm/dawdreamer/element-themes-01/render.py.
+Uses NumPy, soundfile, 3152-piano-01/render.py and production/.local/instruments.
+Keep the lead WAVs and MP3 audition files local.

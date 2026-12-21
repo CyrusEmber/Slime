@@ -69,15 +69,34 @@ func _run() -> void:
 	if recording:
 		record = _start_recording()
 	Input.action_press("move_right")
-	await _ticks(46)
+	var slime := state.body.get_node("Slime") as Node
+	var kick := 0.0
+	var glide := 0.0
+	for tick in 46:
+		await physics_frame
+		if slime.motion_sample.get("swim_push", 0.0) > 12.0:
+			kick = maxf(kick, swim.volume_linear)
+		elif tick >= 30:
+			glide = maxf(glide, swim.volume_linear)
+	_check("swim_push", glide > 0.0 and kick > 2.0 * glide)
 	_check("swim", swim.playing and swim.volume_linear > 0.1 and not dive.playing and not land.playing)
 	var level := swim.volume_db
 	Sounds.tune("swim", Sounds.db("swim") - 6.0, -12.0)
 	_check("swim_mix", is_equal_approx(swim.volume_db, level - 6.0) and swim.pitch_scale < 0.65)
 	Sounds.reset_cue("swim")
-	await _ticks(8)
+	# Release just after a push, with enough momentum to coast through the quiet band.
+	await _ticks(157)
 	Input.action_release("move_right")
-	await _ticks(95)
+	var heard_glide := false
+	for tick in 95:
+		await physics_frame
+		var velocity: Vector3 = state.body.body_velocity()
+		var speed := Vector2(velocity.x, velocity.z).length()
+		# The recovering belly can still blend in a little underwater sound.
+		if speed >= 0.32 and speed <= 0.4 and swim.volume_linear > dive.volume_linear:
+			var gain := swim.volume_linear / db_to_linear(Sounds.db("swim"))
+			heard_glide = heard_glide or (swim.playing and gain >= 0.20 and gain <= 0.26)
+	_check("quiet_glide", heard_glide)
 	_check("coast", not swim.playing and not dive.playing)
 	Input.action_press("crawl")
 	await _ticks(44)

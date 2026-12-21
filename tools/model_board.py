@@ -103,7 +103,10 @@ SFX = {
     '水面划动': [('原版 · 合成划水', 'assets/audio/swim.ogg'),
                  ('V1 · 拨水与轻浪', 'output/swim-v1/stroke.wav')],
     '游泳实录': [('原版 · 合成划水', 'output/swim-v1/old.wav'),
-                 ('V1 · 拨水与轻浪', 'output/swim-v1/new.wav')],
+                 ('V1 · 拨水与轻浪', 'output/swim-v1/new.wav'),
+                 ('V1 · 同场重录', 'output/swim-v2/old.wav'),
+                 ('V2 · 跟随蹬水', 'output/swim-v2/new.wav'),
+                 ('V3 · 轻声滑行', 'output/swim-v3/new.wav')],
 }
 SFX_FILES = {f'/sfx/{group}/{index}': path
              for group, entries in enumerate(SFX.values())

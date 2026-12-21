@@ -1,0 +1,10 @@
+Slime | Five continuations of 3152 | A major, 4/4, 88 BPM
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, level matched, pitch shifted, sequenced and mixed with stereo room reflections.
+
+3152-A-E.mp3 | A 0:00 | B 0:24 | C 0:48 | D 1:12 | E 1:36
+Each take uses the same first two measures and master gain. No accompaniment.
+Run python -B output/bgm/dawdreamer/3152-piano-01/render.py from the project root
+with NumPy, mido, soundfile and the local production/.local/instruments/Salamander samples.

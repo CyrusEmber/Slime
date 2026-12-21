@@ -1,0 +1,30 @@
+Slime | 溪水入海 / Creek to Sea | Water theme, take 01
+80 bars in 6/8, dotted quarter 80. Concert pitch, 48 kHz stereo.
+
+00:00  Harp opening, flute pickup
+00:12  Stream melody
+00:36  Piano takes the foreground
+01:00  Ascent and breath
+01:15  06+C (bars 51–58, octave above hook-06-answers-01/C.mid)
+01:27  High answer
+01:39  Piano and flute return to the stream melody
+01:51  Closing ripples
+The 30-second theme-entry.mp3 is a faded excerpt from 01:06 to 01:36.
+
+Flute: Muse Woodwinds Flute 2 (119), rendered in MuseScore Studio 4.
+Harp: Etherealwinds Harp II Community Edition, Etherealwinds and Versilian Studios.
+Piano: Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Sample processing: onset alignment, pitch and gain adjustment, envelopes,
+stereo placement, room reflections, phrase dynamics and master level.
+
+Rebuild from the Slime root with NumPy, soundfile, local Salamander and Harp
+samples, and the element-themes-01 and 3152-piano-01 render helpers.
+1. python -B output/bgm/dawdreamer/water-01/score.py
+2. Export water.musicxml with MuseScore 4 --sound-profile MuseSounds to
+   water-lead.wav in this directory, 44.1 kHz stereo. Check --tracks-diff
+   for Flute 2, soundId 119. Preserve the opening rests.
+3. python -B output/bgm/dawdreamer/water-01/render.py
+The MusicXML contains the flute. Harp and piano parts are in render.py.
+The WAV, MP3 and OGG files are local audition media.

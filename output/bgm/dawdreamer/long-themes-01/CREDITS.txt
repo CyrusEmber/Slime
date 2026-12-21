@@ -1,0 +1,8 @@
+Slime | Original piano themes 01 | 120 BPM, one beat pickup, eight bars each
+themes-ABC.mp3: 00:00 A (D major), 00:18 B (D minor), 00:36 C (G major).
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, transposed, sequenced, mixed with room reflections and level matched.
+Run python -B output/bgm/dawdreamer/long-themes-01/render.py at the project root.
+Uses the piano sampler from 3152-piano-01, local Salamander samples, NumPy, mido and soundfile.

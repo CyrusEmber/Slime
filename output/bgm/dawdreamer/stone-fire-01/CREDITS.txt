@@ -1,0 +1,30 @@
+Slime | Stone and Fire | 80 bars each, 6/8, dotted quarter 80
+stone-fire.mp3: 00:00 岩壳下的心跳 | 02:02 星火追风
+arrivals.mp3: 01:06–01:36 of each piece, with fades. Stone first.
+
+Stone: Muse Woodwinds Bassoon (133), Karoryfer Horse Pulse plucked bass
+tagelharpa (Karoryfer Lecolds, 2022, CC0) and piano.
+Bars 3 and 35 hint at 06 in the low strings and piano. The bassoon plays
+06+C in bars 51–58 one octave below the original, then resumes the rolling motif.
+
+Fire: Muse Strings Violin 2 (Solo) (104), Ganjo six-string banjo
+(itsclipping, CC0, https://github.com/sfzinstruments/ganjo) and piano.
+Bars 5 and 31 hint at 06 in the banjo. The violin plays 06+C in bars 51–58
+one octave above the original. The short repeated notes return and taper off.
+
+Piano: Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, pitch corrected, sequenced and mixed with release envelopes,
+stereo placement, room reflections and phrase-level gain adjustment.
+
+Rebuild from the Slime root with NumPy, mido, soundfile and local samples.
+Uses element-themes-01 and 3152-piano-01 helpers and hook-06-answers-01/C.mid.
+1. python -B output/bgm/dawdreamer/stone-fire-01/score.py
+2. Export stone.musicxml and fire.musicxml via MuseScore Studio 4 with
+   --sound-profile MuseSounds to stone-lead.wav and fire-lead.wav beside
+   the scores. Preserve opening rests, 44100 Hz stereo. Check --tracks-diff
+   against the instrument names and IDs above.
+3. python -B output/bgm/dawdreamer/stone-fire-01/render.py
+The MusicXML files contain the solo lines. See parts.py for accompaniments.
+Recordings, mixes and preview files stay local.

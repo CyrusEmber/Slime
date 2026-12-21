@@ -175,10 +175,10 @@ function choose(button,entries){
  if(walk)$('#hint').textContent='同一路线实录 · 林下出发，约 6 秒走到沙滩，9 秒到水边。取消音量匹配可保留游戏电平。'
  if(swim)$('#hint').textContent=button.textContent==='水面划动'
   ?'7 秒循环素材。实机中划水声的音量和音高随游速变化。'
-  :'水形态实录 · 向右游，约第 4 秒松开，随后向左游回。留意滑行到停下时的水声。'
+  :'向右游，再向左游回。留意第 4 秒和第 8 秒松开方向键后的轻微水声。'
  sides.forEach((side,i)=>{
   side.select.replaceChildren(...entries.map(e=>new Option(e.label,e.url)))
-  side.select.selectedIndex=i?entries.length-1:mix?Math.max(0,entries.length-2):0
+  side.select.selectedIndex=i?entries.length-1:(mix||button.textContent==='游泳实录')?Math.max(0,entries.length-2):0
  })
  load()
 }

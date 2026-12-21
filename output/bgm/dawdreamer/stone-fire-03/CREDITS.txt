@@ -1,0 +1,24 @@
+Slime | 石与火 · 四重奏 | 6/8, dotted quarter 80, 122 seconds per piece
+stone-fire.mp3: 00:00 岩壳下的心跳 | 02:02 星火追风
+six-and-full.mp3: 00:00 and 00:09 stone, 00:24 and 00:33 fire.
+arrivals.mp3: each 01:06–01:36, stone first, then fire.
+
+Bars 1–2: unaccompanied D4 A4 C5 A4 B4 G4 from hook-06-answers-01/C.mid.
+Bars 51–58: the complete 06+C, bassoon down an octave or violin up an octave.
+The two earlier plucked hints and violin pickup are omitted. No piano.
+
+Stone: Marimba (Muse Pitched Percussion 146), Bassoon (Muse Woodwinds 133),
+Horn in F (Muse Brass 108), plucked bass tagelharpa (Karoryfer Horse Pulse,
+Karoryfer Lecolds 2022, CC0).
+Fire: Clarinet in Bb (Muse Woodwinds 127), Violin 2 Solo (Muse Strings 104),
+Violoncello (Muse Strings 106), Ganjo six-string banjo (itsclipping, CC0,
+https://github.com/sfzinstruments/ganjo).
+
+Rebuild from the Slime root using the local instruments, NumPy, mido, soundfile,
+the original stone-fire-01 solo recordings and the stone-fire-02 duet helpers.
+1. python -B output/bgm/dawdreamer/stone-fire-03/orchestra.py
+2. Export each new MusicXML with MuseScore 4 --sound-profile MuseSounds
+   to <name>-lead.wav in this folder at 44100 Hz stereo, preserving rests.
+   Verify the four instrument IDs above with --tracks-diff.
+3. python -B output/bgm/dawdreamer/stone-fire-03/mix.py
+Scores use written pitches for Bb clarinet and F horn. Recordings stay local.

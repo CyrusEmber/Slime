@@ -1,0 +1,12 @@
+Slime | 溪水入海 / Creek to Sea | Water theme, take 02
+Two piano hints at 00:03.20 (D-A) and 00:59.45 (D-A-C-A).
+The complete flute statement begins at 01:15.18, as in take 01.
+compare.mp3: 00:00 old opening, 00:08 new opening,
+00:16 old ascent, 00:26 new ascent.
+Run python -B output/bgm/dawdreamer/water-02/render.py at the Slime root.
+Uses the original flute recording, score and mix from ../water-01/.
+See ../water-01/CREDITS.txt for the complete source and recording credits.
+Piano: Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Piano samples aligned, transposed, sequenced and mixed with room reflections.

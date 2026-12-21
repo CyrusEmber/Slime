@@ -1,0 +1,10 @@
+Slime | 3152 right-hand harmonies | A major, 120 BPM
+compare.mp3: 0:00 session 03 A, 0:08 dyads, 0:16 chord melody
+3152-RH-AB.mp3: 0:00 A, 0:35 B. B-right.mp3 omits the left hand.
+MIDI tracks: right-hand melody, right-hand inner parts, left hand.
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, pitch shifted, sequenced and mixed with room reflections.
+Run python -B output/bgm/dawdreamer/3152-piano-04/render.py at the Slime root.
+Uses sessions 01 and 03, local Salamander samples, NumPy, mido and soundfile.

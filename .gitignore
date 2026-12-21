@@ -58,6 +58,9 @@ __pycache__/
 /assets/models/Ledenary/Hero1/
 
 # Track production recipes and runtime audio. Recordings and mixes stay local.
+# make_actions.py generates the original swim loop for local board comparisons.
+/assets/audio/swim.ogg
+/assets/audio/swim.ogg.import
 /output/*
 !/output/bgm/
 /output/bgm/*

@@ -1,0 +1,9 @@
+Slime | Hook 06 and five answers | 6/8, quarter note 120
+06-A-E.mp3: A 0:00 | B 0:13 | C 0:26 | D 0:39 | E 0:52
+answers-only.mp3: A 0:00 | B 0:07 | C 0:14 | D 0:21 | E 0:28
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, transposed, sequenced and mixed with room reflections.
+Run python -B output/bgm/dawdreamer/hook-06-answers-01/render.py from the Slime root.
+Uses hooks-01, long-themes-01, 3152-piano-01, local Salamander samples, NumPy, mido and soundfile.
