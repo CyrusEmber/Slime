@@ -14,6 +14,7 @@ var config: Data
 var buffer_bytes := 0
 var fft_dispatches := 0
 var profile_gpu := false
+var _advanced_shallows := 0.0
 var frame := 0
 var time := 0.0
 var level := 0.0
@@ -450,8 +451,23 @@ func _profile_boundary(stage: String) -> int:
 	return list
 
 
+func advance_background(delta: float) -> void:
+	# Integrate fixed steps against the most recent incident waves. Skip both
+	# display passes until the next query batch, avoiding a catch-up spike.
+	if profile_gpu:
+		_rd.capture_timestamp("Water/Begin")
+	if _river_rect.z > 0.0:
+		river.step(delta, false)
+	if _beach:
+		shallow.step(delta, false)
+	_advanced_shallows += delta
+	if profile_gpu:
+		_rd.capture_timestamp("Water/Background")
+		_rd.capture_timestamp("Water/Publish")
+
+
 func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4Array,
-		spheres := [], blend := 0.0, view := PackedVector4Array()) -> bool:
+		spheres := [], blend := 0.0, view := PackedVector4Array(), publish := true) -> bool:
 	if not _rd or _pending or delta < 0 or scale <= 0 or spheres.size() > MAX_SPHERES or requests.size() > MAX_QUERIES:
 		return false
 	if not is_finite(delta) or not center.is_finite() or not is_finite(scale):
@@ -471,13 +487,14 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 		params.append_array(config.local_fft.fft_parameters())
 	if profile_gpu:
 		_rd.capture_timestamp("Water/Begin")
+	var shallow_delta := maxf(0.0, delta - _advanced_shallows)
 	if _river_rect.z > 0.0:
-		river.prepare(level + params[364].x, true, delta)
+		river.prepare(level + params[364].x, true, shallow_delta)
 	if profile_gpu:
 		_rd.capture_timestamp("Water/River")
 	params[375].w = 2.0 if _beach and shallow.is_river() else float(_beach)
 	if _beach:
-		params[377].w = float(shallow.prepare(level + params[364].x, true, delta))
+		params[377].w = float(shallow.prepare(level + params[364].x, true, shallow_delta))
 	_write(0, params)
 	_requests = requests.duplicate()
 	var queries := PackedVector4Array()
@@ -524,8 +541,9 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 	var counts := PackedInt32Array()
 	for i in config.layers.size():
 		counts.append(config.steps(i, delta) if i in Data.PERSISTENT and config.layers[i]._Enabled else 1)
-	list = _dispatch_layers(list, push, params, counts, scale, delta, shift, prewarm)
-	if _shared:
+	list = _dispatch_layers(list, push, params, counts, scale, delta, shift, prewarm, publish)
+	_advanced_shallows = 0.0
+	if _shared and publish:
 		_bind(list, 2)
 		var side: int = config.layers[Data.WAVES].size_px
 		var groups := ceili(maxi(side, foam.size_px if foam._Enabled else 1) / 8.0)
@@ -542,13 +560,27 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 
 
 func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Array, counts: PackedInt32Array,
-		scale: float, delta: float, shift: int, prewarm: int) -> int:
+		scale: float, delta: float, shift: int, prewarm: int, publish: bool) -> int:
 	for i in config.layers.size():
 		var layer := config.layers[i]
 		if not layer._Enabled:
 			continue
 		var persistent := i in Data.PERSISTENT
 		var count := counts[i]
+		# Between 30 Hz foam updates an unchanged grid needs no reprojection.
+		# The history and the query field already contain the same values.
+		if not publish and i == Data.FOAM and count == 0 and prewarm == 0 and not layer._Blur \
+				and not maps.has("FoamLod") and _inputs.is_empty() and shift == 0:
+			var same_grid := true
+			for s in config.slices:
+				var index := 11 + Data.MAX_SLICES * i + s
+				if params[index] != params[index + 165]:
+					same_grid = false
+					break
+			if same_grid:
+				if profile_gpu:
+					list = _profile_boundary(Data.ORDER[i])
+				continue
 		var groups := ceili(layer.size_px / 8.0)
 		if i == Data.DYNAMIC and params[363 + i].z > 0 \
 				and not _before.is_empty() and _before[363 + i].z == 0:
@@ -588,7 +620,7 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 					_rd.compute_list_end()
 					if profile_gpu:
 						_rd.capture_timestamp("Water/BeachInput")
-					shallow.step(delta)
+					shallow.step(maxf(0.0, delta - _advanced_shallows))
 					if profile_gpu:
 						_rd.capture_timestamp("Water/Beach")
 					list = _rd.compute_list_begin()

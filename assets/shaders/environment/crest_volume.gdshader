@@ -10,6 +10,7 @@ uniform sampler2DArray crest_scattering : filter_linear, repeat_disable;
 uniform float water_level;
 uniform sampler2DArray crest_albedo : filter_linear, repeat_disable;
 uniform bool meniscus_pass;
+uniform float covered_sky_slope = 0.0;
 uniform bool _Crest_DitheringEnabled;
 uniform float _Crest_DitheringIntensity;
 uniform float _Crest_Radius;
@@ -49,6 +50,14 @@ void fragment() {
 	if (height < 0.0) { radius = max(0.002, radius * 0.25); }
 	bool immersed = crest_underwater_enabled && height <= 0.0;
 	if (meniscus_pass ? abs(height) > radius : (!immersed && optical_count == 0)) { discard; }
+	// The deep surface resolves the same camera-side segment and replaces
+	// the volume at full alpha over sky. Keep all opaque receivers and edges.
+	if (covered_sky_slope > 0.0 && immersed) {
+		vec3 ray = near_world - CAMERA_POSITION_WORLD;
+		if (ray.y > covered_sky_slope * length(ray) && textureLod(scene_depth, SCREEN_UV, 0.0).r == 0.0) {
+			discard;
+		}
+	}
 	if (sample_lod(crest_albedo, p, c).a < -0.5) { discard; }
 	caustic_delta = vec3(0.0);
 	ALBEDO = vec3(1.0);

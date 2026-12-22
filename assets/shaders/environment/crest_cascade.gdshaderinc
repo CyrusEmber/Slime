@@ -15,10 +15,8 @@ vec3 cascade(vec2 p) {
 vec4 sample_lod(sampler2DArray fields, vec2 p, vec3 c) {
 	float spacing = 4.0 * c.z / float(textureSize(fields, 0).x);
 	vec2 origin = floor(crest_center / spacing) * spacing;
-	if (c.x > crest_last_pair) {
-		return textureLod(fields, vec3((p-origin)/(4.0*c.z) + 0.5, c.x), 0.0);
-	}
+	vec4 fine = textureLod(fields, vec3((p-origin)/(4.0*c.z) + 0.5, c.x), 0.0);
+	if (c.y == 0.0 || c.x > crest_last_pair) { return fine; }
 	vec2 next_origin = floor(crest_center / (2.0 * spacing)) * (2.0 * spacing);
-	return mix(textureLod(fields, vec3((p-origin)/(4.0*c.z) + 0.5, c.x), 0.0),
-			textureLod(fields, vec3((p-next_origin)/(8.0*c.z) + 0.5, c.x + 1.0), 0.0), c.y);
+	return mix(fine, textureLod(fields, vec3((p-next_origin)/(8.0*c.z) + 0.5, c.x + 1.0), 0.0), c.y);
 }

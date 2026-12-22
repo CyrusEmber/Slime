@@ -317,12 +317,100 @@ func _check_contact_bindings(island: Dictionary) -> void:
 	slime.free()
 
 
+func _check_center_schedule() -> void:
+	const Preview := preload("res://scripts/environment/crest_preview.gd")
+	var preview := Preview.new()
+	var first := RigidBody3D.new()
+	var second := RigidBody3D.new()
+	var near := Node3D.new()
+	var a := first.get_instance_id()
+	var b := second.get_instance_id()
+	var n := near.get_instance_id()
+	preview.sample_fields(first, Vector2.ZERO, 0.1)
+	preview.sample_fields(first, Vector2.LEFT, 0.1, 0)
+	preview.sample_fields(first, Vector2.RIGHT, 0.1, Preview.Floating.HULL_PROBE_BASE)
+	preview.mark_local(first, Preview.FAR_SECONDS)
+	preview._time = 0.05
+	var initial := preview._query_batch()
+	_check(initial.size() == 1 and initial[a].center_only, "Uncached remote gets one centre immediately")
+	preview._samples[a] = initial[a]
+	preview.sample_fields(second, Vector2.RIGHT, 0.1)
+	preview.mark_local(second, Preview.FAR_SECONDS)
+	preview._time = 0.15
+	var next := preview._query_batch()
+	_check(next.size() == 1 and next[b].center_only, "New owner does not refresh the cohort early")
+	preview._samples[b] = next[b]
+	preview.sample_fields(near, Vector2.ZERO, 0.1)
+	preview._time = 0.23
+	var mixed := preview._query_batch()
+	_check(mixed.size() == 3 and mixed[a].center_only and mixed[b].center_only and not mixed[n].center_only,
+			"Deferred deadline refreshes both centres alongside the detailed query")
+	# Real readback order can interleave one-position and three-position owners.
+	var batch := {a: mixed[a], n: mixed[n], b: mixed[b]}
+	for key in batch:
+		batch[key].time = preview._time
+	var values := PackedFloat32Array()
+	var stride := Simulation.NATIVE_BYTES >> 2
+	values.resize(5 * stride)
+	values[stride] = 2.0
+	values[stride * 4] = 5.0
+	preview._receive(values.to_byte_array(), batch, 1, 0, 5)
+	_check(batch[a].normal == Vector3.UP and batch[a].slope == Vector2.ZERO
+			and batch[n].after_animated.x == 2.0 and batch[n].normal == Vector3.UP
+			and batch[b].after_animated.x == 5.0, "Mixed readback retains offsets and detailed normals")
+	preview.mark_local(first, Preview.HIDDEN_SECONDS)
+	preview._time = 1.99
+	_check(not preview._query_batch().has(a), "Slow hidden centre waits two seconds")
+	preview._time = 2.01
+	_check(preview._query_batch().has(a), "Hidden centre refreshes at 0.5 Hz")
+	first.free()
+	second.free()
+	near.free()
+
+
 func _check_queries() -> void:
 	const Preview := preload("res://scripts/environment/crest_preview.gd")
 	var preview := Preview.new()
 	var owner := Node3D.new()
 	var id := owner.get_instance_id()
 	preview.sample_fields(owner, Vector2.ZERO, 0.2)
+	var camera := Camera3D.new()
+	_check(preview._live_probes(camera), "Unresolved remote probes require an immediate update")
+	preview._samples[id] = {"DepthLod": Vector4(-3, 0, 0, 0), "AnimatedWavesLod": Vector4.ZERO,
+			"position": Vector2.ZERO}
+	_check(not preview._live_probes(camera), "Stationary dry probe may defer")
+	var hidden := Preview.Visibility.HIDDEN_INTERVAL
+	preview._deferred_time = 3.0 / 60
+	_check(preview._can_defer(hidden, false, camera), "Hidden idle water can batch three frames")
+	_check(not preview._can_defer(hidden, true, camera), "New hull wakes before its first readback")
+	_check(not preview._can_defer(Preview.Visibility.DISTANT_INTERVAL, false, camera), "Distant physics deadline")
+	preview._deferred_time = 1.0 / 60
+	_check(preview._can_defer(Preview.Visibility.DISTANT_INTERVAL, false, camera), "Distant water batches two ticks")
+	preview._deferred_time = 4.0 / 60
+	_check(not preview._can_defer(hidden, false, camera), "Publish interval cannot extend the physics batch")
+	preview._deferred_time = 0.0
+	preview.sample_fields(owner, Vector2.RIGHT, 0.2)
+	_check(preview._live_probes(camera), "A moving probe wakes immediately")
+	preview.sample_fields(owner, Vector2.ZERO, 0.2)
+	preview._samples[id].DepthLod.x = 0.25
+	_check(preview._live_probes(camera), "An offscreen wet probe stays live")
+	_check(not preview._can_defer(hidden, false, camera), "Occluded wet probe never waits for publication")
+	var remote := RigidBody3D.new()
+	preview.mark_local(remote)
+	_check(not preview._can_defer(hidden, false, camera), "A second active owner keeps full rate")
+	preview._requests[id].body = remote.get_instance_id()
+	preview._deferred_time = 1.0 / 60
+	_check(preview._can_defer(hidden, false, camera), "Passive remote water can use cached observations")
+	preview._deferred_time = 2.0 / 60
+	_check(not preview._can_defer(hidden, false, camera), "Refresh passive water after two ticks")
+	_check(not preview._can_defer(1, false, camera), "Near water always refreshes")
+	_check_center_schedule()
+	preview._requests[id].body = id
+	preview._time = 0.0
+	preview._deferred_time = 0.0
+	remote.free()
+	preview._samples.erase(id)
+	camera.free()
 	var result: Dictionary = preview._requests[id].duplicate()
 	result.merge({"time": 1.0, "FlowLod": Vector4.ZERO, "AnimatedWavesLod": Vector4(0, 0.2, 0, 0),
 			"after_animated": Vector4.ZERO})

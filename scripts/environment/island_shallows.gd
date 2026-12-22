@@ -69,11 +69,11 @@ func prepare(level: float, enabled: bool, delta: float) -> bool:
 	return false
 
 
-func step(delta: float) -> void:
+func step(delta: float, display := true) -> void:
 	if not _enabled and not _reset:
 		return
 	if _enabled:
-		solver.step(incoming, delta, _level, _reset)
+		solver.step(incoming, delta, _level, _reset, display)
 	_reset = false
 
 

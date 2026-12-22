@@ -9,6 +9,7 @@ owner_files:
   - scripts/environment/island_shallows.gd
   - scripts/environment/crest_shallow.gd
   - assets/shaders/environment/crest_shallow.glsl
+  - assets/shaders/environment/crest_shallow_tiles.glsl
   - assets/shaders/environment/crest_fft.glsl
   - assets/shaders/environment/crest_fields.glsl
   - assets/shaders/environment/crest_publish.glsl
@@ -23,6 +24,8 @@ owner_files:
   - scripts/gen/ocean_regions.gd
   - scripts/gen/river_reach.gd
   - scripts/environment/crest_visibility.gd
+  - scripts/environment/water_visibility.gd
+  - assets/shaders/environment/swash.gdshaderinc
   - scripts/environment/crest_host.gd
   - tools/measure_island_water.gd
   - scripts/environment/crest_mesh.gd
@@ -77,6 +80,16 @@ On the Island beach, Simulation foam scales the curvature and flow contribution 
 
 The solver reads incident elevations from array layer 0. Slime records recent liquid coverage in layer 1 for the sand material. Full wetness fades over four simulated seconds without renewed contact. The trail resets with the beach simulation and does not feed back into water physics or weather.
 
+The sand material uses nine linear taps to reconstruct the dry-to-wet boundary from the original grid. Run `python tools/capture.py --fixed-fps 60 --script res://tools/check_wet_sand.gd` to check curvature, transition width and position across oblique moving boundaries.
+
+### Island presentation cadence
+
+For an elevated dry viewer, the camera periodically samples opaque depth on a 64 × 40 grid before transparency. Two recent observations with no nearby surface allow a slower presentation rate. At 60 fps a distant surface (at least 80 m) publishes at 30 Hz and an occluded one at 1 Hz. Visibility checks continue every six frames. Material animation continues. Motion, camera changes, approaching water and stale observations return to full rate. These sparse observations can miss small openings, so the renderer continues drawing the surface.
+
+Hulls, boiling and urgent probes keep full submissions active. With no live demand, hidden water can batch up to 1/15 s. Distant water and passive bodies in swash use a 1/30 s deadline. Shallow and river substeps remain on their original clocks between full submissions, using the last incident sample and deferring display work. Set `sea.schedule_water` to false for full rate, or `sea.local_floaters` to false to disable the passive-body approximation alone.
+
+Island driftwood and loose pickups can reuse cached probe heights while far from both the player (24 m) and viewer (32 m when distant or hidden, 80 m otherwise). Each scheduled body uses one GPU position at the collider centre, without normal offsets or hull injection. It applies lift and drag centrally every physics tick and damps residual angular velocity. The preview batches observations at 30 Hz in swash or rapid vertical flow, 5 Hz in deeper water and 0.5 Hz for slow hidden drift. Closing distance, rapid body motion, grounding risk and stale observations restore the detailed probes. A valid centre bridges the wait for their first reply. A sleeping remote body behind occlusion releases its queries until it wakes or returns to view. The local patch can drift from full simulation. See the [paired test](../performance/water/README.md) for measured errors.
+
 In shallow water a sample with exactly zero transport velocity retains its original height or zero face velocity during advection. The height and peak passes use two scalar planes. The velocity pass combines the corrected height with the advected faces and mask. Shoreline expansion then reuses both planes. Beach performs four expansions and River performs eight. The last pass publishes height with the original display channels. The budget buffer records pump, drain, evaporation and clipping only when `solver.track_balance` is enabled before startup, as in `tools/check_shallow_stage.gd`.
 
 ### Optical ordering
@@ -103,6 +116,10 @@ offscreen scenery.
 
 ### Island underwater rendering
 
+For fully submerged perspective views without spatial water fields, the volume pass can skip sky pixels covered by the water surface. The host uses the displaced height margin, eye depth, field coverage and camera far plane to bound the crossing. Distance-culling, near-horizontal rays, opaque receivers and meniscus pixels keep the full path. Run `tools/check_underwater_shafts.gd` with `--coverage` and optionally `--player` for paired GPU samples.
+
+Island uses a specialized surface shader when underwater rendering is enabled and sampled camera depth exceeds 2 m. This matches the existing fully submerged mask. The variant reuses the uniform absorption and scattering coefficients, skips the empty paint and clip lookup and retains optical inputs. Presets with ClipLod, AlbedoLod, AbsorptionLod, ScatteringLod or ShadowLod use the general shader. The camera switches back near the waterline. See the [comparison](../performance/water/README.md) for paired viewport timings.
+
 The reference is Crest 5.10 URP with legacy underwater disabled. The camera draws the displaced interior mesh into a signed R32F height map centred on a 1.25 cm grid. The near-plane mask, surface facing and meniscus read that map. The underwater pass runs before transparent water. It uses scene eye depth minus the near distance, viewer optical coefficients and caustics at opaque receivers. The underside integrates fog to the displaced surface without a second caustics pass. The meniscus keeps its own refraction strength. The Crest follow camera and review camera use the 0.30 m near plane from Main and Wakes. The water material controls indirect radiance explicitly below the surface. Its final fog combines island depth fog and water attenuation after lighting, with a per-channel correction for direct specular, emission and diffuse light.
 
 The surface and volume share Crest’s phase, ambient shadow and opacity functions. The island rig publishes a linear diffuse estimate as `island_diffuse` on its Sky each time daylight or cloud cover changes. Crest uses it immediately, including while scrubbing. External skies use the rendered panorama projection onto the constant part of the second-order diffuse spherical harmonics. The extinction distance comes from the active material. Local colour fields still control per-channel attenuation.
@@ -112,6 +129,8 @@ In the water window, **Overview → Island · ShadowLod → Apply to ocean** reb
 **Crest → Camera → Environment** enables depth-dependent lighting. The default is off with weight 1. The mean material absorption drives the sun, ambient energy, sky reflection energy and fog during rendering. The renderer restores them after the frame. Forward+ shares background and reflection energy for sky reflections. Additional lights contribute in the water surface shader. The fullscreen underwater pass has no additional light term, as in Crest URP.
 
 **Cull tiles** defaults to on with a visibility limit of 0.001. At least 5 m below the sampled surface, the renderer drops index ranges whose closest expanded bounds lie beyond the visibility distance. This uses the weakest material absorption channel. Scattering also contributes to the separate out-scattering sphere.
+
+The shallow solver classifies each 8 × 8 tile after velocity integration. The 1024² beach builds GPU dispatch lists for physics and display. A quiet 3 × 3 neighbourhood can restore intermediate values directly. With a matching 5 × 5 neighbourhood the interior also skips the intermediate writes. The solver retains a propagation border and reclassifies it every substep. It publishes a newly dry interior once and omits offshore display work where the blurred influence mask and its neighbours are zero. Zero and unit mask values do not need new incident samples after initialization because the pump weight is zero there. The wet history still fades for exposed sand. Level resets initialize the full domain. The river and partial workgroups keep the direct dispatch path.
 
 Run `python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- <label> --surface --underwater` to review the crossing, submerged views and return to air. The check requires a sky contribution above the fixed fill, a valid extinction length, signed wave motion, a visible submerged region in the split view, no warm horizon leaks and stronger red attenuation at depth. Append `--lighting` to exercise ShadowLod, environmental light restoration, a 6 m dive, resurfacing and a temporary point light with the additional term disabled and enabled.
 

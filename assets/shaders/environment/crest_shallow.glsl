@@ -4,6 +4,8 @@
 // Positions used for advection are in cells. Surface and bed use world metres.
 layout(local_size_x=8,local_size_y=8) in;
 layout(constant_id=0) const bool TRACK_BALANCE=false;
+layout(constant_id=1) const bool USE_TILES=true;
+layout(constant_id=2) const bool COMPACT=false;
 layout(set=0,binding=0) uniform sampler2D state;
 layout(set=0,binding=1,rgba32f) uniform writeonly image2D target;
 layout(set=0,binding=2) uniform sampler2D ground;
@@ -11,6 +13,8 @@ layout(set=0,binding=3) uniform sampler2DArray incident;
 layout(set=0,binding=4,std430) buffer Budget { vec4 balance[]; };
 // Height and peak correction finish before the display passes reuse both planes.
 layout(set=0,binding=5,std430) buffer HeightScratch { float heights[]; };
+layout(set=0,binding=6,std430) buffer Activity { uint tile_flags[]; };
+shared uint activity;
 layout(push_constant,std430) uniform Settings {
 	int pass;
 	float dx;
@@ -42,6 +46,33 @@ float terrain(ivec2 i){
 	return texelFetch(ground,i,0).x;
 }
 float bed(ivec2 i){return max(p.level-p.depth,terrain(i));}
+// A whole 8x8 workgroup must agree on dry (1) or still, flat, unforced
+// deep water (2). Any other state needs the full update.
+void publish_tile(ivec2 i,vec4 q,int id){
+	if(gl_LocalInvocationIndex==0u) activity=7u;
+	barrier();
+	bool quiet=all(equal(q.yz,vec2(0)));
+	bool interior=all(lessThanEqual(abs(vec2(i)/float(side())-0.5),vec2(0.4)));
+	bool at_rest=!river() && q.x==p.depth && q.w==0.0 && interior && bed(i)==p.level-p.depth;
+	uint kind=quiet?(q.x==0.0?1u:(at_rest?2u:0u)):0u;
+	if(p.evaporation!=0.0) kind=0u;
+	if(COMPACT && q.w==0.0) kind|=4u;
+	atomicAnd(activity,kind);
+	barrier();
+	if(gl_LocalInvocationIndex==0u) tile_flags[id]=activity;
+}
+uint tile_state(int id,int n){
+	// One inactive ring covers the bilinear face stencil, height flux,
+	// peak correction and acceleration. Re-evaluate before every substep.
+	uint kind=tile_flags[id];
+	if(kind==0u) return 0u;
+	ivec2 tile=ivec2(gl_WorkGroupID.xy);
+	for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+		ivec2 j=clamp(tile+ivec2(x,y),ivec2(0),ivec2(n-1));
+		kind&=tile_flags[j.y*n+j.x];
+	}
+	return kind;
+}
 vec4 cell(ivec2 i){return texelFetch(state,i,0);}
 vec2 uv(vec2 at){return (at+0.5)/float(side());}
 float levelInput(ivec2 i){return textureLod(incident,vec3(uv(vec2(i)),0),0.0).y;}
@@ -147,8 +178,28 @@ float margin(ivec2 i,float h,int source){
 
 void main(){
 	ivec2 i=ivec2(gl_GlobalInvocationID.xy);
+	int n=side()/8;
+	int id=int(gl_WorkGroupID.y)*n+int(gl_WorkGroupID.x);
+	if(COMPACT && p.pass>=2 && p.pass!=11){
+		int offset=p.pass<=5?2:3;
+		id=int(tile_flags[offset*n*n+int(gl_WorkGroupID.x)]);
+		i=ivec2(id%n,id/n)*8+ivec2(gl_LocalInvocationID.xy);
+	}
 	if(outside(i)) return;
 	int index=i.y*side()+i.x;
+	bool tiled=USE_TILES && (side()%8)==0;
+	if(tiled && p.pass>=2 && p.pass<=5){
+		uint kind=!COMPACT && p.pass==2?tile_state(id,n):tile_flags[n*n+id];
+		if(p.evaporation!=0.0) kind=0u;
+		if(!COMPACT && p.pass==2 && gl_LocalInvocationIndex==0u) tile_flags[n*n+id]=kind;
+		if(kind!=0u){
+			// Display reused these intermediates. Restore their values for
+			// adjacent active cells, but keep the original state at pass 5.
+			if(p.pass==2) imageStore(target,i,cell(i));
+			if(p.pass==3 || p.pass==4) heights[(p.pass-3)*side()*side()+index]=kind==1u?0.0:p.depth;
+			return;
+		}
+	}
 	// RenderTextureDescriptor.mipCount = 2. Preserve the previous Flow inputs
 	// while Animated Waves advances the state for this frame.
 	if(p.pass==10){
@@ -160,6 +211,7 @@ void main(){
 		return;
 	}
 	if(p.pass==0){
+		if(tiled && gl_LocalInvocationIndex==0u) tile_flags[id]=0u;
 		float depth=p.level-terrain(i);
 		float mask=1.0-clamp((depth-p.minimum_depth)/p.blend_range,0.0,1.0);
 		float h=max(0.0,p.level+(river()?levelInput(i):0.0)-bed(i));
@@ -168,6 +220,12 @@ void main(){
 		return;
 	}
 	// The mask and all expansions keep the other three display channels intact.
+	if(COMPACT && p.pass>=7 && tile_flags[n*n+id]==1u){
+		// An eight-cell dry halo exceeds the four Beach expansion steps.
+		if(p.pass==12) imageStore(target,i,vec4(EMPTY,cell(i).yzw));
+		else heights[(p.pass==8?side()*side():0)+index]=EMPTY;
+		return;
+	}
 	if(p.pass==7){
 		heights[index]=margin(i,cell(i).x,0);
 		return;
@@ -203,6 +261,7 @@ void main(){
 		q.x=heights[j];
 		if(edge(i)) q.yz=vec2(0);
 		else q.yz=vec2(accelerate(i,X,q.y,q.x,heights[j+1]),accelerate(i,Z,q.z,q.x,heights[j+side()]));
+		if(tiled) publish_tile(i,q,id);
 	}else if(p.pass==6){
 		q=display(i,q);
 	}

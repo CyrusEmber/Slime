@@ -190,7 +190,10 @@ vec2 fresnel_pair(float cosine, bool underwater) {
 
 vec2 white_foam(vec3 c, float foam, vec2 position) {
 	vec2 uv = (position + crest_time * _Crest_FoamScrollSpeed / 32.0) / (_Crest_FoamScale * c.z * 0.1);
-	vec2 pattern = mix(texture(crest_foam_pattern, uv).rg, texture(crest_foam_pattern, uv * 0.5).rg, c.y * (c.x > crest_last_pair ? crest_far_normals : 1.0));
+	vec2 pattern = texture(crest_foam_pattern, uv).rg;
+	if (c.y > 0.0) {
+		pattern = mix(pattern, texture(crest_foam_pattern, uv * 0.5).rg, c.y * (c.x > crest_last_pair ? crest_far_normals : 1.0));
+	}
 	float black = sat(1.0 - foam);
 	return smoothstep(vec2(black), vec2(black + _Crest_FoamFeather), pattern);
 }
@@ -225,13 +228,22 @@ vec2 normal_pair(vec2 p, float scale) {
 void fragment() {
 	// Surface/Facing.hlsl uses the same water mask as the volume near the waterline.
 	vec4 near_view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 1.0, 1.0);
+#ifdef ISLAND_SUBMERGED
+	// The host selects this variant only below the waterline mask's deep cutoff.
+	bool underwater = true;
+#else
 	bool underwater = crest_submerged(near_view, INV_VIEW_MATRIX);
+#endif
 	vec3 c = mesh_cascade;
 	c.x = round(c.x);
 	float lake = crest_lake.z > 0.0 ? 1.0 - smoothstep(1.0, 1.2,
 			length((rest_xz - crest_lake.xy) / crest_lake.zw)) : 0.0;
+#ifdef ISLAND_SUBMERGED
+	vec4 paint = vec4(0.0);
+#else
 	vec4 paint = sample_lod(crest_albedo, rest_xz, c);
 	if (paint.a < -0.5) { discard; }
+#endif
 	vec3 detail = vec3(0.0, 0.0, 1.0);
 	if (_Crest_ApplyDisplacementNormals) {
 		detail = wave_normal(rest_xz, c.x, c.z);
@@ -244,11 +256,20 @@ void fragment() {
 	float density = _Crest_FoamEnabled ? sample_lod(crest_foam_map, rest_xz, c).r : 0.0;
 	// FlowLod and Flow.hlsl use two staggered one-second cycles.
 	vec2 flow = sample_lod(crest_flow, rest_xz, c).xy;
+	// With no current, both phases address the same water. Keep the dual
+	// samples across flow boundaries where their texture footprints differ.
+	bool still = all(equal(abs(flow) + fwidth(flow), vec2(0.0)));
 	vec2 flow_phase = fract(vec2(crest_time, crest_time + 0.5));
 	float weight0 = 1.0 - abs(2.0 * flow_phase.x - 1.0);
 	vec2 first = rest_xz - flow * flow_phase.x;
 	vec2 second = rest_xz - flow * flow_phase.y;
 	float normal_alpha = c.y * (c.x > crest_last_pair ? crest_far_normals : 1.0);
+#ifdef ISLAND_SUBMERGED
+	// Without local colour fields or shadows the publisher fills every slice
+	// with the same half-precision material coefficients.
+	vec4 a = texelFetch(crest_absorption, ivec3(0), 0);
+	vec4 s = texelFetch(crest_scattering, ivec3(0), 0);
+#else
 	vec4 a = sample_lod(crest_absorption, rest_xz, c);
 	vec4 s = sample_lod(crest_scattering, rest_xz, c);
 	// Fragment.hlsl uses world XZ for shadows and undisplaced XZ for optical fields.
@@ -259,6 +280,7 @@ void fragment() {
 		a.a = 0.0;
 		s.a = 0.0;
 	}
+#endif
 	vec3 n = level_normal;
 	n.xz += detail.xy;
 	if (_Crest_NormalMapEnabled) {
@@ -268,9 +290,17 @@ void fragment() {
 		if (-VERTEX.z > crest_normal_far_distance) {
 			norm = normal_pair(mix(p0, p1, weight0), c.z);
 		} else {
-			norm = mix(
-				mix(normal_pair(p1, c.z), normal_pair(p1, c.z * 2.0), normal_alpha),
-				mix(normal_pair(p0, c.z), normal_pair(p0, c.z * 2.0), normal_alpha), weight0);
+			norm = normal_pair(p1, c.z);
+			if (normal_alpha > 0.0) {
+				norm = mix(norm, normal_pair(p1, c.z * 2.0), normal_alpha);
+			}
+			if (!still) {
+				vec2 other = normal_pair(p0, c.z);
+				if (normal_alpha > 0.0) {
+					other = mix(other, normal_pair(p0, c.z * 2.0), normal_alpha);
+				}
+				norm = mix(norm, other, weight0);
+			}
 		}
 		float strength = _Crest_NormalMapStrength;
 		if (_Crest_NormalMapTurbulenceEnabled && detail.z < _Crest_NormalMapTurbulenceCoverage) {
@@ -321,58 +351,66 @@ void fragment() {
 	volume_normal = NORMAL;
 	primary_direction = mat3(VIEW_MATRIX) * sun_direction;
 	vec2 fr = fresnel_pair(sat(dot(NORMAL, VIEW)), underwater);
-	float eta = 1.000293 / _Crest_RefractiveIndexOfWater;
-	vec3 direction = mat3(INV_VIEW_MATRIX) * VIEW;
-	vec3 ref_normal = n;
-	// The media determine the ratio even when artistic reflection is capped.
-	if (underwater) {
-		eta = 1.0 / eta;
-		ref_normal = normalize(n);
-	} else {
-		ref_normal.y = 0.0;
-	}
-	// Refraction.hlsl projects twice. The first receiver controls the normal
-	// strength at foreground intersections and the second supplies scene colour.
-	float strength = _Crest_RefractionStrength * min(4.0, c.z * (1.0 + c.y) * 0.25);
-	vec3 ray = refract(-direction, ref_normal, eta) * strength;
-	vec4 projected = PROJECTION_MATRIX * VIEW_MATRIX * vec4(displaced + ray, 1.0);
-	vec2 uv = projected.xy / projected.w * 0.5 + 0.5;
-	float first_depth = textureLod(scene_depth, uv, 0.0).r;
-	vec4 hit = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, first_depth, 1.0);
-	// Shorten the projected path at nearby receivers. Scaling the normal
-	// instead can spuriously trigger total internal reflection on exit.
-	float clearance = sat(VERTEX.z - hit.z / max(hit.w, 0.00001));
-	if (underwater) {
-		strength *= clearance;
-	} else {
-		ref_normal *= clearance;
-	}
-	ray = refract(-direction, ref_normal, eta) * strength;
-	projected = PROJECTION_MATRIX * VIEW_MATRIX * vec4(displaced + ray, 1.0);
-	uv = projected.xy / projected.w * 0.5 + 0.5;
 	float direct_depth = textureLod(scene_depth, SCREEN_UV, 0.0).r;
 	vec4 direct = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, direct_depth, 1.0);
 	// Fragment.hlsl feathers transparent intersections over 20 cm.
 	ALPHA = sat((VERTEX.z - direct.z / max(direct.w, 0.00001)) / 0.2);
 	OpticalRay near_ray = optical_ray(SCREEN_UV);
 	trace_optics(near_ray, -near_view.z/near_view.w, -VERTEX.z, underwater, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
-	uv += near_ray.uv - SCREEN_UV;
-	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) ||
-			optical_depth(uv, INV_PROJECTION_MATRIX) < -VERTEX.z) {
-		uv = SCREEN_UV;
-	}
-	OpticalRay far_ray = optical_ray(uv);
-	far_ray.visited = near_ray.visited;
-	far_ray.bends = near_ray.bends;
-	trace_optics(far_ray, -VERTEX.z, 1e6, !underwater, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
-	uv = far_ray.uv;
-	float depth = textureLod(scene_depth, uv, 0.0).r;
-	// URP RefractedScene uses the second clamped texture sample directly.
-	vec4 receiver = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, depth, 1.0);
-	float path = max(0.0, VERTEX.z - receiver.z / max(receiver.w, 0.00001));
+	vec3 direction = mat3(INV_VIEW_MATRIX) * VIEW;
 	vec3 extinction = a.rgb + s.rgb;
-	vec3 color = far_ray.weight * textureLod(scene_color, uv, 0.0).rgb;
+	vec2 uv = SCREEN_UV;
+	OpticalRay far_ray = optical_ray(uv);
+	float path = 0.0;
+	vec3 color = vec3(0.0);
+	// Total internal reflection has no transmitted scene. Always keep the
+	// camera-side optical path and the intersection fade computed above.
+	if (!underwater || fr.x > 0.0) {
+		float eta = 1.000293 / _Crest_RefractiveIndexOfWater;
+		vec3 ref_normal = n;
+		// The media determine the ratio even when artistic reflection is capped.
+		if (underwater) {
+			eta = 1.0 / eta;
+			ref_normal = normalize(n);
+		} else {
+			ref_normal.y = 0.0;
+		}
+		// Refraction.hlsl projects twice. The first receiver controls the normal
+		// strength at foreground intersections and the second supplies scene colour.
+		float strength = _Crest_RefractionStrength * min(4.0, c.z * (1.0 + c.y) * 0.25);
+		vec3 ray = refract(-direction, ref_normal, eta) * strength;
+		vec4 projected = PROJECTION_MATRIX * VIEW_MATRIX * vec4(displaced + ray, 1.0);
+		uv = projected.xy / projected.w * 0.5 + 0.5;
+		float first_depth = textureLod(scene_depth, uv, 0.0).r;
+		vec4 hit = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, first_depth, 1.0);
+		// Shorten the projected path at nearby receivers. Scaling the normal
+		// instead can spuriously trigger total internal reflection on exit.
+		float clearance = sat(VERTEX.z - hit.z / max(hit.w, 0.00001));
+		if (underwater) {
+			strength *= clearance;
+		} else {
+			ref_normal *= clearance;
+		}
+		ray = refract(-direction, ref_normal, eta) * strength;
+		projected = PROJECTION_MATRIX * VIEW_MATRIX * vec4(displaced + ray, 1.0);
+		uv = projected.xy / projected.w * 0.5 + 0.5;
+		uv += near_ray.uv - SCREEN_UV;
+		if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) ||
+				optical_depth(uv, INV_PROJECTION_MATRIX) < -VERTEX.z) {
+			uv = SCREEN_UV;
+		}
+		far_ray.uv = uv;
+		far_ray.visited = near_ray.visited;
+		far_ray.bends = near_ray.bends;
+		trace_optics(far_ray, -VERTEX.z, 1e6, !underwater, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
+		uv = far_ray.uv;
+		color = far_ray.weight * textureLod(scene_color, uv, 0.0).rgb;
+	}
 	if (!underwater) {
+		float depth = textureLod(scene_depth, uv, 0.0).r;
+		// URP RefractedScene uses the second clamped texture sample directly.
+		vec4 receiver = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, depth, 1.0);
+		path = max(0.0, VERTEX.z - receiver.z / max(receiver.w, 0.00001));
 		vec3 target = (INV_VIEW_MATRIX * receiver).xyz / max(receiver.w, 0.00001);
 		// Fragment.hlsl attenuates incident light vertically before applying
 		// caustics. Their mip level uses the refracted segment's eye depth.
@@ -396,7 +434,11 @@ void fragment() {
 		float froth = smoothstep(0.62, 1.02, radius) * (1.0 - smoothstep(1.19, 1.94, radius));
 		density += froth * fire_foam.w * 0.91;
 	}
-	vec2 foam = _Crest_FoamEnabled ? mix(white_foam(c, density, second), white_foam(c, density, first), weight0) : vec2(0.0);
+	vec2 foam = vec2(0.0);
+	if (_Crest_FoamEnabled && density > 0.0) {
+		foam = white_foam(c, density, second);
+		if (!still) { foam = mix(foam, white_foam(c, density, first), weight0); }
+	}
 	float smoothness = mix(_Crest_Smoothness, _Crest_SmoothnessFar,
 			pow(sat(-VERTEX.z / _Crest_SmoothnessFarDistance), _Crest_SmoothnessFalloff));
 	float occlusion = underwater ? _Crest_OcclusionUnderwater : _Crest_Occlusion;
@@ -427,12 +469,14 @@ void fragment() {
 	float specular = _Crest_Specular * fr.y * (1.0 - s.a);
 	// MultiScaleFoamNormal and ApplyFoamToSurface run after Fresnel.
 	if (_Crest_FoamEnabled && density > 0.0) {
-		float dd = max(0.00001, -0.25 * VERTEX.z / float(textureSize(crest_foam_pattern, 0).x));
-		n.xz -= mix(foam_gradient(c, density, second, foam.x, dd),
-				foam_gradient(c, density, first, foam.x, dd), weight0);
 		if (underwater && foam.x > 0.0) {
 			n = vec3(0.0, 1.0, 0.0);
 			specular = mix(specular, _Crest_Specular, foam.x);
+		} else {
+			float dd = max(0.00001, -0.25 * VERTEX.z / float(textureSize(crest_foam_pattern, 0).x));
+			vec2 gradient = foam_gradient(c, density, second, foam.x, dd);
+			if (!still) { gradient = mix(gradient, foam_gradient(c, density, first, foam.x, dd), weight0); }
+			n.xz -= gradient;
 		}
 		NORMAL = mat3(VIEW_MATRIX) * normalize(n);
 	}

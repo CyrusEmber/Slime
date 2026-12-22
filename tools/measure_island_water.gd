@@ -46,6 +46,12 @@ func _run() -> void:
 	if not sea:
 		quit(1)
 		return
+	if lighting:
+		# The restoration check compares two different frames. Hold the source
+		# illumination constant while the camera and ocean keep moving.
+		var island := entry.get_node("Islet")
+		island.set_weather("sunset")
+		island.weather.set_review_hour(18.0)
 	var preview = sea.crest_preview
 	var viewport := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
@@ -165,7 +171,6 @@ func _run() -> void:
 		"dropped": preview.dropped, "screenshot": path, "compute_stages_ms": stages,
 		"beach_steps_ms": beach_steps})
 	quit(int(not ok))
-
 
 
 func _configure_render_profile(sea: Node, profile: String) -> void:

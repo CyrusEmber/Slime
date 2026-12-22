@@ -20,6 +20,8 @@ var _gravity: float
 var _density: float
 var _gain: float
 var _drag: float
+var passive := false
+var _resting := false
 
 
 static func displaced_mass(body_mass: float, relative_density: float) -> float:
@@ -106,13 +108,26 @@ func _resolve_crest() -> void:
 		_crest = preload("res://scripts/environment/crest_floating.gd").new()
 
 
-## A loose pickup has a spherical collider. Keep one surface query alive so a
-## rising wave can reach a sleeping pickup without running all buoyancy probes.
+func _remote_rest() -> bool:
+	if not passive or not _crest or not is_instance_valid(_ripple_field):
+		return false
+	var sea: Node = _ripple_field.sea
+	var rest: bool = _body.sleeping and sea.presentation_interval == sea.crest_preview.Visibility.HIDDEN_INTERVAL \
+			and sea.remote_floater(_body)
+	if rest and not _resting:
+		sea.crest_preview.forget_body(_body)
+	_resting = rest
+	return rest
+
+
+## Nearby pickups keep one surface query alive so a rising wave can reach them.
 func pickup_touches_water() -> bool:
 	var at := _collider.global_position
 	var bottom := at.y - _size.y * 0.5
 	if not _crest:
 		return bottom < _level
+	if _remote_rest():
+		return false
 	var preview = _ripple_field.sea.crest_preview
 	if preview.ready:
 		var sample: Dictionary = preview.sample_fields(_body, Vector2(at.x, at.z), _size.x * 0.5)
@@ -133,7 +148,9 @@ func step(delta: float) -> bool:
 	if _crest:
 		if not is_instance_valid(_ripple_field):
 			return false
-		var afloat: bool = _crest.step(_body, _collider, _size, _volume, _density, _ripple_field, _gravity)
+		if _remote_rest():
+			return _crest.fraction > 0.0
+		var afloat: bool = _crest.step(_body, _collider, _size, _volume, _density, _ripple_field, _gravity, passive)
 		flow_velocity = _crest.flow_velocity
 		return afloat
 	if _samples.is_empty():

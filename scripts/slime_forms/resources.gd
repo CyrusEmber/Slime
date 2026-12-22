@@ -128,6 +128,7 @@ func add_item(kind: String, at: Vector3) -> Pickup:
 	add_child(item)
 	if not water.is_empty():
 		item.water_motion = RigidWater.new()
+		item.water_motion.passive = true
 		item.water_motion.configure(item, collider, water, spec.buoyancy_density, 3.0, null)
 	loose.append(item)
 	return item

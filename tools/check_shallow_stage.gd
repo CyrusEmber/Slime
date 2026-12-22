@@ -63,6 +63,7 @@ func _run() -> void:
 			_beach(slope, fps, false)
 			_beach(slope, fps, true)
 	_channel()
+	_check_tile_reset()
 	rd.free()
 	print("PASS_stage4=", not failed)
 	quit(int(failed))
@@ -71,6 +72,49 @@ func _run() -> void:
 func _sync() -> void:
 	rd.submit()
 	rd.sync()
+
+
+func _check_tile_reset() -> void:
+	# Flood a high shelf that was entirely excluded, then dry it again.
+	var adapter := Adapter.new()
+	var pixels := PackedVector4Array()
+	pixels.resize(SIDE * SIDE)
+	pixels.fill(Vector4(0.75, 0, 0, 0))
+	if not adapter.create_input(rd, pixels, SIDE * DX):
+		failed = true
+		adapter.close()
+		return
+	var solver := adapter.solver
+	var source := _incident(0.0)
+	if not solver.bind_incident(source):
+		failed = true
+		adapter.close()
+		rd.free_rid(source)
+		return
+	for level in [0.0, 1.0, 0.0, 5.0]:
+		solver.step(source, 0.02, level, true)
+		solver.step(source, 0.02, level, false)
+		_sync()
+		var commands := rd.buffer_get_data(solver._commands).to_int32_array()
+		var middle := (SIDE / 2 * SIDE + SIDE / 2) * 4
+		var state := rd.texture_get_data(solver.state[0], 0).to_float32_array()
+		var display := rd.texture_get_data(solver.state[2], 0).to_float32_array()
+		var total := (SIDE / 8) * (SIDE / 8)
+		if level == 0.0 and (commands[0] != 0 or commands[4] != 0 or state[middle] != 0.0):
+			push_error("Dry plateau was not retired")
+			failed = true
+		# State stores liquid depth. Display stores surface offset and the bed above the deep limit.
+		if level == 1.0 and (commands[0] != total or commands[4] != total \
+				or not is_equal_approx(state[middle], 0.25) or not is_zero_approx(display[middle]) \
+				or not is_equal_approx(display[middle + 1], 1.75) or display[middle + 3] <= 0.0):
+			push_error("Flooded tiles did not rejoin the simulation")
+			failed = true
+		if level == 5.0 and (commands[4] != 0 or display[middle + 3] != 0.0):
+			push_error("Deep tiles with no shallow influence were published")
+			failed = true
+		print("PLATEAU level=", level, " physics=", commands[0], " display=", commands[4])
+	adapter.close()
+	rd.free_rid(source)
 
 
 func _beach(slope: float, fps: int, forced: bool) -> void:
@@ -114,6 +158,13 @@ func _beach(slope: float, fps: int, forced: bool) -> void:
 		if metrics.front > before:
 			peak_front_time = duration
 		if block == 19:
+			var flags := rd.buffer_get_data(solver._activity).to_int32_array()
+			var tiles := (SIDE / 8) * (SIDE / 8)
+			var idle := flags.slice(tiles, 2 * tiles).count(1)
+			if idle == 0 or idle == tiles:
+				push_error("Expected both dry and active tiles on the beach")
+				failed = true
+				break
 			ledger = rd.buffer_get_data(solver.balance).to_float32_array()
 			var display := rd.texture_get_data(solver.state[2], 0).to_float32_array()
 			if ledger.size() != SIDE * SIDE * 4 or display.size() != raw.size():

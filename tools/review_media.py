@@ -9,7 +9,41 @@ SHORELINE_VIEWS = {
     '浅滩礁石 1': '112.png', '浅滩礁石 2': '157.png',
     '湿沙边缘 1': '202.png', '湿沙边缘 2': '247.png',
 }
+SHAFT_VIEWS = {
+    '仰望水面': '117.png', '逆光': '096.png', '侧光': '075.png', '深水': '141.png',
+    '浅水': '054.png', '入水': '023.png', '出水': '167.png', '水上': '001.png',
+}
+WATER_SWEEP_VIEWS = {
+    '浅滩': '012.png', '冲滩': '038.png', '近景': '054.png', '转向': '065.png',
+    '中景': '076.png', '海岸': '086.png', '远景': '094.png', '远海': '103.png',
+    '水下': '111.png', '光柱': '128.png', '仰视': '144.png', '水面背面': '154.png',
+    '水线': '164.png', '出水': '174.png',
+}
+WATER_TRAVEL_VIEWS = {
+    '王国': '012.png', '城门': '029.png', '离开': '042.png', '城内': '056.png',
+    '移动': '068.png', '穿行': '081.png', '接近海岸': '093.png', '浅水': '109.png',
+    '岸线': '128.png', '海边': '143.png', '转向远海': '158.png', '海面': '171.png',
+}
+BUOYANCY_VIEWS = {
+    '浮木近景': '132.png', '离岸': '138.png', '漂移': '149.png', '回摆': '162.png',
+    '水下折射': '178.png', '接近': '130.png', '远海': '105.png', '远景': '124.png',
+    '遮挡': '025.png', '唤醒前': '087.png',
+}
 ENVIRONMENT_REVIEWS = {
+    '20261222-213000-center-drift': ('水体 · 浮木单点浮力', BUOYANCY_VIEWS),
+    '20261222-192440-water-buoyancy': ('水体 · 远处浮木与局部浮力', BUOYANCY_VIEWS),
+    '20261222-180824-hidden-water': ('水体 · 遮挡刷新 15 Hz 与 5 Hz', WATER_TRAVEL_VIEWS),
+    '20261222-172559-wet-edge': ('浅水 · 湿沙边缘平滑', {
+        '斜岸': '012.png', '退水': '042.png', '礁石': '072.png', '湿痕': '102.png',
+        '近景': '132.png', '涨水': '162.png',
+    }),
+    '20261222-173300-water-schedule': ('水体 · 王国到海岸', WATER_TRAVEL_VIEWS),
+    '20261222-165134-shallow-coverage': ('浅水 · 有效区域调度', WATER_SWEEP_VIEWS),
+    '20261222-160026-water-visibility': ('水体 · 浅滩分块与水下绘制', WATER_SWEEP_VIEWS),
+    '20261222-153607-underwater-specialization': ('水下 · 深水专用着色', SHAFT_VIEWS),
+    '20261222-151211-underwater-render': ('水下 · 渲染优化', SHAFT_VIEWS),
+    '20261222-150130-water-sunbeams': ('水下 · 三束柔光', SHAFT_VIEWS),
+    '20261222-143656-underwater-shafts': ('水下 · 阳光光柱', SHAFT_VIEWS),
     '20261221-wet-sand-aa': ('浅水 · 湿沙抗锯齿', SHORELINE_VIEWS),
     '20261221-183713-shallow-steps': ('浅水 · 平流与波峰', SHORELINE_VIEWS),
     '20261221-182527-water-shoreline': ('浅水 · 岸线近景', SHORELINE_VIEWS),

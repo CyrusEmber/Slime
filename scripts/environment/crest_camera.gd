@@ -2,6 +2,7 @@ extends Node
 ## Forward+ camera bindings for WaterReflections and UnderwaterRenderer.
 const Waterline := preload("res://scripts/environment/crest_waterline.gd")
 const WATER_LAYER := 1 << 4
+const SPATIAL_FIELDS := ["ClipLod", "AlbedoLod", "AbsorptionLod", "ScatteringLod", "ShadowLod"]
 var shore_materials: Array[ShaderMaterial] = []
 var _surface: ShaderMaterial
 var optics := preload("res://scripts/environment/optical_layers.gd").new()
@@ -23,6 +24,16 @@ var _sun: DirectionalLight3D
 var _multiplier := 1.0
 var _saved := Vector4.ONE
 var _restore_pending := false
+var underwater_shafts := 1.0
+var specialize_underwater := true
+var skip_covered_sky := true
+var _island_water := false
+var _general_shader: Shader
+var _submerged_shader: Shader
+
+
+static func has_spatial_fields(layers: Array) -> bool:
+	return SPATIAL_FIELDS.any(func(key): return layers.has(key))
 
 
 static func environmental_multiplier(absorption: Vector3, height: float, factor: float, weight: float) -> float:
@@ -71,6 +82,12 @@ func setup(surface: ShaderMaterial, preview: RefCounted) -> void:
 	# the shared optical pass resolve bodies, independent of form IDs.
 	_surface.render_priority = -1
 	_settings = preview.reflection
+	_island_water = preview.sample_name == "Island" and preview.example_guid.is_empty()
+	_general_shader = surface.shader
+	if _island_water and not has_spatial_fields(preview.enabled_layers):
+		# Keep the same uniforms, textures and optical inputs on both sides of the transition.
+		_submerged_shader = Shader.new()
+		_submerged_shader.code = "#define ISLAND_SUBMERGED\n" + _general_shader.code
 	_level = surface.get_shader_parameter("water_level")
 	_volume.shader = preload("res://assets/shaders/environment/crest_volume.gdshader")
 	_volume.render_priority = -100
@@ -207,7 +224,20 @@ func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D
 	_multiplier = 1.0
 	if not camera:
 		return
+	if _submerged_shader:
+		# Match crest_submerged's unconditional underwater branch. Shallower
+		# views still need the per-pixel near-plane test for the meniscus.
+		var deep := specialize_underwater and bool(controls.volume) \
+				and float(_surface.get_shader_parameter("crest_view_depth")) > 2.0
+		var shader := _submerged_shader if deep else _general_shader
+		if _surface.shader != shader:
+			_surface.shader = shader
 	_surface.set_shader_parameter("crest_underwater_enabled", bool(controls.volume))
+	var slope := 0.0
+	if skip_covered_sky and _submerged_shader and _surface.shader == _submerged_shader \
+			and camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		slope = controls.get("sky_slope", 0.0)
+	_volume.set_shader_parameter("covered_sky_slope", slope)
 	optics.prepare_air(self, camera, _surface, controls.volume and _surface.get_shader_parameter("crest_view_depth") > -2.0 * camera.near)
 	_volume.set_shader_parameter("crest_underwater_enabled", bool(controls.volume))
 	_quad.global_position = camera.global_position
@@ -232,6 +262,17 @@ func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D
 		_multiplier = environmental_multiplier(absorption, camera.global_position.y - height,
 				_volume.get_shader_parameter("_Crest_OutScatteringFactor"), controls.weight)
 	var radiance: Vector3 = _surface.get_shader_parameter("sun_radiance")
+	var shafts := 0.0
+	if _island_water and controls.volume and underwater_shafts > 0.0 and camera.global_position.y < height \
+			and environment and environment.sky:
+		var sky := environment.sky.sky_material as ShaderMaterial
+		if sky:
+			var daylight = sky.get_shader_parameter("daylight")
+			var overcast = sky.get_shader_parameter("overcast")
+			if daylight != null and overcast != null:
+				shafts = underwater_shafts * float(daylight) * (1.0 - float(overcast))
+	_surface.set_shader_parameter("shaft_strength", shafts)
+	_volume.set_shader_parameter("shaft_strength", shafts)
 	for material in [_surface, _volume, _meniscus]:
 		material.set_shader_parameter("crest_environment_weight", 1.0 - _multiplier)
 		material.set_shader_parameter("sun_radiance", radiance * _multiplier)

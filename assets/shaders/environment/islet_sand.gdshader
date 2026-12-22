@@ -5,7 +5,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
 
 uniform float water_clip_y = 0.0;
-uniform sampler2DArray swash_history : filter_linear, repeat_disable;
+#include "res://assets/shaders/environment/swash.gdshaderinc"
 uniform float swash_width = 0.0;
 uniform vec2 islet_origin = vec2(-3.2, 2.8);
 uniform vec2 islet_radii = vec2(7.3, 5.5);
@@ -108,7 +108,7 @@ void fragment() {
 	float wet = max(height_wet, surface.x);
 	if (swash_width > 0.0) {
 		vec2 uv = xz / swash_width + 0.5;
-		float trail = textureLod(swash_history, vec3(uv, 1.0), 0.0).r;
+		float trail = swash_trail(uv);
 		trail *= smoothstep(-0.24, -0.04, world_pos.y - water_clip_y);
 		col *= 1.0 - 0.36 * trail;
 		wet = max(wet, trail);

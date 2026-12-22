@@ -7,6 +7,11 @@ const HULL_PROBE_BASE := 1000
 var fraction := 0.0
 var surface_lift := 0.0
 var flow_velocity := Vector3.ZERO
+var using_local_samples := false
+var _local_height := 0.0
+var _previous_velocity := Vector3.ZERO
+var _last_position := Vector3.INF
+var _return_tick := -1
 
 
 static func settings(source: Dictionary) -> Dictionary:
@@ -47,7 +52,7 @@ static func slime_acceleration(state: Dictionary, surface: Dictionary, center: V
 
 
 func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: float,
-		density: float, field: Node, gravity: float) -> bool:
+		density: float, field: Node, gravity: float, passive := false) -> bool:
 	var preview = field.sea.crest_preview
 	surface_lift = 0.0
 	if not preview.ready:
@@ -56,9 +61,6 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 	var pose := collider.global_transform
 	var center := Vector2(pose.origin.x, pose.origin.z)
 	var probes: Array = state._Probes
-	var weight := 0.0
-	for probe in probes:
-		weight += probe._Weight
 	var axes := pose.basis.orthonormalized()
 	# Cylinders are long along local Y. Boats are long along Z.
 	var dims := size
@@ -66,10 +68,28 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 		axes = Basis(axes.x, -axes.z, axes.y)
 		dims = Vector3(size.x, size.z, size.y)
 	var main: Dictionary = field.sea.sample(body, center, dims.x * 0.5)
-	flow_velocity = main.surface_velocity if main.valid else Vector3.ZERO
+	var period := 0.0
+	if passive and main.valid and not preview.tuning.lift.model and not probes.is_empty() \
+			and _last_position.distance_to(pose.origin) < 0.25 \
+			and _previous_velocity.distance_to(body.linear_velocity) < 0.5:
+		period = field.sea.buoyancy_period(body, main, dims)
+	_previous_velocity = body.linear_velocity
+	_last_position = pose.origin
+	var was_local := using_local_samples
+	using_local_samples = period > 0.0
+	var blend := 1.0
+	if using_local_samples:
+		preview.mark_local(body, period)
+		if was_local and period >= preview.FAR_SECONDS:
+			blend = 1.0 - exp(-1.0 / (0.32 * period * Engine.physics_ticks_per_second))
+		_local_height = lerpf(_local_height, main.height, blend)
+	elif was_local:
+		_return_tick = Engine.get_physics_frames()
+	flow_velocity = flow_velocity.lerp(main.surface_velocity, blend) if main.valid else Vector3.ZERO
 	if main.valid:
 		surface_lift = main.height
-		field.submit_body(body, Transform3D(axes, pose.origin), dims)
+		if not using_local_samples:
+			field.submit_body(body, Transform3D(axes, pose.origin), dims)
 	if preview.tuning.lift.model:
 		return align_body(body, pose.origin, axes, dims, field, main, gravity, preview.align)
 	var immersion := 0.0
@@ -79,30 +99,61 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 	# The prefab uses 6 square metres of effective probe area. Map to the collider
 	# waterplane in metres, retaining the source strength and probe weights.
 	var area_scale := volume / dims.y / 6.0
+	var waiting: bool = main.valid and main.tick < _return_tick
+	if not using_local_samples and not waiting:
+		_return_tick = -1
+	if using_local_samples:
+		return _support_center(body, axes, field.level + _local_height - pose.origin.y,
+				dims.y, state, gravity, mass_scale * area_scale)
+	var weight := 0.0
+	for probe in probes:
+		weight += probe._Weight
 	for i in probes.size():
-		var probe: Dictionary = probes[i]
-		var p: Dictionary = probe._Position
+		var p: Dictionary = probes[i]._Position
 		var local := Vector3(p.x / 5.0, p.y, -p.z / 12.0) * dims
+		var share: float = probes[i]._Weight / weight if weight > 0.0 else 0.0
 		var point := pose.origin + axes * local
-		var sample: Dictionary = preview.sample_fields(body, Vector2(point.x, point.z), dims.x * 0.5, i)
-		if sample.is_empty() or sample.ClipLod.x >= 0.5 or sample.DepthLod.x + sample.AnimatedWavesLod.y <= 0.0:
+		var at := Vector2(point.x, point.z)
+		var sample: Dictionary = preview.sample_fields(body, at, dims.x * 0.5, i)
+		if waiting or sample.is_empty() or sample.ClipLod.x >= 0.5 or sample.DepthLod.x + sample.AnimatedWavesLod.y <= 0.0:
 			continue
-		var difference: float = field.level + sample.AnimatedWavesLod.y - point.y
+		var height: float = sample.AnimatedWavesLod.y
+		var difference: float = field.level + height - point.y
 		if difference <= 0.0:
 			continue
 		wet = true
 		if weight <= 0:
 			continue
-		var share: float = probe._Weight / weight
 		immersion += share * clampf(difference / dims.y, 0.0, 1.0)
 		var force: float = state._BuoyancyForceStrength * share * 1000.0 * gravity * difference
 		var lift := minf(force, state._MaximumBuoyancyForce) * mass_scale * area_scale
 		body.apply_force(Vector3.UP * lift, point - body.global_position)
+	# Register the detailed probes first. Support the body only once while
+	# their first readback is in flight.
+	if waiting:
+		return _support_center(body, axes, field.level + main.height - pose.origin.y,
+				dims.y, state, gravity, mass_scale * area_scale)
 	fraction = immersion
 	if wet and main.valid:
 		var acceleration := drag(axes, body.linear_velocity - flow_velocity, state._Drag)
 		body.apply_force(acceleration * body.mass, Vector3.UP * state._ForceHeightOffset)
 	return wet
+
+
+func _support_center(body: RigidBody3D, axes: Basis, depth: float, height: float,
+		state: Dictionary, gravity: float, scale: float) -> bool:
+	fraction = clampf(depth / height, 0.0, 1.0)
+	if depth <= 0.0:
+		return false
+	var lift := minf(state._BuoyancyForceStrength * 1000.0 * gravity * depth, state._MaximumBuoyancyForce)
+	var resistance := drag(axes, body.linear_velocity - flow_velocity, state._Drag)
+	body.apply_central_force(Vector3.UP * lift * scale + resistance * body.mass)
+	# A centre force has no restoring couple. Damp residual spin so the
+	# detailed probes do not have to right a tumbling log on approach.
+	var inverse := body.get_inverse_inertia_tensor()
+	if inverse.determinant() != 0.0:
+		body.apply_torque(inverse.inverse() * -body.angular_velocity * float(state._Drag.x))
+	return true
 
 
 # FloatingObject simple model. Convert acceleration torque to Godot torque

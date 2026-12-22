@@ -34,6 +34,9 @@ vec3 caustics(vec3 receiver, float surface_y, float scene_z, float visibility, f
 }
 
 vec3 flowing_caustics(vec3 pos, float height, float depth, float visibility, vec2 flow, bool underwater) {
+	if (all(equal(abs(flow) + fwidth(flow), vec2(0.0)))) {
+		return caustics(pos, height, depth, visibility, 0.0, underwater);
+	}
 	vec2 offsets = fract(vec2(crest_time, crest_time + 0.5));
 	float weight = 1.0 - abs(2.0 * offsets.x - 1.0);
 	float blur = length(flow) * _Crest_CausticsMotionBlur;

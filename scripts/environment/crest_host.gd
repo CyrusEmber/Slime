@@ -34,6 +34,10 @@ var _elapsed := 0.0
 var _sun: DirectionalLight3D
 var _tiles: Tiles
 var _camera: CrestCamera
+var _visibility := preload("res://scripts/environment/water_visibility.gd").new()
+var schedule_water := true
+var local_floaters := true
+var presentation_interval := 1
 
 
 func _ready() -> void:
@@ -55,7 +59,8 @@ func switch_water(sample: String, district: Node3D, guid: String) -> bool:
 		return true
 	switching = true
 	var surface := ShaderMaterial.new()
-	surface.shader = _surface.shader
+	# The current camera may be using a depth-specific shader.
+	surface.shader = preload("res://assets/shaders/environment/crest_surface.gdshader")
 	for key in ["water_extent", "bed_height", "water_level", "crest_lake"]:
 		surface.set_shader_parameter(key, _surface.get_shader_parameter(key))
 	_pending = Preview.new()
@@ -153,6 +158,12 @@ func _process(delta: float) -> void:
 					waves._HorizontalDisplace)
 		get_parent().mesh = _tiles.visible_mesh(eye, crest_preview.base_scale, margin, distance)
 		var far := camera.far
+		if is_inf(distance) and get_parent().layers & camera.cull_mask and get_parent().is_visible_in_tree():
+			# Require a crossing inside the ordinary rings, before the horizon
+			# skirt and the far plane. Leave the near-horizontal band untouched.
+			var reach := minf(far - 1.0, 16.0 * crest_preview.base_scale)
+			if reach > 0.0:
+				controls.sky_slope = maxf(0.15, (margin.y - eye.y + 1.0) / reach)
 		get_parent().custom_aabb = AABB(Vector3(-far, -far, -far), Vector3.ONE * (2.0 * far))
 	if camera and crest_preview.enabled_layers.has("ShadowLod"):
 		var vp := camera.get_camera_projection() * Projection(camera.get_camera_transform().affine_inverse())
@@ -174,9 +185,61 @@ func _process(delta: float) -> void:
 	current = Vector2(crest_preview.tuning.fields.flow_x, crest_preview.tuning.fields.flow_z)
 	if is_instance_valid(contacts.target):
 		contacts.radius = crest_preview.tuning.interaction._Radius
-	crest_preview.step(delta, contacts)
-	if camera:
+	presentation_interval = _presentation_interval(camera, controls)
+	var publish := crest_preview.step(delta, contacts, presentation_interval)
+	if camera and publish:
 		_camera.draw_waterline(camera)
+
+
+func _presentation_interval(camera: Camera3D, controls: Dictionary) -> int:
+	# The depth probe only advises distant presentation. Near the coast,
+	# uncertain inputs and custom water cameras always get a fresh frame.
+	if not schedule_water or not camera or switching or not crest_preview.regions \
+			or crest_preview.sample_name != "Island" or controls.mirror or island_shadows \
+			or camera.projection != Camera3D.PROJECTION_PERSPECTIVE or contacts.wet \
+			or not contacts.boiling.is_empty() or not crest_preview.area_inputs.is_empty():
+		_visibility.detach()
+		return 1
+	var upper: float = contacts.level + float(controls.level) + crest_preview.reported_displacement.y + 0.5
+	if camera.global_position.y < upper + 3.0 or (is_instance_valid(contacts.target) \
+			and contacts.target.body_center().y < upper + contacts.radius):
+		_visibility.detach()
+		return 1
+	return _visibility.interval(camera, upper)
+
+
+func remote_floater(body: RigidBody3D) -> bool:
+	if not local_floaters or not schedule_water or switching or not crest_preview.regions \
+			or crest_preview.sample_name != "Island" or not crest_preview.example_guid.is_empty() \
+			or not crest_preview.area_inputs.is_empty():
+		return false
+	var camera := get_viewport().get_camera_3d()
+	var point := body.global_position
+	var min_range := 80.0 if presentation_interval == 1 else 32.0
+	if not camera or camera.global_position.distance_squared_to(point) < min_range * min_range:
+		return false
+	if is_instance_valid(contacts.target) and contacts.target.body_center().distance_squared_to(point) < 24.0 * 24.0:
+		return false
+	return true
+
+
+func buoyancy_period(body: RigidBody3D, sample_data: Dictionary, size: Vector3) -> float:
+	if not remote_floater(body) or not sample_data.valid or size.length() > 1.0 \
+			or sample_data.depth <= maxf(0.1, size.y * 0.6) \
+			or body.linear_velocity.length_squared() >= 1.0 or body.angular_velocity.length_squared() >= 64.0:
+		return 0.0
+	var period := Preview.REMOTE_SECONDS
+	# On the swash front, a few centimetres can change which end is afloat.
+	# Refresh the single centre more frequently until the body clears the shore.
+	if sample_data.depth < maxf(0.5, size.z) or absf(sample_data.surface_velocity.y) > 0.5:
+		period = Preview.REMOTE_SECONDS
+	elif presentation_interval == Preview.Visibility.HIDDEN_INTERVAL \
+			and body.linear_velocity.length_squared() < 0.04 and body.angular_velocity.length_squared() < 1.0:
+		period = Preview.HIDDEN_SECONDS
+	else:
+		period = Preview.FAR_SECONDS
+	var age: int = Engine.get_physics_frames() - sample_data.tick
+	return period if age <= ceili(period * Engine.physics_ticks_per_second) + 7 else 0.0
 
 
 func sample(body: Node3D, at: Vector2, radius: float, include_clipped := false) -> Dictionary:
@@ -206,6 +269,7 @@ func sample(body: Node3D, at: Vector2, radius: float, include_clipped := false) 
 
 
 func _exit_tree() -> void:
+	_visibility.close()
 	if _pending:
 		_pending.close()
 	crest_preview.close()

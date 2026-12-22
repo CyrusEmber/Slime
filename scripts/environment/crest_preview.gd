@@ -12,6 +12,11 @@ const STORM_WAVES := "Storm (FFT + swell)"
 const MAX_QUERY_OWNERS := 1024 # Query.cs k_MaximumGUIDs
 const MAX_READBACKS := 7 # Query.cs k_MaximumRequests
 const REGISTRATION_FRAMES := 10 # Query.cs SegmentRegistrarRingBuffer.AcquireNew
+const Visibility := preload("res://scripts/environment/water_visibility.gd")
+const MAX_IDLE_SECONDS := 1.0 / 15.0
+const REMOTE_SECONDS := 1.0 / 30.0
+const FAR_SECONDS := 0.2
+const HIDDEN_SECONDS := 2.0
 var base_scale := 4.0
 var sample_name := "Island"
 var wind_override := false
@@ -77,6 +82,15 @@ var _readback_id := 0
 var rejected := 0
 var dropped := 0
 var _time := 0.0
+var _deferred_time := 0.0
+var _since_publish := 0.0
+var published_frames := 0
+var simulation_frames := 0
+var _local_bodies := {}
+var _last_batch_time := 0.0
+var local_batches := 0
+var local_observations := 0
+var _dry_player := 0
 var _texel := 0.0
 var _max_slice := 0
 var original: Dictionary
@@ -85,6 +99,7 @@ var tuning: Dictionary
 
 func forget_body(body: Node3D) -> void:
 	var owner := body.get_instance_id()
+	_local_bodies.erase(owner)
 	for id in _probes.keys():
 		if _probes[id].body == owner:
 			_forget(id)
@@ -765,44 +780,137 @@ func _collect_spheres(delta: float, field: Node) -> Array:
 	return spheres
 
 
-func step(delta: float, field: Node) -> void:
+func mark_local(body: RigidBody3D, period := REMOTE_SECONDS) -> void:
+	var id := body.get_instance_id()
+	_local_bodies[id] = {"tick": Engine.get_physics_frames(), "period": period}
+
+
+static func batch_due(previous: float, now: float, period: float) -> bool:
+	return floori((now + 1e-8) / period) > floori((previous + 1e-8) / period)
+
+
+func _query_batch() -> Dictionary:
+	# Advance shared time only on an actual submission. A deadline crossed
+	# during background integration remains due for every owner in that tier.
+	var due := {}
+	for period in [REMOTE_SECONDS, FAR_SECONDS, HIDDEN_SECONDS]:
+		due[period] = batch_due(_last_batch_time, _time, period)
+	var batch := {}
+	var local_count := 0
+	for id in _requests:
+		var request: Dictionary = _requests[id]
+		var center_only := _local_bodies.has(request.body)
+		if center_only:
+			var period: float = _local_bodies[request.body].period
+			if request.probe >= 0 or (not due[period] and _samples.has(id)):
+				continue
+			local_count += 1
+		batch[id] = request.duplicate()
+		batch[id].center_only = center_only
+	_last_batch_time = _time
+	if local_count > 0:
+		local_batches += 1
+		local_observations += local_count
+	return batch
+
+
+func _live_probes(camera: Camera3D) -> bool:
+	if not camera:
+		return true
+	var clearance := reported_displacement.y + 0.5
+	for id in _requests:
+		var request: Dictionary = _requests[id]
+		if request.body == camera.get_instance_id() or request.body == _dry_player:
+			continue
+		var last: Dictionary = _samples.get(id, {})
+		if not last.is_empty() and _local_bodies.has(request.body) \
+				and _local_bodies[request.body].tick == Engine.get_physics_frames():
+			continue
+		if not last.is_empty() and last.DepthLod.x < -0.1 and last.position.distance_to(request.position) <= 0.1:
+			var owner := instance_from_id(request.body) as RigidBody3D
+			if owner and owner.linear_velocity.length_squared() < 1.0 \
+					and owner.global_position.y > _sim.level + reported_displacement.y + request.width + 0.15:
+				continue
+		if last.is_empty() or last.DepthLod.x >= -clearance or last.AnimatedWavesLod.y + last.DepthLod.x >= 0 \
+				or last.position.distance_to(request.position) > _texel:
+			return true
+	return false
+
+
+func _can_defer(interval: int, interacting: bool, camera: Camera3D) -> bool:
+	# The display can sleep longer than physics. Bound deferred substeps
+	# independently. Urgent contacts bypass the distant and hidden rates.
+	if interval == 1 or interacting:
+		return false
+	var deadline := MAX_IDLE_SECONDS if interval == Visibility.HIDDEN_INTERVAL else REMOTE_SECONDS
+	for owner in _local_bodies:
+		deadline = minf(deadline, _local_bodies[owner].period)
+	return _deferred_time + 1e-8 < deadline and not _live_probes(camera)
+
+
+func step(delta: float, field: Node, interval := 1) -> bool:
 	if not ready:
-		return
+		return false
+	# Collecting the bodies consumes the hull queue. Check it first so even a
+	# new offscreen contact forces a submission before the first reply arrives.
+	var interacting: bool = field != null and (not field.hulls.is_empty() or not field.boiling.is_empty())
 	var active := _collect_spheres(delta, field)
+	_dry_player = 0
+	if interval > 1 and field and is_instance_valid(field.target) and not field.wet \
+			and _last_position.y > field.level + tuning.fields.level + reported_displacement.y + field.radius + 0.5:
+		_dry_player = field.target.get_instance_id()
+	var tick := Engine.get_physics_frames()
+	for owner in _local_bodies.keys():
+		if _local_bodies[owner].tick != tick:
+			_local_bodies.erase(owner)
 	# Keep registrations across render frames without a physics tick.
 	var frame := Engine.get_process_frames()
 	for id in _requests.keys():
-		if frame - _requests[id].frame >= REGISTRATION_FRAMES:
+		var request: Dictionary = _requests[id]
+		if frame - request.frame >= REGISTRATION_FRAMES \
+				or (request.probe >= 0 and _local_bodies.has(request.body)):
 			_forget(id)
-	var batch := _requests.duplicate(true)
-	var requests := PackedVector4Array()
-	var tick := Engine.get_physics_frames()
+	_since_publish += delta
+	_deferred_time += delta
 	_time += delta
+	var publish := interval <= 1 or _since_publish + 1e-8 >= interval / 60.0
+	if not publish and field and _can_defer(interval, interacting, field.get_viewport().get_camera_3d()):
+		RenderingServer.call_on_render_thread(_sim.advance_background.bind(delta))
+		return false
+	if publish:
+		_since_publish = 0.0
+		published_frames += 1
+	simulation_frames += 1
+	var batch := _query_batch()
+	var requests := PackedVector4Array()
 	for id in batch:
 		var request: Dictionary = batch[id]
 		var at: Vector2 = request.position
 		request.time = _time
 		var minimum := clampi(floori(log(maxf(1.0, request.width * 0.5 / _texel)) / log(2.0)), 0, _max_slice)
-		for offset in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN]:
-			var point: Vector2 = at + offset * 0.1
-			requests.append(Vector4(point.x, point.y, minimum, request.width))
+		requests.append(Vector4(at.x, at.y, minimum, request.width))
+		if not request.center_only:
+			requests.append(Vector4(at.x + 0.1, at.y, minimum, request.width))
+			requests.append(Vector4(at.x, at.y + 0.1, minimum, request.width))
 	dropped += maxi(0, active.size() - Solver.MAX_SPHERES)
-	RenderingServer.call_on_render_thread(_step.bind(view_center, base_scale, _altitude, shadow_view, delta,
-			active.slice(0, Solver.MAX_SPHERES), requests, batch, tick))
+	RenderingServer.call_on_render_thread(_step.bind(view_center, base_scale, _altitude, shadow_view, _deferred_time,
+			active.slice(0, Solver.MAX_SPHERES), requests, batch, tick, publish))
+	_deferred_time = 0.0
+	return publish
 
 
 func _step(center: Vector2, scale: float, altitude: float, view: PackedVector4Array, delta: float,
-		spheres: Array, requests: PackedVector4Array, batch: Dictionary, tick: int) -> void:
-	if not _sim.submit(delta, center, scale, requests, spheres, altitude, view):
+		spheres: Array, requests: PackedVector4Array, batch: Dictionary, tick: int, publish: bool) -> void:
+	if not _sim.submit(delta, center, scale, requests, spheres, altitude, view, publish):
 		push_error("Crest live dispatch failed")
 		return
 	if not requests.is_empty():
 		_readback_id += 1
-		_sim.request_readback(_receive.bind(batch, tick, _readback_id))
+		_sim.request_readback(_receive.bind(batch, tick, _readback_id, requests.size()))
 
 
-func _receive(bytes: PackedByteArray, batch: Dictionary, tick: int, serial: int) -> void:
-	if _readback_id - serial >= MAX_READBACKS or bytes.size() != 3 * batch.size() * Solver.NATIVE_BYTES:
+func _receive(bytes: PackedByteArray, batch: Dictionary, tick: int, serial: int, positions: int) -> void:
+	if _readback_id - serial >= MAX_READBACKS or bytes.size() != positions * Solver.NATIVE_BYTES:
 		return
 	var values := bytes.to_float32_array()
 	var offset := 0
@@ -815,6 +923,11 @@ func _receive(bytes: PackedByteArray, batch: Dictionary, tick: int, serial: int)
 			var j := offset + (layer + 1) * 4
 			result[Data.ORDER[layer]] = Vector4(values[j], values[j+1], values[j+2], values[j+3])
 		fields[id] = result
+		if result.center_only:
+			result.normal = Vector3.UP
+			result.slope = Vector2.ZERO
+			offset += Solver.NATIVE_BYTES >> 2
+			continue
 		var k := offset + (Data.WAVES + 1) * 4
 		var p := Vector3(values[k], values[k+1], values[k+2])
 		var px := Vector3(values[k+48] - 0.1, values[k+49], values[k+50])
@@ -838,6 +951,7 @@ func _accept(fields: Dictionary) -> void:
 			rejected += 1
 			continue
 		var dt: float = result.time - previous.get("time", result.time)
+		result.received_at = _time
 		result.wave_velocity = Vector3.ZERO
 		result.incident_velocity = Vector3.ZERO
 		if dt >= 0.0001:

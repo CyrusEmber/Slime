@@ -536,15 +536,21 @@ void main(){
 		if(any(greaterThanEqual(pixel,ivec2(cfg[378].w)))) return;
 		vec2 pos=cfg[378].xy+((vec2(pixel)+0.5)/cfg[378].w-0.5)*cfg[378].z;
 		bool lake=inLake(pos);
-		imageStore(incoming,ivec3(pixel,0),lake?vec4(0):filtered(WAVES,pos,0.0));
+		// After initialization the bed mask is fixed until the next reset.
+		// Beach pumping has weight 4*m*(1-m). Only its transition band
+		// consumes incident waves, including during catch-up substeps.
+		vec4 incident=vec4(0);
 		// Layer 1 is display history only. Layer 0 remains the solver's sole input.
 		ivec3 trail=ivec3(pixel,1);
 		float wet=0.0;
 		if(cfg[377].w>0.0 && !lake){
 			vec4 q=texelFetch(liquid,pixel,0);
+			if(q.w<=0.0) return; // The reset cleared this permanently unexposed trail.
+			if(q.w<1.0) incident=filtered(WAVES,pos,0.0);
 			float contact=smoothstep(0.003,0.018,q.x)*smoothstep(0.75,0.95,q.w);
 			wet=max(contact,imageLoad(incoming,trail).r-p.clock.x/4.0);
-		}
+		}else if(!lake) incident=filtered(WAVES,pos,0.0);
+		imageStore(incoming,ivec3(pixel,0),incident);
 		imageStore(incoming,trail,vec4(wet));
 		return;
 	}

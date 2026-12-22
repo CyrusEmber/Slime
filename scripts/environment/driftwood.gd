@@ -32,6 +32,7 @@ func setup(xz: Vector2, water: Dictionary, ripple_field, driftwood_cfg: Dictiona
 	col.rotation_degrees = Vector3(90, 0, 0)
 	add_child(col)
 
+	water_body.passive = true
 	water_body.configure(
 			self, col, water, float(driftwood_cfg.get("relative_density", 0.46)),
 			float(driftwood_cfg.get("drag", 8.5)), ripple_field)
