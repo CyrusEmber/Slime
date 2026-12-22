@@ -1,0 +1,19 @@
+Slime | 星火追风 12 | 80 measures, 6/8, dotted quarter = 80
+fire-12.mp3, fire-12.ogg, fire-12.flac: 2:00 stereo, 48 kHz.
+return-11-12.mp3: 0:48–1:00 from 11 then 12, loudness matched.
+Ganjo echoes the clarinet five-note theme one octave down in bars 10 and 36.
+The opening uses the fire-lines-03 arrangement. Written responses from
+fire-lines-02 are incorporated into the full clarinet and cello scores.
+MuseScore Studio 4 / MuseSounds: Muse Woodwinds Clarinet in Bb 127 and
+Muse Strings Violoncello (Solo) 106. Original uninterrupted second cello and
+violin I and II performances from fire-09. Synthesized drum and tambourine.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Piano and Ganjo samples tuned, sequenced and mixed with room reflections.
+Requires prior scores, 09 takes, fire-11.flac, D3.mp3 and local instruments.
+Run python -B output/bgm/dawdreamer/fire-12/score.py from the project root.
+Render both MusicXML scores with MuseScore 4 --sound-profile MuseSounds
+--tracks-diff NAME.json -o NAME.wav NAME.musicxml using full paths.
+Run python -B output/bgm/dawdreamer/fire-12/mix.py with NumPy and imageio-ffmpeg.

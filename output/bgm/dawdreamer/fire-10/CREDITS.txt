@@ -1,0 +1,14 @@
+Slime | 星火追风 10 | 80 bars in 6/8, dotted quarter = 80
+fire-10.mp3, fire-10.ogg, fire-10.flac: 2:00 stereo at 48 kHz.
+Each matched pair plays 09 then 10. opening: 0:00–0:12, handoff: 0:16–0:38,
+coda: 1:42–1:56. The coda transition occurs at 0:06 and 0:20 in that file.
+The intact five MuseSounds takes and Ganjo arrangement are from fire-09.
+The violin release, clarinet entrance and synthesized drum dynamics were adjusted.
+Additional Salamander piano chords were sequenced with staggered attacks and releases.
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Prerequisites: the local fire-09 WAVs, track reports, FLAC and instrument libraries.
+Run python -B output/bgm/dawdreamer/fire-10/mix.py from the project root
+with NumPy and imageio-ffmpeg.

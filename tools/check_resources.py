@@ -9,6 +9,11 @@ import sys
 
 ROOT = Path.cwd() if __name__ == '__main__' and '--hook' in sys.argv else Path(__file__).resolve().parents[1]
 AUDIO = ('.ogg', '.mp3', '.wav', '.flac', '.opus', '.m4a')
+# Accepted album masters are independent of game playback. Check the staged bytes.
+ALBUM_TRACKS = {
+    'output/bgm/dawdreamer/fire-13/fire-13.mp3':
+        'fe63f3d806df7e8eb7c9a190711d92fbe4d369b44f650a6792234b7e9ce88f49',
+}
 SOURCE = ('.tres', '.tscn', '.gd', '.gdshader', '.gdshaderinc', '.json', '.glsl', '.godot')
 RESOURCE = re.compile(r"""["']res://([^"'%\r\n]+?\.(?:ogg|wav|mp3|glb|png|tres|res|json|gd|gdshader|gdshaderinc|glsl|tscn))["']""")
 
@@ -75,7 +80,14 @@ def check():
         required.update(path for path in RESOURCE.findall(text)
                         if path.startswith(('assets/', 'scripts/', 'addons/', 'scenes/', 'data/', 'production/runtime/')))
     errors.update(required - paths)
-    errors.update(p for p in paths if p.endswith(AUDIO) and p not in required)
+    for p in paths - required:
+        if not p.endswith(AUDIO):
+            continue
+        if p not in ALBUM_TRACKS:
+            errors.add(p)
+        elif hashlib.sha256(git('cat-file', 'blob', index[p])).hexdigest() != ALBUM_TRACKS[p]:
+            print('Album master digest mismatch', p)
+            return 1
     changed = set(git('diff','--cached','--diff-filter=AMCR','--name-only','-z').decode().split('\0')) - {''}
     for name in sorted(changed):
         if int(git('cat-file','-s',index[name])) > 20*1024**2:

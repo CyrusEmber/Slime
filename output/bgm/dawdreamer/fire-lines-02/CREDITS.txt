@@ -1,0 +1,15 @@
+Fire | D2, 16-bar comparison (6/8, dotted quarter = 80)
+C-D-D2.mp3: 0:00 C, 0:24 D, 0:48 D2
+D-D2.mp3: bars 4–7, D then D2, followed by bars 10–13, D then D2.
+Same Ganjo and piano parts as fire-lines-01 D. Clarinet and cello revisions
+at bars 5–6 and 11–12, exported as full 24-bar phrases with MuseSounds.
+Muse Woodwinds Clarinet in Bb 127, Muse Strings Violoncello (Solo) 106.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Samples tuned, sequenced, mixed with room reflections and level matched.
+From the Slime root run score.py with Python -B. Render the two MusicXML files
+in MuseScore 4 with --sound-profile MuseSounds --tracks-diff NAME.json
+-o NAME.wav NAME.musicxml using full paths. Run mix.py with Python -B,
+NumPy, imageio-ffmpeg and the local instruments and fire-lines-01 comparisons.

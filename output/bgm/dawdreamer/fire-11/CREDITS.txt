@@ -1,0 +1,15 @@
+Slime | 星火追风 11 | 80 bars, 6/8, dotted quarter = 80
+fire-11.mp3, fire-11.ogg, fire-11.flac: 2:00 stereo at 48 kHz.
+coda-10-11.mp3: 1:42–1:56 of 10 then 11, level matched.
+cello-end.mp3: first cello in isolation, same interval.
+Bars 72–74 revised. Complete new first cello take, Muse Strings Violoncello (Solo) 106.
+Other parts and processing from fire-09 and fire-10. Piano and banjo samples
+trimmed, tuned, sequenced and mixed with room reflections. Percussion synthesized.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Run score.py from the project root. Export cello.musicxml in MuseScore Studio 4
+with --sound-profile MuseSounds --tracks-diff cello.json -o cello.wav
+using full paths. Run mix.py with Python -B, NumPy, imageio-ffmpeg, local
+instrument libraries, fire-09 takes and reports, and fire-10.flac.

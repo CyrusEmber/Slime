@@ -1,0 +1,19 @@
+Slime | 星火追风 13 | Accepted two-minute version, 6/8, dotted quarter = 80
+fire-13.mp3 | stereo, 48 kHz, 256 kbps | 2:00
+SHA-256 fe63f3d806df7e8eb7c9a190711d92fbe4d369b44f650a6792234b7e9ce88f49
+opening-ABC.mp3: 12 seconds each. A = Fire 12, B = steady Ganjo in bars 5–6,
+C = no Ganjo in the excerpt. B retains the original clarinet and cello setting.
+middle-12-13.mp3: 0:22–0:50 in Fire 12 then Fire 13, 28 seconds per excerpt.
+Fire 13 uses B. Omit Ganjo in bars 17–32, clarinet in 19, 20 and 31.
+Uses the Fire 12 lossless master and original stems with a complete replacement
+clarinet performance rendered in MuseScore Studio 4, Muse Woodwinds Clarinet in Bb 127.
+Existing strings from Muse Strings. Ganjo by itsclipping, CC0,
+https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Piano and Ganjo samples tuned, sequenced and mixed with room reflections.
+Rebuild from the project root in a new destination with local Salamander and Ganjo samples:
+python -B output/bgm/dawdreamer/fire-13/rebuild.py DEST --musescore "C:/Program Files/MuseScore 4/bin/MuseScore4.exe"
+See docs/design/music.md for the score list, environment and verification.
+Muse Strings Violin 2 (Solo) 104, Violoncello (Solo) 106. Hand drum and tambourine synthesized.

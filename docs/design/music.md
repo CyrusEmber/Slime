@@ -6,15 +6,53 @@
 
 [水、石、火的制作设计与还原步骤](music/element-themes.md)对应清单中新增的七条独奏录音。石与火第 03 版仍使用第 01 版的巴松与小提琴原件。
 
-Git 只同步游戏引用的音频和制作资料（脚本、乐谱、参数、署名、音色目录）。独奏原件、分轨、成曲和试听录音均在本机，跨电脑前另行备份。曲目链接依赖本地文件。
+Git 同步游戏引用的音频、已验收并指定归档的原声专辑曲和制作资料（脚本、乐谱、参数、署名、音色目录）。原始录音、分轨、其他混音和试听对照保留在本机，跨电脑前另行备份。
 
 默认成曲为 OGG Vorbis 可变码率，制作检查用 `--lossless` 生成本机 FLAC 基准。游戏运行无需这些基准。重新混音读取独奏和对齐分轨，导出游戏配乐需要本地无损分轨和 Salamander 采样。完整复核前先恢复与原制作版本匹配的基准。
+
+## 专辑曲归档
+
+**[《星火追风》13](../../output/bgm/dawdreamer/fire-13/fire-13.mp3)** · 火史莱姆主题曲 · 2:00 · 48 kHz 双声道 MP3，256 kbps。[时间表与编曲选择](music/element-themes.md) · [音源署名与验收摘要](../../output/bgm/dawdreamer/fire-13/CREDITS.txt) · [重建脚本](../../output/bgm/dawdreamer/fire-13/rebuild.py)
+
+只归档这份验收 MP3。专辑曲独立于游戏播放逻辑。[资源检查](../../tools/check_resources.py)用路径和暂存内容的 SHA-256 核对专辑原件。已安装旧版提交钩子的工作区在更新后运行 `python -B tools/install_resource_guard.py`，刷新本地检查脚本。
+
+### 从乐谱还原《星火追风》
+
+在仓库根目录运行下列 PowerShell 命令。复核环境为 Python 3.14.6、NumPy 2.5.3、imageio-ffmpeg 0.6.0（FFmpeg 7.1），另需 `production/.local/instruments/` 下的 Salamander 与 ganjo-main。MuseScore Studio 4 需安装 Muse Strings 和 Muse Woodwinds。软件和音源库需在本机另行准备。
+
+```powershell
+./tools/with-temp.ps1 {
+    param($scratch)
+    python -B output/bgm/dawdreamer/fire-13/rebuild.py (Join-Path $scratch 'album') --musescore 'C:/Program Files/MuseScore 4/bin/MuseScore4.exe'
+    if ($LASTEXITCODE -ne 0) { throw '专辑曲重建失败' }
+}
+```
+
+脚本把所需配方与乐谱复制到新目录，按完整声部重录，运行结束后临时目录自动清理。省略 `--musescore` 时读取已有的六份本地 WAV 和对应的音源报告。要保留新导出，可将目标指定为独立的新目录。验收原件只用于比对。
+
+| 步骤 | 使用的制作材料 |
+|---|---|
+| 弦乐与木管 | 09 的两把小提琴和第二大提琴、12 的第一大提琴和单簧管、13 的修订单簧管。核对 Muse Strings 104、106 和 Muse Woodwinds 127。 |
+| [12 版混音](../../output/bgm/dawdreamer/fire-12/mix.py) | 合并前五条独奏、钢琴、六弦班卓琴与合成轻打击乐，在新目录生成中间 FLAC。 |
+| [13 版混音](../../output/bgm/dawdreamer/fire-13/mix.py) | 恢复开头的规律拨弦，中段替换单簧管演奏并撤下拨弦，保留 12 版尾声。输出全曲与两段对照。 |
+| 复核 | 检查时长、音频峰值和双声道相关性，打印重建 MP3 的 SHA-256。归档时本机从乐谱重建的文件与验收 MP3 逐字节一致。软件或音源版本变化可能造成差异。 |
 
 ## 制作流程
 
 1. **写谱与编曲**　用 Python 安排声部、速度和拍点。MIDI 传递音符，MusicXML 保留大提琴的连弓、力度和分句。做过的改动要保留在生成脚本里，避免下次写谱覆盖手改的乐谱。
 2. **分别渲染**　《初生》和《远行》使用 Salamander 钢琴采样。MuseScore Studio 用 MuseSounds 渲染独奏大提琴、两种吉他与鼓组。《远行》的电贝斯由 [DawDreamer](https://dirt.design/DawDreamer/) 加载 Ample Bass P Lite II 演奏，电子声部由 NumPy 生成，班卓声部取自 Ganjo 采样。
 3. **合轨与试听**　用 Python、Pedalboard 和 SoundFile 对齐、处理空间并输出成曲。看板用 Web Audio 在同一时钟播放各轨。先独听换音，再听合奏中的交接，最后边走边听。见[改动从哪里开始](bgm.md#改动从哪里开始)。
+
+### 弦乐与管乐的演奏规则
+
+**弓弦与管乐按完整乐句演奏。试听小样、配器对照和成曲都禁止从旧独奏 WAV 中截取单音、移调、拼接或重做包络来演奏新谱。** 起弓、换弓、换气和音与音之间的过渡都属于演奏的一部分。均衡器只能改变音色，无法补回被剪掉的演奏细节。
+
+1. **沿用原谱**时，可以直接重混已经认可的完整录音，保留起音、休止和尾音。允许截取连续乐句作试听对照。Salamander 钢琴、Ganjo 拨弦等专用采样库仍按各自的制作流程使用。
+2. **改旋律、节奏或奏法**时，把分句、连弓、断奏、力度和呼吸写进 MusicXML。用 MuseScore Studio 4 和对应的 MuseSounds 音源重新渲染改动声部，保留 WAV 和实际音源报告。也可以录制完整演奏。
+3. **先查音源，再听独奏。** 参照[独奏导出示例](#复现-muse-strings-独奏)核对乐器轨实际使用的音源与独奏型号。乐器轨回退到 MS Basic 时，不作为 MuseSounds 试听交付。独听起音、换音、长音和收尾，再放回合奏检查。文件校验与响度检查不能代替听感验收。
+4. **本机缺少软件或音源**时，明确列出缺项，保留乐谱。可以用钢琴草稿判断旋律与和声，注明代奏或省略了哪些声部。已有分轨可继续重混。
+
+《星火追风》的音色参照为[小提琴原始独奏](../../output/bgm/dawdreamer/stone-fire-01/fire-lead.wav)和[大提琴原始独奏](../../output/bgm/dawdreamer/stone-fire-03/cello-lead.wav)。两者均已通过试听。复现火属性弦乐需 Muse Strings，单簧管需 Muse Woodwinds。具体音色见[制作清单](../../production/music/sources.json)。
 
 ## 当前工程的导出与检查
 

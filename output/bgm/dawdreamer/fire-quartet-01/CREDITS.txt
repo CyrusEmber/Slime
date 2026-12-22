@@ -1,0 +1,15 @@
+Starfire | orchestration comparison 01 | 6/8, dotted quarter = 80
+ABC.mp3: 0:00 quartet / 0:14 quartet + piano / 0:28 quartet + percussion
+Same eight-bar performance and banjo answers in all takes, loudness matched.
+The B melody in fire-piano-02 supplies the theme. Bars 5-6 pass to clarinet.
+Violin, clarinet and cello use excerpts of the project's existing MuseSounds
+renders from stone-fire-01/fire-lead.wav and stone-fire-03/{clarinet,cello}-lead.wav.
+Notes trimmed, tuned, enveloped and resequenced as an orchestration mockup.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Samples trimmed, retuned, sequenced, panned and mixed with room reflections.
+Hand drum and tambourine synthesized for this study.
+From the Slime root, with NumPy, imageio-ffmpeg and local samples/takes:
+python -B output/bgm/dawdreamer/fire-quartet-01/render.py

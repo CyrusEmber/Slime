@@ -1,0 +1,9 @@
+Slime | Fire piano 02 | Right-hand melody studies, 6/8, dotted quarter = 80
+ABC.mp3 | 0:00 A (Fire 01) | 0:14 B | 0:28 C
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples trimmed, transposed, sequenced with touch and timing changes,
+mixed with room reflections using element-piano-01/render.py.
+From the Slime root with NumPy, imageio-ffmpeg and local Salamander samples:
+python -B output/bgm/dawdreamer/fire-piano-02/render.py

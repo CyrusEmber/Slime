@@ -1,0 +1,24 @@
+Slime | 星火追风 04 | 144 measures in 6/8, dotted quarter = 80
+Album audition, 3:37 including release. No game trigger or loop.
+Full mix: fire-04.mp3, fire-04.ogg, fire-04.flac (48 kHz stereo).
+Excerpts: embers.mp3 1:00–1:36, slime.mp3 2:33–3:01.
+
+MuseScore Studio 4 / MuseSounds, complete continuous performances:
+violin.musicxml   Muse Strings Violin 2 (Solo) 104
+cello.musicxml    Muse Strings Violoncello (Solo) 106
+clarinet.musicxml Muse Woodwinds Clarinet in Bb 127
+Measures 9–16 quote the approved fire-quartet-03 score.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Piano and Ganjo samples tuned, sequenced, mixed with room reflections.
+Hand drum and tambourine synthesized using the fire-quartet-01 percussion part.
+Orchestral WAVs resampled on a common clock with continuous gain automation.
+
+Rebuild from project root with Python, NumPy, imageio-ffmpeg, local instrument libraries.
+1. python -B output/bgm/dawdreamer/fire-04/score.py
+2. Render each MusicXML part separately in MuseScore Studio 4 with
+   --sound-profile MuseSounds --tracks-diff NAME.json -o NAME.wav NAME.musicxml
+   using the corresponding full paths inside this directory. Preserve the initial rests.
+3. python -B output/bgm/dawdreamer/fire-04/mix.py

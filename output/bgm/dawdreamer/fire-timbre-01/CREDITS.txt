@@ -1,0 +1,14 @@
+Starfire | Core instrument study 01 | 16 bars in 6/8, dotted quarter = 80
+24 seconds of music plus one second of release per clip.
+ABCD.mp3: 0:00 piano and Ganjo; 0:25 clarinet and Ganjo;
+0:50 add cello; 1:15 add quiet piano harmony. Blind order C A D B.
+MuseSounds, full scores: Clarinet in Bb 127 and Violoncello (Solo) 106.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Samples tuned, sequenced, mixed with room reflections and level matched.
+Run score.py with Python -B from the Slime root. Render both MusicXML scores
+with MuseScore Studio 4 --sound-profile MuseSounds --tracks-diff NAME.json
+-o NAME.wav NAME.musicxml using full paths. Run mix.py with Python -B, NumPy,
+imageio-ffmpeg and local instrument samples.

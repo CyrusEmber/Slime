@@ -1,0 +1,12 @@
+Starfire | Fire 11, first sixteen bars | 6/8, dotted quarter = 80
+CDE.mp3: 0:00 C steady Ganjo line, 0:24 D melodic quotations,
+0:48 E original Ganjo with additional sustained piano.
+lines-CD.mp3: 0:00 C, 0:24 D. Isolated instrument comparison only.
+The original continuous MuseSounds clarinet and cello performances are unchanged.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Samples trimmed, tuned, sequenced, mixed with room reflections and level matched.
+Run python -B output/bgm/dawdreamer/fire-lines-01/mix.py from the project root
+with NumPy, imageio-ffmpeg, the local instrument libraries and Fire 11 sources.

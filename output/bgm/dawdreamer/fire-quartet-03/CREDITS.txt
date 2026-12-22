@@ -1,0 +1,16 @@
+Starfire | Fire B | 8 bars, 6/8, dotted quarter = 80
+MuseScore Studio 4 with MuseSounds. Full MusicXML performance per part.
+Muse Strings Violin 2 (Solo) 104, Violoncello (Solo) 106,
+Muse Woodwinds Clarinet in Bb 127. Clarinet leads bars 5 and 6.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Piano and banjo samples trimmed, tuned, sequenced and mixed with room reflections.
+Synthesized hand drum and tambourine. The MuseSounds stems are continuous.
+
+Run python -B output/bgm/dawdreamer/fire-quartet-03/score.py from the project root.
+Export violin, cello and clarinet MusicXML with MuseScore Studio 4, keeping each
+basename for --tracks-diff NAME.json and -o NAME.wav, --sound-profile MuseSounds.
+Run python -B output/bgm/dawdreamer/fire-quartet-03/mix.py with NumPy,
+imageio-ffmpeg and local Salamander and Ganjo instrument libraries.

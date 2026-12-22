@@ -1,0 +1,22 @@
+Slime | 星火追风 09 | 80 bars in 6/8, dotted quarter = 80
+fire-09.mp3, fire-09.ogg, fire-09.flac: 2:00 stereo at 48 kHz, including release.
+handoff.mp3 0:16–0:53 | return.mp3 0:44–1:16 | flight.mp3 1:09–1:52
+Bars 1–24 reuse the fire-bridge-01 score and the three piano chords.
+The original slime line is carried by Ganjo in bars 41–48.
+
+MuseScore Studio 4, MuseSounds: five continuous performances from revised scores.
+Muse Strings Violin 2 (Solo) 104, Violoncello (Solo) 106,
+Muse Woodwinds Clarinet in Bb 127.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Piano and Ganjo samples tuned, sequenced and mixed with room reflections.
+Synthesized hand drum and tambourine. Stereo peak automation.
+
+From project root with NumPy, imageio-ffmpeg, earlier score scripts and local samples:
+1. python -B output/bgm/dawdreamer/fire-09/score.py
+2. Export violin, violin2, cello, cello2, clarinet from the corresponding MusicXML
+   with MuseScore 4 --sound-profile MuseSounds --tracks-diff NAME.json -o NAME.wav NAME.musicxml
+   using full paths inside this directory and retaining all rests.
+3. python -B output/bgm/dawdreamer/fire-09/mix.py

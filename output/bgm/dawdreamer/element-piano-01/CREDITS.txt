@@ -1,0 +1,11 @@
+Slime | Water, Stone and Fire | Piano studies 01
+Original eight-bar sketches in 6/8, dotted quarter = 80.
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples trimmed, transposed, sequenced with touch and timing changes,
+mixed with stereo room reflections and encoded as 48 kHz MP3.
+From the Slime root, with NumPy, imageio-ffmpeg and the local samples:
+python -B output/bgm/dawdreamer/element-piano-01/render.py
+melodies.mp3 and hands.mp3 | 0:00 water | 0:14 stone | 0:28 fire
+quiz.mp3 | 0:00 fire | 0:04 water | 0:08 stone

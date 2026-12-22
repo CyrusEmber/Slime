@@ -1,0 +1,20 @@
+Slime | 星火追风 08 | Ganjo feature | 80 bars in 6/8, dotted quarter = 80
+Full mix: fire-08.mp3, fire-08.ogg, fire-08.flac (2:00 stereo at 48 kHz).
+banjo-07-08.mp3: 07 at 0:36, then 08 at 0:24, twelve seconds each, matched LUFS.
+Piano melody from fire-piano-02 B, with the complete Ganjo subject from fire-05.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Piano and Ganjo samples trimmed, tuned, sequenced and mixed with room reflections.
+Synthesized hand drum and tambourine. Stereo gain rides on isolated peaks.
+MuseScore Studio 4 / MuseSounds. Five continuous performances from separate scores:
+Muse Strings Violin 2 (Solo) 104, Violoncello (Solo) 106,
+Muse Woodwinds Clarinet in Bb 127.
+
+From the Slime root with NumPy, imageio-ffmpeg, local samples and fire-07.flac:
+1. python -B output/bgm/dawdreamer/fire-08-banjo/score.py
+2. Export violin, violin2, clarinet, cello, cello2 MusicXML from MuseScore with
+   --sound-profile MuseSounds --tracks-diff NAME.json -o NAME.wav NAME.musicxml
+   using full paths inside this directory. Keep initial rests and releases.
+3. python -B output/bgm/dawdreamer/fire-08-banjo/mix.py

@@ -1,0 +1,9 @@
+Fire D3 | One-bar octave imitation in bar 10. D2-D3.mp3: bars 9–12, six seconds each.
+Unchanged complete MuseSounds clarinet and cello performances from fire-lines-02.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Samples tuned, sequenced and mixed with room reflections. Level-matched previews.
+Run python -B output/bgm/dawdreamer/fire-lines-03/mix.py from the Slime root with
+NumPy, imageio-ffmpeg, the local samples and the D2 source performances.

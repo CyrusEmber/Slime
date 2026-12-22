@@ -1,0 +1,13 @@
+Fire | Clarinet to cello | 24 bars, 6/8, dotted quarter = 80
+trio.mp3 and three-chords.mp3 share the same continuous wind and string takes.
+The latter adds piano at bars 13, 16 and 19 only.
+compare.mp3: 0:16–0:32 of each, trio first.
+MuseSounds Clarinet in Bb 127 and Violoncello (Solo) 106.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Samples trimmed, tuned and sequenced with room reflections.
+From the Slime root run score.py with Python -B. Export both complete scores
+with MuseScore Studio 4 --sound-profile MuseSounds --tracks-diff NAME.json
+-o NAME.wav NAME.musicxml and run mix.py with Python -B, NumPy and imageio-ffmpeg.

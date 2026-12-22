@@ -72,6 +72,11 @@ __pycache__/
 /output/**/*.flac
 /output/**/*.ogg
 /output/**/*.mp3
+!/output/bgm/dawdreamer/fire-13/fire-13.mp3
 /output/**/*.m4a
 /output/**/*.opus
 /screenshots/**/*.wav
+
+# Audio delivery package manifests
+/index.html
+/06C-SHA256.txt

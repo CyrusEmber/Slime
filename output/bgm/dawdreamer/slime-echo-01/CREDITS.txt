@@ -1,0 +1,15 @@
+Slime | Character studies 01 | 6/8, dotted quarter = 80
+together.mp3, melodies.mp3: water 0:00, stone 0:14, fire 0:28.
+pairs.mp3: four seconds each, source then variation at 0:00, 0:08, 0:16.
+The short stone figure repeats twice on both sides. Fire repeats the short
+answer twice. The original and transformed phrases are demonstration takes.
+
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Etherealwinds Harp II Community Edition, Etherealwinds and Versilian Studios.
+Horse Pulse plucked bass tagelharpa by Karoryfer Lecolds (2022), CC0.
+Ganjo six-string banjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Samples trimmed, tuned, enveloped, sequenced and mixed with stereo room reflections.
+From the project root with NumPy, imageio-ffmpeg and local sample libraries:
+python -B output/bgm/dawdreamer/slime-echo-01/render.py

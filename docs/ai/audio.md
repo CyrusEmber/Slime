@@ -2,6 +2,10 @@
 
 Choose the one matching row. Stay with the requested cue or track. Do not open recordings, other scores, mix histories or production reports unless needed for that task.
 
+When reviewing music or discussing a proposed change, follow the [five discussion rules](../design/bgm.md#配乐讨论规则). Give an independent judgment, cite evidence from the current score, explain the expected benefit and possible loss, and distinguish musical principles from taste. If your recommendation changes, say what changed your mind.
+
+For bowed strings and winds, follow the [phrase rendering rule](../design/music.md#弦乐与管乐的演奏规则) even for previews. Never slice notes from previous performances to build a new part. If the required sounds are unavailable, label a piano sketch or omit the part.
+
 | Question | Start here | If needed |
 |---|---|---|
 | Cue file, gain or distance | `python -B tools/ai_context.py audio surf` (replace surf) | `scripts/audio/sound_mix.gd` for live overrides |
@@ -12,4 +16,4 @@ Choose the one matching row. Stay with the requested cue or track. Do not open r
 | Composition | Named piece in [music design](../design/bgm.md) | Requested instrument or phrase only |
 | Render or restore | Matching step in [production](../design/music.md#当前工程的导出与检查) | Matching entry in `production/music/sources.json` or the cue's render script |
 
-Start with the affected check, e.g. `./verify.ps1 world_audio` for ambience or `./verify.ps1 adaptive_music` for music transitions. Include affected callers when editing shared mixing or playback. Playback work does not require rendering or rebuilding music. Keep only game-referenced audio and production recipes in Git. Recordings, stems, finished mixes and auditions stay local.
+Start with the affected check, e.g. `./verify.ps1 world_audio` for ambience or `./verify.ps1 adaptive_music` for music transitions. Include affected callers when editing shared mixing or playback. Playback work does not require rendering or rebuilding music. Git holds game audio, production recipes and explicitly accepted [album tracks](../design/music.md#专辑曲归档). Keep recordings, stems, alternate mixes and auditions local.

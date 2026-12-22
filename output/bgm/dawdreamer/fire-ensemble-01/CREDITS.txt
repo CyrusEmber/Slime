@@ -1,0 +1,10 @@
+Fire piano 02, melody B | Ensemble study 01
+compare.mp3 | 0:00 melody | 0:14 piano harmony | 0:28 piano and six-string banjo
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Ganjo six-string banjo by itsclipping, CC0
+https://github.com/sfzinstruments/ganjo
+Samples trimmed, tuned, sequenced, mixed with stereo room reflections and level matched.
+Run python -B output/bgm/dawdreamer/fire-ensemble-01/render.py from the Slime root
+with NumPy, imageio-ffmpeg and local Salamander and ganjo-main libraries.
