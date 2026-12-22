@@ -67,10 +67,154 @@ func _run() -> void:
 	floating_water.queue_free()
 	await process_frame
 	await _check_floor_seam(profile)
+	await _check_forward_jump(profile)
+	await _check_jump_rhythm(profile)
+	await _check_ground_traversal(profile)
+	await _check_small_obstacle(profile)
 	await _check_uphill_shift(profile)
 	await _check_contact_gait(profile)
 	await _check_running_rhythm(profile)
 	quit(1 if _failed else 0)
+
+
+func _check_forward_jump(profile: Dictionary) -> void:
+	var floor_body := _add_floor(Vector3(0, -0.5, 40), Vector3(6, 1, 16))
+	for ticks in [2, 90]:
+		var form := WaterForm.new()
+		form.setup(profile, Vector3(0, 0.55, 40), Vector3.ZERO, 1.0, {})
+		root.add_child(form)
+		await _ticks(90)
+		var rest := form.body_center().y
+		Input.action_press("move_forward")
+		Input.action_press("jump")
+		await _ticks(ticks)
+		Input.action_release("jump")
+		var start := form.body_center().z
+		var peak := rest
+		var travel := 0.0
+		for tick in 60:
+			await physics_frame
+			if form.body_center().y > peak:
+				peak = form.body_center().y
+				travel = start - form.body_center().z
+			elif peak > rest + 0.1:
+				break
+		Input.action_release("move_forward")
+		_check(form.get_node("Slime").get_metrics().min_volume > 0.0, "push_volume_%d" % ticks)
+		print("jump_ticks=%d rise_m=%.3f forward_m=%.3f" % [ticks, peak - rest, travel])
+		_check(peak - rest > 0.15 and travel > 0.25, "forward_jump_%d" % ticks)
+		form.queue_free()
+		await process_frame
+	floor_body.queue_free()
+
+
+func _check_ground_traversal(profile: Dictionary) -> void:
+	# Cross a 10 cm slot without jump input at two sizes.
+	_add_floor(Vector3(-1, -0.5, 60), Vector3(6, 1, 3))
+	_add_floor(Vector3(7.1, -0.5, 60), Vector3(10, 1, 3))
+	_add_floor(Vector3(2, -0.68, 60), Vector3(3, 1, 3))
+	for ratio: float in [1.0, 0.4]:
+		var form := WaterForm.new()
+		form.setup(profile, Vector3(0, 0.55 * pow(ratio, 1.0 / 3.0), 60), Vector3.ZERO, ratio, {})
+		root.add_child(form)
+		await _ticks(90)
+		Input.action_press("move_right")
+		await _ticks(180)
+		Input.action_release("move_right")
+		var cage := form.get_node("Slime") as SoftBody3D
+		_check(form.body_center().x > 3.0 and cage.get_metrics().min_volume > 0.0,
+				"walk_across_slot_%.1f" % ratio)
+		form.queue_free()
+
+	# Same run-up, once walking and once with a tap.
+	_add_floor(Vector3(0, -0.5, 68), Vector3(16, 1, 3))
+	_add_floor(Vector3(5.25, -0.32, 68), Vector3(7, 1, 3))
+	for jump in [false, true]:
+		var form := WaterForm.new()
+		form.setup(profile, Vector3(0, 0.55, 68), Vector3.ZERO, 1.0, {})
+		root.add_child(form)
+		await _ticks(90)
+		Input.action_press("move_right")
+		await _ticks(60)
+		if jump:
+			Input.action_press("jump")
+		await _ticks(2)
+		Input.action_release("jump")
+		await _ticks(54)
+		Input.action_release("move_right")
+		await _ticks(90)
+		var end := form.body_center()
+		var cage := form.get_node("Slime") as SoftBody3D
+		print("ledge_jump=", jump, " end=", end, " min_volume=", cage.get_metrics().min_volume)
+		if jump:
+			_check(end.x > 2.25 and end.y > 0.6 and form.body_is_grounded()
+					and cage.get_metrics().min_volume > 0.0, "jump_onto_ledge")
+		else:
+			_check(end.x < 1.75 and end.y < 0.6, "no_auto_vault")
+		form.queue_free()
+
+
+func _check_jump_rhythm(profile: Dictionary) -> void:
+	# A second press during the first hop must survive until the next landing.
+	var floor_body := _add_floor(Vector3(0, -0.5, 76), Vector3(24, 1, 4))
+	var form := WaterForm.new()
+	form.setup(profile, Vector3(0, 0.55, 76), Vector3.ZERO, 1.0, {})
+	root.add_child(form)
+	await _ticks(90)
+	var cage := form.get_node("Slime") as SoftBody3D
+	Input.action_press("move_right")
+	var launches := 0
+	var was_pushing := false
+	for tick in 170:
+		if tick in [12, 56, 100]:
+			Input.action_press("jump")
+		if tick in [14, 58, 102]:
+			Input.action_release("jump")
+		await physics_frame
+		var pushing: bool = cage._push_time >= 0.0
+		if pushing and not was_pushing:
+			launches += 1
+		was_pushing = pushing
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	print("rhythm_launches=%d end=%s min_volume=%.4f" % [launches, form.body_center(), cage.get_metrics().min_volume])
+	_check(launches >= 3 and cage.get_metrics().min_volume > 0.0, "rhythm_jump_buffer")
+	form.queue_free()
+	floor_body.queue_free()
+
+
+func _check_small_obstacle(profile: Dictionary) -> void:
+	# The soft contact gait crosses a low obstacle without a jump input.
+	var floor_body := _add_floor(Vector3(1, -0.5, 84), Vector3(20, 1, 3))
+	_add_floor(Vector3(2.5, 0.05, 84), Vector3(0.5, 0.1, 3))
+	var form := WaterForm.new()
+	form.setup(profile, Vector3(-1.0, 0.55, 84), Vector3.ZERO, 1.0, {})
+	root.add_child(form)
+	await _ticks(90)
+	Input.action_press("move_right")
+	await _ticks(240)
+	Input.action_release("move_right")
+	var cage := form.get_node("Slime") as SoftBody3D
+	var end := form.body_center()
+	print("small_obstacle_end=", end, " min_volume=", cage.get_metrics().min_volume)
+	_check(end.x > 3.0 and cage.get_metrics().min_volume > 0.0, "walk_over_small_obstacle")
+	form.queue_free()
+	floor_body.queue_free()
+
+	var high_floor := _add_floor(Vector3(0, -0.5, 88), Vector3(16, 1, 3))
+	_add_floor(Vector3(2.5, 0.25, 88), Vector3(1.0, 0.5, 3))
+	var blocked := WaterForm.new()
+	blocked.setup(profile, Vector3(0, 0.55, 88), Vector3.ZERO, 1.0, {})
+	root.add_child(blocked)
+	await _ticks(90)
+	Input.action_press("move_right")
+	await _ticks(240)
+	Input.action_release("move_right")
+	var blocked_cage := blocked.get_node("Slime") as SoftBody3D
+	_check(blocked.body_center().x < 2.0 and blocked_cage.get_metrics().min_volume > 0.0,
+			"walk_stops_at_high_wall")
+	blocked.queue_free()
+	high_floor.queue_free()
 
 
 func _check_uphill_shift(profile: Dictionary) -> void:
@@ -173,13 +317,14 @@ func _check_contact_gait(profile: Dictionary) -> void:
 	_check(walker._lowest_point.y > walker.SKIN + 0.01, "stride_in_air")
 	Input.action_press("jump")
 	await _ticks(50)
+	var apex: float = 0.0
 	Input.action_release("jump")
-	var apex := 0.0
 	for tick in 48:
 		await physics_frame
 		apex = maxf(apex, walker.body_center().y)
 	Input.action_release("move_left")
 	Input.action_release("roll")
+	print("stride_apex=", apex, " volume=", walker.get_metrics().min_volume)
 	_check(apex > 0.85 and walker.get_metrics().min_volume > 0.0, "charge_during_stride_hop")
 	print("walk_m=%.3f run_m=%.3f gap_m=%.3f/%.3f frictionless_m=%.5f" % [
 			midway - start, run, walk_gap, run_gap, drift])

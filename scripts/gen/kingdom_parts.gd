@@ -28,6 +28,9 @@ func _init() -> void:
 	stone.rings = 2
 	stone.height = 1
 	_shapes.rock = stone
+	# Visual-only boxes use a separate key so playable collision can replace
+	# stepped flights with a continuous ramp.
+	_shapes.step = _shapes.box
 
 
 func _put(shape: String, at: Vector3, size: Vector3, color: Color, family := MASONRY,

@@ -37,6 +37,10 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 			var ramps := _build_solids(_ground, kit.ramps)
 			ramps.name = "Walkways"
 			ramps.add_to_group("grip_ramps")
+		if not kit.stairs.is_empty():
+			var stairs := _build_solids(_ground, kit.stairs)
+			stairs.name = "Stairs"
+			stairs.add_to_group("stair_flights")
 	_forge = kit.forge
 	kit.attach(_ground)
 	Surface.bind(_ground, library)

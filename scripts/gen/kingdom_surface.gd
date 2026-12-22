@@ -27,6 +27,7 @@ var bridge_drop := LIFT
 var playable := false
 var forge: Transform3D
 var ramps := PackedVector3Array()
+var stairs := PackedVector3Array()
 const FOUNTAIN := Vector2(1.84, 2.04)
 # +Z leads out of town. Keep the bridge and throat of the barbican in line.
 const APPROACH := [Vector2(0, 19.5), Vector2(0.9, 16.2), Vector2(0.56, 14.1),
@@ -129,7 +130,8 @@ func _land() -> void:
 		_box(Vector3(0, 2.49, 0), Vector3(17.28, 0.21, 0.67), ASH)
 		for j in 13:
 			_box(Vector3((j - 6) * 1.35, 2.86, 0), Vector3(0.82, 0.61, 0.51), STONE)
-		_lot(-3.86 if playable and side < 0 else 3.08 * side, -4.16)
+		# Leave both playable approaches clear of the tower collars.
+		_lot((3.86 if playable else 3.08) * side, -4.16)
 		_tower(1.53, 4.34, 2.04)
 		_standard(Vector3(0, 1.79, 0.804), 0.79)
 		_lot(-3.25 if playable and side < 0 else 2.414 * side, -1.34, 0.43)
@@ -200,13 +202,31 @@ func _undercroft() -> void:
 		_wood(center + Vector3(side * 1.75, 0.69, 0), Vector3(0.15, 0.16, length), EDGE, pitch)
 
 
-func _stairs(at: Vector3, width: float, rise: float, count: int, run: float) -> void:
+func _stairs(at: Vector3, width: float, rise: float, count: int, run: float,
+		landing_depth := 0.0) -> void:
+	if playable:
+		# Join the tread noses and keep the top tread level with the landing.
+		var crest := at + Vector3(0, rise + 0.0025, run)
+		var first := at + Vector3(0, rise / count + 0.0025, count * run)
+		var foot := at + Vector3(0, -0.04, count * run + 0.55)
+		_collision_ramp(first, foot, width)
+		_collision_ramp(crest, first, width)
+		_collision_ramp(crest - Vector3.BACK * (run + landing_depth), crest, width)
 	for step in count:
 		var h := rise * (count - step) / count
 		var center := at + Vector3(0, h * 0.5 - 0.03, (step + 0.5) * run)
-		_box(center, Vector3(width, h + 0.065, run + 0.013), _tone(ASH, 0.065))
+		if playable:
+			_put("step", center, Vector3(width, h + 0.065, run + 0.013), _tone(ASH, 0.065))
+		else:
+			_box(center, Vector3(width, h + 0.065, run + 0.013), _tone(ASH, 0.065))
 		for side: int in [-1, 1]:
 			_box(center + Vector3(width * 0.5 * side, h * 0.5 + 0.1, 0), Vector3(0.23, 0.28, run), STONE)
+
+
+func _collision_ramp(a: Vector3, b: Vector3, width: float) -> void:
+	var side := Vector3.RIGHT * width * 0.5
+	stairs.append_array(frame * PackedVector3Array([
+			a - side, a + side, b + side, b + side, b - side, a - side]))
 
 
 func _curtain(a: Vector2, b: Vector2, h: float) -> void:
@@ -328,8 +348,10 @@ func _rose(at: Vector3, radius: float) -> void:
 func _palace() -> void:
 	_lot(0, -13.15, TERRACE)
 	_wall(Vector3(0, 0.49, 0), 14.8, 1.08, 7.7, 2)
-	_stairs(Vector3(0, 0, 3.85), 4.0, 1.08, 6, 0.33)
-	_path(Vector3(0, 0.029, 7.35), 3.94, 5.2, 0.72, COBBLE)
+	_stairs(Vector3(0, 0, 3.85), 4.0, 1.08, 6, 0.33, 7.7 * 0.06)
+	# The forecourt's first paving row otherwise cuts across the terrace stairs.
+	_path(Vector3(0, 0.029, 7.35), 3.94, 5.2, 0.72, COBBLE,
+			Rect2(1.34, 8.68, 1.14, 1.3) if playable else Rect2())
 	# Raised keep, recessed arcades, a pair of lower wings and a crown of spires.
 	for side: int in [-1, 1]:
 		_lot(4.56 * side, -13.36, DAIS)
@@ -463,7 +485,7 @@ func _east_court() -> void:
 	var rise := 1.34
 	_lot(13.6, -13.96, TERRACE)
 	_wall(Vector3.UP * (rise * 0.5), 10.62, rise, 5.75, 3, COBBLE)
-	_stairs(Vector3(2.68, 0, 2.88), 1.79, rise, 6, 0.244)
+	_stairs(Vector3(2.68, 0, 2.88), 1.79, rise, 6, 0.244, 2.88 - 5.75 * 0.44)
 	_lot(13.6, -14.74, TERRACE + rise)
 	_box(Vector3.UP * 2.43, Vector3(8.3, 4.86, 3.92), PARCHMENT)
 	_gable(8.25, 3.95, 4.8, 2.17, Color("854736"), LIME)

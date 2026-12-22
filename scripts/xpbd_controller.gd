@@ -5,6 +5,7 @@ extends "res://scripts/slime_controller.gd"
 const SKIN := 0.029
 const FACE_TURN_RATE := TAU * 2.0
 const STRIDE_HZ := 3.0
+const STAIR_STRIDE_SCALE := 0.5
 const PUSH_PHASE := TAU * 0.4
 const RUN_REACH_PHASE := TAU * 0.26
 const SWIM_HZ := 0.98
@@ -15,6 +16,8 @@ const TAP_EXTENSION := 0.18
 const FULL_EXTENSION := 0.12
 const PUSH_TIME := 0.10
 const RECOVER_TIME := 0.15
+const JUMP_INPUT_BUFFER := 0.8
+const LOW_OBSTACLE_HEIGHT := 0.10
 
 @export_group("Charged Jump")
 @export_range(0.05, 3.0, 0.01, "suffix:s") var jump_charge_time := 0.65
@@ -41,6 +44,7 @@ var _jump_charge := 0.0
 var _push_time := -1.0
 var _extension := 0.0
 var _support_wait := 0.0
+var _jump_queued := false
 
 @onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
 
@@ -64,43 +68,57 @@ func cancel_jump_charge() -> void:
 	_jump_charging = false
 	_jump_charge = 0.0
 	_support_wait = 0.0
+	_jump_queued = false
 
 
-func _handle_jump(vertical_speed: float, delta: float) -> bool:
-	if Input.is_action_just_pressed("jump") and _stride > 0.0:
-		# A full running hop can stay airborne longer than a walking step.
-		_support_wait = 0.4 if Input.is_action_pressed("roll") else 0.25
-		_jump_load = 0.0
-	if not _jump_charging and _support_wait <= 0.0 and not Input.is_action_just_pressed("jump"):
-		return false
-
-	# Let a running stroke settle. A brief gap pauses charging until contact returns.
-	var settling := not _jump_charging and (absf(_shear) > 0.05 or vertical_speed > jump_max_rising_speed)
-	if settling or not _has_jump_support():
-		if _support_wait > 0.0:
-			_support_wait = maxf(0.0, _support_wait - delta)
-			return true
-		cancel_jump_charge()
-		return false
-
-	if not _jump_charging:
-		_jump_charge = 0.0
-		_jump_load = 0.0
-	if Input.is_action_pressed("jump") and not Input.is_action_just_released("jump"):
-		_jump_charging = true
-		_jump_charge = minf(_jump_charge + delta / jump_charge_time, 1.0)
-		var fraction := pow(_jump_charge, jump_charge_exponent * 0.5)
-		_jump_load = smoothstep(0.0, 1.0, fraction)
-		_support_wait = 0.10
-		return true
-
-	cancel_jump_charge()
+func _launch_jump() -> void:
+	_jump_queued = false
+	_jump_charging = false
+	_jump_charge = 0.0
+	_support_wait = 0.0
 	_absorb_left = 0.0
 	_play_sound(_jump_sound)
 	# A tap starts from rest, so it needs a longer reach than a loaded spring.
 	_extension = lerpf(TAP_EXTENSION, FULL_EXTENSION, _jump_load)
 	_push_time = 0.0
 	_jump_restitution = 0.5
+
+
+func _handle_jump(vertical_speed: float, delta: float) -> bool:
+	if Input.is_action_just_pressed("jump"):
+		# A full running hop can stay airborne longer than a walking step.
+		_support_wait = JUMP_INPUT_BUFFER
+		_jump_load = 0.0
+		_jump_queued = true
+	if not _jump_charging and not _jump_queued and _support_wait <= 0.0:
+		return false
+
+	# Let a running stroke settle. A brief gap pauses charging until contact returns.
+	var settling := not _jump_charging and (absf(_shear) > 0.05 or vertical_speed > jump_max_rising_speed)
+	if settling or not _has_jump_support():
+		if (_jump_queued or _jump_charging) and _support_wait > 0.0:
+			_support_wait = maxf(0.0, _support_wait - delta)
+			return true
+		cancel_jump_charge()
+		return false
+
+	if _jump_queued and _push_time < 0.0 and not Input.is_action_pressed("jump"):
+		_launch_jump()
+		return true
+
+	if not _jump_charging:
+		_jump_charge = 0.0
+		_jump_load = 0.0
+	if Input.is_action_pressed("jump") and not Input.is_action_just_released("jump"):
+		_jump_charging = true
+		_jump_queued = false
+		_jump_charge = minf(_jump_charge + delta / jump_charge_time, 1.0)
+		var fraction := pow(_jump_charge, jump_charge_exponent * 0.5)
+		_jump_load = smoothstep(0.0, 1.0, fraction)
+		_support_wait = 0.10
+		return true
+
+	_launch_jump()
 	return true
 
 
@@ -109,6 +127,15 @@ func _check_ground(c: Vector3) -> void:
 	# A seam may lie under the center while the belly is supported on both sides.
 	var cage: SoftBody3D = self
 	if _on_ground or not cage.get_metrics().supported:
+		return
+	# On steep flights the contact patch sits uphill of the lowest particle.
+	var support_end := Vector3(c.x, _lowest_point.y - _rest_diameter * 0.25, c.z)
+	var query := PhysicsRayQueryParameters3D.create(c, support_end,
+			collision_mask, [get_physics_rid()])
+	var below := get_world_3d().direct_space_state.intersect_ray(query)
+	if not below.is_empty() and below.collider.is_in_group("stair_flights"):
+		_ground_hit = below
+		_on_ground = true
 		return
 	for point in _points:
 		if point.y <= _lowest_point.y + SKIN:
@@ -127,7 +154,8 @@ func _control(vel: Vector3, delta: float) -> void:
 	var dir := _movement_direction()
 	var held := Input.is_action_pressed("crawl")
 	var diving := held and _can_dive(_center)
-	var jumping := _push_time >= 0.0 or _handle_jump(vel.y, delta)
+	var jump_requested := _handle_jump(vel.y, delta)
+	var jumping := _push_time >= 0.0 or jump_requested
 	var squeeze := crawl_enabled and held and not diving and not jumping
 	var partial := partial_squeeze and held and not jumping and not diving
 	var roof := crawl_enabled and _under_low_roof()
@@ -156,9 +184,21 @@ func _control(vel: Vector3, delta: float) -> void:
 	# Buoyancy unloads the contact patch. Keep the shore drive until clear of the water.
 	var wading := wet and _on_ground
 	var swimming := wet and not (wading or confined or jumping)
+	var on_stairs: bool = _on_ground and not (confined or wet or jumping) \
+			and _ground_hit.collider.is_in_group("stair_flights")
+	if on_stairs:
+		_drive_stairs(dir, vel, delta)
+	elif moving and _on_ground and _stride > 0.0 and not (confined or wet or jumping) \
+			and _low_obstacle_ahead(dir):
+		# Reuse the belly push without adding a central impulse or a jump bounce.
+		_jump_load = 0.0
+		_push_time = 0.0
+		_extension = TAP_EXTENSION
+		_absorb_left = 0.0
+		jumping = true
 	# A hop may lift the belly clear during recovery.
 	var stepping: bool = moving and not (confined or wet or jumping) and (
-			sample.supported or _stride > 0.0)
+			on_stairs or sample.supported or _stride > 0.0)
 	var running := stepping and Input.is_action_pressed("roll")
 	_effort = move_toward(_effort, float(running), 3.0 * delta)
 	var compression := 0.0
@@ -190,6 +230,12 @@ func _control(vel: Vector3, delta: float) -> void:
 		# Only the lower half shortens independently. Compensate the overall
 		# height so full charge retains 65% of the resting silhouette.
 		height = lerpf(reach, JUMP_HEIGHT / (1.0 - 0.5 * JUMP_BELLY), load_fraction)
+		if moving and _push_time >= 0.0:
+			# The loaded belly needs time to unfold before it sweeps back.
+			var tap := 0.50 * minf(_push_time / 0.033, 1.0)
+			var loaded := 0.36 * smoothstep(0.025, PUSH_TIME, _push_time)
+			var recovery := smoothstep(PUSH_TIME, PUSH_TIME + RECOVER_TIME, _push_time)
+			_shear = lerpf(tap, loaded, _jump_load) * (1.0 - recovery)
 		compression = JUMP_BELLY * load_fraction
 		width = 1.0 / sqrt(height)
 	elif swimming:
@@ -220,6 +266,10 @@ func _control(vel: Vector3, delta: float) -> void:
 		# as the contact patch grows from 2% to 5% of the surface particles.
 		var load_fraction := smoothstep(0.02, 0.05, sample.contact_fraction)
 		compression += 0.10 * load_fraction * maxf(0.0, reach)
+		# Shorter strokes keep the belly loaded against the slope while traction brakes.
+		if on_stairs:
+			_shear *= STAIR_STRIDE_SCALE
+			compression *= STAIR_STRIDE_SCALE
 
 	if gap < 1.0 or roof:
 		_push_time = -1.0
@@ -232,12 +282,39 @@ func _control(vel: Vector3, delta: float) -> void:
 	cage.set_drive(_side, _width, _height, _shear, _belly, 0.0, belly_start)
 	var pressure := minf(CONFINED_PRESSURE, _configured_pressure) if gap < 1.0 or roof else _configured_pressure
 	pressure_coefficient = move_toward(pressure_coefficient, pressure, PRESSURE_CHANGE_RATE * delta)
-	# Use the supported drive only while pushing uphill on grooved walkways.
 	var climbing: bool = stepping and _on_ground and _ground_hit.collider.is_in_group("grip_ramps") \
 			and dir.dot(_ground_hit.normal) < 0.0
 	if confined or wading or climbing:
 		_handle_movement(dir, vel, squeeze_speed if squeeze or gap < 1.0 else target_speed, roof)
 	_absorb_rebound(vel, delta)
+
+
+func _low_obstacle_ahead(dir: Vector3) -> bool:
+	var floor_point: Vector3 = _ground_hit.position
+	var start := floor_point + Vector3.UP * SKIN
+	var query := PhysicsRayQueryParameters3D.create(start, start + dir * _rest_diameter * 0.60,
+			collision_mask, [get_physics_rid()])
+	var space := get_world_3d().direct_space_state
+	var face := space.intersect_ray(query)
+	if face.is_empty() or not face.collider is StaticBody3D or absf(face.normal.y) > 0.2:
+		return false
+	query.to = face.position + dir * SKIN
+	query.from = query.to + Vector3.UP * LOW_OBSTACLE_HEIGHT
+	var top := space.intersect_ray(query)
+	return not top.is_empty() and top.rid == face.rid and top.normal.y > 0.9 \
+			and top.position.y - floor_point.y <= LOW_OBSTACLE_HEIGHT + 0.0001
+
+
+func _drive_stairs(dir: Vector3, vel: Vector3, delta: float) -> void:
+	# Limit traction to the support plane, including braking against downhill drift.
+	var normal: Vector3 = _ground_hit.normal
+	var target := dir.slide(normal).normalized() * minf(1.5, target_speed)
+	var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+	var change := target - (vel + Vector3.DOWN * gravity * delta).slide(normal)
+	# Dissipate residual bounce as the loaded belly relaxes after release.
+	if dir.is_zero_approx():
+		change -= normal * maxf(vel.dot(normal), 0.0)
+	apply_central_impulse(change.limit_length(accel * delta) * total_mass)
 
 
 func _swim_stroke(moving: bool, delta: float) -> float:
