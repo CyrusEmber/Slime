@@ -1,0 +1,12 @@
+Slime | 石与火 · 二重奏 | 6/8, dotted quarter 80, 122 seconds per piece
+stone-fire.mp3: 00:00 岩壳下的心跳 | 02:02 星火追风
+arrivals.mp3: each 01:06–01:36, stone first, then fire.
+Stone: Muse Woodwinds Bassoon 133 and Karoryfer Horse Pulse plucked bass
+tagelharpa (Karoryfer Lecolds 2022, CC0). Hints at bars 3 and 35.
+Fire: Muse Strings Violin 2 (Solo) 104 and Ganjo six-string banjo
+(itsclipping, CC0, https://github.com/sfzinstruments/ganjo). Hints at bars 5 and 31.
+No piano track or piano samples in either mix. The original soloists play
+06+C once, bars 51–58. New replies are played by the plucked instruments.
+From the project root: python -B output/bgm/dawdreamer/stone-fire-02/duet.py
+Uses the stone-fire-01 solo WAVs and helpers, element-themes-01 sample loader,
+shared room and export code, NumPy, mido, soundfile and local string samples.

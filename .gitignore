@@ -32,6 +32,7 @@ __pycache__/
 /production/**/*.obj
 /production/**/*.fbx
 /production/**/*.gltf
+!/production/animations/hero1/solar_slash.fbx
 !/production/models/*/model.blend
 !/production/models/hero1/armor.blend
 !/production/models/harvest/harvest_lods.blend
@@ -57,6 +58,9 @@ __pycache__/
 /assets/models/Ledenary/Hero1/
 
 # Track production recipes and runtime audio. Recordings and mixes stay local.
+# make_actions.py generates the original swim loop for local board comparisons.
+/assets/audio/swim.ogg
+/assets/audio/swim.ogg.import
 /output/*
 !/output/bgm/
 /output/bgm/*

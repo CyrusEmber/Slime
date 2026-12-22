@@ -148,6 +148,7 @@ func _water_motion(body: Node3D, at: Vector3, velocity: Vector3, speed: float, w
 		return
 	var depth := 0.0
 	var strength := 0.0
+	var push := 0.0
 	if wet:
 		# Reuse the body's sampled waterline. Ordinary surface bobbing is silent.
 		var level: float = _bag.water.level
@@ -157,6 +158,7 @@ func _water_motion(body: Node3D, at: Vector3, velocity: Vector3, speed: float, w
 		else:
 			var slime := body.get_node("Slime")
 			paddle_speed = slime.motion_sample.get("paddle_speed", 0.0)
+			push = slime.motion_sample.get("swim_push", 0.0)
 			if is_instance_valid(slime.water_sampler):
 				var contacts: Node = slime.water_sampler.contacts
 				level = contacts.level + contacts.lift
@@ -171,7 +173,14 @@ func _water_motion(body: Node3D, at: Vector3, velocity: Vector3, speed: float, w
 	_dive.global_position = at
 	_swim.pitch_scale = Sounds.pitch("swim") * (0.83 + strength * 0.32)
 	_dive.pitch_scale = Sounds.pitch("dive") * (0.88 + strength * 0.23)
-	Sounds.fade_loop(_swim, sqrt(strength * (1.0 - depth)), delta / 0.16)
+	# Let the belly's actual water reaction (m/s²) lead the splash, then trail off into glide.
+	var stroke := smoothstep(1.0, 12.0, push)
+	var surface := maxf(sqrt(strength) * (1.0 if _rigid else 0.64), stroke)
+	# A soft body still parts the surface as it glides. Keep the existing idle cutoff.
+	if wet and not _rigid and push == 0.0:
+		var glide := 0.24 * sqrt(clampf((speed - 0.18) / 0.18, 0.0, 1.0))
+		surface = maxf(surface, glide)
+	Sounds.fade_loop(_swim, surface * sqrt(1.0 - depth), delta / (0.045 if stroke > 0.0 else 0.24))
 	Sounds.fade_loop(_dive, sqrt(strength * depth), delta / 0.22)
 
 

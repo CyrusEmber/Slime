@@ -1,0 +1,9 @@
+Slime | 06+C piano variation 01 | 6/8, quarter note 120
+compare.mp3: 0:00 original 06+C, 0:13 right-hand variation. Shared gain.
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, transposed, sequenced and mixed with room reflections.
+Run python -B output/bgm/dawdreamer/hook-06C-variation-01/render.py from the Slime root.
+Uses hook-06-answers-01, hooks-01, long-themes-01, 3152-piano-01, local Salamander
+samples, NumPy, mido and soundfile.

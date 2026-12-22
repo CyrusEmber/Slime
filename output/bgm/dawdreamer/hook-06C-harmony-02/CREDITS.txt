@@ -1,0 +1,12 @@
+Slime | 06+C piano variations | 6/8, quarter note 120
+06C-variations.mp3: 0:00 A Warm | 0:13 B Open | 0:26 C Mysterious | 0:39 D Sad | 0:52 E Resolute
+compare.mp3: 0:00 A | 0:26 B | 0:52 C | 1:18 D | 1:44 E.
+Each pair starts with the previous fixed melody. The new melody enters 13 seconds later.
+Each version retains the corresponding left-hand track from hook-06C-harmony-01.
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, transposed, sequenced and mixed with room reflections and shared gain.
+Run python -B output/bgm/dawdreamer/hook-06C-harmony-02/render.py from the Slime root.
+Uses hook-06C-harmony-01 including A-E MIDI, long-themes-01, 3152-piano-01,
+local Salamander samples, NumPy, mido and soundfile.

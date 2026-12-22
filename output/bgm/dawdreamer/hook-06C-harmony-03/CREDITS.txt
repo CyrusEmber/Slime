@@ -1,0 +1,12 @@
+Slime | 06+C expressive takes, derived directly from hook-06C-harmony-01
+06C-expressive.mp3: A 00:00 | B 00:13 | C 00:26 | D 00:39 | E 00:52
+compare.mp3: A 00:00 | B 00:26 | C 00:52 | D 01:18 | E 01:44
+Each comparison starts with the first harmonisation and switches to the new take after 13 s.
+The original notes keep their onset and pitch. Velocities, releases and short ornaments vary.
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, transposed, sequenced, filtered by touch, mixed with room reflections and level matched.
+Run python -B output/bgm/dawdreamer/hook-06C-harmony-03/render.py at the project root.
+Requires hook-06C-harmony-01 MIDI and MP3, long-themes-01, 3152-piano-01, local Salamander
+samples, NumPy, mido and soundfile.

@@ -1,0 +1,12 @@
+Slime | 06+C reharmonisations | 6/8, quarter note 120
+06C-A-E.mp3: 0:00 A Warm | 0:13 B Open | 0:26 C Mysterious | 0:39 D Sad | 0:52 E Resolute
+Melody from hook-06-answers-01/C.mid. All 25 lead notes retain original pitch, onset,
+duration and velocity. Three inner voices at the original double stops and the left
+hand vary. A single playback gain is used across all five arrangements.
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, transposed, sequenced and mixed with stereo room reflections.
+Run python -B output/bgm/dawdreamer/hook-06C-harmony-01/render.py from the project root.
+Requires hook-06-answers-01/C.mid, long-themes-01, 3152-piano-01, local Salamander
+samples, NumPy, mido and soundfile.

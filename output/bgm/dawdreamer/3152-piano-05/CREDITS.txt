@@ -1,0 +1,8 @@
+Slime | 3152 session 05 | B light | 120 BPM
+compare.mp3: 0:00 session 04 B, 0:08 B light, matched full-track RMS.
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, pitch shifted, sequenced and mixed with room reflections.
+Run python -B output/bgm/dawdreamer/3152-piano-05/render.py from the project root.
+Requires sessions 01, 03, 04, local Salamander samples, NumPy, mido and soundfile.

@@ -1,0 +1,10 @@
+Slime | Ten original piano hooks | 120 BPM
+10-hooks.mp3: 01 0:00 | 02 0:07 | 03 0:14 | 04 0:21 | 05 0:28
+              06 0:35 | 07 0:42 | 08 0:49 | 09 0:56 | 10 1:03
+Salamander Grand Piano (Yamaha C5) by Alexander Holm, CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, transposed, sequenced, mixed with room reflections and level matched.
+Run python -B output/bgm/dawdreamer/hooks-01/render.py from the Slime root.
+Uses the piano renderers from long-themes-01 and 3152-piano-01, local Salamander
+samples, NumPy, mido and soundfile. The new scores are in SCORES in render.py.

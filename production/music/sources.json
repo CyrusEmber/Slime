@@ -14,8 +14,10 @@
   "local_root": "production/.local/instruments",
   "libraries": [
     "Salamander",
-    "Ganjo",
-    "BassPlugin/app/ABPL2.dll"
+    "ganjo-main",
+    "BassPlugin/app/ABPL2.dll",
+    "Harp",
+    "Karoryfer.HorsePulse-main"
   ],
   "source_credits": "docs/design/music.md",
   "recordings": [
@@ -38,12 +40,60 @@
       "path": "output/bgm/dawdreamer/Wanderer-ABC/Kit.wav",
       "instrument": "Big Kit",
       "sha256": "010baea1ac45144073a1eb32a9d0c7bbf1fb229f92fcea9accd5f70df1b1a992"
+    },
+    {
+      "path": "output/bgm/dawdreamer/water-01/water-lead.wav",
+      "instrument": "Muse Woodwinds Flute 2 (119)",
+      "sha256": "c31776c11ec8c30c228c533ae54b8c1e8f8950cc9b2c724e75def3c934ae4177"
+    },
+    {
+      "path": "output/bgm/dawdreamer/stone-fire-01/stone-lead.wav",
+      "instrument": "Muse Woodwinds Bassoon (133)",
+      "sha256": "543326ff0b009a3c30deec0a365a26e674e7ab075ffa2f18f697d9cdea0ada8a"
+    },
+    {
+      "path": "output/bgm/dawdreamer/stone-fire-01/fire-lead.wav",
+      "instrument": "Muse Strings Violin 2 Solo (104)",
+      "sha256": "4b142965afbab034a8a77fe58f73a42835fb7625ee91452b1b684af883622949"
+    },
+    {
+      "path": "output/bgm/dawdreamer/stone-fire-03/marimba-lead.wav",
+      "instrument": "Muse Pitched Percussion Marimba (146)",
+      "sha256": "e388e6dad0cdeef67ce92bb5ce852e6bb9518e23d60d178ac8b7ea6c9b969576"
+    },
+    {
+      "path": "output/bgm/dawdreamer/stone-fire-03/horn-lead.wav",
+      "instrument": "Muse Brass Horn in F (108)",
+      "sha256": "f9db05fc7332d7bae5dec95c3ba39cdc8db7effeb32a720ba5a95668cd0a0bb2"
+    },
+    {
+      "path": "output/bgm/dawdreamer/stone-fire-03/clarinet-lead.wav",
+      "instrument": "Muse Woodwinds Clarinet in Bb (127)",
+      "sha256": "03d9e1643a6cadcc4a6424f59ed0d561af5a8548d98aceaa27d2d57e0a4835a6"
+    },
+    {
+      "path": "output/bgm/dawdreamer/stone-fire-03/cello-lead.wav",
+      "instrument": "Muse Strings Violoncello (106)",
+      "sha256": "374706a744b3e716b473bf7e647641b4d48ec53ac7c7132e2980250ea986a025"
     }
   ],
   "steps": [
-    "Restore the four original takes and instrument libraries before rendering.",
+    "Restore the original takes and instrument libraries for the selected music before rendering.",
     "python output/bgm/dawdreamer/Island-01/render.py --only wanderer",
     "python output/bgm/dawdreamer/Wanderer-ABC/render.py --lab",
     "./tools/with-temp.ps1 { param($scratch) python tools/export_music.py $scratch }"
-  ]
+  ],
+  "element_themes": {
+    "design": "docs/design/music/element-themes.md",
+    "reference": "output/bgm/dawdreamer/hook-06-answers-01/C.mid",
+    "mixes": {
+      "water": "output/bgm/dawdreamer/water-02/creek-to-sea-02.ogg",
+      "stone": "output/bgm/dawdreamer/stone-fire-03/stone.ogg",
+      "fire": "output/bgm/dawdreamer/stone-fire-03/fire.ogg"
+    },
+    "steps": [
+      "python -B output/bgm/dawdreamer/water-02/render.py",
+      "python -B output/bgm/dawdreamer/stone-fire-03/mix.py"
+    ]
+  }
 }

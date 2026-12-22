@@ -1,0 +1,8 @@
+Slime | 3152 piano session 02 | A major, 120 BPM, 4/4
+A 00:00 | B 00:18 | C 00:36
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, pitch shifted, sequenced, mixed with room reflections and level matched.
+Run python -B output/bgm/dawdreamer/3152-piano-02/render.py from the project root.
+Uses the sample loader and room from 3152-piano-01, local Salamander samples, NumPy, mido and soundfile.

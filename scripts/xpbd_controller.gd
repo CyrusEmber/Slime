@@ -258,6 +258,7 @@ func _catch_water(forward: Vector3, level: float, current: Vector3, delta: float
 	var normal := (forward - Vector3.UP * 0.58).normalized()
 	var mass := total_mass / _points.size()
 	var paddle_speed := 0.0
+	var push := 0.0
 	for i in _points.size():
 		var depth := minf(level, _center.y) - _points[i].y
 		if depth <= 0.0:
@@ -267,8 +268,11 @@ func _catch_water(forward: Vector3, level: float, current: Vector3, delta: float
 		var speed := maxf(0.0, -velocity.dot(normal))
 		var drag := 58.0 * _areas[i] * smoothstep(0.0, 0.26, depth) * speed * _swim_effort
 		# Limit the reaction as the sweep speeds up.
-		apply_force(i, normal * (drag * speed / (1.0 + 0.33 * drag * delta / mass)))
+		var force := drag * speed / (1.0 + 0.33 * drag * delta / mass)
+		apply_force(i, normal * force)
+		push += force
 	motion_sample.paddle_speed = paddle_speed
+	motion_sample.swim_push = push / total_mass
 
 
 func _side_gap(dir: Vector3) -> float:

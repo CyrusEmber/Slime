@@ -1,0 +1,10 @@
+Slime | 3152 piano 03 | 120 BPM, 4/4, 16 measures
+00:00 A, home on A major. 00:35 B, home on F-sharp minor.
+The same 65-note right hand plays over two different left-hand parts.
+
+Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Samples aligned, pitch shifted, sequenced, mixed with stereo room reflections and gain adjusted.
+Run python -B output/bgm/dawdreamer/3152-piano-03/render.py from the project root.
+Uses the sample loader and room from 3152-piano-01, local Salamander samples, NumPy, mido and soundfile.
