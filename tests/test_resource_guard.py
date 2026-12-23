@@ -11,6 +11,7 @@ class ResourceGuardTest(unittest.TestCase):
     def test_album_masters(self):
         root = Path(__file__).resolve().parents[1]
         self.assertIn('output/bgm/dawdreamer/fire-16/fire-16.mp3', ALBUM_TRACKS)
+        self.assertIn('output/bgm/dawdreamer/fire-18/fire-18.mp3', ALBUM_TRACKS)
         for path, expected in ALBUM_TRACKS.items():
             with self.subTest(path=path):
                 self.assertEqual(hashlib.sha256((root/path).read_bytes()).hexdigest(), expected)
@@ -64,7 +65,7 @@ class ResourceGuardTest(unittest.TestCase):
                 (root/path).touch()
             (root/files[1]).write_text('preload("res://scripts/helper.gd")\npreload("res://assets/shaders/test.gdshader")')
             (root/files[-1]).write_text('{"current":"v1"}')
-            album = 'output/bgm/dawdreamer/fire-16/fire-16.mp3'
+            album = 'output/bgm/dawdreamer/fire-18/fire-18.mp3'
             master = root / album
             master.parent.mkdir(parents=True)
             master.write_bytes(b'unapproved')
@@ -75,7 +76,7 @@ class ResourceGuardTest(unittest.TestCase):
             demo.write_bytes(master.read_bytes())
             git('add',album,demo.relative_to(root).as_posix())
             output = git('commit','--no-verify','-qm','dependencies',reject=files[2])
-            self.assertIn(b'Unexpected tracked artifact output/bgm/dawdreamer/fire-16/opening-ABC.mp3',output)
+            self.assertIn(b'Unexpected tracked artifact '+demo.relative_to(root).as_posix().encode(),output)
             self.assertNotIn(b'Unexpected tracked artifact '+album.encode(),output)
             self.assertIn(files[3].encode(),output)
             self.assertIn(b'production/models/sample/assembly/model.blend',output)

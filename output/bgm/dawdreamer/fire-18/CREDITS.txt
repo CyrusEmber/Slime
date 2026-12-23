@@ -1,0 +1,21 @@
+Slime | 星火追风 18 | Fire Slime official BGM
+fire-18.mp3 | 2:00 | stereo 48 kHz | 256 kbps | -19.50 LUFS | -4.09 dBTP
+SHA-256 74b7934494ff49a724ed3b67a98764f5732de43bdc50c5156f1416c60c6ba949
+80 bars of 6/8, dotted quarter = 80.
+
+Complete performances from the Starfire 16 arrangement.
+Natural Ganjo attacks, shared woodland reflections and phrase-level balance.
+Closer stereo placement with linked dynamic EQ on both violins.
+MuseScore Studio 4 with Muse Woodwinds Clarinet in Bb 127,
+Muse Strings Violin 2 (Solo) 104 and Violoncello (Solo) 106.
+Synthesized hand drum and tambourine with additional jingle reflections.
+Ganjo by itsclipping, CC0
+https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Piano and Ganjo samples tuned, sequenced and mixed with room reflections.
+
+Run from the project root with local instruments and a new destination.
+python -B output/bgm/dawdreamer/fire-18/rebuild.py DEST --musescore "C:/Program Files/MuseScore 4/bin/MuseScore4.exe"
+See docs/design/music.md for dependencies and verification.
