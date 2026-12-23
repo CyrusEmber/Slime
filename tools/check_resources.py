@@ -13,6 +13,8 @@ AUDIO = ('.ogg', '.mp3', '.wav', '.flac', '.opus', '.m4a')
 ALBUM_TRACKS = {
     'output/bgm/dawdreamer/fire-13/fire-13.mp3':
         'fe63f3d806df7e8eb7c9a190711d92fbe4d369b44f650a6792234b7e9ce88f49',
+    'output/bgm/dawdreamer/fire-16/fire-16.mp3':
+        'caf2b8f93decf5dac9d89a2ca60d1dcd4dac513f9401384e29bbdd6393a1d8d1',
 }
 SOURCE = ('.tres', '.tscn', '.gd', '.gdshader', '.gdshaderinc', '.json', '.glsl', '.godot')
 RESOURCE = re.compile(r"""["']res://([^"'%\r\n]+?\.(?:ogg|wav|mp3|glb|png|tres|res|json|gd|gdshader|gdshaderinc|glsl|tscn))["']""")

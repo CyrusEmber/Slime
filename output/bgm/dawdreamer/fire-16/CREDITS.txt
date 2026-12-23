@@ -1,0 +1,20 @@
+Slime | 星火追风 16 | Fire Slime official BGM
+fire-16.mp3 | 2:00 | stereo 48 kHz | 256 kbps | -19.51 LUFS | -2.95 dBTP
+SHA-256 caf2b8f93decf5dac9d89a2ca60d1dcd4dac513f9401384e29bbdd6393a1d8d1
+80 bars of 6/8, dotted quarter = 80.
+
+Fire 15 score and performances, with sectional Ganjo mixing only.
+M opening with the spring pickup, E relay, D ending with A-C-D response.
+MuseScore Studio 4 with Muse Woodwinds Clarinet in Bb 127,
+Muse Strings Violin 2 (Solo) 104 and Violoncello (Solo) 106.
+Hand drum and tambourine synthesized.
+Ganjo by itsclipping, CC0
+https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Piano and Ganjo samples tuned, sequenced and mixed with room reflections.
+
+Rebuild from the project root into a new destination with local instruments:
+python -B output/bgm/dawdreamer/fire-16/rebuild.py DEST --musescore "C:/Program Files/MuseScore 4/bin/MuseScore4.exe"
+See docs/design/music.md for dependencies and verification.

@@ -12,7 +12,7 @@
 
 [十三条制作准则](bgm.md#十三条制作准则) · [编曲的主次](bgm.md#编曲的主次) · [探索留白、后摇与配器](bgm.md#配乐设计准则) · [新旋律与复调](bgm.md#从四个音写出新旋律) · [世界与叙事的八条准则](bgm.md#世界与叙事的八条准则) · [音乐的遗传与进化](bgm.md#音乐的遗传与进化) · [制作工具与音源](music.md)
 
-**原声专辑**　[《星火追风》13 · MP3](../../output/bgm/dawdreamer/fire-13/fire-13.mp3) · [乐谱与重建方法](music.md#专辑曲归档) · [水、石、火的主题设计与版本对照](music/element-themes.md)
+**原声专辑**　[《星火追风》16 · 火史莱姆正式 BGM](../../output/bgm/dawdreamer/fire-16/fire-16.mp3) · [乐谱与重建方法](music.md#专辑曲归档) · [水、石、火的主题设计与版本对照](music/element-themes.md)
 
 **配乐参考**　想让同一句旋律从安宁转向紧张，查[音乐制作技法](music/techniques.md)。想给风、冰晶或史莱姆的回弹选声音，查[乐器音色与风格联想](music/instruments.md)。
 

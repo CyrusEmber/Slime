@@ -73,6 +73,7 @@ __pycache__/
 /output/**/*.ogg
 /output/**/*.mp3
 !/output/bgm/dawdreamer/fire-13/fire-13.mp3
+!/output/bgm/dawdreamer/fire-16/fire-16.mp3
 /output/**/*.m4a
 /output/**/*.opus
 /screenshots/**/*.wav

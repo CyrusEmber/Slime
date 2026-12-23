@@ -12,30 +12,30 @@ Git 同步游戏引用的音频、已验收并指定归档的原声专辑曲和�
 
 ## 专辑曲归档
 
-**[《星火追风》13](../../output/bgm/dawdreamer/fire-13/fire-13.mp3)** · 火史莱姆主题曲 · 2:00 · 48 kHz 双声道 MP3，256 kbps。[时间表与编曲选择](music/element-themes.md) · [音源署名与验收摘要](../../output/bgm/dawdreamer/fire-13/CREDITS.txt) · [重建脚本](../../output/bgm/dawdreamer/fire-13/rebuild.py)
+**[《星火追风》16](../../output/bgm/dawdreamer/fire-16/fire-16.mp3)** · 火史莱姆正式 BGM · 2:00 · 48 kHz 双声道 MP3，256 kbps · −19.51 LUFS，−2.95 dBTP。[时间表与编曲选择](music/element-themes.md) · [音源署名与校验值](../../output/bgm/dawdreamer/fire-16/CREDITS.txt) · [重建脚本](../../output/bgm/dawdreamer/fire-16/rebuild.py)
 
-只归档这份验收 MP3。专辑曲独立于游戏播放逻辑。[资源检查](../../tools/check_resources.py)用路径和暂存内容的 SHA-256 核对专辑原件。已安装旧版提交钩子的工作区在更新后运行 `python -B tools/install_resource_guard.py`，刷新本地检查脚本。
+16 版为正式曲目，[13 版](../../output/bgm/dawdreamer/fire-13/fire-13.mp3)保留为历史归档。归档独立于游戏播放逻辑。[资源检查](../../tools/check_resources.py)用路径和暂存内容的 SHA-256 核对两份原件。已安装旧版提交钩子的工作区在更新后运行 `python -B tools/install_resource_guard.py`，刷新本地检查脚本。
 
 ### 从乐谱还原《星火追风》
 
-在仓库根目录运行下列 PowerShell 命令。复核环境为 Python 3.14.6、NumPy 2.5.3、imageio-ffmpeg 0.6.0（FFmpeg 7.1），另需 `production/.local/instruments/` 下的 Salamander 与 ganjo-main。MuseScore Studio 4 需安装 Muse Strings 和 Muse Woodwinds。软件和音源库需在本机另行准备。
+在仓库根目录运行下列 PowerShell 命令。16 版复核环境为 Python 3.12.14、NumPy 2.5.5、imageio-ffmpeg 0.8.2（FFmpeg 9.0.2），另需 `production/.local/instruments/` 下的 Salamander 与 ganjo-main。MuseScore Studio 4 需安装 Muse Strings 和 Muse Woodwinds。软件和音源库需在本机另行准备。
 
 ```powershell
 ./tools/with-temp.ps1 {
     param($scratch)
-    python -B output/bgm/dawdreamer/fire-13/rebuild.py (Join-Path $scratch 'album') --musescore 'C:/Program Files/MuseScore 4/bin/MuseScore4.exe'
+    python -B output/bgm/dawdreamer/fire-16/rebuild.py (Join-Path $scratch 'album') --musescore 'C:/Program Files/MuseScore 4/bin/MuseScore4.exe'
     if ($LASTEXITCODE -ne 0) { throw '专辑曲重建失败' }
 }
 ```
 
-脚本把所需配方与乐谱复制到新目录，按完整声部重录，运行结束后临时目录自动清理。省略 `--musescore` 时读取已有的六份本地 WAV 和对应的音源报告。要保留新导出，可将目标指定为独立的新目录。验收原件只用于比对。
+脚本把所需配方与乐谱复制到新目录，按完整声部重录，运行结束后临时目录自动清理。省略 `--musescore` 时读取已有的八份本地 WAV 和对应的音源报告。要保留新导出，可将目标指定为独立的新目录。验收原件只用于比对。历史版可用 [13 版重建脚本](../../output/bgm/dawdreamer/fire-13/rebuild.py)单独还原。
 
 | 步骤 | 使用的制作材料 |
 |---|---|
-| 弦乐与木管 | 09 的两把小提琴和第二大提琴、12 的第一大提琴和单簧管、13 的修订单簧管。核对 Muse Strings 104、106 和 Muse Woodwinds 127。 |
-| [12 版混音](../../output/bgm/dawdreamer/fire-12/mix.py) | 合并前五条独奏、钢琴、六弦班卓琴与合成轻打击乐，在新目录生成中间 FLAC。 |
-| [13 版混音](../../output/bgm/dawdreamer/fire-13/mix.py) | 恢复开头的规律拨弦，中段替换单簧管演奏并撤下拨弦，保留 12 版尾声。输出全曲与两段对照。 |
-| 复核 | 检查时长、音频峰值和双声道相关性，打印重建 MP3 的 SHA-256。归档时本机从乐谱重建的文件与验收 MP3 逐字节一致。软件或音源版本变化可能造成差异。 |
+| 弦乐与木管 | 09 的第二小提琴和第二大提琴、12 的第一大提琴、15 的单簧管和第一小提琴、中段接力的两条演奏、尾声单簧管。核对 Muse Strings 104、106 和 Muse Woodwinds 127。 |
+| [15 版混音](../../output/bgm/dawdreamer/fire-15/mix.py) | 合并完整乐句与伴奏，单簧管提高 1.5 dB，班卓琴降低 2 dB 并柔化起音。生成中间 FLAC，保留尾声 A、C、D 回应。 |
+| [16 版分段混音](../../output/bgm/dawdreamer/fire-16/mix.py) | 仅调整班卓琴。下列区间恢复自然起音，电平相对未处理的班卓琴分别为 0:12–0:24 和 0:52.5–0:54 −1.5 dB，1:00–1:12 −3.5 dB，1:12–1:24 −2 dB。其余区间保持 15 版。 |
+| 复核 | 检查时长、响度、真峰值及左右声道相关性，打印重建 MP3 的 SHA-256。归档时分别从乐谱重录和本地分轨重建，两份 MP3 均与验收原件逐字节一致。软件或音源版本变化可能造成差异。 |
 
 ## 制作流程
 
