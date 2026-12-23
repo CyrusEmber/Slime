@@ -2,12 +2,38 @@ extends Node3D
 
 enum Shadows { OFF, LOW, BALANCED, HIGH }
 
+const LOCAL_LIMITS := [0, 0, 2, 4]
+const GEL_LAYER := 1 << 17
+const ReflectionScene := preload("res://scripts/render/reflection_scene.gd")
+const WetPlayer := preload("res://scripts/render/wet_player.gd")
+const StreetRipples := preload("res://scripts/render/street_ripples.gd")
+const StreetProbe := preload("res://scripts/render/street_probe.gd")
+var _street_probe: StreetProbe
+var _street_probe_requested := false
+var _street_ripples: StreetRipples
+var _wet_player: WetPlayer
+var _wet_player_requested := false
+var _shadow_limit := 4
+var _reflect_requested := false
+var _reflections: ReflectionScene
+var _night := 0.0
+var _gel: MeshInstance3D
+var _gel_layers := 0
+var _gel_probe: ReflectionProbe
+var _probe_age := 0.0
+var _probe_frames := 0
+var _probe_hour := 0.0
+var _probe_weather := Vector3.ZERO
+var _projecting := false
 var sky_material := ShaderMaterial.new()
 var cloud_phase := Vector2.ZERO
+var _cloud_strength := 0.0
 var streak_speed := 1.0
 var _last_light := Vector3(-1, -1, -1)
 var _last_hour := -1.0
 var _last_pulse := -1.0
+var _profile: Dictionary
+var _diffuse := Vector3.ZERO
 var _base_key := 0.0
 var _base_fill := 0.0
 var _base_color := Color.WHITE
@@ -44,6 +70,9 @@ func configure(settings: Dictionary, animate: bool, fall_rate: float) -> void:
 	_environment.ssao_enabled = true
 	_environment.ssao_radius = 0.32
 	_environment.ssao_intensity = 1.1
+	_environment.ssil_enabled = true
+	_environment.ssil_radius = 1.6
+	_environment.ssil_intensity = 0.48
 	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_environment.glow_enabled = true
 	_environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
@@ -51,6 +80,11 @@ func configure(settings: Dictionary, animate: bool, fall_rate: float) -> void:
 	_environment.fog_enabled = true
 	_environment.fog_mode = Environment.FOG_MODE_DEPTH
 	_environment.fog_sky_affect = 0.08
+	_environment.volumetric_fog_length = 30.0
+	_environment.volumetric_fog_anisotropy = 0.58
+	_environment.volumetric_fog_sky_affect = 0.0
+	# No stale shafts when the clock seeks or the underwater camera crosses the surface.
+	_environment.volumetric_fog_temporal_reprojection_enabled = false
 
 	_sun = DirectionalLight3D.new()
 	_sun.shadow_enabled = true
@@ -60,7 +94,11 @@ func configure(settings: Dictionary, animate: bool, fall_rate: float) -> void:
 	_grade.shader = preload("res://assets/shaders/render/islet_post.gdshader")
 	_grade.set_shader_parameter("blue_noise", preload("res://assets/shaders/render/dither_blue_noise.png"))
 	_grade.set_shader_parameter("rain_phase", _rain_phase)
-	apply_profile(settings)
+	_apply_weather(settings)
+	_apply_day(settings, 18.0)
+	_sun.light_energy = _base_key
+	_sun.light_color = _base_color
+	_environment.ambient_light_energy = _base_fill
 
 	var world := WorldEnvironment.new()
 	world.environment = _environment
@@ -75,11 +113,221 @@ func configure(settings: Dictionary, animate: bool, fall_rate: float) -> void:
 	grade.material = _grade
 	layer.add_child(grade)
 	grade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	set_process(false)
+	# Sample after camera motion and the town's dusk update.
+	if RenderingServer.get_rendering_device():
+		process_priority = 100
+	else:
+		set_process(false)
+
+
+func _process(delta: float) -> void:
+	_update_gel_probe(delta)
+	_update_gel_focus()
+	if _street_ripples:
+		_street_ripples.advance(delta)
+	if _wet_player:
+		_wet_player.advance(_environment.ssr_enabled, _wet_player_requested)
+		if _street_probe:
+			_street_probe.advance(_street_probe_requested and _wet_player.enabled, _last_hour, _last_light)
+	if _shadow_limit > 0:
+		_update_local_shadows()
+	if _reflect_requested and not _reflections and is_instance_valid(_camera):
+		_reflections = ReflectionScene.new()
+		if not _reflections.attach(get_parent(), _camera):
+			_reflections = null
+			_reflect_requested = false
+	if _reflections:
+		if _reflections.effect.failed:
+			set_ray_reflections(false)
+		else:
+			_reflections.advance(_sun, _environment)
+
+
+func _update_local_shadows() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var candidates: Array[OmniLight3D] = []
+	var selected: Array[OmniLight3D] = []
+	var weights := PackedFloat32Array()
+	for node in get_tree().get_nodes_in_group(&"kingdom_shadow_candidates"):
+		var lamp := node as OmniLight3D
+		if not lamp or lamp.get_viewport() != get_viewport():
+			continue
+		candidates.append(lamp)
+		if not camera or not _shadow_limit or not lamp.is_visible_in_tree() or lamp.light_energy <= 0.0:
+			continue
+		var offset := lamp.global_position - camera.global_position
+		var cutoff := lamp.distance_fade_shadow + lamp.distance_fade_length
+		if offset.length_squared() >= cutoff * cutoff or offset.dot(camera.global_basis.z) > lamp.omni_range:
+			continue
+		# Prefer lights covering more of the view. Incumbents retain a slot
+		# through small camera movements at the boundary between two lamps.
+		var score := lamp.light_energy * lamp.omni_range * lamp.omni_range / maxf(0.01, offset.length_squared())
+		if lamp.shadow_enabled:
+			score *= 1.18
+		var slot := 0
+		while slot < weights.size() and weights[slot] >= score:
+			slot += 1
+		if slot >= _shadow_limit:
+			continue
+		weights.insert(slot, score)
+		selected.insert(slot, lamp)
+		if selected.size() > _shadow_limit:
+			selected.pop_back()
+			weights.resize(_shadow_limit)
+	for lamp in candidates:
+		if lamp.shadow_enabled and lamp not in selected:
+			lamp.shadow_enabled = false
+	for lamp in selected:
+		if not lamp.shadow_enabled:
+			lamp.shadow_enabled = true
+
+
+func set_ray_shadows(enabled: bool) -> void:
+	if _environment and _environment.sky:
+		_environment.sky.set_meta(&"kingdom_rt", enabled and preload("res://scripts/render/lamp_visibility.gd").supported())
+
+
+func set_ray_reflections(enabled: bool) -> void:
+	_reflect_requested = enabled and preload("res://scripts/render/lamp_visibility.gd").supported()
+	if not _reflect_requested and _reflections:
+		_reflections.detach()
+		_reflections = null
+
+
+func set_slime_ssr(enabled: bool) -> void:
+	var island := get_parent()
+	if island and island.has_method("set_slime_ssr"):
+		island.set_slime_ssr(enabled)
+
+
+func setup_wet_player(island: Node) -> void:
+	if RenderingServer.get_rendering_device() and island.course.colony.kingdom:
+		if not island.course.colony.kingdom.paving.is_empty():
+			_street_ripples = StreetRipples.new()
+			_street_ripples.setup(island.course.colony.kingdom, island.course.player_state)
+			_street_probe = StreetProbe.new(island.course.colony.kingdom, island.course.player_state)
+		_wet_player = WetPlayer.new()
+		_wet_player.setup(island, _camera)
+
+
+func set_wet_surface_ssr(enabled: bool, include_player := true, include_probe := false) -> void:
+	_street_probe_requested = enabled and include_probe
+	if _street_probe and not _street_probe_requested:
+		_street_probe.clear()
+	_wet_player_requested = enabled and include_player
+	_environment.ssr_enabled = enabled
+	_environment.ssr_max_steps = 48
+	_environment.ssr_fade_in = 0.12
+	_environment.ssr_fade_out = 2.0
+	_environment.ssr_depth_tolerance = 0.32
+
+
+func track_gel(skin: MeshInstance3D) -> void:
+	if is_instance_valid(_gel) and _gel == skin:
+		return
+	if is_instance_valid(_gel) and _gel_probe:
+		_gel.layers = _gel_layers
+	if _gel_probe:
+		_gel_probe.hide()
+		_gel_probe.queue_free()
+		_gel_probe = null
+	_gel = skin
+	_clear_gel_focus()
+
+
+func _update_gel_probe(delta: float) -> void:
+	if not is_instance_valid(_gel):
+		if _gel_probe:
+			track_gel(null)
+		return
+	var material := _gel.material_override as ShaderMaterial
+	if not material or not _gel.is_visible_in_tree():
+		return
+	var center = material.get_shader_parameter("face_center")
+	if not center is Vector3 or not center.is_finite():
+		return
+	if not _gel_probe:
+		_gel_layers = _gel.layers
+		_gel.layers = GEL_LAYER
+		_gel_probe = ReflectionProbe.new()
+		_gel_probe.name = "GelEnvironment"
+		_gel_probe.reflection_mask = GEL_LAYER
+		# Opaque scenery and the RT-lit town. Exclude the gel and water passes.
+		_gel_probe.cull_mask = 1 | preload("res://scripts/render/kingdom_ray_shadows.gd").RECEIVER
+		_gel_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		_gel_probe.size = Vector3.ONE * 6.0
+		_gel_probe.max_distance = 24.0
+		_gel_probe.enable_shadows = false
+		add_child(_gel_probe)
+	else:
+		_probe_age += delta
+		_probe_frames += 1
+		# UPDATE_ONCE spreads faces and roughness filtering across frames.
+		# Allow one cycle to finish before invalidating it on a jump.
+		var moved := _gel_probe.global_position.distance_squared_to(center) > 0.36 * 0.36
+		var relit := absf(_probe_hour - _last_hour) > 0.25 or _probe_weather.distance_to(_last_light) > 0.10
+		if _probe_frames < 16 or (_probe_age < 1.0 and not moved and not relit):
+			return
+	# Indirect specular occlusion in Forward+ attenuates the night capture.
+	_gel_probe.intensity = lerpf(3.0, 5.6, _night)
+	_gel_probe.global_position = center
+	# Mark a stationary capture dirty as well when scenery or the light changes.
+	_gel_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	_probe_hour = _last_hour
+	_probe_weather = _last_light
+	_probe_frames = 0
+	_probe_age = 0.0
+
+
+func _clear_gel_focus() -> void:
+	if _projecting:
+		RenderingServer.global_shader_parameter_set(&"gel_lens_center", Vector4.ZERO)
+		_projecting = false
+
+
+func _update_gel_focus() -> void:
+	if not is_instance_valid(_gel) or not _gel.is_visible_in_tree() or _night >= 1.0:
+		_clear_gel_focus()
+		return
+	var material := _gel.material_override as ShaderMaterial
+	var weather = _gel.get_instance_shader_parameter(&"receiver_weather")
+	if not material or not weather is Vector4 or weather.z < 0.5 or material.get_shader_parameter("clear_shell"):
+		_clear_gel_focus()
+		return
+	var center = material.get_shader_parameter("face_center")
+	var axes = material.get_shader_parameter("face_extent")
+	if not center is Vector3 or not axes is Vector3 or center.y < _water_level:
+		_clear_gel_focus()
+		return
+	var ior = material.get_shader_parameter("refractive_index")
+	var sunlight: float = _base_key * (1.0 - _night) * (1.0 - _last_light.x) * (1.0 - weather.y)
+	RenderingServer.global_shader_parameter_set(&"gel_lens_extent",
+			Vector4(axes.x, axes.y, axes.z, ior if ior is float else 1.33))
+	RenderingServer.global_shader_parameter_set(&"gel_lens_center", Vector4(center.x, center.y, center.z, sunlight))
+	_projecting = true
+
+
+func set_indirect_light(enabled: bool) -> void:
+	# Retain short-range SSIL in both modes. The two SDF cascades supply
+	# off-screen bounce from static geometry as the sun and lamps change.
+	if enabled:
+		_environment.sdfgi_cascades = 2
+		_environment.sdfgi_min_cell_size = 0.16
+		_environment.sdfgi_use_occlusion = true
+		_environment.sdfgi_bounce_feedback = 0.28
+		_environment.sdfgi_energy = 0.85
+		_environment.sdfgi_read_sky_light = true
+	_environment.sdfgi_enabled = enabled
+	if _grade:
+		_grade.set_shader_parameter("indirect_night", _night if enabled else 0.0)
 
 
 func set_shadows(quality: Shadows) -> void:
+	_shadow_limit = LOCAL_LIMITS[quality]
+	_update_local_shadows()
 	_sun.shadow_enabled = quality != Shadows.OFF
+	if not _profile.is_empty():
+		_publish_clouds()
 	if not _sun.shadow_enabled:
 		return
 	var high := quality == Shadows.HIGH
@@ -100,30 +348,22 @@ func sun_direction() -> Vector3:
 	return _sun.global_basis.z.normalized()
 
 
-func apply_profile(settings: Dictionary) -> void:
+func _apply_weather(settings: Dictionary) -> void:
 	_rain_intensity = clampf(float(settings.get("rain_intensity", 0.0)), 0.0, 1.0)
-	sky_material.set_shader_parameter("overcast", _rain_intensity)
+	sky_material.set_shader_parameter("overcast", settings.get("overcast", _rain_intensity))
 	sky_material.set_shader_parameter("cloud_coverage", float(settings.get("cloud_coverage", 0.35)))
 	_grade.set_shader_parameter("rain_intensity", _rain_intensity)
 	_environment.ambient_light_sky_contribution = float(settings.get("fill_sky_share", 0.6))
-	_environment.ambient_light_color = Color(settings["fill_color"])
-	_base_fill = settings["fill_energy"]
-	_environment.ambient_light_energy = _base_fill
-	_environment.tonemap_white = settings["white_point"]
-	_environment.tonemap_exposure = settings["exposure"]
 	_environment.glow_hdr_threshold = float(settings.get("glow_threshold", 1.30))
 	_environment.glow_intensity = float(settings.get("glow_intensity", 0.18))
 	_environment.adjustment_saturation = float(settings.get("saturation", 0.94))
 	_environment.adjustment_contrast = float(settings.get("contrast", 1.03))
 	_environment.fog_depth_begin = float(settings.get("fog_depth_begin", 12.0))
 	_environment.fog_depth_end = float(settings.get("fog_depth_end", 90.0))
-	_environment.fog_light_color = Color(settings.get("fog_color", "#ffd3a8"))
-	_environment.fog_density = float(settings.get("fog_density", 0.004))
-	_sun.rotation_degrees = Vector3(-float(settings["elevation_deg"]), settings["azimuth_deg"], 0)
-	_base_color = Color(settings["key_color"])
-	_base_key = settings["key_energy"]
-	_sun.light_color = _base_color
-	_sun.light_energy = _base_key
+	var mist := float(settings.get("mist", 0.0))
+	_environment.volumetric_fog_enabled = mist > 0.0
+	_environment.volumetric_fog_density = mist * 0.006
+	_environment.fog_sun_scatter = 0.075 * (1.0 - mist)
 	_sun.light_angular_distance = float(settings.get("sun_angular_deg", 0.78))
 	_sun.shadow_blur = float(settings.get("shadow_blur", 1.5))
 
@@ -134,32 +374,83 @@ func track_camera(camera: Camera3D, water_level: float) -> void:
 
 
 func _apply_day(profile: Dictionary, hour: float) -> void:
-	# One continuous revolution keeps the light direction stable at both handoffs.
-	# Fold around noon so midnight wraps without a change in colour or height.
 	var distance := absf(hour - 12.0)
 	var noon := 1.0 - smoothstep(0.0, 6.0, distance)
+	var dawn := smoothstep(3.0, 5.5, hour) * (1.0 - smoothstep(6.0, 10.0, hour))
 	var night := smoothstep(6.0, 9.0, distance)
+	_night = night
+	if _environment.sdfgi_enabled:
+		_grade.set_shader_parameter("indirect_night", night)
 	var moon := smoothstep(8.0, 12.0, distance)
 	var twilight := smoothstep(6.0, 8.0, distance)
-	var direct := 1.0 - twilight + 0.18 * smoothstep(8.0, 9.5, distance)
-	profile.azimuth_deg += (hour - 18.0) * 15.0
-	profile.elevation_deg = lerpf(profile.elevation_deg, 66.0, noon)
-	profile.elevation_deg = lerpf(profile.elevation_deg, 5.0, twilight) + 40.0 * moon
-	profile.key_energy *= direct * (1.0 + 0.18 * noon)
-	profile.key_color = Color(profile.key_color).lerp(Color("fff3df"), noon).lerp(Color("adcaff"), night)
-	profile.fill_energy *= 1.0 + 0.12 * noon - 0.70 * night
-	profile.fill_color = Color(profile.fill_color).lerp(Color("93b8e0"), noon).lerp(Color("547aba"), night)
-	profile.fog_color = profile.fog_color.lerp(Color("bed8ef"), noon).lerp(Color("263959"), night)
+	var direct := 1.0 - twilight + 0.14 * smoothstep(8.0, 9.5, distance)
+	# The moon travels a higher arc after dusk. Both arcs share their endpoints
+	# and azimuth velocity so the single shadow caster never flips.
+	var azimuth: float = profile.azimuth_deg + (hour - 18.0) * 15.0
+	var elevation := lerpf(lerpf(profile.elevation_deg, 66.0, noon), 5.0, twilight)
+	if distance > 8.0:
+		elevation = 5.0 + 40.0 * moon
+		azimuth += 8.0 * sin(PI * moon)
+	_sun.rotation_degrees = Vector3(-elevation, azimuth, 0.0)
+	# Relative optical path at sea level, regularized at the horizon.
+	var sine := sin(deg_to_rad(elevation))
+	var air_mass := 1.0 / sqrt(sine * sine + 0.0025)
+	var transmission := Vector3(exp(-0.055 * air_mass), exp(-0.11 * air_mass), exp(-0.22 * air_mass))
+	sky_material.set_shader_parameter("sun_transmission", transmission)
+	_base_key = profile.key_energy * direct * (1.0 + 0.06 * noon)
+	var warm := Color(profile.key_color).lerp(Color("ffd6b5"), dawn)
+	_base_color = warm.lerp(Color("fff3df"), noon).lerp(Color("a0c4ff"), night)
+	_base_fill = profile.fill_energy * (1.06 - 0.72 * night)
+	var fill := Color(profile.fill_color).lerp(Color("93b8e0"), noon)
+	_environment.ambient_light_color = fill.lerp(Color("547aba"), night)
+	var haze := Color(profile.get("fog_color", "#ffd3a8")).lerp(Color("ffe3ca"), dawn)
+	_environment.fog_light_color = haze.lerp(Color("bed8ef"), noon).lerp(Color("263959"), night)
+	_environment.fog_density = lerpf(0.048 + dawn * 0.065, profile.get("fog_density", 0.66),
+			profile.get("mist", 0.0))
+	# Use the recorded sun position so a seek gives the same exposure as playback.
+	_environment.tonemap_exposure = profile.exposure * (1.0 - 0.31 * noon + 0.09 * night)
+	_environment.tonemap_white = profile.white_point + 0.5 * noon
+	_grade.set_shader_parameter("low_sun", (1.0 - noon) * (1.0 - twilight))
+	# Approximate linear hemispherical averages of the clear, overcast and moonlit sky.
+	var clear := Vector3(0.447, 0.258, 0.231).lerp(Vector3(0.41, 0.31, 0.29), dawn)
+	clear = clear.lerp(Vector3(0.25, 0.36, 0.51), noon)
+	var cloud: float = profile.get("overcast", _rain_intensity)
+	_cloud_strength = direct * (1.0 - night) * (1.0 - cloud) * (0.025 + 0.33 * noon)
+	clear += (Vector3.ONE - transmission) * 0.045
+	_diffuse = clear.lerp(Vector3(0.23, 0.26, 0.31), cloud)
+	_diffuse = _diffuse.lerp(Vector3(0.042, 0.070, 0.134) * (1.0 - 0.55 * cloud), night)
+	_environment.sky.set_meta(&"island_diffuse", _diffuse)
+	_environment.sky.set_meta(&"island_dusk", smoothstep(5.0, 8.0, distance))
+	sky_material.set_shader_parameter("dawn", dawn)
 	sky_material.set_shader_parameter("daylight", noon)
 	sky_material.set_shader_parameter("night", night)
 	sky_material.set_shader_parameter("celestial_energy", direct)
 
 
+func _publish_clouds() -> void:
+	var strength := _cloud_strength if _sun.shadow_enabled else 0.0
+	RenderingServer.global_shader_parameter_set(&"island_sun", sun_direction())
+	RenderingServer.global_shader_parameter_set(&"island_clouds",
+			Vector4(cloud_phase.x, cloud_phase.y, _profile.cloud_coverage, strength))
+
+
+func _exit_tree() -> void:
+	if _street_probe:
+		_street_probe.clear()
+	_clear_gel_focus()
+	set_ray_reflections(false)
+	if _wet_player:
+		_wet_player.enabled = false
+		RenderingServer.call_on_render_thread(_wet_player.release)
+	set_slime_ssr(false)
+	RenderingServer.global_shader_parameter_set(&"island_clouds", Vector4.ZERO)
+
+
 func sample(state: RefCounted, hour := 18.0) -> void:
 	var light := Vector3(state.air.cloud, state.air.fog, state.air.rain)
-	if light != _last_light or hour != _last_hour:
+	var weather_changed := light != _last_light
+	if weather_changed:
 		_last_light = light
-		_last_hour = hour
 		var settings: Dictionary = get_parent()._render_settings
 		var profile: Dictionary = settings.sunset.duplicate()
 		var overcast: Dictionary = settings.rainy
@@ -168,23 +459,28 @@ func sample(state: RefCounted, hour := 18.0) -> void:
 		profile.cloud_coverage = lerpf(0.35, overcast.cloud_coverage, light.x)
 		profile.fog_depth_begin = lerpf(12.0, overcast.fog_depth_begin, light.y)
 		profile.fog_depth_end = lerpf(90.0, overcast.fog_depth_end, light.y)
-		profile.fog_density = lerpf(0.004, overcast.fog_density, light.y)
+		profile.mist = light.y
+		profile.fog_density = overcast.fog_density
 		profile.fog_color = Color("ffd3a8").lerp(Color(overcast.fog_color), light.y)
 		profile.rain_intensity = light.z
-		_apply_day(profile, hour)
-		apply_profile(profile)
+		profile.overcast = light.x * float(overcast.rain_intensity)
+		_profile = profile
+		_apply_weather(profile)
 		# Diffuse weather already raises the midtones through fog and sky fill.
 		_grade.set_shader_parameter("clear_light", 1.0 - maxf(light.x, light.y))
-		_last_pulse = -1.0
-		sky_material.set_shader_parameter("overcast", light.x * float(overcast.rain_intensity))
+	var changed := weather_changed or hour != _last_hour
+	if changed:
+		_last_hour = hour
+		_apply_day(_profile, hour)
 	var pulse: float = state.flash_strength()
-	if pulse != _last_pulse or pulse > 0.0:
-		_last_pulse = pulse
+	if changed or pulse != _last_pulse or pulse > 0.0:
 		# Crest temporarily scales these values between pre- and post-draw.
 		# Compose over the current blend, including on the final frame.
 		_sun.light_energy = _base_key + 1.85 * pulse
 		_sun.light_color = _base_color.lerp(Color("e1ecff"), pulse)
 		_environment.ambient_light_energy = _base_fill + 0.62 * pulse
+	if pulse != _last_pulse or pulse > 0.0:
+		_last_pulse = pulse
 		_environment.fog_light_energy = 1.0 + 0.56 * pulse
 		sky_material.set_shader_parameter("pulse", pulse)
 		_grade.set_shader_parameter("pulse", pulse)
@@ -195,8 +491,9 @@ func sample(state: RefCounted, hour := 18.0) -> void:
 		# Only the legacy inspection reading wraps. Each world-space drop has its own period.
 		_rain_phase = fposmod(0.73 + state.rain_time * streak_speed, 30.0)
 		_grade.set_shader_parameter("rain_phase", _rain_phase)
-	# Shift the density field downwind. Quantize updates for the sky probe.
-	var phase: Vector2 = (state.drift * 0.00432).snapped(Vector2.ONE * 0.006)
-	if phase != cloud_phase:
+	# Same world-space drift for cloud volume and receivers. Match CLOUD_SCALE.
+	var phase: Vector2 = state.drift * 0.032
+	if changed or phase != cloud_phase:
 		cloud_phase = phase
 		sky_material.set_shader_parameter("cloud_phase", cloud_phase)
+		_publish_clouds()

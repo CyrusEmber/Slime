@@ -31,6 +31,8 @@ func _run() -> void:
 	root.add_child(view)
 	var rig := Rig.new()
 	view.add_child(rig)
+	rig._environment = Environment.new()
+	rig._environment.ssil_enabled = true
 	var sun := DirectionalLight3D.new()
 	rig._sun = sun
 	rig.add_child(sun)
@@ -43,6 +45,53 @@ func _run() -> void:
 			and sun.directional_shadow_max_distance == 30.0 and not FileAccess.file_exists(path))
 	var scale := row.get_node("RenderScale") as OptionButton
 	var shadows := row.get_node("Shadows") as OptionButton
+	var indirect := row.get_node("Indirect") as OptionButton
+	var ray := row.get_node("RayShadows") as OptionButton
+	var slime_ssr := row.get_node("SlimeSSR") as OptionButton
+	var wet_ssr := row.get_node("WetSSR") as OptionButton
+	_check("rt_default_off", ray.selected == 0)
+	_check("slime_ssr_default_off", slime_ssr.selected == 0)
+	_check("wet_ssr_default_on", wet_ssr.selected == 1)
+	_choose(wet_ssr, 3)
+	_check("probe_mode", rig._environment.ssr_enabled and rig._wet_player_requested and rig._street_probe_requested)
+	_choose(wet_ssr, 0)
+	_check("probe_off", not rig._street_probe_requested)
+	_check("wet_ssr_off", wet_ssr.selected == 0 and not rig._environment.ssr_enabled and not rig._wet_player_requested)
+	_choose(wet_ssr, 2)
+	_check("scene_only", rig._environment.ssr_enabled and not rig._wet_player_requested)
+	_choose(wet_ssr, 1)
+	_check("wet_ssr_on", wet_ssr.selected == 1 and rig._wet_player_requested)
+	_check("legacy_gel_no_probe", not rig._street_probe_requested)
+	_check("wet_ssr_engine", rig._environment.ssr_enabled and rig._environment.ssr_max_steps == 48)
+	_choose(slime_ssr, 1)
+	_check("slime_ssr_on", slime_ssr.selected == 1)
+	_check("slime_ssr_independent", ray.selected == 0 and indirect.selected == 0)
+	if not RenderingServer.get_rendering_device():
+		_check("rt_no_device", ray.disabled)
+	_check("gi_default", not rig._environment.sdfgi_enabled and rig._environment.ssil_enabled)
+	_choose(indirect, 1)
+	_check("gi_on", rig._environment.sdfgi_enabled and rig._environment.sdfgi_cascades == 2
+			and rig._environment.sdfgi_use_occlusion and rig._environment.ssil_enabled)
+	var camera := Camera3D.new()
+	view.add_child(camera)
+	camera.make_current()
+	var fixtures: Array[OmniLight3D] = []
+	for i in 6:
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(0, 0, -2 - i)
+		lamp.omni_range = 2.4
+		lamp.add_to_group(&"kingdom_shadow_candidates")
+		view.add_child(lamp)
+		fixtures.append(lamp)
+	rig._update_local_shadows()
+	var shadowed := func(lamp): return lamp.shadow_enabled
+	_check("balanced_local", fixtures.filter(shadowed) == fixtures.slice(0, 2))
+	fixtures[2].position.z = -2.95
+	rig._update_local_shadows()
+	_check("stable_slots", not fixtures[2].shadow_enabled)
+	fixtures[0].hide()
+	rig._update_local_shadows()
+	_check("hidden_releases", not fixtures[0].shadow_enabled and fixtures[2].shadow_enabled)
 	_choose(scale, 2)
 	_check("internal_resolution", view.size == Vector2i(3840, 2160) and scale.text.contains("2560×1440")
 			and is_equal_approx(view.scaling_3d_scale, 2.0 / 3.0))
@@ -50,20 +99,42 @@ func _run() -> void:
 	_check("resize_label", scale.text.contains("1280×720"))
 	_choose(row.get_node("MSAA"), Viewport.MSAA_2X)
 	_choose(shadows, Rig.Shadows.OFF)
+	_check("local_off", not fixtures.any(shadowed))
 	_check("shadows_off", not sun.shadow_enabled and view.msaa_3d == Viewport.MSAA_2X)
 	_choose(shadows, Rig.Shadows.LOW)
 	_check("low_shadows", sun.shadow_enabled and sun.directional_shadow_max_distance == 18.0
 			and is_equal_approx(sun.directional_shadow_split_1 * sun.directional_shadow_max_distance, 8.1))
 	_choose(shadows, Rig.Shadows.HIGH)
+	_check("high_local", fixtures.filter(shadowed).size() == 4)
+	camera.position.z = 100.0
+	rig._update_local_shadows()
+	_check("far_releases", not fixtures.any(shadowed))
 	_check("original_shadows", sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 			and sun.directional_shadow_max_distance == 30.0 and is_equal_approx(sun.directional_shadow_split_1, 0.1))
+	_choose(wet_ssr, 2)
 	row.free()
 	_check("restore_viewport", view.msaa_3d == Viewport.MSAA_DISABLED and view.scaling_3d_scale == 1.0)
+	var saved := ConfigFile.new()
+	_check("rt_saved_off", saved.load(path) == OK and saved.get_value("graphics", "RayShadows") == 0)
+	_check("gel_saved_on", saved.get_value("graphics", "SlimeSSR") == 1)
+	_check("wet_scene_saved", saved.get_value("graphics", "WetSSR") == 2)
+	saved.set_value("graphics", "RayShadows", 1)
+	_check("save_request", saved.save(path) == OK)
 	row = Graphics.new()
 	view.add_child(row)
 	row.profile_path = path
 	row.setup(rig)
+	_check("rt_restore_support", row.get_node("RayShadows").selected == int(not row.get_node("RayShadows").disabled))
+	slime_ssr = row.get_node("SlimeSSR")
+	_check("gel_restored", slime_ssr.selected == 1)
+	_check("wet_scene_restored", row.get_node("WetSSR").selected == 2
+			and rig._environment.ssr_enabled and not rig._wet_player_requested)
+	_choose(slime_ssr, 0)
+	_check("slime_ssr_off", slime_ssr.selected == 0)
 	_check("reload_graphics", view.msaa_3d == Viewport.MSAA_2X and is_equal_approx(view.scaling_3d_scale, 2.0 / 3.0)
-			and row.get_node("Shadows").selected == Rig.Shadows.HIGH)
+			and row.get_node("Shadows").selected == Rig.Shadows.HIGH
+			and row.get_node("Indirect").selected == 1)
+	_choose(row.get_node("Indirect"), 0)
+	_check("gi_off", not rig._environment.sdfgi_enabled and rig._environment.ssil_enabled)
 	view.free()
 	quit(int(failed))

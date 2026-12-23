@@ -11,6 +11,8 @@ uniform vec4 highlight_tint : source_color = vec4(1.0, 0.843, 0.639, 1.0);
 uniform float rain_intensity : hint_range(0.0, 1.0) = 0.0;
 uniform float rain_phase = 0.0;
 uniform float clear_light : hint_range(0.0, 1.0) = 1.0;
+uniform float low_sun : hint_range(0.0, 1.0) = 0.0;
+uniform float indirect_night : hint_range(0.0, 1.0) = 0.0;
 uniform float pulse = 0.0;
 
 void fragment() {
@@ -22,8 +24,11 @@ void fragment() {
 	// Keep the lifted luminance while cooling the darkest surfaces.
 	vec3 sky = shadow_tint.rgb / max(dot(shadow_tint.rgb, weights), 0.001);
 	color = mix(color, sky * dot(color, weights), 0.58 * shade);
+	// Preserve silhouettes under SDFGI occlusion, leaving lamp cores unchanged.
+	color += sky * 0.036 * indirect_night * (1.0 - smoothstep(0.04, 0.23, luma));
 	// Lift backlit midtones without raising sand highlights or the kiln core.
-	color *= 1.0 + 0.22 * clear_light * (1.0 - smoothstep(0.36, 0.64, luma));
+	float lift = 0.22 + 0.058 * low_sun * (1.0 - smoothstep(0.36, 0.50, luma));
+	color *= 1.0 + lift * clear_light * (1.0 - smoothstep(0.36, 0.64, luma));
 	color += (1.0 - color) * highlight_tint.rgb * 0.045 * smoothstep(0.50, 0.87, luma);
 	float edge = length((SCREEN_UV-0.5) * 1.4142);
 	color *= 1.0 - 0.16 * smoothstep(0.65, 1.0, edge);

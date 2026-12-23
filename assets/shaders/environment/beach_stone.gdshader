@@ -44,7 +44,7 @@ void fragment() {
 	ROUGHNESS = mix(roughness_dry + 0.12 * detail, roughness_wet, wet * (1.0 - 0.8 * moss));
 	NORMAL_MAP = vec3(baked.rg, 1.0);
 	NORMAL_MAP_DEPTH = mix(0.82, 0.14, moss) * (1.0 - 0.72 * surface.y);
-	ALBEDO = snowy_color(ALBEDO, surface.y);
+	ALBEDO = snowy_color(ALBEDO, surface.y) * cloud_transmission(world);
 	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
 	EMISSION += vec3(0.44, 0.53, 0.61) * drop_splash(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 }

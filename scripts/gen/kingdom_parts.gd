@@ -18,6 +18,7 @@ const WATER := Color("36716c")
 const COBBLE := Color("89796a")
 
 var motion := Motion.new()
+var paving: Array[Transform3D] = []
 var _moving: Motion.Joint
 
 
@@ -31,6 +32,8 @@ func _init() -> void:
 	# Visual-only boxes use a separate key so playable collision can replace
 	# stepped flights with a continuous ramp.
 	_shapes.step = _shapes.box
+	# The probe receiver mask applies to a whole MultiMesh. Keep walls separate.
+	_shapes.paving = _shapes.block
 
 
 func _put(shape: String, at: Vector3, size: Vector3, color: Color, family := MASONRY,
@@ -148,8 +151,13 @@ func _pave(points: Array, width: float, main := false) -> void:
 			var tone := ASH if main else COBBLE.lightened(0.07)
 			var at := Vector3(x + w * 0.5, _random.randf_range(-0.036, -0.025), 0)
 			if main or not edge or _random.randf() > 0.15:
-				_put("block", at, Vector3(w - 0.018, 0.093, length - 0.01), _tone(tone, 0.14),
+				_put("paving", at, Vector3(w - 0.018, 0.093, length - 0.01), _tone(tone, 0.14),
 						MASONRY, Basis(Vector3.UP, _random.randf_range(-0.06, 0.06)))
+				var group: Dictionary = _groups[MASONRY + "_paving"]
+				paving.append(group.poses.back())
+				if not group.has("custom_data"):
+					group.custom_data = PackedColorArray()
+				group.custom_data.append(Color(1.0, inverse_lerp(-0.036, -0.025, at.y), 0.0, 0.0))
 			x += w
 		if j % 3 == 0:
 			var side := -1 if j % 2 else 1

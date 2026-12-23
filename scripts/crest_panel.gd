@@ -436,7 +436,10 @@ func _build_fields() -> void:
 			_control("Meniscus", v.camera, "meniscus", 0, 1, 1)
 			_control("Radius · m", v.camera, "radius", 0.001, 0.1, 0.001)
 			_control("Refraction", v.camera, "refraction", 0, 1, 0.01)
-			_control("Planar", v.camera, "mirror", 0, 1, 1)
+			var island := _preview.sample_name == "Island" and _preview.example_guid.is_empty()
+			if island:
+				_text(_row(), "Planar   0 Off   1 On   2 Eco when still", 395)
+			_control("Planar", v.camera, "mirror", 0, 2 if island else 1, 1)
 			_text(_row(), "Reflection side   0 Both   1 Above   2 Below", 395)
 			_control("Side", v.camera, "side", 0, 2, 1)
 			_control("Foam glow", v.camera, "glow", 0, 1, 1)

@@ -239,6 +239,11 @@ func _body_changed(form: String, body: Node3D) -> void:
 	else:
 		for mesh in body.find_children("*", "SoftBody3D", true, false):
 			receiver.meshes.append(mesh)
+		# The cage is hidden in GPU play. Instance uniforms belong to each
+		# draw, even though the cage and its visible skin share a material.
+		var skin := body.get_node_or_null("GelSkin") as MeshInstance3D
+		if skin:
+			receiver.meshes.append(skin)
 	if form != "rock":
 		for mesh in receiver.meshes:
 			var material := mesh.get_active_material(0) as ShaderMaterial

@@ -115,7 +115,10 @@ func attach(host: Node3D) -> void:
 	for key: String in _groups:
 		var group: Dictionary = _groups[key]
 		var material := _glow if group.family == LAMP else null
-		var batch := Batch.build(group.mesh, material, group.poses, group.tints)
+		var custom: PackedColorArray = group.get("custom_data", PackedColorArray())
+		if not custom.is_empty():
+			custom.resize(group.poses.size())
+		var batch := Batch.build(group.mesh, material, group.poses, group.tints, custom)
 		batch.name = key
 		batch.set_meta("surface", group.family)
 		if group.family == LAMP:

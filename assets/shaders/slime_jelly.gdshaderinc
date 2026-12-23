@@ -28,11 +28,11 @@ uniform int carried_tiles[8];
 uniform sampler2D cargo_atlas : source_color, repeat_disable, filter_linear_mipmap;
 uniform vec4 backpack = vec4(0.0);
 
-#ifndef SLIME_WATER_RECEIVER
 #include "res://assets/shaders/environment/water_common.gdshaderinc"
-
+#ifdef SLIME_SCREEN_REFLECTION
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform float slime_ssr_enabled = 0.0;
 #endif
 uniform sampler2D rest_positions : repeat_disable, filter_nearest;
 
@@ -131,6 +131,18 @@ float bubble(vec3 origin, vec3 ray, float exit_distance, vec3 center, float radi
 	float silhouette = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, radial);
 	float rim = smoothstep(0.6, 0.95, radial) * (0.14 + 0.46 * abs(nearest.y));
 	float glint = 1.0 - smoothstep(0.13, 0.34 + aa, length(nearest - vec3(0.24, -0.62, 0.0)));
+#ifdef SLIME_SCREEN_REFLECTION
+	if (slime_ssr_enabled > 0.5 && use_cage_skin) {
+		// A gas/gel interface brightens toward grazing incidence. Attenuate
+		// the far bubbles by their path and fade subpixel glints.
+		float cosine = sqrt(max(0.0,1.0-radial*radial));
+		float interface_light = 0.021 + 0.979 * pow(1.0-cosine, 5.0);
+		rim = (0.14 + 0.48 * abs(nearest.y) + 0.48 * interface_light) * smoothstep(0.46,0.97,radial);
+		float transmission = exp(-0.58 * max(0.0,distance_along_ray));
+		rim *= transmission;
+		glint *= transmission * (1.0-smoothstep(0.18,0.40,aa));
+	}
+#endif
 	float inside = smoothstep(0.0, 0.10, distance_along_ray);
 	inside *= smoothstep(0.0, 0.10, exit_distance - distance_along_ray);
 	return silhouette * (rim + glint * 0.65) * inside;
@@ -155,6 +167,10 @@ float gel_wisp(vec3 origin, vec3 ray, float exit_distance, vec3 center, vec3 hal
 	float orientation = smoothstep(0.12, 0.48, abs(incidence));
 	return (0.73 * core + 0.27 * halo) * taper * inside * orientation / (1.0 + 0.65 * max(along, 0.0));
 }
+
+#ifdef SLIME_SCREEN_REFLECTION
+#include "res://assets/shaders/slime_screen.gdshaderinc"
+#endif
 
 void fragment() {
 	vec3 normal = normalize(NORMAL);
@@ -219,6 +235,20 @@ void fragment() {
 	float fresnel = pow(1.0 - facing, fresnel_power);
 
 	vec3 ray = -normalize(view_to_world * VIEW);
+#if defined(SLIME_SCREEN_REFLECTION) && defined(SLIME_WATER_RECEIVER)
+	vec4 transmitted_gel = vec4(0.0);
+	bool lens = slime_ssr_enabled > 0.5 && use_cage_skin && !clear_shell;
+	if (lens) {
+		vec3 axes = max(face_extent,vec3(0.01));
+		vec3 inside = view_to_world * water_ray;
+		transmitted_gel = gel_transmission(VERTEX,inside,axes,face_center-world_point,
+				mat3(VIEW_MATRIX),PROJECTION_MATRIX,INV_PROJECTION_MATRIX,SCREEN_UV,roughness);
+		optical_length = mix(thickness,transmitted_gel.a,0.72);
+		// Follow the refracted view in the stretched rest volume.
+		// Avoid magnifying a small bubble into a streak at grazing angles.
+		ray = normalize(mix(ray,normalize(inside/axes),0.46*smoothstep(0.08,0.55,facing)));
+	}
+#endif
 	float exit_distance = -2.0 * dot(ray, rest_position);
 	float bubbles = bubble(rest_position, ray, exit_distance, vec3(-0.45, -0.44, 0.30), 0.107);
 	bubbles += bubble(rest_position, ray, exit_distance, vec3(0.45, -0.38, 0.12), 0.051);
@@ -352,6 +382,17 @@ void fragment() {
 
 #ifdef SLIME_WATER_RECEIVER
 	vec3 body_color = base_color.rgb * depth_tint * mix(0.52, 0.86, optical_length) + gel_tint;
+#ifdef SLIME_SCREEN_REFLECTION
+	if (lens) {
+		float scatter = 1.0 - exp(-1.4*optical_length);
+		float through = (1.0 - 0.60*scatter) * (1.0-fresnel) * (1.0-contact);
+		float transmission = 0.45 * through;
+		body_color *= 1.0-transmission;
+		internal_light += transmitted_gel.rgb*transmission;
+		internal_light += base_color.rgb * scatter_strength * scatter
+				* (0.22 + 0.55 * pow(1.0-facing,2.0));
+	}
+#endif
 #ifdef SLIME_FIRE
 	vec3 local_point = (world_point - fire_origin) / fire_extent;
 	body_color = vec3(0.055 + 0.08 * burn, 0.005, 0.002) * (0.55 + 0.45 * thickness);
@@ -420,7 +461,9 @@ void fragment() {
 		float phase = fract(sin(dot(floor(cell), vec3(41.2, 83.1, 17.3))) * 724.9);
 		float bead = (1.0 - smoothstep(0.05, 0.21, length(center))) * smoothstep(0.36, 0.77, phase);
 		bead *= deposit.x * (1.0 - max(face.a, max(cargo_coverage, covered)));
-		EMISSION += vec3(0.47, 0.61, 0.74) * bead;
+		float footprint = max(length(dFdx(cell)),length(dFdy(cell)));
+		float glint = (1.0 - smoothstep(0.12,0.38,footprint)) * (0.18 + 0.42*fresnel);
+		EMISSION += vec3(0.47, 0.61, 0.74) * bead * glint;
 		ALBEDO *= 1.0 - wet_darkening * bead;
 		ROUGHNESS = mix(ROUGHNESS, min(ROUGHNESS, roughness_wet), bead);
 	}
@@ -439,6 +482,37 @@ void fragment() {
 		SSS_STRENGTH *= 1.0 - mask;
 		ROUGHNESS = mix(ROUGHNESS, mix(0.06, 0.86, oil_state.w), mask);
 		CLEARCOAT *= 1.0 - oil_state.w * mask;
+	}
+#endif
+#ifdef SLIME_SCREEN_REFLECTION
+	// Wait for the final roughness and all opaque masks, including the single cargo sphere.
+	float gel_visibility = (1.0 - max(face.a, max(cargo_coverage, covered))) * (1.0-contact) * (1.0-frost);
+	float f0 = (refractive_index-1.0) / (refractive_index+1.0);
+	float reflectance = mix(f0*f0, 1.0, fresnel);
+	float clarity = 1.0 - smoothstep(0.24, 0.57, ROUGHNESS);
+	float polish = clarity * gel_visibility;
+	if (slime_ssr_enabled > 0.5 && use_cage_skin) {
+		// Keep a soft blue core under a sharper image of the local surroundings.
+		// The dedicated probe only illuminates this skin. Do not glaze the face.
+		float coat = polish * mix(0.92, 1.0, deposit.x);
+		float edge = smoothstep(0.0, 0.55, 1.0-facing);
+		ROUGHNESS = mix(ROUGHNESS, 0.022, coat);
+		SPECULAR = 0.92 * coat;
+		CLEARCOAT = 0.76 * coat;
+		CLEARCOAT_ROUGHNESS = mix(0.045, 0.025, deposit.x);
+		ALBEDO *= 1.0 - coat * (0.28 + 0.30 * edge);
+		EMISSION *= 1.0 - coat * (0.20 + 0.42 * edge);
+	}
+	float weight = reflectance * fresnel_strength * mix(0.82, 1.0, deposit.x) * polish;
+	if (slime_ssr_enabled > 0.5 && weight > 0.012) {
+		vec4 hit = gel_screen_hit(VERTEX + normal * 0.012, reflect(-VIEW,normal),
+				ROUGHNESS, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+		// Replace part of the shell response, preserving existing illumination on misses.
+		float share = weight * hit.a;
+		ALBEDO *= 1.0-share;
+		EMISSION = mix(EMISSION,hit.rgb,share);
+		SPECULAR *= 1.0-share;
+		CLEARCOAT *= 1.0-share;
 	}
 #endif
 }

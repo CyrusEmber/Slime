@@ -19,6 +19,7 @@ var _environment_settings: Dictionary
 var _weather_rig: Node3D
 var weather: IslandWeather
 var _poi_editor: Control
+var _slime_ssr_enabled := false
 var playable := false
 var pcg_plan: IslandProps.PoiRegions
 @export var weather_preset := ""
@@ -66,6 +67,8 @@ func _ready() -> void:
 				spawn = site.center + Vector3(0, IslandProps.Kingdom.Surface.LIFT + 0.85, 14.5)
 				break
 		course.start(camera, true, spawn)
+		course.player_state.form_changed.connect(_bind_slime_ssr)
+		_bind_slime_ssr(course.player_state.form_id, course.player_state.body)
 		course.get_node("CourseAudio").start_music()
 		_spawn_driftwood(environment)
 	else:
@@ -97,6 +100,7 @@ func _ready() -> void:
 				course.settlement_cover.append_array(city.weather_cover)
 	weather.setup(self, _weather_rig, _render_settings)
 	if playable:
+		_weather_rig.setup_wet_player(self)
 		var back := CanvasLayer.new()
 		add_child(back)
 		var button := Button.new()
@@ -181,6 +185,7 @@ func respawn_slime(at: Vector3, density: float, water_level: float) -> SoftBody3
 	if is_instance_valid(player):
 		player.free()
 	var slime := create_player_slime()
+	slime.get_surface_override_material(0).set_shader_parameter("slime_ssr_enabled", 1.0 if _slime_ssr_enabled else 0.0)
 	slime.position = at
 	slime.relative_density = density
 	# Ignore the first local-to-world point transition, as on form spawn.
@@ -195,6 +200,25 @@ func respawn_slime(at: Vector3, density: float, water_level: float) -> SoftBody3
 	if camera is FollowCamera:
 		camera.retarget(slime, at)
 	return slime
+
+
+func set_slime_ssr(enabled: bool) -> void:
+	_slime_ssr_enabled = enabled
+	if course and course.player_state:
+		_bind_slime_ssr(course.player_state.form_id, course.player_state.body)
+	if is_instance_valid(player):
+		player.get_surface_override_material(0).set_shader_parameter("slime_ssr_enabled", float(enabled))
+
+
+func _bind_slime_ssr(id: String, body: Node3D) -> void:
+	var skin: MeshInstance3D
+	if id in ["primitive", "water"] and is_instance_valid(body):
+		var material: ShaderMaterial = body.body_surface_material()
+		material.set_shader_parameter("slime_ssr_enabled", float(_slime_ssr_enabled))
+		if _slime_ssr_enabled:
+			skin = body.get_node_or_null("GelSkin")
+	if is_instance_valid(_weather_rig):
+		_weather_rig.track_gel(skin)
 
 
 func _spawn_driftwood(environment: Dictionary) -> void:

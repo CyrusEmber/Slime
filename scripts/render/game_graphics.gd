@@ -11,6 +11,10 @@ var _rig: Rig
 var _scale := OptionButton.new()
 var _msaa := OptionButton.new()
 var _shadows := OptionButton.new()
+var _indirect := OptionButton.new()
+var _ray := OptionButton.new()
+var _slime_ssr := OptionButton.new()
+var _wet_ssr := OptionButton.new()
 var _original_scale: float
 var _original_msaa: Viewport.MSAA
 
@@ -23,7 +27,27 @@ func setup(rig: Rig) -> void:
 	_original_msaa = view.msaa_3d
 	_option(_scale, "RenderScale", "内部渲染分辨率。仅缩放 3D 画面，界面保持清晰。")
 	_option(_msaa, "MSAA", "多重采样抗锯齿。降低采样数可以减轻显卡负担。")
-	_option(_shadows, "Shadows", "太阳阴影。平衡档保留 30 米投影，低档缩短至 18 米。")
+	_option(_shadows, "Shadows", "平衡档和高档保留 30 米日影，并为附近 2 或 4 盏王国灯具投影。低档只保留 18 米日影。")
+	_option(_indirect, "Indirect", "SSIL 保留近处反射光。SDFGI 增加视野外的动态反射光，显卡开销较高。")
+	_indirect.add_item("SSIL")
+	_indirect.add_item("+ SDFGI")
+	# Preserve the saved 0/1 values. Bit 0 enables shadows and bit 1 reflections.
+	_option(_ray, "RayShadows", "实验性光追。阴影缓存固定灯光的遮挡，反射逐帧追踪盔甲与湿路。两项可同时启用。")
+	_ray.add_item("RT Off")
+	_ray.add_item("RT 阴影")
+	_ray.add_item("RT 反射")
+	_ray.add_item("RT 两项")
+	_option(_slime_ssr, "SlimeSSR", "原始和水形态反射周围景物，结合屏幕反射、折射和气泡透光。无需硬件光追。")
+	_slime_ssr.add_item("胶体反射 关")
+	_slime_ssr.add_item("胶体反射 开")
+	_option(_wet_ssr, "WetSSR", "场景 SSR 反射可见建筑和路人。场景+胶体补充主角倒影。加探针还能在湿石上补充画面外的街景，更新时会增加开销。")
+	_wet_ssr.add_item("SSR 关")
+	_wet_ssr.add_item("场景+胶体")
+	_wet_ssr.add_item("场景 SSR")
+	_wet_ssr.add_item("场景+胶体+探针")
+	if not preload("res://scripts/render/lamp_visibility.gd").supported():
+		_ray.disabled = true
+		_ray.tooltip_text = "当前设备或图形后端不支持硬件光追管线。"
 	_scale.item_count = SCALES.size()
 	_update_sizes()
 	view.size_changed.connect(_update_sizes)
@@ -37,6 +61,11 @@ func setup(rig: Rig) -> void:
 	_restore(config, _scale, 0)
 	_restore(config, _msaa, Viewport.MSAA_4X)
 	_restore(config, _shadows, Rig.Shadows.BALANCED)
+	_restore(config, _indirect, 0)
+	if not _ray.disabled:
+		_restore(config, _ray, 0)
+	_restore(config, _slime_ssr, 0)
+	_restore(config, _wet_ssr, 1)
 
 
 func _option(button: OptionButton, id: String, hint: String) -> void:
@@ -66,6 +95,15 @@ func _apply(button: OptionButton) -> void:
 		get_viewport().scaling_3d_scale = SCALES[button.selected]
 	elif button == _msaa:
 		get_viewport().msaa_3d = button.selected as Viewport.MSAA
+	elif button == _indirect:
+		_rig.set_indirect_light(button.selected == 1)
+	elif button == _ray:
+		_rig.set_ray_shadows(bool(button.selected & 1))
+		_rig.set_ray_reflections(bool(button.selected & 2))
+	elif button == _slime_ssr:
+		_rig.set_slime_ssr(button.selected == 1)
+	elif button == _wet_ssr:
+		_rig.set_wet_surface_ssr(button.selected != 0, button.selected in [1, 3], button.selected == 3)
 	else:
 		_rig.set_shadows(button.selected as Rig.Shadows)
 
@@ -74,7 +112,7 @@ func _change(_index: int, button: OptionButton) -> void:
 	_apply(button)
 	Sounds.play_ui(self, "ui_select")
 	var config := ConfigFile.new()
-	for option: OptionButton in [_scale, _msaa, _shadows]:
+	for option: OptionButton in [_scale, _msaa, _shadows, _indirect, _ray, _slime_ssr, _wet_ssr]:
 		config.set_value("graphics", option.name, option.selected)
 	if config.save(profile_path) != OK:
 		push_warning("Could not save graphics settings. Changes apply to this session only.")

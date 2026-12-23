@@ -184,6 +184,10 @@ func _run() -> void:
 	await process_frame
 	ok = ok and sea.get_parent().material_override.get_shader_parameter("reflection_active") == true
 	ok = ok and not sea._camera._line.visible
+	panel.find_child("mirror", true, false).value = 2
+	await process_frame
+	await process_frame
+	ok = ok and preview.tuning.camera.mirror == 2.0 and sea._camera._eco_frame >= 0
 	var original_camera := root.get_camera_3d()
 	var underwater := Camera3D.new()
 	root.add_child(underwater)

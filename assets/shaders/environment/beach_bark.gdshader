@@ -35,7 +35,7 @@ void fragment() {
 	vec2 surface = surface_history(p, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, p.xz);
 	ALBEDO = COLOR.rgb * tone * (1.0 - wet_darkening * surface.x);
 	ROUGHNESS = mix(roughness_dry, roughness_wet, surface.x);
-	ALBEDO = snowy_color(ALBEDO, surface.y);
+	ALBEDO = snowy_color(ALBEDO, surface.y) * cloud_transmission(p);
 	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
 	AO = min(1.0, tone);
 	NORMAL_MAP = vec3(fibre.rg, 1.0);

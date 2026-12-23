@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
+#include "res://assets/shaders/render/cloud_shadow.gdshaderinc"
 
 // Unity Water.shadergraph properties are populated at runtime from the package.
 uniform bool air_active;
@@ -281,6 +282,7 @@ void fragment() {
 		s.a = 0.0;
 	}
 #endif
+	a.a = 1.0 - (1.0 - a.a) * cloud_transmission(displaced);
 	vec3 n = level_normal;
 	n.xz += detail.xy;
 	if (_Crest_NormalMapEnabled) {

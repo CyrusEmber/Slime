@@ -60,13 +60,28 @@ func _check_day(island: Node, rig: Node) -> void:
 	var sun: DirectionalLight3D = rig._sun
 	var evening: Vector3 = rig.sun_direction()
 	var energy := sun.light_energy
+	var sunset_color := sun.light_color
+	var exposure: float = rig._environment.tonemap_exposure
+	var start_drift: Vector2 = clock.state.drift
+	var phase: Vector2 = rig.cloud_phase
+	var transmission: Vector3 = rig.sky_material.get_shader_parameter("sun_transmission")
 	clock.advance(0.5)
 	clock.publish()
 	_check("fixed_hour", clock.hour() == 18.0 and evening.is_equal_approx(rig.sun_direction()))
+	clock.set_review_hour(6.0)
+	_check("cooler_dawn", sun.light_color.b > sunset_color.b)
 	clock.set_review_hour(7.0)
 	var morning: Vector3 = rig.sun_direction()
 	clock.set_review_hour(12.0)
 	var noon: Vector3 = rig.sun_direction()
+	_check("noon_exposure", rig._environment.tonemap_exposure < exposure)
+	var high_sun: Vector3 = rig.sky_material.get_shader_parameter("sun_transmission")
+	_check("noon_transmission", high_sun.z > transmission.z and high_sun.x > high_sun.z)
+	_check("cloud_projection", rig._cloud_strength > 0.0 and rig._environment.ssil_enabled)
+	clock.set_review_hour(23.999)
+	var before_midnight: Vector3 = rig.sun_direction()
+	clock.set_review_hour(0.001)
+	_check("midnight_continuity", before_midnight.distance_to(rig.sun_direction()) < 0.001)
 	_check("moving_shadows", noon.y > maxf(morning.y, evening.y)
 			and Vector2(morning.x, morning.z).dot(Vector2(evening.x, evening.z)) < 0.0)
 	clock.set_review_hour(0.0)
@@ -74,20 +89,37 @@ func _check_day(island: Node, rig: Node) -> void:
 	_check("moon", moon > 0.0 and moon < energy and sun.light_color.b > sun.light_color.r)
 	island.set_weather("rainy")
 	_check("clouded_moon", clock.hour() == 0.0 and sun.light_energy < moon)
+	_check("rain_volume", rig._environment.volumetric_fog_enabled and rig._cloud_strength == 0.0)
 	island.set_weather("sunset")
+	_check("clear_volume_off", not rig._environment.volumetric_fog_enabled)
 	rig.set_shadows(preload("res://scripts/render/islet_sunset.gd").Shadows.OFF)
 	for h in [4.0, 20.0]:
 		clock.set_review_hour(h)
 		_check("twilight_%d" % h, is_zero_approx(sun.light_energy)
-				and rig._environment.ambient_light_energy > 0.0 and not sun.shadow_enabled)
+				and rig._environment.ambient_light_energy > 0.0 and not sun.shadow_enabled
+				and is_zero_approx(rig._cloud_strength))
 	clock.set_review_hour(18.0)
+	_check("sky_seek", rig.sky_material.get_shader_parameter("sun_transmission") == transmission
+			and rig.cloud_phase.is_equal_approx(phase + (clock.state.drift - start_drift) * 0.032))
 	_check("sunset_anchor", evening.is_equal_approx(rig.sun_direction())
-			and is_equal_approx(energy, sun.light_energy) and not sun.shadow_enabled)
+			and is_equal_approx(energy, sun.light_energy) and not sun.shadow_enabled
+			and is_equal_approx(exposure, rig._environment.tonemap_exposure))
 
 
 func _check_rain_at_night(island: Node, rig: Node) -> void:
 	# Exercise the sky probe after simultaneous changes of weather and daylight.
 	var sea := island.get_node("Water/Sea")
+	# No rendered frame between samples. A cache waiting for stable inputs goes stale here.
+	var camera: Node = sea._camera
+	var env: Environment = rig._environment
+	var samples: Array[Vector3] = []
+	for hour in [12.0, 0.0, 12.0]:
+		island.weather.set_review_hour(hour)
+		var ambient: Vector3 = camera._volume_ambient(env, Vector3.ZERO, rig.sun_direction())
+		samples.append(ambient / env.ambient_light_energy)
+	_check("immediate_sky", samples[0].is_equal_approx(samples[2])
+			and samples[0].length() > samples[1].length() and samples[1].length() > 0.0)
+	_check("no_probe_wait", not camera._sky_pending and camera._sky_key.is_empty())
 	for cycle in 3:
 		for hour in [12.0, 0.0]:
 			island.set_weather("rainy" if hour == 0.0 else "sunset")
@@ -194,7 +226,34 @@ func _check_mirror_plane(sea: Node, camera: Camera3D) -> void:
 		var image: Image = sea._camera._target.get_texture().get_image()
 		var sample := _mean(image, Rect2i(280, 12, 50, 32))
 		_check("mirror_bed" if below else "mirror_air", sample.z > 0.03 if below else sample.z < 0.01)
+	await _check_mirror_reuse(sea, camera, controls)
 	sea.set_process(true)
+
+
+func _check_mirror_reuse(sea: Node, camera: Camera3D, controls: Dictionary) -> void:
+	var target: SubViewport = sea._camera._target
+	var size := target.size
+	var eye := camera.global_transform
+	var fov := camera.fov
+	controls.mirror = 2.0
+	for step: String in ["enable", "reuse", "refresh", "move", "fov", "wave", "cross", "off", "resume"]:
+		match step:
+			"move": camera.position.x += 0.02
+			"fov": camera.fov -= 1.0
+			"wave": controls.surface_y += 0.025
+			"cross": controls.surface_y = camera.global_position.y - 0.02
+			"off": controls.mirror = 0.0
+			"resume": controls.mirror = 2.0
+		sea._camera.update_view(camera, controls, sea._sun, sea.crest_preview.volume_absorption)
+		var refresh := step != "reuse" and step != "off"
+		var expected := SubViewport.UPDATE_ONCE if refresh else SubViewport.UPDATE_DISABLED
+		_check("mirror_eco_" + step, target.render_target_update_mode == expected and target.size == size)
+		if step == "cross":
+			var plane: Vector2 = sea.shore_materials[0].get_shader_parameter("shore_mirror_plane")
+			_check("eco_clip_cross", plane.is_equal_approx(Vector2(controls.surface_y, 1.0)))
+		await RenderingServer.frame_post_draw
+	camera.global_transform = eye
+	camera.fov = fov
 
 
 func _frame() -> Image:

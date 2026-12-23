@@ -5,6 +5,7 @@ extends Node3D
 const Surface = preload("res://scripts/gen/kingdom_surface.gd")
 const Depths = preload("res://scripts/gen/kingdom_depths.gd")
 const WeatherState = preload("res://scripts/environment/weather_state.gd")
+const RayShadows = preload("res://scripts/render/kingdom_ray_shadows.gd")
 const MODEL_SCALE := 0.35
 const VAULT_SCALE := 0.56
 
@@ -15,6 +16,11 @@ var _seed: int
 var _motion: Surface.Motion
 var _weather: WeatherState
 var _forge: Transform3D
+var _lamps: Array[OmniLight3D] = []
+var _dusk := -1.0
+var ray_shadows: RayShadows
+var paving: Array[Transform3D] = []
+var paving_batch: MultiMeshInstance3D
 var encounters: Node3D
 
 
@@ -43,9 +49,19 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 			stairs.add_to_group("stair_flights")
 	_forge = kit.forge
 	kit.attach(_ground)
+	for point in kit.lanterns:
+		_add_light(point, false)
+	for point in kit.hearths:
+		_add_light(point, true)
+	_update_lamps()
 	Surface.bind(_ground, library)
 	_motion = kit.motion
 	_motion.bind(_ground)
+	if full_size and playable:
+		ray_shadows = RayShadows.new()
+		paving = kit.paving
+		paving_batch = _ground.get_node("outpost_masonry_paving")
+		paving_batch.layers |= RayShadows.PAVING
 	for cover in kit.weather_cover:
 		weather_cover.append(global_transform * cover)
 
@@ -109,9 +125,56 @@ func _build_solids(layer: Node3D, faces: PackedVector3Array) -> StaticBody3D:
 	return body
 
 
+func _add_light(point: Vector3, hearth: bool) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.position = point
+	lamp.light_color = Surface.EMBER
+	# Godot light ranges are in world metres even in the miniature tour.
+	lamp.omni_range = (3.8 if hearth else 2.4) * scale.x
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 14.0 * scale.x
+	lamp.distance_fade_shadow = 4.0 * scale.x
+	lamp.distance_fade_length = 8.0 * scale.x
+	lamp.shadow_opacity = 0.78
+	lamp.shadow_bias = 0.06
+	lamp.shadow_normal_bias = 0.65
+	lamp.add_to_group(&"kingdom_shadow_candidates")
+	lamp.light_specular = 0.42
+	lamp.light_volumetric_fog_energy = 0.18
+	lamp.light_energy = 1.65 * scale.x * scale.x
+	_ground.add_child(lamp)
+	if not hearth:
+		_lamps.append(lamp)
+
+
+func _update_lamps() -> void:
+	var env := get_world_3d().environment
+	var dusk := 0.0
+	if env and env.sky:
+		dusk = env.sky.get_meta(&"island_dusk", 0.0)
+	if is_equal_approx(_dusk, dusk):
+		return
+	_dusk = dusk
+	for lamp in _lamps:
+		lamp.light_energy = 0.68 * dusk * scale.x * scale.x
+		lamp.visible = dusk > 0.0
+
+
 func _process(delta: float) -> void:
 	if _motion and _ground.is_visible_in_tree():
+		_update_lamps()
+		if ray_shadows:
+			var env := get_world_3d().environment
+			var enabled := env != null and env.sky != null and bool(env.sky.get_meta(&"kingdom_rt", false))
+			if enabled:
+				ray_shadows.begin(_ground, _motion)
+			ray_shadows.update(enabled)
 		_motion.advance(delta, _weather.air.wind_speed)
+
+
+func _exit_tree() -> void:
+	if ray_shadows:
+		ray_shadows.finish()
 
 
 func cutaway(enabled: bool) -> void:

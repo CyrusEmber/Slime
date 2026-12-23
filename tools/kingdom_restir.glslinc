@@ -1,0 +1,175 @@
+// Static geometry, moving pinhole camera. See Bevy Solari's restir_di.wgsl
+// for the confidence-weighted merge. Each proposal is checked at the receiver.
+struct SurfaceSample {
+	vec4 position;
+	vec4 normal;
+	vec4 reservoir; // selected light, W, represented proposals, estimated irradiance
+	vec4 moments;
+};
+layout(set=0,binding=5,std430) buffer History { SurfaceSample history[]; };
+layout(set=0,binding=6,std430) buffer Scratch { SurfaceSample current[]; };
+layout(set=0,binding=7,std430) buffer Next { SurfaceSample next_frame[]; };
+
+float target(vec3 p, vec3 n, uint index) {
+	vec3 d = lights[index].xyz - p;
+	float d2 = dot(d,d);
+	if (d2 >= 36.0 || d2 < 0.001) return 0.0;
+	float f = 1.0 - d2*d2/1296.0;
+	return max(0.0,dot(n,d)) * inversesqrt(d2) * f*f * lights[index].w / max(0.16,d2);
+}
+
+int address(ivec2 xy) {
+	ivec2 size = ivec2(gl_LaunchSizeEXT.xy);
+	if (any(lessThan(xy,ivec2(0))) || any(greaterThanEqual(xy,size))) return -1;
+	return xy.y * size.x + xy.x;
+}
+
+int previous_pixel(vec3 p) {
+	if (params.mode.z == 0u) return -1;
+	vec3 f = params.old_forward.xyz;
+	vec3 r = normalize(cross(f,vec3(0,1,0)));
+	vec3 d = p - params.old_eye.xyz;
+	float z = dot(d,f);
+	if (z <= 0.3) return -1;
+	vec2 screen = vec2(dot(d,r), -dot(d,cross(r,f))) / (z * params.eye.w);
+	vec2 size = vec2(gl_LaunchSizeEXT.xy);
+	return address(ivec2(floor(0.5 * (screen * size.y + size))));
+}
+
+bool compatible(SurfaceSample a, SurfaceSample b, float radius) {
+	if (b.position.w <= 0.0 || dot(a.normal.xyz,b.normal.xyz) < 0.96) return false;
+	vec3 d = a.position.xyz - b.position.xyz;
+	float pixel = max(0.003, a.position.w * 2.0 * params.eye.w / float(gl_LaunchSizeEXT.y));
+	return length(d) < radius * pixel && abs(dot(d,a.normal.xyz)) < 0.6 * pixel;
+}
+
+vec4 merge_candidate(SurfaceSample s, vec4 other, float cap, inout uint rng) {
+	vec4 local = s.reservoir;
+	float m = min(other.z,cap);
+	if (m <= 0.0) return local;
+	float wo = 0.0;
+	float t = target(s.position.xyz,s.normal.xyz,uint(other.x));
+	if (t > 0.0 && other.y > 0.0 && visible(s.position.xyz,lights[uint(other.x)].xyz-s.position.xyz)) {
+		wo = t * other.y * m;
+	}
+	float sum = local.w * local.z + wo;
+	float count = local.z + m;
+	float value = sum / count;
+	if (sum <= 0.0) return vec4(0,0,count,0);
+	float selected = random(rng)*sum < wo ? other.x : local.x;
+	float density = target(s.position.xyz,s.normal.xyz,uint(selected));
+	return vec4(selected, value / max(density,1e-12), count, value);
+}
+
+void reuse(uint id, inout uint rng) {
+	SurfaceSample s = current[id];
+	if (s.position.w <= 0.0) {
+		next_frame[id] = s;
+		pixels[id] = vec4(0);
+		return;
+	}
+	int used = 0;
+	for (int k=0;k<4;k++) {
+		float angle = (float(k) + random(rng)) * 1.5707963;
+		ivec2 offset = ivec2(round(vec2(cos(angle),sin(angle)) * (1.5 + 3.5*random(rng))));
+		int j = address(ivec2(gl_LaunchIDEXT.xy) + offset);
+		if (j < 0 || !compatible(s,current[j],7.0)) continue;
+		s.reservoir = merge_candidate(s,current[j].reservoir,2.0,rng);
+		used++;
+	}
+	// Retain temporal proposals before spatial reuse to avoid feedback loops.
+	next_frame[id] = current[id];
+	float value = s.reservoir.w;
+	if (params.mode.y == 3u) {
+		// Reproject luminance and its second moment separately from the reservoir.
+		vec2 stats = vec2(value,value*value);
+		float frames = 1.0;
+		if (s.normal.w > 0.0) {
+			int prev = previous_pixel(s.position.xyz);
+			vec4 old = history[prev].moments;
+			float change = abs(value-old.x) / max(value+old.x,0.01);
+			frames = min(old.z+1.0,mix(3.5,1.15,smoothstep(0.2,0.8,change)));
+			stats = mix(old.xy,stats,1.0/frames);
+		}
+		next_frame[id].moments = vec4(stats,frames,0.0);
+	}
+	pixels[id] = vec4(value, s.normal.w, float(used), s.position.w);
+}
+
+// SVGF-style edge-stopping wavelet passes. Geometry is immutable during both
+// passes, and each scale reads a completed image from the previous dispatch.
+void filter_visibility(uint id, int stride) {
+	SurfaceSample center = next_frame[id];
+	if (center.position.w <= 0.0) return;
+	vec4 stats = center.moments;
+	float sigma = sqrt(max(0.0,stats.y - stats.x*stats.x));
+	float phi = 0.002 + min(sigma,stats.x*0.35) + stats.x * (0.10 + 0.25/stats.z);
+	float intensity = stride == 1 ? stats.x : current[id].moments.w;
+	float sum = intensity, weight = 1.0;
+	for (int y=-1;y<=1;y++) {
+		for (int x=-1;x<=1;x++) {
+			if (x==0 && y==0) continue;
+			int j = address(ivec2(gl_LaunchIDEXT.xy) + stride*ivec2(x,y));
+			if (j<0 || !compatible(center,next_frame[j],4.0*float(stride))) continue;
+			float other = stride == 1 ? next_frame[j].moments.x : current[j].moments.w;
+			float w = exp(-abs(other-intensity) / phi) * ((x==0 || y==0) ? 0.5 : 0.25);
+			sum += w*other;
+			weight += w;
+		}
+	}
+	if (stride==1) current[id].moments.w = sum / weight;
+	else pixels[id].x = mix(intensity,sum / weight,0.55);
+}
+
+void motion_main() {
+	uint id = gl_LaunchIDEXT.y * gl_LaunchSizeEXT.x + gl_LaunchIDEXT.x;
+	if (params.mode.w == 2u || params.mode.w == 3u) {
+		filter_visibility(id,int(params.mode.w)-1);
+		return;
+	}
+	if (params.mode.w == 4u) {
+		float v = pixels[id].x;
+		pixels[id] = vec4(vec3(sqrt(v / (v + 0.15))),1);
+		return;
+	}
+	uint rng = (id+1u)*747796405u ^ (params.mode.z+1u)*2891336453u;
+	if (params.mode.w == 1u) { reuse(id,rng); return; }
+	vec2 uv = (2.0 * (vec2(gl_LaunchIDEXT.xy)+0.5) - vec2(gl_LaunchSizeEXT.xy)) / float(gl_LaunchSizeEXT.y);
+	vec3 f = params.forward.xyz, r = normalize(cross(f,vec3(0,1,0)));
+	vec3 ray = normalize(f + params.eye.w * (r*uv.x - cross(r,f)*uv.y));
+	hit = vec2(-1);
+	traceRayEXT(scene,0,255,0,0,0,params.eye.xyz,0.3,ray,100.0,0);
+	SurfaceSample s = SurfaceSample(vec4(0),vec4(0),vec4(0),vec4(0));
+	if (hit.x < 0.0) {
+		current[id] = s;
+		pixels[id] = vec4(0);
+		return;
+	}
+	uint a = uint(hit.y)*9;
+	vec3 n = normalize(cross(vertex(a+3)-vertex(a),vertex(a+6)-vertex(a)));
+	if (dot(n,ray)>0.0) n = -n;
+	vec3 p = params.eye.xyz + hit.x*ray + 0.002*n;
+	s.position = vec4(p,hit.x);
+	s.normal = vec4(n,0);
+	float sum = 0.0, exact = 0.0;
+	uint chosen = 0u;
+	for (uint j=0u;j<params.mode.x;j++) {
+		float w = target(p,n,j);
+		if (w <= 0.0) continue;
+		sum += w;
+		if (params.mode.y == 0u) {
+			if (visible(p,lights[j].xyz-p)) exact += w;
+		} else if (random(rng)*sum < w) chosen = j;
+	}
+	if (params.mode.y == 0u) { pixels[id] = vec4(exact,sum,0,1); return; }
+	float value = 0.0;
+	if (sum > 0.0 && visible(p,lights[chosen].xyz-p)) value = sum;
+	if (params.mode.y == 1u) { pixels[id] = vec4(value,0,0,1); return; }
+	s.reservoir = vec4(float(chosen),value/max(target(p,n,chosen),1e-12),1.0,value);
+	int prev = previous_pixel(p);
+	if (prev >= 0 && compatible(s,history[prev],3.0)) {
+		s.reservoir = merge_candidate(s,history[prev].reservoir,7.0,rng);
+		s.normal.w = 1.0;
+	}
+	current[id] = s;
+}

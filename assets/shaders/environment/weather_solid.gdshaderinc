@@ -15,6 +15,8 @@ uniform vec4 inlay_tint : source_color = vec4(0.5255, 0.4078, 0.2549, 1.0);
 instance uniform vec4 weather_tint : instance_index(13), source_color = vec4(1.0);
 varying vec3 rest;
 #ifndef HERO1_SOLID
+#include "res://assets/shaders/gel_focus.gdshaderinc"
+#include "res://assets/shaders/environment/street_water.gdshaderinc"
 uniform sampler2D base_texture : source_color, hint_default_white;
 uniform sampler2D normal_texture : hint_normal;
 uniform float normal_amount = 0.0;
@@ -28,6 +30,7 @@ void vertex() {
 	rest = VERTEX;
 #ifndef HERO1_SOLID
 	grain_coord = vec2(0.0);
+	paving_data = street_paving > 0.5 ? INSTANCE_CUSTOM.xy : vec2(0.0);
 	if (joinery > 0.5) {
 		vec3 extent = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 		vec3 q = VERTEX * extent;
@@ -149,9 +152,24 @@ void fragment() {
 	ALBEDO = tint * (1.0 - wet_darkening * surface.x);
 	ROUGHNESS = mix(dry, min(roughness_wet, dry), surface.x);
 	SPECULAR = mix(0.5, 0.65, surface.x);
+#ifndef HERO1_SOLID
+	if (paving_data.x > 0.5 && up > 0.90 && surface.x > 0.30 && surface.y < 0.2) {
+		vec3 water = street_water(p.xz, paving_data.y, surface.x, surface.y);
+		ROUGHNESS = mix(ROUGHNESS, 0.14, water.z);
+		SPECULAR = mix(SPECULAR, 0.78, water.z);
+		ALBEDO *= 1.0 - 0.32 * water.z;
+		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(water.x, 0.0, water.y));
+	}
+#endif
 	ALBEDO = snowy_color(ALBEDO, surface.y);
 	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
 	METALLIC *= 1.0 - surface.y;
 	// Moving owners can carry water indoors. Only their current exposure admits new impacts.
 	EMISSION = vec3(0.44, 0.53, 0.61) * drop_splash(p, above_water * exposed * up);
+#ifndef HERO1_SOLID
+	if (joinery > 0.5) { EMISSION += gel_focus(p, up, ALBEDO); }
+#endif
+#ifdef KINGDOM_VISIBILITY
+	EMISSION += fixture_light(p, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, ALBEDO, ROUGHNESS);
+#endif
 }

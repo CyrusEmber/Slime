@@ -26,6 +26,8 @@ const BRIDGE_START := 19.5
 var bridge_drop := LIFT
 var playable := false
 var forge: Transform3D
+var lanterns := PackedVector3Array()
+var hearths := PackedVector3Array()
 var ramps := PackedVector3Array()
 var stairs := PackedVector3Array()
 const FOUNTAIN := Vector2(1.84, 2.04)
@@ -41,6 +43,16 @@ const CART_LANE := [HIGH_STREET[2], Vector2(1.64, 4.33), Vector2(4.12, 3.26),
 const MILL_PATH := [APPROACH[3], Vector2(-2.3, 11.12), Vector2(-5.72, 10.975), Vector2(-7.59, 11.21),
 		Vector2(-8.046, 13.33), Vector2(-9.13, 15.48), Vector2(-11.41, 16.13)]
 const CAMP_PATH := [APPROACH[2], Vector2(2.47, 14.505), Vector2(4.51, 14.589), Vector2(5.41, 14.88)]
+
+
+func _lantern(at: Vector3) -> void:
+	super(at)
+	lanterns.append(frame * at)
+
+
+func _hearth(at: Vector3, diameter: float) -> void:
+	_fire(at, diameter)
+	hearths.append(frame * (at + Vector3.UP * (0.68 * diameter)))
 
 
 func build(seed_value: int, with_depths := false) -> void:
@@ -724,7 +736,7 @@ func _trades() -> void:
 	_box(Vector3(1.08, 1.16, 0.997), Vector3(1.32, 1.27, 0.08), DARK)
 	_arch(Vector3(1.08, 1.17, 1.13), 0.76, 0.22, 0.25, STONE, 5)
 	_box(Vector3(1.08, 0.43, 1.15), Vector3(1.85, 0.42, 1.21), IRON)
-	_fire(Vector3(1.08, 0.62, 1.29), 0.88)
+	_hearth(Vector3(1.08, 0.62, 1.29), 0.88)
 	_round(Vector3(1.08, 3.02, 0), 2.13, 1.39, STONE, "bell")
 	_round(Vector3(1.08, 4.84, 0), 0.91, 3.03, STONE)
 	_round(Vector3(1.08, 6.28, 0), 1.12, 0.27, ASH)
@@ -979,7 +991,7 @@ func _camp() -> void:
 	_round(Vector3.ZERO, 1.72, 0.18, BEAM)
 	for i in 10:
 		_rock(Vector3(cos(i * TAU / 10), 0.17, sin(i * TAU / 10)) * 0.8, Vector3(0.51, 0.39, 0.42), STONE)
-	_fire(Vector3.ZERO, 0.87)
+	_hearth(Vector3.ZERO, 0.87)
 	# Cooking tripod, pot, kindling and provisions flank the common fire.
 	var hook := Vector3.UP * 2.012
 	for i in 3:

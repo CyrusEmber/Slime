@@ -12,6 +12,9 @@ var _line := MeshInstance3D.new()
 var _meniscus: ShaderMaterial
 var _mirror: Camera3D
 var _target: SubViewport
+var _eco_frame := -2
+var _eco_pose := Transform3D.IDENTITY
+var _eco_height := 0.0
 var _settings: Dictionary
 var _copy_keys: Array[String] = []
 var _level := 0.0
@@ -181,6 +184,12 @@ func _volume_ambient(environment: Environment, fill: Vector3, radiance: Vector3)
 			and environment.background_mode == Environment.BG_SKY)
 	if not use_sky or not environment.sky:
 		return fill
+	# The island publishes its linear sky estimate in the same step as the key.
+	# External panoramas still need the SH projection below.
+	if environment.sky.has_meta(&"island_diffuse"):
+		var diffuse: Vector3 = environment.sky.get_meta(&"island_diffuse")
+		var energy := environment.ambient_light_energy * environment.background_energy_multiplier
+		return fill.lerp(diffuse * energy, environment.ambient_light_sky_contribution)
 	# Cache diffuse sky samples in small steps. The direct glint still moves every frame.
 	var direction: Vector3 = _surface.get_shader_parameter("sun_direction")
 	var key := [environment.sky, environment.sky_rotation, environment.background_energy_multiplier,
@@ -291,19 +300,36 @@ func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D
 	var enabled: bool = bool(controls.mirror) and (controls.side == 0 or controls.side == (2 if below else 1))
 	_surface.set_shader_parameter("reflection_active", enabled)
 	if not enabled:
+		_eco_frame = -2
 		if _target and _target.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 			_target.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	if not _target:
 		_make_mirror()
-	if (Engine.get_process_frames() + int(_settings._FrameRefreshOffset)) % maxi(1, int(_settings._RefreshPerFrames)):
-		return
 	var size := camera.get_viewport().get_visible_rect().size
 	var resolution := int(_settings._Resolution)
-	_target.size = Vector2i(roundi(resolution * size.aspect()), resolution)
+	var pixels := Vector2i(roundi(resolution * size.aspect()), resolution)
 	var scale := 1.0 - (float(_settings._Overscan) - 1.0) * 0.5
+	var fov := rad_to_deg(2.0 * atan(tan(deg_to_rad(camera.fov * 0.5)) / scale))
+	var frame := Engine.get_process_frames()
+	if _island_water and controls.mirror == 2.0:
+		# Keep the sampled plane and its clipped texture together for at most one frame.
+		var tolerance := minf(0.01, absf(camera.global_position.y - height) * 0.02)
+		if frame == _eco_frame + 1 and camera.global_transform == _eco_pose \
+				and pixels == _target.size and is_equal_approx(fov, _mirror.fov) \
+				and below == (camera.global_position.y < _eco_height) and absf(height - _eco_height) <= tolerance:
+			_target.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			return
+		_eco_frame = frame
+		_eco_pose = camera.global_transform
+		_eco_height = height
+	else:
+		_eco_frame = -2
+		if (frame + int(_settings._FrameRefreshOffset)) % maxi(1, int(_settings._RefreshPerFrames)):
+			return
+	_target.size = pixels
 	_surface.set_shader_parameter("reflection_overscan", scale)
-	_mirror.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(camera.fov * 0.5)) / scale))
+	_mirror.fov = fov
 	var pose := camera.global_transform
 	pose.origin.y = 2.0 * height - pose.origin.y
 	var forward := (-pose.basis.z).bounce(Vector3.UP)

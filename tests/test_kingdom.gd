@@ -228,6 +228,18 @@ func _tour() -> void:
 	editor._select(0)
 	var city := scene.get_node("RegionPOI/Kingdom1") as Kingdom
 	_check(city.get_child_count() == 1 and city.get_node("Surface").get_child_count() > 0, "lazy section")
+	_check(not city._lamps.is_empty(), "generated lanterns")
+	scene.weather.set_review_hour(0.0)
+	city._update_lamps()
+	for lamp in city._lamps:
+		_check(lamp.visible and lamp.light_energy > 0.0 and not lamp.shadow_enabled
+				and lamp.light_bake_mode == Light3D.BAKE_DYNAMIC
+				and lamp.distance_fade_enabled, "local night light")
+	scene.weather.set_review_hour(12.0)
+	city._update_lamps()
+	_check(city._lamps.all(func(lamp): return not lamp.visible), "no midday lanterns")
+	scene.weather.set_review_hour(18.0)
+	city._update_lamps()
 	_check(city.find_children("*", "CollisionObject3D", true, false).is_empty(), "preview only")
 	editor._focus()
 	var tour: Tour = editor._tour
@@ -296,6 +308,7 @@ func _tour() -> void:
 	editor.handle_key(KEY_LEFT)
 	var cut := city.get_node("Depths")
 	_check(cut.visible, "backward to ruins")
+	_check(city._lamps.all(func(lamp): return not lamp.is_visible_in_tree()), "no surface light in ruins")
 	var stopped := city._motion.time
 	await process_frame
 	_check(city._motion.time == stopped, "cutaway pauses the surface")

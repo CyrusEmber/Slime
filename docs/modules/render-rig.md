@@ -2,6 +2,17 @@
 owner_files:
   - scripts/render/islet_sunset.gd
   - scripts/render/game_graphics.gd
+  - scripts/render/kingdom_ray_shadows.gd
+  - scripts/render/ray_reflections.gd
+  - scripts/render/reflection_scene.gd
+  - scripts/render/wet_player.gd
+  - scripts/render/street_ripples.gd
+  - scripts/render/street_probe.gd
+  - assets/shaders/render/wet_player_mask.gdshader
+  - tools/check_wet_player.gd
+  - scripts/render/lamp_visibility.gd
+  - assets/shaders/render/kingdom_ray.gdshader
+  - tools/check_kingdom_ray.gd
   - tests/test_game_graphics.gd
   - scripts/render/precipitation.gd
   - scripts/render/weather_atmosphere.gd
@@ -23,6 +34,12 @@ owner_files:
   - data/render.json
   - assets/shaders/render/islet_post.gdshader
   - assets/shaders/render/islet_sky.gdshader
+  - assets/shaders/render/cloud_field.gdshaderinc
+  - assets/shaders/render/cloud_shadow.gdshaderinc
+  - tools/check_slime_ssr.gd
+  - tools/capture_slime_ssr.gd
+  - assets/shaders/slime_screen.gdshaderinc
+  - assets/shaders/gel_focus.gdshaderinc
   - tools/measure_islet.py
   - tests/test_measure_islet.py
 ---
@@ -51,10 +68,26 @@ The [vegetation fire shader](islet-environment.md#vegetation-contact) samples th
 
 ## 3. Invariants
 
-- One directional key light. No second shadow-casting light.
+- One shadow-casting directional key. Nearby kingdom fixtures use a separate positional shadow budget per viewport. Off and Low reserve zero local shadows, Balanced reserves two and High four. Active lights receive an 18% selection bonus to reduce switching.
 - F5 defaults to native 3D resolution, 4× MSAA and Balanced shadows. F3 applies changes immediately and saves them in `user://slime_graphics.cfg`. **3D** scales each axis to 100%, 75%, two thirds (shown as 67%) or 50% of the viewport. The window and HUD keep their resolution. **MSAA** offers Off, 2× and 4×.
-- **Shadows** applies to the sun. Balanced uses two cascades, medium filtering and a 30 m range. Low keeps the first cascade at 8.1 m, uses low filtering and ends at 18 m. High restores the original four cascades, high filtering and 30 m range. Off disables sunlight shadows. F6 and fixed captures retain the original High settings and 4× MSAA.
-- The environment uses 0.32 m SSAO for local contacts. Direct light and the material AO channel have zero SSAO influence.
+- **Shadows** controls both the local budget and the sun. Balanced uses two cascades, medium filtering and a 30 m range. Low keeps the first cascade at 8.1 m, uses low filtering and ends at 18 m. High restores the original four cascades, high filtering and 30 m range. Off disables sunlight shadows. F6 and fixed captures retain the original High settings and 4× MSAA.
+- F3 defaults to **SSIL**. **+ SDFGI** retains contact lighting and adds two cascades of dynamic indirect lighting with occlusion. The night grade lifts dark silhouettes only while SDFGI is enabled. The option is persisted separately from shadow quality. Static surfaces contribute to the distance field. Moving occluders may leave stale lighting.
+- F3's experimental **RT Off / RT 阴影 / RT 反射 / RT 两项** selector uses the original saved setting with bit 0 for shadows and bit 1 for reflections. It defaults to off. Unsupported devices keep the control disabled.
+- F3's **胶体反射** defaults to off and keeps the existing `SlimeSSR` preference independently of hardware RT. Primitive and water forms combine the current screen with a local ReflectionProbe. The probe captures opaque scenery on layers 1 and 19 up to 24 m away and applies to the visible player skin on layer 18 only. The skin returns to its original layers on disable. Deformed normals sample the environment every frame. Capture refreshes after 0.36 m of movement, a quarter island hour, a weather change or one second, with at least 16 rendered updates between requests. Reflections of moving objects can lag.
+- F3's `WetSSR` stores 0 for **SSR 关**, 1 for **场景+胶体** (default), 2 for **场景 SSR** and 3 for **场景+胶体+探针**. Active modes enable Forward+ scene-wide SSR with 48 steps and depth tolerance 0.32. Visible opaque scenery can contribute wherever the material is smooth enough. Off-screen or occluded surfaces and transparent objects can be missing.
+- Active modes use `scripts/render/wet_player.gd` after transparency near wet kingdom paving. The main-view mask draws the generated paving and visible cage skin. The composite checks depth, upward normals, roughness and wetness. It reuses Forward+'s `rb_ssr/ssr` and `mip_level` textures, choosing a sharper mip on smooth paving. Two half-resolution history textures store only scene radiance and paving depth. Reprojection rejects camera cuts, depth mismatches and missing hits. Without the native buffers, the scene enhancement is skipped.
+- **场景+胶体+探针** adds a cached, box-projected street probe. Only the generated paving batch receives it on layer 17. It captures opaque scenery on layers 1 and 19. Forward+ uses the probe where native SSR coverage is incomplete. One probe follows the closest lane anchors with a 3 m movement threshold and a 0.75 m margin. Changes in lighting, time or RT lamp mode can request a capture after 30 frames. Camera turns alone reuse it. Dynamic objects may remain stale. It is released when the paving pass stops or the mode changes.
+- **场景+胶体** maps the reflected view direction to the visible player's live silhouette and colour. The shader filters coverage and HDR colour together, spreading highlights with distance and stone roughness. The hidden underside is approximated. The reflection stops on dry stone, off screen or in rigid forms. Run `python tools/capture.py --fixed-fps 60 --script res://tools/check_wet_player.gd` on Forward+ to isolate native SSR, paving detail, player colour and contact banding.
+- Street water runs independently of SSR in the playable kingdom. The masonry batch carries a paving marker and relative block height in the first two MultiMesh custom channels. Only marked tops receive the film and puddle response. Existing sheltered liquid and snow levels control coverage. Rain rings share the weather splash seeds and clock. The gameplay rig feeds up to three moving or landing contact waves to the batch and lets each decay over 0.82 seconds. This treatment affects shading only.
+- The same option controls refracted bubble shading and a daylight focus on nearby sand and town surfaces. The polished finish fades over the face, cargo, frost and contact patches. Registered optical lenses keep their own clear shell. Fire skips the screen reads.
+- Run `python tools/capture.py --fixed-fps 60 --quit-after 480 --script res://tools/check_slime_ssr.gd` on a GPU to check off-screen scenery against a sky-only capture as well as the actual player, weather, compression, recovery and form changes.
+- In a full-size playable kingdom the Vulkan ray pipeline caches 256×256 first-hit distances per fixed lantern and hearth. The city uses layer 19 for the replacement local-light contribution. Its masonry and timber batches still sample the weather library. Moving joints receive light without entering the static shadow occluder set. Switching back restores the native materials, layers and light masks.
+- RT reflections use the main camera's resolved depth and normal/roughness buffers to trace one bounce for glossy surfaces near the knight and upward-facing surfaces around the kingdom. Static architecture, rigid moving town pieces and kiln geometry supply simplified hit colours. The resolve preserves existing lighting on misses. The output excludes a complete material evaluation, deformable meshes and dedicated water reflections. See the [experiment](../../openspec/changes/try-hybrid-reflections/design.md).
+- Check the F3 toggle and atlas with `python tools/capture.py --fixed-fps 60 --script res://tools/check_kingdom_ray.gd` on a supported Vulkan device. The tool saves settings to a temporary profile. The ReSTIR motion probe runs independently.
+- The environment uses 0.32 m SSAO for local contacts and 1.6 m SSIL for nearby reflected colour. Direct light and the material AO channel have zero SSAO influence.
+- Exposure and white point follow the recorded hour. Dawn is cooler than sunset and noon uses 69% of the preset exposure. Direct energy vanishes at 04:00 and 20:00. Moon and sun arcs meet at both handoffs.
+- A sea-level optical column drives single scattering and the water's diffuse estimate. Mist adds volumetric scattering within 30 m, without temporal reprojection. Clear air retains depth fog.
+- Half-resolution sky rays integrate 12 samples through a wind-driven cloud layer. Sand, beach props, grass and Crest use a cheaper projection of the same bank. The layer starts at 82 m. Keep the weather drift scale in the rig and cloud field in sync. Turning shadows off disables cloud attenuation too.
 - The clear sky supplies the background, reflections and indirect sky light. Its colour blends into the overcast profile before the lightning pulse. Filmic and Softlight precede the grade. The grade cools shadows at constant luminance and lifts backlit midtones below the interface. The lift fades with the stronger of cloud cover and fog. The low mist fades in over 2.5–10 m independently of depth fog.
 - Depth fog provides distance falloff. The low mist follows world wind over banks and water. The airborne pass shares the near waterline test and the mirrored view. A submerged view sees transmitted air only through the surface.
 - The sunset grade uses one fullscreen post pass. Apply material-specific effects in their respective shaders.

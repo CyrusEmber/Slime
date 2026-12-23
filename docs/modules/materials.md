@@ -10,6 +10,7 @@ owner_files:
   - assets/shaders/environment/weather_snow.gdshaderinc
   - assets/shaders/environment/weather_solid.gdshader
   - assets/shaders/environment/weather_solid.gdshaderinc
+  - assets/shaders/environment/street_water.gdshaderinc
   - assets/shaders/environment/weather_solid_two_sided.gdshader
   - assets/shaders/environment/hero1_solid.gdshader
   - assets/shaders/environment/hero1_solid_two_sided.gdshader

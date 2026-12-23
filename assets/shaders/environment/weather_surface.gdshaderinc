@@ -1,5 +1,6 @@
 // Shared exposure and response for the island's opaque materials.
 global uniform float world_wetness;
+#include "res://assets/shaders/render/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/environment/weather_snow.gdshaderinc"
 uniform vec3 weather_history = vec3(-1.0, 0.0, -1.0);
 uniform float wet_darkening = 0.0;

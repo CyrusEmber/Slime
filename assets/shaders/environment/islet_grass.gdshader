@@ -30,6 +30,7 @@ void fragment() {
 	ROUGHNESS = mix(roughness_dry, roughness_wet, surface.x);
 	SPECULAR = 0.10;
 	float frost = surface.y * smoothstep(0.24, 0.82, height_t);
-	ALBEDO = snowy_color(ALBEDO, frost);
-	BACKLIGHT *= 1.0 - frost;
+	float sunlight = cloud_transmission(p);
+	ALBEDO = snowy_color(ALBEDO, frost) * sunlight;
+	BACKLIGHT *= (1.0 - frost) * sunlight;
 }

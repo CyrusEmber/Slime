@@ -185,6 +185,22 @@ anti_aliasing/quality/msaa_3d=2
 
 [shader_globals]
 
+gel_lens_center={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gel_lens_extent={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+island_clouds={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+island_sun={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
 weather_wind={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

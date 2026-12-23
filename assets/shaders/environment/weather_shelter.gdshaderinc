@@ -18,15 +18,21 @@ vec3 impact_seed(vec2 p) {
 	return fract((seed.xxy + seed.yzz) * seed.zyx);
 }
 
+// Both the spray and the expanding ring start at the same point and time.
+vec3 drop_impact(vec2 grid, out vec3 hit) {
+	vec3 seed = impact_seed(floor(grid));
+	float cycle = weather_precipitation.z * 1.8 + seed.z;
+	hit = impact_seed(floor(grid) + floor(cycle) * 0.19);
+	return vec3(fract(grid) - 0.22 - 0.56 * hit.xy, fract(cycle));
+}
+
 float drop_splash(vec3 p, float up) {
 	float rain = weather_precipitation.x;
 	if (rain <= 0.0 || up <= 0.05 || p.y < weather_precipitation.w + 0.016) { return 0.0; }
-	vec2 grid = p.xz * 6.0;
-	vec3 seed = impact_seed(floor(grid));
-	float cycle = weather_precipitation.z * 1.8 + seed.z;
-	vec3 hit = impact_seed(floor(grid) + floor(cycle) * 0.19);
-	vec2 q = fract(grid) - 0.22 - 0.56 * hit.xy;
-	float age = fract(cycle) * 5.0;
+	vec3 hit;
+	vec3 impact = drop_impact(p.xz * 6.0, hit);
+	vec2 q = impact.xy;
+	float age = impact.z * 5.0;
 	vec2 spray = (hit.yx - 0.5) * 0.28 * age;
 	float radius = min(length(q), min(length(q - spray), length(q + spray * 0.66)));
 	float blur = clamp(fwidth(radius), 0.014, 0.07);

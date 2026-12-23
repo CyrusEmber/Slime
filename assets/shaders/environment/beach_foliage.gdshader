@@ -93,5 +93,8 @@ void fragment() {
 		BACKLIGHT *= 1.0 - frost;
 		ROUGHNESS = mix(ROUGHNESS, 0.89, frost);
 	}
+	float sunlight = cloud_transmission(p);
+	ALBEDO *= sunlight;
+	BACKLIGHT *= sunlight;
 	EMISSION += vec3(0.48, 0.56, 0.64) * drop_splash(p, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
 }
