@@ -109,6 +109,9 @@ def inspect(browser, url, output, real=False):
     if real and '--pairs' in sys.argv:
         hero_parts = {folder: key for key, (_, folder) in HERO1_REVIEWS.items()}
         subjects = sys.argv[sys.argv.index('--pairs')+1:]
+        armor = ('game_hero1_lighting', 'game_hero1_material_polish', 'game_hero1_steel_ao', 'game_hero1_shoulders')
+        if any(hero_parts.get(s) in armor for s in subjects):
+            command('Emulation.setDeviceMetricsOverride', width=1840, height=1050, deviceScaleFactor=1, mobile=False)
         if hero_parts.keys() & set(subjects):
             labels = "all('nav button').map(b=>b.textContent)"
             evaluate("chooseModel('hero1')")
@@ -152,6 +155,20 @@ def inspect(browser, url, output, real=False):
             else:
                 assert evaluate("$('#gpu').hidden")
             wait("all('figure canvas').every(canvas=>canvas.current?.naturalWidth)")
+            if part in armor:
+                views = [('胸甲', 'chest')] if part == 'game_hero1_shoulders' else [('全身', 'front'), ('胸甲', 'chest')]
+                for title, slug in views:
+                    evaluate(f"view={json.dumps(title)};compare()")
+                    wait("$('#stage.with-art #reference canvas')?.current?.naturalWidth===1024"
+                         "&&all('figure canvas').every(c=>c.current?.naturalWidth===2400)")
+                    evaluate("Promise.all(all('#stage canvas').filter(c=>c.current).map(async c=>{"
+                             "await c.current.decode();c.current.onload()}))")
+                    evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
+                    assert evaluate("all('figure').map(f=>f.dataset.label).join()==='调整前,调整后'")
+                    rect = evaluate("$('#stage').getBoundingClientRect().toJSON()")
+                    clip = {field: rect[field] for field in ('x', 'y', 'width', 'height')}
+                    data = command('Page.captureScreenshot', format='png', clip=dict(clip, scale=1))['data']
+                    (output / f'{part}-{slug}.png').write_bytes(base64.b64decode(data))
             evaluate("$('#play').click()")
             wait("!video.paused&&!peer.paused&&video.currentTime>.4&&Math.abs(video.currentTime-peer.currentTime)<.12")
             evaluate("video.pause();video.currentTime=video.duration*.65")

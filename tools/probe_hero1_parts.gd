@@ -81,14 +81,43 @@ func _run() -> void:
 		"hands":[-24,0.715,0.4,0.26,0.0],"belt":[30,0.615,0.42,0.07,0.0],
 		"legs":[-18,0.357,0.55,0.03,0.0],"boots":[35,0.13,0.34,0.14,0.0],
 		"back":[165,0.6,1.33,0.04,0.0],"sword":[15,0.9,0.74,0.19,0.12]}
+	const INSPECTION_LAYER := 1 << 19
+	var scene_mask := camera.cull_mask
+	if args.has("--lighting"):
+		for piece: GeometryInstance3D in knight.find_children("*", "GeometryInstance3D", true, false):
+			piece.layers |= INSPECTION_LAYER
+		# Retain the scene lights in the camera mask without changing their receiver masks.
+		for light: Light3D in entry.find_children("*", "Light3D", true, false):
+			if light.layers & scene_mask:
+				light.layers |= INSPECTION_LAYER
+		# Use a longer lens for the four design views, keeping the in-game pose.
+		views = {
+			"front": [0, 0.58, 1.42, 0.0, 0.0, 2.15],
+			"back": [180, 0.58, 1.42, 0.0, 0.0, 2.15],
+			"left": [90, 0.58, 1.42, 0.0, 0.0, 2.15],
+			"right": [-90, 0.58, 1.42, 0.0, 0.0, 2.15],
+			"face": [0, 1.045, 0.34, 0.0, 0.0, 1.15],
+			"chest": [0, 0.87, 0.54, 0.0, 0.0, 1.45],
+			"legs": [0, 0.32, 0.72, 0.0, 0.0, 1.45],
+			"play": [0, 0.58, 3.2, 0.22, 0.0, 3.6],
+		}
+		print("PARTS baked AO ", knight.has_baked_ao)
+		if args.has("--shoulders"):
+			camera.cull_mask = INSPECTION_LAYER
+			await _shoulders(knight, camera, args)
+			return
 	var vp := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	for view in views:
 		var params: Array = views[view]
 		var theta := deg_to_rad(float(params[0]))
 		var center := Vector3(params[4],params[1],0.0)
-		camera.look_at_from_position(knight.to_global(center+Vector3(sin(theta),params[3],cos(theta))*0.85),knight.to_global(center),Vector3.UP)
-		camera.fov = rad_to_deg(2.0*atan(params[2]/1.7))
+		var radius: float = params[5] if params.size() > 5 else 0.85
+		if args.has("--lighting"):
+			camera.cull_mask = scene_mask if view == "play" else INSPECTION_LAYER
+		var offset := Vector3(sin(theta), params[3], cos(theta)) * radius
+		camera.look_at_from_position(knight.to_global(center + offset), knight.to_global(center), Vector3.UP)
+		camera.fov = rad_to_deg(2.0 * atan(params[2] / (2.0 * radius)))
 		var samples := []
 		for i in 20:
 			await RenderingServer.frame_post_draw
@@ -102,6 +131,8 @@ func _run() -> void:
 			return
 	root.size = Vector2i(1920,1080)
 	camera.fov = 41
+	if args.has("--lighting"):
+		camera.cull_mask = INSPECTION_LAYER
 	for i in 156:
 		var angle := lerpf(-0.18,-3.32,smoothstep(0.,1.,float(i-12)/143.))
 		var center := Vector3(0,0.6,0)
@@ -114,6 +145,34 @@ func _run() -> void:
 	entry.queue_free()
 	await process_frame
 	await process_frame
+	quit()
+
+
+func _shoulders(knight: Node3D, camera: Camera3D, args: PackedStringArray) -> void:
+	var focus := Vector3(0, 0.88, 0)
+	camera.look_at_from_position(knight.to_global(focus + Vector3(0, 0.06, 1.45)), knight.to_global(focus))
+	camera.fov = rad_to_deg(2.0 * atan(0.58 / 2.9))
+	var shots := {0: "chest", 75: "wind", 99: "cut", 132: "end", 215: "return"}
+	for i in 12:
+		await RenderingServer.frame_post_draw
+	if not knight.swing_vespers(false):
+		quit(14)
+		return
+	for i in 216:
+		await RenderingServer.frame_post_draw
+		if i % 2 != 0 and not shots.has(i):
+			continue
+		var image := root.get_texture().get_image()
+		if shots.has(i):
+			var still := image.get_region(Rect2i(720, 0, 2400, 2160))
+			if still.save_png(args[0].path_join(shots[i] + ".png")) != OK:
+				quit(15)
+				return
+		if i % 2 == 0:
+			image.resize(1920, 1080, Image.INTERPOLATE_LANCZOS)
+			if image.save_jpg(args[1].path_join("%03d.jpg" % (i / 2)), 0.98) != OK:
+				quit(16)
+				return
 	quit()
 
 

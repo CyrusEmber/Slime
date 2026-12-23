@@ -9,6 +9,75 @@
   "current": null,
   "sheets": [
     {
+      "label": "整装 V14 · 当前统一四视图",
+      "rank": -996,
+      "views": {
+        "Front": {
+          "path": "production/models/hero1/assembly/history/v14/Front.png",
+          "sha256": "77b3579d3e94f840d72680a826842c2229dc3f96b5b7fa59f402dd028963455e",
+          "crop": [
+            0,
+            0,
+            768,
+            1080
+          ]
+        },
+        "Back": {
+          "path": "production/models/hero1/assembly/history/v14/Back.png",
+          "sha256": "e2411f271d17fb2e1c36af38a4a06126aa91e64c776f06a778585eb6bceee7d1",
+          "crop": [
+            0,
+            0,
+            768,
+            1080
+          ]
+        },
+        "Left": {
+          "path": "production/models/hero1/assembly/history/v14/Left.png",
+          "sha256": "06db9561cd7745b1f4896ac3805dba111d517f527656bfcb51e1c3ce50dd06c3",
+          "crop": [
+            0,
+            0,
+            768,
+            1080
+          ]
+        },
+        "Right": {
+          "path": "production/models/hero1/assembly/history/v14/Right.png",
+          "sha256": "884d67769540d3b1ab34aff5e0a12db1d7baed8a36a8a237f3fe160bbab67ea1",
+          "crop": [
+            0,
+            0,
+            768,
+            1080
+          ]
+        }
+      },
+      "refs": {
+        "Front": {
+          "path": "ref/models/hero1/artwork/01-定稿.png",
+          "sha256": "eec5fab11603cc58d05237fd0edd31e18141501ec7b320c956244119ff732224",
+          "crop": [
+            56.60000000000002,
+            -55.69999999999982,
+            910.8,
+            1517.9999999999998
+          ]
+        },
+        "Back": {
+          "path": "ref/models/hero1/artwork/定稿四视图-V3/04-back.png",
+          "sha256": "ccf412399bc0ab5ea92bc72ebdfe68e1568e4240e55435639afa3c50111c22ca",
+          "crop": [
+            36.80000000000001,
+            -69.59999999999991,
+            950.4,
+            1584.0
+          ]
+        }
+      },
+      "projections": {}
+    },
+    {
       "label": "试装 V3",
       "rank": -997,
       "views": {

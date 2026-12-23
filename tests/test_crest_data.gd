@@ -44,6 +44,7 @@ func _run() -> void:
 				"Island layer " + Data.ORDER[layer])
 	_check_sky_probe()
 	_check_contact_bindings(island)
+	_check_water_visibility()
 	_check_queries()
 	if DisplayServer.get_name() != "headless":
 		_check_island_spectrum(island)
@@ -315,6 +316,30 @@ func _check_contact_bindings(island: Dictionary) -> void:
 			"Exit releases the player")
 	contacts.free()
 	slime.free()
+
+
+func _check_water_visibility() -> void:
+	const Visibility := preload("res://scripts/environment/water_visibility.gd")
+	var probe := Visibility.new()
+	var frame := Engine.get_process_frames()
+	probe._accept(Visibility.FAR_CM, 0)
+	probe._accept(Visibility.FAR_CM, 0)
+	_check(probe._cadence(frame) == Visibility.DISTANT_INTERVAL, "Two distant samples allow 30 Hz")
+	probe._accept(Visibility.HIDDEN, 0)
+	_check(probe._cadence(frame) == Visibility.DISTANT_INTERVAL, "Distance cannot confirm occlusion")
+	probe._accept(Visibility.FAR_CM, 0)
+	probe._accept(Visibility.HIDDEN, 0)
+	_check(probe._cadence(frame) == Visibility.DISTANT_INTERVAL, "Interrupted occlusion restarts confirmation")
+	probe._accept(Visibility.HIDDEN, 0)
+	_check(probe._cadence(frame) == Visibility.HIDDEN_INTERVAL, "Consecutive hidden samples allow 1 Hz")
+	probe._accept(Visibility.FAR_CM, 0)
+	_check(probe._cadence(frame) == 1, "First distant sighting after occlusion publishes immediately")
+	probe._accept(Visibility.HIDDEN, 0)
+	probe._received = frame - 16
+	probe._accept(Visibility.HIDDEN, 0)
+	_check(probe._cadence(frame) == 1, "Expired depth sample cannot confirm occlusion")
+	probe._accept(Visibility.HIDDEN, -1)
+	_check(probe._cadence(frame) == 1, "Previous camera cannot confirm occlusion")
 
 
 func _check_center_schedule() -> void:

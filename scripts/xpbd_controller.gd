@@ -18,6 +18,8 @@ const PUSH_TIME := 0.10
 const RECOVER_TIME := 0.15
 const JUMP_INPUT_BUFFER := 0.8
 const LOW_OBSTACLE_HEIGHT := 0.10
+const STEP_EXTENSION := 0.21
+const STEP_SPEED := 2.4
 
 @export_group("Charged Jump")
 @export_range(0.05, 3.0, 0.01, "suffix:s") var jump_charge_time := 0.65
@@ -45,6 +47,7 @@ var _push_time := -1.0
 var _extension := 0.0
 var _support_wait := 0.0
 var _jump_queued := false
+var _stepping_over := false
 
 @onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
 
@@ -72,10 +75,8 @@ func cancel_jump_charge() -> void:
 
 
 func _launch_jump() -> void:
-	_jump_queued = false
-	_jump_charging = false
-	_jump_charge = 0.0
-	_support_wait = 0.0
+	cancel_jump_charge()
+	_stepping_over = false
 	_absorb_left = 0.0
 	_play_sound(_jump_sound)
 	# A tap starts from rest, so it needs a longer reach than a loaded spring.
@@ -90,21 +91,17 @@ func _handle_jump(vertical_speed: float, delta: float) -> bool:
 		_support_wait = JUMP_INPUT_BUFFER
 		_jump_load = 0.0
 		_jump_queued = true
-	if not _jump_charging and not _jump_queued and _support_wait <= 0.0:
+	if not _jump_charging and not _jump_queued:
 		return false
 
 	# Let a running stroke settle. A brief gap pauses charging until contact returns.
 	var settling := not _jump_charging and (absf(_shear) > 0.05 or vertical_speed > jump_max_rising_speed)
-	if settling or not _has_jump_support():
-		if (_jump_queued or _jump_charging) and _support_wait > 0.0:
+	if _push_time >= 0.0 or settling or not _has_jump_support():
+		if _support_wait > 0.0:
 			_support_wait = maxf(0.0, _support_wait - delta)
-			return true
+			return _jump_charging or _stride > 0.0
 		cancel_jump_charge()
 		return false
-
-	if _jump_queued and _push_time < 0.0 and not Input.is_action_pressed("jump"):
-		_launch_jump()
-		return true
 
 	if not _jump_charging:
 		_jump_charge = 0.0
@@ -154,7 +151,12 @@ func _control(vel: Vector3, delta: float) -> void:
 	var dir := _movement_direction()
 	var held := Input.is_action_pressed("crawl")
 	var diving := held and _can_dive(_center)
-	var jump_requested := _handle_jump(vel.y, delta)
+	var current := _step_water(vel, diving)
+	var wet := touches_water()
+	var floating := wet and not _on_ground
+	if floating:
+		cancel_jump_charge()
+	var jump_requested := not floating and _handle_jump(vel.y, delta)
 	var jumping := _push_time >= 0.0 or jump_requested
 	var squeeze := crawl_enabled and held and not diving and not jumping
 	var partial := partial_squeeze and held and not jumping and not diving
@@ -179,8 +181,6 @@ func _control(vel: Vector3, delta: float) -> void:
 	var width := 1.0
 	var height := 1.0
 	var confined := gap < 1.0 or roof or squeeze or partial
-	var current := _step_water(vel, diving)
-	var wet := touches_water()
 	# Buoyancy unloads the contact patch. Keep the shore drive until clear of the water.
 	var wading := wet and _on_ground
 	var swimming := wet and not (wading or confined or jumping)
@@ -190,12 +190,19 @@ func _control(vel: Vector3, delta: float) -> void:
 		_drive_stairs(dir, vel, delta)
 	elif moving and _on_ground and _stride > 0.0 and not (confined or wet or jumping) \
 			and _low_obstacle_ahead(dir):
-		# Reuse the belly push without adding a central impulse or a jump bounce.
+		# Keep the push separate from manual jumps and their landing restitution.
 		_jump_load = 0.0
 		_push_time = 0.0
-		_extension = TAP_EXTENSION
+		# A stride already moving upward needs less extension for the same clearance.
+		_extension = STEP_EXTENSION - 0.02 * clampf(vel.y, -0.1, 0.8)
+		_stepping_over = true
 		_absorb_left = 0.0
 		jumping = true
+	# Carry the belly past the trailing edge before it unfolds. Only assist
+	# forward motion while there is still ground to push against.
+	if _stepping_over and _on_ground and moving and not (wet or confined) \
+			and _push_time < PUSH_TIME and vel.dot(dir) < STEP_SPEED:
+		_handle_movement(dir, vel, STEP_SPEED, false)
 	# A hop may lift the belly clear during recovery.
 	var stepping: bool = moving and not (confined or wet or jumping) and (
 			on_stairs or sample.supported or _stride > 0.0)
@@ -227,6 +234,7 @@ func _control(vel: Vector3, delta: float) -> void:
 			reach += _extension * (1.0 - smoothstep(PUSH_TIME, PUSH_TIME + RECOVER_TIME, _push_time))
 			if _push_time >= PUSH_TIME + RECOVER_TIME:
 				_push_time = -1.0
+				_stepping_over = false
 		# Only the lower half shortens independently. Compensate the overall
 		# height so full charge retains 65% of the resting silhouette.
 		height = lerpf(reach, JUMP_HEIGHT / (1.0 - 0.5 * JUMP_BELLY), load_fraction)
@@ -273,9 +281,13 @@ func _control(vel: Vector3, delta: float) -> void:
 
 	if gap < 1.0 or roof:
 		_push_time = -1.0
+		_stepping_over = false
 		_jump_restitution = 0.0
 	# Allow a tap's reach, but never snap straight out of a deep Ctrl squeeze.
 	var blend := TAP_EXTENSION if _push_time >= 0.0 else squeeze_blend_rate * delta
+	if _stepping_over and vel.y >= 0.0:
+		# Ease the switch from a loaded walking stroke to the step.
+		blend = lerpf(0.14, TAP_EXTENSION, smoothstep(0.45, 0.65, vel.y))
 	_width = move_toward(_width, width, blend)
 	_height = move_toward(_height, height, blend)
 	_belly = move_toward(_belly, compression, blend)

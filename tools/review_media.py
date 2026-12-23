@@ -30,6 +30,11 @@ BUOYANCY_VIEWS = {
     '遮挡': '025.png', '唤醒前': '087.png',
 }
 ENVIRONMENT_REVIEWS = {
+    '20261222-230415-water-grid': ('水体 · 远景网格同步', {
+        '远景平移': '088.png', '进入远景': '038.png', '海面': '058.png', '移动': '071.png',
+        '远处岸线': '102.png', '远海': '121.png', '切换前': '139.png', '接近': '151.png',
+        '近景': '178.png', '遮挡': '025.png',
+    }),
     '20261222-213000-center-drift': ('水体 · 浮木单点浮力', BUOYANCY_VIEWS),
     '20261222-192440-water-buoyancy': ('水体 · 远处浮木与局部浮力', BUOYANCY_VIEWS),
     '20261222-180824-hidden-water': ('水体 · 遮挡刷新 15 Hz 与 5 Hz', WATER_TRAVEL_VIEWS),
@@ -51,7 +56,15 @@ ENVIRONMENT_REVIEWS = {
 }
 
 
+HERO1_PART_VIEWS = dict(全身='front.png', 头盔兜帽='face.png', 胸甲='chest.png', 臂甲='arm.png',
+                        手甲='hands.png', 腰甲='belt.png', 腿甲='legs.png', 战靴='boots.png',
+                        背面披风='back.png', 剑与护手='sword.png')
+
 HERO1_REVIEWS = {
+    'game_hero1_steel_ao': ('全身铠甲 · 钢材烘焙与分组 AO', '20261222-145820-hero1-finish-ao'),
+    'game_hero1_shoulders': ('肩甲 · 握剑与挥剑跟随', '20261222-145819-hero1-shoulder-grip'),
+    'game_hero1_lighting': ('全身铠甲 · 原画与实机打光', '20261222-143410-hero1-armor-light'),
+    'game_hero1_material_polish': ('全身铠甲 · 材质与补光', '20261222-124056-hero1-material-polish'),
     'game_vespers_split': ('晚祷 V14 · 分体剑身减面与重构', '20261221-163915-hero1-vespers-v14-lod'),
     'game_hero1_reflections': ('全身铠甲 · 金属环境反射', '20261221-011936-hero1-reflections'),
     'game_hero1_ao': ('全身铠甲 · AO 环境遮蔽烘焙', '20261221-010702-hero1-armor-ao'),
@@ -140,6 +153,47 @@ def finish_art(root, shot, safe, watch, views):
             image = shot(path, crop)
             if image:
                 result[title] = dict(art=image, crop=frame, label=label)
+    return result
+
+
+def armor_art(root, shot, safe, watch, key, views):
+    # Display crops only. The original drawing has open arms, the island pose holds Vespers.
+    folder = root / 'ref/models/hero1/artwork/定稿四视图-V3'
+    front, back = '01-front.png', '04-back.png'
+    body = [480, 0, 1440, 2160]
+    full = [0, 0, 1024, 1536]
+    if key in ('game_hero1_lighting', 'game_hero1_steel_ao', 'game_hero1_shoulders'):
+        frames = {
+            '全身': (front, [0, 0, 1024, 1472], [480, 80, 1440, 2070]),
+            '左侧': ('02-left.png', full, body),
+            '右侧': ('03-right.png', full, body),
+            '背面披风': (back, full, body),
+            '头盔兜帽': (front, [320, 14, 384, 384], [120, 0, 2160, 2160]),
+            '胸甲': (front, [194, 120, 636, 570], [0, 0, 2400, 2160]),
+            '腿甲': (front, [196, 608, 632, 900], [442, 0, 1516, 2160]),
+        }
+    else:
+        frames = {
+            '全身': (front, [42, 0, 940, 1410], body),
+            '背面披风': (back, [32, 0, 960, 1440], body),
+            '头盔兜帽': (front, [330, 34, 364, 364], [120, 0, 2160, 2160]),
+            '胸甲': (front, [226, 166, 572, 514], [0, 0, 2400, 2160]),
+            '臂甲': ('03-right.png', [345, 222, 400, 600], body),
+            '手甲': (front, [166, 484, 226, 268], [500, 0, 1400, 1660]),
+            '腰甲': (front, [280, 427, 464, 418], [0, 0, 2400, 2160]),
+            '腿甲': (front, [195, 632, 634, 570], [0, 0, 2400, 2160]),
+            '战靴': (front, [248, 1040, 528, 476], [0, 0, 2400, 2160]),
+        }
+    result = {}
+    for title, (source, crop, frame) in frames.items():
+        path = folder / source
+        if title not in views or not safe(path, root):
+            continue
+        if watch:
+            watch(path)
+        art = shot(path, crop)
+        if art:
+            result[title] = dict(art=art, crop=frame, label='定稿 V3')
     return result
 
 
@@ -250,9 +304,7 @@ def hero1_reviews(root, shot, safe, *, subject_id=None, menu=False, watch=None):
             if armor or key == 'game_hero1_parts':
                 trials = [('原版 · 3,327,398 面', 'p100'), ('目标 25% · 1,616,664 面', 'p25'),
                           ('目标 10% · 1,325,774 面', 'p10')]
-                shots = dict(全身='front.png', 头盔兜帽='face.png', 胸甲='chest.png', 臂甲='arm.png',
-                             手甲='hands.png', 腰甲='belt.png', 腿甲='legs.png', 战靴='boots.png',
-                             背面披风='back.png', 剑与护手='sword.png')
+                shots = HERO1_PART_VIEWS
                 if armor:
                     trials = [('原版全身 · 3,327,398 面', 'p100'), ('上轮全身 · 1,325,774 面', 'prev'),
                               ('铠甲自适应 · 全身 1,376,170 面', 'p10')]
@@ -368,6 +420,13 @@ def hero1_reviews(root, shot, safe, *, subject_id=None, menu=False, watch=None):
         gpu = key.startswith('game_gpu_')
         shots = dict(胸甲='02-chest.png', 全身='01-front.png', 手甲='03-hand.png', 披风='04-back.png',
                      湿润='05-rain.png', 积雪='06-snow.png', 挥剑='07-swing.png', 收剑='08-return.png') if gpu else default_shots
+        if key == 'game_hero1_material_polish':
+            shots = HERO1_PART_VIEWS
+        if key == 'game_hero1_shoulders':
+            shots = dict(胸甲='chest.png', 蓄力='wind.png', 横斩='cut.png', 收势='end.png', 复位='return.png')
+        if key in ('game_hero1_lighting', 'game_hero1_steel_ao'):
+            shots = dict(全身='front.png', 胸甲='chest.png', 头盔兜帽='face.png', 腿甲='legs.png',
+                         左侧='left.png', 右侧='right.png', 背面披风='back.png', 游戏距离='play.png')
         if key == 'game_gpu_final':
             shots.update(单测胸甲='solo-chest.png', 单测披风='solo-back.png')
         if key == 'game_vespers_bake':
@@ -434,6 +493,14 @@ def hero1_reviews(root, shot, safe, *, subject_id=None, menu=False, watch=None):
                             version['caption'] = samples.get('captions', {}).get(version['label'])
                 if key in PREVIOUS_HOODS:
                     part['artwork'] = hood_art(root, shot, safe, watch, key == 'game_hood_island')
+                if key in ('game_hero1_material_polish', 'game_hero1_lighting', 'game_hero1_shoulders', 'game_hero1_steel_ao'):
+                    common = versions[0]['views'].keys() & versions[1]['views'].keys()
+                    part['artwork'] = armor_art(root, shot, safe, watch, key, common)
+                    versions[0]['caption'], versions[1]['caption'] = '调整后', '调整前'
+                    if key == 'game_hero1_shoulders':
+                        part['sync'] = '左栏随躯干，右栏随上臂部分转动 · 两次挥剑都关闭技能特效'
+                    if key in ('game_hero1_lighting', 'game_hero1_steel_ao'):
+                        part['sync'] = '实机持剑遮挡部分胸甲 · 游戏距离保留场景，其余机位单独显示角色与天空'
             parts.append(part)
     return parts
 

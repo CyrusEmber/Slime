@@ -1,0 +1,21 @@
+{
+  "current": null,
+  "source": "necklace_v3",
+  "design": "cloth_v3",
+  "inputs": {"registration": "731a35fd290a7f5c92aa"},
+  "preview": {
+    "frame": "hero1/assembly/assembly_1",
+    "objects": {
+      "center": {"collection": "Solar Wheel", "armature": "Hero1.Rig", "viewport_colors": true}
+    },
+    "mirrored": []
+  },
+  "capture": {
+    "side": "center",
+    "center_mm": [0, -180, 780],
+    "scale_mm": 2160,
+    "size": [900, 900],
+    "lighting": "workbench",
+    "transparent": false
+  }
+}

@@ -1,4 +1,4 @@
-extends "res://tests/test_phase_one_water.gd"
+extends "res://tests/slime_physics_fixture.gd"
 
 const Surface := preload("res://scripts/gen/kingdom_surface.gd")
 

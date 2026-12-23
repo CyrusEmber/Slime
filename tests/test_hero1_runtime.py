@@ -34,6 +34,18 @@ def fixture(count=3):
 
 
 class Hero1RuntimeTest(unittest.TestCase):
+    def test_shoulder_trial_separates_caps_and_keeps_lower_lames_on_arm(self):
+        doc, raw = fixture()
+        doc['nodes'][1]['name'] = 'L.Pauldron.Pin'
+        source = runtime.encode(doc, raw)
+        self.assertEqual(len(runtime.decode(runtime.optimize(source, 'assembly'))[0]['nodes']), 1)
+        trial = runtime.optimize(source, 'assembly', separate_shoulders=True)
+        self.assertEqual([n['name'] for n in runtime.decode(trial)[0]['nodes']], ['Breast.Edge', 'L.Pauldron.Pin'])
+        for name in ('Pauldron.R', 'L.Pauldron.Pin', 'Filigree | Shoulder.L', '10 | Pauldrons | Rubs and nicks'):
+            self.assertEqual(hero1_ao.group(name, True), 'pauldrons')
+        self.assertEqual(hero1_ao.group('R.Lame.0', True), 'upper_arm')
+        self.assertEqual(hero1_ao.group('Breast.Shell', True), 'body')
+
     def test_armor_ao_keeps_geometry_and_ignores_cloth(self):
         doc, binary = fixture()
         doc['nodes'][1]['name'] = 'Hood'

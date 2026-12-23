@@ -147,6 +147,12 @@ static func fit_arm(torso: Node3D, hand: Node3D, side: int,
 	var lower := Basis(Quaternion((palm * (cuff - rest)).normalized(), (wrist - elbow).normalized())) * palm
 	var suffix := "" if side == 1 else "R"
 	torso.get_node("Upper" + suffix).transform = Transform3D(arm, shoulder - arm * shoulder)
+	var cap := torso.get_node_or_null("Shoulder" + suffix) as Node3D
+	if cap:
+		# The collar carries the cap. The lower lames follow the full arm rotation.
+		var hinge := shoulder + Vector3(-0.034 * side, 0.038, 0.0)
+		var tilt := Basis.IDENTITY.slerp(arm, 0.31)
+		cap.transform = Transform3D(tilt, hinge - tilt * hinge)
 	var forearm := torso.get_node("Forearm" + suffix) as Node3D
 	forearm.transform = Transform3D(lower, elbow - lower * rest)
 	return (forearm.transform * cuff).distance_to(wrist)

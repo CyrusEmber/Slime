@@ -1,0 +1,60 @@
+{
+  "model": "hero1",
+  "design": "cloth_v3",
+  "part": "solar_wheel",
+  "view": "right",
+  "side": "center",
+  "visibility": "visible",
+  "master": "ref/models/hero1/artwork/\u5b9a\u7a3f\u56db\u89c6\u56fe-V3/03-right.png",
+  "master_sha256": "502eeabf0b5b974ff522b2b1794a744d8c228c2aeca9a6b14d00e0c9691d57ef",
+  "crop": [
+    0,
+    0,
+    1024,
+    1536
+  ],
+  "context": [
+    0,
+    0,
+    1024,
+    1536
+  ],
+  "size": [
+    1024,
+    1536
+  ],
+  "margin_px": 308,
+  "transform": [
+    [
+      1.0,
+      0,
+      0.0
+    ],
+    [
+      0,
+      1.0,
+      0.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "anchors": [],
+  "mirrored": false,
+  "source_view": "right",
+  "source_side": "center",
+  "dedicated": false,
+  "quality": "image_only",
+  "mask_method": "foreground estimate, adjacent armor may be included",
+  "registration": 1,
+  "id": "7e1bda1e105f9244d6f9",
+  "directory": "ref/models/hero1/registration/cloth_v3/parts/solar_wheel/right/7e1bda1e105f9244d6f9",
+  "files": {
+    "crop.png": "60af6cb60e3db004f9fdd1b3f4ca824d140d2b2309594e158283b43df8da610f",
+    "context.png": "60af6cb60e3db004f9fdd1b3f4ca824d140d2b2309594e158283b43df8da610f",
+    "registered.png": "60af6cb60e3db004f9fdd1b3f4ca824d140d2b2309594e158283b43df8da610f",
+    "mask.png": "c4c5369fe79a2275dde4bb844efa64374ee676ca9bd8c450dd0143de96a700ea"
+  }
+}

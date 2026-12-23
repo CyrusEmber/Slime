@@ -15,6 +15,7 @@ owner_files:
   - scripts/gen/kingdom_parts.gd
   - scripts/gen/kingdom_motion.gd
   - scripts/gen/kingdom_surface.gd
+  - tools/probe_kingdom_lights.gd
   - scripts/gen/kingdom_depths.gd
   - scripts/gen/depths_encounters.gd
   - scripts/gen/depths_figures.gd
@@ -93,6 +94,8 @@ The [kingdom](../../scripts/gen/kingdom.gd) in region 06 uses full scale and a 7
 [Surface](../../scripts/gen/kingdom_surface.gd) builds 5 rural sites, 7 sites in the lower town and 5 on the royal terrace. The mill and camp paths meet the track to the gate. Inside the walls, the main street bends around the fountain and branches into the inn and cart lanes. The [generator](../../scripts/gen/kingdom_parts.gd) lays stones along the curves and keeps grass clear of junctions. The stalls flank an open forecourt. The inn patrons share a table and the pen holds three ewes and two lambs.
 
 [Surface motion](../../scripts/gen/kingdom_motion.gd) updates selected instances in the existing mesh batches. Wind speed drives the mill. The porter walks between the hay cart and the gate. Other residents gesture, raise mugs or strike the anvil. The sheep graze and the cat watches the lane. Each city runs its own animation clock, paused in cutaway view. Preview motion does not advance the island weather or alter regional draws.
+
+The kingdom surface emits short-range light at generated lanterns and hearths. Lantern intensity follows `island_dusk` on the current Sky. The fires keep their local light during the day. These lights inherit surface visibility and fade over 14–22 m at full scale. The [render rig](render-rig.md) selects nearby fixtures for shadowing over a shorter 4–12 m fade. The independent [visibility experiment](../../openspec/changes/probe-kingdom-lighting/measurements.md) compares clustered lights and static ray sampling.
 
 In full-size play, the city and [depths](../../scripts/gen/kingdom_depths.gd) share one physics world. The city deck stands 4.25 m above its site so the vault floor clears the island and sea. The south bridge follows the terrain at its far end. The torchlit passage between the west ramp and east stairs descends to a landing above the canal. Turn left or right at the bottom, then follow the canal back toward the market. Both canal bridges lead to the stock rooms, prison and sanctuary. The PCG editor keeps its separate cutaway view.
 

@@ -132,6 +132,7 @@ def annotations(model, design):
         for i, view in enumerate(VIEWS[:4], 1):
             entries['cape', view] = dict(master=ART / '定稿四视图-V3' / f'0{i}-{view}.png', occluded=view == 'front')
             entries['rig', view] = dict(master=entries['cape', view]['master'])
+            entries['solar_wheel', view] = entries['rig', view].copy()
         # The mantle covers the back of the chain in all three drawings.
         for view, box in [('front', (410, 245, 638, 473)), ('left', (321, 248, 577, 504)),
                           ('right', (445, 248, 701, 504))]:

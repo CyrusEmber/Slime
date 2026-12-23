@@ -1,0 +1,12 @@
+Fire quartet study 02 | 6/8, dotted quarter = 80
+compare.mp3: 0:00 previous quartet / 0:14 softened violin / 0:28 add piano and light percussion
+Same performance as fire-quartet-01. EQ applied to violin only, with loudness matching.
+Violin, clarinet and cello sampled from the project's MuseSounds solo takes,
+trimmed, tuned, enveloped and sequenced. Hand drum and tambourine synthesized.
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Samples trimmed, transposed, sequenced and mixed with stereo room reflections.
+Render fire-quartet-01 first. From the Slime root with NumPy and imageio-ffmpeg:
+python -B output/bgm/dawdreamer/fire-quartet-02/render.py

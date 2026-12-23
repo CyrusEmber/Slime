@@ -135,6 +135,24 @@ class ModelBoardTest(unittest.TestCase):
             self.assertEqual(media[row['views']['正面'][0]], halo / row['label'] / 'front.png')
             self.assertEqual(media[row['video']], halo / row['label'] / 'motion.mp4')
 
+        polish = base / '20261222-124056-hero1-material-polish'
+        shots = ('front', 'face', 'chest', 'arm', 'hands', 'belt', 'legs', 'boots', 'back', 'sword')
+        for label in ('v1', 'v2'):
+            folder = polish / label
+            folder.mkdir(parents=True)
+            for stem in shots:
+                (folder / (stem + '.png')).touch()
+            (folder / 'motion.mp4').touch()
+        key = 'game_hero1_material_polish'
+        index, _ = request('index')
+        hero = next(m for m in index['models'] if m['id'] == 'hero1')
+        self.assertIn(key, [p['id'] for p in hero['parts'] if p.get('gallery')])
+        item, media = request('history', model='hero1', part=key)
+        for row, label in zip(item['versions'], ('v2', 'v1'), strict=True):
+            self.assertEqual([media[v[0]] for v in row['views'].values()],
+                             [polish / label / (stem + '.png') for stem in shots])
+            self.assertEqual(media[row['video']], polish / label / 'motion.mp4')
+
         perf = base / board.HERO1_REVIEWS['game_gpu_final'][1]
         for label in ('v1', 'v2'):
             folder = perf / label
@@ -193,6 +211,27 @@ class ModelBoardTest(unittest.TestCase):
             self.assertEqual(media[art['art'][0]], original)
             self.assertEqual(art['art'][1], [343, 16, 338, 338])
             self.assertEqual(art['crop'], [374, 90, 532, 532] if key == 'game_hood' else [340, 50, 600, 600])
+
+        lighting = base / '20261222-143410-hero1-armor-light'
+        for label in ('v1', 'v2'):
+            folder = lighting / label
+            folder.mkdir(parents=True)
+            for stem in ('front', 'back', 'left', 'right', 'face', 'chest', 'legs', 'play'):
+                (folder / (stem + '.png')).touch()
+            (folder / 'motion.mp4').touch()
+        item, media = request('history', model='hero1', part='game_hero1_lighting')
+        self.assertEqual(set(item['artwork']), {'全身', '头盔兜帽', '胸甲', '腿甲'})
+        for side in ('02-left.png', '03-right.png', '04-back.png'):
+            (original.parent / side).touch()
+        item, media = request('history', model='hero1', part='game_hero1_lighting')
+        self.assertEqual([v['caption'] for v in item['versions']], ['调整后', '调整前'])
+        self.assertEqual(set(item['artwork']), set(item['versions'][0]['views']) - {'游戏距离'})
+        for title, name in [('全身', '01-front.png'), ('左侧', '02-left.png'),
+                            ('右侧', '03-right.png'), ('背面披风', '04-back.png')]:
+            self.assertEqual(media[item['artwork'][title]['art'][0]], original.parent / name)
+        item, media = request('history', model='hero1', part='game_hero1_material_polish')
+        self.assertEqual(set(item['artwork']), set(item['versions'][0]['views']) - {'剑与护手'})
+        self.assertEqual(media[item['artwork']['胸甲']['art'][0]], original)
         menu, _ = request('gallery', model='review-自定义对比')
         self.assertEqual([p['id'] for p in menu['parts']], ['demo'])
 

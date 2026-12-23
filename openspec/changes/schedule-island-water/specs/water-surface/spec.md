@@ -9,9 +9,15 @@ Island SHALL reduce redundant distant updates while keeping active contacts, que
 - **THEN** passive remote bodies may use a local surface estimate between observations while near and active gameplay contacts keep full updates
 
 #### Scenario: Sustained occlusion
-- **WHEN** repeated depth samples show no water at a stable 60 fps
+- **WHEN** two consecutive fresh depth samples from the same view show no water at a stable 60 fps
 - **THEN** the surface textures and waterline publish at 1 Hz while near or urgent contacts keep their original cadence
 - **AND** an idle simulation submits at least once per four frames so reducing presentation frequency does not increase the catch-up batch
+- **AND** the first visible observation restores immediate publication even if the water is distant
+
+#### Scenario: Slow pan across distant water
+- **WHEN** the camera moves between texture publications
+- **THEN** the surface mesh origin, sampling coordinates, scale and LOD blend remain paired with the last published texture set
+- **AND** physics continues to sample against the current view
 
 #### Scenario: Distant buoyancy
 - **WHEN** passive debris is far from both viewer and player

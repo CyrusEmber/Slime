@@ -1,0 +1,10 @@
+Fire | Piano lead study | 6/8, dotted quarter = 80
+Salamander Grand Piano by Alexander Holm, CC BY 3.0
+https://github.com/Tonejs/audio/tree/master/salamander
+https://creativecommons.org/licenses/by/3.0/
+Ganjo by itsclipping, CC0, https://github.com/sfzinstruments/ganjo
+Clarinet and cello from the project's MuseSounds solo takes in stone-fire-03.
+Samples trimmed, tuned, sequenced and mixed with room reflections.
+Synthesized hand drum and tambourine. No violin source used.
+From the Slime root, with NumPy, imageio-ffmpeg and local samples:
+python -B output/bgm/dawdreamer/fire-piano-lead-01/render.py

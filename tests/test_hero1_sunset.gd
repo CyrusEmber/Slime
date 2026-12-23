@@ -195,6 +195,15 @@ func _shadows() -> bool:
 
 
 func _swing(active: bool, glow: MeshInstance3D) -> bool:
+	var caps: Array[Node3D] = []
+	var initial: Array[Transform3D] = []
+	if OS.get_cmdline_user_args().has("--hero1-finish") or OS.get_cmdline_user_args().has("--hero1-shoulders"):
+		for suffix in ["", "R"]:
+			var cap := hero.get_node_or_null("Torso/Shoulder" + suffix) as Node3D
+			if not cap or cap.get_child_count() < 2 or cap.transform.is_equal_approx(Transform3D.IDENTITY):
+				return false
+			caps.append(cap)
+			initial.append(cap.transform)
 	var event := InputEventKey.new()
 	event.keycode = KEY_O
 	event.pressed = true
@@ -204,6 +213,15 @@ func _swing(active: bool, glow: MeshInstance3D) -> bool:
 		return false
 	for frame in 216:
 		hero._physics_process(1.0 / 60.0)
+		for i in caps.size():
+			var rotation := caps[i].basis.get_rotation_quaternion()
+			var delta := rotation.angle_to(initial[i].basis.get_rotation_quaternion())
+			if frame == 75 and delta < deg_to_rad(1.0):
+				push_error("Pauldron did not move relative to the torso")
+				return false
+			if frame == 215 and not caps[i].transform.is_equal_approx(initial[i]):
+				push_error("Pauldron did not return to its grip pose")
+				return false
 		if hero.sword.has_method("set_reconstruction"):
 			var p: float = hero.sword.progress
 			if frame == 215 and not _check_sword_mist(0.0):

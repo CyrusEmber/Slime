@@ -51,6 +51,7 @@ var _height := 0.0
 var _last_eye := Vector3.INF
 var _teleport := 0.0
 var _altitude := 0.0
+var _far_normals := 1.0
 var reported_displacement := Vector2.ZERO
 var _wave_resolution := 0
 var _foam_frequency := 0.0
@@ -428,12 +429,18 @@ func follow_view(camera: Camera3D, delta: float, level: float) -> float:
 	base_scale = pow(2.0, floorf(power))
 	_altitude = power - floorf(power) if base_scale < upper * 0.99 else 0.0
 	_texel = 4.0 * base_scale / _wave_resolution
+	_far_normals = power - floorf(power) if base_scale > renderer._ScaleRange.x * 1.01 else 1.0
+	_material.set_shader_parameter("crest_view_depth", surface - eye.y)
+	return surface
+
+
+# Sampling and physics track the live eye. Only move the display grid when
+# its matching cascades are submitted to the shared textures.
+func publish_grid() -> void:
 	_material.set_shader_parameter("crest_center", view_center)
 	_material.set_shader_parameter("crest_base_scale", base_scale)
 	_material.set_shader_parameter("crest_mesh_alpha", _altitude)
-	_material.set_shader_parameter("crest_far_normals", power - floorf(power) if base_scale > renderer._ScaleRange.x * 1.01 else 1.0)
-	_material.set_shader_parameter("crest_view_depth", surface - eye.y)
-	return surface
+	_material.set_shader_parameter("crest_far_normals", _far_normals)
 
 
 func set_shallow_foam_gain(value: float) -> void:

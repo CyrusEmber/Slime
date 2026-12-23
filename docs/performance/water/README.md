@@ -1,5 +1,11 @@
 # Water performance history
 
+## 2026-12-22 · Distant grid synchronization and open-water drift
+
+Run `python tools/capture.py --fixed-fps 60 --script res://tools/check_water_schedule.gd -- fresh_label --local` and repeat with a fresh label and `--deep` in place of `--local`. The [island check](baselines/20261222-schedule-grid.json) held the display grid on 12 of 24 moving frames. In the matched capture `screenshots/review/20261222-230415-water-grid`, the sampling parameters changed on 72 of 72 held distant frames before the fix and zero afterward. All ten screenshot pairs passed. The capture demonstrates the state mismatch without establishing a visible jump. At 2560 × 1440 the hidden shallow control and scheduled runs averaged 2.282 and 1.624 ms of water compute. Viewport means were 4.573 and 4.644 ms. This comparison measures scheduling with full versus local buoyancy.
+
+The [deep drift check](baselines/20261222-grid-drift.json) moved the live log once to the open-water fixture and let it drift for two 30-second windows after warmup. The far window returned 150 single-centre samples over 1,800 ticks. With the camera pointing away, 1,443 ticks qualified for slow hidden drift. Nine uninterrupted intervals met the 120-tick target within three ticks. Motion can promote the log to a faster tier, so arrivals during transitions are excluded from the interval check. The log travelled 4.09 m and 2.14 m respectively. The maximum drop below mean sea level was 0.35 m. Approach restored all 12 detailed probes within eight ticks.
+
 ## 2026-12-22 · Single-centre remote buoyancy
 
 Run `python tools/capture.py --fixed-fps 60 --script res://tools/profile_buoyancy_points.gd -- fresh_label`. The [paired run](baselines/20261222-probes-center-damped.json) used Godot 4.7.2 custom debug, i7-11700, RTX 3060 Ti and 2560 × 1440. Four alternating blocks per layout gave 120 force ticks at 60 Hz and 60 replies at 30 Hz per count. Both paths disable hull injection. The control registers 12 force probes and a centre, each with two normal offsets. The candidate uses one centre, no offsets, central drag and angular damping. Each reply was checked for 7,488 or 192 bytes per body. The fixture holds both layouts at y = −0.45 m because a trough left centre 42 dry at −0.24 m. This isolates submerged cost and excludes collision integration.

@@ -223,11 +223,19 @@ func _has_armor_finish(hero: Hero) -> bool:
 			return false
 	var steel := chest.get_active_material(0) as ShaderMaterial
 	var gold := chest.get_active_material(1) as ShaderMaterial
-	var pauldron := hero.get_node("Torso/Pauldron_R") as MeshInstance3D
+	var pauldron := hero.get_node("Torso").find_child("Pauldron_R", true, false) as MeshInstance3D
 	var inlay := pauldron.get_active_material(0) as ShaderMaterial
 	if not inlay or inlay.get_shader_parameter("inlay_tint") != Hero.INLAY:
 		return false
-	return steel and gold and is_equal_approx(steel.get_shader_parameter("roughness_dry"), 0.428) \
+	if OS.get_cmdline_user_args().has("--hero1-finish"):
+		if not hero.has_baked_ao or not hero.steel_finish or not steel or not gold \
+				or not steel.get_shader_parameter("baked_steel") or gold.get_shader_parameter("baked_steel") \
+				or steel.get_shader_parameter("steel_finish") != hero.steel_finish \
+				or inlay.get_shader_parameter("steel_finish") != hero.steel_finish:
+			return false
+	return steel and gold and steel.get_shader_parameter("plate_environment") is Cubemap \
+			and inlay.get_shader_parameter("plate_environment") == steel.get_shader_parameter("plate_environment") \
+			and is_equal_approx(steel.get_shader_parameter("roughness_dry"), 0.428) \
 			and steel.get_shader_parameter("plate_polish") == 1.0 \
 			and gold.get_shader_parameter("plate_polish") == 0.0 \
 			and gold.get_shader_parameter("base_tint") == Hero.GILT["Rolled gold"] \

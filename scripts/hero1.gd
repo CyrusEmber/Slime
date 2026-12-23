@@ -12,9 +12,14 @@ var _sky_energy := -1.0
 
 
 func bind_plate(surface: ShaderMaterial) -> void:
-	if has_baked_ao:
-		surface.set_shader_parameter("plate_environment", preload("res://assets/textures/hero1/armor_reflections.res"))
-		_plates.append(surface)
+	# The island reflection probe is independent of the mesh's optional vertex AO.
+	surface.set_shader_parameter("plate_environment", preload("res://assets/textures/hero1/armor_reflections.res"))
+	if steel_finish:
+		surface.set_shader_parameter("steel_finish", steel_finish)
+		surface.set_shader_parameter("baked_steel", true)
+	_plates.append(surface)
+	if _sky_energy >= 0.0:
+		surface.set_shader_parameter("plate_energy", _sky_energy)
 
 
 func _ready() -> void:
@@ -34,7 +39,7 @@ func _ready() -> void:
 
 
 func _light_armor() -> void:
-	# A soft warm bounce from the front. Leave the sky, cloth and face in sunset light.
+	# Light upward-facing bevels without turning the front of the plate into a second sun.
 	var head := get_node("Visor")
 	for piece: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		if not piece.mesh or head.is_ancestor_of(piece) or (sword and sword.is_ancestor_of(piece)):
@@ -48,9 +53,10 @@ func _light_armor() -> void:
 	fill.name = "ArmorBounce"
 	fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	fill.light_cull_mask = ARMOR_LAYER
-	fill.light_color = Color("ffddaf")
-	fill.light_energy = 0.62
-	fill.basis = Basis.looking_at(-Vector3(0.5, 0.35, 0.95))
+	fill.light_color = Color("fff0dc")
+	fill.light_energy = 0.64
+	fill.light_specular = 0.42
+	fill.basis = Basis.looking_at(-Vector3(-0.55, 0.90, 0.75))
 	add_child(fill)
 
 

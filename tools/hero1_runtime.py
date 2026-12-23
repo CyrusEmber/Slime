@@ -237,7 +237,7 @@ def closed_shell(doc, raw, part, node, primitives):
     return bool(np.all(volumes[np.unique(labels)] > 0))
 
 
-def optimize(blob, part):
+def optimize(blob, part, *, separate_shoulders=False):
     doc, raw = decode(blob)
     if (part not in PARTS or len(doc['scenes']) != 1 or
             sorted(doc['scenes'][0]['nodes']) != list(range(len(doc['nodes']))) or
@@ -259,6 +259,10 @@ def optimize(blob, part):
                 for p in primitives):
             raise ValueError('Unexpected mesh or non-triangle primitive')
         group = group_key(doc, part, node, primitives)
+        if separate_shoulders and part == 'assembly' and group and group[0] == 'Torso':
+            # The rigid cap, its pins and its rolled edges must move together.
+            if node['name'].startswith(('L.', 'R.', 'Pauldron.', 'Filigree | Shoulder.')):
+                group = ('Shoulder', node['name'].startswith('R.') or node['name'].endswith('.R'), group[2])
         if not closed_shell(doc, raw, part, node, primitives):
             two_sided.update(id(p) for p in primitives)
         _, buckets = groups.setdefault(group if group else index, (node, {}))

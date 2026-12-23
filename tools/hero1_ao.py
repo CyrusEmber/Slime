@@ -14,11 +14,14 @@ else:
     from hero1_runtime import decode, encode, motion, read_array, stats, write_array
 
 
-def group(label):
+def group(label, moving_caps=False):
     """Avoid imprinting the held pose, necklace, coif or loose cloth onto rigid pieces."""
     stem = label.split(' | ')[0]
     if stem in {'Chain', 'Bail', 'Sun', 'Spear', 'Seat', 'Flame', 'Hood', 'Cape', 'Helm.Coif'}:
         return None
+    if moving_caps and (label.startswith(('Pauldron.', 'Filigree | Shoulder', '10 | Pauldrons'))
+                        or label.startswith(('L.', 'R.')) and motion('assembly', label) == 'Torso'):
+        return 'pauldrons'
     joint = motion('assembly', label)
     if label.startswith(('Helm.', '13 | Helmet')):
         return 'helmet'
@@ -78,7 +81,7 @@ def bake(blob, trace):
         if 'mesh' not in node or node['mesh'] in seen or 'children' in node:
             raise ValueError('Expected a flat single-instance assembly')
         seen.add(node['mesh'])
-        key = group(node['name'])
+        key = group(node['name'], doc['asset'].get('extras', {}).get('moving_caps', False))
         if not key:
             continue
         for p in doc['meshes'][node['mesh']]['primitives']:

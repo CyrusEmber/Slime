@@ -34,6 +34,7 @@ var _owns_compositor := false
 var _camera: Camera3D
 var _generation := 0
 var _observations := 0
+var _hidden_observations := 0
 var _distance := 0
 var _received := -100
 var _pending := -1
@@ -63,7 +64,7 @@ func detach() -> void:
 	_attached = null
 	_owns_compositor = false
 	_generation += 1
-	_observations = 0
+	_reset_observations()
 	_last_frame = -100
 
 
@@ -94,14 +95,23 @@ func interval(camera: Camera3D, upper_water: float) -> int:
 		_projection = projection
 		_water_y = upper_water
 		_generation += 1
-		_observations = 0
+		_reset_observations()
 	var frame := Engine.get_process_frames()
 	if frame - _last_frame >= SAMPLE_FRAMES:
 		_last_frame = frame
 		RenderingServer.call_on_render_thread(_request.bind(_generation, upper_water))
+	return _cadence(frame)
+
+
+func _reset_observations() -> void:
+	_observations = 0
+	_hidden_observations = 0
+
+
+func _cadence(frame: int) -> int:
 	if _observations < 2 or frame - _received > 15:
 		return 1
-	return HIDDEN_INTERVAL if _distance == HIDDEN else DISTANT_INTERVAL
+	return HIDDEN_INTERVAL if _hidden_observations >= 2 else DISTANT_INTERVAL
 
 
 func _request(generation: int, upper: float) -> void:
@@ -168,7 +178,13 @@ func _receive(bytes: PackedByteArray, token: int) -> void:
 func _accept(distance_cm: int, token: int) -> void:
 	if token != _generation:
 		return
-	_received = Engine.get_process_frames()
+	var frame := Engine.get_process_frames()
+	# A far sighting can justify 30 Hz but never counts as occlusion.
+	# Refresh immediately on the first sighting after a hidden interval.
+	if frame - _received > 15 or (_hidden_observations >= 2 and distance_cm != HIDDEN):
+		_reset_observations()
+	_received = frame
+	_hidden_observations = _hidden_observations + 1 if distance_cm == HIDDEN else 0
 	_distance = distance_cm
 	_observations = _observations + 1 if distance_cm >= FAR_CM else 0
 

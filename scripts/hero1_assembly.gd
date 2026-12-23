@@ -9,6 +9,7 @@ const CAPE_SHADER := preload("res://scripts/hero1_assembly_cloth.gdshader")
 const Files := preload("res://addons/hero1_export/files.gd")
 const PAULDRON_INLAY := preload("res://assets/textures/hero1/pauldron_inlay.res")
 const LIMBS := ["Thigh", "Knee", "Shin", "Boot", "Upper", "Forearm"]
+const FINISH_TRIAL := "res://production/.local/hero1/assembly/finish-v14/"
 
 # The texture-free board GLB omits roughness driven by Blender node groups.
 # These are the Principled input values in the assembly, before wear variation.
@@ -37,6 +38,7 @@ var version: String
 var digest: String
 var wearable: Necklace
 var has_baked_ao := false
+var steel_finish: Texture2D
 
 
 func load_latest(bare: bool, cloth: Fabric, dressed := true) -> bool:
@@ -46,11 +48,31 @@ func load_latest(bare: bool, cloth: Fabric, dressed := true) -> bool:
 	version = selected.version
 	digest = selected.digest
 	var file: String = selected.file
+	var args := OS.get_cmdline_user_args()
+	var bake := OS.is_debug_build() and args.has("--hero1-finish")
+	var trial := bake or (OS.is_debug_build() and args.has("--hero1-shoulders"))
+	if trial:
+		file = FINISH_TRIAL + ("armor.glb" if bake else "shoulders.glb")
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	if doc.append_from_file(file, state) != OK:
 		return false
-	has_baked_ao = state.json.asset.get("extras", {}).has("hero1_ao")
+	var extras: Dictionary = state.json.asset.get("extras", {})
+	has_baked_ao = extras.has("hero1_ao")
+	var moving_caps: bool = extras.get("moving_caps", false)
+	if trial:
+		if not moving_caps or extras.get("source_sha256") != digest or bake != has_baked_ao:
+			push_error("Incompatible local armor trial")
+			return false
+		selected.meshes = state.json.meshes.size()
+		if bake:
+			var pixels := FileAccess.get_file_as_bytes(FINISH_TRIAL + "steel.rgba")
+			if pixels.size() != 960 * 960 * 4:
+				return false
+			var texture := Image.create_from_data(960, 960, false, Image.FORMAT_RGBA8, pixels)
+			if texture.generate_mipmaps() != OK:
+				return false
+			steel_finish = ImageTexture.create_from_image(texture)
 	if dressed:
 		for material in state.get_materials():
 			if material is StandardMaterial3D:
@@ -68,6 +90,11 @@ func load_latest(bare: bool, cloth: Fabric, dressed := true) -> bool:
 		if joint in LIMBS:
 			_joint(joint + "R")
 	var chain := Node3D.new()
+	if moving_caps:
+		for label in ["Shoulder", "ShoulderR"]:
+			var cap := Node3D.new()
+			cap.name = label
+			get_node("Torso").add_child(cap)
 	add_child(chain)
 	var coif: MeshInstance3D
 	var count := 0
@@ -86,9 +113,14 @@ func load_latest(bare: bool, cloth: Fabric, dressed := true) -> bool:
 			part.reparent(chain, false)
 			continue
 		if label == "11 | Upper arms | Rubs and nicks":
-			_split_wear(part)
+			_split_wear(part, "Upper")
+			continue
+		if moving_caps and label == "10 | Pauldrons | Rubs and nicks":
+			_split_wear(part, "Torso/Shoulder")
 			continue
 		var joint := _group(label)
+		if moving_caps and joint == "Torso" and label.get_slice(".", 0) in ["L", "R", "Filigree | Shoulder", "Pauldron"]:
+			joint = "Torso/ShoulderR" if label.begins_with("R.") or label.ends_with(".R") else "Torso/Shoulder"
 		if joint.is_empty():
 			push_error("Unassigned assembly mesh: " + label)
 			return false
@@ -257,8 +289,8 @@ func _group(label: String) -> String:
 
 # This single overlay spans both arms. Divide the index buffers, preserving
 # vertices, normals and materials in the authored coordinate system.
-func _split_wear(part: MeshInstance3D) -> void:
-	for side in ["Upper", "UpperR"]:
+func _split_wear(part: MeshInstance3D, joint: String) -> void:
+	for right in [false, true]:
 		var split := ArrayMesh.new()
 		for surface in part.mesh.get_surface_count():
 			var data := part.mesh.surface_get_arrays(surface)
@@ -266,7 +298,7 @@ func _split_wear(part: MeshInstance3D) -> void:
 			var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 			var keep := PackedInt32Array()
 			for i in range(0, indices.size(), 3):
-				if ((part.transform * vertices[indices[i]]).x < 0) == (side == "UpperR"):
+				if ((part.transform * vertices[indices[i]]).x < 0) == right:
 					keep.append_array(indices.slice(i, i + 3))
 			if not keep.is_empty():
 				data[Mesh.ARRAY_INDEX] = keep
@@ -275,7 +307,7 @@ func _split_wear(part: MeshInstance3D) -> void:
 		var marks := MeshInstance3D.new()
 		marks.mesh = split
 		marks.transform = part.transform
-		get_node(side).add_child(marks)
+		get_node(joint + ("R" if right else "")).add_child(marks)
 
 
 func _fabric(part: MeshInstance3D, cloth: Fabric, label: String) -> void:

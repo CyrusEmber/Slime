@@ -1,0 +1,9 @@
+Stone 02 | 6/8, dotted quarter = 80
+ABC.mp3 | 0:00 original Stone 01 | 0:14 B new accompaniment | 0:28 C new melody
+Piano: Salamander Grand Piano by Alexander Holm (Yamaha C5), CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/Tonejs/audio/tree/master/salamander
+Plucked bass tagelharpa: Horse Pulse by Karoryfer Lecolds (2022), CC0.
+Samples trimmed, tuned, sequenced, level matched and mixed with stereo room reflections.
+Run python -B output/bgm/dawdreamer/stone-echo-02/render.py from the project root
+with NumPy, imageio-ffmpeg, local instruments and slime-echo-01/stone.mp3.

@@ -1,14 +1,6 @@
-extends SceneTree
+extends "res://tests/slime_physics_fixture.gd"
 
-const WaterForm := preload("res://scripts/slime_forms/water.gd")
-const Profiles := preload("res://scripts/slime_forms/profile.gd")
-
-var _failed := false
 var _impact := 0.0
-
-
-func _initialize() -> void:
-	_run.call_deferred()
 
 
 func _run() -> void:
@@ -64,6 +56,18 @@ func _run() -> void:
 	_check(floating_water.body_center().x < release_x, "water_coasts_after_stroke")
 	var cage := floating_water.get_node("Slime") as SoftBody3D
 	_check(cage.get_metrics().min_volume > 0.0, "water_swim_no_inversion")
+	Input.action_press("move_right")
+	await _ticks(20)
+	Input.action_press("jump")
+	await _ticks(2)
+	Input.action_release("jump")
+	var continuous := true
+	for tick in 55:
+		await physics_frame
+		if cage._swim_effort < 0.99 or cage._jump_queued or cage._push_time >= 0.0:
+			continuous = false
+	Input.action_release("move_right")
+	_check(continuous, "jump_does_not_interrupt_swimming")
 	floating_water.queue_free()
 	await process_frame
 	await _check_floor_seam(profile)
@@ -164,8 +168,11 @@ func _check_jump_rhythm(profile: Dictionary) -> void:
 	var cage := form.get_node("Slime") as SoftBody3D
 	Input.action_press("move_right")
 	var launches := 0
+	var tapped_in_air := false
 	var was_pushing := false
 	for tick in 170:
+		if tick == 56:
+			tapped_in_air = not cage.is_grounded()
 		if tick in [12, 56, 100]:
 			Input.action_press("jump")
 		if tick in [14, 58, 102]:
@@ -178,28 +185,36 @@ func _check_jump_rhythm(profile: Dictionary) -> void:
 	Input.action_release("jump")
 	Input.action_release("move_right")
 	print("rhythm_launches=%d end=%s min_volume=%.4f" % [launches, form.body_center(), cage.get_metrics().min_volume])
-	_check(launches >= 3 and cage.get_metrics().min_volume > 0.0, "rhythm_jump_buffer")
+	_check(tapped_in_air and launches == 3 and cage.get_metrics().min_volume > 0.0, "rhythm_jump_buffer")
 	form.queue_free()
 	floor_body.queue_free()
 
 
 func _check_small_obstacle(profile: Dictionary) -> void:
-	# The soft contact gait crosses a low obstacle without a jump input.
-	var floor_body := _add_floor(Vector3(1, -0.5, 84), Vector3(20, 1, 3))
-	_add_floor(Vector3(2.5, 0.05, 84), Vector3(0.5, 0.1, 3))
-	var form := WaterForm.new()
-	form.setup(profile, Vector3(-1.0, 0.55, 84), Vector3.ZERO, 1.0, {})
-	root.add_child(form)
+	# Shift the approach through a stride, including landings on the far edge.
+	var walkers: Array[Node3D] = []
+	var bodies: Array[StaticBody3D] = []
+	for i in 25:
+		var z := 84.0 + i * 4.0
+		bodies.append(_add_floor(Vector3(1, -0.5, z), Vector3(20, 1, 3)))
+		bodies.append(_add_floor(Vector3(2.5, 0.05, z), Vector3(0.5, 0.1, 3)))
+		var form := WaterForm.new()
+		form.setup(profile, Vector3(-1.0 - i * 0.025, 0.55, z), Vector3.ZERO, 1.0, {})
+		root.add_child(form)
+		walkers.append(form)
 	await _ticks(90)
 	Input.action_press("move_right")
 	await _ticks(240)
 	Input.action_release("move_right")
-	var cage := form.get_node("Slime") as SoftBody3D
-	var end := form.body_center()
-	print("small_obstacle_end=", end, " min_volume=", cage.get_metrics().min_volume)
-	_check(end.x > 3.0 and cage.get_metrics().min_volume > 0.0, "walk_over_small_obstacle")
-	form.queue_free()
-	floor_body.queue_free()
+	for i in walkers.size():
+		var walker := walkers[i]
+		var sample: Dictionary = walker.get_node("Slime").get_metrics()
+		print("obstacle_lane=%d end=%s min_volume=%.4f" % [i, walker.body_center(), sample.min_volume])
+		_check(walker.body_center().x > 3.0 and sample.min_volume > 0.0, "walk_over_small_obstacle_%d" % i)
+		walker.queue_free()
+	for body in bodies:
+		body.queue_free()
+	await process_frame
 
 	var high_floor := _add_floor(Vector3(0, -0.5, 88), Vector3(16, 1, 3))
 	_add_floor(Vector3(2.5, 0.25, 88), Vector3(1.0, 0.5, 3))
@@ -382,28 +397,6 @@ func _check_floor_seam(profile: Dictionary) -> void:
 	_check(tap > 0.15 and tap < rise, "water_tap_jump")
 	_check(slime.get_metrics().min_volume > 0.0, "water_jump_no_inversion")
 	print("seam_penetration_m=%.3f charged_rise_m=%.3f tap_m=%.3f" % [penetration, rise, tap])
-
-
-func _add_floor(center: Vector3, size: Vector3) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.position = center
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	collision.shape = shape
-	body.add_child(collision)
-	root.add_child(body)
-	return body
-
-
-func _ticks(count: int) -> void:
-	for i in count:
-		await physics_frame
-
-
-func _check(condition: bool, label: String) -> void:
-	print("PASS_%s=%s" % [label, condition])
-	_failed = _failed or not condition
 
 
 func _check_running_rhythm(profile: Dictionary) -> void:

@@ -8,6 +8,9 @@ uniform float metal = 0.0;
 uniform float plate_polish = 0.0;
 uniform samplerCube plate_environment : filter_linear;
 uniform float plate_energy = -1.0;
+uniform bool baked_steel = false;
+uniform sampler2D steel_finish : filter_linear_mipmap_anisotropic, repeat_enable;
+varying vec3 rest_normal;
 #endif
 #ifdef HERO1_INLAY
 uniform vec4 inlay_tint : source_color = vec4(0.5255, 0.4078, 0.2549, 1.0);
@@ -28,6 +31,9 @@ varying vec2 grain_coord;
 
 void vertex() {
 	rest = VERTEX;
+#ifdef HERO1_SOLID
+	rest_normal = NORMAL;
+#endif
 #ifndef HERO1_SOLID
 	grain_coord = vec2(0.0);
 	paving_data = street_paving > 0.5 ? INSTANCE_CUSTOM.xy : vec2(0.0);
@@ -104,6 +110,16 @@ void fragment() {
 #endif
 	float dry = roughness_dry;
 	METALLIC = metal;
+#ifdef HERO1_SOLID
+	if (!baked_steel) {
+		vec2 finish_uv = vec2(dot(rest, vec3(1.0, 0.37, 0.19)),
+				dot(rest, vec3(-0.23, 0.71, 0.59)));
+		float broad_finish = snow_grain(finish_uv * 7.0);
+		float fine_finish = snow_grain(finish_uv * 92.0);
+		tint *= mix(0.91, 1.09, broad_finish) * mix(0.96, 1.04, fine_finish);
+		dry = clamp(dry + (0.5 - fine_finish) * 0.10, 0.0, 1.0);
+	}
+#endif
 #ifdef HERO1_INLAY
 	float gold = texture(gold_mask, UV).r;
 #endif
@@ -118,6 +134,28 @@ void fragment() {
 	float occluded = 0.82 * metal * cavity;
 	RADIANCE = vec4(0.0, 0.0, 0.0, occluded);
 	if (plate_polish > 0.0) {
+		if (baked_steel) {
+			// Cycles swatch: tangent XY, roughness, linear pigment. No UV seams on rigid plates.
+			vec3 uvw = rest / 0.120;
+			vec3 w = rest_normal * rest_normal;
+			w *= w;
+			w /= max(dot(w, vec3(1.0)), 0.0001);
+			vec4 side = texture(steel_finish, vec2(uvw.z, -uvw.y));
+			vec4 top = texture(steel_finish, vec2(uvw.x, -uvw.z));
+			vec4 front = texture(steel_finish, vec2(uvw.x, -uvw.y));
+			vec4 sample_data = side * w.x + top * w.y + front * w.z;
+			vec3 slope = vec3(0.0, side.g - 0.5, side.r - 0.5) * w.x
+					+ vec3(top.r - 0.5, 0.0, top.g - 0.5) * w.y
+					+ vec3(front.r - 0.5, front.g - 0.5, 0.0) * w.z;
+			float amount = 1.0 - surface.y;
+#ifdef HERO1_INLAY
+			amount *= 1.0 - gold;
+#endif
+			vec3 delta = mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX * slope;
+			NORMAL = normalize(NORMAL + (delta - dot(delta, NORMAL) * NORMAL) * (2.0 * amount));
+			tint *= mix(1.0, sample_data.a * 2.0, amount);
+			dry = sample_data.b;
+		}
 		vec3 reflected = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
 		if (plate_energy >= 0.0) {
 			float sample_luma = textureLod(plate_environment, reflected, 0.0).r;
@@ -125,10 +163,10 @@ void fragment() {
 			// Let bright openings shape the broad sky reflection and keep ground bounce soft.
 			float height = 0.42 + 0.21 * opening;
 			float sky = 1.0 - smoothstep(0.0, 0.49, abs(reflected.y - height));
-			float local = 0.08 + 0.22 * opening + 5.8 * opening * opening * opening * sky;
+			float local = 0.08 + 0.22 * opening + 4.2 * opening * opening * opening * sky;
 			// Preserve the existing metal's warmth in the brightest grazing reflections.
 			vec3 finish = mix(vec3(1.0), base_tint.rgb / max(base_tint.r, 0.001), 0.42);
-			float weight = 0.80 * plate_polish * (1.0 - surface.y);
+			float weight = 0.72 * plate_polish * (1.0 - surface.y);
 #ifdef HERO1_INLAY
 			weight *= 1.0 - gold;
 #endif
@@ -136,11 +174,11 @@ void fragment() {
 			float visible = weight * (1.0 - occluded);
 			float blend = occluded + visible;
 			RADIANCE = vec4(finish * (plate_energy * local * visible / max(blend, 0.0001)), blend);
-			dry = mix(dry, 0.39, plate_polish);
+			if (!baked_steel) { dry = mix(dry, 0.44, plate_polish); }
 		} else {
 			float band = 1.0 - smoothstep(0.0, 0.44, abs(reflected.y - 0.59));
 			tint += weather_tint.rgb * vec3(0.34, 0.242, 0.151) * (plate_polish * band);
-			dry = mix(dry, 0.47, plate_polish);
+			if (!baked_steel) { dry = mix(dry, 0.50, plate_polish); }
 		}
 	}
 #endif

@@ -143,6 +143,29 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		controls.surface_y = crest_preview.follow_view(camera, delta, contacts.level)
+	if camera and crest_preview.enabled_layers.has("ShadowLod"):
+		var vp := camera.get_camera_projection() * Projection(camera.get_camera_transform().affine_inverse())
+		var eye := camera.global_position
+		var distance := _sun.directional_shadow_max_distance if is_instance_valid(_sun) else 0.0
+		var sun := _sun.global_basis.z.normalized() if is_instance_valid(_sun) else Vector3.DOWN
+		var slope := Vector2(sun.x, sun.z) / maxf(0.0001, sun.y)
+		# The simulation reads the receiver rendered at the end of the previous frame.
+		var receiver: Vector3 = crest_preview.visibility.receiver.position
+		crest_preview.shadow_view = PackedVector4Array([vp.x, vp.y, vp.z, vp.w,
+				Vector4(eye.x, eye.y, eye.z, distance), Vector4(_sun.directional_shadow_fade_start if is_instance_valid(_sun) else 0.0,
+						slope.x, slope.y, float(sun.y > 0.0 and _sun.shadow_enabled and _sun.is_visible_in_tree())),
+				Vector4(receiver.x, receiver.z, 0, 0)])
+		crest_preview.visibility.follow(crest_preview.view_center)
+		var soft: bool = bool(crest_preview.tuning.shadow._DynamicSoftShadows)
+		var factor: float = crest_preview.renderer._ShadowLod._SoftJitterExtinctionFactor if soft else 1.0
+		_surface.set_shader_parameter("crest_soft_shadow_factor", factor)
+	current = Vector2(crest_preview.tuning.fields.flow_x, crest_preview.tuning.fields.flow_z)
+	if is_instance_valid(contacts.target):
+		contacts.radius = crest_preview.tuning.interaction._Radius
+	presentation_interval = _presentation_interval(camera, controls)
+	var publish := crest_preview.step(delta, contacts, presentation_interval)
+	if camera and publish:
+		crest_preview.publish_grid()
 		var center := crest_preview.view_center
 		get_parent().global_position = Vector3(center.x, 0, center.y)
 		var eye := camera.global_position - Vector3(center.x, contacts.level + controls.level, center.y)
@@ -165,28 +188,7 @@ func _process(delta: float) -> void:
 			if reach > 0.0:
 				controls.sky_slope = maxf(0.15, (margin.y - eye.y + 1.0) / reach)
 		get_parent().custom_aabb = AABB(Vector3(-far, -far, -far), Vector3.ONE * (2.0 * far))
-	if camera and crest_preview.enabled_layers.has("ShadowLod"):
-		var vp := camera.get_camera_projection() * Projection(camera.get_camera_transform().affine_inverse())
-		var eye := camera.global_position
-		var distance := _sun.directional_shadow_max_distance if is_instance_valid(_sun) else 0.0
-		var sun := _sun.global_basis.z.normalized() if is_instance_valid(_sun) else Vector3.DOWN
-		var slope := Vector2(sun.x, sun.z) / maxf(0.0001, sun.y)
-		# The simulation reads the receiver rendered at the end of the previous frame.
-		var receiver: Vector3 = crest_preview.visibility.receiver.position
-		crest_preview.shadow_view = PackedVector4Array([vp.x, vp.y, vp.z, vp.w,
-				Vector4(eye.x, eye.y, eye.z, distance), Vector4(_sun.directional_shadow_fade_start if is_instance_valid(_sun) else 0.0,
-						slope.x, slope.y, float(sun.y > 0.0 and _sun.shadow_enabled and _sun.is_visible_in_tree())),
-				Vector4(receiver.x, receiver.z, 0, 0)])
-		crest_preview.visibility.follow(crest_preview.view_center)
-		var soft: bool = bool(crest_preview.tuning.shadow._DynamicSoftShadows)
-		var factor: float = crest_preview.renderer._ShadowLod._SoftJitterExtinctionFactor if soft else 1.0
-		_surface.set_shader_parameter("crest_soft_shadow_factor", factor)
 	_camera.update_view(camera, controls, _sun, crest_preview.volume_absorption)
-	current = Vector2(crest_preview.tuning.fields.flow_x, crest_preview.tuning.fields.flow_z)
-	if is_instance_valid(contacts.target):
-		contacts.radius = crest_preview.tuning.interaction._Radius
-	presentation_interval = _presentation_interval(camera, controls)
-	var publish := crest_preview.step(delta, contacts, presentation_interval)
 	if camera and publish:
 		_camera.draw_waterline(camera)
 

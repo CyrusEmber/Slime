@@ -1176,7 +1176,7 @@ async function compare(pick=false,initial=false,fresh=null){
  const panels=all('figure canvas')
  panels.forEach((c,i)=>{
   const shot=[av,bv][i][view]
-  if(withArt)c.parentElement.dataset.label=(artwork.label?'':(i?'B · ':'A · '))+[a,b][i].label
+  if(withArt)c.parentElement.dataset.label=(artwork.label?'':(i?'B · ':'A · '))+([a,b][i].caption||[a,b][i].label)
   render(c,withArt?[shot[0],artwork.crop]:shot)
  })
  if(part.gallery&&!withArt&&mode==='pair'&&av[view]){
