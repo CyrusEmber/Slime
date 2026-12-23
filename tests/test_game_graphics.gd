@@ -45,6 +45,17 @@ func _run() -> void:
 			and sun.directional_shadow_max_distance == 30.0 and not FileAccess.file_exists(path))
 	var scale := row.get_node("RenderScale") as OptionButton
 	var shadows := row.get_node("Shadows") as OptionButton
+	var denoise := row.get_node("SunDenoise") as OptionButton
+	_check("sun_default_off", denoise.selected == 0)
+	_check("sun_module_registered", ClassDB.class_exists(&"SlimeSunShadows"))
+	var supported := RenderingServer.get_current_rendering_method() == "forward_plus"
+	_check("sun_available", denoise.disabled != supported)
+	for taa in [false, true]:
+		view.use_taa = taa
+		_choose(denoise, 0)
+		_check("sun_off_taa_%s" % taa, view.use_taa == taa)
+		_choose(denoise, 1)
+		_check("sun_on_taa_%s" % taa, view.use_taa == taa)
 	var indirect := row.get_node("Indirect") as OptionButton
 	var ray := row.get_node("RayShadows") as OptionButton
 	var slime_ssr := row.get_node("SlimeSSR") as OptionButton
@@ -99,9 +110,11 @@ func _run() -> void:
 	_check("resize_label", scale.text.contains("1280×720"))
 	_choose(row.get_node("MSAA"), Viewport.MSAA_2X)
 	_choose(shadows, Rig.Shadows.OFF)
+	_check("sun_suspended", denoise.disabled and denoise.selected == 1)
 	_check("local_off", not fixtures.any(shadowed))
 	_check("shadows_off", not sun.shadow_enabled and view.msaa_3d == Viewport.MSAA_2X)
 	_choose(shadows, Rig.Shadows.LOW)
+	_check("sun_resume", denoise.disabled != supported and denoise.selected == 1)
 	_check("low_shadows", sun.shadow_enabled and sun.directional_shadow_max_distance == 18.0
 			and is_equal_approx(sun.directional_shadow_split_1 * sun.directional_shadow_max_distance, 8.1))
 	_choose(shadows, Rig.Shadows.HIGH)
@@ -117,6 +130,7 @@ func _run() -> void:
 	var saved := ConfigFile.new()
 	_check("rt_saved_off", saved.load(path) == OK and saved.get_value("graphics", "RayShadows") == 0)
 	_check("gel_saved_on", saved.get_value("graphics", "SlimeSSR") == 1)
+	_check("sun_saved_on", saved.get_value("graphics", "SunDenoise") == 1)
 	_check("wet_scene_saved", saved.get_value("graphics", "WetSSR") == 2)
 	saved.set_value("graphics", "RayShadows", 1)
 	_check("save_request", saved.save(path) == OK)
@@ -127,6 +141,7 @@ func _run() -> void:
 	_check("rt_restore_support", row.get_node("RayShadows").selected == int(not row.get_node("RayShadows").disabled))
 	slime_ssr = row.get_node("SlimeSSR")
 	_check("gel_restored", slime_ssr.selected == 1)
+	_check("sun_restored", row.get_node("SunDenoise").selected == 1 and view.use_taa)
 	_check("wet_scene_restored", row.get_node("WetSSR").selected == 2
 			and rig._environment.ssr_enabled and not rig._wet_player_requested)
 	_choose(slime_ssr, 0)

@@ -11,6 +11,8 @@ var _rig: Rig
 var _scale := OptionButton.new()
 var _msaa := OptionButton.new()
 var _shadows := OptionButton.new()
+var _sun_denoise := OptionButton.new()
+var _sun_history: RefCounted
 var _indirect := OptionButton.new()
 var _ray := OptionButton.new()
 var _slime_ssr := OptionButton.new()
@@ -28,6 +30,13 @@ func setup(rig: Rig) -> void:
 	_option(_scale, "RenderScale", "内部渲染分辨率。仅缩放 3D 画面，界面保持清晰。")
 	_option(_msaa, "MSAA", "多重采样抗锯齿。降低采样数可以减轻显卡负担。")
 	_option(_shadows, "Shadows", "平衡档和高档保留 30 米日影，并为附近 2 或 4 盏王国灯具投影。低档只保留 18 米日影。")
+	_option(_sun_denoise, "SunDenoise", "累积多帧日影，减少半影颗粒。独立于 TAA，会增加显卡开销。")
+	_sun_denoise.add_item("日影降噪 关")
+	_sun_denoise.add_item("日影降噪 开")
+	if ClassDB.class_exists(&"SlimeSunShadows") and RenderingServer.get_current_rendering_method() == "forward_plus":
+		_sun_history = ClassDB.instantiate(&"SlimeSunShadows")
+	else:
+		_sun_denoise.tooltip_text = "需要支持阴影降噪的 Forward+ 项目引擎。"
 	_option(_indirect, "Indirect", "SSIL 保留近处反射光。SDFGI 增加视野外的动态反射光，显卡开销较高。")
 	_indirect.add_item("SSIL")
 	_indirect.add_item("+ SDFGI")
@@ -61,6 +70,7 @@ func setup(rig: Rig) -> void:
 	_restore(config, _scale, 0)
 	_restore(config, _msaa, Viewport.MSAA_4X)
 	_restore(config, _shadows, Rig.Shadows.BALANCED)
+	_restore(config, _sun_denoise, 0)
 	_restore(config, _indirect, 0)
 	if not _ray.disabled:
 		_restore(config, _ray, 0)
@@ -104,21 +114,27 @@ func _apply(button: OptionButton) -> void:
 		_rig.set_slime_ssr(button.selected == 1)
 	elif button == _wet_ssr:
 		_rig.set_wet_surface_ssr(button.selected != 0, button.selected in [1, 3], button.selected == 3)
-	else:
+	elif button == _shadows:
 		_rig.set_shadows(button.selected as Rig.Shadows)
+	if button == _shadows or button == _sun_denoise:
+		_sun_denoise.disabled = _sun_history == null or _shadows.selected == Rig.Shadows.OFF
+		if _sun_history:
+			var enabled := not _sun_denoise.disabled and _sun_denoise.selected == 1
+			_sun_history.call(&"set_enabled", get_viewport().get_viewport_rid(), enabled)
 
 
 func _change(_index: int, button: OptionButton) -> void:
 	_apply(button)
 	Sounds.play_ui(self, "ui_select")
 	var config := ConfigFile.new()
-	for option: OptionButton in [_scale, _msaa, _shadows, _indirect, _ray, _slime_ssr, _wet_ssr]:
+	for option: OptionButton in [_scale, _msaa, _shadows, _sun_denoise, _indirect, _ray, _slime_ssr, _wet_ssr]:
 		config.set_value("graphics", option.name, option.selected)
 	if config.save(profile_path) != OK:
 		push_warning("Could not save graphics settings. Changes apply to this session only.")
 
 
 func _exit_tree() -> void:
+	_sun_history = null
 	# The shadow filter belongs to the rendering server, not the directional light.
 	if _rig != null:
 		RenderingServer.directional_soft_shadow_filter_set_quality(ProjectSettings.get_setting(FILTER_SETTING))

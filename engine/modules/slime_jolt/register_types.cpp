@@ -1,6 +1,7 @@
 #include "register_types.h"
 
 #include "slime_cage_3d.h"
+#include "slime_sun_shadows.h"
 #include "../../native/snapshot.h"
 #include "core/os/mutex.h"
 #include "core/object/class_db.h"
@@ -169,6 +170,7 @@ void slime_exchange(ObjectID p_id, float &r_height, float &r_softness, SlimeDriv
 void initialize_slime_jolt_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
 		GDREGISTER_CLASS(SlimeCage3D);
+		GDREGISTER_CLASS(SlimeSunShadows);
 	}
 }
 void uninitialize_slime_jolt_module(ModuleInitializationLevel p_level) {}

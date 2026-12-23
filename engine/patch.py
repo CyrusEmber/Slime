@@ -2,6 +2,7 @@
 import argparse
 import os
 from pathlib import Path
+from sun_shadows.patch import apply_sun
 
 base = Path(__file__).resolve().parent
 root = base / ".build/godot-4.7.2-stable"
@@ -164,6 +165,7 @@ def apply(reverse):
     if sources[solver].count(volume) + sources[solver].count(signed) != 1:
         raise ValueError("Check upstream volume sign convention")
     sources[solver] = sources[solver].replace(signed, volume) if reverse else sources[solver].replace(volume, signed)
+    apply_sun(root, sources, reverse)
     for path, src in sources.items():
         if path.read_bytes() != src:
             path.write_bytes(src)
