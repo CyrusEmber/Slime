@@ -1,10 +1,31 @@
 # Ember v1 verification · 2026-12-24
 
-## Handoff
+## Current result
 
-The mainland planner can load [the real v1 provider](../../../scripts/pcg/ember/ember_landmarks.gd) at its configured path. Pass the whole descriptor unchanged including the detail seed. The raised origin is raw center plus 4.25 m. The corona offset from that origin is (0, 36, −12) m and its radius is 7.5 m. Local +Z doors are centered at 5 and 9 m. Half extents are (4, 5) and (9, 9) m. The existing full-size city remains the sole owner of the base abbey. The layer adds the crossing tower, both external churches and one corona. Preview omits physics. Play registers the generated roof boxes in settlement cover before weather setup. The layer exposes world-space weather_cover for B's preview refresh. The current preview weather collector reads valley_region.weather_cover separately. Verify that connection with B before claiming preview rain coverage.
+The runtime has one eclipsed sun. Its 11.8° disc and two dark-gold arcs follow the moving directional light. White-gold filaments pass behind moving clouds. At 18:00 the sun is 21° above the western horizon. The mainland opening aligns west with the cave exit. Night has stars and local lights without a moon.
 
-The opening caller retains visibility, camera and run state. The provider animates the body-specific cargo color for 1.2 s and restores it on exit. No clock, form, global shader or entry scene edits. No acceptance, promotion or archive.
+| Check | Evidence |
+| --- | --- |
+| Geometry | 3,646 triangles in the reduced ring and 2,400 in the sphere. The two arcs retain their open southwest quarter. |
+| Heraldry | The gables and banners use the shared standard A mesh. Its double flame belongs to the human crest. |
+| Gameplay | Seed 2485 exercised the mainland opening, single response, return and Water revisit. The mainland test scripts and spawn logic belong to the companion change. |
+| Visual review | [Latest paired captures and measurements](#reduced-eclipse-and-atmospheric-light--2026-12-24). The folders under `screenshots/review` stay local. |
+| Pending | [Fourth-ring playtest and expansion agreement](#decision-still-open). The earlier depths failure is recorded under [checks](#checks). |
+
+The dated sections preserve earlier experiments and their test results. The loose fragments, second light at night and earlier solar elevations were superseded.
+
+## Survey and integration
+
+The [mainland planner](../add-mainland-pcg/design.md) passes the complete descriptor, including its detail seed, to the [v1 provider](../../../scripts/pcg/ember/ember_landmarks.gd). The raised origin is the raw center plus 4.25 m. The survey sphere has a 7.5 m radius and an offset of (0, 36, −12) m from that origin.
+
+| Building | Local +Z door distance | XZ half extents |
+| --- | --- | --- |
+| Chapel | 5 m | 4 × 5 m |
+| Cathedral | 9 m | 9 × 9 m |
+
+The full-size city owns the base abbey. The layer adds the crossing tower, both external churches and the eclipsed sun. In play, the layer registers generated roof boxes in settlement cover before weather setup. Preview omits physics and collects the layer's world-space roof boxes in `valley_region.weather_cover`.
+
+The descriptor's corona center and radius are survey proxies. At runtime the opening checks the projected sky sphere, visible skyline and player core. The caller owns camera and run state. The provider animates the body-specific cargo color for 1.2 s and restores it on exit.
 
 ## Checks
 
@@ -13,6 +34,8 @@ Use the project console on Windows with these commands. Check exit status, scrip
 ```powershell
 $g = & ./tools/godot-path.ps1 -Console
 & $g --headless --path . --script res://tests/test_kingdom_ember.gd
+& $g --headless --path . --script res://tests/test_kingdom_ember_crest.gd
+& $g --headless --path . --script res://tests/test_island_lighting.gd
 & $g --headless --path . --script res://tests/test_kingdom_ember_capture.gd
 & $g --headless --path . --fixed-fps 60 --script res://tests/test_kingdom_ember_block.gd -- --all
 & $g --headless --path . --script res://tests/test_mainland_editor.gd -- --real
@@ -112,7 +135,7 @@ Headless kingdom_ember passed with radial bounds, open gap, normals and determin
 
 ## Eclipsed sun and first sight · 2026-12-24
 
-The daylight sphere subtends 11.8 degrees. The rig uses one direction for its position, the directional light and the moving shadows. It sets below the horizon before the moon takes over. The cave axis establishes west for each mainland map. Legacy plans without a cave use the gate approach. The clock runs during the crawl.
+The daylight sphere subtends 11.8 degrees. The rig uses one direction for its position, the directional light and the moving shadows. This intermediate version still had a moon. The [nightfall round](#extended-streamers-and-moonless-night--2026-12-24) removed it. The cave axis establishes west for each mainland map. Legacy plans without a cave use the gate approach. The clock runs during the crawl.
 
 * 自定义对比 20261224-171851-ember-orbit uses test_kingdom_ember_capture.gd mode eclipse with the project sky, seed 173, the same clear weather and an accelerated 06:00–24:00 camera sweep. Compared six paired views and checked 1920 × 1080, 24 fps, 4 s, seeks 0/47/95. The separate Forward+ probe passed paired brightening, recovery and blocked/unblocked sparks.
 * 自定义对比 20261224-172551-ember-lip uses test_mainland_play.gd -- --real --lip with an output directory. Both runs use seed 2485, the actual follow camera and fixed 60 fps. Rendering resumes at the lip for the last 48 frames. Compared 1920 × 1080 clips at 4/24/47 and verified board discovery and seeking. These are fixed-step captures, not frame-time benchmarks. Starting at 18:00 put the sun about 5 degrees past the capital. At 17:40 the normal crawl reaches the view at 17:59:45, within 0.063 degrees of the intended azimuth. The second pass also reduced cloud wash over the dark disc.
@@ -134,7 +157,7 @@ The 18:00 elevation increased from 16° to 21°. The initial mainland orbit pitc
 
 Real mainland_play, mainland_landmarks, island_lighting, check_resources and strict OpenSpec validation passed. Quick verification still stops at scripts/audio/sound_mix.gd:4 with four untranslated messages. doc_drift still reports primitive_jump_audio.gd, terrain_surface.gd and world_surface.gd.
 
-## Reduced eclipse and atmospheric light · 2026-12-24
+## Reduced eclipse and atmospheric light
 
 The Blender source and full OBJ remain in production/.local/ember/halo/20261224-183936. Run python -B tools/reduce_ember_halo.py with the full OBJ and a separate output OBJ. The meshoptimizer pass protects the torn ends and silhouette extrema, checks closed edges and compares two raster silhouettes. The game ring uses 3,646 of 12,152 triangles. Intersection over union measured 97.14% and 97.17% at 192 and 576 px disc diameters. SphereMesh now generates 2,400 triangles with 48 radial segments and 24 rings. The regression checks actual triangle budgets and angular coverage including triangle interiors.
 

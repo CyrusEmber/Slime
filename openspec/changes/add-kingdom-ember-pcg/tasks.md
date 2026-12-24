@@ -1,4 +1,6 @@
-[Verification, baseline failures and v1 handoff](verification.md). The depths regression remains red on the original and updated city. The automated portion of 3.3 passed. Playtest feedback and the expansion agreement are pending.
+[Current results and verification history](verification.md) · [Shared contract](design.md#shared-contract-v1) · [Opening design](../../../docs/design/world/opening.md)
+
+The original and updated city reproduced the same depths return failure. The automated portion of 3.3 passed. Playtest feedback and the expansion agreement are pending.
 
 ## 1. Public interface and generation
 
@@ -12,6 +14,8 @@
 - [x] 2.2 Implement the paired response. Check same-frame onset, return to ambient and body cleanup.
 - [x] 2.3 Follow project visual and hidden Windows checks. Run the new fixture plus kingdom, kingdom_stairs and kingdom_depths regressions. Fail on assertions. Record seeds, commands, views and limitations in this change.
 - [x] 2.4 Hand the real API to B for integrated opening verification. Review landmark failures in A-owned files. Keep user acceptance separate.
+- [x] 2.5 Verify standard A on the gables and banners, the two reduced arcs, sphere budget and continuous solar rim.
+- [x] 2.6 Check cloud occlusion, the moving key, noon exposure, sunset and moonless night with matched mainland captures. Confirm contact shadows and night scattering in Forward+.
 
 ## 3. Independent commoners' block prototype
 

@@ -20,4 +20,4 @@ The first view from the underground opening needs a recognizable destination. A 
 
 ## Impact
 
-AI A owns the landmark generator. [AI B](../add-mainland-pcg/proposal.md) owns the world plan, placement, spawn, visibility decision and integration. No new scenes, lore resolution, church simulation, combat changes or redesign of the royal depths. See [opening](../../../docs/design/world/opening.md) and [crest reference](../../../docs/design/world/last-ember.md).
+This change owns the landmark generator and the eclipsed sky. The companion change `add-mainland-pcg` owns the world plan, placement, spawn, visibility decision and entry integration. No new scenes, lore resolution, church simulation, combat changes or redesign of the royal depths. See [opening](../../../docs/design/world/opening.md) and [crest reference](../../../docs/design/world/last-ember.md).

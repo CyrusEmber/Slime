@@ -1,4 +1,4 @@
-# AI A — Kingdom and sacred landmarks
+# Kingdom, sacred landmarks and eclipsed sky
 
 ## Ownership
 
@@ -8,7 +8,7 @@ Use the existing kingdom build path exactly once. The new landmark layer augment
 
 ## Shared contract v1
 
-This section is the single interface definition for [B](../add-mainland-pcg/design.md). Freeze it for parallel work. Agree changes in both task lists before changing signatures. All values below are in memory. Use Godot world metres, Y up, XZ ground plane, integer IDs and unscaled world coordinates. No Node references in planning data.
+This section defines the interface between the landmark provider (A) and the mainland planner (B, `add-mainland-pcg`). Agree changes in both task lists before changing signatures. All values below are in memory. Use Godot world metres, Y up, XZ ground plane, integer IDs and unscaled world coordinates. No Node references in planning data.
 
 A provides `res://scripts/pcg/ember/ember_landmarks.gd` extending Node3D. Planning calls are pure and work headless without a scene tree. Inputs and outputs are treated as read-only.
 
