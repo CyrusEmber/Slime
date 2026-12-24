@@ -10,6 +10,7 @@ The runtime has one eclipsed sun. Its 11.8° disc and two dark-gold arcs follow 
 | Heraldry | The gables and banners use the shared standard A mesh. Its double flame belongs to the human crest. |
 | Gameplay | Seed 2485 exercised the mainland opening, single response, return and Water revisit. The mainland test scripts and spawn logic belong to the companion change. |
 | Visual review | [Latest paired captures and measurements](#reduced-eclipse-and-atmospheric-light). The folders under `screenshots/review` stay local. |
+| Repository checks | `./verify.ps1 -Quick -Spec add-kingdom-ember-pcg` passed on `ab54d6a`. Of 136 tests, 119 passed and 17 were skipped. Strict OpenSpec validation passed. Both generated scenes were current, all 965 localization entries passed and module ownership was complete. |
 | Pending | [Fourth-ring playtest and expansion agreement](#decision-still-open). The earlier depths failure is recorded under [checks](#checks). |
 
 The dated sections preserve earlier experiments and their test results. The loose fragments, second light at night and earlier solar elevations were superseded.
@@ -168,4 +169,7 @@ Matched 自定义对比 captures use the same mainland input and fixed 1080p60 1
 - 20261224-191500-ember-limb reduces the sphere, filters the surface gradients and samples foliage in three dimensions. At 360 one-degree intervals around the opening and clear discs, the first crossing of 155/255 luminance moved by at most 1 and 2 px respectively. Both rings of samples remained continuous. The midnight sky remained moonless.
 
 Forward+ shell probe luminance 0.381 → 0.484 → 0.594 → 0.381. Paired pulse, recovery and both depth checks passed. Kingdom mesh, mainland play, landmark and weather tests passed. The clips are deterministic comparisons, not frame time measurements.
-The Forward+ island lighting check initially sampled two sunlit patches after the change in solar azimuth. The shadow toggle showed that the rock casts toward the camera. Moved the 48 × 19 px samples to y=284 at x=460 and x=690 in the 1280 × 720 fixture. Thresholds unchanged. The shaded patch measured (0.358, 0.451, 0.525) and rose to (0.856, 0.659, 0.502) without shadows. The full GPU lighting test passed. Quick verification is blocked by four missing translations at scripts/audio/sound_mix.gd:4. The module ownership check still flags primitive_jump_audio.gd, terrain_surface.gd and world_surface.gd.
+
+The Forward+ island lighting check initially sampled two sunlit patches after the change in solar azimuth. The shadow toggle showed that the rock casts toward the camera. Moved the 48 × 19 px samples to y=284 at x=460 and x=690 in the 1280 × 720 fixture. Thresholds unchanged. The shaded patch measured (0.358, 0.451, 0.525) and rose to (0.856, 0.659, 0.502) without shadows. The full GPU lighting test passed.
+
+The four missing audio translations and three unowned scripts reported in the prior rounds were resolved before the final Quick run. The separate royal depths return test was outside that run.
