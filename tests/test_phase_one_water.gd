@@ -278,6 +278,9 @@ func _check_contact_gait(profile: Dictionary) -> void:
 		lanes.append(form.get_node("Slime"))
 	await _ticks(60)
 	var walker := lanes[0]
+	var rest_height: float = walker.body_extent(Vector3.UP) + walker.body_extent(Vector3.DOWN)
+	var rest_width: float = walker.body_extent(Vector3.BACK) + walker.body_extent(Vector3.FORWARD)
+	_check(rest_height < 0.93 and rest_width > 1.02, "gel_yields_under_weight")
 	# Track the same skin particles throughout the stroke. A whole-body
 	# shear displaces the crown relative to the equator in both directions.
 	var rest: PackedVector3Array = walker.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -293,6 +296,7 @@ func _check_contact_gait(profile: Dictionary) -> void:
 	var smooth_start: float = lanes[1].body_center().x
 	var drift := 0.0
 	var walk_gap := 0.0
+	var walk_height := 0.0
 	var run_gap := 0.0
 	var midway := 0.0
 	Input.action_press("move_right")
@@ -307,19 +311,42 @@ func _check_contact_gait(profile: Dictionary) -> void:
 		var gap: float = walker._lowest_point.y - walker.SKIN
 		if tick < 120:
 			walk_gap = maxf(walk_gap, gap)
+			walk_height += walker.body_extent(Vector3.UP) + walker.body_extent(Vector3.DOWN)
 		else:
 			run_gap = maxf(run_gap, gap)
 	Input.action_release("move_right")
 	var run: float = walker.body_center().x - midway
+	walk_height /= 120.0
+	print("idle_height_m=%.4f width_m=%.4f walk_height_m=%.4f" % [rest_height, rest_width, walk_height])
+	_check(walk_height > 0.8 and walk_height < 0.93, "walking_gel_stays_plump")
 	_check(midway - start > 2.0 and run > midway - start, "contact_stride")
 	_check(walk_gap < 0.03 and run_gap > 0.03, "run_lifts_belly")
 	_check(drift < 0.01, "no_propulsion_without_friction")
 	_check(lean < 0.05, "passive_upper_body")
 	print("peak_upper_offset_m=%.4f" % lean)
+	var turn_z: float = walker.body_center().z
+	var lateral := 0.0
+	var cross_stroke := 0.0
+	var overshoot := 0.0
+	var rebound := 0.0
 	Input.action_press("move_left")
-	await _ticks(60)
+	for tick in 60:
+		await physics_frame
+		lateral = maxf(lateral, absf(walker.body_center().z - turn_z))
+		cross_stroke = maxf(cross_stroke, absf(walker._side.x * walker._shear))
+		var points: PackedVector3Array = walker._points
+		var offset := _mean_x(points, crown) - _mean_x(points, equator)
+		if offset > overshoot:
+			overshoot = offset
+			rebound = 0.0
+		else:
+			rebound = minf(rebound, offset)
 	Input.action_release("move_left")
 	Input.action_release("roll")
+	print("reverse_lateral_m=%.5f cross_stroke=%.5f" % [lateral, cross_stroke])
+	_check(cross_stroke < 0.001 and lateral < 0.01, "reverse_stays_in_lane")
+	print("crown_overshoot_m=%.4f rebound_m=%.4f" % [overshoot, rebound])
+	_check(overshoot > 0.05 and rebound < -0.015, "crown_lags_then_rebounds")
 	var sample: Dictionary = walker.get_metrics()
 	_check(walker.body_velocity().x < 0.0 and sample.min_volume > 0.0
 			and sample.min_total_volume > 0.85, "reverse_loaded_stride")
@@ -343,6 +370,39 @@ func _check_contact_gait(profile: Dictionary) -> void:
 	_check(apex > 0.85 and walker.get_metrics().min_volume > 0.0, "charge_during_stride_hop")
 	print("walk_m=%.3f run_m=%.3f gap_m=%.3f/%.3f frictionless_m=%.5f" % [
 			midway - start, run, walk_gap, run_gap, drift])
+	await _check_corner_sway(profile, crown, equator)
+
+
+func _check_corner_sway(profile: Dictionary, crown: PackedInt32Array, equator: PackedInt32Array) -> void:
+	var floor_body := _add_floor(Vector3(0, -0.5, -60), Vector3(12, 1, 24))
+	var form := WaterForm.new()
+	form.setup(profile, Vector3(0, 0.53, -60), Vector3.ZERO, 1.0, {})
+	root.add_child(form)
+	var body := form.get_node("Slime") as SoftBody3D
+	await _ticks(60)
+	Input.action_press("roll")
+	Input.action_press("move_right")
+	await _ticks(42)
+	Input.action_release("move_right")
+	Input.action_press("move_back")
+	# After the right-angle turn, +X points out of the bend.
+	var outward := 0.0
+	var recoil := 0.0
+	for tick in 54:
+		await physics_frame
+		var offset := _mean_x(body._points, crown) - _mean_x(body._points, equator)
+		if tick < 30:
+			outward = maxf(outward, offset)
+		else:
+			recoil = minf(recoil, offset)
+	Input.action_release("move_back")
+	Input.action_release("roll")
+	var sample: Dictionary = body.get_metrics()
+	print("corner_outward_m=%.4f recoil_m=%.4f" % [outward, recoil])
+	_check(outward > 0.095 and recoil < -0.03, "corner_sway_and_recoil")
+	_check(sample.min_volume > 0.0 and sample.min_total_volume > 0.85, "corner_volume")
+	form.queue_free()
+	floor_body.queue_free()
 
 
 func _mean_x(points: PackedVector3Array, indices: PackedInt32Array) -> float:

@@ -7,7 +7,19 @@ signal pounced
 const SKIN := 0.029
 const FACE_TURN_RATE := TAU * 2.0
 const STRIDE_HZ := 3.0
+const STRIDE_TURN_TIME := 0.06
+const SWAY_OMEGA := 12.0
+const SWAY_DAMPING := 0.32
+const SWAY_STIFFNESS := 15500.0
+const CORNER_DAMPING := 0.19
+const CORNER_SHEAR_GAIN := 0.72
+const CORNER_RELEASE_RATE := 1.5
 const BELLY_ALIGNMENT_TIME := 0.05
+const GROUND_COMPLIANCE := 0.8
+const GROUND_YIELD_LIMIT := 0.11
+const GROUND_YIELD_TIME := 0.28
+const WALK_YIELD := 0.08
+const GROUND_RELEASE_RATE := 0.45
 const REST_POSE_TIME := 0.30
 const REST_RECOVERY_TIME := 0.45
 const REST_HEIGHTS := [1.0, 0.97, 0.90, 0.80, 0.75]
@@ -49,6 +61,11 @@ var _width := 1.0
 var _height := 1.0
 var _phase := 0.0
 var _stride := 0.0
+var _stride_load := 1.0
+var _last_travel := Vector3.ZERO
+var _corner_load := 0.0
+var _sway := Vector3.ZERO
+var _sway_speed := Vector3.ZERO
 var _effort := 0.0
 var _shear := 0.0
 var _belly := 0.0
@@ -59,6 +76,7 @@ var _jump_load := 0.0
 var _rider_load := 0.0
 var _rider_tick := -1
 var _rider_squash := 0.0
+var _ground_yield := 0.0
 var _jump_charging := false
 var _jump_charge := 0.0
 var _push_time := -1.0
@@ -259,17 +277,11 @@ func _control(vel: Vector3, delta: float) -> void:
 	var facing := guard_facing if bracing and not guard_facing.is_zero_approx() else dir
 	if not facing.is_zero_approx():
 		face_yaw = rotate_toward(face_yaw, atan2(facing.x, facing.z), FACE_TURN_RATE * delta)
-	if moving and _width >= 0.9 and not roof:
-		var side := Vector3.UP.cross(dir).normalized()
-		# Reversing a loaded stroke in one tick can invert the belly tetrahedra.
-		if absf(_shear) > 0.001:
-			var turn := _side.signed_angle_to(side, Vector3.UP)
-			var limit := FACE_TURN_RATE * delta
-			side = _side.rotated(Vector3.UP, clampf(turn, -limit, limit))
-		_side = side
-
 	# Opposing flanks require a different contraction from a low ceiling.
 	# Keep the axis while turning or releasing Ctrl inside a passage.
+	var can_turn := moving and _width >= 0.9 and not roof
+	if can_turn and squeeze:
+		_turn_belly(dir, delta, false)
 	var gap := 1.0
 	if not roof and (squeeze or _width < 0.9):
 		gap = _side_gap(dir)
@@ -290,6 +302,10 @@ func _control(vel: Vector3, delta: float) -> void:
 		_push_time = 0.0
 		# A stride already moving upward needs less extension for the same clearance.
 		_extension = STEP_EXTENSION - 0.02 * clampf(vel.y, -0.1, 0.8)
+		# Unfolding the wider stance supplies part of the step, especially
+		# on an upward stroke. Don't add the full extension on top of it.
+		_extension -= _ground_yield * lerpf(0.2, 0.96, smoothstep(0.62, 0.74, vel.y))
+		_ground_yield = 0.0
 		_stepping_over = true
 		_absorb_left = 0.0
 		jumping = true
@@ -301,6 +317,8 @@ func _control(vel: Vector3, delta: float) -> void:
 	# A hop may lift the belly clear during recovery.
 	var stepping: bool = moving and not (confined or wet or jumping) and (
 			on_stairs or sample.supported or _stride > 0.0)
+	if can_turn and not squeeze:
+		_turn_belly(dir, delta, stepping and not on_stairs and _stride > 0.0)
 	var running := stepping and Input.is_action_pressed("roll")
 	_effort = move_toward(_effort, float(running), 3.0 * delta)
 	var compression := 0.0
@@ -372,7 +390,7 @@ func _control(vel: Vector3, delta: float) -> void:
 		_phase = fmod(next_phase, TAU)
 		_stride = minf(1.0, _stride + delta * 8.5)
 		var reach := sin(_phase)
-		_shear = -lerpf(0.36, 0.53, _effort) * _stride * reach
+		_shear = -lerpf(0.36, 0.53, _effort) * _stride * reach * _stride_load
 		compression = lerpf(0.016, 0.078, _effort) * _stride * (1.0 - cos(_phase + TAU / 3.0))
 		compression += 0.10 * (1.0 - _stride)
 		# A loaded forward reach pushes the body backwards. Shorten the belly
@@ -428,7 +446,13 @@ func _control(vel: Vector3, delta: float) -> void:
 	var load := _rider_load if Engine.get_physics_frames() - _rider_tick <= 1 else 0.0
 	var yield_height := minf(0.10, load * 0.12)
 	_rider_squash = move_toward(_rider_squash, yield_height, delta * 0.72)
-	var compression_scale := 1.0 - _rider_squash
+	# Charge from the current standing shape without feeding the jump squash back into it.
+	if running or (jumping and _push_time >= 0.0):
+		_ground_yield = move_toward(_ground_yield, 0.0, delta * GROUND_RELEASE_RATE)
+	elif not (jumping and _push_time < 0.0):
+		var supported: bool = sample.supported and not (confined or wet or jumping or on_stairs or bracing)
+		_update_ground_yield(supported, moving, delta)
+	var compression_scale := (1.0 - _rider_squash) * (1.0 - _ground_yield)
 	cage.set_drive(_side, _width / sqrt(compression_scale), _height * compression_scale,
 			_shear, _belly, 0.0, belly_start, ground_normal, _belly_up, rest_height)
 	var pressure := minf(CONFINED_PRESSURE, _configured_pressure) if gap < 1.0 or roof else _configured_pressure
@@ -436,6 +460,109 @@ func _control(vel: Vector3, delta: float) -> void:
 	if confined or wading:
 		_handle_movement(dir, vel, squeeze_speed if squeeze or gap < 1.0 else target_speed, roof)
 	_absorb_rebound(vel, delta)
+	_sway_gel(dir, vel, delta, not (confined or wet or jumping or on_stairs or bracing))
+
+
+func _update_ground_yield(supported: bool, moving: bool, delta: float) -> void:
+	var target := 0.0
+	if supported and _rest_diameter > 0.0:
+		if moving:
+			# The belly stroke already shortens the body. Keep it out of the
+			# standing feedback loop and give firmer gel its full stride in turns.
+			target = WALK_YIELD
+			if get_meta(&"surface_material", &"gel") != &"water":
+				target *= 1.0 - _corner_load
+		else:
+			# Follow part of the measured compression. Widening both horizontal
+			# axes in set_drive preserves the target volume.
+			var span := body_extent(Vector3.UP) + _center.y - _lowest_point.y
+			var strain := maxf(0.0, 1.0 - span / _rest_diameter)
+			target = minf(GROUND_YIELD_LIMIT, GROUND_COMPLIANCE * strain)
+		# Hand over to the existing slope pose by its first ten-degree sample.
+		target *= smoothstep(cos(deg_to_rad(10.0)), 1.0, _belly_up.y)
+	_ground_yield = lerpf(_ground_yield, target, 1.0 - exp(-delta / GROUND_YIELD_TIME))
+	if is_zero_approx(_ground_yield):
+		_ground_yield = 0.0
+
+
+func _sway_gel(dir: Vector3, vel: Vector3, delta: float, enabled: bool) -> void:
+	if not enabled or _rest_diameter <= 0.0:
+		_corner_load = 0.0
+		_last_travel = Vector3.ZERO
+		_sway = Vector3.ZERO
+		_sway_speed = Vector3.ZERO
+		return
+	var travel := vel.slide(Vector3.UP)
+	var lost := _last_travel - travel
+	# Only excite the mode when braking or turning, not on each straight stride.
+	var speed := _last_travel.length()
+	_corner_load = move_toward(_corner_load, 0.0, CORNER_RELEASE_RATE * delta)
+	if speed > 0.35 and _last_travel.dot(dir) < speed * 0.96 and _last_travel.dot(lost) > 0.0:
+		# Hold the lateral part of the turn through the first recoil. A straight
+		# stop or reversal has no cross component, even at full speed.
+		var lateral := absf(_last_travel.cross(dir).y) / speed
+		_corner_load = maxf(_corner_load, smoothstep(0.1, 1.0, lateral))
+		_sway_speed += lost.limit_length(24.0 * delta)
+	_last_travel = travel if not dir.is_zero_approx() or speed > 0.35 else Vector3.ZERO
+	var damping := lerpf(SWAY_DAMPING, CORNER_DAMPING, _corner_load)
+	_sway_speed -= (_sway * SWAY_OMEGA + 2.0 * damping * _sway_speed) * SWAY_OMEGA * delta
+	_sway += _sway_speed * delta
+	if _sway.length_squared() < 0.000001:
+		return
+	var shear := (_sway / _rest_diameter).limit_length(0.08)
+	_apply_sway(shear * (1.0 + CORNER_SHEAR_GAIN * _corner_load))
+
+
+func _apply_sway(shear: Vector3) -> void:
+	var inv_radius := 2.0 / _rest_diameter
+	# Fade out above the contact patch so the belly remains free to grip.
+	var center := Vector3.ZERO
+	var weight := 0.0
+	for point in _points:
+		var r := (point - _center) * inv_radius
+		var w := smoothstep(-0.6, 0.05, r.y)
+		center += r * w
+		weight += w
+	if weight <= 0.0:
+		return
+	center /= weight
+	# Symmetric shear about the weighted center. The two first moments
+	# contribute opposite torques even when the shell is asymmetric.
+	var vertical := Vector3.ZERO
+	var lateral := Vector3.ZERO
+	for point in _points:
+		var r := (point - _center) * inv_radius
+		var w := smoothstep(-0.6, 0.05, r.y)
+		r -= center
+		vertical += r * (r.y * w)
+		lateral += r * (r.dot(shear) * w)
+	var gain := SWAY_STIFFNESS * total_mass * _rest_diameter / (weight * weight)
+	for i in _points.size():
+		var r := (_points[i] - _center) * inv_radius
+		var w := smoothstep(-0.6, 0.05, r.y)
+		r -= center
+		if w > 0.0:
+			apply_force(i, (lateral * r.y + vertical * r.dot(shear)) * (gain * w))
+
+
+func _turn_belly(dir: Vector3, delta: float, mid_stride: bool) -> void:
+	var side := Vector3.UP.cross(dir).normalized()
+	if mid_stride:
+		# Blend the stroke vector, including its length. Opposite inputs unload
+		# through zero instead of sweeping a loaded belly sideways.
+		var weight := 1.0 - exp(-delta / STRIDE_TURN_TIME)
+		var stroke := (_side * _stride_load).lerp(side, weight)
+		_stride_load = stroke.length()
+		if not stroke.is_zero_approx():
+			_side = stroke / _stride_load
+		return
+	_stride_load = 1.0
+	# Reversing a loaded stroke in one tick can invert the belly tetrahedra.
+	if absf(_shear) > 0.001:
+		var turn := _side.signed_angle_to(side, Vector3.UP)
+		var limit := FACE_TURN_RATE * delta
+		side = _side.rotated(Vector3.UP, clampf(turn, -limit, limit))
+	_side = side
 
 
 static func _slope_rest_height(normal: Vector3) -> float:
