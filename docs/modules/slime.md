@@ -2,6 +2,9 @@
 owner_files:
   - scripts/audio/game_audio.gd
   - scripts/audio/course_audio.gd
+  - scripts/audio/impact_audio.gd
+  - scripts/audio/primitive_jump_audio.gd
+  - scripts/audio/impact_resonance.gd
   - scripts/audio/adaptive_music.gd
   - scripts/audio/sound_mix.gd
   - scripts/audio/audio_editor.gd
@@ -18,6 +21,7 @@ owner_files:
   - scripts/slime_cargo.gd
   - scripts/slime_cargo_motion.gd
   - scripts/camera_follow.gd
+  - scripts/camera_shake.gd
   - assets/shaders/slime_jelly.gdshader
   - assets/shaders/slime_jelly.gdshaderinc
   - assets/shaders/slime_jelly_water.gdshader
@@ -61,6 +65,7 @@ The downhill component projects the applied gravity force onto the support plane
 - On release, a stationary slope pose blends in over 0.30 s and unfolds over 0.45 s on movement. Target normal height interpolates through 100%, 97%, 90%, 80% and 75% at 0°, 10°, 20°, 30° and 40°, capped there. Tangential expansion preserves target volume. Static support forces can orient the pose when steep contacts miss the ground rays. This fallback does not grant jump support. Check settled geometry, force balance and movement recovery with `./verify.ps1 slime_forces`.
 - Space loads the XPBD belly against the floor. At default full charge the target retains 65% of standing height with more compression below the face. Release extends the cage to 112% in 0.10 s and relaxes it over 0.15 s. A tap starts from the unloaded shape. Holding a direction sweeps the belly backward during extension. Contact supplies lift and horizontal traction without a central jump impulse. A press during a hop waits up to 0.8 s for support and a settled stroke. Floating clears pending jumps so Space cannot interrupt swimming. A brief contact gap during charging pauses the load for up to 0.10 s. The first jump landing uses at least 0.5 restitution.
 - A tap targets 118% of resting height to push off without a preload. F3 adjusts charge time, the compression curve and support checks. Contact and deformation determine takeoff speed.
+- Primitive's RMB pounce reuses the supported jump stroke at 55% preload and half extension. Release adds a single horizontal ground impulse scaled by unloaded mass. WASD at release overrides camera forward. No midair thrust. Space retains the normal stroke. See [island attacks](forms.md#island-water-attacks) and run `./verify.ps1 pounce phase_one_water`.
 - While afloat, WASD drives the submerged belly at 0.98 Hz. A backward sweep takes 11.5% of the cycle, followed by a slow forward reach. Each submerged point catches water according to its velocity relative to the current. The downward reaction and buoyancy produce the bob. Releasing input stops thrust immediately and lets the stroke relax while the body coasts. The [swimming replay](../../tools/probe_slime_swim.gd) checks the controller in the island lake.
 - Wading with ground contact, squeezing and confined passages retain velocity-target impulses. The shore fixture also uses impulses scaled by unloaded mass, so cargo changes acceleration. Diving adds a downward force.
 - On the forward reach, the belly shortens as the contact patch grows. The strongest push waits for solver support after a hop. Run `./verify.ps1 phase_one_water` to check floor seams, charged launch, walking, Shift transitions on a 3° incline, upper-body lean, reversal and the zero-friction control.

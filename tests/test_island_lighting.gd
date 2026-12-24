@@ -31,6 +31,8 @@ func _run() -> void:
 	_check("contact_ambient", env.ssao_enabled and env.ssao_radius < 0.5
 			and env.ssao_light_affect == 0.0 and env.ssao_ao_channel_affect == 0.0)
 	var grade: ShaderMaterial = rig._grade
+	_check("glow_scales", env.glow_normalized and env.get_glow_level(1) > 0.0
+			and env.get_glow_level(4) > 0.0)
 	var direction: Vector3 = rig.sun_direction()
 	_check("sunny_grade", is_equal_approx(grade.get_shader_parameter("clear_light"), 1.0))
 	if gpu:
@@ -59,6 +61,13 @@ func _check_day(island: Node, rig: Node) -> void:
 	var clock: Node = island.weather
 	var sun: DirectionalLight3D = rig._sun
 	var evening: Vector3 = rig.sun_direction()
+	_check("raised_evening_sun", is_equal_approx(evening.y, sin(deg_to_rad(21.0))))
+	var fx = rig._ember
+	var eye: Vector3 = island.camera.global_position
+	var distance := eye.distance_to(fx.orb.global_position)
+	_check("eclipse_light", fx.orb.visible and fx.halo.visible
+			and eye.direction_to(fx.orb.global_position).is_equal_approx(evening)
+			and is_equal_approx(fx.orb.mesh.radius * fx.orb.scale.x / distance, sin(deg_to_rad(5.9))))
 	var energy := sun.light_energy
 	var sunset_color := sun.light_color
 	var exposure: float = rig._environment.tonemap_exposure
@@ -69,11 +78,24 @@ func _check_day(island: Node, rig: Node) -> void:
 	clock.publish()
 	_check("fixed_hour", clock.hour() == 18.0 and evening.is_equal_approx(rig.sun_direction()))
 	clock.set_review_hour(6.0)
+	var dawn: Vector3 = rig.sun_direction()
+	_check("opposite_horizons", Vector2(dawn.x, dawn.z).normalized().is_equal_approx(
+			-Vector2(evening.x, evening.z).normalized()))
 	_check("cooler_dawn", sun.light_color.b > sunset_color.b)
 	clock.set_review_hour(7.0)
 	var morning: Vector3 = rig.sun_direction()
 	clock.set_review_hour(12.0)
 	var noon: Vector3 = rig.sun_direction()
+	var clear_key: float = rig._profile.key_energy * 1.06
+	var clear_fill: float = rig._profile.fill_energy * 1.06
+	_check("eclipse_noon", is_equal_approx(sun.light_energy, clear_key * 0.65)
+			and is_equal_approx(rig._environment.ambient_light_energy, clear_fill * 0.85))
+	var gain: Vector3 = rig.sky_material.get_shader_parameter("eclipse_gain")
+	_check("eclipse_sky", gain.x < gain.z and gain.z < 1.0)
+	island.set_weather("rainy")
+	_check("eclipse_clouds", sun.light_energy > rig._profile.key_energy * 1.06 * 0.65
+			and rig.sky_material.get_shader_parameter("eclipse_gain").z > gain.z)
+	island.set_weather("sunset")
 	_check("noon_exposure", rig._environment.tonemap_exposure < exposure)
 	var high_sun: Vector3 = rig.sky_material.get_shader_parameter("sun_transmission")
 	_check("noon_transmission", high_sun.z > transmission.z and high_sun.x > high_sun.z)
@@ -85,10 +107,14 @@ func _check_day(island: Node, rig: Node) -> void:
 	_check("moving_shadows", noon.y > maxf(morning.y, evening.y)
 			and Vector2(morning.x, morning.z).dot(Vector2(evening.x, evening.z)) < 0.0)
 	clock.set_review_hour(0.0)
-	var moon := sun.light_energy
-	_check("moon", moon > 0.0 and moon < energy and sun.light_color.b > sun.light_color.r)
+	_check("eclipse_set", not fx.orb.visible and not fx.halo.visible)
+	_check("night_scatter_off", rig._grade.get_shader_parameter("solar_source") == Vector3.ZERO)
+	_check("eclipse_night", rig.sky_material.get_shader_parameter("eclipse_gain") == Vector3.ONE)
+	_check("moonless", is_zero_approx(sun.light_energy) and rig.sun_direction().y < 0.0
+			and rig._environment.ambient_light_energy > 0.0)
 	island.set_weather("rainy")
-	_check("clouded_moon", clock.hour() == 0.0 and sun.light_energy < moon)
+	_check("moonless_rain", clock.hour() == 0.0 and is_zero_approx(sun.light_energy)
+			and rig._environment.ambient_light_energy > 0.0)
 	_check("rain_volume", rig._environment.volumetric_fog_enabled and rig._cloud_strength == 0.0)
 	island.set_weather("sunset")
 	_check("clear_volume_off", not rig._environment.volumetric_fog_enabled)
@@ -140,15 +166,17 @@ func _check_shore(island: Node, sun: DirectionalLight3D) -> void:
 	var image := await _frame()
 	if image == null:
 		return
-	# Same height band immediately to the left of the two shoreline rocks.
-	var exposed := _mean(image, Rect2i(460, 238, 48, 19))
-	var shaded := _mean(image, Rect2i(556, 238, 48, 19))
+	# At 18:00 the capital-facing sun casts the central shore rock's shadow
+	# toward the camera. Keep both sand samples on the same scanlines.
+	var shadow_patch := Rect2i(690, 284, 48, 19)
+	var exposed := _mean(image, Rect2i(460, shadow_patch.position.y, 48, 19))
+	var shaded := _mean(image, shadow_patch)
 	sun.shadow_enabled = false
 	var unshadowed := await _frame()
 	sun.shadow_enabled = true
 	if unshadowed == null:
 		return
-	var open := _mean(unshadowed, Rect2i(556, 238, 48, 19))
+	var open := _mean(unshadowed, shadow_patch)
 	print("SAND exposed=", exposed, " shaded=", shaded, " without_shadow=", open)
 	_check("cast_on_sand", (exposed - shaded).dot(LUMA) > 0.08 and (open - shaded).dot(LUMA) > 0.08)
 	_check("sky_fill", shaded.z > shaded.x and exposed.x > exposed.z)

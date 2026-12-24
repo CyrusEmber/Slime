@@ -18,6 +18,7 @@ const MAX_ELEVATION := PI * 4.0 / 9.0
 const MIN_ELEVATION := -MAX_ELEVATION
 
 var collision_exceptions: Array[RID] = []
+var shake := preload("res://scripts/camera_shake.gd").new()
 var _clearance := INF
 var _target: Node3D
 var _form_target := false
@@ -29,6 +30,9 @@ var _orbit_yaw := 0.0
 var _orbit_pitch := 0.0
 var _profile_transition: Tween
 
+func _init() -> void:
+	add_child(shake)
+
 func _ready() -> void:
 	if not _form_target:
 		_target = get_node_or_null(target_path) as SoftBody3D
@@ -36,6 +40,7 @@ func _ready() -> void:
 	_capture_mouse.call_deferred()
 
 func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
+	shake.clear()
 	_clearance = INF
 	_target = body
 	_form_target = false
@@ -46,6 +51,7 @@ func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
 
 ## Align station shortcuts with the forward approach to the trials.
 func reset_orbit() -> void:
+	shake.clear()
 	_clearance = INF
 	_orbit_yaw = 0.0
 	_orbit_pitch = 0.0

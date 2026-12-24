@@ -123,14 +123,14 @@ func _run() -> void:
 	if not is_instance_valid(family.home):
 		quit(1)
 		return
-	_check("home", family.follower == null and is_equal_approx(state.volume_ratio + family.home.volume, 1.2))
+	_check("home", family.residents.size() == 1 and is_equal_approx(state.volume_ratio + family.home.volume, 1.2))
 	await _shot("birth")
 	await _press(&"bowl_interact")
 	await _ticks(80)
 	_check("feed", not family.bowl_full and is_equal_approx(family.home.volume, 0.45)
 			and is_equal_approx(state.volume_ratio, 0.85) and bag.carried.is_empty())
 	await _press(&"core_interact")
-	_check("reserve", not family.preview and family.follower == null)
+	_check("reserve", not family.preview and family.residents.size() == 1)
 	await _ticks(ceili(family.settings.regrow_seconds * Engine.physics_ticks_per_second))
 	_check("no_repeat_split_goal", family._hint().is_empty())
 	await _shot("after_tutorial")
@@ -140,39 +140,36 @@ func _run() -> void:
 		await _ticks(24)
 	_check("optional_split", family._hint().is_empty())
 	await _press(&"core_interact")
-	_check("follow_preview", family.preview and family._hint().contains("follow"))
+	_check("second_home_preview", family.preview and family._hint().contains("2/3"))
 	await _press(&"core_interact")
 	await _ticks(59)
-	if not is_instance_valid(family.follower):
+	if family.residents.size() != 2:
 		quit(1)
 		return
-	var child := family.get_node("Follower")
+	var child := family.get_node("HomeSlime2")
 	var resident := family.get_node("HomeSlime")
 	await _check_brains("companions", [child, resident])
 	var remaining: float = state.volume_ratio
 	await _press(&"core_interact")
-	_check("full", not family.preview and is_equal_approx(remaining, 0.8)
-			and state.volume_ratio == remaining and child == family.follower and resident == family.home)
+	_check("reserve_after_second", not family.preview and is_equal_approx(remaining, 0.8)
+			and state.volume_ratio == remaining and child == family.residents[1] and resident == family.home)
 	await _shot("family")
 	await _gm_action("stone")
 	await _ticks(35)
-	_check("keep_roles", state.form_id == "stone" and child == family.follower and resident == family.home)
+	_check("keep_roles", state.form_id == "stone" and child == family.residents[1] and resident == family.home)
 	state.spawn("water", state.checkpoint)
 	await _ticks(40)
 	Input.action_press("crawl")
 	var entering := await _move(&"move_forward", func() -> bool:
 		return route.player.body_center().z < origin.z - 2.4, 900)
-	var gel: Node3D = child._body
-	var half_width := (gel.global_basis.transposed() * Vector3.RIGHT).length()
-	var wall_clearance := float(route.config.slot.width) * 0.5 - absf(child.position.x - origin.x)
-	_check("follow_slot", entering and child.position.z < origin.z and half_width <= wall_clearance + 0.001)
+	_check("stay_at_den", entering and child.position.distance_to(family._den) < 4.0)
 	await _shot("slot")
 	var away := await _move(&"move_forward", func() -> bool:
 		return route.player.body_center().z < origin.z - 4.75, 900)
 	Input.action_release("crawl")
 	await _ticks(40)
-	_check("follow", away and child.position.distance_to(route.player.body_center()) < 1.8
-			and resident.position.distance_to(family._bowl) < 1.7)
+	_check("both_stay", away and child.position.distance_to(family._den) < 4.0
+			and resident.position.distance_to(family._den) < 4.0)
 	await _shot("gather")
 	# The clay is left of the exit and the sunberries are on the right.
 	for i in 4:
@@ -189,17 +186,26 @@ func _run() -> void:
 	await _ticks(30)
 	await _press(&"bowl_interact")
 	await _ticks(90)
-	_check("home_again", clear and back and child.position.distance_to(route.player.body_center()) < 1.8
+	_check("home_again", clear and back and child.position.distance_to(family._den) < 4.0
 			and is_equal_approx(resident.volume, 0.55))
 	# Exercise the last partial meal, then try to feed the full resident again.
 	resident.grow(family.settings.initial_limit - resident.volume - family.settings.growth_per_berry * 0.5)
 	for i in 2:
 		bag.add_item("berry", route.player.body_center() + Vector3.FORWARD * 0.6)
 		_check("collect_meal", bag.collect_nearest())
+	# The first resident just ate. The next berry goes to its sibling.
+	_check("hungry_sibling", family.next_diner() == child)
+	await _press(&"bowl_interact")
+	await _ticks(120)
+	_check("second_meal", is_equal_approx(child.volume, 0.45))
 	await _press(&"bowl_interact")
 	await _ticks(90)
 	_check("grown", is_equal_approx(resident.volume, family.settings.initial_limit)
-			and not family.bowl_full and family._view._sign.text.contains("grown"))
+			and not family.bowl_full and family.next_diner() == child)
+	child.grow(family.settings.initial_limit - child.volume)
+	await _ticks(3)
+	bag.add_item("berry", route.player.body_center() + Vector3.FORWARD * 0.6)
+	_check("full_bowl_setup", bag.collect_nearest() and family._view._sign.text.contains("grown"))
 	var berries: int = bag.inventory_summary().counts.get("berry", 0)
 	await _press(&"bowl_interact")
 	_check("grown_no_waste", berries > 0 and bag.inventory_summary().counts.get("berry", 0) == berries
@@ -213,7 +219,7 @@ func _run() -> void:
 	_check("beyond_old_limit", state.volume_ratio > 1.2 and state.volume_ratio <= 1.8)
 	await _gm_action("stone")
 	_check("carry_after_change", state.form_id == "stone" and held == bag.inventory_summary().counts)
-	print("parent=", state.volume_ratio, " home=", resident.volume, " follower=", child.volume)
+	print("parent=", state.volume_ratio, " home=", resident.volume, " second=", child.volume)
 	quit(0 if _passed else 1)
 
 

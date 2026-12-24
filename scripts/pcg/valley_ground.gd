@@ -133,5 +133,7 @@ func _tile(parent: Node3D, field: Field, offset: Vector2i, playable: bool) -> vo
 		collision.scale = Vector3.ONE * Field.PITCH
 		var body := StaticBody3D.new()
 		body.name = "Terrain"
+		var surfaces := preload("res://scripts/environment/terrain_surface.gd")
+		body.set_meta(&"surface_sampler", surfaces.valley.bind(field, center))
 		body.add_child(collision)
 		tile.add_child(body)

@@ -1,0 +1,199 @@
+extends SceneTree
+
+const Entry := preload("res://scenes/play_test.tscn")
+const Rules := preload("res://scripts/gen/poi_regions.gd")
+const Provider := preload("res://tests/mainland_provider.gd")
+
+var island: Node3D
+var body: Node3D
+var frame: Transform3D
+var passed := true
+var closest := INF
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _check(condition: bool, label: String) -> void:
+	if not condition:
+		passed = false
+		push_error(label)
+
+
+func _run() -> void:
+	var capture := OS.get_cmdline_user_args().find("--lip")
+	if capture >= 0:
+		RenderingServer.render_loop_enabled = false
+	seed(2485)
+	var entry := Entry.instantiate()
+	island = entry.get_node("Islet")
+	var plan := Rules.new()
+	_check(plan.read_file(Rules.WORLD), "world")
+	var data := plan.draft()
+	data.valley.mode = "mainland"
+	if "--shoal" in OS.get_cmdline_user_args():
+		data.valley.terrain_seed = 76
+	_check(plan.parse(data), "mainland mode")
+	if "--real" not in OS.get_cmdline_user_args():
+		plan.valley.mainland.provider = Provider
+	island.pcg_plan = plan
+	island.playable = true
+	island.weather_seed_override = 2485
+	root.add_child(entry)
+	current_scene = entry
+	if not island.opening.layer:
+		push_error(plan.valley.mainland.error)
+		quit(1)
+		return
+	frame = plan.valley.mainland.cave.frame
+	body = island.course.player_state.body
+	for tick in 16:
+		await physics_frame
+	_check(not island.opening.responded and _local().z > 5, "sheltered start")
+	print("CAVE ", frame, " start=", _local(), " camera=", frame.affine_inverse() * island.camera.global_position)
+	var backwards := "--backwards" in OS.get_cmdline_user_args()
+	if backwards:
+		island.camera._orbit_yaw += PI
+	if await _walk(Vector2(0, -22)):
+		if capture >= 0:
+			var daylight := "--daylight" in OS.get_cmdline_user_args()
+			var nightfall := "--nightfall" in OS.get_cmdline_user_args()
+			if daylight:
+				island.set_weather("sunset")
+			RenderingServer.render_loop_enabled = true
+			for i in 48:
+				if daylight:
+					island.weather.set_review_hour(12.0 + 6.0 * smoothstep(8, 39, i))
+				if nightfall:
+					if i == 10:
+						island.set_weather("sunset")
+					island.weather.set_review_hour(18.0 + 6.0 * smoothstep(16, 42, i))
+				await RenderingServer.frame_post_draw
+				var file := OS.get_cmdline_user_args()[capture + 1] + "/%03d.png" % i
+				_check(root.get_texture().get_image().save_png(file) == OK, "lip frame")
+			if nightfall:
+				# Hold the old 45-degree midnight bearing even after removing the moon.
+				var sky := Camera3D.new()
+				root.add_child(sky)
+				sky.global_position = island.camera.global_position
+				sky.fov = 38
+				sky.look_at(sky.global_position + Vector3.UP - frame.basis.x)
+				sky.make_current()
+				for tick in 4:
+					await RenderingServer.frame_post_draw
+				var sky_file := OS.get_cmdline_user_args()[capture + 1] + "/sky.png"
+				_check(root.get_texture().get_image().save_png(sky_file) == OK, "midnight sky")
+				sky.free()
+			print("LIP_CAPTURE ", island.weather.hour(), " direction=", island._weather_rig.sun_direction())
+			unload_current_scene()
+			for tick in 5:
+				await process_frame
+			quit(0 if passed else 1)
+			return
+		for tick in 24:
+			await physics_frame
+		print("LIP ", _local(), " camera=", island.camera.global_position, " core=", body.body_surface_material().get_shader_parameter("cargo_sphere"))
+		if "--real" in OS.get_cmdline_user_args():
+			var west := -frame.basis.z
+			var light: Vector3 = island._weather_rig.sun_direction()
+			print("SUN hour=", island.weather.hour(), " west=", west, " light=", light, " eye=", island.camera.global_position,
+					" celestial=", island.opening.layer._effects.orb.global_position)
+			_check(Vector2(west.x, west.z).dot(Vector2(light.x, light.z).normalized()) > 0.999
+					and light.y > 0.0, "evening sun above capital")
+		if backwards:
+			_check(not island.opening.responded, "backwards exit")
+			island.camera._orbit_yaw -= PI
+			for tick in 30:
+				await physics_frame
+		_check(island.opening.responded, "outgoing follow view")
+		_check(await _walk(Vector2(0, 7)), "return to nest")
+		_check(closest > 1.0, "camera clearance")
+		if island.opening.layer is Provider:
+			_check(island.opening.layer.responses == 1 and island.opening.layer.builds == 1, "one call")
+	print("CAVE clearance=", closest, " end=", _local())
+	if passed:
+		await _loop()
+	if passed:
+		await _water_revisit()
+	unload_current_scene()
+	for tick in 5:
+		await process_frame
+	print("PASS_MAINLAND_PLAY=", passed)
+	quit(0 if passed else 1)
+
+
+func _loop() -> void:
+	for goal in [Vector2(4.45, 5), Vector2(4.45, -3), Vector2(0, -3), Vector2(0, 5)]:
+		if not await _walk(goal):
+			return
+	# Push against the slit before eating gel or acquiring Water.
+	if not await _walk(Vector2(4.6, 5)):
+		return
+	var direction: Vector3 = island.camera.movement_basis().inverse() * frame.basis.x
+	for pair in [["move_right", direction.x], ["move_left", -direction.x]]:
+		if pair[1] > 0.01:
+			Input.action_press(pair[0], pair[1])
+	for tick in 90:
+		await physics_frame
+	Input.action_release("move_right")
+	Input.action_release("move_left")
+	_check(_local().x > 4.8 and _local().x < 6.3, "primitive cannot pass the fissure")
+
+
+func _water_revisit() -> void:
+	var state = island.course.player_state
+	var bag = island.course.resources
+	if not await _walk(Vector2(-1.2, 5)):
+		return
+	for i in 12:
+		await physics_frame
+	print("HARVEST ", _local(), " reach=", bag.settings.reach_m)
+	_check(bag.eat_resource() and state.gel_time_left > 0, "eat reachable gel")
+	_check(bag.collect_nearest() and not state.water_preview().berries.is_empty(), "collect berry")
+	if not await _walk(Vector2(-3.8, 4)):
+		return
+	for i in 125:
+		await physics_frame
+	print("WATER at=", _local(), " amount=", state.water_amount, " digestion=", state.gel_time_left)
+	if not state.queue_water(state.water_preview(), true):
+		_check(false, state.water_requirement(state.water_preview(), true))
+		return
+	for i in 8:
+		await physics_frame
+	body = state.body
+	_check(state.form_id == "water", "learn water")
+	if not await _walk(Vector2(4.6, 5)):
+		return
+	Input.action_press("crawl")
+	if await _walk(Vector2(8.2, 5)):
+		_check(await _walk(Vector2(4, 5)), "leave fissure")
+	Input.action_release("crawl")
+	print("REVISIT ", _local(), " form=", state.form_id)
+
+
+func _local() -> Vector3:
+	return frame.affine_inverse() * body.body_center()
+
+
+func _walk(goal: Vector2) -> bool:
+	for tick in 1800:
+		await physics_frame
+		if not is_instance_valid(body) or body != island.course.player_state.body:
+			_check(false, "lost primitive")
+			return false
+		closest = minf(closest, island.camera.global_position.distance_to(body.body_center()))
+		var pos := _local()
+		var delta := goal - Vector2(pos.x, pos.z)
+		if delta.length() < 0.32:
+			for action in ["move_forward", "move_back", "move_left", "move_right"]:
+				Input.action_release(action)
+			return true
+		var direction: Vector3 = island.camera.movement_basis().inverse() * frame.basis * Vector3(delta.x, 0, delta.y).normalized()
+		for pair in [["move_forward", -direction.z], ["move_back", direction.z], ["move_left", -direction.x], ["move_right", direction.x]]:
+			if pair[1] > 0.01:
+				Input.action_press(pair[0], pair[1])
+			else:
+				Input.action_release(pair[0])
+	_check(false, "stuck at %s walking to %s" % [_local(), goal])
+	return false

@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "date": "2026-12-24",
+  "source": "Sound",
+  "purpose": "Primitive slime surface lift and landing layers",
+  "original_sha256": "57dafb7aae9013a4b0dcf8deb4d702fa9677ea5580112b3d5d8493afb9975c8a",
+  "edit": "tools/build_jump_surfaces.gd",
+  "selection": "Reassigned sections by ear. Takeoff uses the shorter high-passed cut of takes 1–3. Landing uses takes 2–4 with longer tails. Only edited game banks are distributed in the project.",
+  "request": {
+    "caption": {
+      "description": "Dry close-miked video game foley sample library, ten successive different materials. Each section has SIX individual isolated short impacts on that material, separated by absolute silence, about 0.8 seconds apart. First three are light brisk scuffs or flicks as something lifts off, last three are solid weighty landing impacts. Distinct natural texture of each surface. No vocals, music, ambience, shoe heels, room echo or electronics."
+    },
+    "seconds": 48,
+    "sections": [
+      {
+        "start": 0,
+        "end": 4.8,
+        "description": "Six separate foley one shots of fresh meadow grass blades rubbing and springing loose. Three light releases then three heavy hits, dry with silence between."
+      },
+      {
+        "start": 4.8,
+        "end": 9.6,
+        "description": "Six separate foley one shots of dry packed dirt, crumbly soil grains crunching under pressure. Three light releases then three heavy hits, dry with silence between."
+      },
+      {
+        "start": 9.6,
+        "end": 14.4,
+        "description": "Six separate foley one shots of loose fine dry beach sand sliding in little bursts. Three light releases then three heavy hits, dry with silence between."
+      },
+      {
+        "start": 14.4,
+        "end": 19.2,
+        "description": "Six separate foley one shots of flat granite slab, sharp dry stone taps with tiny grit. Three light releases then three heavy hits, dry with silence between."
+      },
+      {
+        "start": 19.2,
+        "end": 24,
+        "description": "Six separate foley one shots of hollow wooden floorboards, short woody knocks and creaky flex. Three light releases then three heavy hits, dry with silence between."
+      },
+      {
+        "start": 24,
+        "end": 28.8,
+        "description": "Six separate foley one shots of iron plate, short metallic clanks with a little rattle. Three light releases then three heavy hits, dry with silence between."
+      },
+      {
+        "start": 28.8,
+        "end": 33.6,
+        "description": "Six separate foley one shots of shallow pool, small clear water splashes and drops. Three light releases then three heavy hits, dry with silence between."
+      },
+      {
+        "start": 33.6,
+        "end": 38.4,
+        "description": "Six separate foley one shots of soft damp rubbery flesh, dull muffled soft impacts. Three light releases then three heavy hits, dry with silence between."
+      },
+      {
+        "start": 38.4,
+        "end": 43.2,
+        "description": "Six separate foley one shots of sticky wet jelly peeling and slapping. Three light releases then three heavy hits, dry with silence between."
+      },
+      {
+        "start": 43.2,
+        "end": 48,
+        "description": "Six separate foley one shots of thin ice, high crisp brittle crackles with a short crystalline tink. Three light releases then three heavy hits, dry with silence between."
+      }
+    ],
+    "seed": 87203
+  }
+}

@@ -239,6 +239,9 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 	land.layers |= IslandProps.SHORE_MASK
 	material.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
 	land.create_trimesh_collision()
+	var ground := land.get_child(0) as StaticBody3D
+	var surfaces := preload("res://scripts/environment/terrain_surface.gd")
+	ground.set_meta(&"surface_sampler", surfaces.island.bind(patches, float(environment.water.level)))
 
 func _bed_texture(size: Vector2) -> ImageTexture:
 	var side := roundi(size.x / 0.125)

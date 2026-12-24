@@ -22,7 +22,7 @@ LIB = ds['LIB']/'Peruvian/PeruvianOcarina/PSPO'
 names = ['Peruvian','Upper']
 
 
-def perform():
+def perform(*, duration=18):
     assert len(list(LIB.glob('*.wav')))==56
     # Use the stock SF2 zones and velocity split, anchored at sounding pitch.
     preset = ET.Element('DecentSampler',name='Peruvian')
@@ -50,8 +50,8 @@ def perform():
                     sample.set(field,str(int(sample.get(field))+shift))
         ds['load_state'](plugin,blank,preset)
         events=[(bytes(msg.copy(note=msg.note+shift).bytes()),t) for msg,t in prior['events']]
-        audio = plugin(events,duration=18,sample_rate=SR,num_channels=2,buffer_size=128).T
-        assert audio.shape==(18*SR,2) and .001<abs(audio).max()<1
+        audio = plugin(events,duration=duration,sample_rate=SR,num_channels=2,buffer_size=128).T
+        assert audio.shape==(duration*SR,2) and .001<abs(audio).max()<1
         sf.write(HERE/(name+'.wav'),audio,SR,subtype='FLOAT')
         print(name,abs(audio).max(),flush=True)
 

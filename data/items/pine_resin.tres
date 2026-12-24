@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "pine_resin"
+label = "Pine resin"
+category = "Treasure"
+description = "A sticky lump from a freshly sawn log."
+tags = PackedStringArray("material")
+mass_kg = 0.09
+radius_m = 0.135
+buoyancy_density = 1.25
+nutrition = 0
+model_id = "item_clay"
+tint = Color(0.89, 0.59, 0.19, 1)

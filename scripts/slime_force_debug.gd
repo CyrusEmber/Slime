@@ -66,7 +66,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _text(x: float, y: float, value: String, color := INK, px := 17) -> void:
-	draw_string(_font, Vector2(x, y), value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	draw_string(_font, Vector2(x, y), tr(value), HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
 
 func _row(y: float, title: String, value: String, color := INK) -> void:
@@ -96,9 +96,9 @@ func _draw() -> void:
 	_row(210, "抓地上限", "%.2f N" % grip, GRIP)
 	_row(238, "抓地利用率", "%.1f%%" % (100.0 * _sample.floor_usage / grip) if grip > 0.0001 else "—")
 	_row(266, "接触比例", "%.2f%%" % (100.0 * _sample.contact_fraction))
-	var direction := "上坡" if _down.length() > 0.0001 else "前向 (−Z)"
-	_row(294, direction + "速度", "%+.2f m/s" % _sample.com_velocity.dot(_axis) if not _normal.is_zero_approx() else "—")
-	_row(330, direction + "摩擦", "%+.2f N" % friction.dot(_axis), FRICTION)
+	var direction := tr("上坡" if _down.length() > 0.0001 else "前向 (−Z)")
+	_row(294, direction + tr("速度"), "%+.2f m/s" % _sample.com_velocity.dot(_axis) if not _normal.is_zero_approx() else "—")
+	_row(330, direction + tr("摩擦"), "%+.2f N" % friction.dot(_axis), FRICTION)
 	_text(20, 357, "近 5 秒    摩擦分量 / 上限 / 坡向重力大小", MUTED, 15)
 	_plot()
 	_text(20, 502, "静态地面接触  ·  虚线为上限" if grounded else "无静态地面接触", MUTED, 15)

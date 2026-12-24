@@ -56,7 +56,7 @@ func build(id: String) -> bool:
 		return false
 	var payment: Array = _bag.select_items(rule.costs)
 	if payment.is_empty():
-		_colony._notify("%s   ·   Need %s" % [id.capitalize(), _cost(rule)])
+		_colony._notify(tr("%s   ·   Need %s") % [tr(id.capitalize()), _cost(rule)])
 		return false
 	installed[id] = true
 	if not _bag.consume_items(payment):
@@ -72,7 +72,7 @@ func build(id: String) -> bool:
 func _cost(rule: Dictionary) -> String:
 	var needs := PackedStringArray()
 	for kind in rule.costs:
-		needs.append("%d %s" % [rule.costs[kind], _bag.item_label(kind)])
+		needs.append("%d %s" % [rule.costs[kind], tr(_bag.item_label(kind))])
 	return " + ".join(needs)
 
 
@@ -80,7 +80,7 @@ func pour(site := {}) -> bool:
 	var pool: bool = installed.has("nutrient_pool") if site.is_empty() else site.id == "nutrient_pool"
 	var amount: int = nutrition if site.is_empty() else site.nutrition
 	var color: Color = _tint if site.is_empty() else site.tint
-	if (site.is_empty() and not _colony.bowl_ready) or _colony._home_grown():
+	if (site.is_empty() and not _colony.bowl_ready) or _colony.all_grown():
 		return false
 	if not pool and amount > 0:
 		_colony._notify("The bowl is full")
@@ -109,7 +109,7 @@ func pour(site := {}) -> bool:
 			sites.show_food(site)
 		_colony.bowl_full = true
 		food_deposited.emit(item)
-		_colony._notify("Food added   ·   %d points" % points)
+		_colony._notify(tr("Food added   ·   %d points") % points)
 		return true
 	_colony._notify("Bring food to the pool" if pool else "Bring a sunberry or berry pulp")
 	return false
@@ -184,42 +184,42 @@ func refresh() -> void:
 
 
 func _guidance(near: bool, can_toggle: bool, sac: Dictionary) -> void:
-	var lines := PackedStringArray(["M   Build"])
+	var lines := PackedStringArray([tr("M   Build")])
 	var center: Vector3 = _colony.player.body.body_center()
 	if not sac.is_empty():
-		lines.append("Sac   %d / %d    H   Store    Y   Take" % [sac.storage.size(), _structures.storage_sac.capacity])
+		lines.append(tr("Sac   %d / %d    H   Store    Y   Take") % [sac.storage.size(), _structures.storage_sac.capacity])
 	var dish := sites.nearest(["bowl", "nutrient_pool"], center, _colony.settings.bowl_reach_m)
 	if not dish.is_empty():
-		lines.append("%s   %d   ·   V   Feed" % [dish.id.capitalize(), dish.nutrition])
+		lines.append(tr("%s   %d   ·   V   Feed") % [tr(dish.id.capitalize()), dish.nutrition])
 	if can_toggle:
 		var fire := closest_fire(center)
-		var verb := "Put out" if fire.lit else ("Relight" if fire.built else "Build and light")
+		var verb := tr("Put out") if fire.lit else (tr("Relight") if fire.built else tr("Build and light"))
 		for event in InputMap.action_get_events("campfire_toggle"):
 			var key := event.as_text()
 			if event is InputEventKey and event.physical_keycode != 0:
 				key = OS.get_keycode_string(event.get_physical_keycode_with_modifiers())
-			lines.append("%s   %s campfire" % [key, verb])
+			lines.append(tr("%s   %s campfire") % [key, verb])
 			break
 	var note: String = _bag.processing.message
 	if not note.is_empty():
-		lines.append(note)
+		lines.append(tr(note))
 	if near and sac.is_empty() and installed.has("gel_nest"):
 		if installed.has("storage_sac"):
-			var top := "Empty" if storage.is_empty() else str(_bag.item_label(storage.back().kind))
-			lines.append("Sac   %d / %d   ·   %s     H   Store    Y   Take" % [
+			var top := tr("Empty") if storage.is_empty() else tr(_bag.item_label(storage.back().kind))
+			lines.append(tr("Sac   %d / %d   ·   %s     H   Store    Y   Take") % [
 					storage.size(), _structures.storage_sac.capacity, top])
 		else:
-			lines.append("H   Build sac   ·   " + _cost(_structures.storage_sac))
+			lines.append(tr("H   Build sac   ·   ") + _cost(_structures.storage_sac))
 		if installed.has("nutrient_pool"):
-			var action := "Fully grown" if _colony._home_grown() else "V   Pour"
-			lines.append("Pool   %d / %d     %s" % [nutrition, _structures.nutrient_pool.capacity, action])
+			var action := tr("Fully grown") if _colony.all_grown() else tr("V   Pour")
+			lines.append(tr("Pool   %d / %d     %s") % [nutrition, _structures.nutrient_pool.capacity, action])
 		else:
-			lines.append("U   Upgrade bowl   ·   " + _cost(_structures.nutrient_pool))
+			lines.append(tr("U   Upgrade bowl   ·   ") + _cost(_structures.nutrient_pool))
 		if bed.is_empty():
-			lines.append("K   Plant bed   ·   " + _cost(_structures.mycelium_bed))
+			lines.append(tr("K   Plant bed   ·   ") + _cost(_structures.mycelium_bed))
 		else:
-			lines.append("Mushroom bed   ·   %d s" % ceili(bed.wait) if bed.wait > 0 else "E   Pick mushrooms")
+			lines.append(tr("Mushroom bed   ·   %d s") % ceili(bed.wait) if bed.wait > 0 else tr("E   Pick mushrooms"))
 	elif near and sac.is_empty():
-		lines.append("H   Line nest   ·   " + _cost(_structures.gel_nest))
+		lines.append(tr("H   Line nest   ·   ") + _cost(_structures.gel_nest))
 	_hint.visible = not lines.is_empty() and not _colony.preview
 	_hint.text = "\n".join(lines)

@@ -1,0 +1,2903 @@
+# SlimeGame UI
+msgid ""
+msgstr ""
+"Project-Id-Version: SlimeGame 1.0\n"
+"Language: zh_CN\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Slime Playground"
+msgstr "史莱姆训练场"
+
+msgid "A soft body that can squeeze through narrow gaps."
+msgstr "柔软的身体可以挤过狭窄的缝隙。"
+
+msgid "Rigid plates protect a gel core."
+msgstr "坚硬的甲片保护着凝胶核心。"
+
+msgid "A solid body that rolls without jumping."
+msgstr "坚实的身体可以滚动，无法跳跃。"
+
+msgid "A light, soft body with a hot interior."
+msgstr "身体轻盈柔软，内部炽热。"
+
+msgid "A rigid body that floats when empty."
+msgstr "坚硬的身体在空载时能浮在水面上。"
+
+msgid "A soft body of clear, unspecialized gel."
+msgstr "由透明凝胶构成的柔软身体，尚未分化。"
+
+msgid "1  Start pad"
+msgstr "1  起点平台"
+
+msgid "2  Drop ledge"
+msgstr "2  跌落平台"
+
+msgid "3  Low wall"
+msgstr "3  矮墙"
+
+msgid "4  Squeeze slot"
+msgstr "4  挤压窄缝"
+
+msgid "5  Crawl tunnel"
+msgstr "5  爬行隧道"
+
+msgid "6  Downhill slope"
+msgstr "6  下坡"
+
+msgid "7  Step"
+msgstr "7  台阶"
+
+msgid "8  Uphill ramp"
+msgstr "8  上坡"
+
+msgid "负责计算碰撞和软体形变的物理后端。\nJolt 的软体模拟通常更稳定，切换引擎需要重启游戏。"
+msgstr "负责计算碰撞和软体形变的物理后端。\nJolt 的软体模拟通常更稳定，切换引擎需要重启游戏。"
+
+msgid "\nBring lake clay back to the kiln   |   G Use kiln"
+msgstr "\n把湖泥带回窑炉   |   G 烧制"
+
+msgid "\nCarrying %s"
+msgstr "\n携带 %s"
+
+msgid "\nEmpty"
+msgstr "\n空"
+
+msgid "      Nutrition   %d"
+msgstr "      营养   %d"
+
+msgid "   Space Jump"
+msgstr "   空格 跳跃"
+
+msgid "   Space Jump   Ctrl Squeeze / Dive"
+msgstr "   空格 跳跃   Ctrl 挤压 / 下潜"
+
+msgid "   ·   C  Eat "
+msgstr "   ·   C  吃下"
+
+msgid "   ·   Gel %.1f s"
+msgstr "   ·   凝胶 %.1f 秒"
+
+msgid "   ·   Ready"
+msgstr "   ·   已完成"
+
+msgid "  %d   %s"
+msgstr "  %d   %s"
+
+msgid "  /  Aim at open space"
+msgstr "  /  请瞄准空旷处"
+
+msgid " (crawl)"
+msgstr "（爬行）"
+
+msgid " Primitive can eat one even at full volume."
+msgstr "原始形态在体积已满时也能吃一颗。"
+
+msgid " Wait for the current oil reaction to finish."
+msgstr "请等待当前油脂反应结束。"
+
+msgid " · 锁"
+msgstr " · 锁"
+
+msgid "%+.1f 半音"
+msgstr "%+.1f 半音"
+
+msgid "%.1f × %.1f 米　·　%s"
+msgstr "%.1f × %.1f 米　·　%s"
+
+msgid "%.1f 米"
+msgstr "%.1f 米"
+
+msgid "%d local / %d imported (read-only)"
+msgstr "本地 %d 项 / 导入 %d 项（只读）"
+
+msgid "%s   %d   ·   V   Feed"
+msgstr "%s   %d   ·   V   喂食"
+
+msgid "%s   %s campfire"
+msgstr "%s   %s营火"
+
+msgid "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat"
+msgstr "%s   |   WASD 移动%s   F 切换   E 拾取   Q 吐出   C 进食"
+
+msgid "%s   ·   Need %s"
+msgstr "%s   ·   需要 %s"
+
+msgid "%s  %d m"
+msgstr "%s  %d 米"
+
+msgid "%s  /  %s\nSlime density %.2f× water   %+.2f m"
+msgstr "%s  /  %s\n史莱姆密度为水的 %.2f 倍   %+.2f 米"
+
+msgid "%s  ·  %.1f s  ·  Water wind: %s"
+msgstr "%s  ·  %.1f 秒  ·  水体风源：%s"
+
+msgid "%s  ·  %.2f 秒"
+msgstr "%s  ·  %.2f 秒"
+
+msgid "%s has no global ShapeFFT."
+msgstr "%s 未启用全局 ShapeFFT。"
+
+msgid "*.wav,*.ogg,*.mp3 ; 音频文件"
+msgstr "*.wav,*.ogg,*.mp3 ; 音频文件"
+
+msgid "100% uses Beach strength 0.5 and River strength 0.3. Does not affect shoreline foam."
+msgstr "100% 时海滩强度为 0.5，河流为 0.3。不影响岸线泡沫。"
+
+msgid "9  /  Start forms and kiln"
+msgstr "9  /  开始形态与窑炉试炼"
+
+msgid "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look / poke"
+msgstr "9  西侧平台  /  形态、背包和窑炉\nT  天气     1  岸边     2  史莱姆落水\n3  原木竖落     4  原木横落\n5  尾流     6  史莱姆密度     7  相机\nR  重置岛屿     F1  隐藏操作\nWASD  移动   鼠标  观察 / 戳碰"
+
+msgid "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look / poke\nE  Swallow   Q  Spit where you look   8  Drop trial"
+msgstr "9  西侧平台  /  形态、背包和窑炉\nT  天气     1  岸边     2  史莱姆落水\n3  原木竖落     4  原木横落\n5  尾流     6  史莱姆密度     7  相机\nR  重置岛屿     F1  隐藏操作\nWASD  移动   鼠标  观察 / 戳碰\nE  吞入   Q  向前吐出   8  投放测试"
+
+msgid "A %.2f%%　B %.2f%%　空地 %d%%"
+msgstr "A %.2f%%　B %.2f%%　空地 %d%%"
+
+msgid "A golden fruit rich in oil."
+msgstr "富含油脂的金色果实。"
+
+msgid "A jade-glazed ring fired from clay in the village kiln."
+msgstr "村中陶窑用黏土烧制的青釉陶环。"
+
+msgid "A nugget knocked out of the seam between the mine rails."
+msgstr "从矿轨间的矿脉震落的一块自然铜。"
+
+msgid "A pearl recovered from the basket at the end of the pier."
+msgstr "从码头尽头的网笼里捞出的珍珠。"
+
+msgid "A piece of golden resin trapped in the granary drain."
+msgstr "卡在粮仓排水沟里的一块金色树脂。"
+
+msgid "A reusable grinding stone. Roll in water form to crush food without losing the stone."
+msgstr "可反复使用。用水形态滚动磨碎食物，磨石不会消耗。"
+
+msgid "A rich mixture of fruit and flour for the nutrient pool."
+msgstr "由水果和面粉调成的营养糊，可倒入营养池。"
+
+msgid "A small drop of fresh water. Absorb it in water form to grow."
+msgstr "一滴淡水。水形态吸收后可以长大。"
+
+msgid "A sticky lump from a freshly sawn log."
+msgstr "从刚锯开的原木上收集的黏稠松脂。"
+
+msgid "A toasted oatcake. Eat in primitive form to grow."
+msgstr "烤香的燕麦饼。用原始形态吃下后可以长大。"
+
+msgid "A 的占比"
+msgstr "A 的占比"
+
+msgid "Abbey   ·   Turn right beside the altar for the sanctuary"
+msgstr "修道院   ·   在祭坛旁右转前往圣所"
+
+msgid "AbsorptionLod"
+msgstr "吸收层"
+
+msgid "Active   ·   %s"
+msgstr "当前   ·   %s"
+
+msgid "Active   ·   Island"
+msgstr "当前   ·   岛屿"
+
+msgid "Active simulation layers"
+msgstr "启用的模拟层"
+
+msgid "Add"
+msgstr "添加"
+
+msgid "Advanced"
+msgstr "高级"
+
+msgid "Advanced FFT"
+msgstr "高级 FFT"
+
+msgid "Aim at a placed bowl"
+msgstr "请瞄准已放置的食盆"
+
+msgid "Albedo · RGBA"
+msgstr "反照率 · RGBA"
+
+msgid "AlbedoLod"
+msgstr "反照率层"
+
+msgid "Alignment"
+msgstr "方向一致性"
+
+msgid "Alpha"
+msgstr "透明度"
+
+msgid "Already occupied"
+msgstr "位置已被占用"
+
+msgid "Ambient"
+msgstr "环境光"
+
+msgid "Angular drag"
+msgstr "角阻力"
+
+msgid "Anisotropy"
+msgstr "各向异性"
+
+msgid "Apply & Reset Slime"
+msgstr "应用并重置史莱姆"
+
+msgid "Apply per-band chop and time scales"
+msgstr "按频段设置波峰陡度与时间倍率"
+
+msgid "Apply to ocean"
+msgstr "应用至海洋"
+
+msgid "Areas"
+msgstr "区域"
+
+msgid "Armor"
+msgstr "铠甲"
+
+msgid "Armored Stone"
+msgstr "石甲"
+
+msgid "Assimilate Water"
+msgstr "同化水形态"
+
+msgid "Attenuation"
+msgstr "衰减"
+
+msgid "Audio…"
+msgstr "音频…"
+
+msgid "Auto"
+msgstr "自动"
+
+msgid "B  Inspect life core   ·   Refill in shallows and carry a Sunberry"
+msgstr "B  查看生命核心   ·   在浅水区补水并携带阳光莓"
+
+msgid "B  Inspect the life core"
+msgstr "B  查看生命核心"
+
+msgid "Backpack full   ·   The sunberry will stay on the leaf"
+msgstr "背包已满   ·   阳光莓会留在叶片上"
+
+msgid "Bag empty or sac full"
+msgstr "背包为空或储物囊已满"
+
+msgid "Band"
+msgstr "频段"
+
+msgid "Beach"
+msgstr "海滩"
+
+msgid "Berry pulp"
+msgstr "果浆"
+
+msgid "Blend"
+msgstr "渐变"
+
+msgid "Blend time"
+msgstr "过渡时间"
+
+msgid "Blizzard"
+msgstr "暴风雪"
+
+msgid "Blue"
+msgstr "蓝"
+
+msgid "Body changed. Inspect again."
+msgstr "身体已变化，请重新查看。"
+
+msgid "Bounce pad"
+msgstr "弹跳垫"
+
+msgid "Bowl"
+msgstr "食盆"
+
+msgid "Bowl   ·   Fire lake clay in the kiln and bring the shell"
+msgstr "食盆   ·   在窑炉烧制湖泥，带回陶壳"
+
+msgid "Bowl   ·   Full"
+msgstr "食盆   ·   已满"
+
+msgid "Bowl   ·   V  Feed"
+msgstr "食盆   ·   V  喂食"
+
+msgid "Bowl placed   ·   V to leave a sunberry or pulp"
+msgstr "食盆已放置   ·   按 V 放入阳光莓或果浆"
+
+msgid "Break the rock wall"
+msgstr "撞破石墙"
+
+msgid "Bring a sunberry or berry pulp"
+msgstr "请带一颗阳光莓或一份果浆"
+
+msgid "Bring an item to store"
+msgstr "请带上要存放的物品"
+
+msgid "Bring food to the pool"
+msgstr "请带食物到营养池"
+
+msgid "Build"
+msgstr "建造"
+
+msgid "Build a gel nest first"
+msgstr "请先建造凝胶巢"
+
+msgid "Build and light"
+msgstr "建造并点燃"
+
+msgid "Build near the home den"
+msgstr "请建在初始巢穴附近"
+
+msgid "Buoyancy"
+msgstr "浮力"
+
+msgid "CONTAINER"
+msgstr "容器"
+
+msgid "Camera"
+msgstr "相机"
+
+msgid "Campfire"
+msgstr "营火"
+
+msgid "Carry %d Sunberry"
+msgstr "携带 %d 颗阳光莓"
+
+msgid "Castle"
+msgstr "城堡"
+
+msgid "Caustics"
+msgstr "焦散"
+
+msgid "Cell opened"
+msgstr "牢门已打开"
+
+msgid "Cellar   ·   Touch the web with Fire"
+msgstr "地窖   ·   用火形态接触蛛网"
+
+msgid "Center X"
+msgstr "中心 X"
+
+msgid "Center Y"
+msgstr "中心 Y"
+
+msgid "Center Z"
+msgstr "中心 Z"
+
+msgid "Charge Curve Exponent"
+msgstr "蓄力曲线指数"
+
+msgid "Charged Jump"
+msgstr "蓄力跳跃"
+
+msgid "Check carried Sunberry"
+msgstr "请检查背包中的阳光莓"
+
+msgid "Chia gel"
+msgstr "奇亚凝胶"
+
+msgid "Chia gel  /  B Core  /  Water + Ctrl"
+msgstr "奇亚凝胶  /  B 核心  /  水形态 + Ctrl"
+
+msgid "Chia seed"
+msgstr "奇亚籽"
+
+msgid "Choose dry land"
+msgstr "请选择干燥的地面"
+
+msgid "Chop"
+msgstr "波峰陡度"
+
+msgid "Chop scale"
+msgstr "波峰倍率"
+
+msgid "Clamp"
+msgstr "限幅"
+
+msgid "Clay   ·   Return up the ramp to the market smithy   ·   G  Fire"
+msgstr "湖泥   ·   沿坡道返回集市铁匠铺   ·   G  烧制"
+
+msgid "Clear"
+msgstr "晴天"
+
+msgid "Click / Enter   Place\nEsc / M / Right click   Close"
+msgstr "左键 / 回车   放置\nEsc / M / 右键   关闭"
+
+msgid "Clip surface"
+msgstr "裁剪水面"
+
+msgid "ClipLod"
+msgstr "裁剪层"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "Cloudy"
+msgstr "多云"
+
+msgid "Cold Clear"
+msgstr "晴冷"
+
+msgid "Companion in the way"
+msgstr "有同伴挡住了位置"
+
+msgid "Confirm?"
+msgstr "确认？"
+
+msgid "Cooling"
+msgstr "降温"
+
+msgid "Core   ·   Return to the den to use it"
+msgstr "请回到巢穴使用核心"
+
+msgid "Core %s    ·    Home %d/%d\nSunberry  %d     Clay  %d     Shell  %d"
+msgstr "核心 %s    ·    家园 %d/%d\n阳光莓  %d     湖泥  %d     陶壳  %d"
+
+msgid "Core awakened   ·   X to preview your first split"
+msgstr "核心已觉醒   ·   按 X 预览首次分裂"
+
+msgid "Core ready   ·   Return to the den"
+msgstr "核心已就绪   ·   返回巢穴"
+
+msgid "Cork"
+msgstr "软木"
+
+msgid "Could not load %s"
+msgstr "无法载入 %s"
+
+msgid "Could not read settings (%s)."
+msgstr "无法读取设置（%s）。"
+
+msgid "Could not reset the scene (%s)."
+msgstr "无法重置场景（%s）。"
+
+msgid "Could not save settings (%s)."
+msgstr "无法保存设置（%s）。"
+
+msgid "Courant"
+msgstr "库朗数"
+
+msgid "Coverage"
+msgstr "覆盖率"
+
+msgid "Crawl"
+msgstr "爬行"
+
+msgid "Crops in the way"
+msgstr "这里有作物"
+
+msgid "Crushed sunberries. Leave the pulp in the bowl or mix it with flour."
+msgstr "压碎的阳光莓。可放进食盆，也可与面粉混合。"
+
+msgid "Ctrl  /  Tunnel"
+msgstr "Ctrl  /  隧道"
+
+msgid "Cube"
+msgstr "立方体"
+
+msgid "Cull tiles"
+msgstr "剔除区块"
+
+msgid "Custom"
+msgstr "自定义"
+
+msgid "Damping"
+msgstr "阻尼"
+
+msgid "Damping Coefficient"
+msgstr "阻尼系数"
+
+msgid "Defaults"
+msgstr "默认值"
+
+msgid "Den"
+msgstr "巢穴"
+
+msgid "Depth · m"
+msgstr "深度 · 米"
+
+msgid "Direct"
+msgstr "直射光"
+
+msgid "Direction"
+msgstr "风向"
+
+msgid "Disable dynamic soft shadows for manual soft size."
+msgstr "关闭动态软阴影后可手动设置软阴影大小。"
+
+msgid "Downhill"
+msgstr "下坡"
+
+msgid "Drive boat · WASD"
+msgstr "驾驶小船 · WASD"
+
+msgid "Drizzle"
+msgstr "小雨"
+
+msgid "Drop into shallow water to soak into edible chia gel. Water form can soak it inside the body."
+msgstr "放入浅水中可泡成能吃的奇亚凝胶。水形态也可在体内浸泡。"
+
+msgid "Dynamic soft"
+msgstr "动态软阴影"
+
+msgid "Dynamic waves"
+msgstr "动态波浪"
+
+msgid "E   Pick mushrooms"
+msgstr "E   采蘑菇"
+
+msgid "E   Take the sunberry your home slime brought back"
+msgstr "E   拾取家园史莱姆带回的阳光莓"
+
+msgid "E  Collect fired shell"
+msgstr "E  取出陶壳"
+
+msgid "E  Collect the fired shell"
+msgstr "E  取出陶壳"
+
+msgid "Easing"
+msgstr "雨势减弱"
+
+msgid "Eat chia gel in Primitive"
+msgstr "用原始形态吃下奇亚凝胶"
+
+msgid "Eat in Primitive to hold water longer, then inspect the life core. Also binds nest materials."
+msgstr "原始形态吃下后能延长保水时间，再查看生命核心。也能用于建造家园。"
+
+msgid "Eat it to grow or leave it in the bowl for a young slime."
+msgstr "吃下后长大，也可放在食盆里喂养幼体。"
+
+msgid "Eat more   ·   Need %d volume to split"
+msgstr "再吃一点   ·   分裂需要 %d 体积"
+
+msgid "Empty"
+msgstr "空"
+
+msgid "Empty or incompatible slot."
+msgstr "存档为空或不兼容。"
+
+msgid "Energy"
+msgstr "能量"
+
+msgid "Environment"
+msgstr "环境"
+
+msgid "F3   GM Menu   ·   Resonance unlocked"
+msgstr "F3   调试菜单   ·   共鸣已解锁"
+
+msgid "F3   Select Resonance"
+msgstr "F3   选择共鸣形态"
+
+msgid "F3  Rebuild Water   ·   Hold Ctrl to squeeze through the gap"
+msgstr "F3  重构水形态   ·   按住 Ctrl 穿过缝隙"
+
+msgid "F3  Slime Physics"
+msgstr "F3  史莱姆物理"
+
+msgid "F7   区域编辑"
+msgstr "F7   区域编辑"
+
+msgid "F7   开始试玩"
+msgstr "F7   开始试玩"
+
+msgid "F7 试玩当前布局　·　重开项目恢复王国地图"
+msgstr "F7 试玩当前布局　·　重开项目恢复王国地图"
+
+msgid "FOOD"
+msgstr "食物"
+
+msgid "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms"
+msgstr "帧率  %d     帧耗时  %.2f ms\n物理  %.2f ms\nCPU 渲染  %.2f ms\nGPU 渲染  %s ms"
+
+msgid "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms"
+msgstr "帧率  --     帧耗时  -- ms\n物理  -- ms\nCPU 渲染  -- ms\nGPU 渲染  -- ms"
+
+msgid "FRUIT"
+msgstr "水果"
+
+msgid "Fade rate"
+msgstr "消散速率"
+
+msgid "Falloff"
+msgstr "衰减"
+
+msgid "Far smooth"
+msgstr "远处平滑度"
+
+msgid "Feather"
+msgstr "羽化"
+
+msgid "Fed    ·    Home slime grew to %d"
+msgstr "喂食成功   ·   家园史莱姆长到了 %d"
+
+msgid "Feeding bowl"
+msgstr "食盆"
+
+msgid "Fields"
+msgstr "场参数"
+
+msgid "Find flatter ground"
+msgstr "请选择平坦的地面"
+
+msgid "Fine fungal threads. Mix with gel to prepare a growing medium."
+msgstr "细密的菌丝。与凝胶混合可制成培养基。"
+
+msgid "Fire"
+msgstr "火"
+
+msgid "Fire   ·   %s   %d%%"
+msgstr "火焰   ·   %s   %d%%"
+
+msgid "Fire it in the kiln to make a shell, or keep it for the resonance form."
+msgstr "放入窑炉烧成陶壳，也可留作制作共鸣形态的材料。"
+
+msgid "Fire slime"
+msgstr "火史莱姆"
+
+msgid "Fired shell"
+msgstr "陶壳"
+
+msgid "Fired shell collected"
+msgstr "已取出陶壳"
+
+msgid "Firing clay"
+msgstr "正在烧制湖泥"
+
+msgid "Float"
+msgstr "上浮"
+
+msgid "Float near the lake surface as water"
+msgstr "用水形态浮至湖面附近"
+
+msgid "Flour"
+msgstr "面粉"
+
+msgid "Flow X"
+msgstr "X 向流速"
+
+msgid "Flow X · m/s"
+msgstr "X 向流速 · 米/秒"
+
+msgid "Flow Z"
+msgstr "Z 向流速"
+
+msgid "Flow Z · m/s"
+msgstr "Z 向流速 · 米/秒"
+
+msgid "FlowLod"
+msgstr "流场层"
+
+msgid "Flurries"
+msgstr "阵雪"
+
+msgid "Foam"
+msgstr "泡沫"
+
+msgid "Foam glow"
+msgstr "泡沫辉光"
+
+msgid "Foam normals"
+msgstr "泡沫法线"
+
+msgid "Foam scale"
+msgstr "泡沫缩放"
+
+msgid "FoamLod"
+msgstr "泡沫层"
+
+msgid "Fog"
+msgstr "雾"
+
+msgid "Follow"
+msgstr "跟随"
+
+msgid "Food added   ·   %d points"
+msgstr "已投放食物   ·   %d 点营养"
+
+msgid "Forces"
+msgstr "受力"
+
+msgid "Form trials complete"
+msgstr "形态试炼完成"
+
+msgid "Forward drag"
+msgstr "前进阻力"
+
+msgid "Fresnel"
+msgstr "菲涅耳效应"
+
+msgid "Fruit mash"
+msgstr "水果糊"
+
+msgid "Full Charge Time"
+msgstr "蓄力时间"
+
+msgid "Fully grown"
+msgstr "已成年"
+
+msgid "Fully grown   ·   Your home slime can now gather sunberries"
+msgstr "家园史莱姆已成年，可以采集阳光莓了"
+
+msgid "G  Fire lake clay"
+msgstr "G  烧制湖泥"
+
+msgid "GRAIN"
+msgstr "谷物"
+
+msgid "Gel Nest"
+msgstr "凝胶巢"
+
+msgid "Gel nest"
+msgstr "凝胶巢"
+
+msgid "Give young slimes a nap spot within 6 m of home."
+msgstr "供幼体午睡。请建在巢穴 6 米内。"
+
+msgid "Glazed ring"
+msgstr "青釉陶环"
+
+msgid "Global water preset"
+msgstr "全局水体预设"
+
+msgid "Glow"
+msgstr "辉光"
+
+msgid "Go"
+msgstr "前往"
+
+msgid "Golden kernels with a soft, floury centre."
+msgstr "金黄色的燕麦粒，内里松软，轻捻就会掉粉。"
+
+msgid "Gravity"
+msgstr "重力"
+
+msgid "Gravity scale"
+msgstr "重力倍率"
+
+msgid "Green"
+msgstr "绿"
+
+msgid "Grind"
+msgstr "磨制"
+
+msgid "Ground Ray Margin"
+msgstr "地面检测余量"
+
+msgid "Ground wheat. Tumble it together with berry pulp in water form."
+msgstr "磨碎的麦粒。用水形态翻滚，将它和果浆混合。"
+
+msgid "Grow to %d volume first"
+msgstr "先将体积提升到 %d"
+
+msgid "Gusts"
+msgstr "阵风"
+
+msgid "H   Build sac   ·   "
+msgstr "H   建造储物囊   ·   "
+
+msgid "H   Line nest   ·   "
+msgstr "H   铺设凝胶巢   ·   "
+
+msgid "H stores an item. Y takes it back."
+msgstr "按 H 存入物品，按 Y 取回。"
+
+msgid "HUD"
+msgstr "界面"
+
+msgid "Harbour"
+msgstr "港口"
+
+msgid "Hard"
+msgstr "硬阴影"
+
+msgid "Hard size · m"
+msgstr "硬阴影大小 · 米"
+
+msgid "Hard weight"
+msgstr "硬阴影权重"
+
+msgid "Harvest home   ·   Sunberry delivered"
+msgstr "收获归巢   ·   阳光莓已送达"
+
+msgid "Harvested from wild fungi or a mushroom bed. Deposit it in the nutrient pool."
+msgstr "从野生菌丛或菌床采收，可投入营养池。"
+
+msgid "Heading · °"
+msgstr "风向 · °"
+
+msgid "Height"
+msgstr "高度"
+
+msgid "Hold"
+msgstr "保持"
+
+msgid "Hold Ctrl through the gap   ·   C to eat sunberries   ·   E to take clay"
+msgstr "按住 Ctrl 穿过缝隙   ·   C 吃阳光莓   ·   E 拾取湖泥"
+
+msgid "Hold and release Space to test changes."
+msgstr "按住空格蓄力，松开测试跳跃。"
+
+msgid "Home slime born   ·   It eats from a fired shell. Use V at the nest."
+msgstr "家园幼体出生了   ·   在巢穴按 V，用陶壳喂食"
+
+msgid "Home slime is fully grown"
+msgstr "家园史莱姆已成年"
+
+msgid "Horizontal"
+msgstr "水平"
+
+msgid "Hull lift"
+msgstr "船体浮力"
+
+msgid "Hull model    0 Probes    1 Align to normal"
+msgstr "船体模型    0 探针    1 沿法线对齐"
+
+msgid "INGREDIENT"
+msgstr "原料"
+
+msgid "Ice"
+msgstr "冰"
+
+msgid "Inner offset"
+msgstr "内层偏移"
+
+msgid "Inner scale"
+msgstr "内层缩放"
+
+msgid "Install it at the nest to hold food for a young slime."
+msgstr "安装在巢穴里，盛放幼体的食物。"
+
+msgid "Install the shell first"
+msgstr "请先安装陶壳"
+
+msgid "Intensity"
+msgstr "强度"
+
+msgid "Interactions"
+msgstr "交互"
+
+msgid "Internal"
+msgstr "全内反射"
+
+msgid "Inventory changed. Inspect the core again."
+msgstr "背包已变化，请重新查看核心。"
+
+msgid "Invert"
+msgstr "反转"
+
+msgid "Island"
+msgstr "岛屿"
+
+msgid "Island playground"
+msgstr "岛屿试验场"
+
+msgid "Island weather"
+msgstr "岛屿天气"
+
+msgid "Island · ShadowLod"
+msgstr "岛屿 · 阴影细节"
+
+msgid "J   Craft resonance form   ·   1 clay"
+msgstr "J   制作共鸣形态   ·   1 份湖泥"
+
+msgid "J   Resonate and harvest"
+msgstr "J   共鸣采收"
+
+msgid "J   Take resonance plans"
+msgstr "J   拿取共鸣图纸"
+
+msgid "Jump"
+msgstr "跳跃"
+
+msgid "Jump Support Margin"
+msgstr "跳跃支撑余量"
+
+msgid "Jump settings saved."
+msgstr "跳跃设置已保存。"
+
+msgid "K   Plant bed   ·   "
+msgstr "K   种植菌床   ·   "
+
+msgid "Kiln"
+msgstr "窑炉"
+
+msgid "Kiln  ·  Firing %.1fs"
+msgstr "窑炉  ·  烧制中 %.1f 秒"
+
+msgid "Kilns"
+msgstr "窑场"
+
+msgid "Kingdom   ·   Cross the south bridge and head east to the village"
+msgstr "王国   ·   过南桥后向东前往村庄"
+
+msgid "LIQUID"
+msgstr "液体"
+
+msgid "Lake clay"
+msgstr "湖泥"
+
+msgid "Lake clay needed"
+msgstr "需要湖泥"
+
+msgid "Large waves"
+msgstr "大浪"
+
+msgid "Later"
+msgstr "稍后"
+
+msgid "Lead · s"
+msgstr "提前量 · 秒"
+
+msgid "Leave helm"
+msgstr "离开船舵"
+
+msgid "Leave space for facilities"
+msgstr "请给其他设施留出空间"
+
+msgid "Leave space for the den"
+msgstr "请给巢穴留出空间"
+
+msgid "Leave space for the kiln"
+msgstr "请给窑炉留出空间"
+
+msgid "Length"
+msgstr "长度"
+
+msgid "Let young slimes bounce within 6 m of home."
+msgstr "供幼体弹跳玩耍。请建在巢穴 6 米内。"
+
+msgid "Level"
+msgstr "水位"
+
+msgid "Level · m"
+msgstr "水位 · 米"
+
+msgid "LevelLod"
+msgstr "水位层"
+
+msgid "Life core   ·   Gel %.1f s   ·   Sunberry %d\n%s\n%s"
+msgstr "生命核心   ·   凝胶 %.1f 秒   ·   阳光莓 %d\n%s\n%s"
+
+msgid "Life core   ·   Inspect water"
+msgstr "生命核心   ·   查看水形态"
+
+msgid "Lifting"
+msgstr "云雾消散"
+
+msgid "Light weight"
+msgstr "光照权重"
+
+msgid "Lightning"
+msgstr "闪电"
+
+msgid "Line the nest first"
+msgstr "请先铺设凝胶巢"
+
+msgid "Linear Stiffness"
+msgstr "线性刚度"
+
+msgid "Live edits last until the scene restarts."
+msgstr "实时调整在场景重启后失效。"
+
+msgid "Load slot"
+msgstr "载入存档"
+
+msgid "Loaded."
+msgstr "已载入。"
+
+msgid "Loading   ·   %s"
+msgstr "正在载入   ·   %s"
+
+msgid "Lock token"
+msgstr "水闸铜符"
+
+msgid "M   Build"
+msgstr "M   建造"
+
+msgid "MATERIAL"
+msgstr "材料"
+
+msgid "MSAA  Off"
+msgstr "MSAA  关"
+
+msgid "Make room in your bag"
+msgstr "请腾出背包空间"
+
+msgid "Makes   %s"
+msgstr "可制作   %s"
+
+msgid "Manual"
+msgstr "手动"
+
+msgid "Manual spectrum"
+msgstr "手动波谱"
+
+msgid "Market   ·   West ramp to abbey   ·   Arch to canal"
+msgstr "集市   ·   西侧坡道通往修道院   ·   拱门通往运河"
+
+msgid "Mass   %d g"
+msgstr "质量   %d g"
+
+msgid "Max Rise Speed to Charge"
+msgstr "可蓄力的最大上升速度"
+
+msgid "Max · km/h"
+msgstr "最大速度 · 千米/时"
+
+msgid "Maximum"
+msgstr "最大值"
+
+msgid "Meniscus"
+msgstr "弯月面"
+
+msgid "Metal"
+msgstr "金属"
+
+msgid "Mill"
+msgstr "磨坊"
+
+msgid "Mill amber"
+msgstr "磨坊琥珀"
+
+msgid "Min wave LOD"
+msgstr "最低波浪层级"
+
+msgid "Mine"
+msgstr "矿场"
+
+msgid "Minimum"
+msgstr "最小值"
+
+msgid "Missing materials"
+msgstr "材料不足"
+
+msgid "Mist"
+msgstr "薄雾"
+
+msgid "Mix"
+msgstr "混合"
+
+msgid "Model"
+msgstr "模型"
+
+msgid "Motion offset"
+msgstr "运动偏移"
+
+msgid "Move closer"
+msgstr "请靠近一点"
+
+msgid "Move closer to the nest"
+msgstr "请靠近巢穴"
+
+msgid "Multiplier"
+msgstr "倍率"
+
+msgid "Mushroom"
+msgstr "蘑菇"
+
+msgid "Mushroom + Mycelium"
+msgstr "蘑菇 + 菌丝"
+
+msgid "Mushroom bed"
+msgstr "菌床"
+
+msgid "Mushroom bed   ·   %d s"
+msgstr "菌床   ·   %d 秒"
+
+msgid "Mycelium"
+msgstr "菌丝"
+
+msgid "Mycelium + Mushroom"
+msgstr "菌丝 + 蘑菇"
+
+msgid "Mycelium Bed"
+msgstr "菌床"
+
+msgid "N  重抽"
+msgstr "N  重抽"
+
+msgid "Nap mat"
+msgstr "午睡垫"
+
+msgid "Native copper"
+msgstr "自然铜"
+
+msgid "Need 1 clay   ·   Check the lake shore"
+msgstr "需要 1 份湖泥   ·   去湖岸找找"
+
+msgid "Nest   ·   V  Place shell"
+msgstr "巢穴   ·   V  放置陶壳"
+
+msgid "New playmate at home   ·   %d/%d"
+msgstr "家园迎来新玩伴   ·   %d/%d"
+
+msgid "No materials needed"
+msgstr "无需材料"
+
+msgid "No space   ·   The nursery is full"
+msgstr "育幼区已满"
+
+msgid "Normal"
+msgstr "正常"
+
+msgid "Normal lift"
+msgstr "法向升力"
+
+msgid "Normals"
+msgstr "法线"
+
+msgid "Not enough room in the pool   ·   Food kept"
+msgstr "营养池容量不足   ·   食物已保留"
+
+msgid "Not enough space   ·   Ingredients kept"
+msgstr "空间不足   ·   原料已保留"
+
+msgid "Not enough space   ·   Try open ground"
+msgstr "空间不足   ·   请移到空旷处"
+
+msgid "Not enough space to change form."
+msgstr "空间不足，无法切换形态。"
+
+msgid "Now"
+msgstr "立即"
+
+msgid "Nutrient Pool"
+msgstr "营养池"
+
+msgid "Nutrient pool"
+msgstr "营养池"
+
+msgid "Oatcake"
+msgstr "燕麦饼"
+
+msgid "Oats"
+msgstr "燕麦"
+
+msgid "Obstacle in the way"
+msgstr "这里有障碍物"
+
+msgid "Occlusion"
+msgstr "遮蔽"
+
+msgid "Ocean"
+msgstr "海洋"
+
+msgid "Oil fruit"
+msgstr "油脂果"
+
+msgid "Old Lock"
+msgstr "旧船闸"
+
+msgid "Optics"
+msgstr "光学"
+
+msgid "Outpost   ·   Stagger a resident to uncover the plans"
+msgstr "木寨   ·   击退守卫，寻找图纸"
+
+msgid "Overcast"
+msgstr "阴云"
+
+msgid "Overload"
+msgstr "过载"
+
+msgid "Overview"
+msgstr "概览"
+
+msgid "P   区域编辑"
+msgstr "P   区域编辑"
+
+msgid "P  区域编辑"
+msgstr "P  区域编辑"
+
+msgid "P  返回"
+msgstr "P  返回"
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "Phase 1 complete"
+msgstr "第一阶段完成"
+
+msgid "Physics Engine"
+msgstr "物理引擎"
+
+msgid "Physics Ticks per Second"
+msgstr "每秒物理帧数"
+
+msgid "Pinch SSS"
+msgstr "波峰次表面散射"
+
+msgid "Pinch max"
+msgstr "波峰上限"
+
+msgid "Pinch min"
+msgstr "波峰下限"
+
+msgid "Pinch power"
+msgstr "波峰指数"
+
+msgid "Pine resin"
+msgstr "松脂"
+
+msgid "Planar"
+msgstr "平面反射"
+
+msgid "Planar   0 Off   1 On   2 Eco when still"
+msgstr "平面反射   0 关   1 开   2 静止时节能"
+
+msgid "Plans learned   ·   Craft at the den with 1 clay"
+msgstr "已学会图纸   ·   在巢穴消耗 1 份湖泥制作"
+
+msgid "Plant at the den to establish a mushroom bed that regrows after harvest."
+msgstr "在巢穴种下可建成菌床，采收后蘑菇会再次生长。"
+
+msgid "Point at ground"
+msgstr "请指向地面"
+
+msgid "Pool   %d / %d     %s"
+msgstr "营养池   %d / %d     %s"
+
+msgid "Pool   ·   V  Pour"
+msgstr "营养池   ·   V  投放"
+
+msgid "Presets"
+msgstr "预设"
+
+msgid "Press E to harvest. Mushrooms regrow."
+msgstr "按 E 采菇，采收后会再次生长。"
+
+msgid "Press L nearby to toggle the fire."
+msgstr "靠近后按 L 点燃或熄灭营火。"
+
+msgid "Press V to leave food for young slimes."
+msgstr "按 V 投放食物，喂养幼体。"
+
+msgid "Pressure Coefficient"
+msgstr "压力系数"
+
+msgid "Priming · m"
+msgstr "起始深度 · 米"
+
+msgid "Primitive"
+msgstr "原始"
+
+msgid "Primitive slime"
+msgstr "原始史莱姆"
+
+msgid "Prison   ·   Armor ram with an 8 m run-up"
+msgstr "监牢   ·   铠甲形态助跑 8 米后撞击"
+
+msgid "Push"
+msgstr "推动"
+
+msgid "Put out"
+msgstr "熄灭"
+
+msgid "Queue"
+msgstr "队列"
+
+msgid "RT Off"
+msgstr "光追关"
+
+msgid "RT 两项"
+msgstr "RT 两项"
+
+msgid "RT 反射"
+msgstr "RT 反射"
+
+msgid "RT 阴影"
+msgstr "RT 阴影"
+
+msgid "Radius · m"
+msgstr "半径 · 米"
+
+msgid "Rain"
+msgstr "雨天"
+
+msgid "Rain / Clear"
+msgstr "雨天 / 晴天"
+
+msgid "Rainy"
+msgstr "雨天"
+
+msgid "Ram wall"
+msgstr "撞破石墙"
+
+msgid "Ramp"
+msgstr "坡道"
+
+msgid "Reach the lakebed as stone or rock"
+msgstr "用石甲或岩石形态到达湖底"
+
+msgid "Ready to place"
+msgstr "可以放置"
+
+msgid "Rebuild Water"
+msgstr "重构水形态"
+
+msgid "Record"
+msgstr "录制"
+
+msgid "Rectangle"
+msgstr "矩形"
+
+msgid "Red"
+msgstr "红"
+
+msgid "Reduce flash"
+msgstr "减弱闪光"
+
+msgid "Refill in shallows"
+msgstr "请在浅水区补水"
+
+msgid "Reflection side   0 Both   1 Above   2 Below"
+msgstr "反射侧   0 双面   1 上方   2 下方"
+
+msgid "Refraction"
+msgstr "折射"
+
+msgid "Regrowing   ·   %d s"
+msgstr "再生中   ·   %d 秒"
+
+msgid "Relight"
+msgstr "重新点燃"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Renderer    %s"
+msgstr "渲染器    %s"
+
+msgid "Renderer defaults restored."
+msgstr "已恢复渲染器默认值。"
+
+msgid "Replace"
+msgstr "替换"
+
+msgid "Replay"
+msgstr "回放"
+
+msgid "Reserved for mushroom bed"
+msgstr "菌床预留位置"
+
+msgid "Reset"
+msgstr "重置"
+
+msgid "Reset %s"
+msgstr "重置 %s"
+
+msgid "Reset FFT"
+msgstr "重置 FFT"
+
+msgid "Resonance"
+msgstr "共鸣"
+
+msgid "Resonance   ·   1 clay at the den"
+msgstr "共鸣   ·   带 1 份湖泥回巢"
+
+msgid "Resonance plans   ·   At the campfire"
+msgstr "共鸣图纸   ·   在营火旁"
+
+msgid "Resonance unlocked   ·   F3 to change form"
+msgstr "共鸣已解锁   ·   按 F3 切换形态"
+
+msgid "Restart"
+msgstr "重启"
+
+msgid "Restore defaults"
+msgstr "恢复默认值"
+
+msgid "Resume"
+msgstr "继续"
+
+msgid "Resume automatic weather"
+msgstr "恢复自动天气"
+
+msgid "Return to Primitive"
+msgstr "请切回原始形态"
+
+msgid "Return to the kiln  /  G Fire clay"
+msgstr "返回窑炉  /  G 烧制湖泥"
+
+msgid "River"
+msgstr "河流"
+
+msgid "River pearl"
+msgstr "河珠"
+
+msgid "Rock"
+msgstr "岩石"
+
+msgid "Rock slime"
+msgstr "岩石史莱姆"
+
+msgid "Roll with a stone in water form to grind the kernels."
+msgstr "用水形态带着磨石滚动，可将麦粒磨成面粉。"
+
+msgid "Rubber"
+msgstr "橡胶"
+
+msgid "SEED"
+msgstr "种子"
+
+msgid "SSIL 保留近处反射光。SDFGI 增加视野外的动态反射光，显卡开销较高。"
+msgstr "SSIL 保留近处反射光。SDFGI 增加视野外的动态反射光，显卡开销较高。"
+
+msgid "SSR 关"
+msgstr "SSR 关"
+
+msgid "Sac   %d / %d    H   Store    Y   Take"
+msgstr "储物囊   %d / %d    H   存入    Y   取回"
+
+msgid "Sac   %d / %d   ·   %s     H   Store    Y   Take"
+msgstr "储物囊   %d / %d   ·   %s     H   存入    Y   取回"
+
+msgid "Sac empty or bag full"
+msgstr "储物囊为空或背包已满"
+
+msgid "Sanctuary   ·   Follow the slope down to the crystal"
+msgstr "圣所   ·   沿坡道下行寻找水晶"
+
+msgid "Save & Reset Slime"
+msgstr "保存并重置史莱姆"
+
+msgid "Save & Restart Game"
+msgstr "保存并重启游戏"
+
+msgid "Save Jump Settings"
+msgstr "保存跳跃设置"
+
+msgid "Save Settings"
+msgstr "保存设置"
+
+msgid "Save slot"
+msgstr "保存存档"
+
+msgid "Saved"
+msgstr "已保存"
+
+msgid "Saved all pages and area inputs."
+msgstr "已保存所有页面和区域参数。"
+
+msgid "Saves are local to this renderer and package."
+msgstr "存档仅适用于当前渲染器和资源包。"
+
+msgid "Sawmill"
+msgstr "锯木场"
+
+msgid "ScatteringLod"
+msgstr "散射层"
+
+msgid "Sealed fruit   ·   Resonance needed"
+msgstr "封闭果荚   ·   需要共鸣形态"
+
+msgid "Seed %d"
+msgstr "种子 %d"
+
+msgid "Select Water to tune physics"
+msgstr "选择水形态调整物理参数"
+
+msgid "Settings saved."
+msgstr "设置已保存。"
+
+msgid "ShadowLod"
+msgstr "阴影层"
+
+msgid "Shadows"
+msgstr "阴影"
+
+msgid "Shadows  Balanced"
+msgstr "阴影  均衡"
+
+msgid "Shadows  High"
+msgstr "阴影  高"
+
+msgid "Shadows  Low"
+msgstr "阴影  低"
+
+msgid "Shadows  Off"
+msgstr "阴影  关"
+
+msgid "Shallow water"
+msgstr "浅水"
+
+msgid "Share of Crest > Foam > Shore strength retained in shallow water."
+msgstr "浅水中保留的岸边泡沫强度比例，基准值见 Crest 的泡沫页面。"
+
+msgid "Shore absorption"
+msgstr "岸边吸收"
+
+msgid "Shore color   0 Off   1 Depth   2 Distance"
+msgstr "岸边颜色   0 关   1 深度   2 距离"
+
+msgid "Shore scattering"
+msgstr "岸边散射"
+
+msgid "Shore strength"
+msgstr "岸边强度"
+
+msgid "Shore · m"
+msgstr "岸边深度 · 米"
+
+msgid "Shoreline"
+msgstr "岸线"
+
+msgid "Shoreline foam"
+msgstr "岸线泡沫"
+
+msgid "Side"
+msgstr "反射侧"
+
+msgid "Side drag"
+msgstr "侧向阻力"
+
+msgid "Simulation Precision"
+msgstr "模拟精度"
+
+msgid "Simulation foam"
+msgstr "模拟泡沫"
+
+msgid "Sink as stone"
+msgstr "石甲下沉"
+
+msgid "Sleet"
+msgstr "雨夹雪"
+
+msgid "Slime GM"
+msgstr "调试菜单"
+
+msgid "Slime GM  /  Water"
+msgstr "调试菜单  /  水体"
+
+msgid "Slime Physics"
+msgstr "史莱姆物理"
+
+msgid "Slime interaction  /  wake sphere"
+msgstr "史莱姆交互  /  尾流球"
+
+msgid "Slime lift"
+msgstr "史莱姆浮力"
+
+msgid "Slot %d    %s"
+msgstr "存档 %d    %s"
+
+msgid "Slot %d    Saved"
+msgstr "存档 %d    已保存"
+
+msgid "Slot %d selected"
+msgstr "已选择存档 %d"
+
+msgid "Sluice   ·   Water + Ctrl to slip under the grate"
+msgstr "水闸   ·   用水形态按住 Ctrl 钻过栅栏"
+
+msgid "Sluice cleared"
+msgstr "水闸已通过"
+
+msgid "Smoothness"
+msgstr "平滑度"
+
+msgid "Snow"
+msgstr "雪"
+
+msgid "Snow cover"
+msgstr "积雪"
+
+msgid "Snowfall"
+msgstr "降雪"
+
+msgid "Snowstorm"
+msgstr "暴雪"
+
+msgid "Soak"
+msgstr "浸泡"
+
+msgid "Soft"
+msgstr "软阴影"
+
+msgid "Soft size · m"
+msgstr "软阴影大小 · 米"
+
+msgid "Soft weight"
+msgstr "软阴影权重"
+
+msgid "Solid Rock"
+msgstr "岩石"
+
+msgid "Source"
+msgstr "来源"
+
+msgid "Space"
+msgstr "空格"
+
+msgid "Spectra"
+msgstr "波谱"
+
+msgid "Spectrum"
+msgstr "波谱"
+
+msgid "Sphere"
+msgstr "球体"
+
+msgid "Split available at the den"
+msgstr "可回巢分裂"
+
+msgid "Split cancelled   ·   Check the core again"
+msgstr "分裂已取消   ·   请重新查看核心"
+
+msgid "Split here and unlock upgrades."
+msgstr "在这里分裂，并解锁家园设施。"
+
+msgid "Split postponed   ·   X to reopen the core"
+msgstr "稍后再分裂   ·   按 X 重新打开核心"
+
+msgid "Split requires %d volume"
+msgstr "分裂需要 %d 体积"
+
+msgid "Spring"
+msgstr "泉眼"
+
+msgid "Squeeze"
+msgstr "挤过缝隙"
+
+msgid "Squeeze through the gap as water"
+msgstr "用水形态挤过缝隙"
+
+msgid "Stay at home   ·   %d/%d"
+msgstr "留在家园   ·   %d/%d"
+
+msgid "Step"
+msgstr "台阶"
+
+msgid "Stone"
+msgstr "磨石"
+
+msgid "Stone  /  Ram"
+msgstr "石甲  /  撞击"
+
+msgid "Stone slime"
+msgstr "石甲史莱姆"
+
+msgid "Stop recording"
+msgstr "停止录制"
+
+msgid "Stop replay"
+msgstr "停止回放"
+
+msgid "Storage Sac"
+msgstr "储物囊"
+
+msgid "Storage in the way"
+msgstr "这里有储物囊"
+
+msgid "Storage sac"
+msgstr "储物囊"
+
+msgid "Storage sac empty"
+msgstr "储物囊为空"
+
+msgid "Storage sac full"
+msgstr "储物囊已满"
+
+msgid "Storm"
+msgstr "暴雨"
+
+msgid "Strike"
+msgstr "触发闪电"
+
+msgid "Strong"
+msgstr "强烈"
+
+msgid "Submerged"
+msgstr "水下遮蔽"
+
+msgid "Substrate"
+msgstr "培养基"
+
+msgid "Sun power"
+msgstr "日光指数"
+
+msgid "Sunberry"
+msgstr "阳光莓"
+
+msgid "Sunberry collected"
+msgstr "已采集阳光莓"
+
+msgid "Sunset"
+msgstr "日落"
+
+msgid "Switch to Manual"
+msgstr "切换到手动模式"
+
+msgid "TOOL"
+msgstr "工具"
+
+msgid "TREASURE"
+msgstr "宝物"
+
+msgid "Teleport · km/h"
+msgstr "瞬移速度 · 千米/时"
+
+msgid "Temperature"
+msgstr "温度"
+
+msgid "Test Preset"
+msgstr "测试预设"
+
+msgid "The bowl is full"
+msgstr "食盆已满"
+
+msgid "The twin seals of the flooded aqueduct are stamped into this bronze disc."
+msgstr "铜符上刻着古渡槽的两道印记。"
+
+msgid "Through the gap to clay  /  E Collect"
+msgstr "穿过缝隙寻找湖泥  /  E 拾取"
+
+msgid "Thunderstorm"
+msgstr "雷暴"
+
+msgid "Time  ·  %02d:%02d"
+msgstr "时间  ·  %02d:%02d"
+
+msgid "Time scale"
+msgstr "时间倍率"
+
+msgid "Too close to you"
+msgstr "离自己太近"
+
+msgid "Torque"
+msgstr "扭矩"
+
+msgid "Total Mass"
+msgstr "总质量"
+
+msgid "Travel"
+msgstr "传送"
+
+msgid "Travel keeps your water settings.\nBeach and River run with every preset."
+msgstr "传送会保留水体设置。\n海滩和河流在每个预设中都可使用。"
+
+msgid "Treasure"
+msgstr "藏品"
+
+msgid "Trials   "
+msgstr "试炼   "
+
+msgid "Turbulence"
+msgstr "湍流"
+
+msgid "U   Upgrade bowl   ·   "
+msgstr "U   升级食盆   ·   "
+
+msgid "Under the keep   ·   Clay beside the canal bridges   ·   E  Take"
+msgstr "城堡下方   ·   运河桥边有湖泥   ·   E  拾取"
+
+msgid "Underwater"
+msgstr "水下"
+
+msgid "Unlock this form at the den."
+msgstr "在巢穴解锁此形态。"
+
+msgid "Up drag"
+msgstr "上升阻力"
+
+msgid "Upgrade a placed bowl and keep its food."
+msgstr "瞄准已放置的食盆升级，保留原有食物。"
+
+msgid "Use island wind"
+msgstr "跟随岛屿风向"
+
+msgid "V   Pour"
+msgstr "V   投放"
+
+msgid "VSync"
+msgstr "垂直同步"
+
+msgid "VSync Off"
+msgstr "垂直同步关"
+
+msgid "VSync On"
+msgstr "垂直同步开"
+
+msgid "Vertical"
+msgstr "垂直"
+
+msgid "Visibility limit"
+msgstr "可见距离"
+
+msgid "Volume"
+msgstr "体积"
+
+msgid "WASD  Move     Space  Jump\nE  Take     Q  Drop     C  Eat     G  Kiln\nX  Core     V  Bowl     B  Bag\nTab  Forms   ·   Water + Ctrl  Squeeze\nPrimitive   ·   RMB  Tap / hold to pounce\nMMB  Hold to guard, release on hit\nWater   ·   LMB  Whip     RMB  Marble"
+msgstr "WASD  移动     空格  跳跃\nE  拾取     Q  吐出     C  进食     G  烧制\nX  核心     V  食盆     B  背包\nTab  形态   ·   水形态 + Ctrl  挤过缝隙\n原始形态   ·   右键轻按或蓄力扑击\n中键  按住防御，受击时松开\n水形态   ·   左键水鞭     右键水弹珠"
+
+msgid "WASD  Move    Space  Jump    Ctrl  Squeeze / dive\nZ  Toggle anchor crawl    Shift  Roll    Mouse  Poke\nF  Form    E  Take    Q  Release    C  Eat\nB  Backpack    G  Kiln    T  Weather\n9  Den    0  Fall test    R  Reset to shore    F1  Hide"
+msgstr "WASD  移动    空格  跳跃    Ctrl  挤压 / 下潜\nZ  锚点爬行    Shift  滚动    鼠标  戳碰\nF  形态    E  拾取    Q  吐出    C  进食\nB  背包    G  窑炉    T  天气\n9  巢穴    0  跌落测试    R  返回岸边    F1  隐藏"
+
+msgid "Wait for the bowl to empty"
+msgstr "请等食盆清空"
+
+msgid "Water"
+msgstr "水"
+
+msgid "Water  /  Ctrl"
+msgstr "水形态  /  Ctrl"
+
+msgid "Water %.1f"
+msgstr "水量 %.1f"
+
+msgid "Water %.1f / %.1f required   ·   Spend %.1f water + %d Sunberry"
+msgstr "水量 %.1f / 需要 %.1f   ·   消耗 %.1f 水和 %d 颗阳光莓"
+
+msgid "Water (locked)"
+msgstr "水（未解锁）"
+
+msgid "Water IOR"
+msgstr "水折射率"
+
+msgid "Water absorption"
+msgstr "水体吸收"
+
+msgid "Water drop"
+msgstr "水滴"
+
+msgid "Water form"
+msgstr "水形态"
+
+msgid "Water is still loading."
+msgstr "水体正在加载。"
+
+msgid "Water learned. Refill in the shallows."
+msgstr "已学会水形态。可在浅水区补水。"
+
+msgid "Water locked   ·   Soak chia in the lake to the right   ·   C  Eat gel"
+msgstr "水形态未解锁   ·   在右侧湖中浸泡奇亚籽   ·   C  吃凝胶"
+
+msgid "Water pressure   ·   Live"
+msgstr "水压   ·   实时"
+
+msgid "Water ready   ·   Hold Ctrl to squeeze through the gap"
+msgstr "水形态已就绪   ·   按住 Ctrl 穿过缝隙"
+
+msgid "Water scattering"
+msgstr "水体散射"
+
+msgid "Water slime"
+msgstr "水史莱姆"
+
+msgid "Water test"
+msgstr "水体测试"
+
+msgid "Wave strength"
+msgstr "波浪强度"
+
+msgid "Wavelength (m)                         Power (log10)"
+msgstr "波长（米）                         功率（常用对数）"
+
+msgid "Weak"
+msgstr "微弱"
+
+msgid "Weather  ·  "
+msgstr "天气  ·  "
+
+msgid "Weather…"
+msgstr "天气…"
+
+msgid "Web burned"
+msgstr "蛛网已烧毁"
+
+msgid "Weight"
+msgstr "权重"
+
+msgid "Wetness"
+msgstr "湿度"
+
+msgid "Wheat grain"
+msgstr "麦粒"
+
+msgid "Width"
+msgstr "宽度"
+
+msgid "Wind"
+msgstr "风速"
+
+msgid "Wind · Island weather"
+msgstr "风源 · 岛屿天气"
+
+msgid "Wind · Reference preset"
+msgstr "风源 · 参考预设"
+
+msgid "Wind · Water override"
+msgstr "风源 · 水体覆盖"
+
+msgid "Wind · km/h"
+msgstr "风速 · 千米/时"
+
+msgid "Wood"
+msgstr "木材"
+
+msgid "X   Awaken the core"
+msgstr "X   唤醒核心"
+
+msgid "X   Preview split"
+msgstr "X   预览分裂"
+
+msgid "Yaw"
+msgstr "偏航角"
+
+msgid "Your volume   %d → %d      New slime   %d\n%s     X  Split     N  Later"
+msgstr "你的体积   %d → %d      幼体   %d\n%s     X  分裂     N  稍后"
+
+msgid "↑ 北    %d 米"
+msgstr "↑ 北    %d 米"
+
+msgid "　·　抽签 %d / 100"
+msgstr "　·　抽签 %d / 100"
+
+msgid "上坡"
+msgstr "上坡"
+
+msgid "与其他聚落重叠"
+msgstr "与其他聚落重叠"
+
+msgid "与排除区相交"
+msgstr "与排除区相交"
+
+msgid "中心或入口在水中"
+msgstr "中心或入口在水中"
+
+msgid "交换位置"
+msgstr "交换位置"
+
+msgid "人类村庄"
+msgstr "人类村庄"
+
+msgid "从开始蓄力到蓄满所需的时间。"
+msgstr "从开始蓄力到蓄满所需的时间。"
+
+msgid "仓库"
+msgstr "仓库"
+
+msgid "优先排除"
+msgstr "优先排除"
+
+msgid "保存到本机"
+msgstr "保存到本机"
+
+msgid "保存失败  ·  "
+msgstr "保存失败  ·  "
+
+msgid "保存草稿"
+msgstr "保存草稿"
+
+msgid "候选 A"
+msgstr "候选 A"
+
+msgid "候选 B"
+msgstr "候选 B"
+
+msgid "停止"
+msgstr "停止"
+
+msgid "兔子受惊"
+msgstr "兔子受惊"
+
+msgid "兔子啃食"
+msgstr "兔子啃食"
+
+msgid "入水"
+msgstr "入水"
+
+msgid "全图"
+msgstr "全图"
+
+msgid "全城鸟瞰"
+msgstr "全城鸟瞰"
+
+msgid "全部"
+msgstr "全部"
+
+msgid "共鸣"
+msgstr "共鸣"
+
+msgid "关闭菜单"
+msgstr "关闭菜单"
+
+msgid "内　容"
+msgstr "内　容"
+
+msgid "内城全景"
+msgstr "内城全景"
+
+msgid "内城区"
+msgstr "内城区"
+
+msgid "内部渲染分辨率。仅缩放 3D 画面，界面保持清晰。"
+msgstr "内部渲染分辨率。仅缩放 3D 画面，界面保持清晰。"
+
+msgid "写入草稿失败"
+msgstr "写入草稿失败"
+
+msgid "农田"
+msgstr "农田"
+
+msgid "冰壳碰撞"
+msgstr "冰壳碰撞"
+
+msgid "冰形态落地"
+msgstr "冰形态落地"
+
+msgid "凝冰"
+msgstr "凝冰"
+
+msgid "凝结石甲"
+msgstr "凝结石甲"
+
+msgid "凝胶剥离"
+msgstr "凝胶剥离"
+
+msgid "凝胶碰撞"
+msgstr "凝胶碰撞"
+
+msgid "软组织受击"
+msgstr "软组织受击"
+
+msgid "木材受击"
+msgstr "木材受击"
+
+msgid "金属受击"
+msgstr "金属受击"
+
+msgid "硬质表面受击"
+msgstr "硬质表面受击"
+
+msgid "凝胶落地"
+msgstr "凝胶落地"
+
+msgid "凝胶贴地"
+msgstr "凝胶贴地"
+
+msgid "凝胶起跳"
+msgstr "凝胶起跳"
+
+msgid "出现概率"
+msgstr "出现概率"
+
+msgid "出生洞"
+msgstr "出生洞"
+
+msgid "分区近看"
+msgstr "分区近看"
+
+msgid "切换到河谷"
+msgstr "切换到河谷"
+
+msgid "切换垂直同步，本次运行生效。"
+msgstr "切换垂直同步，本次运行生效。"
+
+msgid "切换选项"
+msgstr "切换选项"
+
+msgid "删除区域"
+msgstr "删除区域"
+
+msgid "判断能否蓄力时，软体顶点与支撑面之间允许的距离。"
+msgstr "判断能否蓄力时，软体顶点与支撑面之间允许的距离。"
+
+msgid "制作"
+msgstr "制作"
+
+msgid "前向 (−Z)"
+msgstr "前向 (−Z)"
+
+msgid "化水"
+msgstr "化水"
+
+msgid "化火"
+msgstr "化火"
+
+msgid "区域种子"
+msgstr "区域种子"
+
+msgid "区域编辑"
+msgstr "区域编辑"
+
+msgid "区域过小，建议圈出 27 × 24 米"
+msgstr "区域过小，建议圈出 27 × 24 米"
+
+msgid "区域过小，建议圈出 70 × 64 米"
+msgstr "区域过小，建议圈出 70 × 64 米"
+
+msgid "单次"
+msgstr "单次"
+
+msgid "原始和水形态反射周围景物，结合屏幕反射、折射和气泡透光。无需硬件光追。"
+msgstr "原始和水形态反射周围景物，结合屏幕反射、折射和气泡透光。无需硬件光追。"
+
+msgid "取回物品"
+msgstr "取回物品"
+
+msgid "取消重画"
+msgstr "取消重画"
+
+msgid "受伤"
+msgstr "受伤"
+
+msgid "受力调试    /    XPBD"
+msgstr "受力调试    /    XPBD"
+
+msgid "受限"
+msgstr "受限"
+
+msgid "古代遗迹"
+msgstr "古代遗迹"
+
+msgid "只暂停昼夜循环，天气和游戏照常运行。"
+msgstr "只暂停昼夜循环，天气和游戏照常运行。"
+
+msgid "可编辑"
+msgstr "可编辑"
+
+msgid "史莱姆分裂"
+msgstr "史莱姆分裂"
+
+msgid "史莱姆向上运动时，允许开始下一次蓄力的最高竖直速度。"
+msgstr "史莱姆向上运动时，允许开始下一次蓄力的最高竖直速度。"
+
+msgid "同伴灼伤"
+msgstr "同伴灼伤"
+
+msgid "同伴送果"
+msgstr "同伴送果"
+
+msgid "吐出物品"
+msgstr "吐出物品"
+
+msgid "吞入与消化"
+msgstr "吞入与消化"
+
+msgid "吞入物品"
+msgstr "吞入物品"
+
+msgid "回归原始形态"
+msgstr "回归原始形态"
+
+msgid "固定"
+msgstr "固定"
+
+msgid "圈选范围至少 1 × 1 米"
+msgstr "圈选范围至少 1 × 1 米"
+
+msgid "在岛上拖动，添加第一个区域"
+msgstr "在岛上拖动，添加第一个区域"
+
+msgid "在此试玩"
+msgstr "在此试玩"
+
+msgid "地下"
+msgstr "地下"
+
+msgid "地下剖面"
+msgstr "地下剖面"
+
+msgid "地形 %d 已生成，区域设置已保留"
+msgstr "地形 %d 已生成，区域设置已保留"
+
+msgid "地形种子"
+msgstr "地形种子"
+
+msgid "地形种子须为 0 到 2147483647 的整数，当前地图未改变"
+msgstr "地形种子须为 0 到 2147483647 的整数，当前地图未改变"
+
+msgid "地牢"
+msgstr "地牢"
+
+msgid "地窖"
+msgstr "地窖"
+
+msgid "地面探测射线越过最低顶点的距离，也会影响落地和爬行的判定。"
+msgstr "地面探测射线越过最低顶点的距离，也会影响落地和爬行的判定。"
+
+msgid "地面移动"
+msgstr "地面移动"
+
+msgid "场景 SSR"
+msgstr "场景 SSR"
+
+msgid "场景 SSR 反射可见建筑和路人。场景+胶体补充主角倒影。加探针还能在湿石上补充画面外的街景，更新时会增加开销。"
+msgstr "场景 SSR 反射可见建筑和路人。场景+胶体补充主角倒影。加探针还能在湿石上补充画面外的街景，更新时会增加开销。"
+
+msgid "场景+胶体"
+msgstr "场景+胶体"
+
+msgid "场景+胶体+探针"
+msgstr "场景+胶体+探针"
+
+msgid "坡度   /   质量"
+msgstr "坡度   /   质量"
+
+msgid "城墙小城"
+msgstr "城墙小城"
+
+msgid "城外"
+msgstr "城外"
+
+msgid "城外全景"
+msgstr "城外全景"
+
+msgid "城门"
+msgstr "城门"
+
+msgid "墓园"
+msgstr "墓园"
+
+msgid "复位"
+msgstr "复位"
+
+msgid "外城全景"
+msgstr "外城全景"
+
+msgid "外城区"
+msgstr "外城区"
+
+msgid "多重采样抗锯齿。降低采样数可以减轻显卡负担。"
+msgstr "多重采样抗锯齿。降低采样数可以减轻显卡负担。"
+
+msgid "大教堂"
+msgstr "大教堂"
+
+msgid "大陆王国"
+msgstr "大陆王国"
+
+msgid "天气"
+msgstr "天气"
+
+msgid "存入储物囊"
+msgstr "存入储物囊"
+
+msgid "守卫倒地"
+msgstr "守卫倒地"
+
+msgid "守卫击中玩家"
+msgstr "守卫击中玩家"
+
+msgid "守卫拉弓"
+msgstr "守卫拉弓"
+
+msgid "定位选区"
+msgstr "定位选区"
+
+msgid "实验性光追。阴影缓存固定灯光的遮挡，反射逐帧追踪盔甲与湿路。两项可同时启用。"
+msgstr "实验性光追。阴影缓存固定灯光的遮挡，反射逐帧追踪盔甲与湿路。两项可同时启用。"
+
+msgid "展开"
+msgstr "展开"
+
+msgid "展开背包"
+msgstr "展开背包"
+
+msgid "山地矿场"
+msgstr "山地矿场"
+
+msgid "岩丘"
+msgstr "岩丘"
+
+msgid "岩石成形"
+msgstr "岩石成形"
+
+msgid "岩石落地"
+msgstr "岩石落地"
+
+msgid "左键圈选　·　滚轮缩放　·　中键平移　·　P 返回"
+msgstr "左键圈选　·　滚轮缩放　·　中键平移　·　P 返回"
+
+msgid "已保存到本机。"
+msgstr "已保存到本机。"
+
+msgid "已保存本地草稿"
+msgstr "已保存本地草稿"
+
+msgid "已应用到游戏，尚未保存。"
+msgstr "已应用到游戏，尚未保存。"
+
+msgid "已恢复示例，未覆盖本地草稿"
+msgstr "已恢复示例，未覆盖本地草稿"
+
+msgid "已替换当前音效。保存后请保留源文件。"
+msgstr "已替换当前音效。保存后请保留源文件。"
+
+msgid "已生成 %s"
+msgstr "已生成 %s"
+
+msgid "已载入本地草稿"
+msgstr "已载入本地草稿"
+
+msgid "已达到 %d 个区域"
+msgstr "已达到 %d 个区域"
+
+msgid "已还原当前音效，尚未保存。"
+msgstr "已还原当前音效，尚未保存。"
+
+msgid "已重抽 %02d 区　·　其余区域保留原种子"
+msgstr "已重抽 %02d 区　·　其余区域保留原种子"
+
+msgid "已锁定"
+msgstr "已锁定"
+
+msgid "市集街景"
+msgstr "市集街景"
+
+msgid "布局无效，已保留当前地图"
+msgstr "布局无效，已保留当前地图"
+
+msgid "平衡档和高档保留 30 米日影，并为附近 2 或 4 盏王国灯具投影。低档只保留 18 米日影。"
+msgstr "平衡档和高档保留 30 米日影，并为附近 2 或 4 盏王国灯具投影。低档只保留 18 米日影。"
+
+msgid "废弃哨塔"
+msgstr "废弃哨塔"
+
+msgid "建筑"
+msgstr "建筑"
+
+msgid "建造落成"
+msgstr "建造落成"
+
+msgid "弓箭离弦"
+msgstr "弓箭离弦"
+
+msgid "引燃"
+msgstr "引燃"
+
+msgid "归静"
+msgstr "归静"
+
+msgid "当前地形种子已是 %d"
+msgstr "当前地形种子已是 %d"
+
+msgid "当前设备或图形后端不支持硬件光追管线。"
+msgstr "当前设备或图形后端不支持硬件光追管线。"
+
+msgid "形态切换"
+msgstr "形态切换"
+
+msgid "循环"
+msgstr "循环"
+
+msgid "总览"
+msgstr "总览"
+
+msgid "恢复示例"
+msgstr "恢复示例"
+
+msgid "战斗"
+msgstr "战斗"
+
+msgid "手工作坊"
+msgstr "手工作坊"
+
+msgid "打开菜单"
+msgstr "打开菜单"
+
+msgid "抓地上限"
+msgstr "抓地上限"
+
+msgid "抓地利用率"
+msgstr "抓地利用率"
+
+msgid "拌制培养基"
+msgstr "拌制培养基"
+
+msgid "拖动圈选新区域　·　单击选中　·　P 返回"
+msgstr "拖动圈选新区域　·　单击选中　·　P 返回"
+
+msgid "拖动旋转   ·   滚轮缩放   ·   ← → 切换地点"
+msgstr "拖动旋转   ·   滚轮缩放   ·   ← → 切换地点"
+
+msgid "拖动调整岛屿时间，暂停时也可调整。"
+msgstr "拖动调整岛屿时间，暂停时也可调整。"
+
+msgid "拖动重新圈选 %02d 区"
+msgstr "拖动重新圈选 %02d 区"
+
+msgid "拾起石块"
+msgstr "拾起石块"
+
+msgid "挖取黏土"
+msgstr "挖取黏土"
+
+msgid "换种子"
+msgstr "换种子"
+
+msgid "排水渠"
+msgstr "排水渠"
+
+msgid "排除"
+msgstr "排除"
+
+msgid "排除范围内的%s内容"
+msgstr "排除范围内的%s内容"
+
+msgid "接触比例"
+msgstr "接触比例"
+
+msgid "控制史莱姆抵抗拉伸和压缩的程度。\n调高会更挺、更难拉长，调低会更软。"
+msgstr "控制史莱姆抵抗拉伸和压缩的程度。\n调高会更挺、更难拉长，调低会更软。"
+
+msgid "控制形变和晃动衰减得有多快。\n调高会让震荡更快停下来，手感也会更沉。"
+msgstr "控制形变和晃动衰减得有多快。\n调高会让震荡更快停下来，手感也会更沉。"
+
+msgid "控制腹部压缩的节奏。值越大，压缩越集中在蓄力后半段。"
+msgstr "控制腹部压缩的节奏。值越大，压缩越集中在蓄力后半段。"
+
+msgid "摔伤"
+msgstr "摔伤"
+
+msgid "摘取果实"
+msgstr "摘取果实"
+
+msgid "摩擦"
+msgstr "摩擦"
+
+msgid "摩擦合力"
+msgstr "摩擦合力"
+
+msgid "撞碎石墙"
+msgstr "撞碎石墙"
+
+msgid "操作受阻"
+msgstr "操作受阻"
+
+msgid "收起背包"
+msgstr "收起背包"
+
+msgid "教堂"
+msgstr "教堂"
+
+msgid "整只史莱姆的总质量，单位为千克。\n质量越大，同样的冲量带来的速度变化越小。"
+msgstr "整只史莱姆的总质量，单位为千克。\n质量越大，同样的冲量带来的速度变化越小。"
+
+msgid "文件不存在或布局无效，已保留当前地图"
+msgstr "文件不存在或布局无效，已保留当前地图"
+
+msgid "无法读取音频，已保留当前素材。"
+msgstr "无法读取音频，已保留当前素材。"
+
+msgid "无静态地面接触"
+msgstr "无静态地面接触"
+
+msgid "日影降噪 关"
+msgstr "日影降噪 关"
+
+msgid "日影降噪 开"
+msgstr "日影降噪 开"
+
+msgid "昼夜倍速，1× 为 24 分钟一天。"
+msgstr "昼夜倍速，1× 为 24 分钟一天。"
+
+msgid "显示软体受力、抓地上限和最近 5 秒曲线。关闭 F3 后仍显示。"
+msgstr "显示软体受力、抓地上限和最近 5 秒曲线。关闭 F3 后仍显示。"
+
+msgid "晾衣巷"
+msgstr "晾衣巷"
+
+msgid "暂停天气变化，昼夜继续。"
+msgstr "暂停天气变化，昼夜继续。"
+
+msgid "替换素材…"
+msgstr "替换素材…"
+
+msgid "替换音效素材"
+msgstr "替换音效素材"
+
+msgid "最远听距"
+msgstr "最远听距"
+
+msgid "本次为空地"
+msgstr "本次为空地"
+
+msgid "权重"
+msgstr "权重"
+
+msgid "林场村"
+msgstr "林场村"
+
+msgid "树木倒地"
+msgstr "树木倒地"
+
+msgid "树林风声"
+msgstr "树林风声"
+
+msgid "棕榈林"
+msgstr "棕榈林"
+
+msgid "概率"
+msgstr "概率"
+
+msgid "模拟从内部向外撑开的压力，0 表示没有内压。\n贴地蠕动时会降低实际内压，让身体摊开。"
+msgstr "模拟从内部向外撑开的压力，0 表示没有内压。\n贴地蠕动时会降低实际内压，让身体摊开。"
+
+msgid "正在生成地形 %d…"
+msgstr "正在生成地形 %d…"
+
+msgid "死亡"
+msgstr "死亡"
+
+msgid "每个物理步内重复求解软体约束的次数。\n调高可减少形变误差，但会增加计算量。"
+msgstr "每个物理步内重复求解软体约束的次数。\n调高可减少形变误差，但会增加计算量。"
+
+msgid "每秒更新物理模拟的次数。\n调高会缩短单步时间，让碰撞和形变算得更细，\n也会增加计算量。"
+msgstr "每秒更新物理模拟的次数。\n调高会缩短单步时间，让碰撞和形变算得更细，\n也会增加计算量。"
+
+msgid "水下移动"
+msgstr "水下移动"
+
+msgid "水与营地"
+msgstr "水与营地"
+
+msgid "水域"
+msgstr "水域"
+
+msgid "水弹发射"
+msgstr "水弹发射"
+
+msgid "水形态落地"
+msgstr "水形态落地"
+
+msgid "水形态起跳"
+msgstr "水形态起跳"
+
+msgid "水花命中"
+msgstr "水花命中"
+
+msgid "水面划动"
+msgstr "水面划动"
+
+msgid "水鞭挥击"
+msgstr "水鞭挥击"
+
+msgid "沉没遗迹"
+msgstr "沉没遗迹"
+
+msgid "没有可用的干地"
+msgstr "没有可用的干地"
+
+msgid "河口港"
+msgstr "河口港"
+
+msgid "河谷王国    512 × 512 米    ·    64 米网格"
+msgstr "河谷王国    512 × 512 米    ·    64 米网格"
+
+msgid "油膜灼伤"
+msgstr "油膜灼伤"
+
+msgid "沿坡重力"
+msgstr "沿坡重力"
+
+msgid "法向支撑"
+msgstr "法向支撑"
+
+msgid "海浪"
+msgstr "海浪"
+
+msgid "浸泡成胶"
+msgstr "浸泡成胶"
+
+msgid "消化"
+msgstr "消化"
+
+msgid "混合食糊"
+msgstr "混合食糊"
+
+msgid "渐变"
+msgstr "渐变"
+
+msgid "滚石"
+msgstr "滚石"
+
+msgid "满音距离"
+msgstr "满音距离"
+
+msgid "火形态落地"
+msgstr "火形态落地"
+
+msgid "火形态起跳"
+msgstr "火形态起跳"
+
+msgid "熄灭"
+msgstr "熄灭"
+
+msgid "燃烧"
+msgstr "燃烧"
+
+msgid "牲畜市场"
+msgstr "牲畜市场"
+
+msgid "王国城市"
+msgstr "王国城市"
+
+msgid "王城"
+msgstr "王城"
+
+msgid "王宫"
+msgstr "王宫"
+
+msgid "生成大陆"
+msgstr "生成大陆"
+
+msgid "生物"
+msgstr "生物"
+
+msgid "界面操作"
+msgstr "界面操作"
+
+msgid "石甲落地"
+msgstr "石甲落地"
+
+msgid "石甲起跳"
+msgstr "石甲起跳"
+
+msgid "石质碰撞"
+msgstr "石质碰撞"
+
+msgid "确认操作"
+msgstr "确认操作"
+
+msgid "碰撞"
+msgstr "碰撞"
+
+msgid "碾压果浆"
+msgstr "碾压果浆"
+
+msgid "磨制面粉"
+msgstr "磨制面粉"
+
+msgid "磨坊村"
+msgstr "磨坊村"
+
+msgid "礼拜堂"
+msgstr "礼拜堂"
+
+msgid "种子"
+msgstr "种子"
+
+msgid "种植"
+msgstr "种植"
+
+msgid "移动"
+msgstr "移动"
+
+msgid "移动物品"
+msgstr "移动物品"
+
+msgid "程序合成"
+msgstr "程序合成"
+
+msgid "空地"
+msgstr "空地"
+
+msgid "空间背包转移"
+msgstr "空间背包转移"
+
+msgid "窑炉点火"
+msgstr "窑炉点火"
+
+msgid "立即切换晴雨并进入手动模式。"
+msgstr "立即切换晴雨并进入手动模式。"
+
+msgid "等待软体物理采样"
+msgstr "等待软体物理采样"
+
+msgid "篝火"
+msgstr "篝火"
+
+msgid "累积多帧日影，减少半影颗粒。独立于 TAA，会增加显卡开销。"
+msgstr "累积多帧日影，减少半影颗粒。独立于 TAA，会增加显卡开销。"
+
+msgid "缺少素材"
+msgstr "缺少素材"
+
+msgid "背包"
+msgstr "背包"
+
+msgid "胶体反射 关"
+msgstr "胶体反射 关"
+
+msgid "胶体反射 开"
+msgstr "胶体反射 开"
+
+msgid "花草地"
+msgstr "花草地"
+
+msgid "草木燃烧"
+msgstr "草木燃烧"
+
+msgid "菌菇成熟"
+msgstr "菌菇成熟"
+
+msgid "菌菇萌发"
+msgstr "菌菇萌发"
+
+msgid "落雨"
+msgstr "落雨"
+
+msgid "蓄力"
+msgstr "蓄力"
+
+msgid "蓄力完成"
+msgstr "蓄力完成"
+
+msgid "蠕动摩擦"
+msgstr "蠕动摩擦"
+
+msgid "规　则"
+msgstr "规　则"
+
+msgid "解锁"
+msgstr "解锁"
+
+msgid "试听"
+msgstr "试听"
+
+msgid "请在 512 × 512 米的地图边界内圈选"
+msgstr "请在 512 × 512 米的地图边界内圈选"
+
+msgid "调音立即生效，保存后下次启动沿用。"
+msgstr "调音立即生效，保存后下次启动沿用。"
+
+msgid "贫民窟"
+msgstr "贫民窟"
+
+msgid "贵族宅邸"
+msgstr "贵族宅邸"
+
+msgid "起跳与落地"
+msgstr "起跳与落地"
+
+msgid "距离实时影响场景，试听播放原声。"
+msgstr "距离实时影响场景，试听播放原声。"
+
+msgid "距离已应用到场景，尚未保存。"
+msgstr "距离已应用到场景，尚未保存。"
+
+msgid "跳跃蓄力"
+msgstr "跳跃蓄力"
+
+msgid "身上燃烧"
+msgstr "身上燃烧"
+
+msgid "载入草稿"
+msgstr "载入草稿"
+
+msgid "输入 0 到 2147483647 的整数，按回车应用"
+msgstr "输入 0 到 2147483647 的整数，按回车应用"
+
+msgid "边缘密度"
+msgstr "边缘密度"
+
+msgid "近 5 秒    摩擦分量 / 上限 / 坡向重力大小"
+msgstr "近 5 秒    摩擦分量 / 上限 / 坡向重力大小"
+
+msgid "近看"
+msgstr "近看"
+
+msgid "返回 GM"
+msgstr "返回 GM"
+
+msgid "还原此音效"
+msgstr "还原此音效"
+
+msgid "进城大道"
+msgstr "进城大道"
+
+msgid "进食与营地"
+msgstr "进食与营地"
+
+msgid "远雷"
+msgstr "远雷"
+
+msgid "速度"
+msgstr "速度"
+
+msgid "酒馆"
+msgstr "酒馆"
+
+msgid "采收菌床"
+msgstr "采收菌床"
+
+msgid "采收谷物与种子"
+msgstr "采收谷物与种子"
+
+msgid "采集"
+msgstr "采集"
+
+msgid "采集野菌"
+msgstr "采集野菌"
+
+msgid "重力"
+msgstr "重力"
+
+msgid "重建地形"
+msgstr "重建地形"
+
+msgid "重建地形、河流和道路，保留区域设置。保存草稿后才会写入文件。"
+msgstr "重建地形、河流和道路，保留区域设置。保存草稿后才会写入文件。"
+
+msgid "重生"
+msgstr "重生"
+
+msgid "重画范围"
+msgstr "重画范围"
+
+msgid "钟楼"
+msgstr "钟楼"
+
+msgid "铺设菌床"
+msgstr "铺设菌床"
+
+msgid "锁定"
+msgstr "锁定"
+
+msgid "阵风"
+msgstr "阵风"
+
+msgid "陶壳出炉"
+msgstr "陶壳出炉"
+
+msgid "陶窑村"
+msgstr "陶窑村"
+
+msgid "随机  ·  %d 个变体"
+msgstr "随机  ·  %d 个变体"
+
+msgid "难民营"
+msgstr "难民营"
+
+msgid "集市"
+msgstr "集市"
+
+msgid "需要支持阴影降噪的 Forward+ 项目引擎。"
+msgstr "需要支持阴影降噪的 Forward+ 项目引擎。"
+
+msgid "需要适宜地形和足够的未占用空间"
+msgstr "需要适宜地形和足够的未占用空间"
+
+msgid "静态地面接触  ·  虚线为上限"
+msgstr "静态地面接触  ·  虚线为上限"
+
+msgid "音量"
+msgstr "音量"
+
+msgid "音频编辑器"
+msgstr "音频编辑器"
+
+msgid "音高"
+msgstr "音高"
+
+msgid "风车"
+msgstr "风车"
+
+msgid "飘雪"
+msgstr "飘雪"
+
+msgid "骑士团"
+msgstr "骑士团"

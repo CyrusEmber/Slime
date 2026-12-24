@@ -67,11 +67,15 @@ func parse(data: Variant) -> bool:
 	if not _integer(data.get("seed"), 0, MAX_DRAFT_INT):
 		return false
 	var geography := -1
+	var mainland := false
 	if data.has("valley"):
 		var config: Variant = data.valley
 		if not config is Dictionary or not _integer(config.get("version"), Valley.VERSION, Valley.VERSION) \
 				or not _integer(config.get("terrain_seed"), 0, MAX_DRAFT_INT):
 			return false
+		if config.get("mode", "valley") not in ["valley", "mainland"]:
+			return false
+		mainland = config.get("mode") == "mainland"
 		geography = int(config.terrain_seed)
 	var parsed: Array[Dictionary] = []
 	var ids := {}
@@ -102,8 +106,10 @@ func parse(data: Variant) -> bool:
 	world_seed = int(data.seed)
 	if geography < 0:
 		valley = null
-	elif not valley or valley.terrain_seed != geography:
+	elif not valley or valley.terrain_seed != geography or mainland != (valley.mainland != null):
 		valley = Valley.new(geography)
+		if mainland:
+			valley.mainland = Valley.Mainland.new()
 	regions = parsed
 	return true
 
@@ -173,7 +179,45 @@ func _roll(zone: Dictionary) -> Dictionary:
 	return {"kind": kind, "draw": draw, "seed": rng.randi(), "count": 0, "blocked": ""}
 
 
-func generate(height: Callable, water: float) -> void:
+func generate(height: Callable, water: float, activate := Callable()) -> bool:
+	# Stage the entire revision. A rejected edit must never dirty the live bed.
+	if valley and valley.mainland:
+		if not valley.mainland.resolve_provider(valley.terrain_seed):
+			return false
+		var draft_data := draft()
+		if valley.mainland.accepted == draft_data and valley.field and is_equal_approx(valley.field.water_level, water):
+			valley.mainland.error = ""
+			return true
+		var candidate: RefCounted = get_script().new()
+		if not candidate.parse(draft_data):
+			valley.mainland.error = "mainland seed=%d site=draft: invalid input" % valley.terrain_seed
+			if not valley.mainland.accepted.is_empty():
+				parse(valley.mainland.accepted)
+			return false
+		var next: Valley = candidate.valley
+		next.mainland.provider = valley.mainland.provider
+		next.mainland.resolve_provider(next.terrain_seed)
+		next.revision = valley.revision
+		candidate._generate(height, water)
+		if next.mainland.error.is_empty() and activate.is_valid() and not activate.call(next):
+			next.mainland.error = "mainland seed=%d site=landmarks: rebuild rejected" % next.terrain_seed
+		if not next.mainland.error.is_empty():
+			valley.mainland.error = next.mainland.error
+			if not valley.mainland.accepted.is_empty():
+				parse(valley.mainland.accepted)
+			return false
+		next.mainland.accepted = draft_data
+		valley = next
+		results = candidate.results
+		buildings = candidate.buildings
+		exclusions = candidate.exclusions
+		samples = candidate.samples
+	else:
+		_generate(height, water)
+	return true
+
+
+func _generate(height: Callable, water: float) -> void:
 	if valley:
 		valley.prepare(water)
 	results.clear()
@@ -192,6 +236,8 @@ func generate(height: Callable, water: float) -> void:
 				_building(zone, result, height, water)
 	if valley:
 		valley.generate(self, height)
+		if valley.mainland and not valley.mainland.error.is_empty():
+			return
 	for zone in regions:
 		var result: Dictionary = results[zone.id]
 		if zone.mode != "exclude" and result.kind in ["rocks", "flowers", "grove"]:
@@ -314,6 +360,12 @@ func _scatter(zone: Dictionary, result: Dictionary, height: Callable, water: flo
 			if not contains(zone, p) or masked(p, result.kind):
 				continue
 			var y := float(height.call(p.x, p.y))
+			# During F7 staging the host still owns the outgoing bed. Keep the
+			# island's own sample only where the mainland field is submerged.
+			if valley and valley.mainland and valley.field.RECT.has_point(p):
+				var elevation := valley.field.height(p)
+				if elevation > water or valley.field.height(p, true) > water:
+					y = elevation
 			if y <= water + 0.13:
 				continue
 			var sink := 0.12 * scale if result.kind == "rocks" else 0.035

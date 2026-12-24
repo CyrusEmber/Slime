@@ -77,7 +77,7 @@ func _try_fire() -> void:
 
 func _update_prompt() -> void:
 	if _remaining > 0.0:
-		_prompt.text = "Kiln  ·  Firing %.1fs" % _remaining
+		_prompt.text = tr("Kiln  ·  Firing %.1fs") % _remaining
 	elif is_instance_valid(_finished):
 		_prompt.text = "E  Collect fired shell"
 	elif _missing_clay:

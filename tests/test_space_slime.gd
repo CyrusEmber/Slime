@@ -83,7 +83,7 @@ func _run() -> void:
 	course.resources.respawn()
 	_check("respawn", companion.velocity.is_zero_approx() and companion.global_position.is_equal_approx(
 			companion._anchor(course.player_state.checkpoint)))
-	_check("independent", course.colony.follower == null and entry.find_children(
+	_check("independent", course.colony.residents.is_empty() and entry.find_children(
 			"*", "", true, false).filter(func(n): return n is Follower).size() == 1)
 	quit(0 if _passed else 1)
 

@@ -111,6 +111,7 @@ func _web(gate: StaticBody3D) -> void:
 
 func _spawn(kind: String, site: String, offset: Vector2, index: int) -> void:
 	var actor := Node3D.new()
+	actor.set_meta(&"impact_material", {"rat": &"soft", "mud": &"soft", "guard": &"metal"}.get(kind, &"hard"))
 	actor.name = kind.capitalize() + str(index)
 	add_child(actor)
 	actor.global_position = _sites[site] + Vector3(offset.x, 0, offset.y)
@@ -181,10 +182,17 @@ func _physics_process(delta: float) -> void:
 	_obstacles(delta)
 	for actor in actors:
 		var node: Node3D = actor.node
+		if not node.can_process():
+			continue
 		var d := _center - node.global_position
 		actor.sees = not cleared.has(actor.site) and absf(d.y) < 1.45 and d.length() < 4.25 and (
 				_clear(node.global_position + Vector3.UP*.36, _center))
-		actor.brain.update(delta)
+		if actor.get("recoil", 0.0) > 0.0:
+			var speed: float = actor.recoil
+			_move(actor, node.global_position + actor.away * 2.0, speed * delta)
+			actor.recoil = maxf(0.0, speed - 10.0 * delta)
+		else:
+			actor.brain.update(delta)
 		var stride := sin(_clock * 12.0 + actor.phase)
 		var moving: bool = actor.state in ["hunt","flee","return"]
 		actor.model.position.y = absf(stride) * (.055 if moving else .012)
@@ -221,6 +229,14 @@ func flee(actor: Dictionary, delta: float) -> void:
 	_move(actor, p + (p - _center).normalized()*3, delta * actor.speed * 1.55)
 
 
+func _repel(strength: float, actor: Dictionary, incoming: Vector3) -> void:
+	actor.away = -incoming
+	_bag.feedback.report(&"counter", _player.body.get_node("Slime"), actor.node, _center, -incoming, strength)
+	actor.recoil = 4.0 * strength
+	actor.state = "recoil"
+	actor.windup = 0.0
+
+
 func hunt(actor: Dictionary, delta: float) -> void:
 	var distance: float = actor.node.global_position.distance_to(_center)
 	var advantage: bool = form == actor.prey
@@ -230,9 +246,12 @@ func hunt(actor: Dictionary, delta: float) -> void:
 		_move(actor, _center, delta * actor.speed * (1.45 if advantage else 1.0))
 	elif _cooldown <= 0:
 		actor.state = "attack"
+		if _bag.guard:
+			_bag.guard.face_threat(actor.node.global_position)
 		actor.windup += delta
 		if actor.windup >= (0.24 if advantage else 0.48):
-			_bag.take_damage(0.08 if advantage else 0.04)
+			var incoming := -_center.direction_to(actor.node.global_position).slide(Vector3.UP).normalized()
+			_bag.receive_attack(0.08 if advantage else 0.04, incoming, _repel.bind(actor, incoming))
 			_cooldown = 1.4
 			actor.windup = 0.0
 	else:
@@ -248,7 +267,7 @@ func return_home(actor: Dictionary, delta: float) -> void:
 
 func prompt() -> String:
 	if _timer > 0:
-		return "%s   ·   %d/3" % [_notice, cleared.size()]
+		return "%s   ·   %d/3" % [tr(_notice), cleared.size()]
 	var nearest := ""
 	var distance := 6.0
 	for id in _sites:
@@ -259,4 +278,4 @@ func prompt() -> String:
 	if nearest == "":
 		return ""
 	var title: String = CLEARED[nearest] if cleared.has(nearest) else TASKS[nearest]
-	return "%s   ·   %d/3" % [title, cleared.size()]
+	return "%s   ·   %d/3" % [tr(title), cleared.size()]

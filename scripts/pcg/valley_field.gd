@@ -252,11 +252,48 @@ func cut_adit(center: Vector2, y: float) -> void:
 			_graded.append(i)
 
 
+## The height map carries the walkable floor and wet channel. The separate
+## rock shell spans it, so both sides of the roof have physical surfaces.
+func cut_nest(frame: Transform3D) -> void:
+	var center := Vector2(frame.origin.x, frame.origin.z)
+	var inverse := frame.affine_inverse()
+	for row in range(-44, 45):
+		for col in range(-44, 45):
+			var at := center + Vector2(col, row) * PITCH
+			var p := inverse * Vector3(at.x, frame.origin.y, at.y)
+			if absf(p.x) > 12 or absf(p.z) > 15:
+				continue
+			var i := nearest(at)
+			var floor_y := lerpf(water_level + 0.26, frame.origin.y, smoothstep(5, 15, -p.z))
+			var channel := Vector2(p.x + 3.8, p.z - clampf(p.z, -4, 6)).length()
+			heights[i] = lerpf(water_level - 0.24, floor_y, smoothstep(0.6, 2.6, channel))
+			beds[i].x = heights[i]
+			_graded.append(i)
+
+
+const MILL_DRAIN := Vector2(8.2, -9.48)
+
+
+func _mill_drain(center: Vector2) -> void:
+	var first := Vector2i(((center - Vector2(3, 1.6) - ORIGIN) / PITCH).floor())
+	for row in range(first.y, first.y + 9):
+		for col in range(first.x, first.x + 14):
+			var offset := (ORIGIN + Vector2(col, row) * PITCH - center).abs()
+			var cut := (1.0 - smoothstep(0.84, 3.0, offset.x)) * (1.0 - smoothstep(0.85, 1.6, offset.y))
+			var i := row * SIDE + col
+			if cut > 0:
+				heights[i] -= minf(0.56, maxf(0.0, heights[i] - water_level - 0.16)) * cut
+				beds[i].x = heights[i]
+				_graded.append(i)
+
+
 ## Worn aprons connect actual work fronts to the public lanes. They are
 ## painted into the same vertices as the terrain, including at tile edges.
 func yard(site: Dictionary) -> void:
 	var hub: Vector2 = site.at
 	var half: Vector2 = site.bounds.size / 2
+	if site.kind == "mill":
+		_mill_drain(hub + MILL_DRAIN)
 	match site.kind:
 		"mill", "timber", "pottery":
 			var doors := half.y - 6.49

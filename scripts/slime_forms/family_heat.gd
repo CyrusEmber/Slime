@@ -6,8 +6,7 @@ const HeatField := preload("res://scripts/slime_forms/heat_field.gd")
 
 var vegetation: Node3D
 var _player_view := OilView.new()
-var _follower_view := OilView.new()
-var _home_view := OilView.new()
+var _views: Array[OilView] = []
 var _family: Node3D
 
 
@@ -15,8 +14,7 @@ func _ready() -> void:
 	_family = get_parent()
 	process_physics_priority = 101
 	add_child(_player_view)
-	add_child(_home_view)
-	add_child(_follower_view)
+
 
 
 func _physics_process(delta: float) -> void:
@@ -43,7 +41,7 @@ func _emit_family(field: HeatField) -> void:
 	if player.form_id == "fire" or bag.oil_reaction.burning:
 		var strength: float = body.get_node("Flames").intensity if player.form_id == "fire" else 1.0
 		field.add_segment(center, center, 0.56 * pow(player.volume_ratio, 1.0 / 3.0), field.settings.slime_heat * strength, player)
-	for child in [_family.home, _family.follower]:
+	for child in _family.residents:
 		if is_instance_valid(child) and child.oil_reaction.burning and not child.oil_reaction.rinse_pending:
 			var at: Vector3 = child._body.global_position
 			field.add_flame(at, at, child._radius * 1.12, field.settings.slime_heat, child)
@@ -60,8 +58,12 @@ func _receive_family(field: HeatField, delta: float) -> void:
 		field.power = 0.0
 	bag.step_oil(delta, field.point, body.body_rid(), field.power)
 	_player_view.draw_player(player, bag.oil_reaction)
-	for view in [_home_view, _follower_view]:
-		var child: Node3D = _family.home if view == _home_view else _family.follower
+	for i in _family.residents.size():
+		if i == _views.size():
+			_views.append(OilView.new())
+			add_child(_views.back())
+		var view := _views[i]
+		var child: Node3D = _family.residents[i]
 		if is_instance_valid(child):
 			field.sample(child, child._body.global_position, child._radius)
 			_family.step_companion_heat(child, delta, field.point, field.power)

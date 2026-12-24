@@ -2,6 +2,7 @@ extends RefCounted
 
 ## Batches keep instance identities only while those objects stay in the body.
 const MIN_TRAVEL_SPEED := 0.45
+const FULL_CONTACT_SPEED := 0.45
 const MAX_TURN_RAD_PER_SECOND := TAU
 
 var progress := 0.0
@@ -87,10 +88,26 @@ func _roll(body: Node3D, velocity: Vector3, delta: float) -> float:
 	return 1.5 * spin.length() / maxf(0.001, inertia)
 
 
-func _relative(a: RigidBody3D, b: RigidBody3D) -> float:
+func _proximity(a: RigidBody3D, b: RigidBody3D) -> float:
 	var distance: float = a.motion.position.distance_to(b.motion.position)
+	return minf(1.0, (a.radius + b.radius) / maxf(0.001, distance))
+
+
+func _relative(a: RigidBody3D, b: RigidBody3D) -> float:
 	var speed: float = a.motion.velocity.distance_to(b.motion.velocity)
-	return minf(1.0, speed / 0.45) * minf(1.0, (a.radius + b.radius) / maxf(0.001, distance))
+	return minf(1.0, speed / FULL_CONTACT_SPEED) * _proximity(a, b)
+
+
+func _grind_work(batch: Dictionary, travel: float, roll: float, delta: float) -> float:
+	# Cargo can slide inside the rolling body. Count only the strongest pair per step.
+	var work := 0.0
+	for tool in batch.tools:
+		for item in batch.inputs:
+			var speed: float = tool.motion.velocity.distance_to(item.motion.velocity)
+			var limit := travel * minf(1.0, speed / FULL_CONTACT_SPEED)
+			var stroke := roll * 0.55 + speed * delta
+			work = maxf(work, minf(limit, stroke) * _proximity(tool, item))
+	return work
 
 
 func _turn(batch: Dictionary, travel: Vector2, delta: float) -> float:
@@ -128,11 +145,7 @@ func step(delta: float) -> void:
 				batch.work += delta
 			"grind":
 				if roll > 0.0 and body.body_is_grounded():
-					var contact := 0.0
-					for tool in batch.tools:
-						for item in batch.inputs:
-							contact = maxf(contact, _relative(tool, item))
-					batch.work += minf(speed * delta, roll * 0.55) * contact
+					batch.work += _grind_work(batch, speed * delta, roll, delta)
 			"mix":
 				var turn := _turn(batch, travel, delta)
 				var movement := _relative(batch.inputs[0], batch.inputs.back())
@@ -146,14 +159,14 @@ func step(delta: float) -> void:
 			recipe = rule.output
 			progress = fraction
 			if _remaining <= 0.0:
-				message = "%s   ·   %s   %d%%" % [rule.process.capitalize(),
-						_bag.item_label(recipe), int(100 * progress)]
+				message = "%s   ·   %s   %d%%" % [tr(rule.process.capitalize()),
+						tr(_bag.item_label(recipe)), int(100 * progress)]
 		if fraction >= 1.0:
 			ready.append(batch)
 	# Conversions emit inventory_changed synchronously. Never match a new product this tick.
 	for batch in ready:
 		if _bag.transform_cargo(batch.inputs, batch.rule.output, batch.tools):
-			message = _bag.item_label(batch.rule.output) + "   ·   Ready"
+			message = tr(_bag.item_label(batch.rule.output)) + tr("   ·   Ready")
 		else:
 			message = "Not enough space   ·   Ingredients kept"
 			_clear(batch)

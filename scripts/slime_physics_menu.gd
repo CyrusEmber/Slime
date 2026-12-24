@@ -108,6 +108,8 @@ func configure_slime() -> void:
 			slime.set(property, setting)
 
 func _ready() -> void:
+	get_node("/root/Language").add_switch(_physics_page.get_node("Panel/Content/Header"))
+	get_node("/root/Language").add_switch(_jump_page.get_node("Content/Header"))
 	if _player != null:
 		_hint.hide()
 		for property in JUMP_PARAMETERS:
@@ -279,7 +281,7 @@ func _load_profile(status: Label) -> ConfigFile:
 	var error := config.load(profile_path)
 	if error == OK or error == ERR_FILE_NOT_FOUND:
 		return config
-	status.text = "Could not read settings (%s)." % error_string(error)
+	status.text = tr("Could not read settings (%s).") % error_string(error)
 	status.show()
 	return null
 
@@ -289,7 +291,7 @@ func _save_profile(config: ConfigFile, status: Label) -> bool:
 		Sounds.play_ui(self, "ui_accept" if error == OK else "ui_deny")
 	if error == OK:
 		return true
-	status.text = "Could not save settings (%s)." % error_string(error)
+	status.text = tr("Could not save settings (%s).") % error_string(error)
 	status.show()
 	return false
 
@@ -331,5 +333,5 @@ func _apply() -> void:
 		return
 	var error := get_tree().reload_current_scene()
 	if error != OK:
-		_status.text = "Could not reset the scene (%s)." % error_string(error)
+		_status.text = tr("Could not reset the scene (%s).") % error_string(error)
 		_status.show()

@@ -2,6 +2,7 @@ extends Node
 
 ## Gameplay-only controls around the shared soft-body and jump editors.
 const GMTheme := preload("res://scripts/gm_theme.gd")
+const LocalizedText := preload("res://scripts/localized_text.gd")
 const Sounds := preload("res://data/GameAudio.tres")
 const IslandWeather := preload("res://scripts/environment/island_weather.gd")
 const FORMS := {
@@ -266,14 +267,14 @@ func _refresh_water() -> void:
 	button.disabled = not reason.is_empty()
 	button.text = "Water" if _player.water_learned else "Water (locked)"
 	button.tooltip_text = reason
-	_water_hint.text = _player.water_cost_text() + "\n" + reason
+	_water_hint.text = _player.water_cost_text() + "\n" + (tr(reason) if not reason.is_empty() else "")
 	_water_hint.show()
 
 
 func _change_burn(value: float) -> void:
 	_player.burn_intensity = value
 	var state := "Weak" if value < 0.25 else "Normal" if value < 0.55 else "Strong" if value < 0.85 else "Overload"
-	_water_title.text = "Fire   ·   %s   %d%%" % [state, roundi(value * 100.0)]
+	_water_title.text = tr("Fire   ·   %s   %d%%") % [tr(state), roundi(value * 100.0)]
 
 
 func _select(id: String) -> void:
@@ -457,13 +458,14 @@ func _apply_water() -> void:
 	var id: String = _water_options.get_item_metadata(_water_options.selected)
 	var apply := _ocean.get_node("ApplyWater") as Button
 	apply.disabled = true
-	_water_status.text = "Loading   ·   " + id
+	var place := StringName(id.trim_prefix("Examples_"))
+	LocalizedText.bind_text(_water_status, "Loading   ·   %s", [place])
 	_regions.sea.island_shadows = _island_shadows.button_pressed
 	if await _regions.select_water(id):
 		_build_editor(_regions.sea)
-		_water_status.text = "Active   ·   " + id
+		LocalizedText.bind_text(_water_status, "Active   ·   %s", [place])
 	else:
-		_water_status.text = "Could not load " + id
+		LocalizedText.bind_text(_water_status, "Could not load %s", [place])
 	apply.disabled = false
 
 
@@ -472,7 +474,7 @@ func _sync_weather() -> void:
 	if not weather:
 		return
 	var minute := floori(weather.hour() * 60.0 + 1e-8) % 1440
-	_day_label.text = "Time  ·  %02d:%02d" % [floori(minute / 60.0), minute % 60]
+	_day_label.text = tr("Time  ·  %02d:%02d") % [floori(minute / 60.0), minute % 60]
 	_day_time.set_value_no_signal(minute)
 	_day_time.editable = weather.can_edit_day()
 	_day_pause.disabled = not _day_time.editable
@@ -482,7 +484,7 @@ func _sync_weather() -> void:
 	_day_speed.select(_day_speed.get_item_index(weather.day_speed))
 	var automatic: bool = weather.schedule.automatic
 	var phase: String = weather.schedule.phase if automatic else weather.state.preset
-	_condition.text = "Weather  ·  " + ("Clear" if phase == "sunset" else phase.capitalize())
+	_condition.text = tr("Weather  ·  ") + tr("Clear" if phase == "sunset" else phase.capitalize())
 	_auto_weather.set_pressed_no_signal(automatic)
 	_manual_weather.set_pressed_no_signal(not automatic)
 	_hold_weather.set_pressed_no_signal(weather.state.held)

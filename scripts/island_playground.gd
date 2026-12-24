@@ -96,15 +96,15 @@ func _process(_delta: float) -> void:
 		return
 	var player: SoftBody3D = _island.player
 	var relative_y: float = player.body_center().y - _level
-	_status.text = "%s  /  %s\nSlime density %.2f× water   %+.2f m" % [
-		_island.weather_preset.capitalize(), VIEWS[_view], player.loaded_buoyancy_density(), relative_y,
+	_status.text = tr("%s  /  %s\nSlime density %.2f× water   %+.2f m") % [
+		tr(_island.weather_preset.capitalize()), tr(VIEWS[_view]), player.loaded_buoyancy_density(), relative_y,
 	]
 	var cargo: Node3D = _island.cargo
 	if cargo != null:
 		var ball: RigidBody3D = cargo.carried_ball
-		_status.text += "\nCarrying %s" % ball.material_name if ball != null else "\nEmpty"
+		_status.text += tr("\nCarrying %s") % tr(ball.material_name) if ball != null else tr("\nEmpty")
 		if cargo.release_blocked:
-			_status.text += "  /  Aim at open space"
+			_status.text += tr("  /  Aim at open space")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

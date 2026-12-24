@@ -1,5 +1,7 @@
 extends "res://scripts/pcg/valley_kit.gd"
 
+const LocalizedText := preload("res://scripts/localized_text.gd")
+
 ## Signs are read from either side. Local X follows increasing distance
 ## along the route, so the two pointed ends always name opposite termini.
 const TITLES := {
@@ -41,7 +43,7 @@ func _pointer(kind: String, side: int, y: float, metres: int) -> void:
 		_box(head + Vector3.BACK * face * 0.076, Vector3(0.085, 0.085, 0.027),
 				PARCHMENT, Basis(Vector3.BACK, PI / 4))
 		var pose := Transform3D(Basis(Vector3.UP, PI if face < 0 else 0.0), Vector3(side * 0.77, y, face * 0.092))
-		_inscriptions.append({"pose": frame * pose, "text": "%s  %d m" % [TITLES[kind], metres]})
+		_inscriptions.append({"pose": frame * pose, "destination": TITLES[kind], "metres": metres})
 
 
 func finish(host: Node3D, library: RefCounted) -> void:
@@ -49,7 +51,7 @@ func finish(host: Node3D, library: RefCounted) -> void:
 	for record in _inscriptions:
 		var label := Label3D.new()
 		label.transform = record.pose
-		label.text = record.text
+		LocalizedText.bind_text(label, "%s  %d m", [StringName(record.destination), record.metres])
 		label.font_size = 48
 		label.pixel_size = 0.0034
 		label.modulate = PARCHMENT

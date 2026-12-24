@@ -6,6 +6,9 @@ const Crossing := preload("res://scripts/pcg/valley_crossing.gd")
 const Waypost := preload("res://scripts/pcg/valley_waypost.gd")
 const Kit := preload("res://scripts/pcg/valley_kit.gd")
 const Village := preload("res://scripts/pcg/valley_village.gd")
+const Mill := preload("res://scripts/pcg/valley_mill.gd")
+const ValleyKey := preload("res://scripts/pcg/valley_key.gd")
+const Craft := preload("res://scripts/pcg/valley_craft.gd")
 const Landmark := preload("res://scripts/pcg/valley_landmark.gd")
 const Cover := preload("res://scripts/pcg/valley_cover.gd")
 
@@ -72,7 +75,24 @@ func sync(plan: RefCounted, playable: bool) -> void:
 			var signpost := Waypost.new()
 			signpost.signpost(post, playable, world.stream("sign/%s" % post.at).randi())
 			_roadside(signpost, "Waypost_%d" % index, Vector3(post.at.x, world.field.height(post.at), post.at.y))
+		if world.mainland:
+			var nest := preload("res://scripts/pcg/mainland/nest.gd").new()
+			var site := world.mainland.cave
+			nest.carve(site, world.field, playable)
+			_roadside(nest, "BirthCave", site.frame.origin)
+			if playable:
+				for item in nest.pickups:
+					# Root the fruit and gel until harvest. Loose spheres roll down
+					# the bank before a returning player can collect them.
+					var pickup = island.course.resources.add_item(item.kind, site.frame.origin + item.at)
+					pickup.freeze = true
 	weather_cover.assign(_bridge_cover)
+	# Play registers these roofs on the course. F7 instead watches the
+	# region's remote cover list, which is rebuilt on each preview edit.
+	if not playable and world.mainland and "opening" in island:
+		var layer: Node3D = island.opening.layer
+		if is_instance_valid(layer) and "weather_cover" in layer:
+			weather_cover.append_array(layer.weather_cover)
 	cover.sync(plan, cells, island._material_library, playable, dirty)
 	var live := {}
 	for site in world.sites:
@@ -99,12 +119,28 @@ func sync(plan: RefCounted, playable: bool) -> void:
 			host.set_meta("site", site.duplicate())
 			host.set_meta("cover", kit.weather_cover)
 			places[site.id] = host
+			if site.kind == "mill":
+				var mill := Mill.new()
+				mill.name = "Threshing"
+				host.add_child(mill)
+				mill.setup(island._material_library, island.course.resources if playable else null)
+			elif kit.work_frame != Transform3D.IDENTITY:
+				var craft := Craft.new()
+				craft.name = "Workshop"
+				craft.transform = kit.work_frame
+				host.add_child(craft)
+				craft.setup(site.kind, island._material_library, island.course.resources if playable else null)
 			if playable:
 				for item in kit.pickups:
 					island.course.resources.add_item(item.kind, host.to_global(item.at))
 		var place: Node3D = places[site.id]
 		for box: AABB in place.get_meta("cover"):
 			weather_cover.append(place.global_transform * box)
+	if playable and not has_node("InteractionKey"):
+		var cue := ValleyKey.new()
+		cue.name = "InteractionKey"
+		cue.bag = island.course.resources
+		add_child(cue)
 
 
 func _roadside(kit: Kit, label: String, at: Vector3) -> void:

@@ -10,6 +10,7 @@ For bowed strings and winds, follow the [phrase rendering rule](../design/music.
 
 | Question | Start here | If needed |
 |---|---|---|
+| Contact sounds, surface materials and sample selection | [Sound effects design](../design/sound-effects.md) | `scripts/audio/impact_audio.gd` and `tests/test_impact_audio.gd` |
 | Cue file, gain or distance | `python -B tools/ai_context.py audio surf` (replace surf) | `scripts/audio/sound_mix.gd` for live overrides |
 | Playback trigger | Search the cue in `scripts/audio/course_audio.gd` or its named caller | Matching test in `tests/` |
 | Dynamic game music | Relevant transition in `scripts/audio/adaptive_music.gd` | Track list in `assets/music/wanderer.json` |

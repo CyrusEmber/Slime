@@ -1,6 +1,7 @@
 {
   "initial_limit": 1.2,
   "mature_limit": 1.8,
+  "home_limit": 3,
   "child_volume": 0.35,
   "parent_reserve": 0.75,
   "den_reach_m": 2.45,

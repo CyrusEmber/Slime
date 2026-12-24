@@ -8,6 +8,7 @@ static var _rest_points := PackedVector3Array()
 static var _cells := PackedInt32Array()
 
 var _slime: SoftBody3D
+var _jump_audio: RefCounted
 var _spawn_center := Vector3.ZERO
 var _lens_strength := 0.0
 
@@ -18,12 +19,17 @@ func setup(
 ) -> void:
 	_spawn_center = center
 	_slime = Preset.build("player_cage") as SoftBody3D
+	_slime.set_meta(&"surface_material", &"water" if profile.id == "water" else &"gel")
+	set_meta(&"surface_material", _slime.get_meta(&"surface_material"))
 	_slime.set_drive(Vector3.RIGHT, 1.0, 1.0)
 	var jump := _slime.get_node("JumpSound") as AudioStreamPlayer3D
 	var land := _slime.get_node("SquishSound") as AudioStreamPlayer3D
 	var elemental: bool = profile.id in ["water", "fire"]
 	Sounds.bind_voice(jump, profile.id + "_jump" if elemental else "jump")
 	Sounds.bind_voice(land, profile.id + "_land" if elemental else "squish")
+	if profile.id == "primitive":
+		_jump_audio = preload("res://scripts/audio/primitive_jump_audio.gd").new()
+		_slime.support_sound.connect(_jump_audio.play.bind(self))
 	var body: Dictionary = profile.body
 	_slime.collision_layer = int(body.collision_layer)
 	if not _set_volume(_slime, _radius(profile, volume_ratio)):
@@ -120,7 +126,10 @@ func _ready() -> void:
 
 
 func body_center() -> Vector3:
-	return _slime.body_center() if _slime.is_inside_tree() else _spawn_center
+	# Jolt may still expose local vertices during a second rebuild in the same tick.
+	if not _slime.is_inside_tree() or not _slime._initialized:
+		return _spawn_center
+	return _slime.body_center()
 
 
 func body_velocity() -> Vector3:
@@ -133,6 +142,10 @@ func body_extent(direction: Vector3) -> float:
 
 func body_is_grounded() -> bool:
 	return _slime.is_grounded()
+
+
+func support_surface() -> Dictionary:
+	return _slime.support_surface()
 
 
 func touches_water() -> bool:
@@ -166,6 +179,19 @@ func body_surface_mesh() -> Mesh:
 
 func body_surface_material() -> ShaderMaterial:
 	return _slime.get_surface_override_material(0) as ShaderMaterial
+
+
+func rider_charge() -> float:
+	return _slime.jump_charge_fraction()
+
+
+func rider_push_active() -> bool:
+	var since: int = Engine.get_physics_frames() - _slime.last_jump_frame
+	return since <= ceili(0.16 * Engine.physics_ticks_per_second)
+
+
+func support_rider(at: Vector3, radius: float, reaction: Vector3) -> void:
+	_slime.support_rider(at, radius, reaction)
 
 
 func apply_cargo_impact(at: Vector3, reaction_velocity: Vector3) -> void:

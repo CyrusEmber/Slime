@@ -2,6 +2,7 @@ extends Node3D
 
 signal inventory_changed(summary: Dictionary)
 signal capacity_changed
+signal spat(item: Pickup)
 signal swallowed(at: Vector3, digested: bool)
 signal injured
 signal died
@@ -17,8 +18,11 @@ const Sounds := preload("res://data/GameAudio.tres")
 const PICK_SOUNDS := {
 	"berry": "pick_fruit", "oil_fruit": "pick_fruit",
 	"grain": "pick_grain", "chia_seed": "pick_grain",
+	"oats": "pick_grain", "oatcake": "pick_grain", "mill_amber": "pick_stone",
 	"mushroom": "pick_fungus", "mycelium": "pick_fungus",
 	"stone": "pick_stone", "clay": "pick_clay",
+	"pine_resin": "pick_grain", "glazed_ring": "pick_clay", "native_copper": "pick_stone",
+	"river_pearl": "pick_stone", "lock_token": "pick_stone",
 }
 const RECIPE_SOUNDS := {
 	"flour": "grind", "pulp": "pulp", "gel": "soak", "mash": "blend", "substrate": "substrate",
@@ -57,15 +61,19 @@ var space_bag: Array[Pickup] = []
 var loose: Array[Pickup] = []
 var water: Dictionary
 var show_backpack := false
+var in_settlement := false
 var processing: RefCounted
 var food_override := ""
 var _damage := FallDamage.new()
+var guard: Node
+var feedback := preload("res://scripts/slime_forms/hit_feedback.gd").new()
 var _revive: Timer
 var _cargo_material: ShaderMaterial
 var _meshes: Dictionary = {}
 
 
 func setup(owner_player: Node3D, water_config: Dictionary, items := {}) -> void:
+	add_child(feedback)
 	player = owner_player
 	water = water_config
 	settings = JSON.parse_string(FileAccess.get_file_as_string(SettingsPath))
@@ -136,6 +144,11 @@ func add_item(kind: String, at: Vector3) -> Pickup:
 
 func take_damage(amount: float) -> void:
 	_damage.record_damage(amount)
+
+
+func receive_attack(amount: float, incoming: Vector3, reflect: Callable) -> void:
+	if not guard or not guard.intercept(amount, incoming, reflect):
+		take_damage(amount)
 
 
 ## Call once after movement. A contact belongs to the sampled body only.
@@ -429,6 +442,8 @@ func _food_target() -> Pickup:
 				return gel
 		if oil_reaction != null:
 			kinds.append(oil_reaction.settings.item_id)
+		if settings.types.has("oatcake"):
+			kinds.append("oatcake")
 	return _select_food(kinds)
 
 
@@ -468,6 +483,8 @@ func eat_resource() -> bool:
 		growth = settings.types[item.kind].nutrition / 100.0
 	elif player.volume_ratio >= float(settings.maximum_volume):
 		return false
+	if item.kind == "oatcake":
+		growth = settings.types[item.kind].nutrition / 100.0
 	var target := minf(player.volume_ratio + growth, settings.maximum_volume)
 	# Growth can replace the body before the new vertices have world positions.
 	var at: Vector3 = player.body.body_center()
@@ -484,9 +501,15 @@ func eat_resource() -> bool:
 	return true
 
 
-func release_last() -> bool:
+func reachable_pickup() -> Pickup:
+	var item := _nearby([])
+	return item if item and _fits(item.displaced, []) else null
+
+
+## Use the same release clearance, path and velocity for a key cue and the actual spit.
+func release_preview() -> Dictionary:
 	if carried.is_empty():
-		return false
+		return {}
 	var item: Pickup = carried.back()
 	var camera := get_viewport().get_camera_3d()
 	var forward := -camera.global_basis.z if camera != null else Vector3.FORWARD
@@ -501,15 +524,25 @@ func release_last() -> bool:
 	query.exclude = [player.body.body_rid()]
 	var space := get_world_3d().direct_space_state
 	if not space.intersect_shape(query, 1).is_empty():
-		return false
+		return {}
 	query.transform.origin = center
 	query.motion = forward * distance
 	if space.cast_motion(query)[0] < 1.0:
+		return {}
+	return {"at": center + forward * distance,
+			"velocity": player.body.body_velocity() + forward * float(settings.spit_speed_mps)}
+
+
+func release_last() -> bool:
+	var shot := release_preview()
+	if shot.is_empty():
 		return false
-	carried.pop_back()
-	_release(item, center + forward * distance, player.body.body_velocity() + forward * float(settings.spit_speed_mps))
+	var center: Vector3 = player.body.body_center()
+	var item: Pickup = carried.pop_back()
+	_release(item, shot.at, shot.velocity)
 	_update_load()
 	Sounds.play_at(self, "spit", center)
+	spat.emit(item)
 	return true
 
 
@@ -554,6 +587,8 @@ func _update_load() -> void:
 
 
 func respawn(fatal := false) -> void:
+	if guard:
+		guard.reset()
 	# Keep both notes audible across the instantaneous checkpoint teleport.
 	_revive.stop()
 	if fatal:

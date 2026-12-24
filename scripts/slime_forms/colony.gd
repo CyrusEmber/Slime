@@ -14,7 +14,10 @@ var settings: Dictionary
 var player: Node3D
 var resources: Node3D
 var home: Companion
-var follower: Companion
+var residents: Array[Companion] = []
+var nursery := preload("res://scripts/slime_forms/nursery.gd").new()
+var diner: Companion
+var _meal_target: Vector3
 var heat_pass := preload("res://scripts/slime_forms/family_heat.gd").new()
 var campfire := preload("res://scripts/slime_forms/campfire.gd").new()
 var foraging := Foraging.new()
@@ -26,6 +29,7 @@ var bowl_ready := false
 var bowl_full := false
 var _den: Vector3
 var kingdom_bounds := Rect2()
+var mainland_area := Rect2()
 var kingdom: Node3D
 var _bowl: Vector3
 var _view: ColonyView
@@ -82,6 +86,7 @@ func setup(state: Node3D, inventory: Node3D, origin: Vector3, spawn: Vector3,
 	add_child(heat_pass)
 	add_child(garden)
 	garden.setup(self, origin, _den, _bowl)
+	add_child(nursery)
 	_update_view()
 
 
@@ -120,21 +125,46 @@ func _physics_process(delta: float) -> void:
 				leftovers.remove_at(i)
 		if visit != Visit.IDLE and not campfire.lit and dinner_cargo.is_empty():
 			_end_visit()
-		home.brain.update(delta)
+		for child in residents:
+			child.chewing = maxf(0.0, child.chewing - delta)
+			child.satiety = maxf(0.0, child.satiety - delta)
+		if diner == null or diner.adult or diner.chewing <= 0.0:
+			diner = next_diner() if bowl_full else null
+		nursery.prepare(self, delta)
+		for child in residents:
+			child.brain.update(delta)
 	foraging.step_rabbit(delta, player.body.body_center(), adult)
-	if is_instance_valid(follower) and _body_frame != Engine.get_physics_frames():
-		follower.brain.update(delta)
 	_update_view()
 
 
+func next_diner() -> Companion:
+	var hungry: Companion
+	for child in residents:
+		child.adult = child.adult or child.volume >= float(settings.initial_limit)
+		if not child.adult and (hungry == null or child.satiety < hungry.satiety):
+			hungry = child
+	return hungry
+
+
+func all_grown() -> bool:
+	return not residents.is_empty() and next_diner() == null
+
+
 func approach_meal(delta: float) -> void:
+	if diner.chewing > 0.0:
+		diner.tend_den(_meal_target, delta)
+		return
 	var site := {} if garden.nutrition > 0 else garden.sites.meal()
 	var target: Vector3 = _bowl if site.is_empty() else site.at + Vector3.UP * 0.12
-	home.tend_den(target, true, delta)
-	if (home.position - target).length_squared() < 0.65 * 0.65:
-		garden.feed(home, settings.initial_limit, site)
-		_notify("Fed    ·    Home slime grew to %d" % roundi(home.volume * 100))
-		if _home_grown():
+	_meal_target = target
+	diner.tend_den(target, delta)
+	if (diner.position - target).length_squared() < 0.65 * 0.65:
+		garden.feed(diner, settings.initial_limit, site)
+		diner.chewing = 0.18 if bowl_full else 0.72
+		if not bowl_full:
+			diner.satiety = 10.0
+		_notify(tr("Fed    ·    Home slime grew to %d") % roundi(diner.volume * 100))
+		if diner == home and _home_grown():
 			_notify("Fully grown   ·   Your home slime can now gather sunberries", 5.0)
 
 
@@ -144,15 +174,15 @@ func at_den() -> bool:
 
 
 func _use_core() -> void:
-	if is_instance_valid(home) and is_instance_valid(follower):
-		_notify("No space   ·   Home and follow slots are full")
+	if residents.size() >= settings.home_limit:
+		_notify("No space   ·   The nursery is full")
 		return
 	if not at_den():
 		_notify("Core   ·   Return to the den to use it")
 		return
 	if not mature:
 		if player.volume_ratio < float(settings.initial_limit) - 0.00001:
-			_notify("Grow to %d volume first" % roundi(settings.initial_limit * 100))
+			_notify(tr("Grow to %d volume first") % roundi(settings.initial_limit * 100))
 			return
 		mature = true
 		resources.settings.maximum_volume = settings.mature_limit
@@ -161,7 +191,7 @@ func _use_core() -> void:
 		return
 	var after: float = player.volume_ratio - settings.child_volume
 	if after < float(settings.parent_reserve) - 0.00001:
-		_notify("Eat more   ·   Need %d volume to split" % _required())
+		_notify(tr("Eat more   ·   Need %d volume to split") % _required())
 		return
 	if not preview:
 		preview = true
@@ -172,25 +202,24 @@ func _use_core() -> void:
 	if not player.resize(after):
 		_notify("Not enough space   ·   Try open ground")
 		return
-	var stays := not is_instance_valid(home)
+	var first := residents.is_empty()
 	var baby := Companion.new()
-	baby.name = "HomeSlime" if stays else "Follower"
+	baby.name = "HomeSlime" if first else "HomeSlime%d" % (residents.size() + 1)
 	add_child(baby)
-	baby.setup(birth_center, settings.child_volume, stays)
+	baby.setup(birth_center, settings.child_volume, residents.size(), settings.initial_limit)
+	residents.append(baby)
+	baby.oil_reaction = Companion.OilReaction.new(catalog.oil_reaction)
 	Sounds.play_at(self, "birth", birth_center)
 	baby.brain = Brain.attach(baby, COMPANION_TREE, self)
-	if stays:
+	if first:
 		home = baby
-		home.oil_reaction = Companion.OilReaction.new(catalog.oil_reaction)
 		for plot: Dictionary in garden.crops.plots:
 			if plot.id == catalog.oil_reaction.habitat_id:
 				_plot = plot
 				break
 		_notify("Home slime born   ·   It eats from a fired shell. Use V at the nest.", 7.0)
 	else:
-		follower = baby
-		follower.oil_reaction = Companion.OilReaction.new(catalog.oil_reaction)
-		_notify("Companion born   ·   It will follow you")
+		_notify(tr("New playmate at home   ·   %d/%d") % [residents.size(), settings.home_limit])
 
 
 func _required() -> int:
@@ -377,7 +406,7 @@ func _use_bowl() -> void:
 			_notify("Bowl placed   ·   V to leave a sunberry or pulp")
 		else:
 			_notify("Bowl   ·   Fire lake clay in the kiln and bring the shell")
-	elif _home_grown():
+	elif all_grown():
 		_notify("Home slime is fully grown")
 	else:
 		garden.pour()
@@ -390,13 +419,15 @@ func _notify(message: String, seconds := 2.8) -> void:
 
 func _hint() -> String:
 	if preview:
-		var destination := "It will follow you." if is_instance_valid(home) else "It will stay at home."
+		var destination := tr("Stay at home   ·   %d/%d") % [residents.size() + 1, settings.home_limit]
 		var cost := roundi(settings.child_volume * 100)
 		var before := roundi(_preview_volume * 100)
-		return "Your volume   %d → %d      New slime   %d\n%s     X  Split     N  Later" % [
+		return tr("Your volume   %d → %d      New slime   %d\n%s     X  Split     N  Later") % [
 				before, before - cost, cost, destination]
 	if _remaining > 0.0:
 		return _notification
+	if resources.in_settlement:
+		return ""
 	if kingdom and kingdom.encounters:
 		var objective: String = kingdom.encounters.prompt()
 		if not objective.is_empty():
@@ -425,30 +456,34 @@ func _hint() -> String:
 					if local.z < 9.1:
 						return "Market   ·   West ramp to abbey   ·   Arch to canal"
 					return "Kingdom   ·   Cross the south bridge and head east to the village"
+				if mainland_area.has_point(Vector2(at.x, at.z)):
+					return ""
 				return "Water locked   ·   Soak chia in the lake to the right   ·   C  Eat gel"
 			if player.form_id != "water":
 				return "F3  Rebuild Water   ·   Hold Ctrl to squeeze through the gap"
 			return "Hold Ctrl through the gap   ·   C to eat sunberries   ·   E to take clay"
 		return "X   Awaken the core" if at_den() else "Core ready   ·   Return to the den"
-	# Only the first split is guided. X still opens the optional follower preview.
+	# Only the first split is guided. X still opens the next home birth preview.
 	if not is_instance_valid(home):
 		if player.volume_ratio < float(settings.parent_reserve) + float(settings.child_volume) - 0.00001:
-			return "Split requires %d volume" % _required()
+			return tr("Split requires %d volume") % _required()
 		return "X   Preview split" if at_den() else "Split available at the den"
 	return ""
 
 
 func _update_view() -> void:
 	_view.draw_water(player, resources.touches_water(player.body))
+	_view.clear_faces(residents)
 	if player.form_id in ["primitive", "water"]:
 		var body: Node3D = player.body
 		_view.draw_core(body.body_surface_material(), body.body_center(), player.volume_ratio, mature, player.water_pulse)
-	var status := "Water %.1f" % player.water_amount
+	var status := tr("Water %.1f") % player.water_amount
 	if player.gel_time_left > 0.0:
-		status += "   ·   Gel %.1f s" % player.gel_time_left
-	if is_instance_valid(resources.eat_target):
-		status += "   ·   C  Eat " + resources.item_label(resources.eat_target.kind)
-	_view.refresh(_hint(), preview, mature, is_instance_valid(home), is_instance_valid(follower),
-			bowl_ready, bowl_full, _home_grown(), resources.inventory_summary().counts)
+		status += tr("   ·   Gel %.1f s") % player.gel_time_left
+	_view._help.visible = not resources.in_settlement
+	if not resources.in_settlement and is_instance_valid(resources.eat_target):
+		status += tr("   ·   C  Eat ") + tr(resources.item_label(resources.eat_target.kind))
+	_view.refresh(_hint(), preview, mature, residents.size(), settings.home_limit,
+			bowl_ready, bowl_full, all_grown(), resources.inventory_summary().counts)
 	_view._summary.text += "\n" + status
 	garden.refresh()

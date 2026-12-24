@@ -16,6 +16,11 @@ const CHANNELS := {
 }
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and _preview:
+		_select_page.call_deferred(_page)
+
+
 func setup_crest(preview: Preview) -> void:
 	_preview = preview
 	_preview.wind_changed.connect(_sync_wind)
@@ -63,7 +68,7 @@ func _build_controls() -> void:
 		_presets()
 		return
 	if _page in [0, 8] and not _preview.has_fft:
-		_text(_row(), _preview.sample_name + " has no global ShapeFFT.", 370)
+		_text(_row(), tr("%s has no global ShapeFFT.") % tr(_preview.sample_name), 370)
 		_text(_row(), "Wind · Reference preset", 270)
 		return
 	if _page == 8:
@@ -74,7 +79,7 @@ func _build_controls() -> void:
 		_button(top, "Reset", _reset_page)
 		_build_fields()
 		return
-	_button(top, "Reset " + _preview.sample_name, _reset)
+	_button(top, tr("Reset %s") % tr(_preview.sample_name), _reset)
 	var selector := OptionButton.new()
 	selector.name = "Spectra"
 	for id in _preview.spectra.keys() + [Preview.STORM_WAVES]:
@@ -149,14 +154,14 @@ func _areas() -> void:
 	var count := items.size() + _preview.source_inputs.size()
 	if layers.item_count and count < Preview.Solver.MAX_INPUTS:
 		_button(row, "Add", func(): _add_area(layers.get_item_text(layers.selected)))
-	_text(_row(), "%d local / %d imported (read-only)" % [items.size(), _preview.source_inputs.size()], 390)
+	_text(_row(), tr("%d local / %d imported (read-only)") % [items.size(), _preview.source_inputs.size()], 390)
 	if items.is_empty():
 		return
 	_area_index = clampi(_area_index, 0, items.size() - 1)
 	row = _row()
 	var picker := OptionButton.new()
 	for i in items.size():
-		picker.add_item("%d   %s" % [i + 1, items[i].layer])
+		picker.add_item("%d   %s" % [i + 1, tr(items[i].layer)])
 	picker.select(_area_index)
 	picker.item_selected.connect(func(index: int):
 		_area_index = index
@@ -224,24 +229,24 @@ func _area_slider(title: String, value: float, low: float, high: float, action: 
 
 
 func _presets() -> void:
-	_text(_row(), "Renderer    " + _preview.sample_name, 420)
+	_text(_row(), tr("Renderer    %s") % tr(_preview.sample_name), 420)
 	var slots := OptionButton.new()
 	slots.name = "PresetSlot"
 	for i in Presets.SLOTS:
 		var exists := FileAccess.file_exists(Presets.path_for(_preview, i))
-		slots.add_item("Slot %d    %s" % [i + 1, "Saved" if exists else "Empty"])
+		slots.add_item(tr("Slot %d    %s") % [i + 1, tr("Saved" if exists else "Empty")])
 	slots.select(_slot)
 	_box.add_child(slots)
 	var row := _row()
 	var status := _text(_row(), "Saves are local to this renderer and package.", 430)
 	slots.item_selected.connect(func(index: int):
 		_slot = index
-		status.text = "Slot %d selected" % [index + 1]
+		status.text = tr("Slot %d selected") % [index + 1]
 	)
 	_button(row, "Save slot", func():
 		var error := Presets.save(_preview, _slot)
 		if error == OK:
-			slots.set_item_text(_slot, "Slot %d    Saved" % [_slot + 1])
+			slots.set_item_text(_slot, tr("Slot %d    Saved") % [_slot + 1])
 			status.text = "Saved all pages and area inputs."
 		else:
 			status.text = error_string(error)

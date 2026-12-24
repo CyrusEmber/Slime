@@ -1,17 +1,14 @@
 @tool
 extends BTAction
 
-@export_enum("Follow", "Escape", "Reunite", "Eat", "Roam", "Deliver", "Visit", "Gather", "ReturnHome") var action: String
+@export_enum("Escape", "Reunite", "Eat", "Roam", "Deliver", "Visit", "Gather", "ReturnHome") var action: String
 
 
 func _tick(delta: float) -> Status:
 	var family: Node = blackboard.get_var(&"system")
-	# Reordering branches must never let the follower act for the home slime.
-	if agent != (family.follower if action == "Follow" else family.home):
+	if agent != family.home and action not in ["Eat", "Roam"]:
 		return FAILURE
 	match action:
-		"Follow":
-			agent.follow(family.player.body.body_center(), family.settings.follow_distance_m, delta)
 		"Escape":
 			family.escape_heat(delta)
 		"Reunite":
@@ -23,7 +20,7 @@ func _tick(delta: float) -> Status:
 		"Eat":
 			family.approach_meal(delta)
 		"Roam":
-			agent.tend_den(family._bowl, false, delta)
+			family.nursery.play(agent, delta)
 		"Gather":
 			family.foraging.travel(agent, true, delta)
 		"ReturnHome":

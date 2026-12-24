@@ -1,13 +1,27 @@
 extends CanvasLayer
 
 const Sounds := preload("res://data/GameAudio.tres")
-const IDS := ["campfire", "gel_nest", "storage_sac", "mycelium_bed", "bowl", "nutrient_pool"]
-const TITLES := ["Campfire", "Gel nest", "Storage sac", "Mushroom bed", "Feeding bowl", "Nutrient pool"]
+const LocalizedText := preload("res://scripts/localized_text.gd")
+const IDS := ["campfire", "gel_nest", "storage_sac", "mycelium_bed", "bowl", "nutrient_pool", "spring_pad", "nap_mat"]
+const TITLES := ["Campfire", "Gel nest", "Storage sac", "Mushroom bed", "Feeding bowl", "Nutrient pool", "Bounce pad", "Nap mat"]
+
+const USES := {
+	"campfire": "Press L nearby to toggle the fire.",
+	"gel_nest": "Split here and unlock upgrades.",
+	"storage_sac": "H stores an item. Y takes it back.",
+	"mycelium_bed": "Press E to harvest. Mushrooms regrow.",
+	"bowl": "Press V to leave food for young slimes.",
+	"nutrient_pool": "Upgrade a placed bowl and keep its food.",
+	"spring_pad": "Let young slimes bounce within 6 m of home.",
+	"nap_mat": "Give young slimes a nap spot within 6 m of home.",
+}
 
 var sites: Node3D
 var selected := "campfire"
 var _buttons: Array[Button] = []
 var _panel := PanelContainer.new()
+var _usage := Label.new()
+var _requirements := Label.new()
 var _status := Label.new()
 var _ghost: Node3D
 var _material := StandardMaterial3D.new()
@@ -35,24 +49,33 @@ func _ready() -> void:
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 7)
 	_panel.add_child(list)
+	var heading := HBoxContainer.new()
+	list.add_child(heading)
 	var title := Label.new()
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.text = "Build"
 	title.add_theme_font_size_override("font_size", 24)
-	list.add_child(title)
+	heading.add_child(title)
+	get_node("/root/Language").add_switch(heading)
 	for i in IDS.size():
 		var button := Button.new()
-		button.text = "  %d   %s" % [i + 1, TITLES[i]]
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size = Vector2(210, 36)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_choose.bind(i))
 		list.add_child(button)
+		LocalizedText.bind_text(button, "  %d   %s", [i + 1, StringName(TITLES[i])])
 		_buttons.append(button)
-	list.add_child(_status)
-	_status.custom_minimum_size.x = 210
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	list.add_child(HSeparator.new())
+	for label in [_usage, _requirements, _status]:
+		list.add_child(label)
+		label.custom_minimum_size.x = 262
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_usage.custom_minimum_size.y = 48
+	_requirements.custom_minimum_size.y = 48
+	_requirements.add_theme_color_override("font_color", Color("ffda99"))
 	var help := Label.new()
-	help.text = "Click / Enter   Place\nEsc / M         Close"
+	help.text = "Click / Enter   Place\nEsc / M / Right click   Close"
 	help.add_theme_color_override("font_color", Color("adbec6"))
 	list.add_child(help)
 
@@ -88,6 +111,7 @@ func _choose(index: int) -> void:
 	if selected != IDS[index]:
 		Sounds.play_ui(self, "ui_select")
 	selected = IDS[index]
+	_usage.text = USES[selected]
 	for i in _buttons.size():
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("267568" if i == index else "243d48")
@@ -108,7 +132,7 @@ func _input(event: InputEvent) -> void:
 		var key: int = event.physical_keycode if event.physical_keycode else event.keycode
 		if key == KEY_M or (visible and key == KEY_ESCAPE):
 			_toggle()
-		elif visible and key >= KEY_1 and key <= KEY_6:
+		elif visible and key >= KEY_1 and key < KEY_1 + IDS.size():
 			_choose(key - KEY_1)
 		elif visible and key == KEY_ENTER:
 			_place()
@@ -159,6 +183,10 @@ func _update_preview() -> bool:
 	var valid := reason.is_empty()
 	var tint := Color("79f6be" if valid else "ff937c")
 	_material.albedo_color = Color(tint, 0.65)
-	_status.text = sites.price(selected) + "\n" + ("Ready to place" if valid else reason)
+	var requirements: String = sites.price(selected)
+	if sites.needs_nest(selected) and reason != sites.NEST_HINT:
+		requirements += "\n" + tr(sites.NEST_HINT)
+	_requirements.text = requirements
+	_status.text = "Ready to place" if valid else reason
 	_status.add_theme_color_override("font_color", tint)
 	return valid

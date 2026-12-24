@@ -413,21 +413,31 @@ func _palace() -> void:
 
 func _abbey() -> void:
 	_lot(ABBEY.x, ABBEY.y, TERRACE)
+	_sanctuary()
+	_lot(-17.51, -10.41, TERRACE)
+	frame.basis = frame.basis.scaled_local(Vector3.ONE * 1.21)
+	_wall(Vector3.UP * 1.94, 2.03, 3.96, 2.31, 7)
+	_door_at_front(1.18)
+	_belfry(3.9)
+
+
+func _sanctuary(roof := LEAD, cross := true) -> void:
 	for side in [-1, 1]:
 		_box(Vector3(side * 2.67, 2.65, 0), Vector3(0.22, 5.3, 7.69), ASH)
 		_box(Vector3(side * 1.9, 2.65, 3.73), Vector3(1.76, 5.3, 0.23), ASH)
 	_box(Vector3(0, 4.49, 3.73), Vector3(2.05, 1.62, 0.23), ASH)
 	_box(Vector3(0, 2.65, -3.73), Vector3(5.56, 5.3, 0.23), ASH)
 	_box(Vector3.UP * 5.21, Vector3(5.4, 0.18, 7.55), BEAM)
-	_gable(5.54, 7.74, 5.26, 3.57, LEAD, LIME)
+	_gable(5.54, 7.74, 5.26, 3.57, roof, LIME)
 	_rose(Vector3(0, 5.53, 3.89), 1.19)
 	_arch(Vector3(0, 1.94, 4.03), 1.19, 0.29, 0.61, STONE)
 	_arch(Vector3(0, 1.94, 4.28), 1.06, 0.12, 0.26, ASH)
 	var seed_state := _random.state
 	_nave()
 	_random.state = seed_state
-	_box(Vector3(0, 8.96, 4.02), Vector3(0.15, 1.66, 0.14), GOLD)
-	_box(Vector3(0, 9.19, 4.02), Vector3(0.93, 0.16, 0.14), GOLD)
+	if cross:
+		_box(Vector3(0, 8.96, 4.02), Vector3(0.15, 1.66, 0.14), GOLD)
+		_box(Vector3(0, 9.19, 4.02), Vector3(0.93, 0.16, 0.14), GOLD)
 	for side: int in [-1, 1]:
 		_round(Vector3(side * 1.18, 0.99, 4.08), 0.34, 2.03, STONE)
 		_lancet(Vector3(side * 1.93, 2.86, 3.9), 0.43, 2.43, true)
@@ -442,11 +452,6 @@ func _abbey() -> void:
 			if i < 4:
 				_lancet(Vector3((i - 1.5) * 1.92, 2.97, 0), 0.7, 2.73, true)
 		frame = base
-	_lot(-17.51, -10.41, TERRACE)
-	frame.basis = frame.basis.scaled_local(Vector3.ONE * 1.21)
-	_wall(Vector3.UP * 1.94, 2.03, 3.96, 2.31, 7)
-	_door_at_front(1.18)
-	_belfry(3.9)
 
 
 func _nave() -> void:

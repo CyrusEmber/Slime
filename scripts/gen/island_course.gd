@@ -243,7 +243,9 @@ func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 		combat.name = "WaterCombat"
 		add_child(combat)
 		combat.water_contact.connect(plants.wet)
+		combat.whip_started.connect(_audio.impacts.begin_whip)
 		combat.setup(player_state, colony, camera, Vector3(wall.global_position.x, origin.y, origin.z))
+		resources.feedback.hit.connect(camera.shake.on_hit)
 		var plan = get_parent().pcg_plan
 		for site in plan.buildings:
 			if site.get("kind") != "kingdom":
@@ -341,13 +343,13 @@ func _physics_process(_delta: float) -> void:
 func progress() -> String:
 	var goals := PackedStringArray()
 	if not _break_requested:
-		goals.append("Ram wall")
+		goals.append(tr("Ram wall"))
 	if not _exited_slot:
-		goals.append("Squeeze")
+		goals.append(tr("Squeeze"))
 	if not _visited_lake_surface:
-		goals.append("Float")
+		goals.append(tr("Float"))
 	if not _visited_lake_bottom:
-		goals.append("Sink as stone")
+		goals.append(tr("Sink as stone"))
 	var items: Dictionary = resources.inventory_summary().counts
 	var task := "Through the gap to clay  /  E Collect"
 	var kiln := get_node("Kiln")
@@ -359,8 +361,8 @@ func progress() -> String:
 		task = "Return to the kiln  /  G Fire clay"
 	elif items.has("fired_shell"):
 		task = "Fired shell collected"
-	var form: String = player_state.profiles[player_state.form_id].display_name
+	var form := tr(player_state.profiles[player_state.form_id].display_name)
 	if anchor_crawl and player_state.form_id == "water":
-		form += " (crawl)"
-	return "%s   |   %s\n%s" % [form, task,
-			"Form trials complete" if goals.is_empty() else "Trials   " + "   /   ".join(goals)]
+		form += tr(" (crawl)")
+	return "%s   |   %s\n%s" % [form, tr(task),
+			tr("Form trials complete") if goals.is_empty() else tr("Trials   ") + "   /   ".join(goals)]

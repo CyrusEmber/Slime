@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "glazed_ring"
+label = "Glazed ring"
+category = "Treasure"
+description = "A jade-glazed ring fired from clay in the village kiln."
+tags = PackedStringArray("material")
+mass_kg = 0.09
+radius_m = 0.135
+buoyancy_density = 1.25
+nutrition = 0
+model_id = "item_fired_shell"
+tint = Color(0.23, 0.61, 0.55, 1)

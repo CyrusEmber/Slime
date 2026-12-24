@@ -20,21 +20,25 @@ const Contact := preload("res://scripts/gen/outpost_contact.gd")
 const Brain := preload("res://scripts/ai/island_brain.gd")
 const RESIDENT_TREE := preload("res://scripts/ai/resident.tres")
 
-class Resident extends Area3D:
+class Resident extends "res://scripts/slime_forms/impact_target.gd":
 	signal staggered
 	# Survive three consecutive whips during the first attack windup.
 	const MAX_HEALTH := 7
-	var health := MAX_HEALTH
+	var health: float = MAX_HEALTH
 	var rest := 0.0
 	var brain: BTPlayer
 
 	func water_hit(amount: int, _direction: Vector3) -> void:
+		impact_hit(amount, _direction)
+
+	func impact_hit(amount: float, _direction: Vector3) -> void:
 		if rest > 0 or collision_layer == 0:
 			return
-		health = maxi(0, health - amount)
+		health = maxf(0.0, health - amount)
 		if health == 0:
 			rest = 9.0
 			collision_layer = 0
+			set_solid(false)
 			staggered.emit()
 
 
@@ -49,6 +53,7 @@ var _resources: Node3D
 var _arrow: Node3D
 var _flight := Vector3.ZERO
 var _flight_left := 0.0
+var _reflected := false
 var _aim: Vector3
 var _caster: Dictionary = {}
 var _cooldown := 0.0
@@ -99,12 +104,13 @@ func bind_weather(library: RefCounted) -> void:
 	Architecture.bind(self, library)
 
 
-func _solid(at: Vector3, size: Vector3) -> void:
+func _solid(at: Vector3, size: Vector3, surface: StringName = &"rock") -> void:
 	if size.x > 2.0 and size.z > 1.0:
 		weather_cover.append(AABB(global_position + at - size * 0.5, size))
 	if _player == null:
 		return
 	var body := StaticBody3D.new()
+	body.set_meta(&"surface_material", surface)
 	body.position = at
 	add_child(body)
 	var collision := CollisionShape3D.new()
@@ -124,14 +130,14 @@ func _build_camp(city := false) -> void:
 	var kit := Architecture.new()
 	kit.deck(DECK_CENTER, DECK_SIZE, city)
 	kit.gate()
-	_solid(DECK_CENTER, DECK_SIZE)
-	_solid(Vector3(0, -0.12, 1.05), Vector3(2.3, 0.22, 1.3))
+	_solid(DECK_CENTER, DECK_SIZE, &"wood")
+	_solid(Vector3(0, -0.12, 1.05), Vector3(2.3, 0.22, 1.3), &"wood")
 	_solid(Vector3(0, 0.58, BACK + 0.1), Vector3(DECK_SIZE.x, 1.16, 0.2))
 	for side: float in [-1.0, 1.0]:
 		_solid(Vector3(side * (HALF_WIDTH - 0.09), 0.58, BACK / 2), Vector3(0.18, 1.16, -BACK))
 		for z in range(-13, 1, 2):
 			for x in [3.7, HALF_WIDTH - 0.3]:
-				_solid(Vector3(side * x, -1.15, z), Vector3(0.28, 2.2, 0.28))
+				_solid(Vector3(side * x, -1.15, z), Vector3(0.28, 2.2, 0.28), &"wood")
 		var span := HALF_WIDTH - 1.0
 		_solid(Vector3(side * (1 + span / 2), 0.63, 0), Vector3(span, 1.26, 0.22))
 		_solid(Vector3(side, 1.15, 0), Vector3(0.32, 2.3, 0.45))
@@ -181,6 +187,8 @@ func _person(model: PackedScene, path: Array) -> void:
 	hitbox.shape = capsule
 	hitbox.position.y = 0.75
 	body.add_child(hitbox)
+	body.add_solid(hitbox, 5.0, &"metal")
+	body.set_meta(&"weapon_material", &"wood")
 	body.staggered.connect(func():
 		plans_available = true
 		Sounds.play_at(self, "stagger", body.global_position)
@@ -228,11 +236,15 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(0, _cooldown - delta)
 	for person in people:
 		var body: Resident = person.body
+		if not body.can_process():
+			continue
 		body.collision_layer = 512 if body.rest <= 0 and _inside and body.position.z < 0 else 0
+		var before := body.global_position
 		body.brain.update(delta)
+		body.walk_velocity = (body.global_position - before) / delta
 	if _flight_left > 0.0:
 		_advance_arrow(delta)
-	if not _caster.is_empty():
+	if not _caster.is_empty() and _caster.body.can_process():
 		_attack(delta)
 
 
@@ -245,6 +257,8 @@ func _attack(delta: float) -> void:
 	var time := anim.current_animation_position
 	var contact: Contact = _caster.contact
 	_face(_caster, _aim - _caster.body.global_position, delta)
+	if _resources.guard:
+		_resources.guard.face_threat(_caster.body.global_position)
 	if _caster.bow:
 		if time < Contact.DRAW:
 			return
@@ -255,11 +269,14 @@ func _attack(delta: float) -> void:
 		if time < Contact.RELEASE:
 			return
 		_flight = start.direction_to(_aim) * float(_settings.arrow_mps)
+		_reflected = false
 		_flight_left = 1.5
 		Sounds.play_at(self, "arrow", start)
 	elif time >= Contact.SWING_START:
 		if contact.swing_hits(_player.body.body_rid()):
-			_resources.take_damage(_settings.contact_damage)
+			var attacker: Resident = _caster.body
+			var incoming := attacker.global_position.direction_to(_center).slide(Vector3.UP).normalized()
+			_resources.receive_attack(_settings.contact_damage, incoming, _repel.bind(attacker, incoming, anim))
 		elif time < Contact.SWING_END:
 			return
 	else:
@@ -268,12 +285,36 @@ func _attack(delta: float) -> void:
 	_caster = {}
 
 
+func _repel(strength: float, attacker: Resident, incoming: Vector3, anim: AnimationPlayer) -> void:
+	if is_instance_valid(attacker) and attacker.rest <= 0.0:
+		# Pull the weapon back from the actual contact pose during knockback.
+		var strike := anim.current_animation_position
+		anim.play(&"ClubAttack", 0.0, -1.45, true)
+		anim.seek(strike, true)
+		attacker.exchange_impulse(_player.body.get_node("Slime").total_mass, 7.0 * strength, incoming)
+		_resources.feedback.report(&"counter", _player.body.get_node("Slime"), attacker, _center, -incoming, strength)
+
+
+func _return_arrow(strength: float, at: Vector3, incoming: Vector3) -> void:
+	_arrow.set_meta(&"impact_material", &"metal")
+	_resources.feedback.report(&"arrow_counter", _player.body.get_node("Slime"), _arrow, at, -incoming.normalized(), strength)
+	_reflected = true
+	_flight = -incoming * lerpf(0.65, 1.0, strength)
+	_flight_left = 1.5
+	_arrow.global_position = at
+	_arrow.look_at(at + _flight, Vector3.UP, true)
+	_arrow.show()
+
+
 func _advance_arrow(delta: float) -> void:
 	# The node origin is the tip. The first surface on this step wins, even
 	# if the arrow crosses the entire soft body between physics frames.
 	var start := _arrow.global_position
 	var end := start + _flight * delta
 	var ray := PhysicsRayQueryParameters3D.create(start, end, Contact.WORLD_AND_PLAYER)
+	if _reflected:
+		ray.collision_mask = 1 | 512
+		ray.collide_with_areas = true
 	ray.hit_from_inside = true
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	_flight_left -= delta
@@ -282,8 +323,13 @@ func _advance_arrow(delta: float) -> void:
 		return
 	_arrow.hide()
 	_flight_left = 0.0
-	if _inside and hit.get("rid") == _player.body.body_rid():
-		_resources.take_damage(_settings.contact_damage)
+	if _reflected:
+		var target := hit.get("collider") as Resident
+		if _inside and target:
+			target.impact_hit(1.0, _flight.normalized())
+		_reflected = false
+	elif _inside and hit.get("rid") == _player.body.body_rid():
+		_resources.receive_attack(_settings.contact_damage, _flight, _return_arrow.bind(hit.position, _flight))
 
 
 func recover(person: Dictionary, delta: float) -> void:
@@ -297,6 +343,7 @@ func recover(person: Dictionary, delta: float) -> void:
 		person.sign.text = "..."
 	body.rest = maxf(0, body.rest - delta)
 	if body.rest == 0:
+		body.set_solid(true)
 		body.health = Resident.MAX_HEALTH
 		body.scale = Vector3.ONE
 		person.state = "return"
@@ -318,7 +365,7 @@ func alert(person: Dictionary, delta: float) -> void:
 		person.erase("target")
 		person.shown_health = person.body.health
 		person.sign.show()
-		person.sign.text = "!  " + "●".repeat(person.shown_health)
+		person.sign.text = "!  " + person.body.health_text(person.shown_health, Resident.MAX_HEALTH)
 	var offset: Vector3 = _center - person.body.global_position
 	offset.y = 0
 	var distance := offset.length()
@@ -408,6 +455,9 @@ func _move(person: Dictionary, goal: Vector3, speed: float, delta: float) -> voi
 
 func _step(person: Dictionary, goal: Vector3, speed: float, delta: float) -> void:
 	var body: Resident = person.body
+	if not body.recoil.is_zero_approx():
+		person.erase("target")
+		return
 	_face(person, goal - body.position, delta)
 	body.position = body.position.move_toward(goal, speed * delta)
 	var clip := &"Run" if speed == RUN_SPEED else &"Walk"

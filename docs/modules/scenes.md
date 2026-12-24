@@ -11,6 +11,11 @@ owner_files:
   - scripts/debug_hud.gd
   - scripts/collision_bounds.gd
   - scripts/slime_physics_menu.gd
+  - scripts/language.gd
+  - scripts/localized_text.gd
+  - localization/zh_CN.po
+  - localization/en.po
+  - tools/check_localization.py
   - scripts/slime_gm.gd
   - scripts/gm_theme.gd
   - scripts/hero1_cloth.gd
@@ -51,9 +56,9 @@ owner_files:
 # Entries and presets
 
 `data/entries.json` defines the [two generated scene roots](../../openspec/specs/scene-layout/spec.md). Regenerate with `python tools/generate_entries.py`.
-F5 and F6 on either scene start survival on the approach to the [kingdom](islet-environment.md#kingdom-city-inspection). The village is east of the southern bridge on the same island. F7 ends the run and opens region editing. F7 again starts a new run on the edited layout.
+Open the [custom Godot editor](../../engine/README.md#play-the-game) with `run-slime.bat` after building it with `./engine/build.ps1`. F5 and F6 on either scene start [survival](inventory.md#island-survival) outside the [kingdom](islet-environment.md#kingdom-city-inspection) by default. The village is east of the southern bridge. F7 ends the run and opens region editing, where you can load a saved draft. Press F7 again to start a new run on the edited layout.
 
-Build the [custom Godot editor](../../engine/README.md#play-the-game) with `./engine/build.ps1` and double-click `run-slime.bat` to open the project. Both entries start [survival gameplay](inventory.md#island-survival) with the same kingdom and village. Load saved drafts explicitly through F7. Neither scene accepts mode-selection arguments. Automated tests instantiate the shore, crawl and [phase](forms.md) fixtures independently.
+Neither entry accepts mode-selection arguments. Tests instantiate shore, crawl and [phase](forms.md) fixtures independently.
 
 Use ordered rows in `data/presets/`. Declare a resource before its references and a parent before its children. Use one root and unique sibling names. A node uses a Godot type or a nested preset. Properties can use `asset`, `ref` or `variant` descriptors. Each build owns its resources. Script, shader and mesh properties load before dependent fields.
 
@@ -108,6 +113,10 @@ Record the full-body view with `python tools/capture.py --fixed-fps 60 --resolut
 For the [first encounter](../design/character-methods.md#第一件样片--溪边的无名英雄), use the same scratch setup with `python tools/capture.py --fixed-fps 60 --resolution 1280x720 --script res://tools/probe_hero1_pilgrim.gd`. The preview loads the latest assembly and Vespers, with a fixed camera 0.20 m above the floor. The script drives forward motion and plants the boots in world space. It checks reach, foot and grip drift, the halt, gaze, departure and cape. Encode `run_%03d.png` from the scratch root at 60 fps for 600 frames. Review frames 180, 360, 444 and 564 for the walk, stop, upward gaze and departure. This rehearsal leaves the island at rest.
 
 Run `python tools/hero1_cloth_review.py <baseline-frame-directory>` inside the same block with Pillow, NumPy and imageio-ffmpeg. The baseline needs the full matched sequence. Save requested review evidence before leaving the block. Historical scripts beside the original run files still assume the old directory layout.
+
+## Language
+
+Use F10 or 中文 / EN in Build, inventory or F3. See the [localization guide](../design/localization.md) for text binding, PO updates and checks.
 
 ## Verification
 

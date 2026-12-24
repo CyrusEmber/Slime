@@ -1,6 +1,6 @@
 # Working on Slime
 
-[Named checks](../AGENTS.md#running-slime-on-windows) run selected gameplay tests. `-Quick` checks module ownership, generated entries and Python tooling. The full suite adds headless gameplay and all folding modes.
+[Named checks](ai/windows.md#running-slime-on-windows) run selected gameplay tests. `-Quick` checks translations, resources, module ownership and generated entries, then runs Python tests. The full suite adds headless gameplay and all folding modes.
 
 ## Local setup
 
@@ -11,7 +11,7 @@ Windows checks keep up to 4 MiB of combined output in memory per process tree. E
 
 ## Maintaining project docs
 
-Use the [workflow by task](../AGENTS.md#everyday-workflow) to decide when to write a design or spec. Routine fixes need only the affected guide or contract. Keep [design intent](design/README.md), [playable scope](design/roadmap.md) and [lasting technical decisions](decisions/) separate. Link to existing evidence.
+Use the [change guidelines](../AGENTS.md#changes) to decide when to write a design or spec. Routine fixes need only the affected guide or contract. Keep [design intent](design/README.md), [playable scope](design/roadmap.md) and [lasting technical decisions](decisions/) separate. Link to existing evidence.
 
 [Module guides](modules/) own current interfaces, settings, checks and pitfalls. List scripts in `owner_files` and use `data/file.json#nested.key` for checked settings.
 

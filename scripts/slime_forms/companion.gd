@@ -1,10 +1,25 @@
 extends Node3D
 
-## Children have no player input. The follower retraces the parent's path through
-## the slot instead of steering straight through the walls on a turn.
+## Home companions share a tree but own their poses and movement.
 const OilReaction := preload("res://scripts/slime_forms/oil_reaction.gd")
 const Sounds := preload("res://data/GameAudio.tres")
 
+enum Mood { CURIOUS, HAPPY, SURPRISED, SQUISHED, CHEWING, CHILLY, COZY, ASLEEP }
+
+const WAKE_SECONDS := 1.85
+
+var mood := Mood.CURIOUS
+var birth_order := 0
+var chill := 0.0
+var warm_timer := 0.0
+var fire: Node3D
+var chewing := 0.0
+var satiety := 0.0
+var _newborn: float
+var _grown: float
+var _mouth: MeshInstance3D
+var _smile: Array[MeshInstance3D] = []
+var _cheeks: Array[MeshInstance3D] = []
 var volume: float
 var adult := false
 var shell: MeshInstance3D
@@ -12,50 +27,61 @@ var oil_reaction: OilReaction
 var blaze: AudioStreamPlayer3D
 var brain: BTPlayer
 var _body := Node3D.new()
-var _trail: Array[Vector3] = []
+var eager := true
+var _eyes: Array[MeshInstance3D] = []
+var _glints: Array[MeshInstance3D] = []
 var _time := 0.0
 var _radius: float
 var _bounce := 0.0
-var _label := Label3D.new()
 
 
-func setup(center: Vector3, initial: float, stays: bool) -> void:
+func setup(center: Vector3, initial: float, index: int, grown: float) -> void:
+	_newborn = initial
+	_grown = grown
+	birth_order = index
+	_time = index * 1.17
 	position = center
 	add_child(_body)
 	blaze = Sounds.voice(_body, "Blaze", "blaze")
-	var gel := Color("78bfeb") if stays else Color("86d6cd")
-	shell = _ball(Vector3.ZERO, 1.0, gel)
+	var gel: Color = [Color("78bfeb"), Color("86d6cd"), Color("a7d9fa")][index % 3]
+	# Only the outer gel fills hundreds of pixels in close views.
+	shell = _ball(Vector3.ZERO, 1.0, gel, 96)
 	var mat := shell.material_override as StandardMaterial3D
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(gel, 0.68)
+	mat.albedo_color = Color(gel, 0.78)
 	mat.rim_enabled = true
-	mat.rim = 0.7
-	var core := _ball(Vector3(0, -0.12, 0), 0.38, Color("ffb36a"))
+	mat.rim = 0.28
+	var core := _ball(Vector3(0, -0.42, 0), 0.215, Color("ffb36a"))
 	core.name = "LifeCore"
 	var light := core.material_override as StandardMaterial3D
 	light.emission_enabled = true
 	light.emission = Color("ffb36a")
 	for side in [-1.0, 1.0]:
-		var eye := _ball(Vector3(side * 0.34, 0.04, 0.928), 0.095, Color("172f39"))
+		var eye := _ball(Vector3(side * 0.34, 0.19, 0.911), 0.11, Color("172f39"))
+		_eyes.append(eye)
 		eye.scale.y = 1.52
-		_ball(eye.position + Vector3(-0.015, 0.06, 0.081), 0.033, Color.WHITE)
-	_label.text = "Home" if stays else "Follow"
-	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.font_size = 32
-	_label.pixel_size = 0.003
-	_label.visibility_range_end = 6.0
-	add_child(_label)
+		_glints.append(_ball(eye.position + Vector3(-0.015, 0.06, 0.081), 0.033, Color.WHITE))
+		var cheek := _ball(Vector3(0.54 * side, 0.01, 0.84), 0.10, Color("eb9898"))
+		_cheeks.append(cheek)
+		cheek.scale.y = 0.52
+	_mouth = _ball(Vector3(0, 0.0, 1.0), 0.087, Color("172f39"))
+	for i in range(-2, 3):
+		var piece := _ball(Vector3(i * 0.055, -0.035 + i * i * 0.017, 0.995), 0.041, Color("172f39"))
+		_smile.append(piece)
+	_expression(Mood.CURIOUS)
+	eager = index != 1
 	volume = initial
 	grow(0.0)
+	_body.scale = Vector3.ONE * _radius * 0.84
 
 
-func _ball(at: Vector3, radius: float, color: Color) -> MeshInstance3D:
+func _ball(at: Vector3, radius: float, color: Color, segments := 20) -> MeshInstance3D:
 	var ball := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
 	mesh.height = radius * 2.0
-	mesh.radial_segments = 20
-	mesh.rings = 10
+	mesh.radial_segments = segments
+	mesh.rings = segments >> 1
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.19
@@ -68,69 +94,115 @@ func _ball(at: Vector3, radius: float, color: Color) -> MeshInstance3D:
 
 func grow(amount: float) -> void:
 	volume += amount
-	_radius = 0.5 * pow(volume, 1.0 / 3.0)
+	var maturity := smoothstep(_newborn, _grown, volume)
+	_radius = 0.5 * pow(volume, 1.0 / 3.0) * lerpf(0.6, 1.0, maturity)
 	_bounce = 0.28
 
 
-func tend_den(bowl: Vector3, fed: bool, delta: float) -> void:
-	var offset := Vector3(-0.42, 0, 0) if fed else Vector3(
-			-0.83 + 0.24 * sin(_time * 1.5), 0, 0.46 * cos(_time))
-	var target := bowl + offset
-	target.y += _radius * 0.84 - 0.12
+func tend_den(bowl: Vector3, delta: float) -> void:
+	var target := bowl + Vector3(-0.42, _radius * 0.84 - 0.12, 0)
 	_move(target, 1.75, delta)
+	if chewing > 0.0:
+		rotation.y = lerp_angle(rotation.y, PI * 0.5, minf(1.0, delta * 9.0))
+		_body.position.y += 0.022 * sin(chewing * 24.0)
+		_expression(Mood.CHEWING)
 
 
 func forage(ground: Vector3, speed: float, delta: float) -> bool:
 	var target := ground + Vector3.UP * (_radius * 0.84)
 	_move(target, speed, delta)
-	_label.position.y += 0.35
 	return position.is_equal_approx(target)
 
 
-func follow(center: Vector3, gap: float, delta: float) -> void:
-	if center.distance_to(position) > 9.0:
-		_trail.clear()
-		position = center
-	if _trail.is_empty() or _trail.back().distance_to(center) > 0.085:
-		_trail.append(center)
-	var target := position
-	if position.distance_to(center) > gap or _trail.size() > 17:
-		target = _trail.front()
-		if position.distance_to(target) < 0.09:
-			_trail.pop_front()
-	elif _trail.size() <= 1 and position.distance_to(center) < gap - 0.08:
-		target = center + Vector3.RIGHT * gap
-	_move(target, maxf(4.5, center.distance_to(position) * 2.0), delta)
-	_fit_trail()
+static func sleep_stretch(seconds: float) -> float:
+	# A short inhale and a longer release, keeping the cheeks off the ground.
+	var phase := fmod(seconds, 2.5)
+	var breath := smoothstep(0.0, 0.95, phase) - smoothstep(0.95, 2.5, phase)
+	return lerpf(0.79, 0.73 + 0.065 * breath, smoothstep(0.0, 0.72, seconds))
 
 
-func _fit_trail() -> void:
-	# Trace the actual walls along the recorded path. Scale in world axes so
-	# turning around inside a gap cannot rotate the wide axis into the wall.
-	var space := get_world_3d().direct_space_state
-	var foot := PhysicsRayQueryParameters3D.create(position, position + Vector3.DOWN * 0.65, 1)
-	var ground := space.intersect_ray(foot)
-	if not ground.is_empty():
-		_body.position.y += ground.position.y + _body.scale.y - position.y
-	var origin := position + Vector3.UP * _body.position.y
-	var fit := Vector3.ONE
-	for axis in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-		var reach := _body.scale.x
-		var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + axis * reach, 1))
-		if not wall.is_empty():
-			var ratio := clampf(origin.distance_to(wall.position) / reach, 0.22, 1.0)
-			if axis.x != 0:
-				fit.x = minf(fit.x, ratio)
-			else:
-				fit.z = minf(fit.z, ratio)
-	if fit != Vector3.ONE:
-		fit.y = minf(1.45, 1.0 / sqrt(fit.x * fit.z))
-		_body.position.y += _body.scale.y * (fit.y - 1.0)
-		_body.global_basis = _body.global_basis.scaled(fit)
+static func wake_stretch(nap: float, seconds: float) -> float:
+	var gather := smoothstep(0.62, 0.87, seconds)
+	var rise := smoothstep(0.87, 1.27, seconds)
+	var relax := smoothstep(1.38, 1.75, seconds)
+	return lerpf(sleep_stretch(nap), 0.70, gather) + 0.45 * rise - 0.33 * relax
+
+
+static func wake_mood(seconds: float) -> Mood:
+	return Mood.HAPPY if seconds >= 1.55 else Mood.COZY
+
+
+func pose(feet: Vector3, stretch: float, face: Vector3, delta: float, emotion := Mood.CURIOUS) -> void:
+	_time += delta
+	_body.position = Vector3.ZERO
+	var tilt := 0.0
+	if emotion == Mood.ASLEEP:
+		tilt = -0.09 if birth_order % 2 == 0 else 0.09
+	_body.rotation.z = lerpf(_body.rotation.z, tilt, 1.0 - exp(-delta * 5.0))
+	_body.scale = Vector3(1.0 / sqrt(stretch), stretch, 1.0 / sqrt(stretch)) * _radius
+	position = feet + Vector3.UP * _body.scale.y
+	if Vector2(face.x, face.z).length() > 0.01:
+		rotation.y = lerp_angle(rotation.y, atan2(face.x, face.z), minf(1, delta * 8))
+	_expression(emotion)
+
+
+func turn_in_sleep(seconds: float) -> void:
+	# Shift onto one cheek, rock past the resting angle and settle on the other.
+	var turn := smoothstep(0.12, 0.64, seconds)
+	var curl := turn - smoothstep(0.64, 1.06, seconds)
+	var tilt := lerpf(0.09, -0.22, turn) - 0.48 * curl
+	_body.rotation.z = tilt
+	var axes := _body.scale
+	var support := Vector2(axes.x * sin(tilt), axes.y * cos(tilt)).length()
+	position += basis.x * _radius * 0.53 * curl
+	position.y += support - axes.y
+
+
+func wake_face(seconds: float) -> void:
+	# The second blink opens a little wider before the stretch.
+	var first := smoothstep(0.0, 0.18, seconds) - smoothstep(0.22, 0.32, seconds)
+	var second := smoothstep(0.34, 0.51, seconds) - smoothstep(0.58, 0.71, seconds)
+	var openness := 0.31 * first + 0.53 * second + smoothstep(1.45, 1.76, seconds)
+	for i in _eyes.size():
+		_eyes[i].scale.y = lerpf(0.19, 1.52, openness)
+		_glints[i].visible = openness > 0.65
+	var yawn := smoothstep(0.82, 1.13, seconds) - smoothstep(1.32, 1.54, seconds)
+	_mouth.visible = yawn > 0.05
+	_mouth.scale = Vector3(0.86, 1.32 * yawn, 1.0)
+	for piece in _smile:
+		piece.visible = not _mouth.visible
+
+
+func _expression(emotion: Mood) -> void:
+	mood = emotion
+	var smiling := mood in [Mood.HAPPY, Mood.COZY, Mood.ASLEEP]
+	var closed := mood in [Mood.COZY, Mood.SQUISHED, Mood.ASLEEP] or fmod(_time, 3.7) < 0.09
+	var bite := absf(sin(chewing * 16.0)) if mood == Mood.CHEWING else 0.0
+	var delighted := mood in [Mood.HAPPY, Mood.COZY]
+	for i in _eyes.size():
+		var side := -1.0 if i == 0 else 1.0
+		_eyes[i].scale.y = 0.19 if closed else (1.85 if mood == Mood.SURPRISED else 1.52)
+		_eyes[i].rotation.z = side * (0.38 if mood == Mood.SQUISHED else -0.32 if delighted else 0.0)
+		_glints[i].visible = not closed
+		_cheeks[i].scale = Vector3(1.0 + bite * 0.5, 0.78 if delighted else 0.52 + bite * 0.38, 1.0)
+	_mouth.visible = not smiling
+	_mouth.scale = Vector3(1.0, 0.66, 1.0)
+	match mood:
+		Mood.SURPRISED:
+			_mouth.scale = Vector3(1.12, 1.48, 1.0)
+		Mood.SQUISHED:
+			_mouth.scale = Vector3(1.55, 0.32, 1.0)
+		Mood.CHEWING:
+			_mouth.scale.y = 0.28 + bite * 1.1
+		Mood.CHILLY:
+			_mouth.scale = Vector3(1.18, 0.48 + 0.28 * sin(_time * 36.0), 1.0)
+	for piece in _smile:
+		piece.visible = smiling
 
 
 func _move(target: Vector3, speed: float, delta: float) -> void:
 	_time += delta
+	_expression(Mood.CURIOUS)
 	var direction := target - position
 	var moving := direction.length() > 0.045
 	position = position.move_toward(target, speed * delta)
@@ -142,6 +214,6 @@ func _move(target: Vector3, speed: float, delta: float) -> void:
 	var wave := absf(sin(_time * 8.0)) if moving else 0.0
 	_bounce = maxf(0.0, _bounce - delta)
 	var stretch := 0.84 + 0.05 * sin(_time * 3.2) + 0.12 * wave
+	_body.position.x = 0.0
 	_body.position.y = 0.065 * wave + _bounce * (0.28 - _bounce) * 8.0
 	_body.basis = Basis.from_scale(Vector3(1.0 / sqrt(stretch), stretch, 1.0 / sqrt(stretch)) * _radius)
-	_label.position.y = _radius + 0.23

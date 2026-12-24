@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "mill_amber"
+label = "Mill amber"
+category = "Treasure"
+description = "A piece of golden resin trapped in the granary drain."
+tags = PackedStringArray("material")
+mass_kg = 0.08
+radius_m = 0.13
+buoyancy_density = 1.15
+nutrition = 0
+model_id = "item_stone"
+tint = Color(0.99, 0.61, 0.12, 1)

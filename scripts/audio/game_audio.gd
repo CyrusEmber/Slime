@@ -84,6 +84,11 @@ extends "res://scripts/audio/sound_mix.gd"
 @export var bow_draw: AudioStream
 
 @export_group("碰撞")
+const Resonance := preload("res://scripts/audio/impact_resonance.gd")
+@export var impact_soft: AudioStream = Resonance.render(&"soft")
+@export var impact_wood: AudioStream = Resonance.render(&"wood")
+@export var impact_metal: AudioStream = Resonance.render(&"metal")
+@export var impact_hard: AudioStream = Resonance.render(&"hard")
 @export var soft_bump: AudioStream
 @export var stone_hit: AudioStream
 @export var ice_hit: AudioStream

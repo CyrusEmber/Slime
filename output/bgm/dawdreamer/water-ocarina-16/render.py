@@ -160,7 +160,20 @@ def dive():
             assert abs(1200*np.log2(hz/440)-100*(k+12-69))<45,(k,hz)
 if 'dive' in sys.argv: dive()
 
-def mix():
+def ripple_bars():
+    return [
+      '43 50 59 62','41 48 53 57','38 45 52 57','45 52 55',
+      '38 45 53','36 43','43 50 59','38 45 53',
+      '41 48','43 50 53','45 52','38 45 53',
+      '38 45 53','36 43 52','43 50 59','45 52 57',
+      '38 45 53 57','36 43 52 55','41 48 57 60','45 52 55 60',
+      '41 48 57 60','43 50 59 62','45 52 57 62','45 52 55 64',
+      '38 45 53 57','43 50 55','43 50 59 62 69','38 45 53 57',
+      '41 48 53 60','43 50 55 62','45 52 55 60 64','38 45 53 57',
+      '45 52 55','38 45 53 62']
+
+
+def mix(*, stems=None):
     def read(name):
         x,r=sf.read(here/(name+'.wav'))
         assert r==sr and len(x)>=N-sr
@@ -186,16 +199,7 @@ def mix():
         decay[:,0]*=1-.36*np.exp(-((dt-.06)/.16)**2)
     out[ch:ch+len(lead)]=1.22*(lead-late*(1-decay))
     # Ripple figures thin out under the resting bass flute.
-    bars=[
-      '43 50 59 62','41 48 53 57','38 45 52 57','45 52 55',
-      '38 45 53','36 43','43 50 59','38 45 53',
-      '41 48','43 50 53','45 52','38 45 53',
-      '38 45 53','36 43 52','43 50 59','45 52 57',
-      '38 45 53 57','36 43 52 55','41 48 57 60','45 52 55 60',
-      '41 48 57 60','43 50 59 62','45 52 57 62','45 52 55 64',
-      '38 45 53 57','43 50 55','43 50 59 62 69','38 45 53 57',
-      '41 48 53 60','43 50 55 62','45 52 55 60 64','38 45 53 57',
-      '45 52 55','38 45 53 62']
+    bars=ripple_bars()
     h=np.zeros_like(out)
     rr={}
     def pluck(t,k,v):
@@ -229,23 +233,27 @@ def mix():
     piano=match(piano,-31)
     # A separate piano send preserves the early reflections between drops.
     piano_ref=match(old['ref']['reflections'](piano),-37)
-    out+=piano*.64+piano_ref*.86+match(space(piano+piano_ref*.5),-32.5)
+    piano_bus=piano*.64+piano_ref*.86+match(space(piano+piano_ref*.5),-32.5)
+    out+=piano_bus
     # Soften the plucked transients underwater while retaining pitch.
     soft=h.copy()
     for j in range(1,11):
         soft+=np.roll(h,j,axis=0)
     h=h*(1-.78*water)+soft/11*.78*water
-    out+=h+match(space(h),-41)*(1+1.55*water)
+    harp_bus=h+match(space(h),-41)*(1+1.55*water)
+    out+=harp_bus
     b=match(read('bass'),-29)
     b*=curve([(0,.68),(8,.68),(14,.55),(17,.8),(22,.93),(24,1.05),(40,1.12),
               (43,1.02),(48,.95),(50,.88),(57,.86),(59,.74),(65,.72),(68,.9)])
-    out+=b+match(space(b),-39)*(1+.45*water)
+    bass_bus=b+match(space(b),-39)*(1+.45*water)
+    out+=bass_bus
     f=match(read('flute'),-34)
     # Keep the answering flute behind the ocarina, including the direct attack.
     flsoft=np.cumsum(np.pad(f,((18,0),(0,0))),axis=0)
     f=(flsoft[18:]-flsoft[:-18])/18
     answer=f+match(space(f),-33.5)+match(old['ref']['reflections'](f),-38)
-    out+=answer*curve([(24,1),(26,1.53),(42,1.53),(47,1)])
+    flute_bus=answer*curve([(24,1),(26,1.53),(42,1.53),(47,1)])
+    out+=flute_bus
     # Same uncut performance as the surface. Diffuse, dark reflections
     # smudge the attacks without shifting the pitches or the phrasing.
     def submerged(x):
@@ -280,6 +288,12 @@ def mix():
     # Bring the quiet fourth bar forward and leave room for the high winds.
     strings*=np.interp(np.arange(len(strings))/sr-(T[31]-T[20]),[-23,-16,-10,-6,-2,0,2,6,7.6,8.9,9.4,14,16,18,22],
                        [2.9,2.8,2.3,1.35,1.3,1.25,1.1,1.1,1.45,1.45,.95,.95,1.25,1.1,.8])[:,None]
+    if stems is not None:
+        for name, audio in [('bed',out-flute_bus-piano_bus),('keys',piano_bus),
+                            ('ripples',harp_bus),('bass_room',bass_bus),
+                            ('ensemble',strings),('surface',lead),('harp',a['harp'](True))]:
+            sf.write(stems/(name+'.wav'),audio,sr,subtype='FLOAT')
+        return
     out[start:start+len(strings)]+=strings[:N-start]
     width=curve([(0,.93),(16,.93),(23,.73),(41,.73),(47,.9),(50,.8),(72,.8)])
     out=width*out+(1-width)*out.mean(axis=1,keepdims=True)

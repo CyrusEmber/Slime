@@ -76,14 +76,18 @@ func _run() -> void:
 	var precision := menu.get_node("%Fields/simulation_precision") as SpinBox
 	var saved_precision := precision.value
 	state.water_amount = state.evolution.capacity
+	var rebuild_center: Vector3 = state.body.body_center()
 	precision.get_line_edit().text = "6" if saved_precision != 6 else "5"
 	menu.get_node("%Apply").pressed.emit()
+	var same_center := rebuild_center.is_equal_approx(state.body.body_center())
 	var retained: bool = original != state.body and state.water_amount == state.evolution.capacity
 	precision.get_line_edit().text = str(int(saved_precision))
 	menu.get_node("%Apply").pressed.emit()
+	same_center = same_center and rebuild_center.is_equal_approx(state.body.body_center())
+	print("PASS_reset_retains_center=", same_center)
 	retained = retained and state.form_id == "water" and state.water_amount == state.evolution.capacity
 	print("PASS_reset_retains_water=", retained)
-	ok = ok and retained
+	ok = ok and retained and same_center
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	await _click(menu.find_child("stone", true, false))
 	await physics_frame
@@ -118,9 +122,10 @@ func _run() -> void:
 	for i in 30:
 		await physics_frame
 	Input.action_release("jump")
-	Input.action_release("move_right")
+	# Directional traction is applied during extension, after jump release.
 	for i in 12:
 		await physics_frame
+	Input.action_release("move_right")
 	var delta: Vector3 = state.body.body_center() - before
 	print("GM movement=", delta)
 	ok = ok and delta.x > 0.1 and delta.y > 0.1 and menu.get_node("Overlay").visible

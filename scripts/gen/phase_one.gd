@@ -83,21 +83,21 @@ func _update_status() -> void:
 		return
 	var id := player_state.form_id
 	var movement: String = {"water": "   Space Jump   Ctrl Squeeze / Dive", "stone": "   Space Jump"}.get(id, "")
-	_status.text = "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat" % [
-		player_state.profiles[id].display_name, movement]
+	_status.text = tr("%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat") % [
+		tr(player_state.profiles[id].display_name), tr(movement) if not movement.is_empty() else ""]
 	if not _den.is_empty():
-		_status.text += "\nBring lake clay back to the kiln   |   G Use kiln"
+		_status.text += tr("\nBring lake clay back to the kiln   |   G Use kiln")
 		return
 	if _at_exit:
 		var remaining := PackedStringArray()
 		if not _break_requested:
-			remaining.append("Break the rock wall")
+			remaining.append(tr("Break the rock wall"))
 		if not _exited_slot:
-			remaining.append("Squeeze through the gap as water")
+			remaining.append(tr("Squeeze through the gap as water"))
 		if not _visited_lake_bottom:
-			remaining.append("Reach the lakebed as stone or rock")
+			remaining.append(tr("Reach the lakebed as stone or rock"))
 		if not _visited_lake_surface:
-			remaining.append("Float near the lake surface as water")
+			remaining.append(tr("Float near the lake surface as water"))
 		_status.text += "\n" + "   |   ".join(remaining)
 
 
@@ -110,7 +110,7 @@ func _on_stone_contact(collider: Object, normal: Vector3, incoming_velocity: Vec
 			_break_wall.call_deferred()
 			return
 	if _audio:
-		_audio.rigid_hit(normal, incoming_velocity)
+		_audio.rigid_hit(collider, normal, incoming_velocity)
 
 
 func _break_wall() -> void:

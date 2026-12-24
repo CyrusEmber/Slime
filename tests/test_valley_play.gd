@@ -82,7 +82,7 @@ func _run() -> void:
 ## passage can put a pickup behind a wall even when its origin is in range.
 func _supplies() -> void:
 	var bag: Node3D = _island.course.resources
-	var expected := ["grain", "flour", "mushroom", "oil_fruit", "clay", "fired_shell",
+	var expected := ["grain", "flour", "mill_amber", "mushroom", "oil_fruit", "clay", "fired_shell",
 			"stone", "mushroom", "grain", "clay", "fired_shell", "stone"]
 	var picked := 0
 	for item in bag.loose.duplicate():

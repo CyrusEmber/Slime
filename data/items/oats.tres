@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "oats"
+label = "Oats"
+category = "Grain"
+description = "Golden kernels with a soft, floury centre."
+tags = PackedStringArray("organic")
+mass_kg = 0.08
+radius_m = 0.13
+buoyancy_density = 0.8
+nutrition = 10
+model_id = "item_seed"
+mesh_key = "grain"
+tint = Color(0.91, 0.71, 0.34, 1)

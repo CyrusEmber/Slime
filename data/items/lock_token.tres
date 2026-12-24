@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlimeItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_forms/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "lock_token"
+label = "Lock token"
+category = "Treasure"
+description = "The twin seals of the flooded aqueduct are stamped into this bronze disc."
+tags = PackedStringArray("material")
+mass_kg = 0.09
+radius_m = 0.135
+buoyancy_density = 1.25
+nutrition = 0
+model_id = "item_fired_shell"
+tint = Color(0.76, 0.49, 0.21, 1)

@@ -78,6 +78,7 @@ var _cargo_volume := 0.0
 var _cargo_restitution := 0.0
 
 signal landed(impact_speed_mps: float)
+signal support_sound(voice: AudioStreamPlayer3D, lift: bool, point: Vector3, surface: Dictionary, weight: float)
 
 @onready var _squish_sound: AudioStreamPlayer3D = $SquishSound
 @onready var _landing_db := _squish_sound.volume_db
@@ -307,9 +308,11 @@ func loaded_buoyancy_density() -> float:
 	return total_mass / (water_density * (_volume + _cargo_volume))
 
 
-func _play_sound(sound: AudioStreamPlayer3D) -> void:
+func _play_sound(sound: AudioStreamPlayer3D, weight: float) -> void:
 	# Jolt moves the surface independently of the SoftBody3D transform.
 	sound.global_position = body_center()
+	if support_sound.has_connections() and _on_ground and not _ground_hit.is_empty():
+		support_sound.emit(sound, sound != _squish_sound, _ground_hit.position, support_surface(), weight)
 	sound.play()
 
 
@@ -333,7 +336,7 @@ func _handle_landing(velocity: Vector3) -> void:
 	if _fall_speed > 1.0:
 		var db: float = _squish_sound.get_meta(&"mix_db", _landing_db)
 		_squish_sound.volume_db = db + linear_to_db(clampf(_fall_speed / 6.0, 0.25, 1.0))
-		_play_sound(_squish_sound)
+		_play_sound(_squish_sound, clampf(_fall_speed / 6.0, 0.0, 1.0))
 	landed.emit(_fall_speed)
 
 func _absorb_rebound(vel: Vector3, delta: float) -> void:
@@ -610,6 +613,10 @@ func _sample_points() -> void:
 
 func is_grounded() -> bool:
 	return _on_ground
+
+
+func support_surface() -> Dictionary:
+	return preload("res://scripts/environment/world_surface.gd").from_hit(_ground_hit) if _on_ground else {}
 
 
 ## Reuse this tick's support sample and lowest vertex. No extra Crest query.

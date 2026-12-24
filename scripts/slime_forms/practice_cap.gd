@@ -1,14 +1,16 @@
-extends Area3D
+extends "res://scripts/slime_forms/impact_target.gd"
 
-## Practice targets receive water hits without obstructing the original forage path.
+## Upright caps block Primitive and receive both water and pounce hits.
 const LAYER := 1 << 9
 const HEALTH := 4
 
-var health := HEALTH
+var health: float = HEALTH
 var _stem := Node3D.new()
 var _cap_material: StandardMaterial3D
 var _status := Label3D.new()
 var _spring: Tween
+var _anchor: Vector3
+var _return_delay := 0.0
 
 
 func _ready() -> void:
@@ -21,6 +23,7 @@ func _ready() -> void:
 	shape.shape = sphere
 	shape.position.y = 0.55
 	add_child(shape)
+	add_solid(shape, 4.0, &"soft")
 	add_child(_stem)
 	_oval(Vector3.UP * 0.31, Vector3(0.22, 0.38, 0.22), Color("ffdc9d"))
 	_oval(Vector3.UP * 0.52, Vector3(0.47, 0.11, 0.47), Color("ffb761"))
@@ -56,21 +59,47 @@ func _oval(at: Vector3, radii: Vector3, tint: Color) -> StandardMaterial3D:
 	return material
 
 
+func exchange_impulse(player_mass: float, closing_speed: float, normal: Vector3) -> Vector3:
+	if not is_physics_processing():
+		_anchor = global_position
+	_return_delay = 1.0
+	return super.exchange_impulse(player_mass, closing_speed, normal)
+
+
+func _physics_process(delta: float) -> void:
+	_return_delay = maxf(0.0, _return_delay - delta)
+	if not recoil.is_zero_approx():
+		super._physics_process(delta)
+		set_physics_process(true)
+	elif _return_delay <= 0.0:
+		var before := global_position
+		global_position = global_position.move_toward(_anchor, delta)
+		walk_velocity = (global_position - before) / delta
+		if global_position.is_equal_approx(_anchor):
+			walk_velocity = Vector3.ZERO
+			set_physics_process(false)
+
+
 func water_hit(amount: int, direction: Vector3) -> void:
+	impact_hit(amount, direction)
+
+
+func impact_hit(amount: float, direction: Vector3) -> void:
 	if health == 0:
 		return
-	health = maxi(0, health - amount)
-	_status.text = "●".repeat(health) + "○".repeat(HEALTH - health)
+	health = maxf(0.0, health - amount)
+	_status.text = health_text(health, HEALTH, true)
 	_status.modulate = Color("ffdc9d")
 	_cap_material.albedo_color = Color("fff0c7")
 	if _spring:
 		_spring.kill()
 	_spring = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	var bend := Vector3(direction.z, 0, -direction.x) * (0.28 * amount)
+	var bend := Vector3(direction.z, 0, -direction.x) * (0.28 * minf(amount, HEALTH))
 	_spring.tween_property(_stem, "rotation", bend, 0.07)
 	_spring.parallel().tween_property(_cap_material, "albedo_color", Color("d36c32"), 0.23)
 	if health == 0:
 		collision_layer = 0
+		set_solid(false)
 		_spring.parallel().tween_property(_stem, "scale", Vector3(1.1, 0.1, 1.1), 0.14)
 		_spring.tween_interval(1.6)
 		_spring.tween_callback(_recover)
@@ -83,4 +112,5 @@ func water_hit(amount: int, direction: Vector3) -> void:
 func _recover() -> void:
 	health = HEALTH
 	collision_layer = LAYER
+	set_solid(true)
 	_status.text = ""

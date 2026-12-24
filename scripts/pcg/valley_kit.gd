@@ -7,6 +7,7 @@ const CELL := 3.5
 const PLANK := 0.18
 
 var pickups: Array[Dictionary] = []
+var work_frame := Transform3D.IDENTITY
 var _fixed := {}
 var _walkways: Array[CollisionShape3D] = []
 
@@ -55,6 +56,7 @@ static func _solid(host: Node3D, collider: CollisionShape3D, deck: bool) -> void
 	var body := StaticBody3D.new()
 	if deck:
 		body.add_to_group("grip_ramps")
+		body.set_meta(&"surface_material", &"wood")
 	body.add_child(collider)
 	host.add_child(body)
 
@@ -103,6 +105,28 @@ func _signal(at: Vector3, color: Color) -> void:
 
 func _store(kind: String, at: Vector3) -> void:
 	pickups.append({"kind": kind, "at": frame * at})
+
+
+## Open workshops use the same roof footprint for rain and shelter.
+func _cover(w: float, d: float, y: float) -> void:
+	weather_cover.append(frame * AABB(Vector3(-w * 0.5, y, -d * 0.5), Vector3(w, 0, d)))
+
+
+func _bay_posts(w: float, d: float, h: float) -> void:
+	for side: int in [-1, 1]:
+		for end: int in [-1, 1]:
+			var foot := Vector3(side * w * 0.5, 0, end * d * 0.5)
+			_wood(foot + Vector3.UP * h * 0.5, Vector3(0.24, h, 0.24), OAK)
+			_round(foot + Vector3.UP * 0.18, 0.47, 0.45, STONE)
+			_rod(foot + Vector3.UP * (h - 0.96), foot + Vector3(-side * 0.82, h, 0), 0.16)
+		_wood(Vector3(side * w * 0.5, h, 0), Vector3(0.24, 0.27, d + 0.48))
+		_wood(Vector3(0, h, side * d * 0.5), Vector3(w + 0.37, 0.25, 0.23))
+
+
+func _vent(at: Vector3, w: float, d: float, h: float, tint: Color) -> void:
+	_box(at, Vector3(w, h, d), DARK)
+	for i in 4:
+		_wood(at + Vector3.UP * h * ((i - 1.5) / 4), Vector3(w + 0.11, 0.12, d + 0.12), tint)
 
 
 func _shed(w: float, d: float, h: float, roof: Color) -> void:

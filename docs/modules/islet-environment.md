@@ -7,6 +7,9 @@ owner_files:
   - scripts/gen/poi_regions.gd
   - scripts/poi_editor.gd
   - scripts/pcg/valley_plan.gd
+  - scripts/pcg/mainland/plan.gd
+  - scripts/pcg/mainland/nest.gd
+  - scripts/pcg/mainland/opening.gd
   - scripts/pcg/valley_field.gd
   - scripts/pcg/valley_routes.gd
   - scripts/pcg/valley_region.gd
@@ -14,6 +17,9 @@ owner_files:
   - scripts/pcg/valley_cover.gd
   - scripts/pcg/valley_flora.gd
   - scripts/pcg/valley_kit.gd
+  - scripts/pcg/valley_craft.gd
+  - scripts/pcg/valley_key.gd
+  - scripts/pcg/valley_mill.gd
   - scripts/pcg/valley_crossing.gd
   - scripts/pcg/valley_village.gd
   - scripts/pcg/valley_landmark.gd
@@ -31,6 +37,9 @@ owner_files:
   - scripts/gen/kingdom_parts.gd
   - scripts/gen/kingdom_motion.gd
   - scripts/gen/kingdom_surface.gd
+  - scripts/pcg/ember/ember_landmarks.gd
+  - scripts/pcg/ember/church.gd
+  - scripts/pcg/ember/ember_effects.gd
   - tools/probe_kingdom_lights.gd
   - tools/profile_valley.gd
   - scripts/gen/kingdom_depths.gd
@@ -42,6 +51,8 @@ owner_files:
   - scripts/environment/beach_parts.gd
   - scripts/environment/beach_patch.gd
   - scripts/environment/island_props.gd
+  - scripts/environment/terrain_surface.gd
+  - scripts/environment/world_surface.gd
   - scripts/environment/island_understory.gd
   - scripts/environment/vegetation_contact.gd
   - scripts/environment/palm_fall.gd
@@ -86,7 +97,7 @@ Builds the island world: terrain height + colour bands, water, grass clumps, flo
 
 ### Island playground
 
-F5 or F6 on either scene starts at the kingdom gate. Cross the southern bridge and follow the village wall east to the guarded entrance. The den and kiln are south of the village.
+From the [default start](scenes.md#entries-and-presets), cross the southern bridge and follow the village wall east to the guarded entrance. The den and kiln are south of the village.
 
 ### POI regions in F5 and F6
 
@@ -124,7 +135,11 @@ The route planner finds the largest connected dry network on a 2 m survey grid, 
 
 F7 keeps separate snapshots of elevation, path coverage, wear and paving. Rerouting across a flat tile still refreshes its mesh and affected vegetation. To check this from the editor, switch zone 12 to probability mode and alternate between 100% and 0%. Zoom in on the eastern bank to see the path move. Returning to 100% restores the original routes. A regional detail reroll leaves the ground intact.
 
-Each of the six new sites has two loose supplies. Use E beside them, including on top of the timber crate. At the flooded lock, enter the covered channel in water form, hold Ctrl to dive, then release it under the roof to reach the stone. The site trial starts at the dry roadside.
+The valley and mainland share six secular site generators. In F7 select regions 07–12 and use 近看 to inspect the buildings. The mill has two round granaries and thatched farmhouses. The timber village has steep log lodges and a raised vent over its saw hall. The potters dry their wares on terraces beside the bottle kilns. Look for the mine's winding wheels, the harbour's stepped warehouse fronts and the broken aqueduct above the old lock.
+
+Each site has two loose supplies. Use E beside them, including on top of the timber crate. At the flooded lock, enter the covered channel in water form, hold Ctrl to dive, then release it under the roof to reach the stone. The site trial starts at the dry roadside.
+
+Run `./verify.ps1 valley_settlements` to compare preview and play geometry, roof coverage, passages and supplies on terrain seeds 2485 and 76.
 
 Run `./verify.ps1 valley_plan valley_geography valley_editor valley_play valley_travel poi_regions` for deterministic generation, water connectivity, road clearance, ground contact, bridge traversal and editing. For a long traversal, run the project Godot console with `--headless --path . --fixed-fps 60 --script res://tests/test_valley_travel.gd -- --tour` through the scratch helper. It keeps the same body and camera from the sign to the lake pavilion and follows all eight roads of the default seed. Use `-- --tour --shoal` to repeat the walk with terrain seed 76.
 
@@ -176,7 +191,7 @@ Both entries use the same coastal scatter. Dry palm stands grow staggered neighb
 
 Around the inland lake, reeds follow intermittent shallow banks, shrubs border the grass patches and fallen trunks rest beside field stones on gentle ground. Fungi cluster on either side of a log. All four use the sand mesh for placement and leave the terrace and its approaches clear. Reeds share land grass contact behaviour. Fallen wood has fixed collision in survival. The fruitless shrubs and miniature fungi are scenery and do not add harvest sites.
 
-Open the project with `run-slime.bat`. F5 and F6 on `scenes/play_test.tscn` start the [survival game](inventory.md#island-survival) at the kingdom gate. The island validates the catalog and builds the [PCG recipes](procedural-props.md#beach-recipes) directly. Open the GM panel with F3 for forms, anchor crawling, weather, HUD visibility and restart. Choose [Audio](../../assets/audio/README.md) to audition and replace sounds or adjust volume and pitch during play. Use [Water](water.md#ocean-regions) to travel, drive the boat and choose the global water preset. Click Restart twice to confirm.
+In [survival](inventory.md#island-survival), the island validates the catalog and builds the [PCG recipes](procedural-props.md#beach-recipes) directly. Open the GM panel with F3 for forms, anchor crawling, weather, HUD visibility and restart. Choose [Audio](../../assets/audio/README.md) to audition and replace sounds or adjust volume and pitch during play. Use [Water](water.md#ocean-regions) to travel, drive the boat and choose the global water preset. Click Restart twice to confirm.
 
 The survival generator uses `beach_seed` for the terrain props and a separate random stream per habitat for ground cover. It scales coastal anchors around the island origin, reserves the outpost deck and ramp footprints and builds contacts from the same placed rock and trunk meshes at LOD2. The demo displays [source meshes](procedural-props.md#survival-demo-source-meshes) at all distances. Changing render detail leaves the collision proxies unchanged. Verify with `./verify.ps1 island_playground slime_cargo survival_transactions phase_three_loop homestead`.
 

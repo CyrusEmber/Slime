@@ -259,6 +259,24 @@ func _source_rules() -> void:
 	_empty()
 
 
+func _check_grind_stroke(processing: RefCounted, batch: Dictionary) -> void:
+	var stone: Node = batch.tools.front()
+	var saved := []
+	for item in batch.inputs:
+		saved.append([item.motion.position, item.motion.velocity])
+		item.motion.position = stone.motion.position + Vector3.RIGHT * (stone.radius + item.radius)
+		item.motion.velocity = stone.motion.velocity
+	_check("no_relative_grind", processing._grind_work(batch, 0.04, 0.02, 0.02) == 0.0)
+	for item in batch.inputs:
+		item.motion.velocity += Vector3.RIGHT
+	# Three berries share one stroke of 0.011 m roll plus 0.020 m slip.
+	_check("rolling_slip", is_equal_approx(processing._grind_work(batch, 0.04, 0.02, 0.02), 0.031))
+	_check("travel_cap", is_equal_approx(processing._grind_work(batch, 0.01, 0.02, 0.02), 0.01))
+	for i in batch.inputs.size():
+		batch.inputs[i].motion.position = saved[i][0]
+		batch.inputs[i].motion.velocity = saved[i][1]
+
+
 func _batch_rules() -> void:
 	var tech := route.get_node("Resonance")
 	var a := _give("berry")
@@ -274,6 +292,7 @@ func _batch_rules() -> void:
 	processing.step(0.016)
 	_check("priority", processing.recipe == "pulp" and processing._batches.size() == 1)
 	_check("stationary", processing.progress == 0.0)
+	_check_grind_stroke(processing, processing._batches.front())
 	var separate := []
 	processing._batches.front().work = 0.5
 	_check("unrelated", bag.store_last(separate, 2) and processing._batches.front().work == 0.5)

@@ -35,7 +35,22 @@ def space(voice):
     return np.column_stack(sides)
 
 
-def main():
+def surface():
+    """Restore only the A16 reference without the historical A/B auditions."""
+    take['take']()
+    audio, rate = sf.read(OLD/'Upper.wav')
+    assert rate == sr and audio.shape == (18*sr, 2)
+    notes = take['player'].prior['notes']
+    assert len(notes) == 29
+    for t, key, _ in notes:
+        w = audio[int((t+.19)*sr):int((t+.32)*sr)].mean(axis=1)
+        assert w.std() > .001
+        hz = np.argmax(abs(np.fft.rfft(w*np.hanning(len(w)), sr)))
+        assert abs(1200*np.log2(hz/440)-100*(key+12-69)) < 45, (t,key,hz)
+    main(reference_only=True)
+
+
+def main(reference_only=False):
     anchors = [(0,-1.3),(.9,.4),(1.15,-.8),(1.51,1.4),(1.95,.2),
                (2.98,-.6),(3.32,.2),(3.67,-4),(3.79,-2.3),(4.6,-1.3),
                (5.17,-.8),(6.4,-2.2),(6.65,-1.5),(7.08,-6.5),
@@ -49,16 +64,22 @@ def main():
     piano = match(both-right,-29)
     report = {}
     for name,key in [('Peruvian','peru'),('Upper','upper')]:
+        if reference_only and name != 'Upper':
+            continue
         a,r = sf.read(OLD/(name+'.wav'))
         assert r==sr and a.shape==(18*sr,2)
         dry = match(a*gain[:,None],-21)
         room = match(ref['reflections'](dry),-31)
         voice = match(dry+room,-23.5)
-        old,r = sf.read(OLD/(key+'.mp3'))
-        assert r==sr and np.corrcoef(old.ravel(),(voice+piano).ravel())[0,1]>.99
         wet = match(space(dry),-30.5)
         new = match(voice+piano+wet,-20)
         new[-sr//2:] *= np.linspace(1,0,sr//2)[:,None]
+        if reference_only:
+            assert abs(loud(new)+20)<.1 and abs(new).max()<.98 and np.corrcoef(new.T)[0,1]>.5
+            sf.write(HERE/'upper.wav',new,sr,subtype='PCM_24')
+            return
+        old,r = sf.read(OLD/(key+'.mp3'))
+        assert r==sr and np.corrcoef(old.ravel(),(voice+piano).ravel())[0,1]>.99
         sf.write(HERE/(key+'.wav'),new,sr,subtype='PCM_24')
         for suffix,data in [('',new),('-AB',np.concatenate([old,new]))]:
             path = HERE/(key+suffix+'.mp3')
@@ -77,4 +98,8 @@ def main():
 
 
 if __name__=='__main__':
-    main()
+    import sys
+    if '--surface' in sys.argv:
+        surface()
+    else:
+        main()

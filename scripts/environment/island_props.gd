@@ -233,6 +233,7 @@ func _attach_groups(label: String, groups: Array[Dictionary], submerged := false
 			for placement: Transform3D in group.transforms:
 				var shape_node := CollisionShape3D.new()
 				shape_node.shape = trunk
+				shape_node.set_meta(&"surface_material", &"wood")
 				shape_node.transform = placement
 				_collision.add_child(shape_node)
 				_plants.plants[placement.origin].collider = shape_node
@@ -246,6 +247,7 @@ func _attach_groups(label: String, groups: Array[Dictionary], submerged := false
 				var collider := CollisionShape3D.new()
 				collider.name = label if solid_count == 0 else "%s_%d" % [label, solid_count]
 				collider.shape = shape
+				collider.set_meta(&"surface_material", &"wood" if group.lod_role == "deadwood" else &"rock")
 				_collision.add_child(collider)
 				solid_count += 1
 	if not reef.is_empty():

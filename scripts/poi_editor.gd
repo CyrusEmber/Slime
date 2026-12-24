@@ -2,6 +2,7 @@ extends Control
 
 ## F7. The editor projects onto the island's water plane, in world metres.
 const Rules = preload("res://scripts/gen/poi_regions.gd")
+const LocalizedText := preload("res://scripts/localized_text.gd")
 const KingdomTour = preload("res://scripts/kingdom_tour.gd")
 const ValleyMap = preload("res://scripts/pcg/valley_map.gd")
 const Palette = preload("res://scripts/gm_theme.gd")
@@ -32,6 +33,21 @@ var _dragging_slider := false
 var _tags: Array[Dictionary] = []
 var _map := ValleyMap.new()
 var _panning := false
+var _span_label: Label
+var _zones: OptionButton
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		queue_redraw()
+		if is_instance_valid(_zones) and _zones.is_inside_tree() and selected >= 0:
+			for i in plan.regions.size():
+				_zones.set_item_text(i, _zone_name(plan.regions[i]))
+			_describe(plan.regions[selected])
+
+
+func _zone_name(zone: Dictionary) -> String:
+	return "%02d　%s · %s" % [zone.id, tr(Rules.MODES[zone.mode]), tr(Rules.KINDS[zone.kind])]
 
 
 func setup(island: Node3D) -> void:
@@ -80,6 +96,29 @@ func _trial() -> void:
 		_island.switch_pcg(plan, true, plan.regions[selected].id, _working_view())
 
 
+func _toggle_mainland() -> void:
+	var data := plan.draft()
+	if plan.valley.mainland:
+		data.valley.erase("mode")
+	else:
+		data.valley.mode = "mainland"
+	var next := Rules.new()
+	if next.parse(data) and _prepare_plan(next):
+		_island.switch_pcg(next, false, -1, _working_view())
+
+
+func _prepare_plan(next: Rules) -> bool:
+	if not next.valley or not next.valley.mainland:
+		return true
+	var activate := Callable()
+	if next == plan:
+		activate = _island.sync_landmarks
+	if next.generate(_island.height_at, _island._environment_settings.water.level, activate):
+		return true
+	_message(next.valley.mainland.error)
+	return false
+
+
 func _apply_terrain(text: String) -> void:
 	var value := text.strip_edges()
 	if value.length() > 10 or not value.is_valid_int() or value.to_int() < 0 or value.to_int() > Rules.MAX_DRAFT_INT:
@@ -87,7 +126,7 @@ func _apply_terrain(text: String) -> void:
 		return
 	var number := value.to_int()
 	if number == plan.valley.terrain_seed:
-		_message("当前地形种子已是 %d" % number)
+		_message("当前地形种子已是 %d", [number])
 		return
 	# Keep the outgoing scene and Crest bed on their own plan until the
 	# replacement is ready. Reuse the draft parser, including lock validation.
@@ -97,7 +136,9 @@ func _apply_terrain(text: String) -> void:
 	if not next.parse(draft):
 		_message("布局无效，已保留当前地图")
 		return
-	_message("正在生成地形 %d…" % number)
+	if not _prepare_plan(next):
+		return
+	_message("正在生成地形 %d…", [number])
 	_island.switch_pcg(next, false, -1, _working_view())
 
 
@@ -105,16 +146,19 @@ func restore_view(view: Dictionary) -> void:
 	_select(view.selected)
 	_view(view.center, view.span)
 	if view.terrain_seed != plan.valley.terrain_seed:
-		_message("地形 %d 已生成，区域设置已保留" % plan.valley.terrain_seed)
+		_message("地形 %d 已生成，区域设置已保留", [plan.valley.terrain_seed])
 
 
 func _load_plan(path: String, success: String) -> void:
 	var loaded := Rules.new()
-	loaded.valley = plan.valley
+	if not plan.valley or not plan.valley.mainland:
+		loaded.valley = plan.valley
 	if not loaded.read_file(path):
 		_message("文件不存在或布局无效，已保留当前地图")
 		return
-	if loaded.valley != plan.valley and _island.has_node("Water/Sea"):
+	if not _prepare_plan(loaded):
+		return
+	if loaded.valley != plan.valley and (_island.has_node("Water/Sea") or (loaded.valley and loaded.valley.mainland)):
 		# A different bed needs a fresh simulation. The outgoing editor still
 		# renders this frame, so keep its regions paired with their own rolls.
 		_island.switch_pcg(loaded, false)
@@ -288,7 +332,7 @@ func _finish(start: Vector2, end: Vector2) -> void:
 	else:
 		var index := plan.add(area)
 		if index == -1:
-			_message("已达到 %d 个区域" % Rules.LIMIT)
+			_message("已达到 %d 个区域", [Rules.LIMIT])
 			return
 		selected = index
 	_refresh()
@@ -301,19 +345,25 @@ func _select(index: int) -> void:
 	queue_redraw()
 
 
-func _refresh(message := "") -> void:
+func _refresh(message := "", values := []) -> void:
+	if not _prepare_plan(plan):
+		message = plan.valley.mainland.error
+		values = []
+		if plan.valley.mainland.accepted.is_empty():
+			push_error(message)
+			return
 	selected = clampi(selected, 0, plan.regions.size() - 1) if not plan.regions.is_empty() else -1
 	_island.inspection_props.preview_regions(plan)
 	_map.refresh(_island, plan.valley)
 	_layout()
 	_controls()
 	if not message.is_empty():
-		_message(message)
+		_message(message, values)
 	queue_redraw()
 
 
-func _message(text: String) -> void:
-	_status.text = text
+func _message(text: String, values := []) -> void:
+	LocalizedText.bind_text(_status, text, values)
 	_status.reset_size()
 
 
@@ -322,7 +372,7 @@ func _reroll() -> void:
 		var zone := plan.regions[selected]
 		if zone.locked < 0 and zone.mode != "exclude":
 			plan.reroll(zone)
-			_refresh("已重抽 %02d 区　·　其余区域保留原种子" % zone.id)
+			_refresh("已重抽 %02d 区　·　其余区域保留原种子", [zone.id])
 
 
 func _focus() -> void:
@@ -384,7 +434,7 @@ func _label(parent: Node, text: String, color := Palette.MUTED) -> Label:
 	return label
 
 
-func _options(parent: Node, names: Array, index: int, action: Callable, disabled := false) -> void:
+func _options(parent: Node, names: Array, index: int, action: Callable, disabled := false) -> OptionButton:
 	var choice := OptionButton.new()
 	choice.size_flags_horizontal = SIZE_EXPAND_FILL
 	for title in names:
@@ -393,6 +443,7 @@ func _options(parent: Node, names: Array, index: int, action: Callable, disabled
 	choice.disabled = disabled
 	choice.item_selected.connect(action)
 	parent.add_child(choice)
+	return choice
 
 
 func _kind(zone: Dictionary, key: String, names: Array, locked: bool) -> void:
@@ -429,6 +480,9 @@ func _slider(zone: Dictionary, key: String, title: String) -> void:
 
 
 func _apply_slider(zone: Dictionary) -> void:
+	if not _prepare_plan(plan):
+		_refresh(plan.valley.mainland.error)
+		return
 	# Preserve keyboard focus and the mouse grab. A drag may emit its first value before drag_started.
 	_island.inspection_props.preview_regions(plan)
 	_map.refresh(_island, plan.valley)
@@ -459,7 +513,8 @@ func _controls() -> void:
 		if selected >= 0:
 			var edit := plan.regions[selected]
 			_button(row, "定位选区", _view.bind(Rules.center_of(edit), clampf(maxf(edit.rx, edit.rz) * 2.8, 32, 146)))
-		_label(_fields, "河谷王国    512 × 512 米    ·    64 米网格", Palette.MINT)
+		_label(_fields, "大陆王国" if plan.valley.mainland else "河谷王国    512 × 512 米    ·    64 米网格", Palette.MINT)
+		_button(_fields, "切换到河谷" if plan.valley.mainland else "生成大陆", _toggle_mainland)
 		_terrain_controls()
 	row = _row()
 	var title_seed := "区域种子" if plan.valley else "种子"
@@ -500,8 +555,8 @@ func _terrain_controls() -> void:
 
 
 func _zone_controls(zone: Dictionary) -> void:
-	var names := plan.regions.map(func(z): return "%02d　%s · %s" % [z.id, Rules.MODES[z.mode], Rules.KINDS[z.kind]])
-	_options(_fields, names, selected, _select)
+	var names := plan.regions.map(_zone_name)
+	_zones = _options(_fields, names, selected, _select)
 	var locked: bool = zone.locked >= 0
 	var row := _row()
 	_label(row, "规　则")
@@ -526,9 +581,7 @@ func _zone_controls(zone: Dictionary) -> void:
 	if zone.mode == "gradient":
 		_slider(zone, "edge", "边缘密度")
 	_result_label = _label(_fields, "")
-	var span := Rules.radii(zone) * 2
-	_label(_fields, "%.1f × %.1f 米　·　%s" % [span.x, span.y,
-			"已锁定" if locked else "优先排除" if zone.mode == "exclude" else "可编辑"])
+	_span_label = _label(_fields, "")
 	row = _row()
 	_button(row, "解锁" if locked else "锁定", func():
 		plan.lock(zone)
@@ -549,11 +602,14 @@ func _zone_controls(zone: Dictionary) -> void:
 		_reshape = false
 		_refresh(), locked)
 	if _reshape:
-		_message("拖动重新圈选 %02d 区" % zone.id)
+		_message("拖动重新圈选 %02d 区", [zone.id])
 
 
 func _describe(zone: Dictionary) -> void:
 	var result: Dictionary = plan.results[zone.id]
+	var span := Rules.radii(zone) * 2
+	var lock_status := "已锁定" if zone.locked >= 0 else "优先排除" if zone.mode == "exclude" else "可编辑"
+	_span_label.text = tr("%.1f × %.1f 米　·　%s") % [span.x, span.y, tr(lock_status)]
 	# The slider can remove this site or choose another one while it keeps
 	# keyboard focus. Update the actions in place alongside the draw result.
 	var kingdom: bool = result.kind == "kingdom" and result.count == 1
@@ -563,14 +619,14 @@ func _describe(zone: Dictionary) -> void:
 		_trial_button.visible = plan.valley.routes.access.has(zone.id)
 	if zone.mode == "weighted":
 		var a: float = zone.chance * zone.weight * 0.01
-		_odds_label.text = "A %.2f%%　B %.2f%%　空地 %d%%" % [a, zone.chance - a, 100 - zone.chance]
-	var status: String = "本次为空地" if result.kind == "" else "已生成 " + Rules.KINDS[result.kind]
+		_odds_label.text = tr("A %.2f%%　B %.2f%%　空地 %d%%") % [a, zone.chance - a, 100 - zone.chance]
+	var status := tr("本次为空地") if result.kind == "" else tr("已生成 %s") % tr(Rules.KINDS[result.kind])
 	if zone.mode == "exclude":
-		status = "排除范围内的" + Rules.KINDS[zone.kind] + "内容"
+		status = tr("排除范围内的%s内容") % tr(Rules.KINDS[zone.kind])
 	elif result.blocked != "":
-		status = result.blocked
+		status = tr(result.blocked)
 	elif zone.mode in ["chance", "weighted"]:
-		status += "　·　抽签 %d / 100" % result.draw
+		status += tr("　·　抽签 %d / 100") % result.draw
 	_result_label.text = status
 	_result_label.add_theme_color_override("font_color", Palette.MINT if result.blocked == "" else COLORS.exclude)
 
@@ -607,15 +663,15 @@ func _draw() -> void:
 		var result: Dictionary = plan.results[zone.id]
 		var text := "%02d  " % zone.id
 		if zone.mode == "exclude":
-			text += "排除"
+			text += tr("排除")
 		elif not result.blocked.is_empty():
-			text += "受限"
+			text += tr("受限")
 		else:
-			text += "空地" if result.kind == "" else Rules.KINDS[result.kind]
+			text += tr("空地" if result.kind == "" else Rules.KINDS[result.kind])
 			if zone.mode in ["chance", "weighted"]:
 				text += "  %d%%" % zone.chance
 		if zone.locked >= 0:
-			text += " · 锁"
+			text += tr(" · 锁")
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18
 		for offset in [Vector2(-w * 0.5, -span.y - 23), Vector2(-w * 0.5, span.y - 3),
 				Vector2(-span.x - w, -13), Vector2(span.x, -13)]:

@@ -97,9 +97,17 @@ class VerificationTests(unittest.TestCase):
 
     def test_python_failure_stops_full_run(self):
         with patch.object(sys, "argv", ["run.py"]), patch.object(run.subprocess, "run") as command:
-            command.side_effect = [run.subprocess.CompletedProcess([], code) for code in (0, 0, 0, 1)]
+            command.side_effect = lambda args, **kwargs: subprocess.CompletedProcess(args, int("unittest" in args))
             self.assertEqual(run.main(), 1)
             self.assertIn("unittest", command.call_args.args[0])
+
+    def test_localization_failure_stops_quick_and_full_runs(self):
+        for args in (["run.py", "--quick"], ["run.py"]):
+            with self.subTest(args=args), patch.object(sys, "argv", args), patch.object(run.subprocess, "run") as command:
+                command.return_value = subprocess.CompletedProcess([], 1)
+                self.assertEqual(run.main(), 1)
+                command.assert_called_once()
+                self.assertIn("tools/check_localization.py", command.call_args.args[0])
 
 
 if __name__ == "__main__":

@@ -28,6 +28,11 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 		full_size := false, playable := false) -> void:
 	_weather = weather
 	_seed = seed_value
+	# RegionPOI receives raw plan coordinates. Play already supplies the lift.
+	if full_size and not playable and get_parent() and get_parent().get_parent():
+		var landmarks := get_node_or_null("../../EmberLandmarks")
+		if landmarks and landmarks.has_method("preview_center"):
+			center = landmarks.preview_center(center)
 	position = center
 	scale = Vector3.ONE if full_size else Vector3.ONE * MODEL_SCALE
 	_ground.name = "Surface"

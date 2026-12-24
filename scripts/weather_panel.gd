@@ -180,7 +180,7 @@ func _process(_delta: float) -> void:
 	_mode_button.text = "Auto" if schedule.automatic else "Manual"
 	_mode_button.tooltip_text = "Switch to Manual" if schedule.automatic else "Resume automatic weather"
 	_mode_button.disabled = _weather.replaying
-	_sequence.text = "Seed %d" % schedule.sequence_seed()
+	_sequence.text = tr("Seed %d") % schedule.sequence_seed()
 	for key in LABELS:
 		var value: float = state.air.get(key, _duration)
 		if key in ["wetness", "cover"]:
@@ -207,4 +207,4 @@ func _process(_delta: float) -> void:
 	_replay.text = "Stop replay" if _weather.replaying else "Replay"
 	_replay.disabled = not _weather.has_take()
 	var condition: String = schedule.phase if schedule.automatic else state.preset
-	_status.text = "%s  ·  %.1f s  ·  Water wind: %s" % [condition.capitalize(), state.time, _weather.wind.source]
+	_status.text = tr("%s  ·  %.1f s  ·  Water wind: %s") % [tr(condition.capitalize()), state.time, tr(_weather.wind.source)]

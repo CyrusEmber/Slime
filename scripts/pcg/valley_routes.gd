@@ -75,6 +75,9 @@ func build(land: Field, sites: Array[Dictionary], settlements: Array, height: Ca
 		var source := _grid.get_closest_point(land.lakes[0] + Vector2.DOWN * 29)
 		if not connected.has(source) and _link(connected[1], source):
 			spring = _grid.get_point_position(source)
+		for site in sites:
+			if site.kind == "cave" and access.has(site.id):
+				_fork(access[site.id], connected)
 	_finish_roads(sites, settlements)
 	_approaches(sites, settlements)
 	# A flooded site has no dry workyard. Level the last metre of its
@@ -146,6 +149,10 @@ static func _occupied(at: Vector2, sites: Array[Dictionary], settlements: Array)
 	for site in sites:
 		if site.has("pier") and site.pier.has_point(at) and at.y > site.bounds.end.y:
 			return true
+		if site.has("solid"):
+			if site.solid.grow(1.25).has_point(at):
+				return true
+			continue
 		if site.kind == "ruins" or not site.bounds.grow(1.5).has_point(at):
 			continue
 		var delta: Vector2 = at - site.at
@@ -177,6 +184,28 @@ func _span(mid: Vector2, axis: Vector2) -> void:
 				if adjacent != exits[i]:
 					_grid.disconnect_points(ends[i], adjacent)
 		_grid.connect_points(ends[0], ends[1])
+
+
+## Prefer a different heading from the first path, at the same graded lip.
+## Reuse the weighted graph so the return trip can take a different bank.
+func _fork(start: Vector2, connected: Array[int]) -> void:
+	var first := Vector2.ZERO
+	for line in roads:
+		if line[-1] == start:
+			first = start.direction_to(line[0])
+			break
+	var best := INF
+	var target := -1
+	for id in connected:
+		var at := _grid.get_point_position(id)
+		if at == start or first.dot(start.direction_to(at)) > 0.98:
+			continue
+		var cost := start.distance_to(at) * (1.5 + first.dot(start.direction_to(at)))
+		if cost < best:
+			best = cost
+			target = id
+	if target >= 0:
+		_link(_grid.get_closest_point(start), target)
 
 
 func _link(a: int, b: int) -> bool:
@@ -299,7 +328,7 @@ func _furnish(sites: Array[Dictionary], towns: Array, exclusions: Array, gate: V
 	for town: Dictionary in towns:
 		lots.append(town.bounds)
 	for site in sites:
-		if access.has(site.id):
+		if access.has(site.id) and not site.has("solid"):
 			ends[access[site.id]] = site.kind
 		lots.append(site.bounds)
 		if site.has("pier"):

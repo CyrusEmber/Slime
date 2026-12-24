@@ -58,7 +58,8 @@ def run_one(godot: str, name: str, args=()) -> tuple[bool, str, str]:
 def main() -> int:
     names = sys.argv[1:]
     if not names or names == ["--quick"]:
-        for args in (["tools/check_resources.py"], ["tools/doc_drift.py"], ["tools/generate_entries.py", "--check"],
+        for args in (["tools/check_localization.py"], ["tools/check_resources.py"],
+                     ["tools/doc_drift.py"], ["tools/generate_entries.py", "--check"],
                      ["-m", "unittest", "discover", "-b", "-s", "tests", "-p", "test_*.py"]):
             if subprocess.run([sys.executable, "-B", *args], cwd=ROOT).returncode:
                 return 1

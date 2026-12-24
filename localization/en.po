@@ -1,0 +1,2903 @@
+# SlimeGame UI
+msgid ""
+msgstr ""
+"Project-Id-Version: SlimeGame 1.0\n"
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Slime Playground"
+msgstr "Slime Playground"
+
+msgid "A soft body that can squeeze through narrow gaps."
+msgstr "A soft body that can squeeze through narrow gaps."
+
+msgid "Rigid plates protect a gel core."
+msgstr "Rigid plates protect a gel core."
+
+msgid "A solid body that rolls without jumping."
+msgstr "A solid body that rolls without jumping."
+
+msgid "A light, soft body with a hot interior."
+msgstr "A light, soft body with a hot interior."
+
+msgid "A rigid body that floats when empty."
+msgstr "A rigid body that floats when empty."
+
+msgid "A soft body of clear, unspecialized gel."
+msgstr "A soft body of clear, unspecialized gel."
+
+msgid "1  Start pad"
+msgstr "1  Start pad"
+
+msgid "2  Drop ledge"
+msgstr "2  Drop ledge"
+
+msgid "3  Low wall"
+msgstr "3  Low wall"
+
+msgid "4  Squeeze slot"
+msgstr "4  Squeeze slot"
+
+msgid "5  Crawl tunnel"
+msgstr "5  Crawl tunnel"
+
+msgid "6  Downhill slope"
+msgstr "6  Downhill slope"
+
+msgid "7  Step"
+msgstr "7  Step"
+
+msgid "8  Uphill ramp"
+msgstr "8  Uphill ramp"
+
+msgid "负责计算碰撞和软体形变的物理后端。\nJolt 的软体模拟通常更稳定，切换引擎需要重启游戏。"
+msgstr "Physics backend for collisions and soft body deformation.\nJolt usually gives more stable soft bodies. Changing engines requires restarting the game."
+
+msgid "\nBring lake clay back to the kiln   |   G Use kiln"
+msgstr "\nBring lake clay back to the kiln   |   G Use kiln"
+
+msgid "\nCarrying %s"
+msgstr "\nCarrying %s"
+
+msgid "\nEmpty"
+msgstr "\nEmpty"
+
+msgid "      Nutrition   %d"
+msgstr "      Nutrition   %d"
+
+msgid "   Space Jump"
+msgstr "   Space Jump"
+
+msgid "   Space Jump   Ctrl Squeeze / Dive"
+msgstr "   Space Jump   Ctrl Squeeze / Dive"
+
+msgid "   ·   C  Eat "
+msgstr "   ·   C  Eat "
+
+msgid "   ·   Gel %.1f s"
+msgstr "   ·   Gel %.1f s"
+
+msgid "   ·   Ready"
+msgstr "   ·   Ready"
+
+msgid "  %d   %s"
+msgstr "  %d   %s"
+
+msgid "  /  Aim at open space"
+msgstr "  /  Aim at open space"
+
+msgid " (crawl)"
+msgstr " (crawl)"
+
+msgid " Primitive can eat one even at full volume."
+msgstr " Primitive can eat one even at full volume."
+
+msgid " Wait for the current oil reaction to finish."
+msgstr " Wait for the current oil reaction to finish."
+
+msgid " · 锁"
+msgstr " · Locked"
+
+msgid "%+.1f 半音"
+msgstr "%+.1f st"
+
+msgid "%.1f × %.1f 米　·　%s"
+msgstr "%.1f × %.1f m · %s"
+
+msgid "%.1f 米"
+msgstr "%.1f m"
+
+msgid "%d local / %d imported (read-only)"
+msgstr "%d local / %d imported (read-only)"
+
+msgid "%s   %d   ·   V   Feed"
+msgstr "%s   %d   ·   V   Feed"
+
+msgid "%s   %s campfire"
+msgstr "%s   %s campfire"
+
+msgid "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat"
+msgstr "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat"
+
+msgid "%s   ·   Need %s"
+msgstr "%s   ·   Need %s"
+
+msgid "%s  %d m"
+msgstr "%s  %d m"
+
+msgid "%s  /  %s\nSlime density %.2f× water   %+.2f m"
+msgstr "%s  /  %s\nSlime density %.2f× water   %+.2f m"
+
+msgid "%s  ·  %.1f s  ·  Water wind: %s"
+msgstr "%s  ·  %.1f s  ·  Water wind: %s"
+
+msgid "%s  ·  %.2f 秒"
+msgstr "%s  ·  %.2f s"
+
+msgid "%s has no global ShapeFFT."
+msgstr "%s has no global ShapeFFT."
+
+msgid "*.wav,*.ogg,*.mp3 ; 音频文件"
+msgstr "*.wav,*.ogg,*.mp3 ; Audio files"
+
+msgid "100% uses Beach strength 0.5 and River strength 0.3. Does not affect shoreline foam."
+msgstr "100% uses Beach strength 0.5 and River strength 0.3. Does not affect shoreline foam."
+
+msgid "9  /  Start forms and kiln"
+msgstr "9  /  Start forms and kiln"
+
+msgid "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look / poke"
+msgstr "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look / poke"
+
+msgid "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look / poke\nE  Swallow   Q  Spit where you look   8  Drop trial"
+msgstr "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look / poke\nE  Swallow   Q  Spit where you look   8  Drop trial"
+
+msgid "A %.2f%%　B %.2f%%　空地 %d%%"
+msgstr "A %.2f%%  B %.2f%%  Empty %d%%"
+
+msgid "A golden fruit rich in oil."
+msgstr "A golden fruit rich in oil."
+
+msgid "A jade-glazed ring fired from clay in the village kiln."
+msgstr "A jade-glazed ring fired from clay in the village kiln."
+
+msgid "A nugget knocked out of the seam between the mine rails."
+msgstr "A nugget knocked out of the seam between the mine rails."
+
+msgid "A pearl recovered from the basket at the end of the pier."
+msgstr "A pearl recovered from the basket at the end of the pier."
+
+msgid "A piece of golden resin trapped in the granary drain."
+msgstr "A piece of golden resin trapped in the granary drain."
+
+msgid "A reusable grinding stone. Roll in water form to crush food without losing the stone."
+msgstr "A reusable grinding stone. Roll in water form to crush food without losing the stone."
+
+msgid "A rich mixture of fruit and flour for the nutrient pool."
+msgstr "A rich mixture of fruit and flour for the nutrient pool."
+
+msgid "A small drop of fresh water. Absorb it in water form to grow."
+msgstr "A small drop of fresh water. Absorb it in water form to grow."
+
+msgid "A sticky lump from a freshly sawn log."
+msgstr "A sticky lump from a freshly sawn log."
+
+msgid "A toasted oatcake. Eat in primitive form to grow."
+msgstr "A toasted oatcake. Eat in primitive form to grow."
+
+msgid "A 的占比"
+msgstr "A share"
+
+msgid "Abbey   ·   Turn right beside the altar for the sanctuary"
+msgstr "Abbey   ·   Turn right beside the altar for the sanctuary"
+
+msgid "AbsorptionLod"
+msgstr "AbsorptionLod"
+
+msgid "Active   ·   %s"
+msgstr "Active   ·   %s"
+
+msgid "Active   ·   Island"
+msgstr "Active   ·   Island"
+
+msgid "Active simulation layers"
+msgstr "Active simulation layers"
+
+msgid "Add"
+msgstr "Add"
+
+msgid "Advanced"
+msgstr "Advanced"
+
+msgid "Advanced FFT"
+msgstr "Advanced FFT"
+
+msgid "Aim at a placed bowl"
+msgstr "Aim at a placed bowl"
+
+msgid "Albedo · RGBA"
+msgstr "Albedo · RGBA"
+
+msgid "AlbedoLod"
+msgstr "AlbedoLod"
+
+msgid "Alignment"
+msgstr "Alignment"
+
+msgid "Alpha"
+msgstr "Alpha"
+
+msgid "Already occupied"
+msgstr "Already occupied"
+
+msgid "Ambient"
+msgstr "Ambient"
+
+msgid "Angular drag"
+msgstr "Angular drag"
+
+msgid "Anisotropy"
+msgstr "Anisotropy"
+
+msgid "Apply & Reset Slime"
+msgstr "Apply & Reset Slime"
+
+msgid "Apply per-band chop and time scales"
+msgstr "Apply per-band chop and time scales"
+
+msgid "Apply to ocean"
+msgstr "Apply to ocean"
+
+msgid "Areas"
+msgstr "Areas"
+
+msgid "Armor"
+msgstr "Armor"
+
+msgid "Armored Stone"
+msgstr "Armored Stone"
+
+msgid "Assimilate Water"
+msgstr "Assimilate Water"
+
+msgid "Attenuation"
+msgstr "Attenuation"
+
+msgid "Audio…"
+msgstr "Audio…"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "B  Inspect life core   ·   Refill in shallows and carry a Sunberry"
+msgstr "B  Inspect life core   ·   Refill in shallows and carry a Sunberry"
+
+msgid "B  Inspect the life core"
+msgstr "B  Inspect the life core"
+
+msgid "Backpack full   ·   The sunberry will stay on the leaf"
+msgstr "Backpack full   ·   The sunberry will stay on the leaf"
+
+msgid "Bag empty or sac full"
+msgstr "Bag empty or sac full"
+
+msgid "Band"
+msgstr "Band"
+
+msgid "Beach"
+msgstr "Beach"
+
+msgid "Berry pulp"
+msgstr "Berry pulp"
+
+msgid "Blend"
+msgstr "Blend"
+
+msgid "Blend time"
+msgstr "Blend time"
+
+msgid "Blizzard"
+msgstr "Blizzard"
+
+msgid "Blue"
+msgstr "Blue"
+
+msgid "Body changed. Inspect again."
+msgstr "Body changed. Inspect again."
+
+msgid "Bounce pad"
+msgstr "Bounce pad"
+
+msgid "Bowl"
+msgstr "Bowl"
+
+msgid "Bowl   ·   Fire lake clay in the kiln and bring the shell"
+msgstr "Bowl   ·   Fire lake clay in the kiln and bring the shell"
+
+msgid "Bowl   ·   Full"
+msgstr "Bowl   ·   Full"
+
+msgid "Bowl   ·   V  Feed"
+msgstr "Bowl   ·   V  Feed"
+
+msgid "Bowl placed   ·   V to leave a sunberry or pulp"
+msgstr "Bowl placed   ·   V to leave a sunberry or pulp"
+
+msgid "Break the rock wall"
+msgstr "Break the rock wall"
+
+msgid "Bring a sunberry or berry pulp"
+msgstr "Bring a sunberry or berry pulp"
+
+msgid "Bring an item to store"
+msgstr "Bring an item to store"
+
+msgid "Bring food to the pool"
+msgstr "Bring food to the pool"
+
+msgid "Build"
+msgstr "Build"
+
+msgid "Build a gel nest first"
+msgstr "Build a gel nest first"
+
+msgid "Build and light"
+msgstr "Build and light"
+
+msgid "Build near the home den"
+msgstr "Build near the home den"
+
+msgid "Buoyancy"
+msgstr "Buoyancy"
+
+msgid "CONTAINER"
+msgstr "CONTAINER"
+
+msgid "Camera"
+msgstr "Camera"
+
+msgid "Campfire"
+msgstr "Campfire"
+
+msgid "Carry %d Sunberry"
+msgstr "Carry %d Sunberry"
+
+msgid "Castle"
+msgstr "Castle"
+
+msgid "Caustics"
+msgstr "Caustics"
+
+msgid "Cell opened"
+msgstr "Cell opened"
+
+msgid "Cellar   ·   Touch the web with Fire"
+msgstr "Cellar   ·   Touch the web with Fire"
+
+msgid "Center X"
+msgstr "Center X"
+
+msgid "Center Y"
+msgstr "Center Y"
+
+msgid "Center Z"
+msgstr "Center Z"
+
+msgid "Charge Curve Exponent"
+msgstr "Charge Curve Exponent"
+
+msgid "Charged Jump"
+msgstr "Charged Jump"
+
+msgid "Check carried Sunberry"
+msgstr "Check carried Sunberry"
+
+msgid "Chia gel"
+msgstr "Chia gel"
+
+msgid "Chia gel  /  B Core  /  Water + Ctrl"
+msgstr "Chia gel  /  B Core  /  Water + Ctrl"
+
+msgid "Chia seed"
+msgstr "Chia seed"
+
+msgid "Choose dry land"
+msgstr "Choose dry land"
+
+msgid "Chop"
+msgstr "Chop"
+
+msgid "Chop scale"
+msgstr "Chop scale"
+
+msgid "Clamp"
+msgstr "Clamp"
+
+msgid "Clay   ·   Return up the ramp to the market smithy   ·   G  Fire"
+msgstr "Clay   ·   Return up the ramp to the market smithy   ·   G  Fire"
+
+msgid "Clear"
+msgstr "Clear"
+
+msgid "Click / Enter   Place\nEsc / M / Right click   Close"
+msgstr "Click / Enter   Place\nEsc / M / Right click   Close"
+
+msgid "Clip surface"
+msgstr "Clip surface"
+
+msgid "ClipLod"
+msgstr "ClipLod"
+
+msgid "Close"
+msgstr "Close"
+
+msgid "Cloudy"
+msgstr "Cloudy"
+
+msgid "Cold Clear"
+msgstr "Cold Clear"
+
+msgid "Companion in the way"
+msgstr "Companion in the way"
+
+msgid "Confirm?"
+msgstr "Confirm?"
+
+msgid "Cooling"
+msgstr "Cooling"
+
+msgid "Core   ·   Return to the den to use it"
+msgstr "Core   ·   Return to the den to use it"
+
+msgid "Core %s    ·    Home %d/%d\nSunberry  %d     Clay  %d     Shell  %d"
+msgstr "Core %s    ·    Home %d/%d\nSunberry  %d     Clay  %d     Shell  %d"
+
+msgid "Core awakened   ·   X to preview your first split"
+msgstr "Core awakened   ·   X to preview your first split"
+
+msgid "Core ready   ·   Return to the den"
+msgstr "Core ready   ·   Return to the den"
+
+msgid "Cork"
+msgstr "Cork"
+
+msgid "Could not load %s"
+msgstr "Could not load %s"
+
+msgid "Could not read settings (%s)."
+msgstr "Could not read settings (%s)."
+
+msgid "Could not reset the scene (%s)."
+msgstr "Could not reset the scene (%s)."
+
+msgid "Could not save settings (%s)."
+msgstr "Could not save settings (%s)."
+
+msgid "Courant"
+msgstr "Courant"
+
+msgid "Coverage"
+msgstr "Coverage"
+
+msgid "Crawl"
+msgstr "Crawl"
+
+msgid "Crops in the way"
+msgstr "Crops in the way"
+
+msgid "Crushed sunberries. Leave the pulp in the bowl or mix it with flour."
+msgstr "Crushed sunberries. Leave the pulp in the bowl or mix it with flour."
+
+msgid "Ctrl  /  Tunnel"
+msgstr "Ctrl  /  Tunnel"
+
+msgid "Cube"
+msgstr "Cube"
+
+msgid "Cull tiles"
+msgstr "Cull tiles"
+
+msgid "Custom"
+msgstr "Custom"
+
+msgid "Damping"
+msgstr "Damping"
+
+msgid "Damping Coefficient"
+msgstr "Damping Coefficient"
+
+msgid "Defaults"
+msgstr "Defaults"
+
+msgid "Den"
+msgstr "Den"
+
+msgid "Depth · m"
+msgstr "Depth · m"
+
+msgid "Direct"
+msgstr "Direct"
+
+msgid "Direction"
+msgstr "Direction"
+
+msgid "Disable dynamic soft shadows for manual soft size."
+msgstr "Disable dynamic soft shadows for manual soft size."
+
+msgid "Downhill"
+msgstr "Downhill"
+
+msgid "Drive boat · WASD"
+msgstr "Drive boat · WASD"
+
+msgid "Drizzle"
+msgstr "Drizzle"
+
+msgid "Drop into shallow water to soak into edible chia gel. Water form can soak it inside the body."
+msgstr "Drop into shallow water to soak into edible chia gel. Water form can soak it inside the body."
+
+msgid "Dynamic soft"
+msgstr "Dynamic soft"
+
+msgid "Dynamic waves"
+msgstr "Dynamic waves"
+
+msgid "E   Pick mushrooms"
+msgstr "E   Pick mushrooms"
+
+msgid "E   Take the sunberry your home slime brought back"
+msgstr "E   Take the sunberry your home slime brought back"
+
+msgid "E  Collect fired shell"
+msgstr "E  Collect fired shell"
+
+msgid "E  Collect the fired shell"
+msgstr "E  Collect the fired shell"
+
+msgid "Easing"
+msgstr "Easing"
+
+msgid "Eat chia gel in Primitive"
+msgstr "Eat chia gel in Primitive"
+
+msgid "Eat in Primitive to hold water longer, then inspect the life core. Also binds nest materials."
+msgstr "Eat in Primitive to hold water longer, then inspect the life core. Also binds nest materials."
+
+msgid "Eat it to grow or leave it in the bowl for a young slime."
+msgstr "Eat it to grow or leave it in the bowl for a young slime."
+
+msgid "Eat more   ·   Need %d volume to split"
+msgstr "Eat more   ·   Need %d volume to split"
+
+msgid "Empty"
+msgstr "Empty"
+
+msgid "Empty or incompatible slot."
+msgstr "Empty or incompatible slot."
+
+msgid "Energy"
+msgstr "Energy"
+
+msgid "Environment"
+msgstr "Environment"
+
+msgid "F3   GM Menu   ·   Resonance unlocked"
+msgstr "F3   GM Menu   ·   Resonance unlocked"
+
+msgid "F3   Select Resonance"
+msgstr "F3   Select Resonance"
+
+msgid "F3  Rebuild Water   ·   Hold Ctrl to squeeze through the gap"
+msgstr "F3  Rebuild Water   ·   Hold Ctrl to squeeze through the gap"
+
+msgid "F3  Slime Physics"
+msgstr "F3  Slime Physics"
+
+msgid "F7   区域编辑"
+msgstr "F7   Regions"
+
+msgid "F7   开始试玩"
+msgstr "F7   Play"
+
+msgid "F7 试玩当前布局　·　重开项目恢复王国地图"
+msgstr "F7 Play · Restart for kingdom map"
+
+msgid "FOOD"
+msgstr "FOOD"
+
+msgid "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms"
+msgstr "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms"
+
+msgid "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms"
+msgstr "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms"
+
+msgid "FRUIT"
+msgstr "FRUIT"
+
+msgid "Fade rate"
+msgstr "Fade rate"
+
+msgid "Falloff"
+msgstr "Falloff"
+
+msgid "Far smooth"
+msgstr "Far smooth"
+
+msgid "Feather"
+msgstr "Feather"
+
+msgid "Fed    ·    Home slime grew to %d"
+msgstr "Fed    ·    Home slime grew to %d"
+
+msgid "Feeding bowl"
+msgstr "Feeding bowl"
+
+msgid "Fields"
+msgstr "Fields"
+
+msgid "Find flatter ground"
+msgstr "Find flatter ground"
+
+msgid "Fine fungal threads. Mix with gel to prepare a growing medium."
+msgstr "Fine fungal threads. Mix with gel to prepare a growing medium."
+
+msgid "Fire"
+msgstr "Fire"
+
+msgid "Fire   ·   %s   %d%%"
+msgstr "Fire   ·   %s   %d%%"
+
+msgid "Fire it in the kiln to make a shell, or keep it for the resonance form."
+msgstr "Fire it in the kiln to make a shell, or keep it for the resonance form."
+
+msgid "Fire slime"
+msgstr "Fire slime"
+
+msgid "Fired shell"
+msgstr "Fired shell"
+
+msgid "Fired shell collected"
+msgstr "Fired shell collected"
+
+msgid "Firing clay"
+msgstr "Firing clay"
+
+msgid "Float"
+msgstr "Float"
+
+msgid "Float near the lake surface as water"
+msgstr "Float near the lake surface as water"
+
+msgid "Flour"
+msgstr "Flour"
+
+msgid "Flow X"
+msgstr "Flow X"
+
+msgid "Flow X · m/s"
+msgstr "Flow X · m/s"
+
+msgid "Flow Z"
+msgstr "Flow Z"
+
+msgid "Flow Z · m/s"
+msgstr "Flow Z · m/s"
+
+msgid "FlowLod"
+msgstr "FlowLod"
+
+msgid "Flurries"
+msgstr "Flurries"
+
+msgid "Foam"
+msgstr "Foam"
+
+msgid "Foam glow"
+msgstr "Foam glow"
+
+msgid "Foam normals"
+msgstr "Foam normals"
+
+msgid "Foam scale"
+msgstr "Foam scale"
+
+msgid "FoamLod"
+msgstr "FoamLod"
+
+msgid "Fog"
+msgstr "Fog"
+
+msgid "Follow"
+msgstr "Follow"
+
+msgid "Food added   ·   %d points"
+msgstr "Food added   ·   %d points"
+
+msgid "Forces"
+msgstr "Forces"
+
+msgid "Form trials complete"
+msgstr "Form trials complete"
+
+msgid "Forward drag"
+msgstr "Forward drag"
+
+msgid "Fresnel"
+msgstr "Fresnel"
+
+msgid "Fruit mash"
+msgstr "Fruit mash"
+
+msgid "Full Charge Time"
+msgstr "Full Charge Time"
+
+msgid "Fully grown"
+msgstr "Fully grown"
+
+msgid "Fully grown   ·   Your home slime can now gather sunberries"
+msgstr "Fully grown   ·   Your home slime can now gather sunberries"
+
+msgid "G  Fire lake clay"
+msgstr "G  Fire lake clay"
+
+msgid "GRAIN"
+msgstr "GRAIN"
+
+msgid "Gel Nest"
+msgstr "Gel Nest"
+
+msgid "Gel nest"
+msgstr "Gel nest"
+
+msgid "Give young slimes a nap spot within 6 m of home."
+msgstr "Give young slimes a nap spot within 6 m of home."
+
+msgid "Glazed ring"
+msgstr "Glazed ring"
+
+msgid "Global water preset"
+msgstr "Global water preset"
+
+msgid "Glow"
+msgstr "Glow"
+
+msgid "Go"
+msgstr "Go"
+
+msgid "Golden kernels with a soft, floury centre."
+msgstr "Golden kernels with a soft, floury centre."
+
+msgid "Gravity"
+msgstr "Gravity"
+
+msgid "Gravity scale"
+msgstr "Gravity scale"
+
+msgid "Green"
+msgstr "Green"
+
+msgid "Grind"
+msgstr "Grind"
+
+msgid "Ground Ray Margin"
+msgstr "Ground Ray Margin"
+
+msgid "Ground wheat. Tumble it together with berry pulp in water form."
+msgstr "Ground wheat. Tumble it together with berry pulp in water form."
+
+msgid "Grow to %d volume first"
+msgstr "Grow to %d volume first"
+
+msgid "Gusts"
+msgstr "Gusts"
+
+msgid "H   Build sac   ·   "
+msgstr "H   Build sac   ·   "
+
+msgid "H   Line nest   ·   "
+msgstr "H   Line nest   ·   "
+
+msgid "H stores an item. Y takes it back."
+msgstr "H stores an item. Y takes it back."
+
+msgid "HUD"
+msgstr "HUD"
+
+msgid "Harbour"
+msgstr "Harbour"
+
+msgid "Hard"
+msgstr "Hard"
+
+msgid "Hard size · m"
+msgstr "Hard size · m"
+
+msgid "Hard weight"
+msgstr "Hard weight"
+
+msgid "Harvest home   ·   Sunberry delivered"
+msgstr "Harvest home   ·   Sunberry delivered"
+
+msgid "Harvested from wild fungi or a mushroom bed. Deposit it in the nutrient pool."
+msgstr "Harvested from wild fungi or a mushroom bed. Deposit it in the nutrient pool."
+
+msgid "Heading · °"
+msgstr "Heading · °"
+
+msgid "Height"
+msgstr "Height"
+
+msgid "Hold"
+msgstr "Hold"
+
+msgid "Hold Ctrl through the gap   ·   C to eat sunberries   ·   E to take clay"
+msgstr "Hold Ctrl through the gap   ·   C to eat sunberries   ·   E to take clay"
+
+msgid "Hold and release Space to test changes."
+msgstr "Hold and release Space to test changes."
+
+msgid "Home slime born   ·   It eats from a fired shell. Use V at the nest."
+msgstr "Home slime born   ·   It eats from a fired shell. Use V at the nest."
+
+msgid "Home slime is fully grown"
+msgstr "Home slime is fully grown"
+
+msgid "Horizontal"
+msgstr "Horizontal"
+
+msgid "Hull lift"
+msgstr "Hull lift"
+
+msgid "Hull model    0 Probes    1 Align to normal"
+msgstr "Hull model    0 Probes    1 Align to normal"
+
+msgid "INGREDIENT"
+msgstr "INGREDIENT"
+
+msgid "Ice"
+msgstr "Ice"
+
+msgid "Inner offset"
+msgstr "Inner offset"
+
+msgid "Inner scale"
+msgstr "Inner scale"
+
+msgid "Install it at the nest to hold food for a young slime."
+msgstr "Install it at the nest to hold food for a young slime."
+
+msgid "Install the shell first"
+msgstr "Install the shell first"
+
+msgid "Intensity"
+msgstr "Intensity"
+
+msgid "Interactions"
+msgstr "Interactions"
+
+msgid "Internal"
+msgstr "Internal"
+
+msgid "Inventory changed. Inspect the core again."
+msgstr "Inventory changed. Inspect the core again."
+
+msgid "Invert"
+msgstr "Invert"
+
+msgid "Island"
+msgstr "Island"
+
+msgid "Island playground"
+msgstr "Island playground"
+
+msgid "Island weather"
+msgstr "Island weather"
+
+msgid "Island · ShadowLod"
+msgstr "Island · ShadowLod"
+
+msgid "J   Craft resonance form   ·   1 clay"
+msgstr "J   Craft resonance form   ·   1 clay"
+
+msgid "J   Resonate and harvest"
+msgstr "J   Resonate and harvest"
+
+msgid "J   Take resonance plans"
+msgstr "J   Take resonance plans"
+
+msgid "Jump"
+msgstr "Jump"
+
+msgid "Jump Support Margin"
+msgstr "Jump Support Margin"
+
+msgid "Jump settings saved."
+msgstr "Jump settings saved."
+
+msgid "K   Plant bed   ·   "
+msgstr "K   Plant bed   ·   "
+
+msgid "Kiln"
+msgstr "Kiln"
+
+msgid "Kiln  ·  Firing %.1fs"
+msgstr "Kiln  ·  Firing %.1fs"
+
+msgid "Kilns"
+msgstr "Kilns"
+
+msgid "Kingdom   ·   Cross the south bridge and head east to the village"
+msgstr "Kingdom   ·   Cross the south bridge and head east to the village"
+
+msgid "LIQUID"
+msgstr "LIQUID"
+
+msgid "Lake clay"
+msgstr "Lake clay"
+
+msgid "Lake clay needed"
+msgstr "Lake clay needed"
+
+msgid "Large waves"
+msgstr "Large waves"
+
+msgid "Later"
+msgstr "Later"
+
+msgid "Lead · s"
+msgstr "Lead · s"
+
+msgid "Leave helm"
+msgstr "Leave helm"
+
+msgid "Leave space for facilities"
+msgstr "Leave space for facilities"
+
+msgid "Leave space for the den"
+msgstr "Leave space for the den"
+
+msgid "Leave space for the kiln"
+msgstr "Leave space for the kiln"
+
+msgid "Length"
+msgstr "Length"
+
+msgid "Let young slimes bounce within 6 m of home."
+msgstr "Let young slimes bounce within 6 m of home."
+
+msgid "Level"
+msgstr "Level"
+
+msgid "Level · m"
+msgstr "Level · m"
+
+msgid "LevelLod"
+msgstr "LevelLod"
+
+msgid "Life core   ·   Gel %.1f s   ·   Sunberry %d\n%s\n%s"
+msgstr "Life core   ·   Gel %.1f s   ·   Sunberry %d\n%s\n%s"
+
+msgid "Life core   ·   Inspect water"
+msgstr "Life core   ·   Inspect water"
+
+msgid "Lifting"
+msgstr "Lifting"
+
+msgid "Light weight"
+msgstr "Light weight"
+
+msgid "Lightning"
+msgstr "Lightning"
+
+msgid "Line the nest first"
+msgstr "Line the nest first"
+
+msgid "Linear Stiffness"
+msgstr "Linear Stiffness"
+
+msgid "Live edits last until the scene restarts."
+msgstr "Live edits last until the scene restarts."
+
+msgid "Load slot"
+msgstr "Load slot"
+
+msgid "Loaded."
+msgstr "Loaded."
+
+msgid "Loading   ·   %s"
+msgstr "Loading   ·   %s"
+
+msgid "Lock token"
+msgstr "Lock token"
+
+msgid "M   Build"
+msgstr "M   Build"
+
+msgid "MATERIAL"
+msgstr "MATERIAL"
+
+msgid "MSAA  Off"
+msgstr "MSAA  Off"
+
+msgid "Make room in your bag"
+msgstr "Make room in your bag"
+
+msgid "Makes   %s"
+msgstr "Makes   %s"
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "Manual spectrum"
+msgstr "Manual spectrum"
+
+msgid "Market   ·   West ramp to abbey   ·   Arch to canal"
+msgstr "Market   ·   West ramp to abbey   ·   Arch to canal"
+
+msgid "Mass   %d g"
+msgstr "Mass   %d g"
+
+msgid "Max Rise Speed to Charge"
+msgstr "Max Rise Speed to Charge"
+
+msgid "Max · km/h"
+msgstr "Max · km/h"
+
+msgid "Maximum"
+msgstr "Maximum"
+
+msgid "Meniscus"
+msgstr "Meniscus"
+
+msgid "Metal"
+msgstr "Metal"
+
+msgid "Mill"
+msgstr "Mill"
+
+msgid "Mill amber"
+msgstr "Mill amber"
+
+msgid "Min wave LOD"
+msgstr "Min wave LOD"
+
+msgid "Mine"
+msgstr "Mine"
+
+msgid "Minimum"
+msgstr "Minimum"
+
+msgid "Missing materials"
+msgstr "Missing materials"
+
+msgid "Mist"
+msgstr "Mist"
+
+msgid "Mix"
+msgstr "Mix"
+
+msgid "Model"
+msgstr "Model"
+
+msgid "Motion offset"
+msgstr "Motion offset"
+
+msgid "Move closer"
+msgstr "Move closer"
+
+msgid "Move closer to the nest"
+msgstr "Move closer to the nest"
+
+msgid "Multiplier"
+msgstr "Multiplier"
+
+msgid "Mushroom"
+msgstr "Mushroom"
+
+msgid "Mushroom + Mycelium"
+msgstr "Mushroom + Mycelium"
+
+msgid "Mushroom bed"
+msgstr "Mushroom bed"
+
+msgid "Mushroom bed   ·   %d s"
+msgstr "Mushroom bed   ·   %d s"
+
+msgid "Mycelium"
+msgstr "Mycelium"
+
+msgid "Mycelium + Mushroom"
+msgstr "Mycelium + Mushroom"
+
+msgid "Mycelium Bed"
+msgstr "Mycelium Bed"
+
+msgid "N  重抽"
+msgstr "N  Reroll"
+
+msgid "Nap mat"
+msgstr "Nap mat"
+
+msgid "Native copper"
+msgstr "Native copper"
+
+msgid "Need 1 clay   ·   Check the lake shore"
+msgstr "Need 1 clay   ·   Check the lake shore"
+
+msgid "Nest   ·   V  Place shell"
+msgstr "Nest   ·   V  Place shell"
+
+msgid "New playmate at home   ·   %d/%d"
+msgstr "New playmate at home   ·   %d/%d"
+
+msgid "No materials needed"
+msgstr "No materials needed"
+
+msgid "No space   ·   The nursery is full"
+msgstr "No space   ·   The nursery is full"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Normal lift"
+msgstr "Normal lift"
+
+msgid "Normals"
+msgstr "Normals"
+
+msgid "Not enough room in the pool   ·   Food kept"
+msgstr "Not enough room in the pool   ·   Food kept"
+
+msgid "Not enough space   ·   Ingredients kept"
+msgstr "Not enough space   ·   Ingredients kept"
+
+msgid "Not enough space   ·   Try open ground"
+msgstr "Not enough space   ·   Try open ground"
+
+msgid "Not enough space to change form."
+msgstr "Not enough space to change form."
+
+msgid "Now"
+msgstr "Now"
+
+msgid "Nutrient Pool"
+msgstr "Nutrient Pool"
+
+msgid "Nutrient pool"
+msgstr "Nutrient pool"
+
+msgid "Oatcake"
+msgstr "Oatcake"
+
+msgid "Oats"
+msgstr "Oats"
+
+msgid "Obstacle in the way"
+msgstr "Obstacle in the way"
+
+msgid "Occlusion"
+msgstr "Occlusion"
+
+msgid "Ocean"
+msgstr "Ocean"
+
+msgid "Oil fruit"
+msgstr "Oil fruit"
+
+msgid "Old Lock"
+msgstr "Old Lock"
+
+msgid "Optics"
+msgstr "Optics"
+
+msgid "Outpost   ·   Stagger a resident to uncover the plans"
+msgstr "Outpost   ·   Stagger a resident to uncover the plans"
+
+msgid "Overcast"
+msgstr "Overcast"
+
+msgid "Overload"
+msgstr "Overload"
+
+msgid "Overview"
+msgstr "Overview"
+
+msgid "P   区域编辑"
+msgstr "P   Regions"
+
+msgid "P  区域编辑"
+msgstr "P  Regions"
+
+msgid "P  返回"
+msgstr "P  Back"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Phase 1 complete"
+msgstr "Phase 1 complete"
+
+msgid "Physics Engine"
+msgstr "Physics Engine"
+
+msgid "Physics Ticks per Second"
+msgstr "Physics Ticks per Second"
+
+msgid "Pinch SSS"
+msgstr "Pinch SSS"
+
+msgid "Pinch max"
+msgstr "Pinch max"
+
+msgid "Pinch min"
+msgstr "Pinch min"
+
+msgid "Pinch power"
+msgstr "Pinch power"
+
+msgid "Pine resin"
+msgstr "Pine resin"
+
+msgid "Planar"
+msgstr "Planar"
+
+msgid "Planar   0 Off   1 On   2 Eco when still"
+msgstr "Planar   0 Off   1 On   2 Eco when still"
+
+msgid "Plans learned   ·   Craft at the den with 1 clay"
+msgstr "Plans learned   ·   Craft at the den with 1 clay"
+
+msgid "Plant at the den to establish a mushroom bed that regrows after harvest."
+msgstr "Plant at the den to establish a mushroom bed that regrows after harvest."
+
+msgid "Point at ground"
+msgstr "Point at ground"
+
+msgid "Pool   %d / %d     %s"
+msgstr "Pool   %d / %d     %s"
+
+msgid "Pool   ·   V  Pour"
+msgstr "Pool   ·   V  Pour"
+
+msgid "Presets"
+msgstr "Presets"
+
+msgid "Press E to harvest. Mushrooms regrow."
+msgstr "Press E to harvest. Mushrooms regrow."
+
+msgid "Press L nearby to toggle the fire."
+msgstr "Press L nearby to toggle the fire."
+
+msgid "Press V to leave food for young slimes."
+msgstr "Press V to leave food for young slimes."
+
+msgid "Pressure Coefficient"
+msgstr "Pressure Coefficient"
+
+msgid "Priming · m"
+msgstr "Priming · m"
+
+msgid "Primitive"
+msgstr "Primitive"
+
+msgid "Primitive slime"
+msgstr "Primitive slime"
+
+msgid "Prison   ·   Armor ram with an 8 m run-up"
+msgstr "Prison   ·   Armor ram with an 8 m run-up"
+
+msgid "Push"
+msgstr "Push"
+
+msgid "Put out"
+msgstr "Put out"
+
+msgid "Queue"
+msgstr "Queue"
+
+msgid "RT Off"
+msgstr "RT Off"
+
+msgid "RT 两项"
+msgstr "RT both"
+
+msgid "RT 反射"
+msgstr "RT reflections"
+
+msgid "RT 阴影"
+msgstr "RT shadows"
+
+msgid "Radius · m"
+msgstr "Radius · m"
+
+msgid "Rain"
+msgstr "Rain"
+
+msgid "Rain / Clear"
+msgstr "Rain / Clear"
+
+msgid "Rainy"
+msgstr "Rainy"
+
+msgid "Ram wall"
+msgstr "Ram wall"
+
+msgid "Ramp"
+msgstr "Ramp"
+
+msgid "Reach the lakebed as stone or rock"
+msgstr "Reach the lakebed as stone or rock"
+
+msgid "Ready to place"
+msgstr "Ready to place"
+
+msgid "Rebuild Water"
+msgstr "Rebuild Water"
+
+msgid "Record"
+msgstr "Record"
+
+msgid "Rectangle"
+msgstr "Rectangle"
+
+msgid "Red"
+msgstr "Red"
+
+msgid "Reduce flash"
+msgstr "Reduce flash"
+
+msgid "Refill in shallows"
+msgstr "Refill in shallows"
+
+msgid "Reflection side   0 Both   1 Above   2 Below"
+msgstr "Reflection side   0 Both   1 Above   2 Below"
+
+msgid "Refraction"
+msgstr "Refraction"
+
+msgid "Regrowing   ·   %d s"
+msgstr "Regrowing   ·   %d s"
+
+msgid "Relight"
+msgstr "Relight"
+
+msgid "Remove"
+msgstr "Remove"
+
+msgid "Renderer    %s"
+msgstr "Renderer    %s"
+
+msgid "Renderer defaults restored."
+msgstr "Renderer defaults restored."
+
+msgid "Replace"
+msgstr "Replace"
+
+msgid "Replay"
+msgstr "Replay"
+
+msgid "Reserved for mushroom bed"
+msgstr "Reserved for mushroom bed"
+
+msgid "Reset"
+msgstr "Reset"
+
+msgid "Reset %s"
+msgstr "Reset %s"
+
+msgid "Reset FFT"
+msgstr "Reset FFT"
+
+msgid "Resonance"
+msgstr "Resonance"
+
+msgid "Resonance   ·   1 clay at the den"
+msgstr "Resonance   ·   1 clay at the den"
+
+msgid "Resonance plans   ·   At the campfire"
+msgstr "Resonance plans   ·   At the campfire"
+
+msgid "Resonance unlocked   ·   F3 to change form"
+msgstr "Resonance unlocked   ·   F3 to change form"
+
+msgid "Restart"
+msgstr "Restart"
+
+msgid "Restore defaults"
+msgstr "Restore defaults"
+
+msgid "Resume"
+msgstr "Resume"
+
+msgid "Resume automatic weather"
+msgstr "Resume automatic weather"
+
+msgid "Return to Primitive"
+msgstr "Return to Primitive"
+
+msgid "Return to the kiln  /  G Fire clay"
+msgstr "Return to the kiln  /  G Fire clay"
+
+msgid "River"
+msgstr "River"
+
+msgid "River pearl"
+msgstr "River pearl"
+
+msgid "Rock"
+msgstr "Rock"
+
+msgid "Rock slime"
+msgstr "Rock slime"
+
+msgid "Roll with a stone in water form to grind the kernels."
+msgstr "Roll with a stone in water form to grind the kernels."
+
+msgid "Rubber"
+msgstr "Rubber"
+
+msgid "SEED"
+msgstr "SEED"
+
+msgid "SSIL 保留近处反射光。SDFGI 增加视野外的动态反射光，显卡开销较高。"
+msgstr "SSIL reflects nearby light. SDFGI adds off-screen bounce light at a higher GPU cost."
+
+msgid "SSR 关"
+msgstr "SSR off"
+
+msgid "Sac   %d / %d    H   Store    Y   Take"
+msgstr "Sac   %d / %d    H   Store    Y   Take"
+
+msgid "Sac   %d / %d   ·   %s     H   Store    Y   Take"
+msgstr "Sac   %d / %d   ·   %s     H   Store    Y   Take"
+
+msgid "Sac empty or bag full"
+msgstr "Sac empty or bag full"
+
+msgid "Sanctuary   ·   Follow the slope down to the crystal"
+msgstr "Sanctuary   ·   Follow the slope down to the crystal"
+
+msgid "Save & Reset Slime"
+msgstr "Save & Reset Slime"
+
+msgid "Save & Restart Game"
+msgstr "Save & Restart Game"
+
+msgid "Save Jump Settings"
+msgstr "Save Jump Settings"
+
+msgid "Save Settings"
+msgstr "Save Settings"
+
+msgid "Save slot"
+msgstr "Save slot"
+
+msgid "Saved"
+msgstr "Saved"
+
+msgid "Saved all pages and area inputs."
+msgstr "Saved all pages and area inputs."
+
+msgid "Saves are local to this renderer and package."
+msgstr "Saves are local to this renderer and package."
+
+msgid "Sawmill"
+msgstr "Sawmill"
+
+msgid "ScatteringLod"
+msgstr "ScatteringLod"
+
+msgid "Sealed fruit   ·   Resonance needed"
+msgstr "Sealed fruit   ·   Resonance needed"
+
+msgid "Seed %d"
+msgstr "Seed %d"
+
+msgid "Select Water to tune physics"
+msgstr "Select Water to tune physics"
+
+msgid "Settings saved."
+msgstr "Settings saved."
+
+msgid "ShadowLod"
+msgstr "ShadowLod"
+
+msgid "Shadows"
+msgstr "Shadows"
+
+msgid "Shadows  Balanced"
+msgstr "Shadows  Balanced"
+
+msgid "Shadows  High"
+msgstr "Shadows  High"
+
+msgid "Shadows  Low"
+msgstr "Shadows  Low"
+
+msgid "Shadows  Off"
+msgstr "Shadows  Off"
+
+msgid "Shallow water"
+msgstr "Shallow water"
+
+msgid "Share of Crest > Foam > Shore strength retained in shallow water."
+msgstr "Share of Crest > Foam > Shore strength retained in shallow water."
+
+msgid "Shore absorption"
+msgstr "Shore absorption"
+
+msgid "Shore color   0 Off   1 Depth   2 Distance"
+msgstr "Shore color   0 Off   1 Depth   2 Distance"
+
+msgid "Shore scattering"
+msgstr "Shore scattering"
+
+msgid "Shore strength"
+msgstr "Shore strength"
+
+msgid "Shore · m"
+msgstr "Shore · m"
+
+msgid "Shoreline"
+msgstr "Shoreline"
+
+msgid "Shoreline foam"
+msgstr "Shoreline foam"
+
+msgid "Side"
+msgstr "Side"
+
+msgid "Side drag"
+msgstr "Side drag"
+
+msgid "Simulation Precision"
+msgstr "Simulation Precision"
+
+msgid "Simulation foam"
+msgstr "Simulation foam"
+
+msgid "Sink as stone"
+msgstr "Sink as stone"
+
+msgid "Sleet"
+msgstr "Sleet"
+
+msgid "Slime GM"
+msgstr "Slime GM"
+
+msgid "Slime GM  /  Water"
+msgstr "Slime GM  /  Water"
+
+msgid "Slime Physics"
+msgstr "Slime Physics"
+
+msgid "Slime interaction  /  wake sphere"
+msgstr "Slime interaction  /  wake sphere"
+
+msgid "Slime lift"
+msgstr "Slime lift"
+
+msgid "Slot %d    %s"
+msgstr "Slot %d    %s"
+
+msgid "Slot %d    Saved"
+msgstr "Slot %d    Saved"
+
+msgid "Slot %d selected"
+msgstr "Slot %d selected"
+
+msgid "Sluice   ·   Water + Ctrl to slip under the grate"
+msgstr "Sluice   ·   Water + Ctrl to slip under the grate"
+
+msgid "Sluice cleared"
+msgstr "Sluice cleared"
+
+msgid "Smoothness"
+msgstr "Smoothness"
+
+msgid "Snow"
+msgstr "Snow"
+
+msgid "Snow cover"
+msgstr "Snow cover"
+
+msgid "Snowfall"
+msgstr "Snowfall"
+
+msgid "Snowstorm"
+msgstr "Snowstorm"
+
+msgid "Soak"
+msgstr "Soak"
+
+msgid "Soft"
+msgstr "Soft"
+
+msgid "Soft size · m"
+msgstr "Soft size · m"
+
+msgid "Soft weight"
+msgstr "Soft weight"
+
+msgid "Solid Rock"
+msgstr "Solid Rock"
+
+msgid "Source"
+msgstr "Source"
+
+msgid "Space"
+msgstr "Space"
+
+msgid "Spectra"
+msgstr "Spectra"
+
+msgid "Spectrum"
+msgstr "Spectrum"
+
+msgid "Sphere"
+msgstr "Sphere"
+
+msgid "Split available at the den"
+msgstr "Split available at the den"
+
+msgid "Split cancelled   ·   Check the core again"
+msgstr "Split cancelled   ·   Check the core again"
+
+msgid "Split here and unlock upgrades."
+msgstr "Split here and unlock upgrades."
+
+msgid "Split postponed   ·   X to reopen the core"
+msgstr "Split postponed   ·   X to reopen the core"
+
+msgid "Split requires %d volume"
+msgstr "Split requires %d volume"
+
+msgid "Spring"
+msgstr "Spring"
+
+msgid "Squeeze"
+msgstr "Squeeze"
+
+msgid "Squeeze through the gap as water"
+msgstr "Squeeze through the gap as water"
+
+msgid "Stay at home   ·   %d/%d"
+msgstr "Stay at home   ·   %d/%d"
+
+msgid "Step"
+msgstr "Step"
+
+msgid "Stone"
+msgstr "Stone"
+
+msgid "Stone  /  Ram"
+msgstr "Stone  /  Ram"
+
+msgid "Stone slime"
+msgstr "Stone slime"
+
+msgid "Stop recording"
+msgstr "Stop recording"
+
+msgid "Stop replay"
+msgstr "Stop replay"
+
+msgid "Storage Sac"
+msgstr "Storage Sac"
+
+msgid "Storage in the way"
+msgstr "Storage in the way"
+
+msgid "Storage sac"
+msgstr "Storage sac"
+
+msgid "Storage sac empty"
+msgstr "Storage sac empty"
+
+msgid "Storage sac full"
+msgstr "Storage sac full"
+
+msgid "Storm"
+msgstr "Storm"
+
+msgid "Strike"
+msgstr "Strike"
+
+msgid "Strong"
+msgstr "Strong"
+
+msgid "Submerged"
+msgstr "Submerged"
+
+msgid "Substrate"
+msgstr "Substrate"
+
+msgid "Sun power"
+msgstr "Sun power"
+
+msgid "Sunberry"
+msgstr "Sunberry"
+
+msgid "Sunberry collected"
+msgstr "Sunberry collected"
+
+msgid "Sunset"
+msgstr "Sunset"
+
+msgid "Switch to Manual"
+msgstr "Switch to Manual"
+
+msgid "TOOL"
+msgstr "TOOL"
+
+msgid "TREASURE"
+msgstr "TREASURE"
+
+msgid "Teleport · km/h"
+msgstr "Teleport · km/h"
+
+msgid "Temperature"
+msgstr "Temperature"
+
+msgid "Test Preset"
+msgstr "Test Preset"
+
+msgid "The bowl is full"
+msgstr "The bowl is full"
+
+msgid "The twin seals of the flooded aqueduct are stamped into this bronze disc."
+msgstr "The twin seals of the flooded aqueduct are stamped into this bronze disc."
+
+msgid "Through the gap to clay  /  E Collect"
+msgstr "Through the gap to clay  /  E Collect"
+
+msgid "Thunderstorm"
+msgstr "Thunderstorm"
+
+msgid "Time  ·  %02d:%02d"
+msgstr "Time  ·  %02d:%02d"
+
+msgid "Time scale"
+msgstr "Time scale"
+
+msgid "Too close to you"
+msgstr "Too close to you"
+
+msgid "Torque"
+msgstr "Torque"
+
+msgid "Total Mass"
+msgstr "Total Mass"
+
+msgid "Travel"
+msgstr "Travel"
+
+msgid "Travel keeps your water settings.\nBeach and River run with every preset."
+msgstr "Travel keeps your water settings.\nBeach and River run with every preset."
+
+msgid "Treasure"
+msgstr "Treasure"
+
+msgid "Trials   "
+msgstr "Trials   "
+
+msgid "Turbulence"
+msgstr "Turbulence"
+
+msgid "U   Upgrade bowl   ·   "
+msgstr "U   Upgrade bowl   ·   "
+
+msgid "Under the keep   ·   Clay beside the canal bridges   ·   E  Take"
+msgstr "Under the keep   ·   Clay beside the canal bridges   ·   E  Take"
+
+msgid "Underwater"
+msgstr "Underwater"
+
+msgid "Unlock this form at the den."
+msgstr "Unlock this form at the den."
+
+msgid "Up drag"
+msgstr "Up drag"
+
+msgid "Upgrade a placed bowl and keep its food."
+msgstr "Upgrade a placed bowl and keep its food."
+
+msgid "Use island wind"
+msgstr "Use island wind"
+
+msgid "V   Pour"
+msgstr "V   Pour"
+
+msgid "VSync"
+msgstr "VSync"
+
+msgid "VSync Off"
+msgstr "VSync Off"
+
+msgid "VSync On"
+msgstr "VSync On"
+
+msgid "Vertical"
+msgstr "Vertical"
+
+msgid "Visibility limit"
+msgstr "Visibility limit"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "WASD  Move     Space  Jump\nE  Take     Q  Drop     C  Eat     G  Kiln\nX  Core     V  Bowl     B  Bag\nTab  Forms   ·   Water + Ctrl  Squeeze\nPrimitive   ·   RMB  Tap / hold to pounce\nMMB  Hold to guard, release on hit\nWater   ·   LMB  Whip     RMB  Marble"
+msgstr "WASD  Move     Space  Jump\nE  Take     Q  Drop     C  Eat     G  Kiln\nX  Core     V  Bowl     B  Bag\nTab  Forms   ·   Water + Ctrl  Squeeze\nPrimitive   ·   RMB  Tap / hold to pounce\nMMB  Hold to guard, release on hit\nWater   ·   LMB  Whip     RMB  Marble"
+
+msgid "WASD  Move    Space  Jump    Ctrl  Squeeze / dive\nZ  Toggle anchor crawl    Shift  Roll    Mouse  Poke\nF  Form    E  Take    Q  Release    C  Eat\nB  Backpack    G  Kiln    T  Weather\n9  Den    0  Fall test    R  Reset to shore    F1  Hide"
+msgstr "WASD  Move    Space  Jump    Ctrl  Squeeze / dive\nZ  Toggle anchor crawl    Shift  Roll    Mouse  Poke\nF  Form    E  Take    Q  Release    C  Eat\nB  Backpack    G  Kiln    T  Weather\n9  Den    0  Fall test    R  Reset to shore    F1  Hide"
+
+msgid "Wait for the bowl to empty"
+msgstr "Wait for the bowl to empty"
+
+msgid "Water"
+msgstr "Water"
+
+msgid "Water  /  Ctrl"
+msgstr "Water  /  Ctrl"
+
+msgid "Water %.1f"
+msgstr "Water %.1f"
+
+msgid "Water %.1f / %.1f required   ·   Spend %.1f water + %d Sunberry"
+msgstr "Water %.1f / %.1f required   ·   Spend %.1f water + %d Sunberry"
+
+msgid "Water (locked)"
+msgstr "Water (locked)"
+
+msgid "Water IOR"
+msgstr "Water IOR"
+
+msgid "Water absorption"
+msgstr "Water absorption"
+
+msgid "Water drop"
+msgstr "Water drop"
+
+msgid "Water form"
+msgstr "Water form"
+
+msgid "Water is still loading."
+msgstr "Water is still loading."
+
+msgid "Water learned. Refill in the shallows."
+msgstr "Water learned. Refill in the shallows."
+
+msgid "Water locked   ·   Soak chia in the lake to the right   ·   C  Eat gel"
+msgstr "Water locked   ·   Soak chia in the lake to the right   ·   C  Eat gel"
+
+msgid "Water pressure   ·   Live"
+msgstr "Water pressure   ·   Live"
+
+msgid "Water ready   ·   Hold Ctrl to squeeze through the gap"
+msgstr "Water ready   ·   Hold Ctrl to squeeze through the gap"
+
+msgid "Water scattering"
+msgstr "Water scattering"
+
+msgid "Water slime"
+msgstr "Water slime"
+
+msgid "Water test"
+msgstr "Water test"
+
+msgid "Wave strength"
+msgstr "Wave strength"
+
+msgid "Wavelength (m)                         Power (log10)"
+msgstr "Wavelength (m)                         Power (log10)"
+
+msgid "Weak"
+msgstr "Weak"
+
+msgid "Weather  ·  "
+msgstr "Weather  ·  "
+
+msgid "Weather…"
+msgstr "Weather…"
+
+msgid "Web burned"
+msgstr "Web burned"
+
+msgid "Weight"
+msgstr "Weight"
+
+msgid "Wetness"
+msgstr "Wetness"
+
+msgid "Wheat grain"
+msgstr "Wheat grain"
+
+msgid "Width"
+msgstr "Width"
+
+msgid "Wind"
+msgstr "Wind"
+
+msgid "Wind · Island weather"
+msgstr "Wind · Island weather"
+
+msgid "Wind · Reference preset"
+msgstr "Wind · Reference preset"
+
+msgid "Wind · Water override"
+msgstr "Wind · Water override"
+
+msgid "Wind · km/h"
+msgstr "Wind · km/h"
+
+msgid "Wood"
+msgstr "Wood"
+
+msgid "X   Awaken the core"
+msgstr "X   Awaken the core"
+
+msgid "X   Preview split"
+msgstr "X   Preview split"
+
+msgid "Yaw"
+msgstr "Yaw"
+
+msgid "Your volume   %d → %d      New slime   %d\n%s     X  Split     N  Later"
+msgstr "Your volume   %d → %d      New slime   %d\n%s     X  Split     N  Later"
+
+msgid "↑ 北    %d 米"
+msgstr "↑ North    %d m"
+
+msgid "　·　抽签 %d / 100"
+msgstr " · Roll %d / 100"
+
+msgid "上坡"
+msgstr "Uphill"
+
+msgid "与其他聚落重叠"
+msgstr "Overlaps settlement"
+
+msgid "与排除区相交"
+msgstr "Overlaps exclusion zone"
+
+msgid "中心或入口在水中"
+msgstr "Center or entrance in water"
+
+msgid "交换位置"
+msgstr "Swap items"
+
+msgid "人类村庄"
+msgstr "Village"
+
+msgid "从开始蓄力到蓄满所需的时间。"
+msgstr "Time to charge a jump fully."
+
+msgid "仓库"
+msgstr "Warehouse"
+
+msgid "优先排除"
+msgstr "Exclude first"
+
+msgid "保存到本机"
+msgstr "Save locally"
+
+msgid "保存失败  ·  "
+msgstr "Save failed  ·  "
+
+msgid "保存草稿"
+msgstr "Save draft"
+
+msgid "候选 A"
+msgstr "Option A"
+
+msgid "候选 B"
+msgstr "Option B"
+
+msgid "停止"
+msgstr "Stop"
+
+msgid "兔子受惊"
+msgstr "Rabbit startled"
+
+msgid "兔子啃食"
+msgstr "Rabbit eating"
+
+msgid "入水"
+msgstr "Water entry"
+
+msgid "全图"
+msgstr "Map"
+
+msgid "全城鸟瞰"
+msgstr "City panorama"
+
+msgid "全部"
+msgstr "All"
+
+msgid "共鸣"
+msgstr "Resonance"
+
+msgid "关闭菜单"
+msgstr "Close menu"
+
+msgid "内　容"
+msgstr "Content"
+
+msgid "内城全景"
+msgstr "Inner city panorama"
+
+msgid "内城区"
+msgstr "Inner city"
+
+msgid "内部渲染分辨率。仅缩放 3D 画面，界面保持清晰。"
+msgstr "Internal 3D resolution. UI stays sharp."
+
+msgid "写入草稿失败"
+msgstr "Save failed."
+
+msgid "农田"
+msgstr "Farmland"
+
+msgid "冰壳碰撞"
+msgstr "Ice impact"
+
+msgid "冰形态落地"
+msgstr "Ice landing"
+
+msgid "凝冰"
+msgstr "Ice form"
+
+msgid "凝结石甲"
+msgstr "Armor form"
+
+msgid "凝胶剥离"
+msgstr "Gel peel"
+
+msgid "凝胶碰撞"
+msgstr "Gel impact"
+
+msgid "软组织受击"
+msgstr "Soft tissue impact"
+
+msgid "木材受击"
+msgstr "Wood impact"
+
+msgid "金属受击"
+msgstr "Metal impact"
+
+msgid "硬质表面受击"
+msgstr "Hard surface impact"
+
+msgid "凝胶落地"
+msgstr "Gel landing"
+
+msgid "凝胶贴地"
+msgstr "Gel contact"
+
+msgid "凝胶起跳"
+msgstr "Gel jump"
+
+msgid "出现概率"
+msgstr "Chance"
+
+msgid "出生洞"
+msgstr "Spawn cave"
+
+msgid "分区近看"
+msgstr "Tour"
+
+msgid "切换到河谷"
+msgstr "Switch to valley"
+
+msgid "切换垂直同步，本次运行生效。"
+msgstr "Toggle VSync for this session."
+
+msgid "切换选项"
+msgstr "Select"
+
+msgid "删除区域"
+msgstr "Delete"
+
+msgid "判断能否蓄力时，软体顶点与支撑面之间允许的距离。"
+msgstr "Maximum gap between a vertex and the ground for charging."
+
+msgid "制作"
+msgstr "Crafting"
+
+msgid "前向 (−Z)"
+msgstr "Forward"
+
+msgid "化水"
+msgstr "Water form"
+
+msgid "化火"
+msgstr "Fire form"
+
+msgid "区域种子"
+msgstr "Region seed"
+
+msgid "区域编辑"
+msgstr "Regions"
+
+msgid "区域过小，建议圈出 27 × 24 米"
+msgstr "Select at least 27 × 24 m"
+
+msgid "区域过小，建议圈出 70 × 64 米"
+msgstr "Select at least 70 × 64 m"
+
+msgid "单次"
+msgstr "One shot"
+
+msgid "原始和水形态反射周围景物，结合屏幕反射、折射和气泡透光。无需硬件光追。"
+msgstr "Reflect the surroundings on Primitive and Water using screen reflections, refraction and bubbles. No hardware ray tracing required."
+
+msgid "取回物品"
+msgstr "Retrieve"
+
+msgid "取消重画"
+msgstr "Cancel"
+
+msgid "受伤"
+msgstr "Damage"
+
+msgid "受力调试    /    XPBD"
+msgstr "Forces    /    XPBD"
+
+msgid "受限"
+msgstr "Blocked"
+
+msgid "古代遗迹"
+msgstr "Ancient ruins"
+
+msgid "只暂停昼夜循环，天气和游戏照常运行。"
+msgstr "Pause only the day cycle. Weather and gameplay continue."
+
+msgid "可编辑"
+msgstr "Editable"
+
+msgid "史莱姆分裂"
+msgstr "Slime split"
+
+msgid "史莱姆向上运动时，允许开始下一次蓄力的最高竖直速度。"
+msgstr "Maximum upward speed at which a new charge can start."
+
+msgid "同伴灼伤"
+msgstr "Companion burn"
+
+msgid "同伴送果"
+msgstr "Fruit delivery"
+
+msgid "吐出物品"
+msgstr "Spit"
+
+msgid "吞入与消化"
+msgstr "Digestion"
+
+msgid "吞入物品"
+msgstr "Swallow"
+
+msgid "回归原始形态"
+msgstr "Primitive"
+
+msgid "固定"
+msgstr "Fixed"
+
+msgid "圈选范围至少 1 × 1 米"
+msgstr "Select at least 1 × 1 m."
+
+msgid "在岛上拖动，添加第一个区域"
+msgstr "Drag to add a region."
+
+msgid "在此试玩"
+msgstr "Play here"
+
+msgid "地下"
+msgstr "Underground"
+
+msgid "地下剖面"
+msgstr "Cutaway"
+
+msgid "地形 %d 已生成，区域设置已保留"
+msgstr "Terrain %d ready. Region settings kept."
+
+msgid "地形种子"
+msgstr "Terrain seed"
+
+msgid "地形种子须为 0 到 2147483647 的整数，当前地图未改变"
+msgstr "Enter an integer from 0 to 2147483647. Map unchanged."
+
+msgid "地牢"
+msgstr "Dungeon"
+
+msgid "地窖"
+msgstr "Cellar"
+
+msgid "地面探测射线越过最低顶点的距离，也会影响落地和爬行的判定。"
+msgstr "Distance the ground ray extends below the lowest vertex. Affects landing and crawling."
+
+msgid "地面移动"
+msgstr "Movement"
+
+msgid "场景 SSR"
+msgstr "Scene SSR"
+
+msgid "场景 SSR 反射可见建筑和路人。场景+胶体补充主角倒影。加探针还能在湿石上补充画面外的街景，更新时会增加开销。"
+msgstr "Scene SSR reflects visible buildings and pedestrians. Add the slime or use probes for off-screen reflections on wet stone at extra cost."
+
+msgid "场景+胶体"
+msgstr "Scene + gel"
+
+msgid "场景+胶体+探针"
+msgstr "Scene + gel + probes"
+
+msgid "坡度   /   质量"
+msgstr "Slope / mass"
+
+msgid "城墙小城"
+msgstr "Walled town"
+
+msgid "城外"
+msgstr "Outskirts"
+
+msgid "城外全景"
+msgstr "Outskirts panorama"
+
+msgid "城门"
+msgstr "Gate"
+
+msgid "墓园"
+msgstr "Graveyard"
+
+msgid "复位"
+msgstr "Reset"
+
+msgid "外城全景"
+msgstr "Outer city panorama"
+
+msgid "外城区"
+msgstr "Outer city"
+
+msgid "多重采样抗锯齿。降低采样数可以减轻显卡负担。"
+msgstr "Multisample anti-aliasing. Fewer samples reduce GPU load."
+
+msgid "大教堂"
+msgstr "Cathedral"
+
+msgid "大陆王国"
+msgstr "Mainland"
+
+msgid "天气"
+msgstr "Weather"
+
+msgid "存入储物囊"
+msgstr "Store in sac"
+
+msgid "守卫倒地"
+msgstr "Guard down"
+
+msgid "守卫击中玩家"
+msgstr "Guard hit"
+
+msgid "守卫拉弓"
+msgstr "Draw bow"
+
+msgid "定位选区"
+msgstr "Selection"
+
+msgid "实验性光追。阴影缓存固定灯光的遮挡，反射逐帧追踪盔甲与湿路。两项可同时启用。"
+msgstr "Experimental ray tracing. Cache shadows for fixed lights and trace armor and wet street reflections each frame."
+
+msgid "展开"
+msgstr "Build"
+
+msgid "展开背包"
+msgstr "Open bag"
+
+msgid "山地矿场"
+msgstr "Mountain mine"
+
+msgid "岩丘"
+msgstr "Rocky hill"
+
+msgid "岩石成形"
+msgstr "Rock form"
+
+msgid "岩石落地"
+msgstr "Rock landing"
+
+msgid "左键圈选　·　滚轮缩放　·　中键平移　·　P 返回"
+msgstr "Drag to draw · Scroll to zoom · Middle drag to pan · P Back"
+
+msgid "已保存到本机。"
+msgstr "Saved locally."
+
+msgid "已保存本地草稿"
+msgstr "Draft saved."
+
+msgid "已应用到游戏，尚未保存。"
+msgstr "Applied to game. Unsaved."
+
+msgid "已恢复示例，未覆盖本地草稿"
+msgstr "Example loaded. Draft unchanged."
+
+msgid "已替换当前音效。保存后请保留源文件。"
+msgstr "Clip replaced. Keep the source file after saving."
+
+msgid "已生成 %s"
+msgstr "Generated: %s"
+
+msgid "已载入本地草稿"
+msgstr "Draft loaded."
+
+msgid "已达到 %d 个区域"
+msgstr "Limit of %d regions reached."
+
+msgid "已还原当前音效，尚未保存。"
+msgstr "Cue restored. Unsaved."
+
+msgid "已重抽 %02d 区　·　其余区域保留原种子"
+msgstr "Rerolled region %02d. Other seeds unchanged."
+
+msgid "已锁定"
+msgstr "Locked"
+
+msgid "市集街景"
+msgstr "Market street"
+
+msgid "布局无效，已保留当前地图"
+msgstr "Invalid layout. Map unchanged."
+
+msgid "平衡档和高档保留 30 米日影，并为附近 2 或 4 盏王国灯具投影。低档只保留 18 米日影。"
+msgstr "Balanced and High keep sun shadows to 30 m and shadows from 2 or 4 nearby lights. Low keeps only sun shadows to 18 m."
+
+msgid "废弃哨塔"
+msgstr "Abandoned watchtower"
+
+msgid "建筑"
+msgstr "Building"
+
+msgid "建造落成"
+msgstr "Construction"
+
+msgid "弓箭离弦"
+msgstr "Arrow launch"
+
+msgid "引燃"
+msgstr "Ignite"
+
+msgid "归静"
+msgstr "Settle"
+
+msgid "当前地形种子已是 %d"
+msgstr "Current terrain seed: %d"
+
+msgid "当前设备或图形后端不支持硬件光追管线。"
+msgstr "Hardware ray tracing is unavailable on this device or renderer."
+
+msgid "形态切换"
+msgstr "Forms"
+
+msgid "循环"
+msgstr "Loop"
+
+msgid "总览"
+msgstr "Overview"
+
+msgid "恢复示例"
+msgstr "Example"
+
+msgid "战斗"
+msgstr "Combat"
+
+msgid "手工作坊"
+msgstr "Workshops"
+
+msgid "打开菜单"
+msgstr "Open menu"
+
+msgid "抓地上限"
+msgstr "Grip limit"
+
+msgid "抓地利用率"
+msgstr "Grip used"
+
+msgid "拌制培养基"
+msgstr "Mix substrate"
+
+msgid "拖动圈选新区域　·　单击选中　·　P 返回"
+msgstr "Drag to draw · Click to select · P Back"
+
+msgid "拖动旋转   ·   滚轮缩放   ·   ← → 切换地点"
+msgstr "Drag to orbit   ·   Scroll to zoom   ·   ← → Change location"
+
+msgid "拖动调整岛屿时间，暂停时也可调整。"
+msgstr "Drag to change the time, even while paused."
+
+msgid "拖动重新圈选 %02d 区"
+msgstr "Drag to redraw region %02d"
+
+msgid "拾起石块"
+msgstr "Pick up stone"
+
+msgid "挖取黏土"
+msgstr "Dig clay"
+
+msgid "换种子"
+msgstr "Reroll"
+
+msgid "排水渠"
+msgstr "Drain"
+
+msgid "排除"
+msgstr "Exclude"
+
+msgid "排除范围内的%s内容"
+msgstr "Exclude %s"
+
+msgid "接触比例"
+msgstr "Contact"
+
+msgid "控制史莱姆抵抗拉伸和压缩的程度。\n调高会更挺、更难拉长，调低会更软。"
+msgstr "Resistance to stretching and compression. Higher values make the body stiffer."
+
+msgid "控制形变和晃动衰减得有多快。\n调高会让震荡更快停下来，手感也会更沉。"
+msgstr "How quickly deformation settles. Higher values reduce wobble and feel heavier."
+
+msgid "控制腹部压缩的节奏。值越大，压缩越集中在蓄力后半段。"
+msgstr "Higher values shift compression toward the end of the charge."
+
+msgid "摔伤"
+msgstr "Fall damage"
+
+msgid "摘取果实"
+msgstr "Pick fruit"
+
+msgid "摩擦"
+msgstr " friction"
+
+msgid "摩擦合力"
+msgstr "Net friction"
+
+msgid "撞碎石墙"
+msgstr "Wall break"
+
+msgid "操作受阻"
+msgstr "Denied"
+
+msgid "收起背包"
+msgstr "Close bag"
+
+msgid "教堂"
+msgstr "Church"
+
+msgid "整只史莱姆的总质量，单位为千克。\n质量越大，同样的冲量带来的速度变化越小。"
+msgstr "Total mass in kg. The same impulse moves a heavier body less."
+
+msgid "文件不存在或布局无效，已保留当前地图"
+msgstr "Missing file or invalid layout. Map unchanged."
+
+msgid "无法读取音频，已保留当前素材。"
+msgstr "Cannot read audio. Current clip kept."
+
+msgid "无静态地面接触"
+msgstr "No static ground contact"
+
+msgid "日影降噪 关"
+msgstr "Denoise off"
+
+msgid "日影降噪 开"
+msgstr "Denoise on"
+
+msgid "昼夜倍速，1× 为 24 分钟一天。"
+msgstr "Day speed. One day lasts 24 minutes at 1×."
+
+msgid "显示软体受力、抓地上限和最近 5 秒曲线。关闭 F3 后仍显示。"
+msgstr "Show forces, grip limits and five seconds of history, even after closing F3."
+
+msgid "晾衣巷"
+msgstr "Laundry lane"
+
+msgid "暂停天气变化，昼夜继续。"
+msgstr "Hold weather while time passes."
+
+msgid "替换素材…"
+msgstr "Replace…"
+
+msgid "替换音效素材"
+msgstr "Replace audio"
+
+msgid "最远听距"
+msgstr "Max range"
+
+msgid "本次为空地"
+msgstr "Empty this time"
+
+msgid "权重"
+msgstr "Weighted"
+
+msgid "林场村"
+msgstr "Logging village"
+
+msgid "树木倒地"
+msgstr "Tree fall"
+
+msgid "树林风声"
+msgstr "Forest wind"
+
+msgid "棕榈林"
+msgstr "Palms"
+
+msgid "概率"
+msgstr "Chance"
+
+msgid "模拟从内部向外撑开的压力，0 表示没有内压。\n贴地蠕动时会降低实际内压，让身体摊开。"
+msgstr "Internal pressure. Zero disables it. Crawling lowers pressure to flatten the body."
+
+msgid "正在生成地形 %d…"
+msgstr "Generating terrain %d…"
+
+msgid "死亡"
+msgstr "Death"
+
+msgid "每个物理步内重复求解软体约束的次数。\n调高可减少形变误差，但会增加计算量。"
+msgstr "Soft body constraint iterations per physics tick. More iterations reduce distortion at a higher cost."
+
+msgid "每秒更新物理模拟的次数。\n调高会缩短单步时间，让碰撞和形变算得更细，\n也会增加计算量。"
+msgstr "Physics updates per second. Higher rates improve collision and deformation accuracy at a higher cost."
+
+msgid "水下移动"
+msgstr "Swim"
+
+msgid "水与营地"
+msgstr "Water & camp"
+
+msgid "水域"
+msgstr "Water"
+
+msgid "水弹发射"
+msgstr "Marble launch"
+
+msgid "水形态落地"
+msgstr "Water landing"
+
+msgid "水形态起跳"
+msgstr "Water jump"
+
+msgid "水花命中"
+msgstr "Splash hit"
+
+msgid "水面划动"
+msgstr "Surface paddle"
+
+msgid "水鞭挥击"
+msgstr "Water whip"
+
+msgid "沉没遗迹"
+msgstr "Sunken ruins"
+
+msgid "没有可用的干地"
+msgstr "No dry land"
+
+msgid "河口港"
+msgstr "Port"
+
+msgid "河谷王国    512 × 512 米    ·    64 米网格"
+msgstr "Valley   512 × 512 m   ·   64 m grid"
+
+msgid "油膜灼伤"
+msgstr "Oil burn"
+
+msgid "沿坡重力"
+msgstr "Downslope"
+
+msgid "法向支撑"
+msgstr "Support"
+
+msgid "海浪"
+msgstr "Waves"
+
+msgid "浸泡成胶"
+msgstr "Soak gel"
+
+msgid "消化"
+msgstr "Digest"
+
+msgid "混合食糊"
+msgstr "Mix mash"
+
+msgid "渐变"
+msgstr "Gradient"
+
+msgid "滚石"
+msgstr "Rolling stone"
+
+msgid "满音距离"
+msgstr "Full volume"
+
+msgid "火形态落地"
+msgstr "Fire landing"
+
+msgid "火形态起跳"
+msgstr "Fire jump"
+
+msgid "熄灭"
+msgstr "Extinguish"
+
+msgid "燃烧"
+msgstr "Burning"
+
+msgid "牲畜市场"
+msgstr "Livestock market"
+
+msgid "王国城市"
+msgstr "Kingdom"
+
+msgid "王城"
+msgstr "Capital"
+
+msgid "王宫"
+msgstr "Palace"
+
+msgid "生成大陆"
+msgstr "Generate mainland"
+
+msgid "生物"
+msgstr "Creatures"
+
+msgid "界面操作"
+msgstr "UI"
+
+msgid "石甲落地"
+msgstr "Armor landing"
+
+msgid "石甲起跳"
+msgstr "Armor jump"
+
+msgid "石质碰撞"
+msgstr "Stone impact"
+
+msgid "确认操作"
+msgstr "Confirm"
+
+msgid "碰撞"
+msgstr "Impact"
+
+msgid "碾压果浆"
+msgstr "Crush berries"
+
+msgid "磨制面粉"
+msgstr "Grind flour"
+
+msgid "磨坊村"
+msgstr "Mill village"
+
+msgid "礼拜堂"
+msgstr "Chapel"
+
+msgid "种子"
+msgstr "Seed"
+
+msgid "种植"
+msgstr "Planting"
+
+msgid "移动"
+msgstr "Movement"
+
+msgid "移动物品"
+msgstr "Move item"
+
+msgid "程序合成"
+msgstr "Synthesized"
+
+msgid "空地"
+msgstr "Empty"
+
+msgid "空间背包转移"
+msgstr "Space bag transfer"
+
+msgid "窑炉点火"
+msgstr "Kiln ignition"
+
+msgid "立即切换晴雨并进入手动模式。"
+msgstr "Switch rain on or off and use manual weather."
+
+msgid "等待软体物理采样"
+msgstr "Waiting for physics sample"
+
+msgid "篝火"
+msgstr "Campfire"
+
+msgid "累积多帧日影，减少半影颗粒。独立于 TAA，会增加显卡开销。"
+msgstr "Accumulate sun shadows across frames to reduce noise. Independent of TAA. Increases GPU load."
+
+msgid "缺少素材"
+msgstr "Missing clip"
+
+msgid "背包"
+msgstr "Bag"
+
+msgid "胶体反射 关"
+msgstr "Gel refl. off"
+
+msgid "胶体反射 开"
+msgstr "Gel refl. on"
+
+msgid "花草地"
+msgstr "Meadow"
+
+msgid "草木燃烧"
+msgstr "Vegetation fire"
+
+msgid "菌菇成熟"
+msgstr "Ripe mushrooms"
+
+msgid "菌菇萌发"
+msgstr "Sprout"
+
+msgid "落雨"
+msgstr "Rain"
+
+msgid "蓄力"
+msgstr "Charge"
+
+msgid "蓄力完成"
+msgstr "Fully charged"
+
+msgid "蠕动摩擦"
+msgstr "Crawl friction"
+
+msgid "规　则"
+msgstr "Rule"
+
+msgid "解锁"
+msgstr "Unlock"
+
+msgid "试听"
+msgstr "Preview"
+
+msgid "请在 512 × 512 米的地图边界内圈选"
+msgstr "Draw inside the 512 × 512 m map."
+
+msgid "调音立即生效，保存后下次启动沿用。"
+msgstr "Changes apply now. Save to keep them next time."
+
+msgid "贫民窟"
+msgstr "Slums"
+
+msgid "贵族宅邸"
+msgstr "Noble estate"
+
+msgid "起跳与落地"
+msgstr "Jump & land"
+
+msgid "距离实时影响场景，试听播放原声。"
+msgstr "Range affects the scene. Preview plays the original."
+
+msgid "距离已应用到场景，尚未保存。"
+msgstr "Range applied. Unsaved."
+
+msgid "跳跃蓄力"
+msgstr "Charge jump"
+
+msgid "身上燃烧"
+msgstr "Body on fire"
+
+msgid "载入草稿"
+msgstr "Load draft"
+
+msgid "输入 0 到 2147483647 的整数，按回车应用"
+msgstr "Enter an integer from 0 to 2147483647 and press Enter."
+
+msgid "边缘密度"
+msgstr "Edge density"
+
+msgid "近 5 秒    摩擦分量 / 上限 / 坡向重力大小"
+msgstr "5 s   Friction / limit / slope gravity"
+
+msgid "近看"
+msgstr "View"
+
+msgid "返回 GM"
+msgstr "Back to GM"
+
+msgid "还原此音效"
+msgstr "Reset cue"
+
+msgid "进城大道"
+msgstr "Approach road"
+
+msgid "进食与营地"
+msgstr "Food & camp"
+
+msgid "远雷"
+msgstr "Distant thunder"
+
+msgid "速度"
+msgstr " speed"
+
+msgid "酒馆"
+msgstr "Tavern"
+
+msgid "采收菌床"
+msgstr "Harvest bed"
+
+msgid "采收谷物与种子"
+msgstr "Grain and seeds"
+
+msgid "采集"
+msgstr "Harvest"
+
+msgid "采集野菌"
+msgstr "Wild mushrooms"
+
+msgid "重力"
+msgstr "Gravity"
+
+msgid "重建地形"
+msgstr "Rebuild"
+
+msgid "重建地形、河流和道路，保留区域设置。保存草稿后才会写入文件。"
+msgstr "Rebuild terrain, rivers and roads. Region settings are kept. Save the draft to write changes."
+
+msgid "重生"
+msgstr "Respawn"
+
+msgid "重画范围"
+msgstr "Redraw"
+
+msgid "钟楼"
+msgstr "Bell tower"
+
+msgid "铺设菌床"
+msgstr "Plant bed"
+
+msgid "锁定"
+msgstr "Lock"
+
+msgid "阵风"
+msgstr "Gust"
+
+msgid "陶壳出炉"
+msgstr "Shell ready"
+
+msgid "陶窑村"
+msgstr "Kiln village"
+
+msgid "随机  ·  %d 个变体"
+msgstr "Random  ·  %d variants"
+
+msgid "难民营"
+msgstr "Refugee camp"
+
+msgid "集市"
+msgstr "Market"
+
+msgid "需要支持阴影降噪的 Forward+ 项目引擎。"
+msgstr "Requires a Forward+ build with shadow denoising."
+
+msgid "需要适宜地形和足够的未占用空间"
+msgstr "Needs suitable terrain and more space"
+
+msgid "静态地面接触  ·  虚线为上限"
+msgstr "Ground contact · Dashed line = limit"
+
+msgid "音量"
+msgstr "Volume"
+
+msgid "音频编辑器"
+msgstr "Audio editor"
+
+msgid "音高"
+msgstr "Pitch"
+
+msgid "风车"
+msgstr "Windmill"
+
+msgid "飘雪"
+msgstr "Snowfall"
+
+msgid "骑士团"
+msgstr "Knights' hall"

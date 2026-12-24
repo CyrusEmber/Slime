@@ -1,12 +1,32 @@
 extends "res://tests/test_phase_three.gd"
 
+const UtilitySelector := preload("res://scripts/ai/utility_selector.gd")
+
+
+func _check_selector() -> void:
+	var ai := UtilitySelector.new()
+	var scores := [1.0, 1.0]
+	var calls := []
+	ai.register(&"first", func(): return scores[0], func(dt): calls.append(dt))
+	ai.register(&"second", func(): return scores[1], func(dt): calls.append(-dt))
+	ai.step(0.5)
+	_check("first_wins_tie", calls == [0.5])
+	ai.register(&"new", func(): return scores[1] * 2, func(dt): calls.append(dt * 2))
+	ai.step(0.5)
+	_check("new_action_only", calls == [0.5, 1.0] and ai.current == &"new")
+	scores.fill(0.0)
+	ai.step(0.5)
+	_check("no_eligible_action", calls.size() == 2 and ai.current == &"")
+
 
 func _run() -> void:
+	_check_selector()
 	var entry := _start_at_den()
 	await _ticks(5)
 	var route: Node3D = entry.get_node("Islet").course
 	var family: Node3D = route.colony
 	var field: Node3D = family.foraging
+	_check("waiting_at_home", field.rabbit_ai.current == &"rest" and field.rabbit == field.burrow)
 	var cues := []
 	for parent in [family, field]:
 		parent.child_entered_tree.connect(func(node): cues.append(node.get_meta(&"cue", "")))
@@ -33,6 +53,7 @@ func _run() -> void:
 	await _shot("forage_rabbit")
 	await _ticks(100)
 	_check("rabbit_eats", field.fruit == null and _loose(bag) == 6 and field.reserve == null)
+	_check("search_empty_bush", field.rabbit_ai.current == &"search_food" and field._rabbit_food == null)
 	_check("cooldown", field._regrow > 28.0 and field._regrow < 30.0)
 	_check("shell", bag.collect_item(bag.add_item("fired_shell", state.checkpoint)))
 	await _press(&"bowl_interact")
@@ -43,7 +64,10 @@ func _run() -> void:
 	_check("grown", family._home_grown())
 	# Advance just the long interval between crops, keeping the actual race timings.
 	field._regrow = 0.02
-	await _ticks(90)
+	await _ticks(2)
+	_check("discover_and_move", field.rabbit_ai.current == &"search_food"
+			and field._rabbit_food == field.fruit and field.rabbit != field.burrow)
+	await _ticks(88)
 	await _shot("forage_race")
 	await _ticks(140)
 	_check("early_rabbit", field.fruit == null and field.cargo == null and field.reserve == null)
@@ -53,6 +77,7 @@ func _run() -> void:
 	var berry: Node3D = field.fruit
 	await _ticks(180)
 	_check("real_cargo", field.cargo == berry and not bag.loose.has(berry))
+	_check("lost_target", field._rabbit_food == null and field._bite == 0.0)
 	_check("same_transport_mesh", berry.get_child(1).mesh == bag.pickup_mesh("berry"))
 	await _shot("forage_carry")
 	await _ticks(175)
@@ -94,9 +119,12 @@ func _run() -> void:
 	field._regrow = 0.02
 	await _ticks(90)
 	_check("biting", field._bite > 0.0)
+	_check("eat_action", field.rabbit_ai.current == &"eat" and field._rabbit_food == field.fruit)
 	state.spawn("water", field.bush + Vector3(0, 0.55, 0.98))
 	await _ticks(20)
 	_check("scared", field.fled and field.fruit != null)
+	_check("bite_cancelled", field._bite == 0.0 and field._rabbit_food == null
+			and field.rabbit_ai.current == &"rest")
 	await _ticks(265)
 	family._regrow_food()
 	_check("saved", field.reserve != null and _loose(bag) == 7 and bag.carried.size() == 1)
@@ -125,6 +153,19 @@ func _run() -> void:
 		await _ticks(10)
 		_check("retry_delay", field.fruit != null and not field.can_gather()
 				and field._retry > 1.7 and field._retry < 2.0)
+		# A pickup can leave the bush even while the rabbit is chewing.
+		var contested: Node3D = field.fruit
+		# Include the late crop's departure delay before advancing the approach.
+		var wait_ticks := ceili(field._wait * 60.0)
+		for i in wait_ticks + 100:
+			if field._bite > 0.0:
+				break
+			field.step_rabbit(1.0 / 60.0, state.checkpoint, true)
+		_check("chewing_contested", field._bite > 0.0 and field._rabbit_food == contested)
+		_check("take_during_bite", bag.collect_item(contested))
+		await _ticks(2)
+		_check("no_stale_bite", field._bite == 0.0 and field._rabbit_food == null
+				and field.fruit == null and bag.carried.has(contested))
 	quit(0 if _passed else 1)
 
 

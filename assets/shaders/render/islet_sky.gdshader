@@ -6,10 +6,10 @@ render_mode use_half_res_pass;
 
 uniform vec2 cloud_phase = vec2(0.0);
 uniform float daylight = 0.0;
+uniform vec3 eclipse_gain = vec3(1.0);
 uniform float dawn = 0.0;
 uniform vec3 sun_transmission = vec3(1.0);
 uniform float night = 0.0;
-uniform float celestial_energy = 1.0;
 uniform float pulse = 0.0;
 uniform vec3 strike_direction = vec3(0.0, 1.0, 0.0);
 uniform float overcast : hint_range(0.0, 1.0) = 0.0;
@@ -33,11 +33,8 @@ vec4 cloud_volume(vec3 eye, vec3 ray, vec3 sun) {
 	vec2 footprint = (eye.xz + ray.xz * ((low + span * 0.45 - eye.y) / ray.y)) * CLOUD_SCALE - cloud_phase;
 	// Project small features once per column. Resampling them at every depth
 	// makes thin edges appear as evenly spaced bands along grazing rays.
-	vec2 curl = vec2(cloud_noise(footprint * 3.3), cloud_noise(footprint * 3.3 + 9.0)) - 0.5;
-	vec2 edge = footprint + curl * 0.17;
-	float erosion = 0.21 * (cloud_noise(edge * 4.6) - 0.5)
-			+ 0.105 * (cloud_noise(edge * 11.2) - 0.5)
-			+ 0.045 * (cloud_noise(edge * 24.6) - 0.5);
+	vec2 curl;
+	float erosion = cloud_erosion(footprint, curl);
 	float through = 1.0;
 	vec3 scattered = vec3(0.0);
 	float forward = pow(max(dot(ray, sun), 0.0), 6.0);
@@ -110,6 +107,15 @@ void sky() {
 		COLOR = mix(clear_sky, mix(sky_color, vec3(gray * 0.88), 0.65), overcast);
 		float source = pow(max(0.0, dot(EYEDIR, strike_direction)), 8.0);
 		COLOR *= mix(vec3(1.0), vec3(0.49, 0.56, 0.66), overcast);
+		// Keep a little scattered light along the horizon under the darkened sky.
+		float eclipse = 1.0 - eclipse_gain.b;
+		COLOR = mix(COLOR, vec3(dot(COLOR, vec3(0.2126, 0.7152, 0.0722))), 0.55 * eclipse);
+		COLOR *= mix(sqrt(eclipse_gain), eclipse_gain, smoothstep(0.0, 0.34, h));
+		// Forward scattering peaks at the thin edges of the backlit cloud column.
+		float angle = length(EYEDIR - sun);
+		float scatter = exp(-angle * 4.3) * smoothstep(-0.12, 0.10, sun.y);
+		float lining = 4.0 * cover * (1.0 - cover);
+		COLOR += cloud_rim.rgb * scatter * (0.15 + 0.88 * lining) * (1.0 - 0.65 * overcast);
 		vec3 dusk = mix(vec3(0.052, 0.089, 0.17), vec3(0.005, 0.011, 0.035), smoothstep(0.0, 0.58, h));
 		dusk = mix(dusk, vec3(0.046, 0.071, 0.13) * (0.4 + lit.r), cover);
 		COLOR = mix(COLOR, dusk * (1.0 - 0.55 * overcast), night);
@@ -121,12 +127,6 @@ void sky() {
 			vec2 center = 0.25 + 0.5 * fract(seed * vec2(153.7, 359.3));
 			float star = 1.0 - smoothstep(0.0, 0.22, length(fract(point) - center));
 			COLOR += vec3(0.68, 0.82, 1.0) * star * smoothstep(0.97, 1.0, seed) * night * visibility;
-		}
-		if (LIGHT0_ENABLED) {
-			float angle = length(EYEDIR - LIGHT0_DIRECTION);
-			float disk = 1.0 - smoothstep(0.013, 0.016, angle);
-			vec3 tint = mix(vec3(1.0, 0.76, 0.45), vec3(0.69, 0.82, 1.0), night);
-			COLOR += tint * visibility * celestial_energy * (night * disk * 5.0 + max(daylight, night) * 0.48 * exp(-angle * 19.0));
 		}
 		COLOR += vec3(0.41, 0.60, 1.0) * pulse * (0.036 + source * (0.065 + 0.32 * cover));
 	}

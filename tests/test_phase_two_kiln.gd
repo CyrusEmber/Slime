@@ -42,6 +42,11 @@ func _kiln_trip(course: Node3D, origin: Vector3) -> bool:
 	Input.action_release("crawl")
 	var home := await _move(&"move_right", func() -> bool:
 		return (course.player.body_center() - origin).x > 1.07, 120)
+	# After crawling back, residual motion can leave the player beyond pickup
+	# reach. Walk up to the output shelf before trying to fire the kiln.
+	if (course.player.body_center() - origin).z > 3.95:
+		await _move(&"move_forward", func() -> bool:
+			return (course.player.body_center() - origin).z < 3.74, 90)
 	await _press(&"den_interact")
 	var started: bool = kiln._remaining > 0.0 and course.resources.carried.is_empty()
 	await _press(&"den_interact")

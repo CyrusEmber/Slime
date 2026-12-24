@@ -21,6 +21,12 @@ var _radius: float
 var _relative_density: float
 var _water_drag: float
 var _support_normal := Vector3.ZERO
+var _support_id := 0
+var _support_point := Vector3.ZERO
+var _support_shape := -1
+## Valid during the existing contacted signal, including compound shape identity.
+var contact_point := Vector3.INF
+var contact_shape := -1
 var _core: StoneCore
 var _rock: RockSurface.Surface
 var _rebound_min_speed: float
@@ -72,9 +78,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var impact_speed := -normal.dot(incoming)
 		if normal.y >= MIN_SUPPORT_NORMAL_Y and normal.y > _support_normal.y:
 			_support_normal = normal
+			_support_id = state.get_contact_collider_id(index)
+			_support_point = state.get_contact_collider_position(index)
+			_support_shape = state.get_contact_collider_shape(index)
 			landing_speed = impact_speed
 		if impact_speed >= MIN_IMPACT_SPEED:
-			_emit_contact.call_deferred(state.get_contact_collider_id(index), normal, incoming)
+			_emit_contact.call_deferred(state.get_contact_collider_id(index), normal, incoming,
+					state.get_contact_collider_position(index), state.get_contact_collider_shape(index))
 		if _core != null:
 			var other_velocity := state.get_contact_collider_velocity_at_position(index)
 			var closing_speed := -normal.dot(incoming - other_velocity)
@@ -91,6 +101,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 func setup(profile: Dictionary, center: Vector3, velocity: Vector3,
 		volume_ratio: float, water: Dictionary) -> void:
 	var body_config: Dictionary = profile.body
+	set_meta(&"surface_material", &"ice" if profile.id == "ice" else &"rock")
 	collision_layer = int(body_config.collision_layer)
 	_control = profile.control
 	_water = water
@@ -174,12 +185,31 @@ func body_is_grounded() -> bool:
 	return _support_normal != Vector3.ZERO
 
 
+func support_surface() -> Dictionary:
+	if not body_is_grounded() or not is_instance_id_valid(_support_id):
+		return {}
+	return preload("res://scripts/environment/world_surface.gd").sample(
+			instance_from_id(_support_id), _support_point, _support_shape)
+
+
 func body_rid() -> RID:
 	return get_rid()
 
 
 func body_collision_mask() -> int:
 	return collision_mask
+
+
+func rider_charge() -> float:
+	return 0.0
+
+
+func rider_push_active() -> bool:
+	return linear_velocity.y > 1.5
+
+
+func support_rider(at: Vector3, _radius_m: float, reaction: Vector3) -> void:
+	apply_force(reaction, at - global_position)
 
 
 func set_cargo_load(mass_kg: float) -> void:
@@ -227,10 +257,14 @@ func _roll(delta: float, underwater: bool) -> void:
 	apply_central_impulse((drive + steering) * _dry_mass)
 
 
-func _emit_contact(collider_id: int, normal: Vector3, incoming: Vector3) -> void:
+func _emit_contact(collider_id: int, normal: Vector3, incoming: Vector3, point: Vector3, shape: int) -> void:
 	var collider := instance_from_id(collider_id)
 	if is_inside_tree() and is_instance_valid(collider):
+		contact_point = point
+		contact_shape = shape
 		contacted.emit(collider, normal, incoming)
+		contact_point = Vector3.INF
+		contact_shape = -1
 
 
 func _emit_landing(speed: float) -> void:

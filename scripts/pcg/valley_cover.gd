@@ -162,6 +162,7 @@ func _cell(world: Plan, host: Node3D, key: Vector2i, corner: Vector2, masks: Arr
 		if physics and recipe.solid:
 			for pose in poses:
 				var body := StaticBody3D.new()
+				body.set_meta(&"surface_material", &"rock" if id in Flora.STONES else &"wood")
 				body.transform = Transform3D(pose.basis.orthonormalized(), pose.origin)
 				var shape := CollisionShape3D.new()
 				shape.shape = recipe.solid

@@ -66,9 +66,9 @@ Before the first crossing, take a Sunberry on the left. Look for chia near the l
 
 1. Cross the narrow gap as Water with W and Ctrl. E gathers clay on the left and sunberries on the right. C digests one nearby or carried berry. Return with S and Ctrl. The left lane beyond the breakable wall also has berries.
 2. Near the kiln press G to fire clay and E to take the shell. Use V at the nest to install it, then V to leave one carried berry. The resident feeds itself.
-3. At 120 volume press X at the den to raise the limit to 180. X previews a split, X confirms and N postpones. The first child stays home. The second follows the player's trail. Each receives 35 volume and must leave at least 75 for the parent.
+3. At 120 volume press X at the den to raise the limit to 180. X previews a split, X confirms and N postpones. The leader can raise three residents. All stay at home. Each receives 35 volume and must leave at least 75 for the parent.
 
-Guidance ends after the first birth. Press X to check the optional second split. Once the resident reaches its growth limit, the bowl shows “Fully grown” and V leaves carried berries untouched.
+Guidance ends after the first birth. Press X for subsequent births. Children take turns at the bowl. The one that just ate yields to hungry siblings for ten seconds. A meal already in the pool is eaten in small bites. Once all residents reach their growth limit, the bowl shows “Fully grown” and V leaves carried berries untouched.
 
 On the survival terrace, turn left from spawn and look past the nest. The bush grows one berry every 30 seconds after harvest. A nearby rabbit alternates late and early starts. Approach before it finishes eating to scare it back into its burrow. A grown resident automatically brings a berry to the empty leaf. E collects it through normal bag checks, then C can eat it. A full bag leaves the reserve untouched.
 
@@ -84,6 +84,30 @@ The late pass in `family_heat.gd` snapshots all flames before resolving contact.
 
 Each actor owns one `oil_reaction.gd` instance configured from `catalog.oil_reaction`. The late survival pass calls `resources.step_oil(delta)` once per eligible physics step, adding the local contact point and sampled body RID for live contact. It advances digestion and existing burns before checking ignition. The player takes damage through the normal pending damage queue. Only exposed film ignites, once per meal. Leaving Primitive spends the film and ends burning. Resizing preserves progress. Burnout leaves scorch until death or reset. A direct Water whip or marble hit rinses an exposed or burning home companion before damage. Run `./verify.ps1 oil_digestion chia_gel water_combat`.
 
+### Settlement discovery
+
+The six valley sites, including the harbour pier, share one world-space key in play. Preview creates no key. Inside the site, hide the controls card and routine colony tutorial. Preserve explicit confirmations, notifications and vital status. Outside the site, resume the existing HUD. Use the current keyboard binding with no instruction, progress message, solution, item name or reward text. The mechanics below are implementation notes.
+
+The nearest reachable pickup takes priority only if it fits. Use the same range, sight line and capacity checks as collection. For a kiln or mill, preview the last cargo item’s actual release path and velocity and check the receiver. Show the jump key only on the seam and the back key only while hooked at the pier facing the crane. Contact and stepping interactions need no key. The workshop animations convey progress. Keep ingredient descriptions free of instructions.
+
+### Mill village
+
+Push the banded roller between the two fields to its stop. Pick up the oats with E. Face the grinding stone under the shed beside the windmill and spit the oats with Q from just outside the stone. The miller turns toward the mill and the runner spins for 2.4 seconds. Pick up the oatcake with E or eat it with C in primitive form. Walking past the stone preserves cargo. The roller resets after the oats are removed from the ground and the slime spends 45 seconds away from the field.
+
+The covered drain between the two grain stores contains mill amber. It occupies a cargo slot and is a collectible with no recipe.
+
+### Valley workshops
+
+Each workshop leaves one physical treasure for E to collect. An uncollected reward blocks further output. Once collected, the log, seam, net and seals reset after 45 seconds spent more than six metres away. The kiln can take another clay after collection. These five treasures have no crafting or feeding uses.
+
+| Site | Action | Pickup |
+| --- | --- | --- |
+| Timber | Push the log along its rails into the saw and wait for the cut. | Pine resin |
+| Pottery | Collect clay by the basin, face the burning kiln and use Q to spit it into the opening. This consumes one clay. | Glazed ring |
+| Mine | Jump on the copper seam between the rails and land on it. | Native copper |
+| Harbour | Stand on the gold line at the pier head, face the crane and back away along the deck. | River pearl |
+| Ruins | Walk from the single diamond to the double diamond on the dry ledge without leaving it. | Lock token |
+
 ### Harvest, processing and home
 
 Use E to take one ripe item. Wheat grows by the ramp, chia near the return route and fungi on the sheltered side. Wild fungi supply a mushroom and mycelium separately. Both must be picked before renewal. Approach from the side of the item you want.
@@ -94,7 +118,7 @@ Use E to take one ripe item. Wheat grows by the ramp, chia near the return route
 | Carry a chia seed for three simulation seconds | Gel, including during travel |
 | Turn or tumble with pulp and flour, or gel and mycelium | Mash (40 points) or substrate |
 
-Processing uses relative cargo motion. Each mixing batch measures turns during continuous travel, capped at one revolution per second. Slowing to 0.45 m/s or less resets its heading. No processing action is required. Processing and digestion continue in all menus. A different form suspends work. Losing a selected ingredient or tool cancels its batch.
+Processing uses relative cargo motion. While rolling on the ground, grinding combines surface roll with sliding between the stone and its ingredients. Only the strongest pair counts per step, capped by horizontal travel and weighted by proximity. Each mixing batch measures turns during continuous travel, capped at one revolution per second. Slowing to 0.45 m/s or less resets its heading. No processing action is required. Processing and digestion continue in all menus. A different form suspends work. Losing a selected ingredient or tool cancels its batch.
 
 - V installs a fired shell. V deposits one whole berry or one pulp batch in an empty shell, even before lining the nest.
 - H at the den spends one gel to line the nest. The following improvements are independent.
@@ -104,7 +128,11 @@ Processing uses relative cargo motion. Each mixing batch measures turns during c
 
 ### Free placement
 
-M opens Build while simulation continues. Build, inventory and F3 menus are mutually exclusive. They reserve the pointer for UI without stopping movement, fire damage or AI. Click a row or press 1–6 to select a campfire, gel nest, storage sac, mushroom bed, feeding bowl or nutrient pool. Point at dry, flat ground within 6 m. Green means available. Red displays the blocking reason. Click or press Enter to place repeatedly. M, Esc or right click closes Build. Payment occurs only on successful placement.
+M opens Build while simulation continues. Build, inventory and F3 menus are mutually exclusive. They reserve the pointer for UI without stopping movement, fire damage or AI. Click a row or press 1–8 to select a campfire, gel nest, storage sac, mushroom bed, feeding bowl, nutrient pool, bounce pad or nap mat.
+
+The panel shows the selected facility's use and updates the carried / required count from the backpack. A missing gel nest is shown even when the cursor is over the panel or the ground is blocked. The pool upgrades a placed bowl. Both nursery items cost one gel each and must be within 6 m of the original den. Children use them on their own. Run `./verify.ps1 nursery` for a three-child replay.
+
+Point at dry, flat ground within 6 m of the player. Green means available. Red displays the blocking reason. Click or press Enter to place repeatedly. M, Esc or right click closes Build. Payment occurs only on successful placement.
 
 Each placed nest allows splitting and unlocks menu upgrades. Point the pool preview at a placed bowl to upgrade it in place and retain its food. The original den still uses its existing shortcuts. L operates a nearby fire, H and Y store and retrieve from a nearby sac, V deposits food and E collects mature mushrooms. Each placed facility has its own state for the current run. The family dinner still uses the original campsite. Run `./verify.ps1 build_menu homestead survival_transactions`.
 

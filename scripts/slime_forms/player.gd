@@ -64,7 +64,7 @@ func water_requirement(quote: Dictionary, core: bool) -> String:
 		if not core:
 			return "B  Inspect the life core"
 	if quote.berries.size() != int(evolution.berry_cost) or not _bag.owns_items(quote.berries):
-		return "Carry %d Sunberry" % int(evolution.berry_cost)
+		return tr("Carry %d Sunberry") % int(evolution.berry_cost)
 	for fruit in quote.berries:
 		if fruit.kind != "berry" or _bag.carried.find(fruit) >= _bag.carry_slot_limit():
 			return "Check carried Sunberry"
@@ -74,7 +74,7 @@ func water_requirement(quote: Dictionary, core: bool) -> String:
 
 
 func water_cost_text() -> String:
-	return "Water %.1f / %.1f required   ·   Spend %.1f water + %d Sunberry" % [water_amount,
+	return tr("Water %.1f / %.1f required   ·   Spend %.1f water + %d Sunberry") % [water_amount,
 			evolution.reserve + evolution.water_cost, evolution.water_cost, int(evolution.berry_cost)]
 
 

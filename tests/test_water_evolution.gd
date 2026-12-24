@@ -50,7 +50,7 @@ func _run() -> void:
 	await _ticks(35)
 	await _key(KEY_B)
 	core.gui_input.emit(click)
-	_check("missing_food", not paused and hud._confirm.disabled and hud._water_info.text.contains("Sunberry"))
+	_check("missing_food", not paused and hud._confirm.disabled and hud._water_info.text.contains(tr("Sunberry")))
 	var remaining: float = state.gel_time_left
 	var stored: float = state.water_amount
 	await _ticks(45)

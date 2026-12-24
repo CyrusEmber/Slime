@@ -18,6 +18,9 @@ owner_files:
   - assets/shaders/fire_bubbles.gdshader
   - assets/shaders/slime_fire.gdshader
   - scripts/slime_forms/water_combat.gd
+  - scripts/slime_forms/impact_target.gd
+  - scripts/slime_forms/primitive_guard.gd
+  - scripts/slime_forms/hit_feedback.gd
   - scripts/slime_forms/water_attack_view.gd
   - scripts/slime_forms/practice_cap.gd
   - scripts/slime_forms/resonance.gd
@@ -138,7 +141,19 @@ Solid rock instantiates `data/slime_forms/rock.json#visual.solid.model` and read
 `data/slime_forms/rock.json#visual.solid.material` for rock tint and roughness.
 A zero `data/slime_forms/rock.json#control.jump_speed_mps` disables takeoff.
 
+## Primitive guard
+
+While guarding, Primitive turns its face toward the winding-up attacker without redirecting movement. The lower half braces over 0.20 s. Actual contact drives a brief whole-body compression and recovery. A reflected club reverses from its sampled contact pose. Check the facing, surface height and weapon motion with `./verify.ps1 primitive_guard`.
+
+Hold the middle mouse button in Primitive to lower the body and reduce enemy attack damage by 60%. Guarding cancels jump preparation and blocks new jumps and pounces. After 0.12 s of charge, release up to 0.10 s before or 0.08 s after actual contact to negate one hit. Counter strength reaches its maximum at 0.45 s. Early release outside the window leaves the body exposed. Holding through the window commits reduced damage once. The compressed soft surface still determines club and arrow contact.
+
+A successful release pushes the player away, repels a melee attacker or reverses the arrow along its incoming path. A returned arrow stops at the first wall or active resident and deals one point on contact. Falls, fire and oil use their usual damage paths. Menus, split preview, respawn and leaving Primitive cancel the guard. Damage resizing preserves a held guard. Check with `./verify.ps1 primitive_guard guard_contact pounce`.
+
 ## Island water attacks
+
+Primitive shares the island RMB binding. Tap for a short pounce or hold and release for a longer low jump. During the first 0.55 s, the soft body's forward extent approximates its contact radius. An unobstructed impact on a practice cap or active outpost resident counts once per target. Closing speeds below 1 m/s deal no damage. Above that threshold, damage equals normal collision energy (0.5 × effective mass × closing speed squared) divided by 3.5 joules per HP. Damage and recoil share the same effective mass. For horizontal hits this is the product of the two masses divided by their sum. Targets retain fractional HP and display it to two decimal places. Pounces apply no water effects. Check with `./verify.ps1 pounce outpost guard_contact`.
+
+Standing residents and upright caps block Primitive even while walking. Each attack area carries a solid at 90% scale on a separate collision layer. The solid switches off when the target falls and returns on recovery. Pounce damage uses relative closing speed along the contact normal. Both bodies exchange an impulse with restitution 0.65 using the loaded player mass and a 5 kg resident or 4 kg cap. The ground supports the target vertically. Its horizontal velocity decays at 4 m/s² and stops at world obstacles. Residents resume navigation after sliding. Caps return to their anchor after at least one second. A miss retains the original jump trajectory.
 
 On the survival course, water attacks also affect residents inside the gate. Stagger one and use J near the campfire to learn resonance. At the den J consumes one clay and unlocks Resonance in the F3 GM panel. J beside the sealed pod collects one sunberry in that form. If all clay was used, learning the plans or attempting to craft without clay restores one at the shore. Clay in the storage sac still counts. A pod berry carries delivery credit into pulp and mash, cleared once when brought home. Run `./verify.ps1 phase_three_loop outpost` for the route and boundary checks.
 

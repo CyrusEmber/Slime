@@ -4,10 +4,14 @@ enum Shadows { OFF, LOW, BALANCED, HIGH }
 
 const LOCAL_LIMITS := [0, 0, 2, 4]
 const GEL_LAYER := 1 << 17
+const Ember := preload("res://scripts/pcg/ember/ember_effects.gd")
 const ReflectionScene := preload("res://scripts/render/reflection_scene.gd")
 const WetPlayer := preload("res://scripts/render/wet_player.gd")
 const StreetRipples := preload("res://scripts/render/street_ripples.gd")
 const StreetProbe := preload("res://scripts/render/street_probe.gd")
+var _ember: Ember
+var _west := Vector3.ZERO
+var _daylight := false
 var _street_probe: StreetProbe
 var _street_probe_requested := false
 var _street_ripples: StreetRipples
@@ -69,13 +73,17 @@ func configure(settings: Dictionary, animate: bool, fall_rate: float) -> void:
 	# Keep occlusion local to contacts. Leave direct light and existing material AO alone.
 	_environment.ssao_enabled = true
 	_environment.ssao_radius = 0.32
-	_environment.ssao_intensity = 1.1
+	_environment.ssao_intensity = 1.32
 	_environment.ssil_enabled = true
 	_environment.ssil_radius = 1.6
 	_environment.ssil_intensity = 0.48
 	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_environment.glow_enabled = true
 	_environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	_environment.glow_normalized = true
+	var bloom := PackedFloat32Array([0.08, 0.26, 0.36, 0.18, 0.09, 0.03, 0.0])
+	for level in bloom.size():
+		_environment.set_glow_level(level, bloom[level])
 	_environment.adjustment_enabled = true
 	_environment.fog_enabled = true
 	_environment.fog_mode = Environment.FOG_MODE_DEPTH
@@ -121,6 +129,7 @@ func configure(settings: Dictionary, animate: bool, fall_rate: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_position_ember()
 	_update_gel_probe(delta)
 	_update_gel_focus()
 	if _street_ripples:
@@ -373,6 +382,34 @@ func track_camera(camera: Camera3D, water_level: float) -> void:
 	_water_level = water_level
 
 
+func set_ember(layer: Node3D, west: Vector3) -> void:
+	if is_instance_valid(_ember) and _ember.get_parent() == self:
+		_ember.free()
+	if layer and layer.has_method("solar_effects"):
+		_ember = layer.solar_effects()
+	else:
+		# Legacy valley plans have no churches but use the same sky.
+		_ember = Ember.new()
+		add_child(_ember)
+		_ember.build({"corona_radius": 1.0, "corona_center": Vector3.ZERO}, [])
+	_west = west.normalized()
+	if _last_hour >= 0:
+		_apply_day(_profile, _last_hour)
+		_publish_clouds()
+
+
+func _position_ember() -> void:
+	if is_instance_valid(_ember) and is_instance_valid(_camera):
+		var sun := sun_direction()
+		_ember.place_sun(_camera, sun, _daylight, clampf(_last_light.x, 0.0, 1.0))
+		var source := Vector3.ZERO
+		if _daylight and sun.y > 0.0 and sun.dot(-_camera.global_basis.z) > 0.1:
+			var screen := _camera.get_viewport().get_visible_rect().size
+			var uv := _camera.unproject_position(_camera.global_position + sun * 50.0) / screen
+			source = Vector3(uv.x, uv.y, smoothstep(0.0, 0.14, sun.y))
+		_grade.set_shader_parameter("solar_source", source)
+
+
 func _apply_day(profile: Dictionary, hour: float) -> void:
 	var distance := absf(hour - 12.0)
 	var noon := 1.0 - smoothstep(0.0, 6.0, distance)
@@ -381,50 +418,59 @@ func _apply_day(profile: Dictionary, hour: float) -> void:
 	_night = night
 	if _environment.sdfgi_enabled:
 		_grade.set_shader_parameter("indirect_night", night)
-	var moon := smoothstep(8.0, 12.0, distance)
 	var twilight := smoothstep(6.0, 8.0, distance)
-	var direct := 1.0 - twilight + 0.14 * smoothstep(8.0, 9.5, distance)
-	# The moon travels a higher arc after dusk. Both arcs share their endpoints
-	# and azimuth velocity so the single shadow caster never flips.
+	var direct := 1.0 - twilight
+	# The solar path stays below the horizon throughout the moonless night.
 	var azimuth: float = profile.azimuth_deg + (hour - 18.0) * 15.0
-	var elevation := lerpf(lerpf(profile.elevation_deg, 66.0, noon), 5.0, twilight)
-	if distance > 8.0:
-		elevation = 5.0 + 40.0 * moon
-		azimuth += 8.0 * sin(PI * moon)
+	var horizon: float = profile.elevation_deg
+	_daylight = distance < 8.0
+	if is_instance_valid(_ember):
+		if _west != Vector3.ZERO:
+			azimuth = rad_to_deg(atan2(_west.x, _west.z)) + (hour - 18.0) * 15.0
+		horizon = 21.0
+	var elevation := lerpf(lerpf(horizon, 66.0, noon), -10.0, twilight)
 	_sun.rotation_degrees = Vector3(-elevation, azimuth, 0.0)
+	_position_ember()
 	# Relative optical path at sea level, regularized at the horizon.
-	var sine := sin(deg_to_rad(elevation))
+	var sine := maxf(0.0, sin(deg_to_rad(elevation)))
 	var air_mass := 1.0 / sqrt(sine * sine + 0.0025)
 	var transmission := Vector3(exp(-0.055 * air_mass), exp(-0.11 * air_mass), exp(-0.22 * air_mass))
 	sky_material.set_shader_parameter("sun_transmission", transmission)
 	_base_key = profile.key_energy * direct * (1.0 + 0.06 * noon)
+	if is_instance_valid(_ember):
+		_base_key *= smoothstep(-6.0, 6.0, elevation)
 	var warm := Color(profile.key_color).lerp(Color("ffd6b5"), dawn)
 	_base_color = warm.lerp(Color("fff3df"), noon).lerp(Color("a0c4ff"), night)
-	_base_fill = profile.fill_energy * (1.06 - 0.72 * night)
+	_base_fill = profile.fill_energy * (1.06 - 0.64 * night)
+	# Leave dawn, sunset and starlight intact. Cloud already attenuates the key.
+	var eclipse := noon * (1.0 - 0.7 * clampf(_last_light.x, 0.0, 1.0)) if is_instance_valid(_ember) else 0.0
+	_base_key *= 1.0 - 0.35 * eclipse
+	_base_fill *= 1.0 - 0.15 * eclipse
+	var sky_gain := Vector3.ONE.lerp(Vector3(0.58, 0.65, 0.76), eclipse)
+	sky_material.set_shader_parameter("eclipse_gain", sky_gain)
 	var fill := Color(profile.fill_color).lerp(Color("93b8e0"), noon)
 	_environment.ambient_light_color = fill.lerp(Color("547aba"), night)
 	var haze := Color(profile.get("fog_color", "#ffd3a8")).lerp(Color("ffe3ca"), dawn)
 	_environment.fog_light_color = haze.lerp(Color("bed8ef"), noon).lerp(Color("263959"), night)
-	_environment.fog_density = lerpf(0.048 + dawn * 0.065, profile.get("fog_density", 0.66),
+	_environment.fog_density = lerpf(0.048 + dawn * 0.065 + direct * (1.0 - noon) * 0.021, profile.get("fog_density", 0.66),
 			profile.get("mist", 0.0))
 	# Use the recorded sun position so a seek gives the same exposure as playback.
 	_environment.tonemap_exposure = profile.exposure * (1.0 - 0.31 * noon + 0.09 * night)
 	_environment.tonemap_white = profile.white_point + 0.5 * noon
 	_grade.set_shader_parameter("low_sun", (1.0 - noon) * (1.0 - twilight))
-	# Approximate linear hemispherical averages of the clear, overcast and moonlit sky.
+	# Approximate linear hemispherical averages of the clear, overcast and starry sky.
 	var clear := Vector3(0.447, 0.258, 0.231).lerp(Vector3(0.41, 0.31, 0.29), dawn)
 	clear = clear.lerp(Vector3(0.25, 0.36, 0.51), noon)
 	var cloud: float = profile.get("overcast", _rain_intensity)
 	_cloud_strength = direct * (1.0 - night) * (1.0 - cloud) * (0.025 + 0.33 * noon)
 	clear += (Vector3.ONE - transmission) * 0.045
-	_diffuse = clear.lerp(Vector3(0.23, 0.26, 0.31), cloud)
+	_diffuse = clear.lerp(Vector3(0.23, 0.26, 0.31), cloud) * sky_gain
 	_diffuse = _diffuse.lerp(Vector3(0.042, 0.070, 0.134) * (1.0 - 0.55 * cloud), night)
 	_environment.sky.set_meta(&"island_diffuse", _diffuse)
 	_environment.sky.set_meta(&"island_dusk", smoothstep(5.0, 8.0, distance))
 	sky_material.set_shader_parameter("dawn", dawn)
 	sky_material.set_shader_parameter("daylight", noon)
 	sky_material.set_shader_parameter("night", night)
-	sky_material.set_shader_parameter("celestial_energy", direct)
 
 
 func _publish_clouds() -> void:

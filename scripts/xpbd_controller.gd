@@ -2,6 +2,8 @@ extends "res://scripts/slime_controller.gd"
 ## Player input changes the stress-free dimensions of the tetrahedral body.
 ## The solver owns the actual surface, contact patch and reaction forces.
 
+signal pounced
+
 const SKIN := 0.029
 const FACE_TURN_RATE := TAU * 2.0
 const STRIDE_HZ := 3.0
@@ -21,6 +23,8 @@ const FULL_EXTENSION := 0.12
 const PUSH_TIME := 0.10
 const RECOVER_TIME := 0.15
 const JUMP_INPUT_BUFFER := 0.8
+const POUNCE_TAP := 3.4
+const POUNCE_FULL := 7.0
 const LOW_OBSTACLE_HEIGHT := 0.10
 const STEP_EXTENSION := 0.21
 const STEP_SPEED := 2.4
@@ -32,6 +36,10 @@ const STEP_SPEED := 2.4
 @export_range(0.0, 3.0, 0.05, "suffix:m/s") var jump_max_rising_speed := 0.8
 
 var face_yaw := 0.0
+var guarding := false
+var guard_facing := Vector3.ZERO
+var _brace := 0.0
+var _guard_impact := 0.0
 var motion_sample: Dictionary = {}
 var _last_step := -1
 var _side := Vector3.RIGHT
@@ -46,16 +54,49 @@ var _shear := 0.0
 var _belly := 0.0
 var _swim_phase := 0.0
 var _swim_effort := 0.0
+var last_jump_frame := -1000
 var _jump_load := 0.0
+var _rider_load := 0.0
+var _rider_tick := -1
+var _rider_squash := 0.0
 var _jump_charging := false
 var _jump_charge := 0.0
 var _push_time := -1.0
 var _extension := 0.0
 var _support_wait := 0.0
 var _jump_queued := false
+var _pounce_held := false
+var _pounce_aim := Vector3.ZERO
+var _push_direction := Vector3.ZERO
 var _stepping_over := false
 
 @onready var _jump_sound: AudioStreamPlayer3D = $JumpSound
+
+
+## Spread the contact reaction without multiplying it by the mesh resolution.
+func support_rider(at: Vector3, radius: float, reaction: Vector3) -> void:
+	_sample_points()
+	var reach := maxf(radius * 1.45, _rest_diameter * 0.29)
+	var weights := PackedFloat32Array()
+	weights.resize(_points.size())
+	var total := 0.0
+	for i in _points.size():
+		var d := _points[i].distance_squared_to(at) / (reach * reach)
+		if d < 1.0:
+			weights[i] = (1.0 - d) * (1.0 - d)
+			total += weights[i]
+	if total <= 0.0:
+		return
+	for i in weights.size():
+		if weights[i] > 0.0:
+			apply_force(i, reaction * (weights[i] / total))
+	_rider_tick = Engine.get_physics_frames()
+	_rider_load = maxf(0.0, -reaction.y) / (total_mass * GRAVITY)
+
+
+func absorb_strike(incoming: Vector3) -> void:
+	guard_facing = -incoming.slide(Vector3.UP).normalized()
+	_guard_impact = 0.13
 
 
 func _has_jump_support() -> bool:
@@ -74,25 +115,60 @@ func jump_charge_fraction() -> float:
 
 
 func cancel_jump_charge() -> void:
+	_pounce_held = false
+	_pounce_aim = Vector3.ZERO
 	_jump_charging = false
 	_jump_charge = 0.0
 	_support_wait = 0.0
 	_jump_queued = false
 
 
+func aim_pounce(forward: Vector3, held: bool) -> void:
+	if _pounce_aim.is_zero_approx():
+		if not held or _jump_charging or _jump_queued or _push_time >= 0.0 or not _has_jump_support():
+			return
+		_jump_queued = true
+		_support_wait = 0.15
+	_pounce_held = held
+	_pounce_aim = forward
+
+
+func cancel_pounce() -> void:
+	if not _pounce_aim.is_zero_approx():
+		cancel_jump_charge()
+
+
 func _launch_jump() -> void:
+	last_jump_frame = Engine.get_physics_frames()
+	_push_direction = Vector3.ZERO
+	if not _pounce_aim.is_zero_approx():
+		_push_direction = _movement_direction()
+		if _push_direction.is_zero_approx():
+			_push_direction = _pounce_aim
+		# Redirect the loaded jump along the ground. Only the supported
+		# release adds traction, never the airborne recovery.
+		var kick := lerpf(POUNCE_TAP, POUNCE_FULL, _jump_load)
+		var speed := _velocity.dot(_push_direction)
+		var gain := clampf(POUNCE_FULL - speed, 0.0, kick)
+		var impulse := _limit_wall_push(_push_direction * gain) if gain > 0.0 else Vector3.ZERO
+		apply_central_impulse(impulse * (total_mass - _cargo_mass))
+		# A shallower preload keeps the stroke low and reduces friction loss.
+		_jump_load *= 0.55
+		pounced.emit()
 	cancel_jump_charge()
 	_stepping_over = false
 	_absorb_left = 0.0
-	_play_sound(_jump_sound)
+	_play_sound(_jump_sound, _jump_load)
 	# A tap starts from rest, so it needs a longer reach than a loaded spring.
 	_extension = lerpf(TAP_EXTENSION, FULL_EXTENSION, _jump_load)
+	if not _push_direction.is_zero_approx():
+		_extension *= 0.5
 	_push_time = 0.0
 	_jump_restitution = 0.5
 
 
 func _handle_jump(vertical_speed: float, delta: float) -> bool:
-	if Input.is_action_just_pressed("jump"):
+	if Input.is_action_just_pressed("jump") and _pounce_aim.is_zero_approx():
 		# A full running hop can stay airborne longer than a walking step.
 		_support_wait = JUMP_INPUT_BUFFER
 		_jump_load = 0.0
@@ -112,7 +188,10 @@ func _handle_jump(vertical_speed: float, delta: float) -> bool:
 	if not _jump_charging:
 		_jump_charge = 0.0
 		_jump_load = 0.0
-	if Input.is_action_pressed("jump") and not Input.is_action_just_released("jump"):
+	var held := Input.is_action_pressed("jump") and not Input.is_action_just_released("jump")
+	if not _pounce_aim.is_zero_approx():
+		held = _pounce_held
+	if held:
 		_jump_charging = true
 		_jump_queued = false
 		_jump_charge = minf(_jump_charge + delta / jump_charge_time, 1.0)
@@ -162,14 +241,24 @@ func _control(vel: Vector3, delta: float) -> void:
 	var floating := wet and not _on_ground
 	if floating:
 		cancel_jump_charge()
-	var jump_requested := not floating and _handle_jump(vel.y, delta)
+	var jump_requested := not guarding and not floating and _handle_jump(vel.y, delta)
+	if _push_time >= 0.0 and not _push_direction.is_zero_approx():
+		dir = _push_direction
+	else:
+		_push_direction = Vector3.ZERO
 	var jumping := _push_time >= 0.0 or jump_requested
+	_guard_impact = maxf(0.0, _guard_impact - delta)
+	var bracing := guarding or _guard_impact > 0.0
+	if not bracing:
+		guard_facing = Vector3.ZERO
+	_brace = move_toward(_brace, float(guarding), delta * (5.0 if guarding else 12.0))
 	var squeeze := crawl_enabled and held and not diving and not jumping
-	var partial := partial_squeeze and held and not jumping and not diving
+	var partial := (guarding or (partial_squeeze and held)) and not jumping and not diving
 	var roof := crawl_enabled and _under_low_roof()
 	var moving := not dir.is_zero_approx()
-	if moving:
-		face_yaw = rotate_toward(face_yaw, atan2(dir.x, dir.z), FACE_TURN_RATE * delta)
+	var facing := guard_facing if bracing and not guard_facing.is_zero_approx() else dir
+	if not facing.is_zero_approx():
+		face_yaw = rotate_toward(face_yaw, atan2(facing.x, facing.z), FACE_TURN_RATE * delta)
 	if moving and _width >= 0.9 and not roof:
 		var side := Vector3.UP.cross(dir).normalized()
 		# Reversing a loaded stroke in one tick can invert the belly tetrahedra.
@@ -227,12 +316,22 @@ func _control(vel: Vector3, delta: float) -> void:
 	if gap < 1.0:
 		width = gap
 		height = minf(1.6, 1.0 / sqrt(gap))
+	elif bracing and not (roof or squeeze or jumping or swimming or diving) \
+			and (_on_ground or _guard_impact > 0.0):
+		# Load the belly progressively. Reserve the full-body squash for contact.
+		var brace := smoothstep(0.0, 1.0, _brace)
+		var impact := smoothstep(0.0, 0.08, _guard_impact)
+		compression = lerpf(0.18 * brace, 0.23, impact)
+		height = lerpf(1.0 - 0.04 * brace, 0.70, impact)
+		width = 1.0 / sqrt(height)
 	elif roof or ((squeeze or partial) and _on_ground):
 		var strength := 0.24 if partial and not squeeze and not roof else 1.0
 		height = lerpf(1.0, 0.41, strength)
 		width = lerpf(1.0, 1.22, strength)
 	elif jumping:
 		var load_fraction := _jump_load
+		if not _pounce_aim.is_zero_approx():
+			load_fraction *= 0.55
 		var reach := 1.0
 		if _push_time >= 0.0:
 			_push_time += delta
@@ -324,7 +423,14 @@ func _control(vel: Vector3, delta: float) -> void:
 	var rest_height := 1.0
 	if _rest_blend > 0.0:
 		rest_height = lerpf(1.0, _slope_rest_height(_belly_up), smoothstep(0.0, 1.0, _rest_blend))
-	cage.set_drive(_side, _width, _height, _shear, _belly, 0.0, belly_start, ground_normal, _belly_up, rest_height)
+	# The active cage yields slightly under a supported rider. Relax when
+	# contact stops, including meals, form changes and interrupted visits.
+	var load := _rider_load if Engine.get_physics_frames() - _rider_tick <= 1 else 0.0
+	var yield_height := minf(0.10, load * 0.12)
+	_rider_squash = move_toward(_rider_squash, yield_height, delta * 0.72)
+	var compression_scale := 1.0 - _rider_squash
+	cage.set_drive(_side, _width / sqrt(compression_scale), _height * compression_scale,
+			_shear, _belly, 0.0, belly_start, ground_normal, _belly_up, rest_height)
 	var pressure := minf(CONFINED_PRESSURE, _configured_pressure) if gap < 1.0 or roof else _configured_pressure
 	pressure_coefficient = move_toward(pressure_coefficient, pressure, PRESSURE_CHANGE_RATE * delta)
 	if confined or wading:

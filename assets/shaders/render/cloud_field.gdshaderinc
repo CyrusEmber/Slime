@@ -21,3 +21,11 @@ float cloud_bank(vec2 p, float coverage) {
 	float noise = 0.66 * cloud_noise(p) + 0.34 * cloud_noise(p * 2.19 + vec2(5.8, 3.2));
 	return noise - (0.75 - 0.55 * coverage);
 }
+
+float cloud_erosion(vec2 footprint, out vec2 curl) {
+	curl = vec2(cloud_noise(footprint * 3.3), cloud_noise(footprint * 3.3 + 9.0)) - 0.5;
+	vec2 edge = footprint + curl * 0.17;
+	return 0.21 * (cloud_noise(edge * 4.6) - 0.5)
+		+ 0.105 * (cloud_noise(edge * 11.2) - 0.5)
+		+ 0.045 * (cloud_noise(edge * 24.6) - 0.5);
+}

@@ -111,7 +111,7 @@ func _check_drag(bag: Node, hud: Node, grid: GridContainer) -> bool:
 	var last := grid.get_child(8) as Control
 	await _hover(first)
 	var ok: bool = hud._details.visible and hud._title.text == "Lake clay" and hud._stats.text.contains("200 g")
-	ok = ok and hud._description.text == bag.settings.types.clay.description and original.ids.is_read_only()
+	ok = ok and hud._description.text == tr(bag.settings.types.clay.description) and original.ids.is_read_only()
 	await _drag(first, last)
 	ok = ok and first.kind == "" and last.kind == "clay"
 	await _drag(stone, last)

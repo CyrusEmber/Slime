@@ -68,6 +68,8 @@ const GROUPS := {
 		"bow_draw": "守卫拉弓",
 	}],
 	"Impact": ["碰撞", {
+		"impact_soft": "软组织受击", "impact_wood": "木材受击",
+		"impact_metal": "金属受击", "impact_hard": "硬质表面受击",
 		"soft_bump": "凝胶碰撞",
 		"stone_hit": "石质碰撞",
 		"ice_hit": "冰壳碰撞",
@@ -96,6 +98,7 @@ const LOOPS := [
 	"charge", "blaze", "brush_fire", "canopy",
 ]
 const DEFAULT_DB := {
+	"impact_soft": -4.0, "impact_wood": -4.0, "impact_metal": -5.0, "impact_hard": -4.0,
 	"gel_press": -13.0, "gel_peel": -16.0,
 	"shift_primitive": -4.0, "shift_water": -4.0, "shift_fire": -5.0, "shift_stone": -4.0,
 	"shift_rock": -4.0, "shift_ice": -6.0, "shift_resonance": -6.0,
@@ -183,6 +186,8 @@ func _apply(id: String, edit: Dictionary, replacement: AudioStream) -> void:
 			continue
 		sound.set_meta(&"mix_db", db(id))
 		sound.volume_db += db(id) - old_db
+		if sound.has_meta(&"limit_near_gain"):
+			sound.max_db = sound.volume_db
 		sound.pitch_scale *= pitch(id) / old_pitch
 		if sound.stream != sample(id):
 			var active: bool = sound.playing

@@ -5,11 +5,6 @@
 
 [sub_resource type="BlackboardPlan" id="Plan"]
 
-[sub_resource type="BTAction" id="Follow"]
-custom_name = "Follower → Follow"
-script = ExtResource("2_action")
-action = "Follow"
-
 [sub_resource type="BTCondition" id="Hungry"]
 custom_name = "Hungry"
 script = ExtResource("1_condition")
@@ -106,7 +101,7 @@ custom_name = "VisitReady → Visit"
 children = [SubResource("VisitReady"), SubResource("Visit")]
 
 [sub_resource type="BTDynamicSelector" id="Priority"]
-children = [SubResource("Follow"), SubResource("IfBurning"), SubResource("IfReunion"), SubResource("IfHungry"), SubResource("IfJuvenile"), SubResource("IfLoaded"), SubResource("IfVisitReady"), SubResource("IfFruitReady"), SubResource("ReturnHome")]
+children = [SubResource("IfBurning"), SubResource("IfReunion"), SubResource("IfHungry"), SubResource("IfJuvenile"), SubResource("IfLoaded"), SubResource("IfVisitReady"), SubResource("IfFruitReady"), SubResource("ReturnHome")]
 
 [resource]
 blackboard_plan = SubResource("Plan")

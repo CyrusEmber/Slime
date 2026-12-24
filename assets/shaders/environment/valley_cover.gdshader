@@ -10,8 +10,19 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform float roughness_dry = 0.87;
 uniform float roughness_wet = 0.43;
 varying vec3 world_pos;
+varying vec3 rest;
+
+// Interpolate neighbouring slices to avoid projecting stripes down steep crowns.
+float foliage(vec3 p) {
+	float level = floor(p.y);
+	float f = fract(p.y);
+	vec2 layer = vec2(13.0, 27.0);
+	return mix(value_noise(p.xz + level * layer, ISLET_HASH_SCALE),
+			value_noise(p.xz + (level + 1.0) * layer, ISLET_HASH_SCALE), f * f * (3.0 - 2.0 * f));
+}
 
 void vertex() {
+	rest = VERTEX;
 	// UV.x is the leaf weight. Timber and stone keep their collision poses.
 	if (UV.x > 0.0) {
 		VERTEX += wind_offset(MODEL_MATRIX, VERTEX, UV.x, wind_response, wind_stiffness);
@@ -24,12 +35,28 @@ void fragment() {
 		discard;
 	}
 	float up = (mat3(INV_VIEW_MATRIX) * NORMAL).y;
-	float fleck = value_noise(world_pos.xz * 8.0 + world_pos.y * 4.5, ISLET_HASH_SCALE);
-	float grain = value_noise(world_pos.xz * 23.0 + world_pos.y * 18.7, ISLET_HASH_SCALE);
+	// Keep the pattern attached to the leaf clusters as they sway.
+	float pixel = length(fwidth(rest));
+	float fleck = mix(foliage(rest * 8.0), 0.5, smoothstep(0.045, 0.16, pixel));
+	float grain = mix(value_noise(rest.xz * 23.0 + rest.y * 18.7, ISLET_HASH_SCALE), 0.5, smoothstep(0.015, 0.07, pixel));
 	float leaf = step(0.001, UV.x);
 	vec2 history = surface_history(world_pos, up, world_pos.xz);
 	float wet = max(history.x, 1.0 - smoothstep(0.0, 0.18, world_pos.y));
 	vec3 col = COLOR.rgb * (0.86 + 0.19 * fleck + 0.09 * grain) * (1.0 - wet_darkening * wet);
+	float transmission = 0.0;
+	if (leaf > 0.0) {
+		float cluster = foliage(rest * 3.7);
+		float gaps = smoothstep(0.34, 0.71, mix(cluster, fleck, 0.49) + 0.24 * (grain - 0.5));
+		float crown = smoothstep(-0.72, 0.92, up + (cluster - 0.5) * 0.87);
+		col *= (0.82 + 0.36 * gaps) * (0.88 + 0.32 * crown);
+		float back = max(dot(mat3(INV_VIEW_MATRIX) * (-VIEW), island_sun), 0.0);
+		float rim = 1.0 - max(dot(NORMAL, VIEW), 0.0);
+		float sun = smoothstep(0.0, 0.21, island_sun.y) * pow(back, 4.0);
+		transmission = sun * (0.25 + 0.75 * gaps) * (0.11 + 0.24 * crown + 0.25 * rim);
+	} else if (UV.y < 0.5) {
+		float bark = value_noise(rest.xz * 13.0 + rest.y * vec2(0.61, 0.42), ISLET_HASH_SCALE);
+		col *= 0.67 + 0.52 * bark + 0.15 * smoothstep(0.0, 1.25, rest.y);
+	}
 	if (UV.y > 0.5) {
 		float strata = world_pos.y + 0.12 * world_pos.x + 0.05 * world_pos.z;
 		float seam = value_noise(vec2(dot(world_pos.xz, vec2(0.41, 0.26)), strata * 1.86 + fleck * 0.25), ISLET_HASH_SCALE);
@@ -41,4 +68,5 @@ void fragment() {
 	ROUGHNESS = mix(mix(roughness_dry, roughness_wet, wet), 0.9, history.y);
 	SPECULAR = mix(0.25, 0.48, wet);
 	EMISSION = gel_focus(world_pos, up, ALBEDO) + 0.055 * leaf * ALBEDO;
+	EMISSION += sqrt(ALBEDO) * vec3(0.57, 0.43, 0.19) * transmission * (1.0 - max(wet, history.y));
 }

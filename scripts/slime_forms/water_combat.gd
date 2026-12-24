@@ -3,8 +3,11 @@ extends Node3D
 const Sounds := preload("res://data/GameAudio.tres")
 
 signal water_contact(start: Vector3, end: Vector3, radius: float)
+signal whip_started
 
 const Cap := preload("res://scripts/slime_forms/practice_cap.gd")
+const ImpactTarget := preload("res://scripts/slime_forms/impact_target.gd")
+const WorldSurface := preload("res://scripts/environment/world_surface.gd")
 const Effects := preload("res://scripts/slime_forms/water_attack_view.gd")
 
 class RinseTarget extends Area3D:
@@ -27,6 +30,10 @@ var _forward := Vector3.FORWARD
 var _struck := {}
 var _marbles: Array[Dictionary] = []
 var _body_frame := -1
+var _primitive: SoftBody3D
+var _pounce_left := 0.0
+var _pounce_shape := SphereShape3D.new()
+var _pounce_hits: Array[RID] = []
 
 
 func setup(player: Node3D, colony: Node3D, camera: Camera3D, lane: Vector3) -> void:
@@ -34,6 +41,9 @@ func setup(player: Node3D, colony: Node3D, camera: Camera3D, lane: Vector3) -> v
 	_colony = colony
 	_camera = camera
 	_settings = colony.settings.water_combat
+	var guard := preload("res://scripts/slime_forms/primitive_guard.gd").new()
+	add_child(guard)
+	guard.setup(colony)
 	add_child(_view)
 	_view.setup(colony.hud)
 	for side in [-0.5, 0.5]:
@@ -45,6 +55,12 @@ func setup(player: Node3D, colony: Node3D, camera: Camera3D, lane: Vector3) -> v
 
 
 func _body_changed(id: String, body: Node3D) -> void:
+	_primitive = null
+	_pounce_left = 0.0
+	if id == "primitive":
+		_primitive = body.get_node("Slime")
+		_primitive.collision_mask |= Cap.SOLID_LAYER
+		_primitive.pounced.connect(_start_pounce)
 	if id == "water":
 		body.get_node("Slime/Interaction").set_process_unhandled_input(false)
 		_body_frame = Engine.get_physics_frames()
@@ -58,6 +74,14 @@ func _body_changed(id: String, body: Node3D) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if get_tree().has_group(&"open_game_menu"):
 		return
+	if _primitive and event.is_action(&"water_marble"):
+		if _primitive.guarding or _colony.preview or get_tree().has_group(&"crest_helm"):
+			return
+		if event is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			return
+		_primitive.aim_pounce(-_camera.movement_basis().z, event.is_pressed())
+		get_viewport().set_input_as_handled()
+		return
 	if _player.form_id != "water" or _colony.preview or _recovery > 0.0 or _pending != &"":
 		return
 	if event is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -67,6 +91,45 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pending = action
 			get_viewport().set_input_as_handled()
 			return
+
+
+func _start_pounce() -> void:
+	_pounce_left = 0.55
+	_pounce_hits.clear()
+
+
+func _pounce_contacts(delta: float) -> void:
+	_pounce_left -= delta
+	var velocity: Vector3 = _player.body.body_velocity()
+	var center: Vector3 = _player.body.body_center()
+	var direction := velocity.normalized() if not velocity.is_zero_approx() else Vector3.FORWARD
+	_pounce_shape.radius = _player.body.body_extent(direction)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _pounce_shape
+	query.transform.origin = center
+	query.collision_mask = Cap.LAYER
+	query.collide_with_bodies = false
+	query.collide_with_areas = true
+	query.exclude = _pounce_hits
+	var space := get_world_3d().direct_space_state
+	var hit := space.get_rest_info(query)
+	if hit.is_empty():
+		return
+	var target := instance_from_id(hit.collider_id) as ImpactTarget
+	_pounce_hits.append(hit.rid)
+	if not target:
+		return
+	var speed := target.closing_speed(velocity, hit.normal)
+	var damage := target.impact_damage(_primitive.total_mass, speed, hit.normal)
+	if damage <= 0.0:
+		return
+	var ray := PhysicsRayQueryParameters3D.create(center, hit.point, 1, [_player.body.body_rid()])
+	if not space.intersect_ray(ray).is_empty():
+		return
+	target.impact_hit(damage, -hit.normal)
+	var impulse := target.exchange_impulse(_primitive.total_mass, speed, hit.normal)
+	_primitive.apply_central_impulse(impulse)
+	_colony.resources.feedback.report(&"pounce", _primitive, target, hit.point, -hit.normal, damage)
 
 
 func _sync_rinse_target() -> void:
@@ -93,6 +156,13 @@ func _sync_rinse_target() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _primitive:
+		var menu := get_tree().has_group(&"open_game_menu") or get_tree().has_group(&"crest_helm")
+		var cursor := DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
+		if _colony.preview or menu or cursor:
+			_primitive.cancel_pounce()
+		if _pounce_left > 0.0 and not _colony.resources.feedback.is_stopped(_primitive):
+			_pounce_contacts(delta)
 	_sync_rinse_target()
 	_recovery = maxf(0.0, _recovery - delta)
 	_advance_marbles(delta)
@@ -119,6 +189,7 @@ func _physics_process(delta: float) -> void:
 		_recovery = _duration
 		Sounds.play_at(self, "whip" if _swing else "marble", start)
 		if _swing:
+			whip_started.emit()
 			_forward = facing
 			_struck.clear()
 		else:
@@ -173,8 +244,11 @@ func _sweep(start: Vector3, delta: float) -> void:
 			if target.has_method("water_hit") and not _struck.has(target):
 				_struck[target] = true
 				target.water_hit(2, direction)
+				if target is ImpactTarget:
+					_colony.resources.feedback.report(&"whip", _player.body, target, end, direction, 2.0)
+				else:
+					Sounds.play_at(self, "water_hit", end)
 				_view.splash(end)
-				Sounds.play_at(self, "water_hit", end)
 		water_contact.emit(start, end, 0.20)
 	_view.whip(start, end, phase)
 
@@ -194,7 +268,12 @@ func _advance_marbles(delta: float) -> void:
 		if not hit.is_empty():
 			if hit.collider.has_method("water_hit"):
 				hit.collider.water_hit(1, marble.direction)
+			if hit.collider is RinseTarget:
+				Sounds.play_at(self, "water_hit", hit.position)
+			else:
+				var kind := &"marble" if hit.collider is ImpactTarget else &"wall_splash"
+				var part := WorldSurface.contact_part(hit.collider, hit.shape)
+				_colony.resources.feedback.report(kind, orb, part, hit.position, marble.direction, 1.0)
 			_view.splash(hit.position)
-			Sounds.play_at(self, "water_hit", hit.position)
 		orb.queue_free()
 		_marbles.remove_at(i)

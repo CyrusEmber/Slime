@@ -2,6 +2,7 @@ extends ColorRect
 ## In-game sound library. Preview shares the live mix but has no distance attenuation.
 
 const Sounds := preload("res://data/GameAudio.tres")
+const LocalizedText := preload("res://scripts/localized_text.gd")
 const GMTheme := preload("res://scripts/gm_theme.gd")
 
 var _panel := PanelContainer.new()
@@ -103,13 +104,18 @@ func _ready() -> void:
 	_picker.title = "替换音效素材"
 	_picker.access = FileDialog.ACCESS_FILESYSTEM
 	_picker.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	_picker.filters = PackedStringArray(["*.wav,*.ogg,*.mp3 ; 音频文件"])
+	_picker.filters = PackedStringArray([tr("*.wav,*.ogg,*.mp3 ; 音频文件")])
 	_picker.file_selected.connect(_replace)
 	add_child(_picker)
 	visibility_changed.connect(_on_visibility_changed)
 	resized.connect(_fit.bind(detail))
 	_fit(detail)
 	_browse("Combat")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_picker.filters = PackedStringArray([tr("*.wav,*.ogg,*.mp3 ; 音频文件")])
 
 
 func _fit(detail: PanelContainer) -> void:
@@ -240,11 +246,12 @@ func _describe() -> void:
 	_source.text = path.get_file() if path else "程序合成"
 	_source.tooltip_text = path
 	if clip is AudioStreamRandomizer:
-		_info.text = "随机  ·  %d 个变体" % clip.streams_count
+		LocalizedText.bind_text(_info, "随机  ·  %d 个变体", [clip.streams_count])
 	elif clip:
-		_info.text = "%s  ·  %.2f 秒" % ["循环" if _id in Sounds.LOOPS else "单次", clip.get_length()]
+		var mode := &"循环" if _id in Sounds.LOOPS else &"单次"
+		LocalizedText.bind_text(_info, "%s  ·  %.2f 秒", [mode, clip.get_length()])
 	else:
-		_info.text = "缺少素材"
+		LocalizedText.bind_text(_info, "缺少素材")
 
 
 func _play() -> void:
@@ -275,9 +282,9 @@ func _stop() -> void:
 
 func _values() -> void:
 	_level.text = "%.1f dB" % _gain.value
-	_shift.text = "%+.1f 半音" % _pitch.value
-	_near_text.text = "%.1f 米" % _near.value
-	_far_text.text = "%.1f 米" % _far.value
+	LocalizedText.bind_text(_shift, "%+.1f 半音", [_pitch.value])
+	LocalizedText.bind_text(_near_text, "%.1f 米", [_near.value])
+	LocalizedText.bind_text(_far_text, "%.1f 米", [_far.value])
 
 
 func _tune_distance(value: float, slider: HSlider) -> void:
@@ -318,4 +325,4 @@ func _save() -> void:
 	var error := Sounds.save_mix()
 	if not _preview.playing:
 		Sounds.play_ui(self, "ui_accept" if error == OK else "ui_deny")
-	_status.text = "已保存到本机。" if error == OK else "保存失败  ·  " + error_string(error)
+	_status.text = "已保存到本机。" if error == OK else tr("保存失败  ·  ") + error_string(error)

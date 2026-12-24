@@ -20,6 +20,7 @@ var _blaze: AudioStreamPlayer3D
 var _charged := false
 var _previous_velocity := Vector3.ZERO
 var _impact_wait := 0.0
+var impacts := preload("res://scripts/audio/impact_audio.gd").new()
 var _surf := AudioStreamPlayer.new()
 var _canopy := AudioStreamPlayer.new()
 var _landscape: Node3D
@@ -42,6 +43,9 @@ func start_music() -> void:
 func setup(player: Node3D, bag: Node3D) -> void:
 	_player = player
 	_bag = bag
+	impacts.name = "Impacts"
+	add_child(impacts)
+	bag.feedback.hit.connect(impacts.on_hit)
 	# Sample after the body's normal physics step, even after a form switch.
 	process_physics_priority = 10
 	_motion = Sounds.voice(self, "Motion", "crawl")
@@ -112,9 +116,13 @@ func _jump_charge(body: Node3D, at: Vector3, delta: float) -> void:
 	Sounds.fade_loop(_charge, level, delta / 0.075)
 
 
-func rigid_hit(normal: Vector3, incoming: Vector3) -> void:
+func rigid_hit(collider: Object, normal: Vector3, incoming: Vector3) -> void:
 	var id := "ice_hit" if _player.form_id == "ice" else "stone_hit"
-	_impact(id, _player.body.body_center(), normal, incoming)
+	var body: Node3D = _player.body
+	if body is RigidBody3D and body.contact_point.is_finite():
+		_impact(id, collider, body.contact_point, normal, incoming, body.contact_shape)
+	else:
+		_impact(id, collider, body.body_center() - normal * _radius, normal, incoming)
 
 
 func _soft_hit(body: Node3D, at: Vector3, velocity: Vector3) -> void:
@@ -132,15 +140,19 @@ func _soft_hit(body: Node3D, at: Vector3, velocity: Vector3) -> void:
 			body.body_collision_mask(), [body.body_rid()])
 	var hit := body.get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty():
-		_impact("soft_bump", hit.position, hit.normal, incoming)
+		# The outer hit area may have reported the pounce before the solid slowed us.
+		if impacts.already_reported(hit.collider):
+			return
+		var id := "water_hit" if _player.form_id == "water" else "soft_bump"
+		_impact(id, hit.collider, hit.position, hit.normal, incoming, hit.shape)
 
 
-func _impact(id: String, at: Vector3, normal: Vector3, incoming: Vector3) -> void:
+func _impact(id: String, collider: Object, at: Vector3, normal: Vector3, incoming: Vector3, shape := -1) -> void:
 	var speed := -incoming.dot(normal)
 	if _impact_wait > 0.0 or normal.y >= 0.55 or speed < 1.0:
 		return
 	_impact_wait = 0.18
-	Sounds.play_at(self, id, at, clampf(speed / 5.0, 0.35, 1.0))
+	impacts.play_pair(id, impacts.surface_of(collider, at, shape), at, speed / 5.0)
 
 
 func _water_motion(body: Node3D, at: Vector3, velocity: Vector3, speed: float, wet: bool, delta: float) -> void:

@@ -102,11 +102,19 @@ func overlay(canvas: Control, pixel: Callable) -> void:
 		canvas.draw_circle(p, 5.3, Palette.INK, true, -1, true)
 		canvas.draw_circle(p, 3.6, Color("ffe0a2"), true, -1, true)
 	var font := get_theme_default_font()
+	if _world.mainland:
+		var names := {"chapel": "礼拜堂", "cathedral": "大教堂", "cave": "出生洞"}
+		for lot in _world.mainland.lots:
+			var corner: Vector2 = pixel.call(lot.solid.position)
+			var door: Vector2 = pixel.call(lot.door)
+			canvas.draw_rect(Rect2(corner, lot.solid.size * scale_m), Palette.MINT, false, 1.5)
+			canvas.draw_circle(door, 3.6, Palette.MINT)
+			canvas.draw_string(font, corner - Vector2(0, 4), tr(names[lot.kind]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Palette.TEXT)
 	var distance := 64 if span > 250.0 else (16 if span > 90.0 else 4)
 	var origin := Vector2(28, 50)
 	var length := distance * scale_m
 	canvas.draw_style_box(Palette.box(Palette.INK, 0, 0, 8, Palette.LINE), Rect2(16, 15, maxf(152, length + 28), 48))
-	canvas.draw_string(font, origin - Vector2(0, 14), "↑ 北    %d 米" % distance, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Palette.TEXT)
+	canvas.draw_string(font, origin - Vector2(0, 14), tr("↑ 北    %d 米") % distance, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Palette.TEXT)
 	canvas.draw_line(origin, origin + Vector2.RIGHT * length, Palette.MINT, 2.0)
 	for point: Vector2 in [origin, origin + Vector2.RIGHT * length]:
 		canvas.draw_line(point + Vector2.UP * 4, point + Vector2.DOWN * 2, Palette.MINT, 2.0)

@@ -1,0 +1,116 @@
+{
+  "dirt": {
+    "url": "https://bigsoundbank.com/steps-on-gravels-s0510.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "eb640b57f9fd3ddd71657da35a6b447b49f99b07f3de4da17d55b6b3e731f2cb"
+  },
+  "goo": {
+    "url": "https://freesound.org/people/Archos/sounds/433838/",
+    "author": "Archos",
+    "license": "CC0",
+    "sha256": "9d662afda3bec88b4036a7c89e84b89cc9f8437fcc489a6392c26280d2388893"
+  },
+  "goo2": {
+    "url": "https://freesound.org/people/Archos/sounds/433839/",
+    "author": "Archos",
+    "license": "CC0",
+    "sha256": "adb67febd4996612a16f69831a36c0929862fe3997ecb7d48e63ad5730557442"
+  },
+  "goo3": {
+    "url": "https://freesound.org/people/Archos/sounds/433840/",
+    "author": "Archos",
+    "license": "CC0",
+    "sha256": "fed27847ad4d3661ec1df0bae2de324c187feca75dfda7426bbb83d30e9233b8"
+  },
+  "grass": {
+    "url": "https://bigsoundbank.com/steps-in-the-long-grass-s0855.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "e9c846bbe16082824e0a14c795d8d8d349ffd709d3e054765d96003bc236353d"
+  },
+  "ice1": {
+    "url": "https://bigsoundbank.com/glace-qui-craque-1-s2205.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "78ebad6e1671bc1fa9b6e47bf030e1fe7e41985745d051a6948ce8ea32cfd74a"
+  },
+  "ice2": {
+    "url": "https://bigsoundbank.com/cracking-ice-2-s2206.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "bee46937169e2c3b142909ce8e943d12cb5ac621741758e4f6689dd1a07ad974"
+  },
+  "ice3": {
+    "url": "https://bigsoundbank.com/cracking-ice-3-s2207.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "c43be3b633e9f0f0413c1f9dec651cb9fbfdd4cf70610a3f9809476143290f24"
+  },
+  "mud": {
+    "url": "https://bigsoundbank.com/steps-in-the-mud-s0495.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "1652290a116c594111499c6c9131ead2309595455be7ff20a569a506c5e37ce4"
+  },
+  "sand": {
+    "url": "https://freesound.org/people/amholma/sounds/376797/",
+    "author": "amholma",
+    "license": "CC0",
+    "sha256": "866481beb18b7ed4950e01d67ba8f9a9ecf6cf19eec6fc61c70091c8d2c84c33"
+  },
+  "splash1": {
+    "url": "https://bigsoundbank.com/splash-small-1-s1529.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "188da2726c7434316f9c5c9499ff747d8783c5440fbd75ca86299492b30471a9"
+  },
+  "splash2": {
+    "url": "https://bigsoundbank.com/splash-small-2-s1530.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "3133c863e9881f2ec82e87e8d46d3276023b6209208c4f79b15bd07b3ecd11a7"
+  },
+  "splash3": {
+    "url": "https://bigsoundbank.com/splash-small-3-s1531.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "06eb7ecf8c75f4b0ee8b2f7a9e1bdc6e45dfa1cb6d38ca5e3ee79aa014b6dcac"
+  },
+  "steel1": {
+    "url": "https://bigsoundbank.com/falling-sheet-steel-bar-1-s1771.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "aa69b15788794ecfe5513bf6cf3f509cefa72b1897abd367acc8edebb9008419"
+  },
+  "steel2": {
+    "url": "https://bigsoundbank.com/falling-sheet-steel-bar-3-s1773.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "e9ffc6a24964539577bb62b5ac7b6b70624c9aff19ef471d14ff95eb61483261"
+  },
+  "steel3": {
+    "url": "https://bigsoundbank.com/fall-2-sheet-steel-bars-3-s1778.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "c885e68735a60b6de92dbcf99be1d657000cfa21f95217716494bfae82e4e0ea"
+  },
+  "stone": {
+    "url": "https://bigsoundbank.com/step-shoe-on-stone-staircase-s0606.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "3101db26b1be0b2dab203bbb8a57ed8fd260113a070ed548206c0851e536eb86"
+  },
+  "suction": {
+    "url": "https://bigsoundbank.com/suction-cup-on-plastic-s1261.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "d362017915b9d664021fbde366852de188a100d43ff254c8fdb7d6e546495544"
+  },
+  "wood": {
+    "url": "https://bigsoundbank.com/steps-on-a-wooden-floor-1-s1515.html",
+    "author": "Joseph SARDIN",
+    "license": "CC0",
+    "sha256": "71366c8b1dd96250a9ae2e932a6d86dd3c6b9b8dfeb75fc4990394a9ccfd14b7"
+  }
+}

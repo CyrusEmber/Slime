@@ -14,6 +14,9 @@ const HALF := {
 	"mine": Vector2(11, 9), "harbour": Vector2(12, 8), "ruins": Vector2(6, 6),
 }
 
+const Mainland := preload("res://scripts/pcg/mainland/plan.gd")
+
+var mainland: Mainland
 var terrain_seed: int
 var field: Field
 var sites: Array[Dictionary] = []
@@ -27,7 +30,10 @@ func _init(value: int) -> void:
 
 
 func settings() -> Dictionary:
-	return {"version": VERSION, "terrain_seed": terrain_seed}
+	var config := {"version": VERSION, "terrain_seed": terrain_seed}
+	if mainland:
+		config.mode = "mainland"
+	return config
 
 
 func prepare(level: float) -> void:
@@ -73,6 +79,11 @@ func generate(plan: RefCounted, height: Callable) -> void:
 				continue
 			requests.append(zone)
 			geographic.append([zone.id, result.kind, zone.x, zone.z, zone.rx, zone.rz])
+	if mainland:
+		requests.sort_custom(func(a, b):
+			if (a.locked >= 0) != (b.locked >= 0):
+				return a.locked >= 0
+			return a.id < b.id)
 	var rebuild := _inputs != geographic or not routes
 	if rebuild:
 		_inputs = geographic.duplicate(true)
@@ -90,8 +101,15 @@ func generate(plan: RefCounted, height: Callable) -> void:
 				field.yard(site)
 				if site.kind == "mine":
 					field.cut_adit(site.at, site.origin.y)
+		var destinations := sites.duplicate()
+		if mainland:
+			if not mainland.survey(self, plan):
+				return
+			destinations.append_array(mainland.lots)
 		routes = Routes.new()
-		routes.build(field, sites, plan.buildings, height, plan.exclusions)
+		routes.build(field, destinations, plan.buildings, height, plan.exclusions)
+		if mainland and not mainland.connect_lots(self):
+			return
 		revision += 1
 	for zone in requests:
 		var result: Dictionary = plan.results[zone.id]

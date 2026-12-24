@@ -1,0 +1,84 @@
+extends "res://tests/test_phase_three.gd"
+
+const LocalizedText := preload("res://scripts/localized_text.gd")
+
+
+func _run() -> void:
+	var language := root.get_node("Language")
+	var original: String = language.settings_path
+	var locale := TranslationServer.get_locale()
+	language.settings_path = "user://test_language_%d.cfg" % OS.get_process_id()
+	language.load_language()
+	_check("default_chinese", tr("Build") == "建造")
+	for code in ["zh_CN", "en"]:
+		var catalog := load("res://localization/%s.po" % code) as Translation
+		_check("native_po_" + code, catalog != null and catalog.locale == code)
+		language.set_language(code, false)
+		var all_loaded := true
+		for key in catalog.get_message_list():
+			if tr(key) != String(catalog.get_message(key)):
+				all_loaded = false
+				push_error("Translation mismatch: %s %s" % [code, key])
+		_check("catalog_" + code, all_loaded)
+	language.load_language()
+	var sign := Label3D.new()
+	LocalizedText.bind_text(sign, "%s  %d m", [&"Kilns", 42])
+	root.add_child(sign)
+	_check("sign_chinese", sign.text == "窑场  42 米")
+	var label := Label.new()
+	root.add_child(label)
+	LocalizedText.bind_text(label, "Makes   %s", ["Build"])
+	_check("literal_argument", label.text == "可制作   Build")
+	LocalizedText.bind_text(label, "Seed %d", [34])
+	_check("rebind", label.text == "种子 34" and label.get_child_count() == 1)
+	var family: Node3D = _start_at_den().get_node("Islet").course.colony
+	await _ticks(12)
+	await _key(KEY_M)
+	await _key(KEY_3)
+	var menu: CanvasLayer = family.garden.sites.menu
+	_check("chinese_panel", menu._buttons[2].text.contains("储物囊") and menu._requirements.text.contains("奇亚凝胶"))
+	var button := menu.find_child("LanguageSwitch", true, false) as Button
+	button.pressed.emit()
+	await _ticks(3)
+	_check("english_panel", menu._buttons[2].text.contains("Storage sac") and menu._requirements.text.contains("Chia gel"))
+	_check("same_preview", menu.visible and menu.selected == "storage_sac" and menu.sites.placed.is_empty())
+	_check("sign_english", sign.text == "Kilns  42 m")
+	_check("latest_value", label.text == "Seed 34")
+	LocalizedText.unbind(label)
+	label.text = "123"
+	sign.queue_free()
+	language.set_language("zh_CN", false)
+	language.load_language()
+	_check("remember_english", tr("Build") == "Build")
+	await _key(KEY_F10)
+	_check("restore_chinese", tr("Build") == "建造" and menu._buttons[2].text.contains("储物囊"))
+	_check("unbound", label.text == "123" and label.get_child_count() == 0)
+	label.queue_free()
+	await _key(KEY_B)
+	_check("bag_switch", get_first_node_in_group("open_game_menu").find_child("LanguageSwitch", true, false) != null)
+	await _key(KEY_F3)
+	_check("settings_switch", get_first_node_in_group("open_game_menu").find_child("LanguageSwitch", true, false) != null)
+	var settings := get_first_node_in_group("open_game_menu")
+	settings.find_child("AudioPanel", true, false).pressed.emit()
+	await _ticks(2)
+	var editor: Control = settings._gm._audio_panel
+	var cue: String = editor._id
+	_check("native_chinese", tr("音频编辑器") == "音频编辑器" and editor._info.text.contains("变体"))
+	await _key(KEY_F10)
+	_check("audio_english", tr("音频编辑器") == "Audio editor" and editor._info.text.contains("variants"))
+	_check("editor_english", tr("区域编辑") == "Regions" and tr("重力") == "Gravity")
+	await _key(KEY_F10)
+	_check("audio_selection", editor._id == cue and editor._info.text.contains("变体"))
+	_check("panel_chinese", tr("Island weather") == "岛屿天气" and tr("Buoyancy") == "浮力")
+	_check("graphics_chinese", tr("Shadows  Balanced") == "阴影  均衡")
+	_check("route_chinese", tr("Kilns") == "窑场" and tr("G  Fire lake clay") == "G  烧制湖泥")
+	var cfg := ConfigFile.new()
+	cfg.set_value("display", "language", "unknown")
+	_check("invalid_fixture", cfg.save(language.settings_path) == OK)
+	language.set_language("en", false)
+	language.load_language()
+	_check("invalid_fallback", tr("Build") == "建造")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(language.settings_path))
+	language.settings_path = original
+	language.set_language(locale, false)
+	quit(0 if _passed else 1)

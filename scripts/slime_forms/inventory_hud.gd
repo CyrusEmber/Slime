@@ -76,9 +76,9 @@ func _process(_delta: float) -> void:
 
 func _refresh_core() -> void:
 	var missing: String = _player.water_requirement(_quote, true)
-	_water_info.text = "Life core   ·   Gel %.1f s   ·   Sunberry %d\n%s\n%s" % [
+	_water_info.text = tr("Life core   ·   Gel %.1f s   ·   Sunberry %d\n%s\n%s") % [
 			_player.gel_time_left, _resources.inventory_summary().counts.get("berry", 0),
-			_player.water_cost_text(), missing]
+			_player.water_cost_text(), tr(missing) if not missing.is_empty() else ""]
 	_confirm.text = "Rebuild Water" if _player.water_learned else "Assimilate Water"
 	_confirm.disabled = not missing.is_empty()
 
@@ -106,6 +106,13 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_energy()
 	_build_inventory()
+	var anchor := Control.new()
+	add_child(anchor)
+	anchor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	anchor.hide()
+	_menu.visibility_changed.connect(func(): anchor.visible = _menu.visible)
+	get_node("/root/Language").add_switch(anchor)
 	_player.form_changed.connect(_update_form)
 	_resources.inventory_changed.connect(_update_inventory)
 	_resources.capacity_changed.connect(_refresh_energy)
@@ -243,7 +250,9 @@ func _move_item(source: Slot, target: Slot) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_DRAG_BEGIN:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_refresh_details.call_deferred()
+	elif what == NOTIFICATION_DRAG_BEGIN:
 		_details.hide()
 	elif what == NOTIFICATION_DRAG_END:
 		_refresh_details.call_deferred()
@@ -251,7 +260,7 @@ func _notification(what: int) -> void:
 
 func _refresh_details() -> void:
 	var hovered := get_viewport().gui_get_hovered_control()
-	if _menu.visible and (hovered in _slots or hovered in _space_slots):
+	if _menu.visible and hovered is Slot and (hovered in _slots or hovered in _space_slots):
 		_show_details(hovered)
 	else:
 		_details.hide()
@@ -264,16 +273,19 @@ func _show_details(slot: Slot) -> void:
 	var spec: Dictionary = _resources.settings.types[slot.kind]
 	_category.text = spec.category.to_upper()
 	_title.text = spec.label
-	_description.text = spec.description
+	_description.text = tr(spec.description)
 	if _resources.oil_reaction != null and slot.kind == _resources.oil_reaction.settings.item_id:
-		_description.text += " Primitive can eat one even at full volume."
+		_description.text += tr(" Primitive can eat one even at full volume.")
 		if not _resources.oil_reaction.can_eat():
-			_description.text += " Wait for the current oil reaction to finish."
-	_stats.text = "Mass   %d g" % roundi(spec.mass_kg * 1000.0)
+			_description.text += tr(" Wait for the current oil reaction to finish.")
+	_stats.text = tr("Mass   %d g") % roundi(spec.mass_kg * 1000.0)
 	if spec.nutrition > 0:
-		_stats.text += "      Nutrition   %d" % spec.nutrition
+		_stats.text += tr("      Nutrition   %d") % spec.nutrition
 	_uses.visible = not spec.get("uses", []).is_empty()
-	_uses.text = "Makes   " + ", ".join(spec.get("uses", []))
+	var products := PackedStringArray()
+	for product in spec.get("uses", []):
+		products.append(tr(product))
+	_uses.text = tr("Makes   %s") % ", ".join(products)
 	_details.show()
 	_place_details()
 

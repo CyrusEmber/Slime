@@ -22,7 +22,9 @@ func _initialize() -> void:
 			return
 	_room = preload("res://scripts/gen/preset.gd").build("test_room")
 	_room.get_node("Slime").free()
-	_slime = preload("res://tests/jump_body.gd").spawn(_room, Vector3(0, 2, 0))
+	# The first tap must expire before support returns. A 2 m fall lands
+	# inside the 0.8 s buffer and correctly launches a second jump.
+	_slime = preload("res://tests/jump_body.gd").spawn(_room, Vector3(0, 7, 0))
 	root.add_child(_room)
 	_squish = _slime.get_node("SquishSound")
 	_jump = _slime.get_node("JumpSound")

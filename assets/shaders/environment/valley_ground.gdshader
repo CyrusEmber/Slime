@@ -29,13 +29,16 @@ void fragment() {
 	vec2 p = world_pos.xz;
 	float field = value_noise(p * 0.39, ISLET_HASH_SCALE);
 	float clumps = value_noise(p * 2.7, ISLET_HASH_SCALE);
-	float grain = value_noise(p * 17.0, ISLET_HASH_SCALE) * 0.6 + value_noise(p * 41.0, ISLET_HASH_SCALE) * 0.4;
+	float pixel = length(fwidth(p));
+	float grain = mix(value_noise(p * 17.0, ISLET_HASH_SCALE), 0.5, smoothstep(0.02, 0.085, pixel)) * 0.6
+			+ mix(value_noise(p * 41.0, ISLET_HASH_SCALE), 0.5, smoothstep(0.009, 0.04, pixel)) * 0.4;
+	float tuft = smoothstep(0.27, 0.74, grain + (clumps - 0.5) * 0.62 + (field - 0.5) * 0.38);
 	float height = world_pos.y - water_clip_y;
 	float y = height + 0.12 * (clumps - 0.5) + 0.19 * (field - 0.5);
 	// The four channels encode the path, canopy, fresh water and lane distance.
 	float shade = smoothstep(0.24, 0.96, COLOR.g + (field - 0.5) * 0.25);
 	vec3 meadow = mix(vec3(0.60, 0.65, 0.35), vec3(0.28, 0.40, 0.21), shade);
-	meadow += 0.047 * (clumps - 0.5) + 0.087 * (field - 0.5);
+	meadow *= 0.80 + 0.32 * tuft + 0.15 * (field - 0.5);
 	vec3 strand = mix(vec3(0.85, 0.70, 0.51), vec3(0.59, 0.55, 0.36), COLOR.b);
 	vec3 bed = mix(vec3(0.32, 0.44, 0.46), vec3(0.54, 0.60, 0.56), smoothstep(-2.0, -0.43, y));
 	vec3 base = mix(bed, strand, smoothstep(-0.49, 0.08, y));
@@ -53,27 +56,44 @@ void fragment() {
 	vec3 earth = mix(vec3(0.59, 0.44, 0.30), vec3(0.84, 0.71, 0.51), 0.34 * field + 0.31 * grain + 0.35 * COLOR.r);
 	earth *= 0.97 + 0.11 * rut - 0.08 * (1.0 - smoothstep(0.25, 0.38, COLOR.a));
 	earth = mix(earth, meadow, smoothstep(0.73, 0.96, COLOR.a) * (0.08 + 0.29 * field));
+	float relief = mix(0.003 * tuft + 0.009 * clumps, 0.002 * clumps + 0.006 * rut, path);
+	float paving = 0.0;
 	if (UV.x > 0.005) {
 		// Laid stone at shop fronts breaks into packed dirt at the edges.
 		vec2 lane = p * vec2(2.36, 3.55) + (clumps - 0.5) * 0.18;
+		// Filter before staggering the rows so the half-stone shift doesn't
+		// turn horizontal mortar lines into a dotted pattern.
+		vec2 footprint = fwidth(lane);
 		lane.x += floor(lane.y) * 0.5;
 		vec2 edge = abs(fract(lane) - 0.5);
-		float face = max(edge.x, edge.y);
-		float joint = smoothstep(0.40, 0.49, face);
+		float face = max(edge.x, edge.y) + 0.27 * max(0.0, edge.x + edge.y - 0.79);
+		float joint = smoothstep(0.425, 0.49, face + 0.049 * (grain - 0.5));
+		float bevel = 1.0 - smoothstep(0.35, 0.49, face);
 		float variation = hash_2d(floor(lane), DETAIL_HASH_SCALE);
 		vec3 cobble = mix(vec3(0.49, 0.41, 0.36), vec3(0.73, 0.66, 0.56), 0.5 * variation + 0.5 * field);
-		cobble *= 1.03 - 0.19 * joint + 0.07 * grain;
+		cobble *= 0.94 - 0.32 * joint + 0.13 * grain;
+		cobble = mix(cobble, meadow, joint * smoothstep(0.48, 0.81, clumps) * 0.58);
 		float setts = smoothstep(0.34, 0.82, UV.x * (0.54 + 0.64 * clumps) + 0.18 * (variation - 0.5));
-		earth = mix(earth, cobble, setts * (1.0 - smoothstep(0.09, 0.48, max(fwidth(lane.x), fwidth(lane.y)))));
+		paving = setts * (1.0 - smoothstep(0.09, 0.48, max(footprint.x, footprint.y)));
+		earth = mix(earth, cobble, paving);
+		relief = mix(relief, bevel * (0.005 + 0.003 * variation), paving * path);
 	}
 	base = mix(base, earth, path * smoothstep(0.03, 0.39, height));
 
 	vec2 surface = surface_history(world_pos, up, world_pos.xz);
 	float wet = max(1.0 - smoothstep(0.02, 0.22, height), surface.x);
 	NORMAL = normalize(mix(NORMAL, plane, mix(0.56, 0.71, scree) * (1.0 - wet)));
+	// Convert the relief in metres to a tangent gradient without extra vertices.
+	vec3 u = cross(dFdy(VERTEX), NORMAL);
+	vec3 v = cross(NORMAL, dFdx(VERTEX));
+	float det = dot(dFdx(VERTEX), u);
+	vec3 slope = (dFdx(relief) * u + dFdy(relief) * v) * sign(det) / max(abs(det), 1e-8);
+	slope *= inversesqrt(1.0 + 16.0 * dot(slope, slope));
+	float detail = smoothstep(0.14, 0.58, height) * (1.0 - smoothstep(0.025, 0.12, pixel));
+	NORMAL = normalize(NORMAL - slope * detail * (1.0 - surface.y) * (1.0 - 0.58 * wet));
 	vec3 albedo = pow(base, vec3(2.2)) * (0.93 + 0.14 * grain) * (1.0 - 0.32 * wet);
 	ALBEDO = snowy_color(albedo, surface.y) * cloud_transmission(world_pos);
-	ROUGHNESS = mix(mix(roughness_dry, roughness_wet, wet), 0.89, surface.y);
+	ROUGHNESS = mix(mix(roughness_dry - 0.19 * paving * path, roughness_wet, wet), 0.89, surface.y);
 	SPECULAR = mix(0.22, 0.55, wet * (1.0 - surface.y));
 	EMISSION = gel_focus(world_pos, up, ALBEDO) + vec3(0.39, 0.48, 0.56) * drop_splash(world_pos, up);
 }

@@ -6,6 +6,7 @@ const Sounds := preload("res://data/GameAudio.tres")
 ## Keep the same pickup when the resident takes it off the bush and delivers it.
 const Companion := preload("res://scripts/slime_forms/companion.gd")
 const ForageView := preload("res://scripts/slime_forms/forage_view.gd")
+const UtilitySelector := preload("res://scripts/ai/utility_selector.gd")
 
 var fruit: RigidBody3D
 var cargo: RigidBody3D
@@ -15,6 +16,9 @@ var leaf: Vector3
 var burrow: Vector3
 var rabbit: Vector3
 var fled := false
+var rabbit_ai := UtilitySelector.new()
+var _rabbit_food: RigidBody3D
+var _player_distance := 0.0
 var _bag: Node3D
 var _settings: Dictionary
 var _view := ForageView.new()
@@ -32,6 +36,10 @@ func setup(bag: Node3D, config: Dictionary, origin: Vector3, den: Vector3) -> vo
 	burrow = origin + _point(config.burrow)
 	leaf = den + _point(config.leaf_offset)
 	rabbit = burrow
+	rabbit_ai.register(&"flee", _flee_score, _flee)
+	rabbit_ai.register(&"eat", _eat_score, _approach_food)
+	rabbit_ai.register(&"search_food", _search_score, _search_food)
+	rabbit_ai.register(&"rest", func(): return 10.0, _return_home)
 	add_child(_view)
 	_view.setup(burrow, leaf)
 	_ripen()
@@ -68,7 +76,12 @@ func refresh_fruit(delta: float) -> void:
 
 
 func step_rabbit(delta: float, center: Vector3, adult: bool) -> void:
-	_hop(center, delta)
+	_wait = maxf(0.0, _wait - delta)
+	_player_distance = center.distance_to(rabbit + Vector3.UP * 0.32)
+	if not is_instance_valid(_rabbit_food) or _rabbit_food != fruit:
+		_rabbit_food = null
+		_bite = 0.0
+	rabbit_ai.step(delta)
 	_view.refresh(rabbit, _bite > 0.0, adult)
 
 
@@ -120,17 +133,44 @@ func travel(home: Companion, gathering: bool, delta: float) -> void:
 		cargo.position = home.position + Vector3.UP * 0.68
 
 
-func _hop(center: Vector3, delta: float) -> void:
-	_wait = maxf(0.0, _wait - delta)
-	var seeking := fruit != null and not fled and _wait <= 0.0
-	if seeking and center.distance_to(rabbit + Vector3.UP * 0.32) < float(_settings.scare_m):
-		fled = true
-		Sounds.play_at(self, "flee", rabbit)
-		seeking = false
-	var target := bush + (burrow - bush).normalized() * 0.45 if seeking else burrow
-	var speed: float = _settings.rabbit_mps
-	rabbit = rabbit.move_toward(target, speed * delta * (1.0 if seeking else 1.6))
-	if not seeking or not rabbit.is_equal_approx(target):
+func _search_score() -> float:
+	return 40.0 if not fled and _wait <= 0.0 else 0.0
+
+
+func _eat_score() -> float:
+	return 70.0 if _rabbit_food != null else 0.0
+
+
+func _flee_score() -> float:
+	if fruit == null or fled or _wait > 0.0:
+		return 0.0
+	return 100.0 if _player_distance < float(_settings.scare_m) else 0.0
+
+
+func _flee(delta: float) -> void:
+	fled = true
+	Sounds.play_at(self, "flee", rabbit)
+	_return_home(delta)
+
+
+func _return_home(delta: float) -> void:
+	_rabbit_food = null
+	_bite = 0.0
+	rabbit = rabbit.move_toward(burrow, float(_settings.rabbit_mps) * delta * 1.6)
+
+
+func _search_food(delta: float) -> void:
+	_rabbit_food = fruit
+	if _rabbit_food == null:
+		_return_home(delta)
+	else:
+		_approach_food(delta)
+
+
+func _approach_food(delta: float) -> void:
+	var target := bush + (burrow - bush).normalized() * 0.45
+	rabbit = rabbit.move_toward(target, float(_settings.rabbit_mps) * delta)
+	if not rabbit.is_equal_approx(target):
 		_bite = 0.0
 		return
 	_bite += delta
@@ -139,4 +179,5 @@ func _hop(center: Vector3, delta: float) -> void:
 		_bag.loose.erase(fruit)
 		fruit.queue_free()
 		_picked()
+		_rabbit_food = null
 		_bite = 0.0

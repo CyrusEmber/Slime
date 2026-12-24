@@ -44,9 +44,9 @@ def lead(*, dry_only=False):
     return original,voice
 
 
-def ripple():
+def ripple_score():
     # Positions in eighths. Light pickups in the gaps at bars 2, 4 and 6.
-    score = [
+    return [
         '0:50:64 1:57:45 2:65:49 3:69:55 4:64:40',
         '0:48:60 1:55:42 2:62:46 3:64:51 4:67:46 4.5:64:37',
         '0:43:59 1:50:43 2:59:48 3:62:51 4:57:38',
@@ -56,6 +56,10 @@ def ripple():
         '0:45:61 1:52:41 2:60:51 3:64:50 4:57:40',
         '0:50:56 1:57:40 2:65:47 2.25:69:40 2.5:76:32',
     ]
+
+
+def ripple():
+    score = ripple_score()
     path = Path('production/.local/instruments/Harp/Samples')
     out = np.zeros((18*sr,2))
     rr = {}

@@ -7,6 +7,7 @@ const RenderRig := preload("res://scripts/render/islet_sunset.gd")
 const IslandWeather := preload("res://scripts/environment/island_weather.gd")
 const SlimeCargo := preload("res://scripts/slime_cargo.gd")
 const ValleyRegion := preload("res://scripts/pcg/valley_region.gd")
+const OPENING_PITCH := 2.0
 
 var camera_settings: Dictionary
 var camera: Camera3D
@@ -26,6 +27,7 @@ var playable := false
 var pcg_plan: IslandProps.PoiRegions
 var valley_region: ValleyRegion
 var trial_region := -1
+var opening := preload("res://scripts/pcg/mainland/opening.gd").new()
 @export var weather_preset := ""
 
 func _ready() -> void:
@@ -39,6 +41,11 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	if pcg_plan.valley:
+		var mainland := pcg_plan.valley.mainland
+		if mainland and not mainland.resolve_provider(pcg_plan.valley.terrain_seed):
+			push_error(mainland.error)
+			get_tree().quit(1)
+			return
 		pcg_plan.valley.prepare(environment.water.level)
 	var layout := {}
 	if playable:
@@ -55,6 +62,10 @@ func _ready() -> void:
 		add_child(regions)
 		regions.build_river(environment.water.level)
 	if not build_environment(environment, layout):
+		return
+	if playable and pcg_plan.valley and pcg_plan.valley.mainland and not pcg_plan.valley.mainland.error.is_empty():
+		push_error(pcg_plan.valley.mainland.error)
+		get_tree().quit(1)
 		return
 	_start_rig(environment)
 	if playable:
@@ -86,9 +97,18 @@ func _ready() -> void:
 					if site.kind != "ruins":
 						focus += Vector3(0, 0, 8) if site.kind == "harbour" else Vector3(-7, 0, -5)
 					break
+		elif pcg_plan.valley and pcg_plan.valley.mainland:
+			var nest: Transform3D = pcg_plan.valley.mainland.cave.frame
+			spawn = nest * Vector3(0, 0, 7)
+			spawn.y = height_at(spawn.x, spawn.z) + 0.85
+			focus = nest * Vector3(0, 0, -15)
 		course.start(camera, true, spawn)
+		if pcg_plan.valley and pcg_plan.valley.mainland:
+			course.colony.mainland_area = pcg_plan.valley.field.RECT
 		if focus.is_finite():
 			camera.arrive(spawn, focus)
+			if trial_region == -1 and pcg_plan.valley.mainland:
+				camera._orbit_pitch = deg_to_rad(OPENING_PITCH) - camera._base_elevation()
 		course.player_state.form_changed.connect(_bind_slime_ssr)
 		_bind_slime_ssr(course.player_state.form_id, course.player_state.body)
 		course.get_node("CourseAudio").start_music()
@@ -122,6 +142,9 @@ func _ready() -> void:
 				course.settlement_cover.append_array(city.weather_cover)
 		sync_valley()
 	weather.setup(self, _weather_rig, _render_settings)
+	if playable and trial_region == -1 and pcg_plan.valley and pcg_plan.valley.mainland:
+		# The initial crawl takes about 20 seconds at 1 game minute per second.
+		weather.set_day_minute(17 * 60 + 40)
 	if playable:
 		_weather_rig.setup_wet_player(self)
 		var back := CanvasLayer.new()
@@ -155,7 +178,38 @@ func height_at(x: float, z: float) -> float:
 	return island
 
 
+func _physics_process(_delta: float) -> void:
+	if not playable or trial_region != -1 or opening.responded or not opening.layer:
+		return
+	var state = course.player_state
+	if state.form_id not in ["primitive", "water"] or not is_instance_valid(state.body):
+		return
+	var material: ShaderMaterial = state.body.body_surface_material()
+	var core: Variant = material.get_shader_parameter("cargo_sphere")
+	if core is Vector4:
+		opening.observe(camera, state.body, core)
+
+
+func sync_landmarks(world: RefCounted) -> bool:
+	if not opening.sync(self, world, _material_library, weather.state, playable):
+		return false
+	if is_instance_valid(_weather_rig):
+		_bind_sun(world)
+	return true
+
+
+func _bind_sun(world: RefCounted) -> void:
+	var west := Vector3.FORWARD
+	if world and world.mainland and not world.mainland.cave.is_empty():
+		west = -world.mainland.cave.frame.basis.z
+	_weather_rig.set_ember(opening.layer, west)
+
+
 func sync_valley(plan: IslandProps.PoiRegions = pcg_plan) -> void:
+	if not sync_landmarks(plan.valley):
+		push_error("mainland seed=%d site=landmarks: rebuild rejected" % plan.valley.terrain_seed)
+		get_tree().quit(1)
+		return
 	if not plan.valley:
 		if is_instance_valid(valley_region):
 			valley_region.free()
@@ -204,6 +258,7 @@ func _start_rig(environment: Dictionary) -> void:
 func _track_weather(environment: Dictionary) -> void:
 	camera.cull_mask &= ~IslandProps.SHORE_MASK
 	_weather_rig.track_camera(camera, float(environment["water"]["level"]))
+	_bind_sun(pcg_plan.valley)
 	weather = IslandWeather.new()
 	weather.name = "IslandWeather"
 	add_child(weather)

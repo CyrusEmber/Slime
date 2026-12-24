@@ -5,8 +5,9 @@ const Sounds := preload("res://data/GameAudio.tres")
 const Campfire := preload("res://scripts/slime_forms/campfire.gd")
 const Menu := preload("res://scripts/slime_forms/build_menu.gd")
 const SIZE := {"campfire": 0.58, "gel_nest": 1.22, "storage_sac": 0.5,
-	"bowl": 0.68, "nutrient_pool": 0.68, "mycelium_bed": 0.71}
+	"bowl": 0.68, "nutrient_pool": 0.68, "mycelium_bed": 0.71, "spring_pad": 0.65, "nap_mat": 0.9}
 const RANGE := 6.0
+const NEST_HINT := "Build a gel nest first"
 
 var garden: Node3D
 var family: Node3D
@@ -43,16 +44,32 @@ func ground(origin: Vector3, direction: Vector3) -> Vector3:
 func costs(id: String) -> Dictionary:
 	if id == "campfire":
 		return {}
+	if id in ["spring_pad", "nap_mat"]:
+		return {"gel": 1}
 	if id == "bowl":
 		return {"fired_shell": 1}
 	return garden._structures[id].costs
 
 
 func price(id: String) -> String:
-	return "No materials" if id == "campfire" else garden._cost({"costs": costs(id)})
+	var required := costs(id)
+	var lines := PackedStringArray()
+	for kind in required:
+		var count := 0
+		for item in bag.carried:
+			if item.kind == kind:
+				count += 1
+		lines.append("%s   %d / %d" % [tr(bag.item_label(kind)), count, required[kind]])
+	return "No materials needed" if lines.is_empty() else "\n".join(lines)
+
+
+func needs_nest(id: String) -> bool:
+	return id in ["storage_sac", "mycelium_bed", "nutrient_pool"] and not lined()
 
 
 func model(id: String) -> Node3D:
+	if id in ["spring_pad", "nap_mat"]:
+		return family.nursery.furniture(id)
 	var root := Node3D.new()
 	if id == "campfire":
 		for part in family.campfire.get_children():
@@ -102,6 +119,8 @@ func problem(id: String, point: Vector3) -> String:
 	var center: Vector3 = family.player.body.body_center()
 	if not point.is_finite() or center.distance_to(point) > RANGE:
 		return "Move closer"
+	if id in ["spring_pad", "nap_mat"] and point.distance_to(family._den) > RANGE:
+		return "Build near the home den"
 	var at := point
 	var upgrade := {}
 	if id == "nutrient_pool":
@@ -120,7 +139,7 @@ func problem(id: String, point: Vector3) -> String:
 			return "Find flatter ground"
 	if _overlaps(at, center, radius + 0.55):
 		return "Too close to you"
-	for child in [family.home, family.follower]:
+	for child in family.residents:
 		if is_instance_valid(child) and _overlaps(at, child.global_position, radius + child._radius):
 			return "Companion in the way"
 	for site in placed:
@@ -147,8 +166,8 @@ func problem(id: String, point: Vector3) -> String:
 	query.transform.origin = at + Vector3.UP * 0.56
 	if not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
 		return "Obstacle in the way"
-	if id in ["storage_sac", "mycelium_bed", "nutrient_pool"] and not lined():
-		return "Build a gel nest first"
+	if needs_nest(id):
+		return NEST_HINT
 	if id != "campfire" and bag.select_items(costs(id)).is_empty():
 		return "Missing materials"
 	return ""

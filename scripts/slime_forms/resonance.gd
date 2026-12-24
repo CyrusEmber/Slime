@@ -129,7 +129,7 @@ func _physics_process(delta: float) -> void:
 		elif _player.form_id != "resonance":
 			prompt = "F3   Select Resonance"
 		elif _cooldown > 0:
-			prompt = "Regrowing   ·   %d s" % ceili(_cooldown)
+			prompt = tr("Regrowing   ·   %d s") % ceili(_cooldown)
 		else:
 			prompt = "J   Resonate and harvest"
 			if use:

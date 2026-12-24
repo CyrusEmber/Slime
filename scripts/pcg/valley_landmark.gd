@@ -17,9 +17,9 @@ func landmark(site: Dictionary, field: Field, physics: bool) -> void:
 
 func _mine(site: Dictionary, field: Field) -> void:
 	_lot(6.4, -5.2, 0, -6)
-	_home(5.5, 3.5, 2.52, STONE, SLATE)
+	_winding_house()
 	_lot(6.25, 4.93, 0, 183)
-	_shed(5.2, 3.73, 2.78, EDGE)
+	_forge()
 	_figure(Vector3(0.92, 0, 0.21), -26, COOL, Pose.SMITH)
 	_box(Vector3(0.71, 0.38, 0.89), Vector3(0.94, 0.74, 0.51), IRON)
 	_hearth(Vector3(-1.39, 0, -0.65), 1.12)
@@ -29,6 +29,7 @@ func _mine(site: Dictionary, field: Field) -> void:
 	_figure(Vector3(-2.53, 0, -2.09), 46, OAK, Pose.PORTER)
 	# The field owns the cut. Rails follow the same profile down to the ore face.
 	var gate := frame
+	work_frame = gate.translated_local(Vector3(0, Field.adit_floor(6.6), -6.6))
 	for i in 15:
 		var run := 1.75 + i * 0.5
 		var y := Field.adit_floor(run)
@@ -88,6 +89,67 @@ func _mine(site: Dictionary, field: Field) -> void:
 	_crate(Vector3(-1.16, 0, 0))
 
 
+## Winding house. The rear legs take the pull of the cable, while the
+## front stays open above the ore doors. The adit uses its original grade.
+func _winding_house() -> void:
+	_box(Vector3(0, 1.32, 0), Vector3(5.35, 2.76, 3.46), SLATE)
+	_box(Vector3(0, 0.26, 0), Vector3(5.58, 0.61, 3.63), STONE)
+	_box(Vector3(0, 2.76, 0), Vector3(5.92, 0.28, 3.94), LEAD)
+	_cover(5.92, 3.94, 2.8)
+	_loading_doors(1.76, 2.32, 2.12)
+	for side: int in [-1, 1]:
+		_vent(Vector3(side * 1.93, 1.63, 1.77), 0.87, 0.16, 0.85, EDGE)
+		for end: int in [-1, 1]:
+			var low := Vector3(side * 2.34, 2.88, end * 1.56)
+			var high := Vector3(side * 1.24, 8.08, end * 0.84)
+			_rod(low, high, 0.35, OAK)
+			_box(low, Vector3(0.62, 0.47, 0.62), IRON)
+			_rod(low, Vector3(-low.x * 0.74, 5.39, end * 1.22), 0.17, EDGE)
+			_rod(low.lerp(high, 0.49), Vector3(-high.x, high.y, high.z), 0.18, EDGE)
+			_rod(low, Vector3(high.x, high.y, -high.z), 0.17, BEAM)
+		_wood(Vector3(0, 5.42, side * 1.25), Vector3(4.11, 0.29, 0.29), OAK)
+		_wood(Vector3(side * 1.82, 5.42, 0), Vector3(0.29, 0.29, 2.69), OAK)
+		_wood(Vector3(0, 8.12, side * 0.85), Vector3(3.33, 0.35, 0.36), OAK)
+		_box(Vector3(0, 8.38, side * 0.85), Vector3(0.69, 0.35, 0.46), IRON)
+		_rod(Vector3(1.24, 8.43, side * 1.24), Vector3(1.41, 3.02, side * 1.24), 0.063, IRON)
+	var base := frame
+	frame *= Transform3D(Basis(Vector3.UP, -PI / 2), Vector3.UP * 8.43)
+	_rod(Vector3.LEFT * 1.61, Vector3.RIGHT * 1.61, 0.28, BRONZE)
+	for side: int in [-1, 1]:
+		_wheel(Vector3.RIGHT * side * 1.24, 1.24)
+	frame = base
+	_lantern(Vector3(1.46, 2.22, 2.03))
+
+
+func _loading_doors(z: float, w: float, h: float) -> void:
+	_box(Vector3(0, h * 0.5, z), Vector3(w + 0.21, h + 0.13, 0.17), DARK)
+	for i in 10:
+		_wood(Vector3((i - 4.5) * w / 10, h * 0.5, z + 0.09), Vector3(w * 0.094, h, 0.12), _tone(EDGE))
+	for side: int in [-1, 1]:
+		_rod(Vector3(0, 0.13, z + 0.19), Vector3(side * w * 0.48, h - 0.15, z + 0.19), 0.13, BEAM)
+		for y in [0.25, h - 0.25]:
+			_box(Vector3(side * w * 0.38, y, z + 0.24), Vector3(w * 0.24, 0.095, 0.066), IRON)
+	_wood(Vector3(0, h, z + 0.17), Vector3(w + 0.55, 0.26, 0.29))
+
+
+func _forge() -> void:
+	_bay_posts(4.92, 3.42, 2.86)
+	_cover(5.64, 4.15, 2.99)
+	for i in 8:
+		_box(Vector3(0, 3.42 - 0.135 * i, (i - 3.5) * 0.54), Vector3(5.64, 0.14, 0.64),
+				_tone(LEAD), Basis(Vector3.RIGHT, 0.2))
+	var p := Vector3(-1.39, 0, -0.65)
+	for side: int in [-1, 1]:
+		_box(p + Vector3(side * 0.73, 0.91, 0), Vector3(0.34, 1.88, 1.45), STONE)
+	_box(p + Vector3(0, 1.18, -0.67), Vector3(1.73, 2.48, 0.3), COBBLE)
+	_round(p + Vector3.UP * 2.33, 2.41, 1.23, IRON, "cap")
+	_round(p + Vector3.UP * 4.52, 1.32, 3.54, STONE, "cap")
+	for i in 4:
+		_round(p + Vector3.UP * (3.74 + i * 0.85), 1.29 - i * 0.11, 0.18, IRON)
+	_round(p + Vector3.UP * 6.41, 1.14, 0.24, COBBLE)
+	_round(p + Vector3.UP * 6.54, 0.82, 0.04, DARK)
+
+
 func _scree(site: Dictionary, field: Field) -> void:
 	# Sink the outer talus into the cut shoulders, clear of the tracks.
 	for side: int in [-1, 1]:
@@ -111,10 +173,10 @@ func _scree(site: Dictionary, field: Field) -> void:
 
 func _port(site: Dictionary, field: Field) -> void:
 	_lot(-6.87, -4.38, 0, 3.6)
-	_home(7.35, 4.64, 3.49, ASH, LEAD)
-	_standard(Vector3(-2.34, 2.21, 2.52), 0.91, COOL)
+	_warehouse()
+	_standard(Vector3(0, 2.01, 2.61), 0.81, COOL)
 	_lot(6.28, -4.93, 0, -3)
-	_shed(6.29, 4.62, 3.41, EDGE)
+	_sail_loft()
 	for i in 5:
 		_crate(Vector3(1.15 - i % 3, floorf(i / 3.0) * 0.97, -0.82), 0.97)
 	_figure(Vector3(0.52, 0, 1.53), -20, COOL, Pose.PORTER)
@@ -138,6 +200,7 @@ func _port(site: Dictionary, field: Field) -> void:
 	# Graded apron, a short descent and a T pier on piles.
 	var sea: float = field.water_level - site.origin.y
 	var end := Vector3(0, sea + 0.93, Field.pier_length(site.extra))
+	work_frame = Transform3D(Basis.IDENTITY, end + Vector3.RIGHT * 2.24)
 	var prev := Vector3(0, -0.022, 6.54)
 	var sections: int = Field.PIER_SECTIONS + site.extra
 	for i in sections:
@@ -173,6 +236,51 @@ func _port(site: Dictionary, field: Field) -> void:
 		_hawser(post, cleat, 0.3)
 		_round(post, 0.308, 0.11, OAK)
 		_round(cleat, 0.132, 0.225, IRON)
+
+
+## Narrow stepped gables mark the separate bays of the bonded warehouse.
+func _warehouse() -> void:
+	var base := frame
+	for side: int in [-1, 1]:
+		frame = base.translated_local(Vector3(side * 1.92, 0, 0))
+		var h := 4.08 if side < 0 else 3.48
+		_box(Vector3.UP * h * 0.5, Vector3(3.79, h, 4.62), PARCHMENT if side < 0 else LIME)
+		_box(Vector3.UP * 0.27, Vector3(3.83, 0.64, 4.71), STONE)
+		_gable(3.18, 4.09, h, 2.13, COOL, ASH)
+		for end: int in [-1, 1]:
+			for i in 4:
+				var w := 3.90 - i * 1.04
+				var y := h + i * 0.63
+				_box(Vector3(0, y + 0.31, end * 2.31), Vector3(w, 0.66, 0.29), ASH)
+				_box(Vector3(0, y + 0.64, end * 2.31), Vector3(w + 0.08, 0.14, 0.41), LEAD)
+			_wood(Vector3(0, 2.12, end * 2.34), Vector3(3.81, 0.16, 0.23), COOL)
+			_wood(Vector3(end * 1.84, h * 0.5, 2.31), Vector3(0.18, h, 0.18), EDGE)
+		_loading_doors(2.34, 2.25, 1.97)
+		for j in 3:
+			_window(Vector3((j - 1) * 1.12, 2.79, 2.35), j != 1)
+		_vent(Vector3(0, h + 0.42, 2.5), 0.73, 0.16, 0.82, COOL)
+		_wood(Vector3(0, h + 1.16, 2.83), Vector3(0.21, 0.24, 1.73), BEAM)
+		_rod(Vector3(0, h + 0.62, 2.55), Vector3(0, h + 1.09, 3.31), 0.12)
+		_rod(Vector3(0, h + 1.01, 3.55), Vector3(0, h - 0.46, 3.55), 0.035)
+		_round(Vector3(0, h - 0.48, 3.55), 0.24, 0.31, BRONZE)
+	frame = base
+
+
+func _sail_loft() -> void:
+	_bay_posts(5.84, 4.15, 3.24)
+	_cover(6.47, 4.86, 3.37)
+	# Taut cloth panels span the rafters of the open waterfront store.
+	for i in 12:
+		for side: int in [-1, 1]:
+			var turn := Basis(Vector3.BACK, -side * 0.51)
+			var center := Vector3(side * 1.62, 4.17, (i - 5.5) * 0.404)
+			_wood(center, Vector3(3.74, 0.116, 0.411), PARCHMENT if i % 3 == 0 else COOL, turn)
+	for side: int in [-1, 1]:
+		for end: int in [-1, 1]:
+			_rod(Vector3(side * 3.28, 3.22, end * 2.46), Vector3(0, 5.14, end * 2.46), 0.19, EDGE)
+		_wood(Vector3(0, 4.16, side * 2.14), Vector3(0.18, 1.89, 0.18), OAK)
+	_wood(Vector3(0, 5.14, 0), Vector3(0.25, 0.24, 5.13), EDGE)
+	_lantern(Vector3(-2.38, 2.67, 2.22))
 
 
 func _hawser(a: Vector3, b: Vector3, sag: float) -> void:
@@ -285,6 +393,7 @@ func _floodgate(site: Dictionary, field: Field) -> void:
 			score = fall
 	var y: float = field.water_level - site.origin.y
 	var base := Transform3D(best, Vector3.UP * y)
+	work_frame = base.translated_local(Vector3(3.49, 0.455, -1.88))
 	frame = base
 	# A roofed submerged lane between two parallel retaining walls. Open at
 	# both ends and below the waterline, with a dry ledge on the eastern side.
@@ -338,8 +447,49 @@ func _floodgate(site: Dictionary, field: Field) -> void:
 			_rock(p + Vector3.UP * 0.84, Vector3(1.16, 0.47, 0.95), MOSS)
 			_tuft(p + Vector3.UP * 1.02)
 	_wood(Vector3(-3.42, 0.53, 1.58), Vector3(0.28, 0.28, 4.55), BEAM, Basis(Vector3.RIGHT, 0.25))
+	_aqueduct()
 	_store("fired_shell", Vector3(3.41, 0.63, 1.38))
 	_store("stone", Vector3(0, -0.9, 4.76))
+
+
+## A broken watercourse runs at right angles to the surviving lock.
+## The lost end exposes the masonry channel and its mineral tide marks.
+func _aqueduct() -> void:
+	var base := frame
+	frame = base * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-2.46, 0, -0.37))
+	for i in 3:
+		var x := (i - 1) * 2.67
+		var h := 5.58 if i != 0 else 2.09
+		_box(Vector3(x, -2.09, 0), Vector3(1.28, 4.24, 1.53), COOL)
+		for j in ceili(h / 0.71):
+			var p := Vector3(x, 0.36 + 0.71 * j, 0)
+			_put("block", p, Vector3(1.22 if j % 3 == 0 else 1.05, 0.72, 1.48), _tone(COBBLE))
+		if i == 0:
+			_rock(Vector3(x, h + 0.12, 0), Vector3(1.44, 0.57, 1.41), MOSS)
+			continue
+		_box(Vector3(x, 5.64, 0), Vector3(1.42, 0.29, 1.82), ASH)
+		for side: int in [-1, 1]:
+			_rod(Vector3(x, 1.3, side * 0.57), Vector3(x, 0.3, side * 1.17), 0.36, STONE)
+	for bay in 2:
+		for j in range(4 if bay == 0 else 11):
+			var turn := Basis(Vector3.BACK, (j + 0.5) * PI / 11)
+			var p := Vector3((bay - 0.5) * 2.67, 5.78, 0) + turn.x * 1.33
+			_box(p, Vector3(0.71, 0.49, 1.39), _tone(ASH), turn)
+	for x in [0.0, 2.67]:
+		_box(Vector3(x, 6.57, 0), Vector3(0.89, 1.62, 1.42), COBBLE)
+		_box(Vector3(x, 7.17, 0), Vector3(1.58, 0.47, 1.41), STONE)
+	for i in 7:
+		var p := Vector3(-0.56 + i * 0.64, 7.53, 0)
+		_put("block", p, Vector3(0.66, 0.38, 1.91), _tone(STONE))
+		for side: int in [-1, 1]:
+			if i == 0 or (side == 1 and i < 3):
+				continue
+			var lip := p + Vector3(0, 0.43, side * 0.7)
+			_box(lip, Vector3(0.64, 0.49, 0.36), _tone(ASH))
+			if (i + side) % 3 == 0:
+				_rock(lip + Vector3.UP * 0.27, Vector3(0.86, 0.29, 0.65), MOSS)
+				_tuft(lip + Vector3.UP * 0.32)
+	frame = base
 
 
 func _sluice() -> void:

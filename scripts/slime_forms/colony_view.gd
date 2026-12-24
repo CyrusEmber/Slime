@@ -61,7 +61,7 @@ func setup(at: Vector3, bag: Node3D) -> void:
 	_add_card(stack, _summary, 16)
 	_help.name = "Controls"
 	_add_card(stack, _help, 14)
-	_help.text = "WASD  Move     Space  Jump\nE  Take     Q  Drop     C  Eat     G  Kiln\nX  Core     V  Bowl     B  Bag\nTab  Forms   ·   Water + Ctrl  Squeeze\nWater   ·   LMB  Whip     RMB  Marble"
+	_help.text = "WASD  Move     Space  Jump\nE  Take     Q  Drop     C  Eat     G  Kiln\nX  Core     V  Bowl     B  Bag\nTab  Forms   ·   Water + Ctrl  Squeeze\nPrimitive   ·   RMB  Tap / hold to pounce\nMMB  Hold to guard, release on hit\nWater   ·   LMB  Whip     RMB  Marble"
 	_card(_hint, Control.PRESET_CENTER_TOP, Vector2(0, 108), 17)
 
 
@@ -78,7 +78,7 @@ func _process(_delta: float) -> void:
 	if elapsed_usec < 250_000:
 		return
 	var frame_ms := elapsed_usec / 1000.0 / _frames
-	_performance.text = (
+	_performance.text = tr(
 		"FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms"
 	) % [
 		roundi(1000.0 / frame_ms), frame_ms,
@@ -193,10 +193,33 @@ func draw_core(material: ShaderMaterial, center: Vector3, volume: float, mature:
 	material.set_shader_parameter("cargo_sphere", Vector4(point.x, point.y, point.z, radius))
 
 
-func refresh(hint: String, preview: bool, mature: bool, home: bool, following: bool,
+## Hide the world label only when a nearer companion covers its text.
+func clear_faces(residents: Array) -> void:
+	var alpha := 1.0 if _label_clear(residents) else 0.0
+	if _sign.modulate.a != alpha:
+		_sign.modulate.a = alpha
+		_sign.outline_modulate.a = alpha
+
+
+func _label_clear(residents: Array) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	if residents.is_empty() or camera == null:
+		return true
+	var label := camera.to_local(_sign.global_position)
+	for child in residents:
+		var face := camera.to_local(child.global_position)
+		if face.z >= -0.01 or face.z <= label.z:
+			continue
+		var delta := face - label * (face.z / label.z)
+		if absf(delta.x) < 0.95 and absf(delta.y) < child._body.scale.y + 0.08:
+			return false
+	return true
+
+
+func refresh(hint: String, preview: bool, mature: bool, home: int, capacity: int,
 		ready_bowl: bool, full: bool, grown: bool, counts: Dictionary) -> void:
-	_summary.text = "Core %s    ·    Home %d/1    ·    Follow %d/1\nSunberry  %d     Clay  %d     Shell  %d" % [
-			"II" if mature else "I", int(home), int(following),
+	_summary.text = tr("Core %s    ·    Home %d/%d\nSunberry  %d     Clay  %d     Shell  %d") % [
+			"II" if mature else "I", home, capacity,
 			counts.get("berry", 0), counts.get("clay", 0), counts.get("fired_shell", 0)]
 	_hint.visible = not hint.is_empty()
 	if _hint.text != hint:
