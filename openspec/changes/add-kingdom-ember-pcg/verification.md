@@ -9,7 +9,7 @@ The runtime has one eclipsed sun. Its 11.8° disc and two dark-gold arcs follow 
 | Geometry | 3,646 triangles in the reduced ring and 2,400 in the sphere. The two arcs retain their open southwest quarter. |
 | Heraldry | The gables and banners use the shared standard A mesh. Its double flame belongs to the human crest. |
 | Gameplay | Seed 2485 exercised the mainland opening, single response, return and Water revisit. The mainland test scripts and spawn logic belong to the companion change. |
-| Visual review | [Latest paired captures and measurements](#reduced-eclipse-and-atmospheric-light--2026-12-24). The folders under `screenshots/review` stay local. |
+| Visual review | [Latest paired captures and measurements](#reduced-eclipse-and-atmospheric-light). The folders under `screenshots/review` stay local. |
 | Pending | [Fourth-ring playtest and expansion agreement](#decision-still-open). The earlier depths failure is recorded under [checks](#checks). |
 
 The dated sections preserve earlier experiments and their test results. The loose fragments, second light at night and earlier solar elevations were superseded.
@@ -135,7 +135,7 @@ Headless kingdom_ember passed with radial bounds, open gap, normals and determin
 
 ## Eclipsed sun and first sight · 2026-12-24
 
-The daylight sphere subtends 11.8 degrees. The rig uses one direction for its position, the directional light and the moving shadows. This intermediate version still had a moon. The [nightfall round](#extended-streamers-and-moonless-night--2026-12-24) removed it. The cave axis establishes west for each mainland map. Legacy plans without a cave use the gate approach. The clock runs during the crawl.
+The daylight sphere subtends 11.8 degrees. The rig uses one direction for its position, the directional light and the moving shadows. This intermediate version still had a moon. The [nightfall round](#extended-streamers-and-moonless-night) removed it. The cave axis establishes west for each mainland map. Legacy plans without a cave use the gate approach. The clock runs during the crawl.
 
 * 自定义对比 20261224-171851-ember-orbit uses test_kingdom_ember_capture.gd mode eclipse with the project sky, seed 173, the same clear weather and an accelerated 06:00–24:00 camera sweep. Compared six paired views and checked 1920 × 1080, 24 fps, 4 s, seeks 0/47/95. The separate Forward+ probe passed paired brightening, recovery and blocked/unblocked sparks.
 * 自定义对比 20261224-172551-ember-lip uses test_mainland_play.gd -- --real --lip with an output directory. Both runs use seed 2485, the actual follow camera and fixed 60 fps. Rendering resumes at the lip for the last 48 frames. Compared 1920 × 1080 clips at 4/24/47 and verified board discovery and seeking. These are fixed-step captures, not frame-time benchmarks. Starting at 18:00 put the sun about 5 degrees past the capital. At 17:40 the normal crawl reaches the view at 17:59:45, within 0.063 degrees of the intended azimuth. The second pass also reduced cloud wash over the dark disc.
@@ -149,7 +149,7 @@ The metal mode of test_kingdom_ember_capture.gd tracks the light at 22° vertica
 
 The headless kingdom_ember and island_lighting tests passed. The Forward+ probe measured shell luminance 0.277 → 0.381 → 0.500 → 0.275. Paired pulse and both depth probes passed. Resource and strict OpenSpec checks passed. Project verification stopped on four missing audio translations at scripts/audio/sound_mix.gd:4. doc_drift reported three unowned scripts outside this change.
 
-## Extended streamers and moonless night · 2026-12-24
+## Extended streamers and moonless night
 
 The 18:00 elevation increased from 16° to 21°. The initial mainland orbit pitch changed from 9° to 2° to keep the ring and core in frame. The disc remains 11.8° across. Wider views spread and brighten the two plasma fans. The solar key now stays below the horizon at night with zero energy outside weather flashes. Ambient fill remains at 42% of the weather profile at midnight.
 
