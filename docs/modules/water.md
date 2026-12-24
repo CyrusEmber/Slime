@@ -52,6 +52,8 @@ owner_files:
 
 The Island preset maps the imported default scene layer to the dedicated shore layer (mask 2) for optional planar reflections. On each mirror refresh the camera passes its sampled plane height and the viewer's side to the island's sand, rock, bark and frond materials. Reflections keep geometry on the viewer's side of the plane. The wet-stone and scorch references stay at the configured water level. The main camera excludes mirror-only geometry. Other Crest profiles retain their imported masks. Check the reflection from both sides and the mirror toggle with `python tools/capture.py --fixed-fps 60 --script res://tests/test_island_lighting.gd`.
 
+The valley shares the island mirror plane. Its ground, tree and rock cover, sedges, masonry and timber batches appear in both the normal and shore layers. The last two use dedicated variants of the village finishes. `tests/test_valley_play.gd` checks the actual batches, clipping registration and wet weather parameters on a rendering device.
+
 Island's water panel offers **Planar** 0 (off by default), 1 (imported refresh schedule) and 2 (Eco). At a fixed view Eco reuses the mirrored image and clipping plane for at most one frame. The height tolerance is the smaller of 1 cm and 2% of the eye's distance above or below the water. Moving the camera, changing the field of view or target size, crossing the surface or re-enabling the mirror requests a fresh image at the original resolution. Waves and surface shading continue every frame. Other profiles retain the 0/1 control.
 
 The [island generator](islet-environment.md) binds water to the camera and player.
@@ -169,6 +171,10 @@ The lake and river use directional normal detail and small broken highlights aft
 F5 starts the game in the 2048 m square play area. Travel retains the camera, player state, inventory and current global water preset. **Go** moves the player to Home, Beach, Lake, River, any of the eight sample districts or one of the 22 examples. **Drive boat** takes control of the player boat with W/S for thrust and A/D for steering. **Leave helm** returns control to the slime. Distant actors pause outside the active area. Their nodes stay in the world.
 
 Lake shares the ocean surface and water level. The terrain encloses the basin. Crest excludes incident waves, current and foam inside the lake before adding local wakes. The surface uses bed depth for its green tint. Check the lake bank and still water with `tools/check_ocean_regions.gd`.
+
+The river valley uses the same sea datum with a separate 833 × 833 bed, current and shelter field sampled at 0.5 m on the mainland. The 128 m island Beach grid keeps its 1024 × 1024 samples. The standalone 32 m River reach keeps its 512 × 512 solver. On valley maps the example districts and River move together by −544 m along Z. Their demonstration geometry stays out of the kingdom view while the shared ocean remains active. F3 travel and boat control reveal the examples. Older island drafts retain their original coordinates.
+
+F7 publishes an immutable copy of the mainland bed when grading changes. The render thread updates just the first optional bed in the existing map buffer. The unchanged island map and other districts keep their offsets. A GPU run of `tests/test_valley_editor.gd` compares the stored bytes with the generated field after removing and restoring the old lock.
 
 **Apply to ocean** selects Island or one of the 30 imported configurations without moving the player. It rebuilds the GPU fields. Depth and Flow remain available for Beach and River. Local sample inputs retain their district coordinates. To see a specific effect such as Waterfall, select the matching destination and water configuration. The original [implementation record](../../openspec/changes/archive/2026-12-15-add-parametric-water/implementation.md#standalone-scenes) lists conversion limits.
 

@@ -1,0 +1,26 @@
+{
+  "max_cut_db": 1.8,
+  "band_delta_db": {
+    "85": -1.352,
+    "88": -1.455,
+    "100": -1.491
+  },
+  "duration": 120,
+  "positions_db": {
+    "banjo": 3.5,
+    "clarinet": -1.0,
+    "violin": 1.5,
+    "violin2": -1.5
+  },
+  "trim_db": 0.18,
+  "flac": {
+    "LUFS": -19.5,
+    "true_peak_dBTP": -4.11,
+    "mono_dB": -2.0706910385332553
+  },
+  "mp3": {
+    "LUFS": -19.5,
+    "true_peak_dBTP": -4.09,
+    "mono_dB": -2.070821874786549
+  }
+}

@@ -53,10 +53,21 @@ func _shot(label: String) -> void:
 		_check(label, image.save_png(folder + "phase3_" + label + ".png") == OK)
 
 
-func _run() -> void:
+## The kingdom map starts at the gate. These scenarios exercise the den,
+## its crawl slot and the routes that begin at the original home checkpoint.
+func _start_at_den() -> Node:
 	var entry := preload("res://scenes/play_test.tscn").instantiate()
 	root.add_child(entry)
 	current_scene = entry
+	var course: Node3D = entry.get_node("Islet").course
+	var player: Node3D = course.player_state
+	player.checkpoint = course.origin + course._vector(course._den.spawn)
+	player.spawn(player.form_id, player.checkpoint)
+	return entry
+
+
+func _run() -> void:
+	var entry := _start_at_den()
 	await _ticks(5)
 	var island := entry.get_node("Islet")
 	var route: Node3D = island.course

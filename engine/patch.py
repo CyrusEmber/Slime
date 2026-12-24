@@ -17,6 +17,16 @@ def include(name, folder=physics):
     return '#include "' + Path(os.path.relpath(base / "native" / name, folder)).as_posix() + '"'
 
 
+serial_dispatch = """for (uint i = inThreadIndex; i < num_soft_bodies; i += ioContext->GetMaxConcurrency())
+    {
+        auto *contexts = ioContext->mSoftBodyUpdateContexts;
+        if (contexts[i].mSlimeLeader == int(i))
+            SlimeContactGroup::Solve(contexts, num_soft_bodies, i, *this, inThreadIndex);
+    }
+
+    """
+
+
 changes = [
     # After driver shutdown there is no next mix to retire fading or paused streams.
     (root / "servers/audio/audio_server.cpp",
@@ -44,6 +54,22 @@ changes = [
     });
     """),
     (adapter, '#include "jolt_soft_body_3d.h"', include("snapshot.h", adapter.parent) + "\n"),
+    (adapter, "jolt_body->AddForce(to_jolt(gravity) * mass);",
+     "static_cast<JPH::SoftBodyMotionProperties &>(*jolt_body->GetMotionPropertiesUnchecked()).mSlimePlayer.gravity_force = to_jolt(gravity) * mass;\n\t"),
+    (soft / "SoftBodyMotionProperties.cpp", "float prev_v_normal = prev_v.Dot(contact_normal);",
+     """// Normal velocity has just been removed. Measure before restitution.
+                        if (!mSlimePlayer.targets.empty() && contact_normal.GetY() > 0.55f)
+                        {
+                            const float scale = 1.0f / (v.mInvMass * inContext.mDeltaTime);
+                            const Vec3 tangent = (v.mVelocity - v_tangential) * scale;
+                            const float support = projected_distance / dt * scale;
+                            const bool uphill = mSlimePlayer.shear_direction.GetY() > 0.0f && contact_normal.GetY() < 1.0f;
+                            mSlimePlayer.floor_friction += inContext.mCenterOfMassTransform.Multiply3x3(tangent);
+                            mSlimePlayer.floor_support += inContext.mCenterOfMassTransform.Multiply3x3(contact_normal * support);
+                            mSlimePlayer.floor_grip += cs.mFriction * (uphill ? mSlimePlayer.uphill_grip : 1.0f) * support;
+                            mSlimePlayer.floor_usage += tangent.Length();
+                        }
+                        """),
     (soft / "SoftBodyMotionProperties.cpp", "// Apply restitution (equation 35)\n\t\t\t\t\t\tv.mVelocity -= v_normal;",
      """if (!mSlimePlayer.targets.empty() && contact_normal.GetY() > 0.55f)
                         {
@@ -95,6 +121,8 @@ changes = [
     """),
     (adapter, "return settings;", include("reference.inc", adapter.parent) + "\n\t"),
     (soft / "SoftBodyUpdateContext.h", "// Input", "int mSlimeLeader = -1;\n\t"),
+    (soft / "SoftBodyUpdateContext.h", "/// Describes progress in the current update",
+     "uint mSlimeQueryMembers = 0;\n\tatomic<uint> mSlimeQueriesDone { 0 };\n\t"),
     (soft / "SoftBodyUpdateContext.h", "// State of the update", "atomic<uint> mSlimeClaims { 0 };\n\t"),
     (soft / "SoftBodyMotionProperties.h", "/// Initialize the soft body motion properties", """Array<uint> mSlimePartners;
     Array<uint32> mSlimeTrace;
@@ -110,14 +138,8 @@ changes = [
     (system, "// We're ready to collide the first soft body",
      "SlimeContactGroup::Prepare(ioContext->mSoftBodyUpdateContexts, ioContext->mNumSoftBodies, *this);\n\t"),
     (system, "// Keep running partial updates until everything has been updated",
-     """for (uint i = inThreadIndex; i < num_soft_bodies; i += ioContext->GetMaxConcurrency())
-    {
-        auto *contexts = ioContext->mSoftBodyUpdateContexts;
-        if (contexts[i].mSlimeLeader == int(i))
-            SlimeContactGroup::Solve(contexts, num_soft_bodies, i, *this, inThreadIndex);
-    }
-
-    """),
+     "SlimeContactGroup::Dispatch(ioContext->mSoftBodyUpdateContexts, num_soft_bodies, "
+     "*this, inThreadIndex, ioContext->GetMaxConcurrency());\n\n\t"),
     (system, "// To avoid trashing the cache too much, we prefer to stick to one soft body until we cannot progress it any further",
      """if (sb_ctx.mSlimeLeader >= 0)
             {
@@ -133,10 +155,16 @@ changes = [
 
 def apply(reverse):
     sources = {}
+    solver = soft / "SoftBodyMotionProperties.cpp"
+    # Upgrade both the contact response and its force readout in existing builds.
+    sources[solver] = solver.read_bytes().replace(
+        b"cs.mFriction * (uphill ? 1.25f : 1.0f)",
+        b"cs.mFriction * (uphill ? mSlimePlayer.uphill_grip : 1.0f)")
     # Upgrade checkouts that already contain the original job hook.
     previous = b"SlimeContactGroup::Solve(contexts, num_soft_bodies, i, *this);"
     current = b"SlimeContactGroup::Solve(contexts, num_soft_bodies, i, *this, inThreadIndex);"
     sources[system] = system.read_bytes().replace(previous, current)
+    sources[system] = sources[system].replace(serial_dispatch.encode(), b"")
     sources[system] = sources[system].replace(b"SlimeContactGroup::Finish(*sb_ctx);",
                                            b"SlimeContactGroup::Finish(*sb_ctx, GetBodyInterfaceNoLock());")
     for file, anchor, hook in changes:
@@ -152,7 +180,18 @@ def apply(reverse):
         elif h+a not in src:
             src = src.replace(a, h+a)
         sources[file] = src
-    solver = soft / "SoftBodyMotionProperties.cpp"
+    # Only the walking stroke has an uphill shear axis. Keep the original
+    # no-slip clamp and material friction, including frictionless surfaces.
+    friction = b"v.mVelocity -= v_tangential * min(cs.mFriction * projected_distance / (v_tangential_length * dt), 1.0f);"
+    grip = b"""{
+                            const bool uphill = mSlimePlayer.shear_direction.GetY() > 0.0f &&
+                                    contact_normal.GetY() > 0.55f && contact_normal.GetY() < 1.0f;
+                            const float friction = cs.mFriction * (uphill ? mSlimePlayer.uphill_grip : 1.0f);
+                            v.mVelocity -= v_tangential * min(friction * projected_distance / (v_tangential_length * dt), 1.0f);
+                        }"""
+    if sources[solver].count(friction) + sources[solver].count(grip) != 1:
+        raise ValueError("Check upstream static friction response")
+    sources[solver] = sources[solver].replace(grip, friction) if reverse else sources[solver].replace(friction, grip)
     original = b"mSettings->mEdgeConstraints.data()"
     dynamic = b"(mCage.edges.empty() ? mSettings->mEdgeConstraints : mCage.edges).data()"
     content = sources[solver]
@@ -165,6 +204,17 @@ def apply(reverse):
     if sources[solver].count(volume) + sources[solver].count(signed) != 1:
         raise ValueError("Check upstream volume sign convention")
     sources[solver] = sources[solver].replace(signed, volume) if reverse else sources[solver].replace(volume, signed)
+    # A derived GDScript's final reference can own the next script in the
+    # intrusive list. Advance only after releasing that reference.
+    language = root / "modules/gdscript/gdscript.cpp"
+    advance = b"\t\ts = s->next();\n\t}\n\tscript_list.clear();\n\tfunction_list.clear();"
+    drain = (b"\t\ts->remove_from_list();\n"
+             b"\t\tscr.unref(); // May destroy the next script as well.\n"
+             b"\t\ts = script_list.first();\n\t}\n\tfunction_list.clear();")
+    content = language.read_bytes()
+    if content.count(advance) + content.count(drain) != 1:
+        raise ValueError("Check upstream GDScriptLanguage::finish traversal")
+    sources[language] = content.replace(drain, advance) if reverse else content.replace(advance, drain)
     apply_sun(root, sources, reverse)
     for path, src in sources.items():
         if path.read_bytes() != src:

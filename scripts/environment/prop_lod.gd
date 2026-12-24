@@ -12,6 +12,48 @@ const MARGIN := 0.09
 const SHADOW_MARGIN := 0.10
 const SHADOW_SPREAD := 0.025
 
+# A plane clips every instance along the same ray. Keep its rate in
+# double precision so a grazing caster crosses the same LOD boundary.
+class ShadowSweep:
+	var planes: Array[Plane]
+	var sunlight: Vector3
+	var axes := PackedVector3Array()
+	var speeds := PackedFloat64Array()
+
+	func _init(view: Array[Plane], light: Vector3) -> void:
+		planes = view
+		sunlight = light
+		for plane in planes:
+			var axis := plane.normal.abs()
+			axes.append(axis)
+			speeds.append(plane.normal.dot(light) - SHADOW_SPREAD * axis.dot(Vector3.ONE))
+
+	func first_entry(box: AABB, floor_y: float) -> float:
+		# Sweep the caster to the seabed. Each plane clips the possible travel interval.
+		if sunlight.y >= -0.000001:
+			return 0.0
+		var first := 0.0
+		var last := maxf(0.0, (box.end.y - floor_y) / -sunlight.y)
+		var center := box.get_center()
+		var half_size := box.size * 0.5 + Vector3.ONE * SHADOW_MARGIN
+		for i in planes.size():
+			var plane := planes[i]
+			var axis := axes[i]
+			var gap := plane.distance_to(center) - half_size.dot(axis)
+			# The penumbra grows along the ray. Its full seabed width only applies at the end.
+			var speed := speeds[i]
+			if absf(speed) < 0.000001:
+				if gap > 0.0:
+					return INF
+			elif speed > 0.0:
+				last = minf(last, -gap / speed)
+			else:
+				first = maxf(first, -gap / speed)
+			if first > last:
+				return INF
+		return first
+
+
 class Batch:
 	var multi: MultiMesh
 	var levels: Array[ArrayMesh]
@@ -38,13 +80,16 @@ class Batch:
 			slot = active.find(index, slot + 1)
 
 	func filter_visible(view: Array[Plane], sun: Vector3, floor_y: float) -> void:
+		filter_sweep(ShadowSweep.new(view, Vector3.DOWN if main_view_only else sun), floor_y)
+
+	func filter_sweep(sweep: ShadowSweep, floor_y: float) -> void:
 		var count := 0
-		shadow_direction = Vector3.DOWN if main_view_only else sun
+		shadow_direction = sweep.sunlight
 		for i in boxes.size():
 			if not inspection_mask.is_empty() and inspection_mask[i]:
 				continue
 			var floor_height := boxes[i].end.y if main_view_only else floor_y
-			var entry := first_contribution(boxes[i], view, shadow_direction, floor_height)
+			var entry := sweep.first_entry(boxes[i], floor_height)
 			if entry == INF:
 				continue
 			shadow_entry[i] = entry
@@ -63,28 +108,7 @@ class Batch:
 		return first_contribution(box, planes, sunlight, floor_y) != INF
 
 	static func first_contribution(box: AABB, planes: Array[Plane], sunlight: Vector3, floor_y: float) -> float:
-		# Sweep the caster to the seabed. Each plane clips the possible travel interval.
-		if sunlight.y >= -0.000001:
-			return 0.0
-		var first := 0.0
-		var last := maxf(0.0, (box.end.y - floor_y) / -sunlight.y)
-		var center := box.get_center()
-		var half_size := box.size * 0.5 + Vector3.ONE * SHADOW_MARGIN
-		for plane in planes:
-			var axis := plane.normal.abs()
-			var gap := plane.distance_to(center) - half_size.dot(axis)
-			# The penumbra grows along the ray. Its full seabed width only applies at the end.
-			var speed := plane.normal.dot(sunlight) - SHADOW_SPREAD * axis.dot(Vector3.ONE)
-			if absf(speed) < 0.000001:
-				if gap > 0.0:
-					return INF
-			elif speed > 0.0:
-				last = minf(last, -gap / speed)
-			else:
-				first = maxf(first, -gap / speed)
-			if first > last:
-				return INF
-		return first
+		return ShadowSweep.new(planes, sunlight).first_entry(box, floor_y)
 
 	func update(eye_plane: Plane, scale: float, orthogonal: bool) -> void:
 		var fraction := 0.0
@@ -200,7 +224,9 @@ func _process(_delta: float) -> void:
 	var floor_y := float(get_parent().RINGS.back()[1]) - SHADOW_MARGIN
 	var eye_plane := Plane(-pose.basis.z, pose.origin)
 	var orthogonal := camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	var sunlight := ShadowSweep.new(view, sun)
+	var main_view := ShadowSweep.new(view, Vector3.DOWN)
 	for batch in batches:
-		batch.filter_visible(view, sun, floor_y)
+		batch.filter_sweep(main_view if batch.main_view_only else sunlight, floor_y)
 		if batch.levels.size() > 1:
 			batch.update(eye_plane, projection.y.y * 0.5, orthogonal)

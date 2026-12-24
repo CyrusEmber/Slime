@@ -2,9 +2,7 @@ extends "res://tests/test_phase_three.gd"
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := _start_at_den()
 	await _ticks(45)
 	var route: Node3D = entry.get_node("Islet").course
 	var state: Node3D = route.player_state

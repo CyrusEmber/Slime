@@ -3,6 +3,7 @@ extends Control
 ## F7. The editor projects onto the island's water plane, in world metres.
 const Rules = preload("res://scripts/gen/poi_regions.gd")
 const KingdomTour = preload("res://scripts/kingdom_tour.gd")
+const ValleyMap = preload("res://scripts/pcg/valley_map.gd")
 const Palette = preload("res://scripts/gm_theme.gd")
 const COLORS := {"fixed": Palette.MINT, "chance": Color("ffd48c"), "weighted": Palette.BLUE,
 		"gradient": Color("c7eb8b"), "exclude": Color("ffa190")}
@@ -13,6 +14,8 @@ var selected := -1
 var _island: Node3D
 var _camera: Camera3D
 var _previous: Transform3D
+var _projection: Camera3D.ProjectionType
+var _camera_size: float
 var _start := Vector2.INF
 var _end := Vector2.INF
 var _reshape := false
@@ -23,8 +26,12 @@ var _opener: HBoxContainer
 var _tour: KingdomTour
 var _result_label: Label
 var _odds_label: Label
+var _focus_button: Button
+var _trial_button: Button
 var _dragging_slider := false
 var _tags: Array[Dictionary] = []
+var _map := ValleyMap.new()
+var _panning := false
 
 
 func setup(island: Node3D) -> void:
@@ -35,6 +42,7 @@ func setup(island: Node3D) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	resized.connect(_layout)
 	theme = Palette.build(15)
+	add_child(_map)
 	_panel.add_theme_stylebox_override("panel", Palette.box(Palette.PANEL, 15, 15, 14, Palette.LINE))
 	add_child(_panel)
 	var scroll := ScrollContainer.new()
@@ -56,8 +64,66 @@ func setup(island: Node3D) -> void:
 		_button(_opener, "F7   开始试玩", start_play)
 
 
+func _working_view() -> Dictionary:
+	if not plan.valley:
+		return {}
+	return {"selected": selected, "center": _map.center, "span": _map.span,
+			"terrain_seed": plan.valley.terrain_seed}
+
+
 func start_play() -> void:
-	_island.switch_pcg(plan, true)
+	_island.switch_pcg(plan, true, -1, _working_view())
+
+
+func _trial() -> void:
+	if selected >= 0 and plan.valley and plan.valley.routes.access.has(plan.regions[selected].id):
+		_island.switch_pcg(plan, true, plan.regions[selected].id, _working_view())
+
+
+func _apply_terrain(text: String) -> void:
+	var value := text.strip_edges()
+	if value.length() > 10 or not value.is_valid_int() or value.to_int() < 0 or value.to_int() > Rules.MAX_DRAFT_INT:
+		_message("地形种子须为 0 到 2147483647 的整数，当前地图未改变")
+		return
+	var number := value.to_int()
+	if number == plan.valley.terrain_seed:
+		_message("当前地形种子已是 %d" % number)
+		return
+	# Keep the outgoing scene and Crest bed on their own plan until the
+	# replacement is ready. Reuse the draft parser, including lock validation.
+	var draft: Dictionary = plan.draft()
+	draft.valley.terrain_seed = number
+	var next := Rules.new()
+	if not next.parse(draft):
+		_message("布局无效，已保留当前地图")
+		return
+	_message("正在生成地形 %d…" % number)
+	_island.switch_pcg(next, false, -1, _working_view())
+
+
+func restore_view(view: Dictionary) -> void:
+	_select(view.selected)
+	_view(view.center, view.span)
+	if view.terrain_seed != plan.valley.terrain_seed:
+		_message("地形 %d 已生成，区域设置已保留" % plan.valley.terrain_seed)
+
+
+func _load_plan(path: String, success: String) -> void:
+	var loaded := Rules.new()
+	loaded.valley = plan.valley
+	if not loaded.read_file(path):
+		_message("文件不存在或布局无效，已保留当前地图")
+		return
+	if loaded.valley != plan.valley and _island.has_node("Water/Sea"):
+		# A different bed needs a fresh simulation. The outgoing editor still
+		# renders this frame, so keep its regions paired with their own rolls.
+		_island.switch_pcg(loaded, false)
+		return
+	plan = loaded
+	_island.pcg_plan = plan
+	selected = 0
+	_reshape = false
+	_refresh(success)
 
 
 func handle_key(key: Key) -> bool:
@@ -88,12 +154,21 @@ func toggle() -> void:
 		_opener.visible = not visible
 	_start = Vector2.INF
 	_reshape = false
+	_panning = false
 	if visible:
 		_previous = _camera.transform
+		_projection = _camera.projection
+		_camera_size = _camera.size
 		_layout()
 		_controls()
 	else:
+		_restore_lens()
 		_camera.transform = _previous
+
+
+func _restore_lens() -> void:
+	_camera.projection = _projection
+	_camera.size = _camera_size
 
 
 func _layout() -> void:
@@ -106,12 +181,21 @@ func _layout() -> void:
 	var tangent := tan(deg_to_rad(_camera.fov * 0.5))
 	var distance := maxf(132.0, 85.0 * size.y / (2.0 * usable * tangent))
 	var target := Vector3(-10.0, 0, 2.8)
+	_restore_lens()
 	if distance > 132.0:
 		target.x = -26.0 + (size.x - usable) * 42.5 / usable
 	if plan.regions.any(func(zone): return zone.get("full_size", false)):
 		distance = maxf(60.0, 60.0 * size.y / usable) / tangent
 		target = Vector3(-35.0 + (size.x - usable) * distance * tangent / size.y, 0, -12)
+	if plan.valley:
+		# Orthographic projection keeps a summit and a bank under the same
+		# cursor at any zoom. Keep the eye safely above all ridge tops.
+		_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_camera.size = _map.span * maxf(1.0, size.y / usable)
+		distance = maxf(72, _camera.size / (2.0 * tangent))
+		target = Vector3(_map.center.x + (size.x - usable) * _camera.size * 0.5 / size.y, 0, _map.center.y)
 	_camera.look_at_from_position(target + Vector3.UP * distance, target, Vector3.FORWARD)
+	_map.project(size, Rect2(_world(Vector2.ZERO), _world(size) - _world(Vector2.ZERO)))
 	queue_redraw()
 
 
@@ -126,6 +210,9 @@ func _pixel(at: Vector2) -> Vector2:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if plan.valley and _navigate(event):
+		accept_event()
+		return
 	if event is InputEventMouseMotion and _start.is_finite():
 		_end = event.position
 		queue_redraw()
@@ -139,6 +226,37 @@ func _gui_input(event: InputEvent) -> void:
 			_start = Vector2.INF
 			_finish(start, event.position)
 			queue_redraw()
+
+
+func _navigate(event: InputEvent) -> bool:
+	if _start.is_finite():
+		return false
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
+		_panning = event.pressed
+		return true
+	if event is InputEventMouseMotion and _panning:
+		_pan(_world(event.position - event.relative) - _world(event.position))
+		return true
+	if event is InputEventMouseButton and event.pressed and event.button_index in [
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var anchor := _world(event.position)
+		_map.span = clampf(_map.span * (0.8 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.25), 22, ValleyMap.FIT)
+		_layout()
+		_pan(anchor - _world(event.position))
+		return true
+	return false
+
+
+func _pan(delta: Vector2) -> void:
+	var bounds := Rules.Valley.BOUNDS
+	_map.center = (_map.center + delta).clamp(bounds.position, bounds.end)
+	_layout()
+
+
+func _view(at: Vector2, width: float) -> void:
+	_map.center = at
+	_map.span = width
+	_layout()
 
 
 func _finish(start: Vector2, end: Vector2) -> void:
@@ -155,6 +273,9 @@ func _finish(start: Vector2, end: Vector2) -> void:
 					break
 		return
 	var area := Rect2(_world(start), at - _world(start)).abs()
+	if plan.valley and not Rules.Valley.BOUNDS.encloses(area):
+		_message("请在 512 × 512 米的地图边界内圈选")
+		return
 	if area.size.x < 1.0 or area.size.y < 1.0:
 		_message("圈选范围至少 1 × 1 米")
 		return
@@ -183,6 +304,8 @@ func _select(index: int) -> void:
 func _refresh(message := "") -> void:
 	selected = clampi(selected, 0, plan.regions.size() - 1) if not plan.regions.is_empty() else -1
 	_island.inspection_props.preview_regions(plan)
+	_map.refresh(_island, plan.valley)
+	_layout()
 	_controls()
 	if not message.is_empty():
 		_message(message)
@@ -217,6 +340,12 @@ func _focus() -> void:
 		return
 	var point := Rules.center_of(zone)
 	var span := Rules.radii(zone)
+	if plan.valley:
+		for site in plan.valley.sites:
+			if site.id == zone.id:
+				point = site.at
+				span = site.bounds.size * 0.5
+				break
 	var center := Vector3(point.x, _island.height_at(point.x, point.y) + 0.7, point.y)
 	var offset := Vector3(-0.22, 0.76, 0.68).normalized() * maxf(5, maxf(span.x * 3, span.y * 4.3))
 	toggle()
@@ -302,6 +431,7 @@ func _slider(zone: Dictionary, key: String, title: String) -> void:
 func _apply_slider(zone: Dictionary) -> void:
 	# Preserve keyboard focus and the mouse grab. A drag may emit its first value before drag_started.
 	_island.inspection_props.preview_regions(plan)
+	_map.refresh(_island, plan.valley)
 	_describe(zone)
 	queue_redraw()
 
@@ -317,34 +447,56 @@ func _controls() -> void:
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	_button(row, "P  返回", toggle)
 	_button(_fields, "F7   开始试玩", start_play)
+	if plan.valley:
+		row = _row()
+		_button(row, "全图", _view.bind(Rules.Valley.BOUNDS.get_center(), ValleyMap.FIT))
+		var capital := Vector2(-35, -12)
+		for site in plan.buildings:
+			if site.get("full_size", false):
+				capital = site.bounds.get_center() + Vector2.DOWN * 10.0
+				break
+		_button(row, "王城", _view.bind(capital, 120.0))
+		if selected >= 0:
+			var edit := plan.regions[selected]
+			_button(row, "定位选区", _view.bind(Rules.center_of(edit), clampf(maxf(edit.rx, edit.rz) * 2.8, 32, 146)))
+		_label(_fields, "河谷王国    512 × 512 米    ·    64 米网格", Palette.MINT)
+		_terrain_controls()
 	row = _row()
-	_label(row, "种子   %d" % plan.world_seed, Palette.BLUE).size_flags_horizontal = SIZE_EXPAND_FILL
+	var title_seed := "区域种子" if plan.valley else "种子"
+	_label(row, "%s   %d" % [title_seed, plan.world_seed], Palette.BLUE).size_flags_horizontal = SIZE_EXPAND_FILL
 	_button(row, "换种子", func():
-		plan.world_seed = (plan.world_seed + 1) % 2147483648
+		plan.world_seed = (plan.world_seed + 1) % (Rules.MAX_DRAFT_INT + 1)
 		_refresh())
 	_fields.add_child(HSeparator.new())
-	_message("拖动圈选新区域　·　单击选中　·　P 返回")
+	_message("左键圈选　·　滚轮缩放　·　中键平移　·　P 返回" if plan.valley else "拖动圈选新区域　·　单击选中　·　P 返回")
 	if selected >= 0:
 		_zone_controls(plan.regions[selected])
 	else:
 		_label(_fields, "在岛上拖动，添加第一个区域")
 	_fields.add_child(HSeparator.new())
 	row = _row()
-	_button(row, "恢复示例", func():
-		if plan.read_file(Rules.WORLD):
-			selected = 0
-			_reshape = false
-			_refresh("已恢复示例，未覆盖本地草稿"))
+	_button(row, "恢复示例", _load_plan.bind(Rules.WORLD, "已恢复示例，未覆盖本地草稿"))
 	_button(row, "保存草稿", func():
 		_message("已保存本地草稿" if plan.save_file(Rules.DRAFT) else "写入草稿失败")
 	).theme_type_variation = "Primary"
-	_button(row, "载入草稿", func():
-		if plan.read_file(Rules.DRAFT):
-			selected = 0
-			_refresh("已载入本地草稿")
-		else:
-			_message("没有可用草稿"))
+	_button(row, "载入草稿", _load_plan.bind(Rules.DRAFT, "已载入本地草稿"))
 	_label(_fields, "F7 试玩当前布局　·　重开项目恢复王国地图")
+
+
+func _terrain_controls() -> void:
+	var row := _row()
+	_label(row, "地形种子", Palette.BLUE)
+	var field := LineEdit.new()
+	field.name = "TerrainSeed"
+	field.text = str(plan.valley.terrain_seed)
+	field.custom_minimum_size.x = 121
+	field.size_flags_horizontal = SIZE_EXPAND_FILL
+	field.select_all_on_focus = true
+	field.text_submitted.connect(_apply_terrain)
+	row.add_child(field)
+	var apply := _button(row, "重建地形", func(): _apply_terrain(field.text))
+	apply.tooltip_text = "重建地形、河流和道路，保留区域设置。保存草稿后才会写入文件。"
+	field.tooltip_text = "输入 0 到 2147483647 的整数，按回车应用"
 
 
 func _zone_controls(zone: Dictionary) -> void:
@@ -355,15 +507,15 @@ func _zone_controls(zone: Dictionary) -> void:
 	_label(row, "规　则")
 	_options(row, Rules.MODES.values(), Rules.MODES.keys().find(zone.mode), func(i: int):
 		zone.mode = Rules.MODES.keys()[i]
-		var kinds := Rules.choices(zone.mode)
+		var kinds := Rules.choices(zone.mode, plan.valley != null)
 		if zone.kind not in kinds or zone.mode == "exclude":
 			zone.kind = "all" if zone.mode == "exclude" else kinds[0]
 		if zone.other == zone.kind:
 			zone.other = "rocks" if zone.kind == "grove" else "grove"
 		_refresh(), locked)
-	_kind(zone, "kind", Rules.choices(zone.mode), locked)
+	_kind(zone, "kind", Rules.choices(zone.mode, plan.valley != null), locked)
 	if zone.mode == "weighted":
-		var others := Rules.choices(zone.mode)
+		var others := Rules.choices(zone.mode, plan.valley != null)
 		others.erase(zone.kind)
 		_kind(zone, "other", others, locked)
 	if zone.mode in ["chance", "weighted"]:
@@ -374,7 +526,6 @@ func _zone_controls(zone: Dictionary) -> void:
 	if zone.mode == "gradient":
 		_slider(zone, "edge", "边缘密度")
 	_result_label = _label(_fields, "")
-	_describe(zone)
 	var span := Rules.radii(zone) * 2
 	_label(_fields, "%.1f × %.1f 米　·　%s" % [span.x, span.y,
 			"已锁定" if locked else "优先排除" if zone.mode == "exclude" else "可编辑"])
@@ -384,10 +535,11 @@ func _zone_controls(zone: Dictionary) -> void:
 		_reshape = false
 		_refresh())
 	_button(row, "N  重抽", _reroll, locked or zone.mode == "exclude")
-	var kingdom: bool = plan.results[zone.id].kind == "kingdom" and plan.results[zone.id].count == 1
-	var focus := _button(row, "分区近看" if kingdom else "近看", _focus)
-	if kingdom:
-		focus.theme_type_variation = "Primary"
+	_focus_button = _button(row, "近看", _focus)
+	_trial_button = _button(_fields, "在此试玩", _trial) if plan.valley else null
+	if _trial_button:
+		_trial_button.theme_type_variation = "Primary"
+	_describe(zone)
 	row = _row()
 	_button(row, "取消重画" if _reshape else "重画范围", func():
 		_reshape = not _reshape
@@ -402,6 +554,13 @@ func _zone_controls(zone: Dictionary) -> void:
 
 func _describe(zone: Dictionary) -> void:
 	var result: Dictionary = plan.results[zone.id]
+	# The slider can remove this site or choose another one while it keeps
+	# keyboard focus. Update the actions in place alongside the draw result.
+	var kingdom: bool = result.kind == "kingdom" and result.count == 1
+	_focus_button.text = "分区近看" if kingdom else "近看"
+	_focus_button.theme_type_variation = &"Primary" if kingdom else &""
+	if _trial_button:
+		_trial_button.visible = plan.valley.routes.access.has(zone.id)
 	if zone.mode == "weighted":
 		var a: float = zone.chance * zone.weight * 0.01
 		_odds_label.text = "A %.2f%%　B %.2f%%　空地 %d%%" % [a, zone.chance - a, 100 - zone.chance]
@@ -435,6 +594,8 @@ func _draw() -> void:
 		return
 	var font := get_theme_default_font()
 	_tags.clear()
+	if plan.valley:
+		_map.overlay(self, _pixel)
 	for i in plan.regions.size():
 		var zone := plan.regions[i]
 		var at := _pixel(Rules.center_of(zone))

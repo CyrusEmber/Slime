@@ -17,6 +17,8 @@ const SHORE_MASK := 2
 const SHELL_FOOTPRINT := 0.08
 
 var _host: Node3D
+var _settlement_cover: Array[AABB] = []
+var _outer_cover: Array[AABB] = []
 var _regions: Node3D
 var _plants: VegetationContact
 var _definitions: Dictionary
@@ -116,6 +118,8 @@ func build(host: Node3D, environment: Dictionary, library: MaterialLibrary, layo
 
 func preview_regions(plan: PoiRegions) -> void:
 	plan.generate(_host.height_at, _level)
+	if _host.has_method("sync_valley"):
+		_host.sync_valley(plan)
 	if _preview == null:
 		_preview = Node3D.new()
 		_preview.name = "RegionPOI"
@@ -125,7 +129,8 @@ func preview_regions(plan: PoiRegions) -> void:
 	var previous := _preview.get_node_or_null("NaturalPOI")
 	if previous:
 		previous.free()
-	if plan.buildings != _preview_buildings:
+	var changed := plan.buildings != _preview_buildings
+	if changed:
 		var cover: Array[AABB] = []
 		for node in _preview.get_children():
 			node.free()
@@ -142,7 +147,13 @@ func preview_regions(plan: PoiRegions) -> void:
 			village.preview(site.gate, site.kind == "city", _library)
 			cover.append_array(village.weather_cover)
 		_preview_buildings = plan.buildings.duplicate()
-		preview_cover_changed.emit(cover)
+		_settlement_cover = cover
+	var remote: Array[AABB] = []
+	if "valley_region" in _host and _host.valley_region:
+		remote = _host.valley_region.weather_cover
+	if changed or remote != _outer_cover:
+		_outer_cover = remote.duplicate()
+		preview_cover_changed.emit(_settlement_cover)
 	_regions = _preview
 	_attach("NaturalPOI", plan.samples)
 	_regions = _host
@@ -172,7 +183,7 @@ func _attach_groups(label: String, groups: Array[Dictionary], submerged := false
 	var region := Node3D.new()
 	region.name = label
 	_regions.add_child(region)
-	var faces := PackedVector3Array()
+	var solid_count := 0
 	var reef := PackedVector3Array()
 	for group in groups:
 		if _plan and label == "Understory":
@@ -226,19 +237,19 @@ func _attach_groups(label: String, groups: Array[Dictionary], submerged := false
 				_collision.add_child(shape_node)
 				_plants.plants[placement.origin].collider = shape_node
 		elif _collision != null and group.lod_role in ["stone", "deadwood"]:
-			# Keep rigid geometry fixed even when the camera culls or reorders a batch.
+			# Jolt tests soft vertices against every overlapping shape. Keep empty
+			# stretches between props outside the individual collision bounds.
 			var proxy := proxy_mesh.get_faces()
 			for placement: Transform3D in group.transforms:
-				faces.append_array(placement * proxy)
+				var shape := ConcavePolygonShape3D.new()
+				shape.set_faces(placement * proxy)
+				var collider := CollisionShape3D.new()
+				collider.name = label if solid_count == 0 else "%s_%d" % [label, solid_count]
+				collider.shape = shape
+				_collision.add_child(collider)
+				solid_count += 1
 	if not reef.is_empty():
 		_host.include_reef_bed(reef)
-	if not faces.is_empty():
-		var shape := ConcavePolygonShape3D.new()
-		shape.set_faces(faces)
-		var collider := CollisionShape3D.new()
-		collider.name = label
-		collider.shape = shape
-		_collision.add_child(collider)
 	return true
 
 

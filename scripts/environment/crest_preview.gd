@@ -568,8 +568,13 @@ func start(surface: ShaderMaterial, host: Node) -> void:
 	if regions:
 		var river: Node3D = regions.river
 		_sim.river = host.river
-		_sim.reach = {"center": river.CENTER, "width": river.WIDTH, "pixels": river.pixels, "levels": river.levels}
-		_sim.beds = regions.beds
+		var center := Vector2(river.global_position.x, river.global_position.z)
+		_sim.reach = {"center": center, "width": river.WIDTH, "pixels": river.pixels, "levels": river.levels}
+		_sim.beds.assign(regions.beds)
+	if "valley_bed" in host and not host.valley_bed.is_empty():
+		# First descriptor is the continuous watershed, including in F7 with
+		# no independent river simulation or sample districts.
+		_sim.beds.push_front(host.valley_bed)
 	var island := sample_name == "Island" and example_guid.is_empty()
 	var settings := Data.ISLAND_PATH if island else Data.DEFAULT_PATH
 	if not FileAccess.file_exists(settings):
@@ -746,6 +751,11 @@ func _publish(textures: Array[RID]) -> void:
 		_material.set_shader_parameter("shallow_reach", Vector3(reach.center.x, reach.center.y, reach.width))
 	ready = true
 	print("CREST_LIVE ", sample_name, " ", enabled_layers)
+
+
+func upload_valley_bed(bed: Dictionary) -> void:
+	if not _closed:
+		RenderingServer.call_on_render_thread(_sim.update_valley_bed.bind(bed))
 
 
 func upload_foam(pixels: PackedVector4Array) -> void:

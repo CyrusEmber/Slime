@@ -4,6 +4,16 @@
     "uniforms": { "sand_darkening": 0.28, "roughness_dry": 0.93, "roughness_wet": 0.24 },
     "response": { "snow_retention": 0.98, "snow_slope": 56 }
   },
+  "valley_ground": {
+    "shader": "res://assets/shaders/environment/valley_ground.gdshader",
+    "uniforms": { "roughness_dry": 0.93, "roughness_wet": 0.24 },
+    "response": { "snow_retention": 0.98, "snow_slope": 56 }
+  },
+  "valley_cover": {
+    "shader": "res://assets/shaders/environment/valley_cover.gdshader",
+    "uniforms": { "roughness_dry": 0.87, "roughness_wet": 0.43 },
+    "response": { "wet_darkening": 0.24, "snow_retention": 0.77, "snow_slope": 61, "wind_response": 0.82, "wind_stiffness": 0.61 }
+  },
   "islet_grass": {
     "shader": "res://assets/shaders/environment/islet_grass.gdshader",
     "uniforms": { "roughness_dry": 0.86, "roughness_wet": 0.86 },

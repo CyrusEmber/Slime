@@ -38,13 +38,13 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 		kit.bridge_drop = center.y - get_parent().height_at(center.x, end_z) + 0.06
 	kit.build(seed_value, full_size and playable)
 	if playable:
-		_build_solids(_ground, kit.solid_faces())
+		_build_solids(_ground, kit.solid_chunks())
 		if not kit.ramps.is_empty():
-			var ramps := _build_solids(_ground, kit.ramps)
+			var ramps := _build_solids(_ground, flight_chunks(kit.ramps))
 			ramps.name = "Walkways"
 			ramps.add_to_group("grip_ramps")
 		if not kit.stairs.is_empty():
-			var stairs := _build_solids(_ground, kit.stairs)
+			var stairs := _build_solids(_ground, flight_chunks(kit.stairs))
 			stairs.name = "Stairs"
 			stairs.add_to_group("stair_flights")
 	_forge = kit.forge
@@ -82,7 +82,7 @@ func open_depths(resources: Node3D, kiln_settings: Dictionary) -> void:
 		var at := Vector3(Surface.CRYPT_X, lerpf(Surface.TERRACE, Surface.CRYPT_FOOT, t),
 				lerpf(Surface.CRYPT_START, Surface.CRYPT_END, t))
 		kit._light(self, at + Vector3.UP * 1.16, Surface.EMBER, 1.4, 3.6)
-	_build_solids(_depths, kit.solid_faces())
+	_build_solids(_depths, kit.solid_chunks())
 	weather_cover.append(global_transform * AABB(Vector3(-21, -0.24, -18.6), Vector3(42, 0.2, 36)))
 	for i in 5:
 		var p := Vector3(0, Surface.STREET, Surface.THRESHOLD).lerp(
@@ -111,17 +111,26 @@ func abbey_hint(at: Vector3) -> String:
 	return ""
 
 
-func _build_solids(layer: Node3D, faces: PackedVector3Array) -> StaticBody3D:
+static func flight_chunks(faces: PackedVector3Array) -> Array[PackedVector3Array]:
+	# Each authored flight is a pair of triangles sharing a diagonal.
+	var chunks: Array[PackedVector3Array] = []
+	for i in range(0, faces.size(), 6):
+		chunks.append(faces.slice(i, i + 6))
+	return chunks
+
+
+func _build_solids(layer: Node3D, chunks: Array[PackedVector3Array]) -> StaticBody3D:
 	# Bake the vault scale into the faces, leaving the physics body unscaled.
 	var body := StaticBody3D.new()
 	body.name = layer.name + "Collision"
 	add_child(body)
-	var shape := ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(layer.transform * faces)
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	body.add_child(collider)
+	for faces in chunks:
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(layer.transform * faces)
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		body.add_child(collider)
 	return body
 
 

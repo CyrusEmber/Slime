@@ -6,6 +6,22 @@ owner_files:
   - scripts/gen/islet.gd
   - scripts/gen/poi_regions.gd
   - scripts/poi_editor.gd
+  - scripts/pcg/valley_plan.gd
+  - scripts/pcg/valley_field.gd
+  - scripts/pcg/valley_routes.gd
+  - scripts/pcg/valley_region.gd
+  - scripts/pcg/valley_ground.gd
+  - scripts/pcg/valley_cover.gd
+  - scripts/pcg/valley_flora.gd
+  - scripts/pcg/valley_kit.gd
+  - scripts/pcg/valley_crossing.gd
+  - scripts/pcg/valley_village.gd
+  - scripts/pcg/valley_landmark.gd
+  - scripts/pcg/valley_waypost.gd
+  - scripts/pcg/valley_map.gd
+  - assets/shaders/environment/valley_ground.gdshader
+  - assets/shaders/environment/valley_cover.gdshader
+  - assets/shaders/environment/valley_map.gdshader
   - data/kingdom_world.json
   - tests/poi_regions.json
   - scripts/gen/island_course.gd
@@ -16,6 +32,7 @@ owner_files:
   - scripts/gen/kingdom_motion.gd
   - scripts/gen/kingdom_surface.gd
   - tools/probe_kingdom_lights.gd
+  - tools/profile_valley.gd
   - scripts/gen/kingdom_depths.gd
   - scripts/gen/depths_encounters.gd
   - scripts/gen/depths_figures.gd
@@ -75,7 +92,7 @@ F5 or F6 on either scene starts at the kingdom gate. Cross the southern bridge a
 
 Press F7 in either scene to end the run and open the island plan. P toggles the panel in inspection. Keys 1–4 select review views. Drag a bounding box to draw an ellipse on the water plane. Click a region or pick its number to edit overlapping areas. Use 重画范围 to replace its ellipse, 近看 for a close view, and P to go back. N rerolls the selected region. 换种子 changes the regional seed without moving the terrain or background scatter. Locking pins the region's seed and prevents editing until unlocked. Exclusions and physical clearance still apply.
 
-Both entries load [the kingdom and village](../../data/kingdom_world.json). 保存草稿 writes `user://poi_regions.json` and 载入草稿 restores it explicitly. 恢复示例 restores the world layout. R in inspection discards unsaved edits.
+Both entries load [the river valley kingdom](../../data/kingdom_world.json). 保存草稿 writes `user://poi_regions.json` and 载入草稿 restores it explicitly. 恢复示例 restores the world layout. R in inspection discards unsaved edits.
 
 Press F7 or click 开始试玩 to start survival with the current region rolls, including unsaved changes. Restart keeps that layout. F7 ends the run and returns to the editor. Play reserves the starting terrace for traversal and uses the generated villages and towns for guards and collision. The first such settlement hosts the resonance quest. Maps without one omit that quest. The kingdom uses structural blocks and tower shafts for collision.
 
@@ -84,6 +101,38 @@ Press F7 or click 开始试玩 to start survival with the current region rolls, 
 - Exclusions cut selected regional content. 全部 also masks original island prop instances in the preview. Building decks clear surrounding decoration before LOD filtering.
 
 Run `./verify.ps1 poi_regions island_playground outpost` to check seed isolation, masks, preview controls and the two entry paths.
+
+### River valley
+
+Use 全图 to see the 512 × 512 m plan. Scroll to zoom at the pointer and hold the middle mouse button to pan. 王城 returns to the northern island. 定位选区 moves the editor to the selected zone and 近看 frames the actual generated site. Use 在此试玩 on a connected site to start at its road entrance. A normal F7 start faces the gate from the sign at the fork outside the capital. Turn around and cross the drawbridge to reach the mainland causeway.
+
+R in play keeps the current trial entrance. F7 returns to the unsaved map with its selected region, map centre and zoom intact, even after restarting the run. The editor keeps this view only for the session. It does not add camera data to a saved draft.
+
+The authored ellipses 07–12 request a mill village, timber village, pottery village, mine, port and flooded lock. Follow the double-sided signs for distances along the lanes. The Spring route leads to a covered pier on the northern lake. The eastern tributary passes through the lake at the ruins. Dive with Water and Ctrl under the lock, or take the raised ledge. The mine follows a descending cut west of its yard. Industry goods use the existing item catalog.
+
+The port survey checks the full foundation and the water beneath the quay and barge at terrain resolution. On difficult shores it searches the same ellipse more closely, preferring the standard 23.82 m reach. It can add up to four spans to clear a shoal. The deck, piles, moorings, hull, collision and atlas share the resulting length. The full pier footprint respects exclusion masks. Unsuitable sites stay blocked.
+
+The [plan](../../scripts/pcg/valley_plan.gd) assigns world XZ positions to 64 m cells on the half-open rectangle from (−448, −96) to (64, 416). The island retains its existing mesh and solvers. A tidal mainland south of the island uses one elevation sample every 0.5 m. Each 32 m mesh shares the same border values, normals and triangle diagonal as adjacent meshes and Jolt height maps. The water bed uses those vertices with local current and shelter data. Static vegetation uses spatial batches and independent collision shapes. Roads and sites reserve space before vegetation.
+
+The optional `valley` section persists version 1 and a terrain seed. Old drafts omit it and keep their original island layout. Regional rolls change details independently of geography. Moving a site or changing exclusions can reselect the site, regrade dry lots and reroute trade paths. Terrain and roads stay cached when only the finish changes.
+
+In F7, 换种子 changes the regional seed. To compare terrain, enter an integer from 0 to 2147483647 in 地形种子 and press Enter or 重建地形. The editor rebuilds the field, water and routes with the current unsaved regions. It keeps the selected region, zoom, map centre and locked rolls. A lock preserves the roll. The site still needs suitable ground. To compare harbours, select 11, use 定位选区 and switch between 2485 and 76. Only 保存草稿 writes the draft.
+
+Relief, vegetation density and river beds use 16 strips with private sample buffers. Channel curves and noise seeds are shared read-only inputs. The planner joins the buffers in world row order before surveying sites. Physics and rendering use these same values. Bridge planks on each pitch meet flush, so a single rotated box per section covers their top, sides and 0.18 m thickness.
+
+The route planner finds the largest connected dry network on a 2 m survey grid, adds spans with straight exits and relaxes shared bends together. It grades the mainland bridge ends into the dry bank before placing the decks and road signs. The dry road to a flooded ruin ends in a 1 m square level landing. Its shoulders blend back into the bank before the next survey point, keeping the waterline and submerged passage intact. A separate vegetation pass reserves the resulting paths, both piers, signs and workyards. Rejected sites show a reason in F7.
+
+F7 keeps separate snapshots of elevation, path coverage, wear and paving. Rerouting across a flat tile still refreshes its mesh and affected vegetation. To check this from the editor, switch zone 12 to probability mode and alternate between 100% and 0%. Zoom in on the eastern bank to see the path move. Returning to 100% restores the original routes. A regional detail reroll leaves the ground intact.
+
+Each of the six new sites has two loose supplies. Use E beside them, including on top of the timber crate. At the flooded lock, enter the covered channel in water form, hold Ctrl to dive, then release it under the roof to reach the stone. The site trial starts at the dry roadside.
+
+Run `./verify.ps1 valley_plan valley_geography valley_editor valley_play valley_travel poi_regions` for deterministic generation, water connectivity, road clearance, ground contact, bridge traversal and editing. For a long traversal, run the project Godot console with `--headless --path . --fixed-fps 60 --script res://tests/test_valley_travel.gd -- --tour` through the scratch helper. It keeps the same body and camera from the sign to the lake pavilion and follows all eight roads of the default seed. Use `-- --tour --shoal` to repeat the walk with terrain seed 76.
+
+For a longer survey, use `--headless --path . --script res://tests/test_valley_geography.gd -- --sweep` through the same helper. This runs the geography checks for seeds 1 through 512 and reports site, road and bridge counts per seed. Use `-- --spread` for 512 samples across the full seed range. The short run includes both endpoints, four to six bridges, both harbour regressions and edit replay.
+
+Run `test_valley_play.gd` with the hidden GPU capture workflow to also verify uploaded tree and rock poses, structural triangles, Crest depth and current in both lakes and the main channel, dry land at the mill and snow exposure while submerged. Pass `-- --shoal` to cover the extended quay. The headless run has no live water textures.
+
+For real frame times, run `python -B tools/capture.py --resolution 3840x2160 --script res://tools/profile_valley.gd` through the scratch helper, with a scratch log and no fixed frame rate. The benchmark reads the current F3 quality settings, alternates the six-region control and the valley in both orders, and prints frame times at the gate, misty bank and all six mainland sites. Run with no other GPU tests active. A valid run ends with `PASS_VALLEY_PROFILE=true` and 20 samples.
 
 ### Kingdom city inspection
 
@@ -104,6 +153,16 @@ From the south gate, turn left before the fountain and climb the west ramp. Foll
 Press E to collect clay by a bridge. Bring it up the ramp and follow Cart Lane east of the fountain to the smithy. G fires the clay and E takes the shell. The smithy uses the kiln recipe and the generated forge position. The cellar supplies grain, the prison has mushrooms and the sanctuary has oil fruit. Run `./verify.ps1 kingdom_depths` for the uninterrupted walk, collection, return and firing sequence. Physics uses the generator's original transforms because headless MultiMesh reads cannot reconstruct the buildings.
 
 The generated canal, cask aisle and prison cell supply the three encounter positions. After learning Water, hold Ctrl and crawl across the sluice. Touch the cellar web with Fire for half a second. Take an 8 m run-up in Armor to ram the cell door at the normal wall-breaking speed. Each cleared obstacle stays open for the life of the scene. See [enemy reactions](island-ai.md) and run `./verify.ps1 depths_encounters`.
+
+### Collision bounds
+
+Keep collision independent of render batches. Rocks and logs retain individual proxies. The city groups small intact pieces by 4 m local cells in three dimensions. Larger pieces, stair flights and ramps each keep their own shape under the original body. Continuous terrain stays intact to avoid internal contact edges. Preserve triangle winding, backface settings and body groups.
+
+In debug runs [CollisionBounds](../../scripts/collision_bounds.gd) checks each new CollisionShape3D after setup. Verbose output lists extents of at least 8 m. A warning identifies a large concave mesh when triangle bounds cover at most half of an 8 × 8 grid on its largest projection. A second warning identifies three large concave shapes of at least 128 triangles each with a common soft contact region. These are screening thresholds. Inspect the reported paths and profile the location before splitting geometry. The checks do not track subsequent movement or resize objects.
+
+Run `./verify.ps1 collision_bounds kingdom_stairs kingdom_depths` to check exact triangle preservation, generated bounds and traversal. The diagnostic test intentionally creates a separated pair and three overlapping sheets before checking the playable island.
+
+The original continuous SandPoint mesh keeps one nearest-triangle result per particle. Large cages share these searches among the existing Jolt workers. Use the hidden GPU runner with [profile_valley](../../tools/profile_valley.gd) and `-- --chia` to compare three near-shore views in real time. The [contact replay](../../engine/README.md) includes floating and ground support. It requires the current project engine.
 
 Use 总览 → 市集街景 to look in from the gate, 总览 → 晾衣巷 for the residential street and 外城区 → 外城全景 to see both branches. A low camera facing out through solid walls limits its depth to the city’s bounding box. If the gate is in view, the horizon stays visible and the island prop batches use two extra planes through the jambs. Leaving inspection restores the full island view.
 

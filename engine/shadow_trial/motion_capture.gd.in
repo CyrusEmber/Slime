@@ -1,0 +1,104 @@
+# Two views share exactly one physics step, skin update, weather and camera pose.
+func _motion_pair(island: Node) -> bool:
+	clock.set_review_hour(16.55)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	var body = island.course.player_state.body
+	var skin := body.get_node("GelSkin") as MeshInstance3D
+	if Engine.physics_ticks_per_second != 60 or not skin or viewport.use_taa:
+		return false
+	var control := 1 << 26
+	var history := 1 << 27
+	var gel := 1 << 18
+	for obj in viewport.find_children("*","VisualInstance3D",true,false):
+		if obj.layers & (control | history | gel):
+			print("MOTION_LAYER ",obj.get_path(), " ", obj.layers)
+			return false
+	skin.layers |= gel
+	camera.cull_mask = (camera.cull_mask & ~(control|history)) | control
+	var other := SubViewport.new()
+	other.size = viewport.size
+	other.world_3d = viewport.find_world_3d()
+	other.msaa_3d = viewport.msaa_3d
+	other.use_taa = false
+	other.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(other)
+	var paired := Camera3D.new()
+	other.add_child(paired)
+	paired.cull_mask = camera.cull_mask | history
+	paired.environment = camera.environment
+	paired.attributes = camera.attributes
+	paired.compositor = camera.compositor
+	paired.keep_aspect = camera.keep_aspect
+	paired.set_perspective(camera.fov,camera.near,camera.far)
+	paired.make_current()
+	camera.look_at_from_position(center+Vector3(3.18,0.48,0.88),center+Vector3(0,0.29,0.88))
+	paired.global_transform = camera.global_transform
+	var lock := camera.global_transform
+	var light_lock := sun.global_transform
+	await _frames(20)
+	print("MOTION_LOCK ",lock," ",sun.rotation_degrees," center ",center, " ",camera.cull_mask, " ",paired.cull_mask)
+	var files: Array[FileAccess] = []
+	for index in [1,2]:
+		files.append(FileAccess.open(scratch.path_join("v%d.rgb" % index),FileAccess.WRITE))
+	var log_file := FileAccess.open(output.path_join("trajectory.csv"),FileAccess.WRITE)
+	log_file.store_line("frame,x,y,z,height,foot,screen_x,screen_y")
+	var start_tick := Engine.get_physics_frames()
+	for i in 318:
+		await physics_frame
+		_actions(i)
+		await process_frame
+		OS.set_environment("SLIME_MOTION_FRAME",str(i))
+		OS.set_environment("SLIME_MOTION_DIR",scratch)
+		var c: Vector3 = body.body_center()
+		var low := INF
+		var high := -INF
+		for p in body.body_surface_points():
+			low = minf(low,p.y)
+			high = maxf(high,p.y)
+		var uv := camera.unproject_position(c)
+		log_file.store_line("%d,%.7f,%.7f,%.7f,%.7f,%.7f,%.3f,%.3f" % [i,c.x,c.y,c.z,high-low,low,uv.x,uv.y])
+		await RenderingServer.frame_post_draw
+		if not camera.global_transform.is_equal_approx(lock) or not paired.global_transform.is_equal_approx(lock) \
+				or viewport.find_world_3d() != other.find_world_3d() or viewport.get_camera_3d() != camera or other.get_camera_3d() != paired \
+				or viewport.use_taa or other.use_taa or not sun.shadow_enabled or not is_equal_approx(sun.light_angular_distance,0.5) \
+				or not is_equal_approx(sun.shadow_blur,2.0) or not sun.global_transform.is_equal_approx(light_lock):
+			print("MOTION_LOCK_FAILED ",i)
+			return false
+		for index in 2:
+			var view: SubViewport = [viewport,other][index]
+			var image := view.get_texture().get_image()
+			image.convert(Image.FORMAT_RGB8)
+			files[index].store_buffer(image.get_data())
+		if i % 60 == 0:
+			print("MOTION_TICK ", i," ", c," ",high-low, " physics ",Engine.get_physics_frames()-start_tick)
+	for file in files:
+		file.close()
+	log_file.close()
+	OS.set_environment("SLIME_MOTION_FRAME","318")
+	await _frames(3)
+	return FileAccess.file_exists(scratch.path_join("v2-317.bin")) and FileAccess.file_exists(scratch.path_join("v1-317.bin"))
+
+
+func _actions(i:int) -> void:
+	match i:
+		18:
+			Input.action_press("jump")
+		84:
+			Input.action_release("jump")
+		180:
+			Input.action_press("roll")
+			_steer(1.0)
+		226:
+			_steer(-1.0)
+		276:
+			_steer(0.0)
+			Input.action_release("roll")
+
+func _steer(sign_z:float) -> void:
+	for a in ["move_left","move_right","move_forward","move_back"]:
+		Input.action_release(a)
+	var move:Vector3=camera.movement_basis().inverse()*Vector3(0,0,sign_z)
+	if absf(move.x)>0.001:
+		Input.action_press("move_right" if move.x>0 else "move_left",absf(move.x))
+	if absf(move.z)>0.001:
+		Input.action_press("move_back" if move.z>0 else "move_forward",absf(move.z))

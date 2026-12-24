@@ -1,0 +1,68 @@
+# Appended only in the isolated ray build.
+func _ray_check() -> bool:
+	clock.set_review_hour(17.2)
+	await _frames(24)
+	var direction := sun.global_basis.z.normalized()
+	print("RAY_LOCK ", center," ", camera.global_transform, " light ",direction, " ",sun.rotation_degrees)
+	if center.distance_to(Vector3(-48.00273,5.731289,-12.74002)) > 0.001 \
+			or direction.distance_to(Vector3(0.946884,0.284464,-0.149972)) > 0.0001 \
+			or viewport.use_taa or viewport.get_camera_3d() != camera or not sun.shadow_enabled \
+			or not is_equal_approx(sun.light_angular_distance,0.5) or not is_equal_approx(sun.shadow_blur,2.0):
+		return false
+	var boxes: Array[Transform3D] = []
+	for obj in viewport.find_children("*","MultiMeshInstance3D",true,false):
+		if not obj.is_visible_in_tree() or obj.cast_shadow == 0 or (obj.layers & sun.shadow_caster_mask) == 0:
+			continue
+		if obj.get_meta("surface", "") not in ["outpost_masonry", "outpost_wood"]:
+			continue
+		var batch: MultiMesh = obj.multimesh
+		if not batch or not batch.mesh is BoxMesh:
+			continue
+		if not batch.mesh.size.is_equal_approx(Vector3.ONE):
+			return false
+		for index in (batch.visible_instance_count if batch.visible_instance_count >= 0 else batch.instance_count):
+			var xform: Transform3D = obj.global_transform * batch.get_instance_transform(index)
+			xform.origin -= center
+			var bounds: AABB = xform * batch.mesh.get_aabb()
+			var grow := 0.601 + 0.009 * (xform.origin.length() + bounds.size.length())
+			if bounds.grow(grow).intersects_ray(Vector3.ZERO,direction) != null:
+				boxes.append(xform)
+	boxes.sort_custom(func(a: Transform3D,b: Transform3D): return a.origin.length_squared() < b.origin.length_squared())
+	print("RAY_BOXES ", boxes.size())
+	if boxes.is_empty():
+		return false
+	var raw := PackedFloat32Array([center.x,center.y,center.z,tan(deg_to_rad(sun.light_angular_distance*0.5)),
+		direction.x,direction.y,direction.z,sun.shadow_blur])
+	raw.resize(434*4)
+	for xf in boxes:
+		var inv := xf.affine_inverse()
+		for row in 3:
+			raw.append_array(PackedFloat32Array([inv.basis.x[row],inv.basis.y[row],inv.basis.z[row],inv.origin[row]]))
+	var path := scratch.path_join("ray.bin")
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	file.store_buffer(raw.to_byte_array())
+	file.close()
+	OS.set_environment("SLIME_RT_FILE",path)
+	for index in 3:
+		var folder := output.path_join("v%d" % (index+1))
+		OS.set_environment("SLIME_SUN_TRIAL",str([0,1,4][index]))
+		camera.look_at_from_position(center+offset,center)
+		await _frames(12)
+		print("RAY_MODE ",index," ",camera.global_transform," ",sun.rotation_degrees)
+		if not _shot(folder,"gel"):
+			return false
+		if index == 2:
+			OS.set_environment("SLIME_SUN_TRIAL","6")
+			await _frames(4)
+		# Disable measurement writes while the camera moves.
+		OS.set_environment("SLIME_SUN_TRIAL",str([8,9,5][index]))
+		var video := FileAccess.open(scratch.path_join(folder.get_file()+".rgb"),FileAccess.WRITE)
+		for frame in 90:
+			var angle := 0.32*sin(float(frame)*TAU/89.0)
+			camera.look_at_from_position(center+offset.rotated(Vector3.UP,angle),center)
+			await RenderingServer.frame_post_draw
+			var image := viewport.get_texture().get_image()
+			image.convert(Image.FORMAT_RGB8)
+			video.store_buffer(image.get_data())
+		video.close()
+	return FileAccess.file_exists(path+".observed")

@@ -33,9 +33,10 @@ func _run() -> void:
 	var player: Node3D = island.course.player_state
 	for frame in 120:
 		await process_frame
-		if sea.crest_preview.ready:
+		if sea.crest_preview.ready and sea.get_parent().visible:
 			break
 	_check(regions.districts.size() == 30 and regions.presets.size() == 31, "Missing districts")
+	_check(not regions.visible and sea.get_parent().visible, "Kingdom has the ocean without F3 fixtures")
 	_check(is_instance_valid(regions.helm), "Missing controllable boat")
 	var boat: RigidBody3D = regions.helm
 	var river_state: RID = sea.river.solver.state[0]
@@ -81,9 +82,10 @@ func _run() -> void:
 	menu._gm._places.select(regions.destinations.find("River"))
 	menu._gm._travel()
 	var sample := {}
+	var gauge := Vector2(regions.river.global_position.x - 7, regions.river.global_position.z - 0.9)
 	for i in 240:
 		await physics_frame
-		sample = sea.crest_preview.sample_fields(regions, Vector2(57, -0.9), 0.2)
+		sample = sea.crest_preview.sample_fields(regions, gauge, 0.2)
 	print("RIVER ", player.body.body_center(), " ", sample.get("FlowLod"), " ", sample.get("AnimatedWavesLod"))
 	_check(player.body.body_center().distance_to(regions.river.position) < 15, "River travel")
 	_check(not sample.is_empty() and sample.FlowLod.x > 0.01, "No downstream current")
@@ -125,7 +127,7 @@ func _run() -> void:
 			result = sea.crest_preview.sample_fields(regions, at, 0.1)
 			if not result.is_empty():
 				peak = maxf(peak, absf(result.DynamicWavesLod.x))
-		_check(_sample_ok(district, sea, result, peak), "Sample " + id)
+		_check(district.is_visible_in_tree() and _sample_ok(district, sea, result, peak), "Sample " + id)
 		print("VISIT ", id, " ", player.body.body_center(), " eye=", island.camera.global_position)
 		_check(island.camera.global_position.distance_to(player.body.body_center()) < 12.0, "Follow " + id)
 		_check(player.body.body_center().distance_to(regions.districts[id].position) < 160, id)
@@ -158,6 +160,7 @@ func _run() -> void:
 	for i in 12:
 		await physics_frame
 	_check(player.body.body_center().distance_to(player.checkpoint) < 3.0, "Home")
+	_check(not regions.visible, "No F3 test geometry on return")
 	print("OCEAN_REGIONS_PASS ", not failed)
 	quit(int(failed))
 

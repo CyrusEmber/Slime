@@ -27,6 +27,10 @@ struct PlayerMotion {
 	float young = 0;
 	Array<Vec3> targets;
 	Vec3 side = Vec3::sZero();
+	Vec3 shear_direction = Vec3::sZero();
+	Vec3 belly_up = Vec3::sAxisY();
+	float uphill_grip = 1.25f;
+	float rest_height = 1;
 	float width = 1;
 	float height = 1;
 	float shear = 0;
@@ -34,6 +38,11 @@ struct PlayerMotion {
 	float rear = 0;
 	float belly_start = 0;
 	float floor_work = 0;
+	Vec3 gravity_force = Vec3::sZero();
+	Vec3 floor_friction = Vec3::sZero();
+	Vec3 floor_support = Vec3::sZero();
+	float floor_grip = 0;
+	float floor_usage = 0;
 	float contact_fraction = 0;
 	float strain_rate = 0;
 } mSlimePlayer;

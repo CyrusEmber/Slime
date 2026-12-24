@@ -7,9 +7,7 @@ var garden: Node3D
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := _start_at_den()
 	await _ticks(6)
 	route = entry.get_node("Islet").course
 	bag = route.resources

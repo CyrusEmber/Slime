@@ -46,7 +46,7 @@ func _check() -> void:
 			outside += 1
 	Input.action_release("move_right")
 	var end: Vector3 = slime.body_center()
-	var height: float = end.y - islet.height_at(end.x, end.z)
+	var height := _clearance(islet, slime, end)
 	print("ISLET_WALK displacement_x=%.3f center_above_ground=%.3f outside_frames=%d" % [
 		end.x - start.x, height, outside])
 	if end.x - start.x < 0.5 or height < 0.03 or height > 0.9 or outside != 0:
@@ -82,7 +82,7 @@ func _check() -> void:
 		if not camera.is_position_in_frustum(point):
 			outside += 1
 	var landed: Vector3 = slime.body_center()
-	var clearance: float = landed.y - islet.height_at(landed.x, landed.z)
+	var clearance := _clearance(islet, slime, landed)
 	print("ISLET_JUMP inland_z=%.3f rise=%.3f landing_clearance=%.3f outside_frames=%d" %
 		[inland.z-end.z, apex-jump_start.y, clearance, outside])
 	if inland.z-end.z < 0.5 or apex-jump_start.y < 0.35 or clearance < 0.03 or clearance > 0.9 or outside != 0:
@@ -108,3 +108,16 @@ func _check() -> void:
 		return
 	print("ISLET_RESTART passed")
 	quit()
+
+
+func _clearance(islet: Node3D, slime: SoftBody3D, center: Vector3) -> float:
+	# The start street is above the natural ground and the underground city.
+	# Require an actual city surface below the player when on the raised lot.
+	var city: Node3D = islet.course.colony.kingdom
+	if not is_instance_valid(city):
+		return center.y - islet.height_at(center.x, center.z)
+	var ray := PhysicsRayQueryParameters3D.create(center, center + Vector3.DOWN * 8, 1, [slime.get_physics_rid()])
+	var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+	if hit.is_empty() or not city.is_ancestor_of(hit.collider):
+		return INF
+	return center.y - hit.position.y

@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 WaterSettings="*res://scripts/environment/water_settings.gd"
 WetnessState="*res://scripts/materials/wetness_state.gd"
+CollisionBounds="*res://scripts/collision_bounds.gd"
 
 [debug]
 

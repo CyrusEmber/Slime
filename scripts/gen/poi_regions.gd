@@ -3,15 +3,19 @@ extends RefCounted
 ## One draw per region, then one for its contents. Spatial filtering never rerolls a region.
 const Outpost = preload("res://scripts/gen/island_outpost.gd")
 const Surface = preload("res://scripts/gen/kingdom_surface.gd")
+const Valley = preload("res://scripts/pcg/valley_plan.gd")
 const WORLD := "res://data/kingdom_world.json"
 const DRAFT := "user://poi_regions.json"
 const MODES := {"fixed": "固定", "chance": "概率", "weighted": "权重", "gradient": "渐变", "exclude": "排除"}
 const KINDS := {"grove": "棕榈林", "flowers": "花草地", "rocks": "岩丘", "village": "人类村庄",
-		"city": "城墙小城", "kingdom": "王国城市", "all": "全部"}
+		"city": "城墙小城", "kingdom": "王国城市", "mill": "磨坊村", "timber": "林场村",
+		"pottery": "陶窑村", "mine": "山地矿场", "harbour": "河口港", "ruins": "沉没遗迹", "all": "全部"}
 const SETTLEMENTS := ["village", "city", "kingdom"]
 const LIMIT := 48
+const MAX_DRAFT_INT := 2147483647
 
 var world_seed := 2485
+var valley: Valley
 var regions: Array[Dictionary] = []
 var results := {}
 var samples: Array[Dictionary] = []
@@ -38,12 +42,15 @@ static func contains(zone: Dictionary, p: Vector2) -> bool:
 	return ((p - center_of(zone)) / radii(zone)).length_squared() <= 1.0
 
 
-static func choices(mode: String) -> Array:
+static func choices(mode: String, with_valley := false) -> Array:
 	var kinds := KINDS.keys()
 	if mode != "exclude":
 		kinds.erase("all")
 	if mode == "gradient":
 		for kind in SETTLEMENTS:
+			kinds.erase(kind)
+	if mode == "gradient" or not with_valley:
+		for kind in Valley.PLACES:
 			kinds.erase(kind)
 	return kinds
 
@@ -57,12 +64,19 @@ func read_file(path: String) -> bool:
 func parse(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("regions") is Array or data.regions.size() > LIMIT:
 		return false
-	if not _integer(data.get("seed"), 0, 2147483647):
+	if not _integer(data.get("seed"), 0, MAX_DRAFT_INT):
 		return false
+	var geography := -1
+	if data.has("valley"):
+		var config: Variant = data.valley
+		if not config is Dictionary or not _integer(config.get("version"), Valley.VERSION, Valley.VERSION) \
+				or not _integer(config.get("terrain_seed"), 0, MAX_DRAFT_INT):
+			return false
+		geography = int(config.terrain_seed)
 	var parsed: Array[Dictionary] = []
 	var ids := {}
 	for item: Variant in data.regions:
-		if not item is Dictionary or not _integer(item.get("id"), 1, 2147483647):
+		if not item is Dictionary or not _integer(item.get("id"), 1, MAX_DRAFT_INT):
 			return false
 		var id := int(item.id)
 		if ids.has(id):
@@ -75,17 +89,21 @@ func parse(data: Variant) -> bool:
 		for key in ["x", "z", "rx", "rz"]:
 			if typeof(item.get(key)) not in [TYPE_INT, TYPE_FLOAT] or not absf(item[key]) <= 500.0:
 				return false
-		if zone.rx < 0.5 or zone.rz < 0.5 or not MODES.has(zone.mode) or zone.kind not in choices(zone.mode):
+		if zone.rx < 0.5 or zone.rz < 0.5 or not MODES.has(zone.mode) or zone.kind not in choices(zone.mode, geography >= 0):
 			return false
-		if zone.other not in choices("weighted") or (zone.mode == "weighted" and zone.kind == zone.other):
+		if zone.other not in choices("weighted", geography >= 0) or (zone.mode == "weighted" and zone.kind == zone.other):
 			return false
 		for key in ["id", "chance", "weight", "edge", "locked", "revision"]:
-			var maximum := 100 if key in ["chance", "weight", "edge"] else 2147483647
+			var maximum := 100 if key in ["chance", "weight", "edge"] else MAX_DRAFT_INT
 			if not _integer(zone[key], -1 if key == "locked" else 0, maximum):
 				return false
 			zone[key] = int(zone[key])
 		parsed.append(zone)
 	world_seed = int(data.seed)
+	if geography < 0:
+		valley = null
+	elif not valley or valley.terrain_seed != geography:
+		valley = Valley.new(geography)
 	regions = parsed
 	return true
 
@@ -94,11 +112,21 @@ static func _integer(value: Variant, low: int, high: int) -> bool:
 	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and value >= low and value <= high and floorf(value) == value
 
 
+func draft() -> Dictionary:
+	var result := {"seed": world_seed, "regions": regions.duplicate(true)}
+	if valley:
+		result.valley = valley.settings()
+	return result
+
+
 func save_file(path: String) -> bool:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if not file:
+	# Validate the exact serialized inputs before opening the old draft for writing.
+	var text := JSON.stringify(draft(), "\t", true, true)
+	if not get_script().new().parse(JSON.parse_string(text)):
 		return false
-	file.store_string(JSON.stringify({"seed": world_seed, "regions": regions}, "\t", true, true))
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if not file or not file.store_string(text):
+		return false
 	file.flush()
 	return file.get_error() == OK
 
@@ -109,6 +137,13 @@ func add(area: Rect2) -> int:
 	var id := 1
 	for zone in regions:
 		id = maxi(id, zone.id + 1)
+	if id > MAX_DRAFT_INT:
+		var used := {}
+		for zone in regions:
+			used[zone.id] = true
+		id = 1
+		while used.has(id):
+			id += 1
 	regions.append(region(id, area))
 	return regions.size() - 1
 
@@ -122,7 +157,7 @@ func lock(zone: Dictionary) -> void:
 
 func reroll(zone: Dictionary) -> void:
 	if zone.locked < 0 and zone.mode != "exclude":
-		zone.revision += 1
+		zone.revision = (zone.revision + 1) % (MAX_DRAFT_INT + 1)
 
 
 func _roll(zone: Dictionary) -> Dictionary:
@@ -139,6 +174,8 @@ func _roll(zone: Dictionary) -> Dictionary:
 
 
 func generate(height: Callable, water: float) -> void:
+	if valley:
+		valley.prepare(water)
 	results.clear()
 	buildings.clear()
 	samples.clear()
@@ -153,10 +190,22 @@ func generate(height: Callable, water: float) -> void:
 			var result: Dictionary = results[zone.id]
 			if zone.mode != "exclude" and result.kind in SETTLEMENTS and (zone.locked >= 0) == locked:
 				_building(zone, result, height, water)
+	if valley:
+		valley.generate(self, height)
 	for zone in regions:
 		var result: Dictionary = results[zone.id]
-		if zone.mode != "exclude" and result.kind != "" and result.kind not in SETTLEMENTS:
+		if zone.mode != "exclude" and result.kind in ["rocks", "flowers", "grove"]:
 			_scatter(zone, result, height, water)
+
+
+## Traditional settlements are surveyed before the production lots. When
+## replacing an existing village in F7, do not survey its former grading.
+func _foundation(height: Callable, at: Vector2) -> float:
+	if valley and valley.field.RECT.has_point(at):
+		var base := valley.field.height(at, true)
+		if base > valley.field.water_level:
+			return base
+	return height.call(at.x, at.y)
 
 
 func _building(zone: Dictionary, result: Dictionary, height: Callable, water: float) -> void:
@@ -173,7 +222,8 @@ func _building(zone: Dictionary, result: Dictionary, height: Callable, water: fl
 	if not contains(zone, bounds.end):
 		result.blocked = "区域过小，建议圈出 70 × 64 米" if full_size else "区域过小，建议圈出 27 × 24 米"
 		return
-	if height.call(at.x, at.y) <= water or height.call(gate.x, gate.z + 1.4) <= water:
+	var top := _foundation(height, Vector2(gate.x, gate.z + 1.4))
+	if _foundation(height, at) <= water or top <= water:
 		result.blocked = "中心或入口在水中"
 		return
 	for other in exclusions:
@@ -184,11 +234,10 @@ func _building(zone: Dictionary, result: Dictionary, height: Callable, water: fl
 		if bounds.intersects(site.bounds):
 			result.blocked = "与其他聚落重叠"
 			return
-	var top := float(height.call(gate.x, gate.z + 1.4))
 	for x in 7:
 		for z in 6:
 			var p := bounds.position + bounds.size * Vector2(x / 6.0, z / 5.0)
-			top = maxf(top, height.call(p.x, p.y))
+			top = maxf(top, _foundation(height, p))
 	gate.y = top + 0.025
 	var site := {"kind": result.kind, "gate": gate, "bounds": bounds}
 	if result.kind == "kingdom":
@@ -201,6 +250,8 @@ func _building(zone: Dictionary, result: Dictionary, height: Callable, water: fl
 
 
 func masked(p: Vector2, kind := "") -> bool:
+	if valley and valley.reserved(p):
+		return true
 	for site in buildings:
 		if site.bounds.grow(0.45).has_point(p):
 			return true

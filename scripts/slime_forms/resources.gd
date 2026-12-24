@@ -200,8 +200,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _over_water(at: Vector3) -> bool:
-	return absf(at.x) <= water.width * 0.5 and at.z >= water.ramp_end_z and at.z <= water.entry_z \
-			and terrain.height_at(at.x, at.z) < water.level
+	var lake: bool = absf(at.x) <= water.width * 0.5 and at.z >= water.ramp_end_z and at.z <= water.entry_z
+	var valley: Rect2 = water.get("valley_area", Rect2())
+	return (lake or valley.has_point(Vector2(at.x, at.z))) and terrain.height_at(at.x, at.z) < water.level
 
 
 func touches_water(body: Node3D) -> bool:

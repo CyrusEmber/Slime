@@ -31,6 +31,7 @@ var hearths := PackedVector3Array()
 var ramps := PackedVector3Array()
 var stairs := PackedVector3Array()
 const FOUNTAIN := Vector2(1.84, 2.04)
+const WAYPOST := Vector2(2.07, 12.26)
 # +Z leads out of town. Keep the bridge and throat of the barbican in line.
 const APPROACH := [Vector2(0, 19.5), Vector2(0.9, 16.2), Vector2(0.56, 14.1),
 		Vector2(-0.4, 11.74), Vector2(0, 9.72)]
@@ -162,13 +163,17 @@ func _land() -> void:
 	_lot(0, 0)
 
 
+func _grip_surface(a: Vector3, b: Vector3, width: float) -> void:
+	var side := Vector3.RIGHT * width * 0.5
+	ramps.append_array(PackedVector3Array([a - side, a + side, b + side, b + side, b - side, a - side]))
+
+
 ## One walkable face beneath the stone courses, with no lips between tiles.
 func _ramp(a: Vector3, b: Vector3, width: float) -> void:
 	# Both the collision faces and the visible courses use city coordinates.
 	var base := frame
 	frame = Transform3D.IDENTITY
-	var side := Vector3.RIGHT * width * 0.5
-	ramps.append_array(PackedVector3Array([a - side, a + side, b + side, b + side, b - side, a - side]))
+	_grip_surface(a, b, width)
 	var tilt := Basis(Vector3.RIGHT, atan2(a.y - b.y, b.z - a.z))
 	var count := ceili(a.distance_to(b) / 0.44)
 	for i in count:
@@ -203,6 +208,7 @@ func _undercroft() -> void:
 	var pitch := Basis(Vector3.RIGHT, atan2(bridge_drop, BRIDGE_RUN))
 	var length := Vector2(BRIDGE_RUN, bridge_drop).length()
 	var center := Vector3(0, -bridge_drop / 2, BRIDGE_START + BRIDGE_RUN / 2)
+	_grip_surface(Vector3(0, 0, BRIDGE_START), Vector3(0, -bridge_drop, BRIDGE_START + BRIDGE_RUN), 3.7)
 	_wood(center - pitch.y * 0.14, Vector3(3.7, 0.24, length + 0.12), OAK, pitch)
 	for i in 46:
 		var p := center + pitch.z * ((i + 0.5) / 46.0 - 0.5) * length
@@ -895,7 +901,7 @@ func _farms() -> void:
 	_cart(true)
 	_lot(-1.017, 13.408, 0.018, 162)
 	_figure(Vector3.ZERO, 0, COOL, Pose.COURIER)
-	_lot(2.07, 12.26, 0, -11)
+	_lot(WAYPOST.x, WAYPOST.y, 0, -11)
 	_wood(Vector3(0, 1.42, 0), Vector3(0.162, 2.91, 0.163), OAK)
 	_wood(Vector3(-0.15, 2.417, 0), Vector3(1.27, 0.267, 0.121), EDGE)
 	_wood(Vector3(0.201, 2.087, 0), Vector3(1.05, 0.266, 0.124), OAK, Basis(Vector3.UP, 0.321))
@@ -933,6 +939,15 @@ func _farms() -> void:
 			if i % 3 != 1:
 				_tuft(Vector3((i - cols * 0.5) * 0.52, -0.017, rows * 0.28 + 0.093))
 	_lot(-10.86, 13.03, 0.03, -12)
+	_windmill()
+	_lot(-13.6, 15.99)
+	for i in 3:
+		_bale(Vector3(i % 2, floorf(i / 2.0) * 0.69, 0))
+	for j in 3:
+		_cypress(-8.34, 0.6 - j * 2.34, 2.76 + j * 0.82)
+
+
+func _windmill() -> void:
 	_round(Vector3.UP * 2.61, 4.67, 5.28, LIME, "cap")
 	_round(Vector3.UP * 0.41, 4.85, 0.79, STONE)
 	_round(Vector3.UP * 5.49, 3.48, 1.18, OAK)
@@ -969,11 +984,6 @@ func _farms() -> void:
 	frame = base
 	_put("shaft", hub - Vector3.BACK * 0.4, Vector3(0.67, 1.34, 0.67), OAK, TIMBER, Basis(Vector3.RIGHT, PI / 2))
 	_put("shaft", hub + Vector3.BACK * 0.31, Vector3(0.35, 0.17, 0.35), GOLD, MASONRY, Basis(Vector3.RIGHT, PI / 2))
-	_lot(-13.6, 15.99)
-	for i in 3:
-		_bale(Vector3(i % 2, floorf(i / 2.0) * 0.69, 0))
-	for j in 3:
-		_cypress(-8.34, 0.6 - j * 2.34, 2.76 + j * 0.82)
 
 
 func _camp() -> void:

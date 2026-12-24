@@ -16,6 +16,11 @@ struct SlimeSnapshot {
 	bool confined = false;
 	float slip_loss = 0;
 	float floor_work = 0;
+	Vector3 gravity_force;
+	Vector3 floor_friction;
+	Vector3 floor_support;
+	float floor_grip = 0;
+	float floor_usage = 0;
 	float contact_fraction = 0;
 	float strain_rate = 0;
 	int particles = 0;
@@ -36,6 +41,9 @@ struct SlimeSnapshot {
 
 struct SlimeDrive {
 	Vector3 side;
+	Vector3 shear_direction;
+	Vector3 belly_up = Vector3(0, 1, 0);
+	float rest_height = 1;
 	float width = 1;
 	float height = 1;
 	float shear = 0;

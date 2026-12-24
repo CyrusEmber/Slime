@@ -63,6 +63,11 @@ if (rest->mSlimeCage) {
 	}
 	auto &player = motion.mSlimePlayer;
 	sample.floor_work = player.floor_work;
+	sample.gravity_force = to_godot(player.gravity_force);
+	sample.floor_friction = to_godot(player.floor_friction);
+	sample.floor_support = to_godot(player.floor_support);
+	sample.floor_grip = player.floor_grip;
+	sample.floor_usage = player.floor_usage;
 	sample.contact_fraction = player.contact_fraction;
 	sample.strain_rate = player.strain_rate;
 	SlimeDrive drive;
@@ -71,10 +76,19 @@ if (rest->mSlimeCage) {
 		// Keep the existing normalized stiffness control. The default 0.5 maps to 1200 Pa.
 		player.young = 2400.0f * stiffness_coefficient;
 		const JPH::Vec3 side = to_jolt(drive.side);
-		if (player.side != side || player.width != drive.width || player.height != drive.height ||
+		const JPH::Vec3 shear_direction = to_jolt(drive.shear_direction);
+		const JPH::Vec3 belly_up = to_jolt(drive.belly_up);
+		// The belly target moves opposite to shear. Increasing shear pushes
+		// backwards against the floor, decreasing shear recovers forwards.
+		player.uphill_grip = drive.shear > player.shear ? 1.50f : (drive.shear < player.shear ? 1.00f : 1.25f);
+		if (player.side != side || player.shear_direction != shear_direction || player.belly_up != belly_up ||
+				player.width != drive.width || player.height != drive.height || player.rest_height != drive.rest_height ||
 				player.shear != drive.shear || player.belly != drive.belly || player.rear != drive.rear ||
 				player.belly_start != drive.belly_start) {
 			player.side = side;
+			player.shear_direction = shear_direction;
+			player.belly_up = belly_up;
+			player.rest_height = drive.rest_height;
 			player.width = drive.width;
 			player.shear = drive.shear;
 			player.belly = drive.belly;
@@ -83,7 +97,12 @@ if (rest->mSlimeCage) {
 			state.height = player.height = drive.height;
 			const JPH::Vec3 up = JPH::Vec3::sAxisY();
 			const JPH::Vec3 forward = side.Cross(up);
+			// The smoothed frame controls only the lower muscle. Grip still
+			// uses the unsmoothed direction and whole-body strain stays upright.
+			const JPH::Vec3 belly_forward = belly_up == up ? shear_direction :
+					(forward - belly_up * forward.Dot(belly_up)).NormalizedOr(forward);
 			const float length = 1.0f / (drive.height * drive.width);
+			const float rest_spread = 1.0f / Math::sqrt(drive.rest_height);
 			auto &targets = player.targets;
 			targets.resize(rest->mVertices.size());
 			JPH::Vec3 origin = JPH::Vec3::sZero();
@@ -114,20 +133,27 @@ if (rest->mSlimeCage) {
 				// Slide and shorten the lower slices only. Quadratic travel fades
 				// to zero with zero slope at the muscle boundary. Each slice expands in
 				// area by the inverse vertical derivative to preserve volume.
-				if (p.GetY() < belly_top && belly_height > 0 && (drive.shear != 0 || drive.belly != 0)) {
-					const float depth = (belly_top - p.GetY()) / belly_height;
+				const float elevation = p.Dot(belly_up);
+				if (elevation < belly_top && belly_height > 0 && (drive.shear != 0 || drive.belly != 0)) {
+					const float depth = (belly_top - elevation) / belly_height;
 					const float spread = 1.0f / Math::sqrt(1.0f - 2.0f * drive.belly * depth);
 					const float travel = belly_height * depth * depth;
 					// In a submerged stroke the middle of the wet band braces
 					// against the tip. Both ends of the correction have zero slope.
 					const float rim = 1.0f - depth;
 					const float shear = drive.belly_start > 0 ? drive.shear * (1.0f - 7.0f * rim * rim) : drive.shear;
-					const JPH::Vec3 offset = (p - up * p.GetY()) * (spread - 1.0f) +
-							(up * drive.belly - forward * shear) * travel;
+					const JPH::Vec3 offset = (p - belly_up * elevation) * (spread - 1.0f) +
+							(belly_up * drive.belly - belly_forward * shear) * travel;
 					p += offset;
 				}
 				targets[i] = length * p + side * (p.Dot(side) * (drive.width - length)) +
 						up * (p.GetY() * (drive.height - length));
+				// Scale the compliant target along the support normal. Both
+				// tangents expand equally, keeping the determinant at one.
+				if (drive.rest_height != 1.0f) {
+					const JPH::Vec3 axial = belly_up * targets[i].Dot(belly_up);
+					targets[i] = axial * drive.rest_height + (targets[i] - axial) * rest_spread;
+				}
 				shift += targets[i];
 			}
 			// The recovery constraint works in the center frame. Remove the

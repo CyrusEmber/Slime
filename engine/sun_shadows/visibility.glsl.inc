@@ -1,6 +1,6 @@
 // Within the directional PCSS path, before the material lighting response.
 #if !defined(MODE_RENDER_SDF) && !defined(USE_MULTIVIEW)
-if (sun_phase != 0u) {
+if (sc_use_sun_history() && sun_phase != 0u) {
 	ivec2 size_px = ivec2(round(1.0 / scene_data_block.data.screen_pixel_size));
 	ivec2 pixel = ivec2(gl_FragCoord.xy);
 	// The renderer checks the buffer dimensions before publishing a nonzero phase.

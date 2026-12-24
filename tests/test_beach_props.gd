@@ -210,6 +210,14 @@ func _check_visibility() -> void:
 	var entry := PropLod.Batch.first_contribution(box, view, Vector3(-0.8, -0.6, 0.0), -9.0)
 	var expected := (3.0 - PropLod.SHADOW_MARGIN) / (0.8 + PropLod.SHADOW_SPREAD)
 	_check(is_equal_approx(entry, expected), "penumbra expands only along the travelled ray")
+	var sweep := PropLod.ShadowSweep.new(view, Vector3(-0.8, -0.6, 0.0))
+	_check(sweep.first_entry(box, -9.0) == entry and is_inf(sweep.first_entry(box, box.end.y)),
+			"reuse the camera planes while clipping each individual sweep length")
+	batch.main_view_only = true
+	batch.filter_visible(view, Vector3(-4, -1, 0).normalized(), -2)
+	_check(batch.multi.visible_instance_count == 1 and batch.active[0] == 1,
+			"a main-view-only batch does not inherit the sun sweep")
+	batch.main_view_only = false
 	batch.filter_visible([], Vector3.DOWN, -2)
 	_check(batch.multi.visible_instance_count == 3 and batch.active == PackedInt32Array([0, 1, 2]),
 			"restore all original placements")

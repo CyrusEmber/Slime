@@ -1,4 +1,5 @@
 """Run from tools/with-temp.ps1 with the supplied scratch directory."""
+import base64
 import json
 import math
 import os
@@ -16,7 +17,8 @@ errors = []
 
 
 def run_probe(script, mode, workers, *options):
-    os.environ["SLIME_PROBE_TIMING"] = "1" if script == "schedule" or "trace" in options else "0"
+    trace = script in ("schedule", "plane_query") or "trace" in options
+    os.environ["SLIME_PROBE_TIMING"] = "1" if trace else "0"
     try:
         return run(work, PATCHED, script, mode, *options)
     except (RuntimeError, subprocess.TimeoutExpired) as error:
@@ -46,9 +48,14 @@ fixtures = {
     "lifetime": ("lifetime",),
     "tet_probe": ("tet_probe", "inversion"),
     "schedule": ("schedule",),
+    "plane_query": ("plane_query",),
+    "script_exit": ("script_exit",),
     "cycles": ("cycles", "spin"),
     "withdraw": ("withdraw",),
 }
+# Give each self-referencing subclass its own base in this disposable project.
+for index in range(8):
+    (work / f"exit_base_{index}.gd").write_text("extends RefCounted\n", encoding="utf8")
 cases = ("head", "reverse", "masked", "shared", "coupled", "separate", "offcenter", "glancing",
          "ellipsoid", "squashed", "stretch", "wall", "skin", "wake")
 if "--stress" in sys.argv:
@@ -58,9 +65,19 @@ for count in (1, 4):
         configure(work, count, mode in ("cycles", "spin"))
         log = run_probe(script, mode, count)
         print(count, mode, *(x for x in log.splitlines() if x.startswith(
-            ("STRESS", "ROOF", "THIN", "RIDE", "TOPOLOGY", "LIFETIME", "INVERSION", "SCHEDULE", "CYCLES", "SPIN", "WITHDRAW"))))
+            ("STRESS", "ROOF", "THIN", "RIDE", "TOPOLOGY", "LIFETIME", "INVERSION", "SCHEDULE",
+             "PLANE_QUERY", "SCRIPT_EXIT", "CYCLES", "SPIN", "WITHDRAW"))))
         if log and "valid true" not in log:
             errors.append((mode, count))
+        if script == "script_exit" and "leaked at exit" in log:
+            errors.append((mode, count, "incomplete script cleanup"))
+        if log and script == "plane_query":
+            raw = base64.b64decode(log.split("PLANE_TRACE ")[1].splitlines()[0], validate=True)
+            # 117 frames of boundary positions and three int64 counters per body.
+            size = 117 * ((98 + 114 + 98 + 56) * 12 + 4 * 3 * 8)
+            if (f"workers {count} " not in log or len(raw) != size
+                    or controls.setdefault(script, raw) != raw):
+                errors.append((mode, count, "vertex or contact mismatch"))
     for case in cases:
         configure(work, count, case == "wake")
         log = run_probe("probe", case, count, "trace")

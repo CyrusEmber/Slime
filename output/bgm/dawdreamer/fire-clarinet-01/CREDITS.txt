@@ -1,0 +1,17 @@
+Starfire | Clarinet solo audition, bars 1-8 of fire-15/clarinet.musicxml
+Four 12-second performances, no additional reverb. Source ambience retained.
+MuseScore 4 exported basic.mid and basic.wav using the MS Basic profile.
+The MIDI was rendered with sfizz 1.2.3 and the libraries' articulation switches.
+
+A  Muse Woodwinds, Clarinet in Bb 127 (existing MuseSounds performance).
+B  Versilian Studios Chamber Orchestra 2 Community Edition, Clarinet KS.
+   Sam Gossner and Simon Dalzell, CC0 1.0
+   https://github.com/sgossner/VSCO-2-CE/tree/SFZ
+C  Sonatina Symphonic Orchestra, Clarinet Solo KS (Notation).
+   Mattias Westlund and SSO contributors, Creative Commons Sampling Plus 1.0
+   https://github.com/peastman/sso
+   https://creativecommons.org/licenses/sampling+/1.0/
+D  MuseScore MS Basic, clarinet.
+
+Original SlimeGame melody. Loudness matched, short end fade and 48 kHz export.
+These are local comparisons, not replacements for the accepted soundtrack.

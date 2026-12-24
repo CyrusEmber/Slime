@@ -9,6 +9,7 @@ owner_files:
   - scripts/alpine_lake.gd
   - scripts/gen/gen_scene.gd
   - scripts/debug_hud.gd
+  - scripts/collision_bounds.gd
   - scripts/slime_physics_menu.gd
   - scripts/slime_gm.gd
   - scripts/gm_theme.gd

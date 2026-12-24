@@ -70,6 +70,11 @@ void fragment() {
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 #endif
 	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SHORE_STRUCTURE
+	if (outside_shore_mirror(CAMERA_VISIBLE_LAYERS, p.y)) {
+		discard;
+	}
+#endif
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float above_water = 1.0;
 #ifdef HERO1_SOLID

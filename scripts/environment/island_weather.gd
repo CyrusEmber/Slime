@@ -107,7 +107,7 @@ func setup(island: Node3D, rig: Node3D, settings: Dictionary) -> void:
 
 func _preview_cover(boxes: Array[AABB]) -> void:
 	# Editing a PCG layout changes shelter while preserving the frozen weather sample.
-	surfaces.set_cover(boxes)
+	surfaces.set_cover(boxes, _island)
 	precipitation.set_exposure(surfaces.exposure)
 	atmosphere.set_exposure(_island, surfaces.exposure)
 

@@ -43,7 +43,7 @@ Git 同步游戏引用的音频、已验收并指定归档的原声专辑曲和�
 
 1. **写谱与编曲**　用 Python 安排声部、速度和拍点。MIDI 传递音符，MusicXML 保留大提琴的连弓、力度和分句。做过的改动要保留在生成脚本里，避免下次写谱覆盖手改的乐谱。
 2. **分别渲染**　《初生》和《远行》使用 Salamander 钢琴采样。MuseScore Studio 用 MuseSounds 渲染独奏大提琴、两种吉他与鼓组。《远行》的电贝斯由 [DawDreamer](https://dirt.design/DawDreamer/) 加载 Ample Bass P Lite II 演奏，电子声部由 NumPy 生成，班卓声部取自 Ganjo 采样。
-3. **合轨与试听**　用 Python、Pedalboard 和 SoundFile 对齐、处理空间并输出成曲。看板用 Web Audio 在同一时钟播放各轨。先独听换音，再听合奏中的交接，最后边走边听。见[改动从哪里开始](bgm.md#改动从哪里开始)。
+3. **合轨与试听**　用 Python、Pedalboard 和 SoundFile 对齐、处理空间并输出成曲。看板用 Web Audio 在同一时钟播放各轨。先独听换音，再听合奏中的交接，最后边走边听。见[改动从哪里开始](music/adaptive.md#改动从哪里开始)。
 
 ### 弦乐与管乐的演奏规则
 
@@ -101,7 +101,7 @@ Git 同步游戏引用的音频、已验收并指定归档的原声专辑曲和�
 }
 ```
 
-游戏内[配乐播放器](../../scripts/audio/adaptive_music.gd)用一个 AudioStreamSynchronized 同步《远行》的 11 个声部。静音声部仍随拍解码，环境声由海岛提供。当前两曲 Ogg 共约 18.3 MiB，这是压缩文件大小。目标硬件仍需检查解码负载与内存。用 `./verify.ps1 adaptive_music world_audio` 检查实机入口、音频信号、段落与环境声，再按[试玩步骤](bgm.md#f5-海岛试玩)听一遍。
+游戏内[配乐播放器](../../scripts/audio/adaptive_music.gd)用一个 AudioStreamSynchronized 同步《远行》的 11 个声部。静音声部仍随拍解码，环境声由海岛提供。当前两曲 Ogg 共约 18.3 MiB，这是压缩文件大小。目标硬件仍需检查解码负载与内存。用 `./verify.ps1 adaptive_music world_audio` 检查实机入口、音频信号、段落与环境声，再按[试玩步骤](music/adaptive.md#f5-海岛试玩)听一遍。
 
 **音效另走一条路径**　风与浪来自游戏现有的 `wind.ogg`、`surf.ogg`。起跳、落地等短音效由[音效脚本](../../assets/audio/make_audio.py)按材质生成多个变体和随机播放资源。它的 `--preview` 会额外输出干声试听，同时仍会写入游戏资产。单纯比较听感时优先用看板「音效对比」，避免重写游戏文件。
 

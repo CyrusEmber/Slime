@@ -37,6 +37,8 @@ func build_environment(environment: Dictionary, layout: Dictionary) -> bool:
 	var ids: Array[String] = ["islet_sand", "beach_sedge", "beach_stone", "beach_bark",
 			"beach_frond", "beach_shell"]
 	ids.append_array(["outpost_wood", "outpost_masonry"])
+	if "pcg_plan" in self:
+		ids.append_array(["valley_ground", "valley_cover"])
 	if has_node("WestTerrace"):
 		ids.append_array(["island_wood", "island_stone", "kiln_clay", "river_bank",
 				"armor_metal", "armor_leather", "armor_cloth", "slime_rock", "slime_gel"])
@@ -313,6 +315,16 @@ func _build_crest(level: float) -> void:
 	contacts.level = level
 	if has_node("OceanRegions"):
 		$OceanRegions.populate(host)
+	if "pcg_plan" in self and self.pcg_plan and self.pcg_plan.valley:
+		var field = self.pcg_plan.valley.field
+		for id in ["valley_ground", "valley_cover", "beach_sedge"]:
+			host.shore_materials.append(_material_library.get_material(id))
+		for family in ["outpost_wood", "outpost_masonry"]:
+			var finish := _material_library.add_variant("valley_" + family, family,
+					preload("res://assets/shaders/environment/valley_structure.gdshader"))
+			host.shore_materials.append(finish)
+		host.valley_bed = {"center": field.RECT.get_center(), "width": field.WIDTH,
+				"side": field.SIDE, "pixels": field.beds.duplicate(), "valley": true, "bottom": level + field.DEEP}
 	water.add_child(host)
 
 

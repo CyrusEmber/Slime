@@ -299,6 +299,25 @@ bool inLake(vec2 at){
 	return dot(offset,offset)<1.44;
 }
 vec4 reach(){return cfg[400+4*p.sizes.z];}
+// The first optional bed is vertex-centred. XYZ are elevation and velocity,
+// W blends offshore swell into the sheltered streams. Use the same diagonal
+// as the terrain mesh and Jolt, including on the last row of the grid.
+vec4 valleyBed(vec2 at){
+	int j=402+4*p.sizes.z;
+	vec4 away=vec4(-1e5,0,0,0);
+	if(reach().w<1.0 || cfg[j+1].y==0.0) return away;
+	vec4 tile=cfg[j];
+	vec2 uv=(at-tile.xy)/tile.z+0.5;
+	if(any(greaterThanEqual(abs(uv-0.5),vec2(0.5)))) return away;
+	vec2 g=uv*(tile.w-1.0);
+	int n=int(tile.w);
+	ivec2 b=min(ivec2(g),ivec2(n-2));
+	vec2 f=g-vec2(b);
+	int k=int(cfg[j+1].x)+b.y*n+b.x;
+	if(f.x+f.y<=1.0)
+		return maps[k]*(1.0-f.x-f.y)+maps[k+1]*f.x+maps[k+n]*f.y;
+	return maps[k+n+1]*(f.x+f.y-1.0)+maps[k+n]*(1.0-f.x)+maps[k+1]*(1.0-f.y);
+}
 vec2 riverUV(vec2 at){return (at-reach().xy)/reach().z+0.5;}
 bool inReach(vec2 at){
 	return reach().z>0.0 && all(lessThan(abs(at-reach().xy),vec2(reach().z*0.5-2.0)));
@@ -584,6 +603,11 @@ void main(){
 	vec2 at=g.xy+(vec2(pixel)+0.5)*g.z-0.5*g.w;
 	if(p.pass.z==-6){
 		if(inLake(at)){field[index]=vec4(0);return;}
+		float shelter=valleyBed(at).w;
+		if(shelter>0.0){
+			field[index].xyz*=1.0-0.96*shelter;
+			return;
+		}
 		if(inReach(at)){
 			vec2 uv=riverUV(at);
 			vec4 source=textureLod(riverHeight,uv,0.0);
@@ -678,6 +702,11 @@ void main(){
 		if(inReach(at)) result.x=textureLod(riverBed,riverUV(at),0.0).x;
 		for(int i=0;i<int(reach().w);i++){
 			int j=402+4*p.sizes.z+2*i;
+			if(cfg[j+1].y>0.0){
+				vec4 bed=valleyBed(at);
+				if(bed.x>cfg[j+1].z) result.x=onBeach(at)?max(result.x,bed.x):bed.x;
+				continue;
+			}
 			vec4 tile=cfg[j];
 			vec2 uv=(at-tile.xy)/tile.z+0.5;
 			if(any(greaterThanEqual(abs(uv-0.5),vec2(0.5)))) continue;
@@ -690,5 +719,10 @@ void main(){
 	else if(layer==FLOW && cfg[377].w>0.0 && onBeach(at))
 		result.xy=injectFlow(previousFlow,result.xy,beachUV(at),g.z);
 	if((layer==FOAM || layer==FLOW) && inLake(at)) result=vec4(0);
+	if(layer==FOAM || layer==FLOW){
+		vec4 bed=valleyBed(at);
+		if(layer==FLOW) result.xy=mix(result.xy,bed.yz,bed.w);
+		else result.x*=1.0-0.96*bed.w;
+	}
 	field[index]=encodeField(layer,result);
 }

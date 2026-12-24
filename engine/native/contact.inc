@@ -3,6 +3,10 @@ class SlimeContactGroup {
 	using Context = SoftBodyUpdateContext;
 	using Motion = SoftBodyMotionProperties;
 
+	static bool SplitQuery(const Context &c) {
+		return c.mMotionProperties->GetVertices().size() > Context::cVertexCollisionBatch;
+	}
+
 	static bool Allowed(const Context &a, const Context &b, const PhysicsSystem &world) {
 		const Body &x = *a.mBody, &y = *b.mBody;
 		return world.GetObjectLayerPairFilter().ShouldCollide(x.GetObjectLayer(), y.GetObjectLayer())
@@ -135,12 +139,64 @@ public:
 			cages.push_back(i);
 			bounds.push_back(box);
 		}
+		// Leaders are final only after transitive merges. Small cages stay
+		// with the original group owner, including in mixed-size groups.
+		for (uint i : cages)
+			if (SplitQuery(all[i]))
+				++all[all[i].mSlimeLeader].mSlimeQueryMembers;
 		if (!cages.empty())
 			all[cages.front()].mMotionProperties->mSlimeTiming.pairs = SlimeTiming::now() - start;
 	}
 
+	// The collide jobs have finished collecting immutable shape lists. Use
+	// Jolt's own per-vertex partition, preserving the full shape traversal
+	// and tie order for each particle. No job waits on another queued job.
+	static void Dispatch(Context *all, uint count, const PhysicsSystem &world, uint job, uint jobs) {
+		for (uint k = 0; k < count; ++k) {
+			uint i = (job + k) % count;
+			auto &c = all[i];
+			if (c.mSlimeLeader < 0)
+				continue;
+			uint leader = uint(c.mSlimeLeader);
+			auto &group = all[leader];
+			if (!group.mSlimeQueryMembers) {
+				if (i == leader && i % jobs == job)
+					Solve(all, count, leader, world, job);
+				continue;
+			}
+			if (!SplitQuery(c))
+				continue;
+			auto &m = *c.mMotionProperties;
+			const uint vertices = uint(m.GetVertices().size());
+			constexpr uint batch = Context::cVertexCollisionBatch;
+			while (c.mNextCollisionVertex.load(memory_order_relaxed) < vertices) {
+				uint offset = c.mNextCollisionVertex.fetch_add(batch, memory_order_relaxed);
+				if (offset >= vertices)
+					break;
+				auto &timing = m.mSlimeTiming;
+				if (offset == 0) {
+					uint64 start = SlimeTiming::now();
+					timing.wait = start - timing.stamp;
+					timing.stamp = start;
+				}
+				uint n = min(batch, vertices - offset);
+				m.DetermineCollisionPlanes(offset, n);
+				// Publish disjoint ranges to the last batch, then completed
+				// cages to the one solver. Neither counter is a dispatch claim.
+				if (c.mNumCollisionVerticesProcessed.fetch_add(n, memory_order_acq_rel) + n == vertices) {
+					uint64 end = SlimeTiming::now();
+					timing.query += end - timing.stamp;
+					timing.stamp = end;
+					if (group.mSlimeQueriesDone.fetch_add(1, memory_order_acq_rel) + 1 == group.mSlimeQueryMembers)
+						Solve(all, count, leader, world, job);
+					break;
+				}
+			}
+		}
+	}
+
 	static void Solve(Context *all, uint count, uint leader, const PhysicsSystem &world, uint job) {
-		// A single simulation job owns every phase of this component.
+		// A single simulation job owns sensors and all response phases.
 		// Duplicate dispatch must never start a second writer.
 		if (all[leader].mSlimeClaims.fetch_add(1, memory_order_relaxed) != 0)
 			return;
@@ -157,8 +213,13 @@ public:
 		auto id = [](const Context &c) { return c.mBody->GetID().GetIndexAndSequenceNumber(); };
 		for (auto *c : group) {
 			auto &m = *c->mMotionProperties;
-			m.mSlimeTiming.wait = dispatch - m.mSlimeTiming.stamp;
+			uint64 wait = dispatch - m.mSlimeTiming.stamp;
+			m.mSlimeTiming.wait = SplitQuery(*c) ? m.mSlimeTiming.wait + wait : wait;
 			m.mSlimePlayer.floor_work = 0;
+			m.mSlimePlayer.floor_friction = Vec3::sZero();
+			m.mSlimePlayer.floor_support = Vec3::sZero();
+			m.mSlimePlayer.floor_grip = 0;
+			m.mSlimePlayer.floor_usage = 0;
 			m.mSlimePlayer.contact_fraction = 0;
 			m.mSlimePlayer.strain_rate = 0;
 			if (probing) {
@@ -176,7 +237,8 @@ public:
 			}
 			c->mSubStepDeltaTime = c->mDeltaTime / float(steps);
 			uint64 start = SlimeTiming::now();
-			m.DetermineCollisionPlanes(0, uint(m.GetVertices().size()));
+			if (!SplitQuery(*c))
+				m.DetermineCollisionPlanes(0, uint(m.GetVertices().size()));
 			for (auto &sensor : m.mCollidingSensors)
 				m.DetermineSensorCollisions(sensor);
 			m.mSlimeTiming.query += SlimeTiming::now() - start;

@@ -11,6 +11,7 @@ var switching := false
 var island_shadows := false
 var shore_materials: Array[ShaderMaterial] = []
 var sand_material: ShaderMaterial
+var valley_bed: Dictionary
 # Session-wide share of the active preset's shoreline source inside shallow water.
 # Island uses strength 2.0, so 7.5% gives the Beach sample's 0.15.
 var shallow_shore_share := 0.075:
@@ -49,6 +50,18 @@ func _ready() -> void:
 		return
 	crest_preview.enable_island_shadows = island_shadows
 	crest_preview.start(_surface, self)
+
+
+## Editing can replace abutments and building lots after the initial upload.
+## Keep the previous snapshot immutable until the render thread has consumed it.
+func sync_valley_bed(pixels: PackedVector4Array) -> void:
+	if valley_bed.is_empty() or valley_bed.pixels == pixels:
+		return
+	valley_bed = valley_bed.duplicate()
+	valley_bed.pixels = pixels.duplicate()
+	crest_preview.upload_valley_bed(valley_bed)
+	if _pending:
+		_pending.upload_valley_bed(valley_bed)
 
 
 func switch_water(sample: String, district: Node3D, guid: String) -> bool:

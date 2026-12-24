@@ -1,0 +1,439 @@
+extends SceneTree
+
+const Entry := preload("res://scenes/play_test.tscn")
+const Rules := preload("res://scripts/gen/poi_regions.gd")
+const Plan := Rules.Valley
+const Shore := preload("res://scripts/environment/island_props.gd")
+
+var _passed := true
+var _island: Node3D
+var _world: Plan
+var _state: Node3D
+var _issues := PackedStringArray()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		_passed = false
+		push_error("Valley play: " + message)
+
+
+func _run() -> void:
+	seed(2485)
+	root.get_node("CollisionBounds").risk_found.connect(func(message): _issues.append(message))
+	var entry := Entry.instantiate()
+	if "--shoal" in OS.get_cmdline_user_args():
+		var plan := Rules.new()
+		_check(plan.read_file(Rules.WORLD), "load the harbour regression plan")
+		plan.valley = Plan.new(76)
+		entry.get_node("Islet").pcg_plan = plan
+		entry.get_node("Islet").playable = true
+	root.add_child(entry)
+	current_scene = entry
+	_island = entry.get_node("Islet")
+	_world = _island.pcg_plan.valley
+	if "--shoal" in OS.get_cmdline_user_args():
+		_check(_world.terrain_seed == 76, "use the alternate pier survey")
+	_state = _island.course.player_state
+	for tick in 4:
+		await physics_frame
+	var region: Node3D = _island.valley_region
+	_check(region.cells.size() == 64 and region.places.size() == 6, "all cells and the six sites")
+	_check(_issues.is_empty(), "sparse or overlapping collision compounds: %s" % str(_issues))
+	_check(region.passages.size() == 2, "mine and submerged passages")
+	_cover_contacts(region)
+	_deck_contacts(region)
+	if RenderingServer.get_rendering_device():
+		_structures(region)
+	_check(_island.course.resources._over_water(Vector3(_world.field.lakes[0].x, 0, _world.field.lakes[0].y)),
+			"resources can hydrate at the head lake")
+	_ground()
+	_clearance()
+	for site in _world.sites:
+		if site.kind == "harbour":
+			var pier := Vector3(site.at.x, _world.field.water_level + 0.93, site.at.y + Plan.Field.pier_length(site.extra))
+			await _cross(site.origin, pier, "pier")
+	var tip := _world.routes.jetty
+	_check(tip.is_finite() and region.has_node("Spring"), "lake pavilion")
+	if tip.is_finite() and region.has_node("Spring"):
+		await _cross(region.get_node("Spring").global_position, Vector3(tip.x, _world.field.water_level + 0.91, tip.y),
+				"spring landing")
+	for id: int in region.passages:
+		var path: PackedVector3Array = region.passages[id]
+		await _cross(path[0], path[1], "passage %d" % id, id == 12)
+	for link in _world.routes.bridges:
+		if not link.causeway:
+			await _cross(link.start, link.end, "crossing %s" % link.start)
+	await _supplies()
+	if RenderingServer.get_rendering_device():
+		await _water()
+	unload_current_scene()
+	for tick in 6:
+		await process_frame
+	print("PASS_VALLEY_PLAY=", _passed)
+	quit(0 if _passed else 1)
+
+
+## Check settled items after travelling. A visible crate or an underwater
+## passage can put a pickup behind a wall even when its origin is in range.
+func _supplies() -> void:
+	var bag: Node3D = _island.course.resources
+	var expected := ["grain", "flour", "mushroom", "oil_fruit", "clay", "fired_shell",
+			"stone", "mushroom", "grain", "clay", "fired_shell", "stone"]
+	var picked := 0
+	for item in bag.loose.duplicate():
+		var p: Vector3 = item.global_position
+		if not Plan.Field.RECT.has_point(Vector2(p.x, p.z)):
+			continue
+		_check(item.kind in expected, "unexpected valley stock %s" % item.kind)
+		if await _collect(bag, item):
+			expected.erase(item.kind)
+			picked += 1
+			_check(bag.consume_items([item]), "empty bag for next pickup")
+		else:
+			_check(false, "could not collect %s at %s" % [item.kind, p])
+	print("VALLEY picked=", picked, " missing=", expected)
+	_check(expected.is_empty(), "all site supplies")
+
+
+func _collect(bag: Node3D, item: RigidBody3D) -> bool:
+	if item.global_position.y < _world.field.water_level:
+		# Crest supports the stone beneath the lock roof. Without its wave
+		# probes the same stone rolls to the lake bed, reachable on foot.
+		var path: PackedVector3Array = _island.valley_region.passages[12]
+		if item.global_position.y >= minf(path[0].y, path[1].y):
+			await _cross(path[0], path[1], "lock pickup", true, item)
+			return item in bag.carried and item not in bag.loose
+	var space := _island.get_world_3d().direct_space_state
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.49
+	var body := PhysicsShapeQueryParameters3D.new()
+	body.shape = sphere
+	body.collision_mask = 1
+	# Stand alongside the item or on its supporting crate. Leave line of
+	# sight, capacity, reach and the actual input to the game.
+	for radius in [0.63, 0.30]:
+		for step in 12:
+			var p := item.global_position
+			var at := p + Vector3.BACK.rotated(Vector3.UP, step * TAU / 12.0) * float(radius)
+			body.exclude = [_state.body.body_rid()]
+			var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.94,
+					at + Vector3.DOWN * 1.25, 1, body.exclude)
+			var hit := space.intersect_ray(ray)
+			if hit.is_empty() or hit.normal.y < 0.65:
+				continue
+			var center: Vector3 = hit.position + Vector3.UP * 0.56
+			body.transform = Transform3D(Basis.IDENTITY, center)
+			if not space.intersect_shape(body).is_empty():
+				continue
+			_state.spawn("stone" if p.y < _world.field.water_level else "primitive", center)
+			_island.camera.arrive(center, p)
+			for tick in 40:
+				await physics_frame
+			if bag._nearby([]) != item:
+				continue
+			Input.action_press("cargo_collect")
+			for tick in 2:
+				await physics_frame
+			Input.action_release("cargo_collect")
+			for tick in 2:
+				await physics_frame
+			return item in bag.carried and item not in bag.loose
+	return false
+
+
+## A reflection plane on a material is ineffective if the corresponding
+## geometry is missing from the mirror camera's layer.
+func _shore_materials(sea: Node) -> void:
+	var library: RefCounted = _island._material_library
+	var seen := {}
+	for node: GeometryInstance3D in _island.valley_region.find_children("*", "GeometryInstance3D", true, false):
+		var finish := node.material_override as ShaderMaterial
+		if not finish:
+			continue
+		_check((node.layers & 1) != 0 and (node.layers & Shore.SHORE_MASK) != 0
+				and finish in sea.shore_materials, "missing reflection on %s" % node.get_path())
+		seen[finish] = true
+	for id in ["valley_ground", "valley_cover", "beach_sedge", "valley_outpost_wood", "valley_outpost_masonry"]:
+		_check(seen.has(library.get_material(id)), "missing valley finish %s" % id)
+	for id in ["outpost_wood", "outpost_masonry"]:
+		var normal: ShaderMaterial = library.get_material(id)
+		var mirror: ShaderMaterial = library.get_material("valley_" + id)
+		_check(normal.shader != mirror.shader and library.responses[id] == library.responses["valley_" + id],
+				"independent clipping with the same weather response on %s" % id)
+		for key in ["roughness_dry", "roughness_wet", "weather_history", "use_vertex_tint", "joinery"]:
+			var value: Variant = normal.get_shader_parameter(key)
+			_check(value != null and value == mirror.get_shader_parameter(key), "%s on %s" % [key, id])
+	print("VALLEY reflected finishes=", seen.size())
+
+
+## Check the actual GPU field after crossing into each basin. A collision ray
+## alone cannot detect a stale island bed, a reversed current or dry land that
+## Crest still treats as open ocean.
+func _water() -> void:
+	var sea := _island.get_node("Water/Sea")
+	var field := _world.field
+	var channel := Vector2(field.channel_x(185.0), 185.0)
+	var bank: Vector2 = _world.routes.access[7]
+	_island.adjust_weather({"rain": 0.0, "temperature": -3.0, "snow": 1.0})
+	for at: Vector2 in [field.lakes[0], channel, field.lakes[1], bank]:
+		var wet := at != bank
+		var p := Vector3(at.x, field.water_level - 1.0 if wet else field.height(at) + 0.8, at.y)
+		_state.spawn("water" if wet else "primitive", p)
+		_island.camera.arrive(p, p + Vector3.FORWARD * 3)
+		var water := {}
+		var submerged := 0
+		var surfaces = _island.weather.surfaces
+		var tick := Engine.get_physics_frames()
+		for i in 24:
+			await process_frame
+			water = sea.sample(_island, at, 0.15)
+			var receiver = surfaces.moving[_state.body.get_instance_id()]
+			if wet and sea.contacts.wet and receiver.position().y < field.water_level - 0.15:
+				_check(not receiver.exposed and receiver.snow == 0.0, "snow under water at %s" % at)
+				submerged += 1
+		_check(water.tick >= tick and water.valid == wet, "fresh wet/dry sample at %s" % at)
+		var expected := maxf(0.0, field.water_level - field.height(at))
+		_check(absf(water.depth - expected) < 0.35, "Crest depth at %s" % at)
+		if wet:
+			_check(submerged > 0, "underwater weather contact at %s" % at)
+		if at == channel:
+			var bed := field.beds[field.nearest(at)]
+			_check(water.velocity.y > 0.15 and water.velocity.distance_to(Vector2(bed.y, bed.z)) < 0.05,
+					"current follows the river")
+		print("VALLEY water=", at, " depth=", water.depth, " current=", water.velocity, " submerged=", submerged)
+	_shore_materials(sea)
+
+
+## Validate the placed poses too. A shared local mesh with a lost scale or
+## surface tilt would otherwise leave every hillside collider misaligned.
+func _cover_contacts(region: Node3D) -> void:
+	var shapes := {}
+	var solids := 0
+	var batches := 0
+	for key: Vector2i in region.cells:
+		var host: Node3D = region.cells[key].get_node_or_null("Cover")
+		if not host:
+			continue
+		# The dummy renderer returns identity for every instance. Rebuild
+		# the seeded stream, and also inspect the uploaded poses on a GPU.
+		var bounds := Plan.cell_bounds(key)
+		var masks: Array[Dictionary] = region.cover._masks(_island.pcg_plan, bounds)
+		var poses: Dictionary = region.cover.placements(_world, key, bounds.position, masks, {})
+		var batch: MultiMesh
+		var species: String
+		var index := 0
+		for node in host.get_children():
+			if node is MultiMeshInstance3D:
+				batch = node.multimesh
+				species = node.name.to_lower()
+				index = 0
+				if region.cover._recipes[species].solid:
+					batches += batch.instance_count
+				continue
+			if not node is StaticBody3D:
+				continue
+			var collider := node.get_child(0) as CollisionShape3D
+			var visual: Transform3D = poses[species][index]
+			if RenderingServer.get_rendering_device():
+				_check(batch.get_instance_transform(index).is_equal_approx(visual), "uploaded pose " + species)
+			var body: Transform3D = node.transform * collider.transform
+			_check(visual.is_equal_approx(body) and collider.shape == region.cover._recipes[species].solid,
+					"same local pose for " + species)
+			if species in region.cover.Flora.STONES and not shapes.has(species):
+				var faces: PackedVector3Array = collider.shape.get_faces()
+				_check(faces == batch.mesh.get_faces() and collider.shape.backface_collision, "same rock faces " + species)
+				shapes[species] = true
+			solids += 1
+			index += 1
+	_check(shapes.size() == region.cover.Flora.STONES.size() and solids == batches and solids > 0,
+			"one exact collider per tree or rock")
+	print("VALLEY cover_bodies=", solids, " rock_variants=", shapes.size())
+
+
+## Match all stationary load-bearing pieces to the physical triangles in
+## local coordinates. Grouping by cell must retain winding and duplicates.
+func _structures(region: Node3D) -> void:
+	var pieces := 0
+	var faces := 0
+	var bodies := 0
+	for host in region.get_children():
+		if host.name.begins_with("Cell_"):
+			continue
+		var moving := {}
+		if region._motion.has(host):
+			for joint in region._motion[host].joints:
+				for piece in joint.pieces:
+					if not moving.has(piece.mesh):
+						moving[piece.mesh] = {}
+					moving[piece.mesh][piece.index] = true
+		var expected := {}
+		var actual := {}
+		for node in host.get_children():
+			if node is StaticBody3D:
+				var collider := node.get_child(0) as CollisionShape3D
+				var solid := collider.shape as ConcavePolygonShape3D
+				if not solid:
+					continue
+				_check(solid.backface_collision, "back faces on %s" % host.name)
+				var triangles := solid.get_faces()
+				_triangles(actual, node.transform * (collider.transform * triangles))
+				faces += triangles.size() / 3
+				bodies += 1
+			elif node is MultiMeshInstance3D and node.get_meta("surface") != "lamp" \
+					and not node.name.ends_with("_step"):
+				var batch: MultiMesh = node.multimesh
+				var animated: Dictionary = moving.get(batch, {})
+				var shape := batch.mesh.get_faces()
+				for i in batch.instance_count:
+					if animated.has(i):
+						continue
+					var pose := batch.get_instance_transform(i)
+					var size := pose.basis.get_scale().abs()
+					if size.length() >= 1.0 and size[size.min_axis_index()] >= 0.08:
+						_triangles(expected, pose * shape)
+						pieces += 1
+		_check(actual == expected, "intact walls and roofs at %s (%d vs %d)" % [host.name, actual.size(), expected.size()])
+	print("VALLEY pieces=", pieces, " triangles=", faces, " bodies=", bodies)
+	_check(pieces > 0 and bodies > 0 and faces > 0, "structural collision")
+
+
+func _triangles(counts: Dictionary, faces: PackedVector3Array) -> void:
+	for i in range(0, faces.size(), 3):
+		var face := faces.slice(i, i + 3)
+		counts[face] = counts.get(face, 0) + 1
+
+
+## The top and the underside must follow the same pitched plank, including
+## the gangways. A single double-sided plane lets swimmers enter the wood.
+func _deck_contacts(region: Node3D) -> void:
+	var space := root.world_3d.direct_space_state
+	var sections := 0
+	for body in get_nodes_in_group("grip_ramps"):
+		if not region.is_ancestor_of(body):
+			continue
+		var shape := body.get_child(0) as CollisionShape3D
+		var block := shape.shape as BoxShape3D
+		if not block or not is_equal_approx(block.size.y, 0.18):
+			_check(false, "missing deck faces on %s" % body.get_path())
+			continue
+		var normal := shape.global_basis.y
+		for side: int in [-1, 1]:
+			var face := shape.global_position + normal * side * 0.09
+			var step := normal * side * 0.04
+			var probe := PhysicsRayQueryParameters3D.create(face + step, face - step, 1)
+			var hit := space.intersect_ray(probe)
+			# At the quay the first plank is bedded into the bank, and a
+			# loading crane rests on the last one. Isolate the deck itself.
+			var ignored: Array[RID] = []
+			while not hit.is_empty() and hit.collider != body and not ignored.has(hit.rid):
+				ignored.append(hit.rid)
+				probe.exclude = ignored
+				hit = space.intersect_ray(probe)
+			_check(not hit.is_empty() and hit.collider == body and face.distance_to(hit.position) < 0.001,
+					"deck %s contact at %s" % [side, face])
+		sections += 1
+	print("VALLEY deck_sections=", sections)
+	_check(sections > 50, "bridge, quay and spring planking")
+
+
+func _ground() -> void:
+	var space := root.world_3d.direct_space_state
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2485
+	var tested := 0
+	var worst := 0.0
+	var holes := 0
+	for i in 5000:
+		var p := Vector2(rng.randf_range(-447, -81), rng.randf_range(35, 415))
+		if i % 4 == 0:
+			p.x = snappedf(p.x, 32)
+		elif i % 4 == 1:
+			p.y = snappedf(p.y, 32)
+		var h := _world.field.height(p)
+		if h <= _world.field.water_level + Plan.Field.DEEP + 0.01:
+			continue
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				Vector3(p.x, 52, p.y), Vector3(p.x, _world.field.water_level + Plan.Field.DEEP - 1, p.y), 1))
+		if hit.is_empty():
+			holes += 1
+			continue
+		if hit.collider.name == "Terrain":
+			tested += 1
+			worst = maxf(worst, absf(h - hit.position.y))
+	print("VALLEY rays=", tested, " height_error_m=", worst, " holes=", holes)
+	_check(tested > 2700 and worst < 0.001 and holes == 0, "physical ground follows both triangles and all seams")
+
+
+func _clearance() -> void:
+	var space := root.world_3d.direct_space_state
+	var ball := SphereShape3D.new()
+	ball.radius = 0.41
+	var probe := PhysicsShapeQueryParameters3D.new()
+	probe.shape = ball
+	probe.collision_mask = 1
+	var obstacles := {}
+	var samples := 0
+	for path in _world.routes.roads:
+		for i in range(1, path.size()):
+			if path[i].distance_to(path[i - 1]) > Plan.Routes.LENGTH:
+				continue
+			for j in 4:
+				var p := path[i - 1].lerp(path[i], j * 0.25)
+				var y := _world.field.height(p)
+				probe.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, y + 0.58, p.y))
+				for hit in space.intersect_shape(probe):
+					if hit.collider.name != "Terrain":
+						obstacles[hit.collider.get_path()] = p
+				samples += 1
+	print("VALLEY road_samples=", samples, " obstacles=", obstacles.size())
+	_check(samples > 1000 and obstacles.is_empty(), "road obstructions %s" % str(obstacles))
+
+
+func _cross(a: Vector3, b: Vector3, label: String, swim := false, pickup: RigidBody3D = null) -> void:
+	# Exercise the real body, movement basis and camera. Bypass only the
+	# inventory tutorial so the dive can run in a fresh test scene.
+	_state.water_learned = true
+	var start := a + Vector3.UP * (0.14 if swim else 0.82)
+	_state.spawn("water" if swim else "primitive", start)
+	_island.camera.arrive(start, b)
+	var direction := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	if swim:
+		Input.action_press("crawl")
+	for tick in 30:
+		await physics_frame
+	Input.action_press("move_forward")
+	var pos := start
+	var stalled := 0
+	var prev := 0.0
+	var lowest := INF
+	for i in ceili(a.distance_to(b) * 57) + 120:
+		await physics_frame
+		pos = _state.body.body_center()
+		lowest = minf(lowest, pos.y)
+		if pickup and (pos - a).dot(direction) >= 1.2:
+			# Release dive inside the passage and rise toward the roof.
+			Input.action_release("crawl")
+			if _island.course.resources._nearby([]) == pickup:
+				Input.action_press("cargo_collect")
+			else:
+				Input.action_release("cargo_collect")
+		if i % 100 == 0:
+			var progress := (pos - a).dot(direction)
+			stalled = stalled + 1 if progress - prev < 0.1 else 0
+			prev = progress
+		if (pos - b).dot(direction) > 0.17 or pos.y < -4.0 or stalled >= 3:
+			break
+	Input.action_release("move_forward")
+	Input.action_release("crawl")
+	if pickup:
+		Input.action_release("cargo_collect")
+	print("TRAVEL ", label, " end=", pos, " lowest=", lowest)
+	_check((pos - b).dot(direction) > 0.0 and pos.distance_to(b) < 2.0, "reach " + label)
+	_check((lowest < -1.0 and _state.form_id == "water") if swim else lowest > 0.0, "stay on route " + label)
+	for tick in 6:
+		await physics_frame

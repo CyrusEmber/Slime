@@ -2,9 +2,7 @@ extends "res://tests/test_phase_three.gd"
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := _start_at_den()
 	await _ticks(5)
 	var route: Node3D = entry.get_node("Islet").course
 	var family: Node3D = route.colony
@@ -28,6 +26,9 @@ func _run() -> void:
 		await _press(&"core_interact")
 	await _ticks(85)
 	_check("juvenile", family.home != null and field.fruit != null and field.cargo == null)
+	if family.home == null:
+		quit(1)
+		return
 	await _ticks(135)
 	await _shot("forage_rabbit")
 	await _ticks(100)

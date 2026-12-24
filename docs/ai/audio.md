@@ -2,6 +2,8 @@
 
 Choose the one matching row. Stay with the requested cue or track. Do not open recordings, other scores, mix histories or production reports unless needed for that task.
 
+For individual track documents, follow [《星火追风》](../design/music/fire.md). Lead with the current version, listening link and acceptance scope, then cover the musical idea, arrangement and lessons behind key choices. Include a timeline when useful. Keep only open questions with a listening test. Fold superseded auditions into the lessons and link to production instructions.
+
 When reviewing music or discussing a proposed change, follow the [five discussion rules](../design/bgm.md#配乐讨论规则). Give an independent judgment, cite evidence from the current score, explain the expected benefit and possible loss, and distinguish musical principles from taste. If your recommendation changes, say what changed your mind.
 
 For bowed strings and winds, follow the [phrase rendering rule](../design/music.md#弦乐与管乐的演奏规则) even for previews. Never slice notes from previous performances to build a new part. If the required sounds are unavailable, label a piano sketch or omit the part.

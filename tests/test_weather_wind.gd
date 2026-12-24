@@ -123,7 +123,8 @@ func _play() -> void:
 			incoming = maxf(incoming, absf(sample.after_animated.y))
 			local_wake = maxf(local_wake, absf(sample.AnimatedWavesLod.y))
 	_check("swim_after_rain", local_wake > 0.0 and incoming < 0.01 and island.weather.precipitation._tail == 0)
-	player.spawn("water", Vector3(57, 1.9, -0.9))
+	var reach: Vector3 = regions.river.global_position + Vector3(-7, 0, -0.9)
+	player.spawn("water", reach + Vector3.UP * 1.9)
 	island.adjust_weather({"rain": 0.9, "heading": 0.0, "wind_speed": 8.0})
 	for frame in 70:
 		await physics_frame
@@ -134,7 +135,7 @@ func _play() -> void:
 		var wake := 0.0
 		for frame in 90:
 			await physics_frame
-			river = start.sample_fields(regions, Vector2(57, -0.9), 0.2, 761)
+			river = start.sample_fields(regions, Vector2(reach.x, reach.z), 0.2, 761)
 			var position: Vector3 = player.body.body_center()
 			var sample := start.sample_fields(regions, Vector2(position.x, position.z), 0.2, 762)
 			if not sample.is_empty():
@@ -144,23 +145,43 @@ func _play() -> void:
 		_check("current_%d" % direction, not river.is_empty() and river.FlowLod.x > 0.01 and after.x > before.x
 				and wake > 0.0 and island.weather.precipitation._tail > 0)
 	island.adjust_weather({"rain": 0.0, "temperature": -3.0, "snow": 1.0})
-	player.spawn("primitive", Vector3(57, 1.9, -0.9))
+	player.spawn("primitive", reach + Vector3.UP * 1.9)
 	for frame in 68:
 		await physics_frame
-	player.spawn("primitive", Vector3(57, 0.82, -0.9))
+	# Keep the original full-volume drop at the split. Its 0.5 m radius
+	# intersects the 0.695 m bed, so it can rebound above the raised
+	# surface before the first GPU result. Check every wet observation.
+	player.spawn("primitive", reach + Vector3.UP * 0.82)
+	var full := await _snow_window(island, player)
+	_check("raised_river_contact", full.touched > 0 and full.clear)
+	# A half-volume primitive fits under the water just upstream of the
+	# centre rock without penetrating the bed. Require real immersion.
+	_check("river_resize", player.resize(0.5))
+	var pool: Vector3 = regions.river.global_position + Vector3(-0.25, 0.82, -0.12)
+	_check("river_spawn_clear", player._fits("primitive", pool, player.volume_ratio))
+	player.spawn("primitive", pool)
+	var split := await _snow_window(island, player)
+	_check("raised_river_no_snow", split.submerged > 0 and split.clear)
+	var bank: ShaderMaterial = regions.river.terrain_mesh.material_override
+	_check("bank_local_waterline", bank == island._material_library.get_material("river_bank")
+			and bank.get_shader_parameter("has_waves")
+			and bank.get_shader_parameter("crest_displacement") == island.get_node("Water").material_override.get_shader_parameter("crest_displacement"))
+
+
+func _snow_window(island: Node3D, player: Node3D) -> Dictionary:
 	var surfaces = island.weather.surfaces
 	var contacts = surfaces._contacts
+	var touched := 0
 	var submerged := 0
 	var clear := true
 	for frame in 45:
 		await physics_frame
 		var sample = surfaces.moving[player.body.get_instance_id()]
 		var height: float = sample.position().y - surfaces._water_level
+		if contacts.lift > 0.0 and player.body.touches_water():
+			touched += 1
 		if contacts.wet and height > 0.0 and height <= contacts.lift:
 			submerged += 1
 			clear = clear and not sample.exposed and sample.snow == 0.0
-	_check("raised_river_no_snow", submerged > 0 and clear)
-	var bank: ShaderMaterial = regions.river.terrain_mesh.material_override
-	_check("bank_local_waterline", bank == island._material_library.get_material("river_bank")
-			and bank.get_shader_parameter("has_waves")
-			and bank.get_shader_parameter("crest_displacement") == island.get_node("Water").material_override.get_shader_parameter("crest_displacement"))
+	print("RIVER snow volume=", player.volume_ratio, " touched=", touched, " submerged=", submerged)
+	return {"touched": touched, "submerged": submerged, "clear": clear}

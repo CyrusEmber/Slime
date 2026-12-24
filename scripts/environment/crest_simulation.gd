@@ -140,6 +140,7 @@ func start(data: Data, map_capacity := 1, shared := false, use_wake_tiles := tru
 	if not _rd:
 		return false
 	_beach = shared and maps.has("DepthLod") and (config.source_path == Data.ISLAND_PATH or not reach.is_empty())
+	_river_rect.w = beds.size()
 	if not reach.is_empty():
 		_river_rect = Vector4(reach.center.x, reach.center.y, reach.width, beds.size())
 		if not river.incoming.is_valid():
@@ -208,6 +209,19 @@ func create_surface() -> Array[RID]:
 	if not _program(preload("res://assets/shaders/environment/crest_publish.glsl"), [0, 1], _textures):
 		return []
 	return _textures.duplicate()
+
+
+## Only the first optional bed belongs to the mainland. Keep all offsets
+## and other maps intact. An edit queued before startup uses the initial upload.
+func update_valley_bed(bed: Dictionary) -> void:
+	if beds.is_empty() or not beds[0].get("valley", false) or bed.pixels.size() != beds[0].pixels.size():
+		push_error("Crest valley bed layout changed during a regional edit")
+		return
+	beds[0] = bed
+	if _static_maps_uploaded:
+		var bytes: PackedByteArray = bed.pixels.to_byte_array()
+		if _rd.buffer_update(_buffers[5], _bed_offset * 16, bytes.size(), bytes) != OK:
+			push_error("Crest valley bed update failed")
 
 
 func update_foam_map(pixels: PackedVector4Array) -> void:
@@ -341,7 +355,7 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 	var start := _bed_offset
 	for bed in beds:
 		params.append(Vector4(bed.center.x, bed.center.y, bed.width, bed.side))
-		params.append(Vector4(start, 0, 0, 0))
+		params.append(Vector4(start, float(bed.get("valley", false)), bed.get("bottom", 0.0), 0))
 		start += bed.pixels.size()
 	for i in Data.ORDER.size():
 		params[389 + i].z = params.size()

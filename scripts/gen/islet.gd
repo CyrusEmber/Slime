@@ -6,6 +6,7 @@ const FollowCamera = preload("res://scripts/camera_follow.gd")
 const RenderRig := preload("res://scripts/render/islet_sunset.gd")
 const IslandWeather := preload("res://scripts/environment/island_weather.gd")
 const SlimeCargo := preload("res://scripts/slime_cargo.gd")
+const ValleyRegion := preload("res://scripts/pcg/valley_region.gd")
 
 var camera_settings: Dictionary
 var camera: Camera3D
@@ -19,9 +20,12 @@ var _environment_settings: Dictionary
 var _weather_rig: Node3D
 var weather: IslandWeather
 var _poi_editor: Control
+var _editor_view := {}
 var _slime_ssr_enabled := false
 var playable := false
 var pcg_plan: IslandProps.PoiRegions
+var valley_region: ValleyRegion
+var trial_region := -1
 @export var weather_preset := ""
 
 func _ready() -> void:
@@ -34,6 +38,8 @@ func _ready() -> void:
 			push_error("Cannot load the kingdom world")
 			get_tree().quit(1)
 			return
+	if pcg_plan.valley:
+		pcg_plan.valley.prepare(environment.water.level)
 	var layout := {}
 	if playable:
 		if DisplayServer.get_name() != "headless":
@@ -64,9 +70,25 @@ func _ready() -> void:
 		var spawn := Vector3.INF
 		for site in pcg_plan.buildings:
 			if site.get("full_size", false):
-				spawn = site.center + Vector3(0, IslandProps.Kingdom.Surface.LIFT + 0.85, 14.5)
+				var point := Vector2(0, 14.5)
+				if pcg_plan.valley:
+					# Face the gate from the sign at the fork in the road.
+					point.y = IslandProps.Kingdom.Surface.WAYPOST.y
+				spawn = site.center + Vector3(point.x, IslandProps.Kingdom.Surface.LIFT + 0.85, point.y)
 				break
+		var focus := Vector3.INF
+		if pcg_plan.valley and pcg_plan.valley.routes.access.has(trial_region):
+			var at: Vector2 = pcg_plan.valley.routes.access[trial_region]
+			spawn = Vector3(at.x, height_at(at.x, at.y) + 0.85, at.y)
+			for site in pcg_plan.valley.sites:
+				if site.id == trial_region:
+					focus = site.origin
+					if site.kind != "ruins":
+						focus += Vector3(0, 0, 8) if site.kind == "harbour" else Vector3(-7, 0, -5)
+					break
 		course.start(camera, true, spawn)
+		if focus.is_finite():
+			camera.arrive(spawn, focus)
 		course.player_state.form_changed.connect(_bind_slime_ssr)
 		_bind_slime_ssr(course.player_state.form_id, course.player_state.body)
 		course.get_node("CourseAudio").start_music()
@@ -98,6 +120,7 @@ func _ready() -> void:
 					city.open_depths(course.resources, course.kiln_settings())
 					course.colony.kingdom_bounds = site.bounds
 				course.settlement_cover.append_array(city.weather_cover)
+		sync_valley()
 	weather.setup(self, _weather_rig, _render_settings)
 	if playable:
 		_weather_rig.setup_wet_player(self)
@@ -115,6 +138,34 @@ func _ready() -> void:
 		_poi_editor._refresh()
 		if get_tree().current_scene == self or get_tree().current_scene == get_parent():
 			_poi_editor.toggle()
+			if not _editor_view.is_empty():
+				_poi_editor.restore_view(_editor_view)
+				_editor_view = {}
+
+
+func height_at(x: float, z: float) -> float:
+	var island := super.height_at(x, z)
+	if x < -32 and z >= 0 and pcg_plan and pcg_plan.valley and pcg_plan.valley.field:
+		var point := Vector2(x, z)
+		var field := pcg_plan.valley.field
+		if field.RECT.has_point(point):
+			# Height outside the last ring is a sentinel, not a second floor.
+			var h := field.height(point)
+			return h if island <= RINGS.back()[1] else maxf(island, h)
+	return island
+
+
+func sync_valley(plan: IslandProps.PoiRegions = pcg_plan) -> void:
+	if not plan.valley:
+		if is_instance_valid(valley_region):
+			valley_region.free()
+			valley_region = null
+		return
+	if not is_instance_valid(valley_region):
+		valley_region = ValleyRegion.new()
+		valley_region.name = "Valley"
+		add_child(valley_region)
+	valley_region.sync(plan, playable)
 
 
 func _load_settings() -> void:
@@ -136,6 +187,8 @@ func _create_course(environment: Dictionary) -> void:
 	course = preload("res://scripts/gen/island_course.gd").new()
 	course.name = "WestTerrace"
 	course.configure(environment.west, environment.water)
+	if pcg_plan and pcg_plan.valley:
+		course._water["valley_area"] = pcg_plan.valley.BOUNDS
 	add_child(course)
 
 
@@ -250,7 +303,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7:
 		get_viewport().set_input_as_handled()
 		if playable:
-			switch_pcg(pcg_plan, false)
+			switch_pcg(pcg_plan, false, -1, _editor_view)
 		else:
 			_poi_editor.start_play()
 		return
@@ -268,19 +321,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_restart()
 
-func switch_pcg(plan: IslandProps.PoiRegions, play: bool) -> void:
+func switch_pcg(plan: IslandProps.PoiRegions, play: bool, trial := -1, view := {}) -> void:
 	if restart_pending:
 		return
 	restart_pending = true
-	_switch_pcg.call_deferred(plan, play)
+	_switch_pcg.call_deferred(plan, play, trial, view)
 
 
-func _switch_pcg(plan: IslandProps.PoiRegions, play: bool) -> void:
+func _switch_pcg(plan: IslandProps.PoiRegions, play: bool, trial: int, view: Dictionary) -> void:
 	var scene := get_tree().current_scene
 	var next := (load(scene.scene_file_path) as PackedScene).instantiate()
 	var island := next.get_node(scene.get_path_to(self))
 	island.pcg_plan = plan
 	island.playable = play
+	island.trial_region = trial
+	island._editor_view = view
 	get_node("/root/WetnessState").set_wetness(0.0)
 	if get_tree().change_scene_to_node(next) != OK:
 		next.free()
@@ -292,7 +347,7 @@ func _restart() -> void:
 	if restart_pending or not get_tree().current_scene:
 		return
 	if playable:
-		switch_pcg(pcg_plan, true)
+		switch_pcg(pcg_plan, true, trial_region, _editor_view)
 		return
 	restart_pending = true
 	weather.set_physics_process(false)

@@ -47,15 +47,17 @@ SlimeCage3D::~SlimeCage3D() {
 void SlimeCage3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_tetrahedra", "points", "cells"), &SlimeCage3D::set_tetrahedra);
 	ClassDB::bind_method(D_METHOD("set_stretch", "height", "softness"), &SlimeCage3D::set_stretch);
-	ClassDB::bind_method(D_METHOD("set_drive", "side", "width", "height", "shear", "belly_compression", "rear_strain", "belly_start"),
-			&SlimeCage3D::set_drive, DEFVAL(0.0f), DEFVAL(0.0f), DEFVAL(0.0f), DEFVAL(0.0f));
+	ClassDB::bind_method(D_METHOD("set_drive", "side", "width", "height", "shear", "belly_compression", "rear_strain", "belly_start", "ground_normal", "belly_up", "rest_height"),
+			&SlimeCage3D::set_drive, DEFVAL(0.0f), DEFVAL(0.0f), DEFVAL(0.0f), DEFVAL(0.0f), DEFVAL(Vector3()), DEFVAL(Vector3()), DEFVAL(1.0f));
 	ClassDB::bind_method(D_METHOD("get_metrics"), &SlimeCage3D::get_metrics);
 }
 
 // Enable active reference deformation before adding the body to its physics space.
 void SlimeCage3D::set_drive(Vector3 p_side, float p_width, float p_height, float p_shear, float p_belly,
-		float p_rear, float p_belly_start) {
+		float p_rear, float p_belly_start, Vector3 p_ground_normal, Vector3 p_belly_up, float p_rest_height) {
+	ERR_FAIL_COND(!Math::is_finite(p_rest_height) || p_rest_height <= 0 || p_rest_height > 1);
 	p_side.y = 0;
+	ERR_FAIL_COND(!p_ground_normal.is_finite() || !p_belly_up.is_finite());
 	ERR_FAIL_COND(!Math::is_finite(p_shear) || !Math::is_finite(p_belly) || !Math::is_finite(p_rear));
 	ERR_FAIL_COND(!Math::is_finite(p_belly_start));
 	ERR_FAIL_COND(!p_side.is_finite() || p_side.is_zero_approx() || !Math::is_finite(p_width) || !Math::is_finite(p_height));
@@ -63,7 +65,14 @@ void SlimeCage3D::set_drive(Vector3 p_side, float p_width, float p_height, float
 		MutexLock lock(registry_mutex);
 		SlimeDrive &drive = registered_cages[get_instance_id()].drive;
 		const Vector3 side = p_side.normalized();
-		if (drive.side.is_equal_approx(side) && drive.width == p_width && drive.height == p_height &&
+		Vector3 direction = side.cross(Vector3(0, 1, 0));
+		if (p_ground_normal.y > 0 && (p_ground_normal.x != 0 || p_ground_normal.z != 0)) {
+			direction = direction.slide(p_ground_normal.normalized()).normalized();
+		}
+		const Vector3 belly_up = p_belly_up.y > 0 ? p_belly_up.normalized() : Vector3(0, 1, 0);
+		if (drive.side.is_equal_approx(side) && drive.shear_direction.is_equal_approx(direction) &&
+				drive.belly_up.is_equal_approx(belly_up) &&
+				drive.width == p_width && drive.height == p_height && drive.rest_height == p_rest_height &&
 				drive.shear == p_shear && drive.belly == p_belly && drive.rear == p_rear && drive.belly_start == p_belly_start)
 			return;
 		drive.shear = CLAMP(p_shear, -0.5f, 0.5f);
@@ -71,6 +80,9 @@ void SlimeCage3D::set_drive(Vector3 p_side, float p_width, float p_height, float
 		drive.rear = CLAMP(p_rear, -0.25f, 0.35f);
 		drive.belly_start = CLAMP(p_belly_start, 0.0f, 1.0f);
 		drive.side = side;
+		drive.shear_direction = direction;
+		drive.belly_up = belly_up;
+		drive.rest_height = p_rest_height;
 		drive.width = CLAMP(p_width, 0.2f, 2.0f);
 		drive.height = CLAMP(p_height, 0.35f, 2.0f);
 	}
@@ -104,6 +116,11 @@ Dictionary SlimeCage3D::get_metrics() const {
 	d["contacts"] = state.sample.contacts;
 	d["slip_loss"] = state.sample.slip_loss;
 	d["floor_work"] = state.sample.floor_work;
+	d["gravity_force"] = state.sample.gravity_force;
+	d["floor_friction"] = state.sample.floor_friction;
+	d["floor_support"] = state.sample.floor_support;
+	d["floor_grip"] = state.sample.floor_grip;
+	d["floor_usage"] = state.sample.floor_usage;
 	d["contact_fraction"] = state.sample.contact_fraction;
 	d["strain_rate"] = state.sample.strain_rate;
 	d["workers"] = WorkerThreadPool::get_singleton()->get_thread_count();

@@ -1,0 +1,120 @@
+# Geometry reference for the frozen gel. Gather the rendered triangle meshes,
+# ignoring hidden geometry, particles, and the receiver itself.
+var _geometry := TriangleMesh.new()
+
+
+func _collect_faces(faces: PackedVector3Array, mesh: Mesh, xf: Transform3D) -> void:
+	var box := xf * mesh.get_aabb()
+	if box.end.x < center.x+0.24 or box.end.y < center.y-0.5 or box.position.y > center.y+50.0:
+		return
+	if box.position.z > center.z+25.0 or box.end.z < center.z-35.0:
+		return
+	var tris := mesh.get_faces()
+	for i in range(0,tris.size(),3):
+		var a := xf*tris[i] - center
+		var b := xf*tris[i+1] - center
+		var c := xf*tris[i+2] - center
+		var bounds := AABB(a,Vector3.ZERO).expand(b).expand(c)
+		if bounds.end.x < 0.24 or bounds.end.y < -0.5:
+			continue
+		# Conservative envelope for the afternoon scan. Retain wide faces.
+		if bounds.position.y > 0.7+1.5*bounds.end.x or bounds.position.z > 0.7+0.8*bounds.end.x or bounds.end.z < -0.7-0.8*bounds.end.x:
+			continue
+		if maxf(a.length(), maxf(b.length(), c.length())) < 0.61:
+			continue
+		faces.append(a)
+		faces.append(b)
+		faces.append(c)
+
+
+func _gather_geometry() -> bool:
+	var faces := PackedVector3Array()
+	for obj in viewport.find_children("*","GeometryInstance3D",true,false):
+		if not obj.is_visible_in_tree() or obj.cast_shadow == 0 or (obj.layers & sun.shadow_caster_mask) == 0:
+			continue
+		if obj is MeshInstance3D and obj.mesh:
+			_collect_faces(faces, obj.mesh, obj.global_transform)
+		elif obj is MultiMeshInstance3D and obj.multimesh and obj.multimesh.mesh:
+			var mm: MultiMesh = obj.multimesh
+			if mm.transform_format != MultiMesh.TRANSFORM_3D:
+				continue
+			for index in (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count):
+				_collect_faces(faces,mm.mesh,obj.global_transform * mm.get_instance_transform(index))
+	print("EDGE_FACES ", faces.size()/3)
+	return not faces.is_empty() and _geometry.create_from_faces(faces)
+
+
+func _find_edge() -> float:
+	var best := 0
+	var selected := -1.0
+	for tick in 81:
+		var hour := 14.0+tick*0.05
+		clock.set_review_hour(hour)
+		var axis := sun.global_basis.z.normalized()
+		var dx := axis.cross(Vector3.UP).normalized()*tan(deg_to_rad(sun.light_angular_distance*0.5))*0.88
+		var dy := axis.cross(dx)
+		var partial := 0
+		for y in range(-6,7):
+			for z in range(-6,7):
+				var yz := Vector2(y,z)*0.023
+				var p := Vector3(sqrt(0.25-yz.length_squared()), yz.x, yz.y)
+				var hits := 0
+				for dir in [axis+dx,axis-dx,axis+dy,axis-dy,axis]:
+					if not _geometry.intersect_ray(p,dir.normalized()).is_empty():
+						hits += 1
+				if hits > 0 and hits < 5:
+					partial += 1
+		if partial > best:
+			best = partial
+			selected = hour
+			print("EDGE_SCAN ",hour," partial ",partial," axis ",axis)
+	return selected
+
+
+func _prepare_edge() -> bool:
+	if not _gather_geometry():
+		return false
+	focus_hour = _find_edge()
+	if focus_hour < 0.0:
+		return false
+	var samples := PackedFloat32Array([center.x,center.y,center.z,focus_hour])
+	samples.resize(4*(1+4*192*192))
+	var file := FileAccess.open(scratch.path_join("edge.bin"), FileAccess.WRITE)
+	file.store_buffer(samples.to_byte_array())
+	file.close()
+	return true
+
+
+func _trace_edge() -> bool:
+	var path := scratch.path_join("edge.bin.observed")
+	if not FileAccess.file_exists(path):
+		return false
+	var samples := FileAccess.get_file_as_bytes(path).to_float32_array()
+	clock.set_review_hour(focus_hour)
+	var axis := sun.global_basis.z.normalized()
+	var u := axis.cross(Vector3.UP).normalized()
+	var v := axis.cross(u)
+	var directions := PackedVector3Array()
+	for j in 64:
+		var theta := j * 2.39996323
+		var r := sqrt((j+0.5)/64.0)*tan(deg_to_rad(sun.light_angular_distance*0.5))
+		directions.append((axis+r*(u*cos(theta)+v*sin(theta))).normalized())
+	var rays := PackedByteArray()
+	var partial := 0
+	for pixel in 192*192:
+		var base := 4+4*pixel
+		var p := Vector3(samples[base],samples[base+1],samples[base+2])
+		if p.x <= 0.24:
+			return false
+		var lit := 0
+		for dir in directions:
+			if _geometry.intersect_ray(p,dir).is_empty():
+				lit += 1
+		if lit > 0 and lit < 64:
+			partial += 1
+		rays.append(lit)
+	print("EDGE_TRACE ", partial, " partial pixels at ",focus_hour, " ", axis)
+	var file := FileAccess.open(output.path_join("sun64.bin"), FileAccess.WRITE)
+	file.store_buffer(rays)
+	file.close()
+	return partial > 0

@@ -115,6 +115,16 @@ func configure(entries: Variant, material_ids: Array[String] = []) -> bool:
 	return true
 
 
+## A separate shader can share a finish without changing the shader on
+## existing users. Register before weather captures the fixed surfaces.
+func add_variant(id: String, source: String, shader: Shader) -> ShaderMaterial:
+	var variant := get_material(source).duplicate() as ShaderMaterial
+	variant.shader = shader
+	_materials[id] = variant
+	responses[id] = responses[source].duplicate()
+	return variant
+
+
 ## Custom optical passes keep their own shader and dry appearance.
 func apply_response(material: ShaderMaterial, id: String) -> void:
 	var profile: Dictionary = responses[id]

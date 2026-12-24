@@ -5,8 +5,9 @@
 #include <cstdlib>
 
 // Probe-only instrumentation. Durations are nanoseconds. No shared
-// accumulators: each collision job owns its context, then the group leader
-// owns simulation, then Jolt's single finalize job owns writeback.
+// accumulators: broad phase hands off to the first vertex batch, the last
+// batch closes the query interval, then the single group solver and Jolt's
+// serial finalize job own their respective phases.
 struct SlimeTiming {
 	uint64_t targets = 0;
 	uint64_t pairs = 0;

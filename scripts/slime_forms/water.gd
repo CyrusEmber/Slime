@@ -48,7 +48,7 @@ func setup(
 		var width := float(water.width)
 		var near_edge := float(water.entry_z)
 		var far_edge := float(water.ramp_end_z)
-		water_settings["dive_area"] = Rect2(-width * 0.5, far_edge, width, near_edge - far_edge)
+		water_settings["dive_area"] = water.get("valley_area", Rect2(-width * 0.5, far_edge, width, near_edge - far_edge))
 		water_settings["dive_accel_mps2"] = float(profile.control.dive_accel_mps2)
 	_slime.configure_water(water_settings)
 	_slime.set_spawn_velocity(velocity)

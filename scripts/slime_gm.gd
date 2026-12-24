@@ -76,6 +76,14 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_regions = _island.get_node_or_null("OceanRegions")
 	_button(_tools, "WaterPanel", "Water", _toggle_water).add_theme_color_override("font_color", GMTheme.BLUE)
 	_button(_tools, "HUD", "HUD", _toggle_hud)
+	var forces := preload("res://scripts/slime_force_debug.gd").new()
+	forces.name = "ForceDebug"
+	forces.player = player
+	forces.hide()
+	menu.add_child(forces)
+	var toggle := _button(_tools, "Forces", "Forces", func(): forces.visible = not forces.visible)
+	toggle.toggle_mode = true
+	toggle.tooltip_text = "显示软体受力、抓地上限和最近 5 秒曲线。关闭 F3 后仍显示。"
 	_button(_tools, "VSync", "VSync", _toggle_vsync).tooltip_text = "切换垂直同步，本次运行生效。"
 	_restart = _button(_tools, "Restart", "Restart", _confirm_restart)
 	_restart.add_theme_color_override("font_color", Color("ffad9d"))

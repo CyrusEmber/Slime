@@ -126,16 +126,18 @@ func attach(host: Node3D) -> void:
 		host.add_child(batch)
 
 
-static func bind(host: Node3D, library: RefCounted) -> void:
+static func bind(host: Node3D, library: RefCounted, finish_prefix := "", extra_layers := 0) -> void:
 	for batch in host.get_children():
 		if not batch.has_meta("surface"):
 			continue
 		var family: String = batch.get_meta("surface")
 		if family != LAMP:
-			var material: ShaderMaterial = library.get_material(family)
+			var material: ShaderMaterial = library.get_material(finish_prefix + family)
 			material.set_shader_parameter("use_vertex_tint", true)
 			material.set_shader_parameter("joinery", 1.0 if family == TIMBER else 2.0)
 			batch.material_override = material
+			if extra_layers:
+				batch.layers |= extra_layers
 
 
 func _wall(at: Vector3, width: float, height: float, thickness: float, rows: int, stone := STONE) -> void:

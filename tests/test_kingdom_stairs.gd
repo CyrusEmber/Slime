@@ -1,31 +1,45 @@
 extends "res://tests/slime_physics_fixture.gd"
 
 const Surface := preload("res://scripts/gen/kingdom_surface.gd")
+const Kingdom := preload("res://scripts/gen/kingdom.gd")
 
 
 func _run() -> void:
 	var kit := Surface.new()
 	kit.build(2167, true)
-	_add_faces(kit.solid_faces())
-	_add_faces(kit.ramps).add_to_group("grip_ramps")
-	_add_faces(kit.stairs).add_to_group("stair_flights")
+	var city := Kingdom.new()
+	root.add_child(city)
+	city.add_child(city._ground)
+	city._build_solids(city._ground, kit.solid_chunks())
+	city._build_solids(city._ground, Kingdom.flight_chunks(kit.ramps)).add_to_group("grip_ramps")
+	city._build_solids(city._ground, Kingdom.flight_chunks(kit.stairs)).add_to_group("stair_flights")
 	var profile := Profiles.load_form("water")
+	await _cross_bridge(profile, kit.bridge_drop)
 	await _climb(profile, Vector3(0, 3, -6.1), -9.3, Surface.DAIS)
 	await _climb(profile, Vector3(1.91, 0.63, 0.15), -4.47, Surface.TERRACE)
 	await _climb(profile, Vector3(16.28, 3, -8.3), -11.08, Surface.TERRACE + 1.34)
 	quit(1 if _failed else 0)
 
 
-func _add_faces(faces: PackedVector3Array) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	var shape := ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(faces)
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	body.add_child(collider)
-	root.add_child(body)
-	return body
+func _cross_bridge(profile: Dictionary, drop: float) -> void:
+	var foot := Vector3(0, 0.06 - drop, Surface.BRIDGE_START + Surface.BRIDGE_RUN)
+	var ground := _add_floor(foot + Vector3.DOWN * 0.5, Vector3(6, 1, 6))
+	var form := WaterForm.new()
+	form.setup(profile, foot + Vector3(0, 0.6, 1.5), Vector3.ZERO, 1.0, {})
+	root.add_child(form)
+	await _ticks(90)
+	Input.action_press("move_forward")
+	for tick in 1200:
+		await physics_frame
+		if form.body_center().z < Surface.BRIDGE_START - 0.6:
+			break
+	Input.action_release("move_forward")
+	var end := form.body_center()
+	print("bridge_end=", end)
+	_check(end.z < Surface.BRIDGE_START - 0.6 and end.y > 0.35, "bridge_to_gate")
+	form.queue_free()
+	ground.queue_free()
+	await _ticks(2)
 
 
 func _climb(profile: Dictionary, start: Vector3, top_z: float, top_y: float) -> void:

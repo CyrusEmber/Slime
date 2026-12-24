@@ -3,13 +3,26 @@ uniform vec4 weather_bounds = vec4(0.0);
 uniform sampler2D weather_shelter : filter_nearest, repeat_disable;
 
 float open_sky(vec3 p) {
+	ivec2 dims = textureSize(weather_shelter, 0);
+	float ceiling = -1000.0;
 	if (weather_bounds.z > 0.0) {
 		vec2 uv = (p.xz - weather_bounds.xy) / weather_bounds.zw;
 		if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
-			return step(textureLod(weather_shelter, uv, 0.0).r, p.y + 0.012);
+			ceiling = texelFetch(weather_shelter, ivec2(uv * 512.0), 0).r;
 		}
 	}
-	return 1.0;
+	// Match WeatherExposure. Pages use floor division west of the origin.
+	if (dims.y > 512 && all(lessThan(abs(p.xz), vec2(512.0)))) {
+		vec2 page = floor(p.xz / 16.0);
+		int slot = int(texelFetch(weather_shelter, ivec2(page) + ivec2(32, 544), 0).r);
+		if (slot >= 0) {
+			int cols = dims.x / 256;
+			ivec2 cell = ivec2(floor(p.xz * 16.0) - page * 256.0);
+			ivec2 offset = ivec2(slot % cols, slot / cols) * 256 + ivec2(0, 576);
+			ceiling = max(ceiling, texelFetch(weather_shelter, offset + cell, 0).r);
+		}
+	}
+	return step(ceiling, p.y + 0.012);
 }
 
 vec3 impact_seed(vec2 p) {

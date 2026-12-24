@@ -5,6 +5,10 @@ extends "res://scripts/slime_controller.gd"
 const SKIN := 0.029
 const FACE_TURN_RATE := TAU * 2.0
 const STRIDE_HZ := 3.0
+const BELLY_ALIGNMENT_TIME := 0.05
+const REST_POSE_TIME := 0.30
+const REST_RECOVERY_TIME := 0.45
+const REST_HEIGHTS := [1.0, 0.97, 0.90, 0.80, 0.75]
 const STAIR_STRIDE_SCALE := 0.5
 const PUSH_PHASE := TAU * 0.4
 const RUN_REACH_PHASE := TAU * 0.26
@@ -31,6 +35,8 @@ var face_yaw := 0.0
 var motion_sample: Dictionary = {}
 var _last_step := -1
 var _side := Vector3.RIGHT
+var _belly_up := Vector3.UP
+var _rest_blend := 0.0
 var _width := 1.0
 var _height := 1.0
 var _phase := 0.0
@@ -291,14 +297,55 @@ func _control(vel: Vector3, delta: float) -> void:
 	_width = move_toward(_width, width, blend)
 	_height = move_toward(_height, height, blend)
 	_belly = move_toward(_belly, compression, blend)
-	cage.set_drive(_side, _width, _height, _shear, _belly, 0.0, belly_start)
+	# Keep the support frame through short stride hops. Grip uses the raw hit.
+	var ground_normal := Vector3.ZERO
+	var resting := false
+	if on_stairs or confined or wet or jumping:
+		_belly_up = Vector3.UP
+		_rest_blend = 0.0
+	elif _on_ground:
+		var normal: Vector3 = _ground_hit.normal
+		resting = not moving and _ground_hit.collider is StaticBody3D \
+				and normal.y > 0.55 and normal.y < 1.0
+		if stepping:
+			ground_normal = normal
+		if normal.y > 0.0:
+			_belly_up = _align_support(_belly_up, normal, delta)
+	elif not moving and not sample.floor_support.is_zero_approx():
+		# Steep contact patches can sit uphill of every ground ray.
+		# Use the solver support only for the pose, never to grant a jump.
+		var support: Vector3 = sample.floor_support.normalized()
+		if support.y > 0.55 and support.y < 1.0:
+			_belly_up = _align_support(_belly_up, support, delta)
+			resting = true
+	# Unfold more slowly so the normal expansion does not launch the first stride.
+	var duration := REST_POSE_TIME if resting else REST_RECOVERY_TIME
+	_rest_blend = move_toward(_rest_blend, float(resting), delta / duration)
+	var rest_height := 1.0
+	if _rest_blend > 0.0:
+		rest_height = lerpf(1.0, _slope_rest_height(_belly_up), smoothstep(0.0, 1.0, _rest_blend))
+	cage.set_drive(_side, _width, _height, _shear, _belly, 0.0, belly_start, ground_normal, _belly_up, rest_height)
 	var pressure := minf(CONFINED_PRESSURE, _configured_pressure) if gap < 1.0 or roof else _configured_pressure
 	pressure_coefficient = move_toward(pressure_coefficient, pressure, PRESSURE_CHANGE_RATE * delta)
-	var climbing: bool = stepping and _on_ground and _ground_hit.collider.is_in_group("grip_ramps") \
-			and dir.dot(_ground_hit.normal) < 0.0
-	if confined or wading or climbing:
+	if confined or wading:
 		_handle_movement(dir, vel, squeeze_speed if squeeze or gap < 1.0 else target_speed, roof)
 	_absorb_rebound(vel, delta)
+
+
+static func _slope_rest_height(normal: Vector3) -> float:
+	# Reference heights are spaced at ten-degree intervals, capped at 40 degrees.
+	var index := minf(rad_to_deg(normal.angle_to(Vector3.UP)) / 10.0, REST_HEIGHTS.size() - 1)
+	var lower := mini(floori(index), REST_HEIGHTS.size() - 2)
+	return lerpf(REST_HEIGHTS[lower], REST_HEIGHTS[lower + 1], index - lower)
+
+
+static func _align_support(up: Vector3, normal: Vector3, delta: float) -> Vector3:
+	var weight := 1.0 - exp(-delta / BELLY_ALIGNMENT_TIME)
+	# On a long level run the squared length of the rotation axis can
+	# underflow. Use the small-angle limit with the same time constant.
+	if up.is_equal_approx(normal):
+		return up.lerp(normal, weight).normalized()
+	return up.slerp(normal, weight).normalized()
 
 
 func _low_obstacle_ahead(dir: Vector3) -> bool:

@@ -155,7 +155,7 @@ func setup(island: Node3D, state: RefCounted) -> void:
 		var roof := island.get_node("WestTerrace/TunnelRoof")
 		for part in roof.find_children("*", "MeshInstance3D", true, false):
 			boxes.append(part.global_transform * part.get_aabb())
-		set_cover(boxes)
+		set_cover(boxes, island)
 	reference.wet = state.wetness
 	for id in _library.responses:
 		if id in ["armor_metal", "armor_cloth", "armor_leather", "slime_gel", "slime_rock", "island_wood"]:
@@ -172,10 +172,14 @@ func setup(island: Node3D, state: RefCounted) -> void:
 		_bind_course(island)
 
 
-func set_cover(boxes: Array[AABB]) -> void:
+func set_cover(boxes: Array[AABB], island: Node3D = null) -> void:
 	exposure = Exposure.new()
+	var extended := island != null and "valley_region" in island and is_instance_valid(island.valley_region)
 	for box in boxes:
-		exposure.add_cover(box)
+		exposure.add_cover(box, extended)
+	if extended:
+		for box: AABB in island.valley_region.weather_cover:
+			exposure.add_remote_cover(box)
 	exposure.build()
 	for id in _library.responses:
 		exposure.bind(_library.get_material(id))

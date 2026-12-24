@@ -2,6 +2,10 @@ extends Node3D
 ## The island, river and translated Crest geometry share a single sea and player.
 const Data := preload("res://scripts/environment/crest_data.gd")
 const District := preload("res://scripts/gen/crest_scene.gd")
+# Keep the entire test fleet, example grid and split reach together beyond
+# the northern sea. Legacy layouts retain the original locations.
+# Leave 120 m beyond the furthest centre before the 1024 m respawn boundary.
+const OFFSHORE := Vector2(0, -544)
 const CENTERS := {
 	"Boat": Vector2(-220, 0), "Boats": Vector2(0, 200),
 	"Main": Vector2(490, -360), "Stylized": Vector2(0, -125),
@@ -17,12 +21,20 @@ var destinations := ["Home", "Beach", "Lake", "River"]
 var sea: Node
 var helm: RigidBody3D
 var driving := false
+var _offset := Vector2.ZERO
+var _kingdom := Rect2()
 
 
 func build_river(level: float) -> void:
+	var island := get_parent()
+	if "pcg_plan" in island and island.pcg_plan and island.pcg_plan.valley:
+		_offset = OFFSHORE
+		_kingdom = island.pcg_plan.valley.BOUNDS
+		visible = false
 	river.name = "River"
 	add_child(river)
 	river.build(level)
+	river.position += Vector3(_offset.x, 0, _offset.y)
 
 
 func populate(host: Node) -> void:
@@ -36,7 +48,8 @@ func populate(host: Node) -> void:
 				_add_region(guid, CENTERS[id], false)
 				break
 	for i in source.examples.size():
-		_add_region(source.examples[i], Vector2(-360 - (i % 5) * 110, -220 + (i / 5) * 110), true)
+		var center := Vector2(-360 - (i % 5) * 110, -220 + (i / 5) * 110)
+		_add_region(source.examples[i], center, true)
 	if districts.has("Boat"):
 		helm = districts.Boat.helm
 
@@ -44,7 +57,7 @@ func populate(host: Node) -> void:
 func _add_region(guid: String, center: Vector2, example: bool) -> void:
 	var district := District.new()
 	add_child(district)
-	district.build(source, guid, sea, center)
+	district.build(source, guid, sea, center + _offset)
 	districts[district.sample] = district
 	if not district.bed.is_empty():
 		beds.append(district.bed)
@@ -127,6 +140,11 @@ func _process(_delta: float) -> void:
 	if driving:
 		var back := helm.global_basis.z.slide(Vector3.UP).normalized()
 		camera.look_at_from_position(helm.global_position + back * 18 + Vector3.UP * 8, helm.global_position)
+	# Only the F3 sample fixtures belong to this node. Keep their test
+	# geometry out of the kingdom skyline. The shared sea stays live.
+	if _kingdom.has_area():
+		var eye := camera.global_position
+		visible = driving or not _kingdom.has_point(Vector2(eye.x, eye.z))
 	for district in districts.values():
 		var nearby: bool = camera.global_position.distance_to(district.global_position) < 76
 		for socket in district.sockets:

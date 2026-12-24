@@ -75,6 +75,20 @@ func _check_landscape(island: Node3D) -> void:
 	var clear := true
 	var full_meshes := true
 	var rock_meshes := {}
+	var solid_faces := {}
+	for collider: CollisionShape3D in landscape.get_node("PropCollision").get_children():
+		if collider.shape is ConcavePolygonShape3D:
+			solid_faces[collider.shape.get_faces()] = true
+	var individual_solids := true
+	# Deadwood retains only its full render mesh in play. Collision uses LOD2.
+	var recipes := preload("res://scripts/environment/prop_recipes.gd").new()
+	if not recipes.load_config(island._material_library):
+		_check("prop_recipes", false)
+		return
+	var log_proxy: PackedVector3Array = recipes.get_parts("deadwood", 0)[0].levels.back().get_faces()
+	var log_meshes := {}
+	for node in landscape.get_node("Deadwood").get_children():
+		log_meshes[node.multimesh] = true
 	for node in landscape.find_children("*", "MultiMeshInstance3D", true, false):
 		var material := node.material_override as ShaderMaterial
 		if material and material.shader == preload("res://assets/shaders/environment/beach_stone.gdshader"):
@@ -83,6 +97,11 @@ func _check_landscape(island: Node3D) -> void:
 	var reduced_rocks := 0
 	for batch in island.get_node("PropLod").batches:
 		var source: ArrayMesh = batch.levels[0]
+		# A region-wide mesh covers the empty lake between distant props.
+		if rock_meshes.has(batch.multi) or log_meshes.has(batch.multi):
+			var proxy: PackedVector3Array = log_proxy if log_meshes.has(batch.multi) else batch.levels.back().get_faces()
+			for placement: Transform3D in batch.transforms:
+				individual_solids = individual_solids and solid_faces.has(placement * proxy)
 		if rock_meshes.has(batch.multi):
 			var material: ShaderMaterial = rock_meshes[batch.multi]
 			rock_lods = rock_lods and batch.levels.size() == 3 \
@@ -105,6 +124,7 @@ func _check_landscape(island: Node3D) -> void:
 			clear = clear and not layout.plan.masked(point) and not layout.ramp.has_point(point)
 	_check("outpost_and_ramp_clear", clear)
 	_check("demo_source_props", full_meshes)
+	_check("individual_prop_collisions", individual_solids)
 	_check("survival_rock_lod", rock_lods and rock_meshes.is_empty() and reduced_rocks > 0)
 
 

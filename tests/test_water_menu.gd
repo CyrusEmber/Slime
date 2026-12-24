@@ -34,6 +34,19 @@ func _run() -> void:
 		quit(1)
 		return
 	var pressure := menu.get_node("%Fields/pressure_coefficient") as SpinBox
+	var forces := menu.get_node("ForceDebug") as Control
+	var toggle := menu.find_child("Forces", true, false) as Button
+	var forces_ok := not forces.visible
+	toggle.pressed.emit()
+	await physics_frame
+	await physics_frame
+	forces_ok = forces_ok and forces.visible and forces._sample.has("floor_grip")
+	toggle.pressed.emit()
+	if not forces_ok or forces.visible:
+		push_error("F3 force overlay did not toggle or sample the selected body")
+		quit(1)
+		return
+	print("PASS_force_overlay=true")
 	var target := 2.5 if pressure.value != 2.5 else 3.0
 	var original: Node3D = state.body
 	menu.find_child("Pressure", true, false).value = target

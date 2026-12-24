@@ -44,9 +44,13 @@ func _put(shape: String, at: Vector3, size: Vector3, color: Color, family := MAS
 		_moving.include(key, _groups[key].poses)
 
 
-func solid_faces() -> PackedVector3Array:
+func solid_chunks() -> Array[PackedVector3Array]:
 	# Use recipe poses directly. A headless MultiMesh has no render-side transforms.
-	var faces := PackedVector3Array()
+	# Keep each closed piece intact. Large slabs get their own bounds instead
+	# of expanding a bin of nearby details across the street or the floor below.
+	const CELL := 4.0
+	var chunks: Array[PackedVector3Array] = []
+	var bins := {}
 	for key: String in _groups:
 		if not key.ends_with("_box") and not key.ends_with("_shaft"):
 			continue
@@ -55,8 +59,16 @@ func solid_faces() -> PackedVector3Array:
 		for pose: Transform3D in group.poses:
 			var size := pose.basis.get_scale().abs()
 			if size.length() >= 1.0 and size[size.min_axis_index()] >= 0.08:
-				faces.append_array(pose * proxy)
-	return faces
+				var part := pose * proxy
+				if size.length() > CELL:
+					chunks.append(part)
+					continue
+				var cell := Vector3i((pose.origin / CELL).floor())
+				if not bins.has(cell):
+					bins[cell] = chunks.size()
+					chunks.append(PackedVector3Array())
+				chunks[bins[cell]].append_array(part)
+	return chunks
 
 
 func _lot(x: float, z: float, y := 0.0, angle := 0.0) -> void:
