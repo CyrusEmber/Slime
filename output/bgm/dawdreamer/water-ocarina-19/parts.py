@@ -18,6 +18,8 @@ def muse(*args):
 
 
 def export(name, index, inst, uid, pack, title, setup):
+    if '--only' in sys.argv and name != sys.argv[sys.argv.index('--only') + 1]:
+        return
     wind = inst=='bass-flute'
     counter = name in ('flute','descant')
     tree = ET.parse(HERE.parent/'water-ocarina-12/lead.musicxml' if counter else

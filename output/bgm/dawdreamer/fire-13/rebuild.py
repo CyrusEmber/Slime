@@ -6,8 +6,6 @@ import runpy
 import shutil
 import subprocess
 
-import numpy as np
-
 BASE = Path(__file__).resolve().parent.parent
 SCRIPTS = {
     "render.py": "element-piano-01 fire-piano-02 fire-ensemble-01 slime-echo-01 fire-quartet-01",
@@ -34,6 +32,8 @@ def inputs():
 
 
 def rebuild(root, exe):
+    import numpy as np
+
     root.mkdir(parents=True, exist_ok=False)
     for item in inputs():
         (root/item).parent.mkdir(exist_ok=True)

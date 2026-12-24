@@ -6,8 +6,6 @@ import runpy
 import shutil
 import subprocess
 
-import numpy as np
-
 BASE = Path(__file__).resolve().parent.parent
 TAKES = {
     "fire-13-arrange/cello": "fire-12/cello",
@@ -36,6 +34,8 @@ def inputs():
 
 
 def rebuild(root, exe):
+    import numpy as np
+
     root.mkdir(parents=True, exist_ok=False)
     for item in inputs():
         (root/item).parent.mkdir(exist_ok=True)

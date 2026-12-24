@@ -10,6 +10,24 @@ Git 同步游戏引用的音频、已验收并指定归档的原声专辑曲和�
 
 默认成曲为 OGG Vorbis 可变码率，制作检查用 `--lossless` 生成本机 FLAC 基准。游戏运行无需这些基准。重新混音读取独奏和对齐分轨，导出游戏配乐需要本地无损分轨和 Salamander 采样。完整复核前先恢复与原制作版本匹配的基准。
 
+### 版本迭代与本机空间
+
+从仓库根目录运行 `python -B tools/music_production.py audit`。加 `--details` 查看每一步的输入与未登记的音频路径。统计范围为 `output/bgm`，另列本机缓存和复核目录。工具读取《星火追风》18 版重建配方、水主题 A27–A28 的依赖和制作清单中的原件哈希。未登记的文件一律保留。缺失的临时分轨可按报告中的阶段重做。
+
+新曲目可参照[水主题配方](../../production/music/water.py)，按依赖顺序为完整演奏、混音、收尾分别声明 `Stage`，列出实际读取的谱面、脚本、录音、音源库和输出。所有输出都写入独立工作目录，交给[共用工具](../../production/music/shared.py)按输入内容、命令和环境版本校验缓存。分轨与混音分开，单改收尾时不重录乐器。不同配方请使用独立的缓存目录。
+
+- **迭代中**可加 `--cache`，在 `production/.local/music-cache/water-28/` 每个阶段只存一份压缩结果。工具从 MuseSampler 的 `.config` 读取音色目录，缺少配置时使用用户目录下的 `Muse Hub/Instruments`。每次构建只对本次需要的音色包计算一次内容摘要。更新 Muse Strings 或 Muse Woodwinds 会重录使用该包的声部，更新 MuseSampler 会重录两类声部。缓存损坏会重做，也可用 `--fresh --cache` 强制刷新。单做一个声部可用 `--stage a27-crossing --cache`。具体命令见[水主题复核](music/water.md#制作与复核)。
+- **结束迭代**先运行 `python -B tools/music_production.py clear-cache` 查看清单，再加 `--apply` 仅清除已登记阶段的 ZIP。不会清除复核版本和原始分轨。
+- **整理旧版**可在 Windows NTFS 上运行下方试压命令。仅处理[历史目录清单](../../production/music/storage.py)中的 WAV，逐个试压并核对 SHA-256。确认后在 `--scratch $scratch` 后加 `--apply`，对有收益的文件启用透明压缩并再次校验。保留原路径与音频格式。单个文件可用 `compact.exe /U 文件路径` 解除压缩。
+
+```powershell
+./tools/with-temp.ps1 {
+    param($scratch)
+    python -B tools/music_production.py compact --scratch $scratch
+    if ($LASTEXITCODE) { throw '旧版试压失败' }
+}
+```
+
 ## 专辑曲归档
 
 **[《星火追风》18](../../output/bgm/dawdreamer/fire-18/fire-18.mp3)** · 火史莱姆正式 BGM · 2:00 · 48 kHz 双声道 MP3，256 kbps · −19.50 LUFS，−4.09 dBTP。[时间表与编曲选择](music/fire.md) · [音源署名与校验值](../../output/bgm/dawdreamer/fire-18/CREDITS.txt) · [重建脚本](../../output/bgm/dawdreamer/fire-18/rebuild.py)

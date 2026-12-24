@@ -64,6 +64,25 @@
 3. **核对修改边界。** A28 与 A27 的 WAV 仅在 0:48.15–0:55.90 和 1:39.54–1:44.84 两个窗口内允许不同，其余采样须完全一致。逐采样检查只针对 WAV。两种格式都检查时长、响度、峰值、声道相关性和尾音。
 4. **全曲复听。** 固定播放音量，先连听 0:39–1:10，检查出水的清晰度和低弦交接。再从 1:10 听到结束，确认第二次高潮高于第一次，尾声两次起弓都能听清，最后的竖琴仍在弦乐后方。
 
+### 缺少 A27 时重建
+
+先运行[依赖与空间检查](../music.md#版本迭代与本机空间)。需要早期 A07、A08、A16 录音、下文的采样库、MuseScore 和对应的音色包。从仓库根目录使用 Python 3.12 音乐环境，安装 imageio-ffmpeg 并让 Python 可读取本机制作依赖。以下命令隔离重录 A19 两条声部和 A27 十四条声部，重建 A18 共用分轨、陶笛与采样伴奏，再做 A27 和 A28。
+
+```powershell
+./tools/with-temp.ps1 {
+    param($scratch)
+    $env:PYTHONPATH = "$(Resolve-Path production/.local/instruments/python);$env:PYTHONPATH"
+    python -B tools/music_production.py water --scratch $scratch --cache --preview
+    if ($LASTEXITCODE) { throw '水主题重建失败' }
+}
+```
+
+`--preview` 把复核用的 A27、crossing、swell、A28 两个格式和校验清单放在 `production/.local/music-reviews/water-<摘要>/`。目录名根据五个音频文件的路径和内容生成。即使 A28 WAV 相同，更换 MP3 或分轨也会单独保存。旧目录的完整清单一致时直接复用。已有这套基底时，加 `--from-base 复核目录` 只重做收尾。
+
+不加 `--preview` 时严格比对上表两份原件，任一不符均失败。用 `--restore` 替换 `--preview` 可在完全匹配时补齐缺件，若已有同名文件内容不同则停止。缺件全部复制、校验通过后才逐个发布。中断后可重跑，已完成的文件会再次校验。
+
+本机重建曾通过音源、时长、响度、峰值、声道和修改窗口检查，但与上表两份验收摘要不同。保留独立复核版本，验收原件仍以原始备份为准。
+
 ### 音源与署名
 
 马林巴采用 Versilian Studios 的 [VCSL 轻奏实录](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba)（[CC0](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/README.md)）。将 `Marimba_hit_Outrigger_*_soft_01.wav` 放在 `production/.local/instruments/VCSL-Marimba/`。采样经过音准校正、力度、衰减与空间处理。
