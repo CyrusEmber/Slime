@@ -137,6 +137,7 @@ varying vec3 displaced;
 #include "res://assets/shaders/environment/crest_geometry.gdshaderinc"
 
 void vertex() {
+uniform vec2 shallow_center = vec2(0.0);
 	vec2 origin;
 	vec3 tile, up;
 	displaced = displace_vertex(VERTEX.xz, UV, UV2.x, CAMERA_POSITION_WORLD.xz, origin, tile, up);
@@ -164,7 +165,7 @@ varying vec3 primary_direction;
 float shallow_coverage(vec2 at) {
 	float coverage = 0.0;
 	if (shallow_width > 0.0) {
-		vec2 uv = at / shallow_width;
+		vec2 uv = (at - shallow_center) / shallow_width;
 		float margin = 1.0 - smoothstep(0.45, 0.5, max(abs(uv.x), abs(uv.y)));
 		coverage = smoothstep(0.0, 0.75, margin * textureLod(shallow_state, uv + 0.5, 0.0).w);
 	}

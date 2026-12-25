@@ -13,6 +13,7 @@ layout(set=0,binding=6,std430) buffer Scratch { vec4 blur[]; };
 layout(set=0,binding=7) uniform sampler2D light_visibility;
 layout(set=0,binding=8,rgba32f) uniform image2DArray incoming;
 layout(set=0,binding=9) uniform sampler2D beach;
+layout(set=0,binding=10,rg32f) uniform writeonly image2D beachGround;
 layout(set=0,binding=11) uniform sampler2D liquid;
 layout(set=0,binding=12) uniform sampler2D previousFlow;
 layout(set=0,binding=13) uniform sampler2D riverLiquid;
@@ -318,6 +319,7 @@ vec4 valleyBed(vec2 at){
 		return maps[k]*(1.0-f.x-f.y)+maps[k+1]*f.x+maps[k+n]*f.y;
 	return maps[k+n+1]*(f.x+f.y-1.0)+maps[k+n]*(1.0-f.x)+maps[k+1]*(1.0-f.y);
 }
+vec2 beachCenter(){return cfg[402+4*p.sizes.z+2*int(reach().w)].xy;}
 vec2 riverUV(vec2 at){return (at-reach().xy)/reach().z+0.5;}
 bool inReach(vec2 at){
 	return reach().z>0.0 && all(lessThan(abs(at-reach().xy),vec2(reach().z*0.5-2.0)));
@@ -331,7 +333,14 @@ float injectFoam(sampler2D liquidState,sampler2D shape,vec2 uv,float width,float
 	float x=waterHeight(liquidState,shape,uv+dx,h)+waterHeight(liquidState,shape,uv-dx,h)-2.0*h;
 	float z=waterHeight(liquidState,shape,uv+dx.yx,h)+waterHeight(liquidState,shape,uv-dx.yx,h)-2.0*h;
 	float curvature=max(abs(x),abs(z))/(2.0*dx.x*width);
-	return cfg[363+FOAM].z*10.0*curvature*length(q.yz)*alpha*dt*((channel || river())?0.3:0.5);
+	float speed=length(q.yz);
+	float source=10.0*curvature*speed*((channel || river())?0.3:0.5);
+	if(!channel && beachCenter()!=vec2(0.0)){
+		// Fast, thin sheets entrain air at the advancing front and in backwash.
+		float front=smoothstep(0.003,0.025,q.x)*(1.0-smoothstep(0.06,0.32,q.x));
+		source+=5.0*front*smoothstep(0.12,0.65,speed);
+	}
+	return cfg[363+FOAM].z*source*alpha*dt;
 }
 vec2 injectFlow(sampler2D velocities,vec2 target,vec2 uv,float spacing){
 	float alpha=computeAlpha(uv,textureLod(velocities,uv,0.0).w);
@@ -343,7 +352,7 @@ vec2 injectFlow(sampler2D velocities,vec2 target,vec2 uv,float spacing){
 	return target+result;
 }
 
-vec2 beachUV(vec2 at){return (at-cfg[378].xy)/cfg[378].z+0.5;}
+vec2 beachUV(vec2 at){return (at-beachCenter())/cfg[378].z+0.5;}
 bool onBeach(vec2 at){
 	return cfg[375].w>0.0 && all(lessThan(abs(beachUV(at)-0.5),vec2(0.5)));
 }
@@ -553,7 +562,13 @@ void main(){
 	ivec2 pixel=ivec2(gl_GlobalInvocationID.xy);
 	if(p.pass.z==-5){
 		if(any(greaterThanEqual(pixel,ivec2(cfg[378].w)))) return;
-		vec2 pos=cfg[378].xy+((vec2(pixel)+0.5)/cfg[378].w-0.5)*cfg[378].z;
+		vec2 origin=beachCenter();
+		vec2 pos=origin+((vec2(pixel)+0.5)/cfg[378].w-0.5)*cfg[378].z;
+		if(cfg[377].w==0.0){
+			// Rebuild only on reset, before the first shallow substep.
+			float y=origin==vec2(0.0)?maps[int(cfg[389].x)+pixel.y*int(cfg[378].w)+pixel.x].x:valleyBed(pos).x;
+			imageStore(beachGround,pixel,vec4(y,1.0,0.0,0.0));
+		}
 		bool lake=inLake(pos);
 		// After initialization the bed mask is fixed until the next reset.
 		// Beach pumping has weight 4*m*(1-m). Only its transition band
@@ -569,6 +584,15 @@ void main(){
 			float contact=smoothstep(0.003,0.018,q.x)*smoothstep(0.75,0.95,q.w);
 			wet=max(contact,imageLoad(incoming,trail).r-p.clock.x/4.0);
 		}else if(!lake) incident=filtered(WAVES,pos,0.0);
+		if(origin!=vec2(0.0)){
+			// Long swell arriving from the open shelf, independent of local wind
+			// chop. Phase follows depth contours and stays fixed in world space.
+			vec4 bottom=valleyBed(pos);
+			float depth=p.clock.w+cfg[364].x-bottom.x;
+			float phase=2.15*p.clock.y+1.9*depth+0.9*sin(dot(pos,vec2(0.18,0.11)));
+			float swell=0.115*sin(phase)+0.045*sin(1.43*phase+0.23*pos.y);
+			incident.y=(incident.y+swell)*(1.0-bottom.w);
+		}
 		imageStore(incoming,ivec3(pixel,0),incident);
 		imageStore(incoming,trail,vec4(wet));
 		return;
@@ -606,7 +630,7 @@ void main(){
 		float shelter=valleyBed(at).w;
 		if(shelter>0.0){
 			field[index].xyz*=1.0-0.96*shelter;
-			return;
+			if(shelter>=1.0) return;
 		}
 		if(inReach(at)){
 			vec2 uv=riverUV(at);
@@ -623,7 +647,7 @@ void main(){
 		if(!onBeach(at)) return;
 		vec2 uv=beachUV(at);
 		vec4 b=textureLod(beach,uv,0.0);
-		float alpha=computeAlpha(uv,b.w);
+		float alpha=computeAlpha(uv,b.w)*(1.0-shelter);
 		if(alpha<=0.0) return;
 		alpha*=alpha;
 		vec4 value=field[index];

@@ -40,6 +40,7 @@ var _dummy := RID()
 const NATIVE_BYTES := 192
 var shallow := Shallows.new()
 var _beach := false
+var beach_center := Vector2.ZERO
 var reach := {}
 var beds: Array[Dictionary] = []
 var _bed_offset := 0
@@ -95,6 +96,11 @@ func _program(file: RDShaderFile, buffers: Array, images := []) -> bool:
 		incoming.binding = 8
 		incoming.add_id(shallow.incoming)
 		bindings.append(incoming)
+		var ground := RDUniform.new()
+		ground.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+		ground.binding = 10
+		ground.add_id(shallow._bed)
+		bindings.append(ground)
 		if _beach:
 			var solver := shallow.solver
 			bindings.append(solver.sample_binding(9, solver.state[2]))
@@ -218,6 +224,8 @@ func update_valley_bed(bed: Dictionary) -> void:
 		push_error("Crest valley bed layout changed during a regional edit")
 		return
 	beds[0] = bed
+	if beach_center != Vector2.ZERO:
+		shallow._reset = true
 	if _static_maps_uploaded:
 		var bytes: PackedByteArray = bed.pixels.to_byte_array()
 		if _rd.buffer_update(_buffers[5], _bed_offset * 16, bytes.size(), bytes) != OK:
@@ -271,6 +279,13 @@ func _precision(i: int, layer: Dictionary) -> float:
 	if mode == 300 and i in [1, Data.DYNAMIC]:
 		mode = int(config.layers[Data.WAVES]._TextureFormatMode)
 	return 0.0 if mode == 200 else -1.0
+
+
+func move_beach(origin: Vector2) -> void:
+	if beach_center != origin:
+		beach_center = origin
+		shallow.solver.set_mainland(origin != Vector2.ZERO)
+		shallow._reset = true
 
 
 func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4Array:
@@ -372,6 +387,8 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 		params.append(Vector4(bed.center.x, bed.center.y, bed.width, bed.side))
 		params.append(Vector4(start, float(bed.get("valley", false)), bed.get("bottom", 0.0), 0))
 		start += bed.pixels.size()
+	# Beach can move without shifting DepthLod or its distance transform.
+	params.append(Vector4(beach_center.x, beach_center.y, 0, 0))
 	for i in Data.ORDER.size():
 		params[389 + i].z = params.size()
 		for item in _inputs:
@@ -487,7 +504,8 @@ func advance_background(delta: float) -> void:
 		_rd.capture_timestamp("Water/Begin")
 	if _river_rect.z > 0.0:
 		river.step(delta, false)
-	if _beach:
+	# A relocated bed is uploaded with the next full incident pass.
+	if _beach and not shallow._reset:
 		shallow.step(delta, false)
 	_advanced_shallows += delta
 	if profile_gpu:

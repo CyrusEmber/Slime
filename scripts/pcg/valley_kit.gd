@@ -8,6 +8,7 @@ const CELL := 3.5
 const PLANK := 0.18
 
 var pickups: Array[Dictionary] = []
+var water_piles := PackedVector2Array()
 var work_frame := Transform3D.IDENTITY
 var _fixed := {}
 var _camera_pass := {}

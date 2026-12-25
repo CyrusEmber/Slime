@@ -64,4 +64,5 @@ func _pile(origin: Vector3, field: Field, p: Vector3) -> void:
 	var at := origin + frame * p
 	var height := maxf(1.3, at.y - field.height(Vector2(at.x, at.z)) + 1.3)
 	_wood(p + Vector3.UP * (1.016 - height / 2.0), Vector3(0.186, height, 0.186), OAK)
+	water_piles.append(Vector2(at.x, at.z))
 	_round(p + Vector3.UP * 0.98, 0.274, 0.13, BRONZE)

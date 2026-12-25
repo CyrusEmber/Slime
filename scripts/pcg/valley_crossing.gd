@@ -41,6 +41,7 @@ func _pier_link(origin: Vector3, width: float, height: Callable, stone: bool) ->
 	for sign_x in [-1, 1]:
 		var x: float = sign_x * (width * 0.5 - 0.32)
 		var pos := center + frame.basis.x * x
+		water_piles.append(Vector2(pos.x, pos.z))
 		var depth := maxf(0.67, pos.y - height.call(pos.x, pos.z) + 0.3)
 		var count := ceili(depth / 3.0)
 		for i in count:

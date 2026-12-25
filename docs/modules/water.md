@@ -197,6 +197,8 @@ Run `python tools/capture.py --fixed-fps 60 --script res://tools/check_ocean_reg
 
 ### Editing
 
+On the mainland the camera reuses the 128 m Beach grid at 0.125 m spacing. Its origin snaps to 32 m intervals after 40 m of travel along either axis. Relocation and mainland grading reset the local solve and wet trail. The incident pass samples the triangular mainland bed on the GPU. The shelf accepts swell and releases troughs, with sheltered water attenuated by the existing field. Thin, fast flows add foam and the wet trail darkens sand. Returning to the examples restores the original Beach bed. The independent River grid stays in place.
+
 Open F3 > Water > Crest. Selecting a spectrum changes the FFT asset and removes any Storm swell. **Storm (FFT + swell)** loads both wave sources and Storm wind controls. It leaves the island camera, terrain, lighting and material in place. **Reset** followed by the renderer name restores the starting wave settings. **Advanced FFT** provides manual and Pierson-Moskowitz power, per-band chop, time and attenuation. Reset FFT reloads the selected asset.
 
 Interactions lists the default sphere and five optional Wakes sphere settings. The selected preset supplies the island player's sphere radius. Hulls use the separate Boats_Probes bow and stern transforms. The remaining pages cover foam, fields, shadows, camera, optics and buoyancy. For hulls, buoyancy model 0 uses probes and model 1 aligns to the filtered normal.

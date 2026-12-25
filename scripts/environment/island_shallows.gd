@@ -29,7 +29,9 @@ func create_input(rd: RenderingDevice, pixels: PackedVector4Array, width: float)
 	format.width = roundi(sqrt(pixels.size())) if not pixels.is_empty() else 1
 	format.height = format.width
 	format.format = RenderingDevice.DATA_FORMAT_R32G32_SFLOAT
-	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
+	if pixels.is_empty():
+		_bed = rd.texture_create(format, RDTextureView.new())
 	if not pixels.is_empty():
 		_bed = rd.texture_create(format, RDTextureView.new(), [_ocean_ground(pixels)])
 		if not _bed.is_valid() or not solver.start(rd, _bed, width, 0.0, -0.01, is_river()) or not solver.create_render_targets():

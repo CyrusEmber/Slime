@@ -3,6 +3,31 @@ extends "res://tests/test_phase_three.gd"
 const Sounds := preload("res://data/GameAudio.tres")
 
 
+func _check_shore_events() -> void:
+	const Shore := preload("res://scripts/audio/shore_audio.gd")
+	var post := Shore.Source.new()
+	var beach := Shore.Source.new()
+	var impacts := []
+	var washes := []
+	var depths := [0.00, 0.002, 0.0, 0.025, 0.080, 0.078, 0.050, 0.015, 0.0, 0.035]
+	for i in depths.size():
+		var t := i * 0.1
+		if post.event(t, depths[i], true) > 0:
+			impacts.append(i)
+		if beach.event(t, depths[i], false) > 0:
+			washes.append(i)
+		_check("duplicate_water_sample", beach.event(t, 0.0, false) == 0.0)
+	_check("one_slap_per_surge", impacts == [3, 9])
+	_check("backwash_only_on_drain", washes == [6])
+	beach.move(Vector2.ONE)
+	_check("relocated_sample", beach.event(1.0, 0.0, false) == 0.0)
+	_check("stale_sample", post.event(2.0, 0.1, true) == 0.0)
+	for id in ["sand_wash", "pile_slap"]:
+		var stream := Sounds.sample(id) as AudioStreamWAV
+		_check(id, stream and not stream.stereo and stream.loop_mode == AudioStreamWAV.LOOP_DISABLED
+				and Sounds.bus_for(id) == &"Ambience")
+
+
 func _check_motion_layers(audio: Node, at: Vector3) -> void:
 	var exits := []
 	var track := func(node: Node):
@@ -30,6 +55,7 @@ func _check_motion_layers(audio: Node, at: Vector3) -> void:
 
 
 func _run() -> void:
+	_check_shore_events()
 	var entry := preload("res://scenes/play_test.tscn").instantiate()
 	root.add_child(entry)
 	current_scene = entry
@@ -147,6 +173,27 @@ func _run() -> void:
 	state.spawn("primitive", Vector3(open_beach.x, island.height_at(open_beach.x, open_beach.y) + 0.55, open_beach.y))
 	await _ticks(95)
 	_check("open_beach", not trees.playing and surf.volume_linear > 0.25)
+	var field = island.pcg_plan.valley.field
+	var shore := Vector3(-88.30, 1.19, 73.01)
+	var detail = audio._shore_audio
+	detail._locate(island.valley_region, Vector2(shore.x, shore.z), field.water_level)
+	_check("wet_sand_probe", detail.sand.point.is_finite()
+			and absf(field.height(detail.sand.point) - field.water_level + 0.055) < 0.03)
+	_check("generated_piles", not island.valley_region.water_piles.is_empty())
+	var lake_point: Vector2 = field.lakes[1]
+	_check("mainland_beach", audio._surf_strength(shore, INF) > 0.5)
+	_check("mainland_lake", audio._surf_strength(Vector3(lake_point.x, 1, lake_point.y), INF) == 0)
+	var offshore := Vector3(-88, 1.8, 25)
+	_check("sea_bridge", is_equal_approx(audio._surf_strength(offshore, INF), 0.38))
+	_check("high_over_sea", audio._surf_strength(offshore + Vector3.UP * 12, INF) == 0)
+	state.spawn("primitive", shore)
+	island.weather.change({"rain": 0.8, "wind_speed": 8.5, "gust": 0.0})
+	await _ticks(80)
+	_check("mainland_surf_playback", surf.playing and surf.bus == &"Ambience")
+	for id in ["rain", "wind"]:
+		var voice: AudioStreamPlayer = island.weather._beds[id]
+		_check("mainland_" + id, voice.playing and voice.bus == surf.bus and voice.volume_linear > 0)
+	island.weather.change({"rain": 0.0})
 	if record:
 		record.set_recording_active(false)
 		var wav := record.get_recording()

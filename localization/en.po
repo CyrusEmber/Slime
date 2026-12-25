@@ -2404,6 +2404,12 @@ msgstr "Support"
 msgid "海浪"
 msgstr "Waves"
 
+msgid "浪拍桥墩"
+msgstr "Waves on pilings"
+
+msgid "退浪冲沙"
+msgstr "Backwash on sand"
+
 msgid "浸泡成胶"
 msgstr "Soak gel"
 

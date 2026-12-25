@@ -314,6 +314,7 @@ func _derrick() -> void:
 
 
 func _pile(site: Dictionary, field: Field, p: Vector3) -> void:
+	water_piles.append(site.at + Vector2(p.x, p.z))
 	var h: float = maxf(1.2, site.origin.y + p.y + 1.30 - field.height(site.at + Vector2(p.x, p.z)))
 	_wood(p + Vector3.UP * (1.02 - h / 2), Vector3(0.239, h, 0.239), OAK)
 	_round(p + Vector3.UP * 0.92, 0.34, 0.16, BRONZE)

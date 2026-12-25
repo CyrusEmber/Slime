@@ -388,6 +388,29 @@ func _check_center_schedule() -> void:
 	_check(not preview._query_batch().has(a), "Slow hidden centre waits two seconds")
 	preview._time = 2.01
 	_check(preview._query_batch().has(a), "Hidden centre refreshes at 0.5 Hz")
+	var sound := Node3D.new()
+	var listener := sound.get_instance_id()
+	preview.sound_sample(sound, Vector2.ONE)
+	_check(not preview._requests.has(listener), "Ambient probes never force a full simulation tick")
+	preview._time = 2.11
+	var ambient := preview._query_batch()
+	_check(ambient[listener].center_only and ambient.has(n), "Sound adds one position after physical queries")
+	preview._time = 2.14
+	_check(not preview._query_batch().has(listener), "Sound waits for its next 100 ms sample")
+	preview._samples[listener] = ambient[listener]
+	_check(preview.sound_sample(sound, Vector2.RIGHT).is_empty(), "Relocation rejects previous point")
+	preview._time = 2.6
+	_check(not preview._query_batch().has(listener) and not preview._probes.has(listener),
+			"Stopped sounds release observations")
+	var full := Preview.new()
+	full.sound_sample(sound, Vector2.ONE)
+	for index in Preview.MAX_QUERY_OWNERS:
+		full.sample_fields(near, Vector2.ZERO, 0.1, index)
+	full._time = 0.1
+	var busy := full._query_batch()
+	_check(busy.size() == Preview.MAX_QUERY_OWNERS and not busy.has(listener),
+			"Physical requests retain every slot in a full batch")
+	sound.free()
 	first.free()
 	second.free()
 	near.free()

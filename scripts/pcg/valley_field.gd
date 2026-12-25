@@ -25,6 +25,8 @@ var track := PackedFloat32Array()
 var wear := PackedFloat32Array()
 var paving := PackedFloat32Array()
 var beds := PackedVector4Array()
+var _coast_uplift := FastNoiseLite.new()
+var _coast_detail := FastNoiseLite.new()
 var lakes: Array[Vector2] = []
 var vegetation := PackedFloat32Array()
 var main := PackedFloat32Array()
@@ -46,6 +48,13 @@ func build(plan: RefCounted, level: float, cache_folder := "") -> void:
 	water_level = level
 	var rock: RandomNumberGenerator = plan.stream("relief")
 	var seeds := Vector3i(rock.randi(), rock.randi(), rock.randi())
+	# Keep the procedural coastline available even on a relief cache hit.
+	_coast_uplift.seed = seeds.x
+	_coast_uplift.frequency = 0.013
+	_coast_uplift.fractal_octaves = 4
+	_coast_detail.seed = seeds.z
+	_coast_detail.frequency = 0.049
+	_coast_detail.fractal_octaves = 3
 	_channels(plan.stream("drainage"))
 	track.resize(SIDE * SIDE)
 	wear.resize(SIDE * SIDE)
@@ -87,19 +96,13 @@ func build(plan: RefCounted, level: float, cache_folder := "") -> void:
 
 
 func _sample_strip(index: int, strips: Array[Strip], seeds: Vector3i) -> void:
-	var uplift := FastNoiseLite.new()
-	uplift.seed = seeds.x
-	uplift.frequency = 0.013
-	uplift.fractal_octaves = 4
+	var uplift := _coast_uplift
 	var ridge := FastNoiseLite.new()
 	ridge.seed = seeds.y
 	ridge.frequency = 0.016
 	ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	ridge.fractal_octaves = 4
-	var detail := FastNoiseLite.new()
-	detail.seed = seeds.z
-	detail.frequency = 0.049
-	detail.fractal_octaves = 3
+	var detail := _coast_detail
 	var first := index * SIDE / strips.size()
 	var end := (index + 1) * SIDE / strips.size()
 	var elevation := PackedFloat32Array()
@@ -407,6 +410,11 @@ func channel_x(z: float) -> float:
 
 static func _ellipse(at: Vector2, center: Vector2, radii: Vector2) -> float:
 	return (((at - center) / radii).length() - 1.0) * minf(radii.x, radii.y)
+
+
+## Negative offshore. Inland channels and lakes do not contribute to this boundary.
+func ocean_margin(at: Vector2) -> float:
+	return _coastal_distance(at) + _coast_uplift.get_noise_2dv(at) * 17.0 + _coast_detail.get_noise_2dv(at) * 3.8
 
 
 static func _coastal_distance(at: Vector2) -> float:

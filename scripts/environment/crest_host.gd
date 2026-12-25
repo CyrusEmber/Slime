@@ -11,6 +11,7 @@ var switching := false
 var island_shadows := false
 var shore_materials: Array[ShaderMaterial] = []
 var sand_material: ShaderMaterial
+var mainland_ground: ShaderMaterial
 var valley_bed: Dictionary
 # Session-wide share of the active preset's shoreline source inside shallow water.
 # Island uses strength 2.0, so 7.5% gives the Beach sample's 0.15.
@@ -139,9 +140,9 @@ func _process(delta: float) -> void:
 		_surface.set_shader_parameter("sun_radiance", Vector3.ZERO)
 	if not _bound:
 		_bound = true
-		if sand_material:
-			sand_material.set_shader_parameter("swash_history", crest_preview.swash_history)
-			sand_material.set_shader_parameter("swash_width", _surface.get_shader_parameter("shallow_width"))
+		for ground in [sand_material, mainland_ground]:
+			if ground:
+				ground.set_shader_parameter("swash_history", crest_preview.swash_history)
 		for key in ["displacement", "absorption", "scattering", "albedo", "flow", "foam_map"]:
 			_surface.set_shader_parameter("crest_" + key, crest_preview.get(key))
 		var water := get_parent() as MeshInstance3D
@@ -182,6 +183,14 @@ func _process(delta: float) -> void:
 	if is_instance_valid(contacts.target):
 		contacts.radius = crest_preview.tuning.interaction._Radius
 	presentation_interval = _presentation_interval(camera, controls)
+	crest_preview.follow_beach(valley_bed)
+	var patch := crest_preview.beach_center
+	var width: float = _surface.get_shader_parameter("shallow_width")
+	if sand_material:
+		sand_material.set_shader_parameter("swash_width", width if patch == Vector2.ZERO else 0.0)
+	if mainland_ground:
+		mainland_ground.set_shader_parameter("swash_center", patch)
+		mainland_ground.set_shader_parameter("swash_width", width if patch != Vector2.ZERO else 0.0)
 	var publish := crest_preview.step(delta, contacts, presentation_interval)
 	if camera and publish:
 		crest_preview.publish_grid()

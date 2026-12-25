@@ -62,6 +62,7 @@ func _run() -> void:
 		for fps in [30, 60]:
 			_beach(slope, fps, false)
 			_beach(slope, fps, true)
+	_beach(0.2, 60, true, true)
 	_channel()
 	_check_tile_reset()
 	rd.free()
@@ -117,7 +118,7 @@ func _check_tile_reset() -> void:
 	rd.free_rid(source)
 
 
-func _beach(slope: float, fps: int, forced: bool) -> void:
+func _beach(slope: float, fps: int, forced: bool, mainland := false) -> void:
 	var adapter := Adapter.new()
 	adapter.solver.track_balance = true
 	var pixels := PackedVector4Array()
@@ -129,7 +130,8 @@ func _beach(slope: float, fps: int, forced: bool) -> void:
 		adapter.close()
 		return
 	var solver := adapter.solver
-	var still := _incident(0)
+	solver.set_mainland(mainland)
+	var still := _incident(-0.08 if mainland else 0.0)
 	var pulse := _incident(0.08)
 	if not solver.bind_incident(pulse) or not solver.bind_incident(still):
 		failed = true
@@ -181,6 +183,12 @@ func _beach(slope: float, fps: int, forced: bool) -> void:
 	var budget := Vector4.ZERO
 	for i in range(0, ledger.size(), 4):
 		budget += Vector4(ledger[i],ledger[i+1],ledger[i+2],ledger[i+3]) * DX * DX
+	if mainland:
+		var trace: Array = metrics.trace
+		if trace.is_empty() or trace.max() <= 0.0 or trace.back() >= 0.0:
+			push_error("Expected mainland run-up followed by a trough below still water")
+			failed = true
+		print("MAINLAND shelf=", trace)
 	metrics.erase("trace")
 	var steps := roundi((duration - solver._time_to_simulate) / Shallow.DT)
 	print("COAST ", slope, " fps=", fps, " pulse=", forced, " steps=", steps, " ", metrics,
@@ -194,7 +202,7 @@ func _beach(slope: float, fps: int, forced: bool) -> void:
 		failed = true
 	# Check the same run-up after 30 Hz batches and the delayed 60 Hz frame.
 	var expected := 1.1875 if slope == 0.1 else 0.5625
-	if forced and absf(metrics.front - expected) > DX:
+	if forced and not mainland and absf(metrics.front - expected) > DX:
 		push_error("Run-up changed by more than one cell on slope %s at %d Hz" % [slope, fps])
 		failed = true
 	adapter.close()

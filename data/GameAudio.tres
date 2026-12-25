@@ -78,6 +78,8 @@
 [ext_resource type="AudioStream" path="res://assets/audio/digest.tres" id="digest"]
 [ext_resource type="AudioStream" path="res://assets/audio/splash.tres" id="splash"]
 [ext_resource type="AudioStream" path="res://assets/audio/surf.ogg" id="surf"]
+[ext_resource type="AudioStream" path="res://assets/audio/pile_slap.wav" id="pile_slap"]
+[ext_resource type="AudioStream" path="res://assets/audio/sand_wash.wav" id="sand_wash"]
 [ext_resource type="AudioStream" path="res://assets/audio/campfire.ogg" id="campfire"]
 [ext_resource type="AudioStream" path="res://assets/audio/primitive/body_lift.res" id="jump"]
 [ext_resource type="AudioStream" path="res://assets/audio/primitive/body_land.res" id="squish"]
@@ -193,6 +195,8 @@ swallow = ExtResource("swallow")
 digest = ExtResource("digest")
 splash = ExtResource("splash")
 surf = ExtResource("surf")
+pile_slap = ExtResource("pile_slap")
+sand_wash = ExtResource("sand_wash")
 campfire = ExtResource("campfire")
 jump = ExtResource("jump")
 squish = ExtResource("squish")

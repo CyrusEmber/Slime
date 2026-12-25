@@ -31,7 +31,7 @@ layout(push_constant,std430) uniform Settings {
 	float minimum_depth;
 	float blend_range;
 	float extra;
-	float injectLevel;
+	float inputMode; // -1 open mainland shelf, 0 Beach, 1 River
 } p;
 
 const ivec2 X=ivec2(1,0), Z=ivec2(0,1);
@@ -39,7 +39,7 @@ const float DRY=0.001;
 int side(){return imageSize(target).x;}
 bool outside(ivec2 i){return any(lessThan(i,ivec2(0))) || any(greaterThanEqual(i,ivec2(side())));}
 bool edge(ivec2 i){return outside(i-1) || outside(i+1);}
-bool river(){return p.injectLevel>0.0;}
+bool river(){return p.inputMode>0.0;}
 float terrain(ivec2 i){
 	// InitializeGroundHeight: the direct depth probe uses id / resolution.
 	if(river()) return textureLod(ground,vec2(i)/float(side()),0.0).x;
@@ -111,7 +111,10 @@ float update_height(ivec2 i,vec4 q,int index){
 		drain=p.drain*smoothstep(0.4,0.5,max(border.x,border.y));
 		float wave=levelInput(i);
 		float weight=river()?1.0:4.0*q.w*(1.0-q.w);
-		pump=p.push_up*weight*max(0.0,p.level+wave-(q.x+bed(i)));
+		float difference=p.level+wave-(q.x+bed(i));
+		// A two-way offshore boundary releases the trough instead of accumulating
+		// water. Leave the last shallow cells free to run up and drain by gravity.
+		pump=p.push_up*weight*(p.inputMode<0.0?weight*difference:max(0.0,difference));
 	}
 	vec4 west=cell(i-X),south=cell(i-Z);
 	float east=cell(i+X).x,north=cell(i+Z).x;

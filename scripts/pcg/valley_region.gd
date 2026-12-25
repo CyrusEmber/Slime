@@ -19,6 +19,8 @@ var world: Plan
 var cells := {}
 var places := {}
 var weather_cover: Array[AABB] = []
+var water_piles := PackedVector2Array()
+var _route_piles := PackedVector2Array()
 var passages := {}
 var cover := Cover.new()
 var wildlife: Wildlife
@@ -97,6 +99,7 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 			_discard(host)
 		_route_nodes.clear()
 		_bridge_cover.clear()
+		_route_piles.clear()
 		for index in world.routes.bridges.size():
 			var link: Dictionary = world.routes.bridges[index]
 			var bridge := Crossing.new()
@@ -137,6 +140,7 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 						amber.freeze = true
 						amber.position.y += amber.radius
 	weather_cover.assign(_bridge_cover)
+	water_piles = _route_piles.duplicate()
 	# Play registers these roofs on the course. F7 instead watches the
 	# region's remote cover list, which is rebuilt on each preview edit.
 	if not playable and world.mainland and "opening" in island:
@@ -188,6 +192,7 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 				kit.schedule_static(host, island._material_library, scheduler)
 			host.set_meta("site", site.duplicate())
 			host.set_meta("cover", kit.weather_cover)
+			host.set_meta("water_piles", kit.water_piles)
 			places[site.id] = host
 			tick = LoadTimes.mark("site.attach." + site.kind, tick)
 			if site.kind == "mill":
@@ -213,6 +218,7 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 			LoadTimes.mark("site.logic." + site.kind, tick)
 		var place: Node3D = places[site.id]
 		for box: AABB in place.get_meta("cover"):
+		water_piles.append_array(place.get_meta("water_piles"))
 			weather_cover.append(place.global_transform * box)
 	if playable and not has_node("InteractionKey"):
 		var cue := ValleyKey.new()
@@ -223,6 +229,7 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 
 func _roadside(kit: Kit, label: String, at: Vector3) -> void:
 	var host := _attach(kit, label, at)
+	_route_piles.append_array(kit.water_piles)
 	_route_nodes.append(host)
 	for box in kit.weather_cover:
 		_bridge_cover.append(host.global_transform * box)

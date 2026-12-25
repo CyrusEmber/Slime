@@ -152,6 +152,10 @@ const Resonance := preload("res://scripts/audio/impact_resonance.gd")
 @export var water_exit: AudioStream
 @export_range(-60, 6, 0.5, "suffix:dB") var splash_db := -1.0
 @export var surf: AudioStream
+@export var pile_slap: AudioStream
+@export_range(-60, 6, 0.5, "suffix:dB") var pile_slap_db := -9.0
+@export var sand_wash: AudioStream
+@export_range(-60, 6, 0.5, "suffix:dB") var sand_wash_db := -7.0
 @export_custom(PROPERTY_HINT_NONE, "suffix:m") var surf_range := Vector2(3, 9)
 @export_range(-60, 6, 0.5, "suffix:dB") var surf_db := -10.0
 @export var campfire: AudioStream

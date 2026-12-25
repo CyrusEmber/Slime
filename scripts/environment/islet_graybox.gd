@@ -348,6 +348,7 @@ func _build_crest(level: float, scheduler: Node = null) -> void:
 		$OceanRegions.populate(host, scheduler)
 	if "pcg_plan" in self and self.pcg_plan and self.pcg_plan.valley:
 		var field = self.pcg_plan.valley.field
+		host.mainland_ground = _material_library.get_material("valley_ground")
 		for id in ["valley_ground", "valley_cover", "beach_sedge"]:
 			host.shore_materials.append(_material_library.get_material(id))
 		for family in ["outpost_wood", "outpost_masonry"]:

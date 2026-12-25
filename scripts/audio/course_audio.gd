@@ -26,6 +26,7 @@ var _previous_velocity := Vector3.ZERO
 var _impact_wait := 0.0
 var impacts := preload("res://scripts/audio/impact_audio.gd").new()
 var _surf := AudioStreamPlayer.new()
+var _shore_audio := preload("res://scripts/audio/shore_audio.gd").new()
 var _canopy := AudioStreamPlayer.new()
 var _landscape: Node3D
 var _rigid := false
@@ -39,6 +40,22 @@ var _depth := 0.0
 
 func _exit_tree() -> void:
 	_mix.reset()
+
+
+func _surf_strength(at: Vector3, island_distance: float) -> float:
+	var point := Vector2(at.x, at.z)
+	var terrain: Node = _bag.terrain
+	if "pcg_plan" in terrain and terrain.pcg_plan and terrain.pcg_plan.valley:
+		var field = terrain.pcg_plan.valley.field
+		if field and field.RECT.has_point(point):
+			var margin: float = field.ocean_margin(point)
+			var height := maxf(0.0, at.y - field.water_level)
+			var reach := Sounds.attenuation("surf", height)
+			var breakers := Sounds.attenuation("surf", absf(margin))
+			# Keep one stereo loop phase-continuous across the beach and pier.
+			var sea := 0.38 * smoothstep(0.0, 3.0, -margin)
+			return reach * maxf(breakers, sea)
+	return Sounds.attenuation("surf", island_distance)
 
 
 func start_music() -> void:
@@ -79,6 +96,7 @@ func setup(player: Node3D, bag: Node3D) -> void:
 	_surf.name = "Surf"
 	Sounds.bind_voice(_surf, "surf")
 	add_child(_surf)
+	_shore_audio.setup(self)
 	_canopy.name = "Canopy"
 	Sounds.bind_voice(_canopy, "canopy")
 	add_child(_canopy)
@@ -331,8 +349,9 @@ func _physics_process(delta: float) -> void:
 	if _bag.terrain != null:
 		var point := Vector2(at.x, at.z)
 		var distance: float = _bag.terrain.coast_distance(point)
-		var shore := Sounds.attenuation("surf", distance)
+		var shore := _surf_strength(at, distance)
 		Sounds.fade_loop(_surf, shore, delta / 0.8)
+		_shore_audio.advance(_bag.terrain, at, _bag.water.level, delta)
 		if not _landscape:
 			_landscape = _bag.terrain.get_node("SurvivalLandscape")
 		var weather: Node = _bag.terrain.weather

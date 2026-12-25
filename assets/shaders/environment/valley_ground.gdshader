@@ -5,9 +5,12 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
 #include "res://assets/shaders/environment/rain_film.gdshaderinc"
+#include "res://assets/shaders/environment/swash.gdshaderinc"
 #include "res://assets/shaders/gel_focus.gdshaderinc"
 
 uniform float water_clip_y = 0.0;
+uniform vec2 swash_center = vec2(0.0);
+uniform float swash_width = 0.0;
 uniform float roughness_dry = 0.93;
 uniform float roughness_wet = 0.24;
 varying vec3 world_pos;
@@ -83,6 +86,15 @@ void fragment() {
 
 	vec2 surface = surface_history(world_pos, up, world_pos.xz);
 	float wet = max(1.0 - smoothstep(0.02, 0.22, height), surface.x);
+	if (swash_width > 0.0 && abs(height) < 1.0) {
+		vec2 uv = (p - swash_center) / swash_width;
+		float fade = 1.0 - smoothstep(0.45, 0.5, max(abs(uv.x), abs(uv.y)));
+		if (fade > 0.0) {
+			float trail = swash_trail(uv + 0.5) * fade * smoothstep(-0.24, -0.04, height);
+			base *= 1.0 - 0.15 * trail;
+			wet = max(wet, trail);
+		}
+	}
 	NORMAL = normalize(mix(NORMAL, plane, mix(0.56, 0.71, scree) * (1.0 - wet)));
 	// Convert the relief in metres to a tangent gradient without extra vertices.
 	vec3 u = cross(dFdy(VERTEX), NORMAL);

@@ -139,6 +139,11 @@ func create_render_targets() -> bool:
 	return true
 
 
+func set_mainland(active: bool) -> void:
+	if not _river:
+		_params.encode_float(60, -1.0 if active else 0.0)
+
+
 func step(incident: RID, delta: float, level: float, initialize: bool, display := true) -> void:
 	_params.encode_float(16, level)
 	if initialize:

@@ -28,6 +28,7 @@ var regions: Node3D
 const Emitter := preload("res://scripts/environment/crest_foam_emitter.gd")
 var has_emitter := false
 var view_center := Vector2.ZERO
+var beach_center := Vector2.ZERO
 var volume_absorption := Vector3.ZERO
 var enable_island_shadows := false
 var shadow_view := PackedVector4Array()
@@ -58,6 +59,7 @@ var _foam_frequency := 0.0
 var ready := false
 var _sim := Solver.new()
 var _requests := {}
+var _sound_points := {}
 var floating: Dictionary = {}
 var floating_box: Dictionary = {}
 var wakes := {}
@@ -109,6 +111,7 @@ func forget_body(body: Node3D) -> void:
 
 
 func _forget(id: Variant) -> void:
+	_sound_points.erase(id)
 	_probes.erase(id)
 	_samples.erase(id)
 	_requests.erase(id)
@@ -150,6 +153,24 @@ func sample_fields(owner: Node3D, position: Vector2, radius: float, probe := -1)
 	_requests[id] = {"position": position, "width": radius, "body": body, "probe": probe,
 			"frame": Engine.get_process_frames(), "generation": _probes[id].generation}
 	return _samples.get(id, {})
+
+
+## Passive mono sound sources need one height each, never a normal or urgent tick.
+func sound_sample(owner: Node3D, at: Vector2) -> Dictionary:
+	var id := owner.get_instance_id()
+	if not at.is_finite():
+		if _sound_points.has(id):
+			_forget(id)
+		return {}
+	if not _sound_points.has(id) or _sound_points[id].position != at:
+		_forget(id)
+		_generation += 1
+		_probes[id] = {"body": id, "generation": _generation}
+		_sound_points[id] = {"position": at, "body": id, "width": 0.12, "probe": -1,
+				"generation": _generation, "center_only": true}
+	_sound_points[id].expires = _time + 0.35
+	var sample: Dictionary = _samples.get(id, {})
+	return sample if not sample.is_empty() and _time - sample.time <= 0.3 else {}
 
 
 static func _rgba(value: Dictionary) -> Color:
@@ -835,6 +856,12 @@ func _query_batch() -> Dictionary:
 			local_count += 1
 		batch[id] = request.duplicate()
 		batch[id].center_only = center_only
+	if not _sound_points.is_empty() and batch_due(_last_batch_time, _time, 0.1):
+		for id in _sound_points.keys():
+			if _time > _sound_points[id].expires:
+				_forget(id)
+			elif batch.size() < MAX_QUERY_OWNERS:
+				batch[id] = _sound_points[id].duplicate()
 	_last_batch_time = _time
 	if local_count > 0:
 		local_batches += 1
@@ -874,6 +901,25 @@ func _can_defer(interval: int, interacting: bool, camera: Camera3D) -> bool:
 	for owner in _local_bodies:
 		deadline = minf(deadline, _local_bodies[owner].period)
 	return _deferred_time + 1e-8 < deadline and not _live_probes(camera)
+
+
+func follow_beach(bed: Dictionary) -> void:
+	if bed.is_empty() or not _sim._beach or _sim.shallow.is_river():
+		return
+	var width: float = _sim.maps.DepthLod.width
+	var half_size: Vector2 = Vector2.ONE * bed.width * 0.5
+	var mainland := Rect2(bed.center - half_size, half_size * 2.0)
+	var origin := Vector2.ZERO
+	if mainland.has_point(view_center):
+		# Snap on whole cells. Keep a broad overlap before moving the patch again.
+		origin = beach_center
+		var offset := (view_center - origin).abs()
+		if origin == Vector2.ZERO or maxf(offset.x, offset.y) > width * 0.3125:
+			origin = view_center.snapped(Vector2.ONE * width * 0.25)
+	if origin != beach_center:
+		beach_center = origin
+		_material.set_shader_parameter("shallow_center", origin)
+		RenderingServer.call_on_render_thread(_sim.move_beach.bind(origin))
 
 
 func step(delta: float, field: Node, interval := 1) -> bool:

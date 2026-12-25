@@ -68,6 +68,7 @@ const GROUPS := {
 		"water_exit": "Leaving water",
 		"swim": "水面划动", "dive": "水下移动",
 		"splash": "入水", "surf": "海浪",
+		"pile_slap": "浪拍桥墩", "sand_wash": "退浪冲沙",
 	}],
 	"Forms": ["形态切换", {
 		"shift_primitive": "回归原始形态",
@@ -208,7 +209,7 @@ func filename(id: String) -> String:
 
 
 func bus_for(id: String) -> StringName:
-	if id in GROUPS.Weather[1] or id in ["campfire", "brush_fire", "surf"]:
+	if id in GROUPS.Weather[1] or id in ["campfire", "brush_fire", "surf", "pile_slap", "sand_wash"]:
 		return &"Ambience"
 	if id in GROUPS.Interface[1] or (id in GROUPS.Pack[1] and id != "spit"):
 		return &"UI"
