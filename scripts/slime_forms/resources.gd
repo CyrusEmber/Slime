@@ -29,6 +29,10 @@ const RECIPE_SOUNDS := {
 }
 
 class Pickup extends RigidBody3D:
+	const CELL_SIZE := 4.0
+	var _cells: Dictionary
+	var _cell := Vector2i.MAX
+
 	var kind: String
 	var cultivated := false
 	var mill_culture := false
@@ -49,6 +53,38 @@ class Pickup extends RigidBody3D:
 	var water_motion: RefCounted
 	var wet_time := 0.0
 
+	static func cell_for(at: Vector3) -> Vector2i:
+		return Vector2i(floori(at.x / CELL_SIZE), floori(at.z / CELL_SIZE))
+
+	func track(cells: Dictionary) -> void:
+		_cells = cells
+		set_notify_local_transform(true)
+		_relocate()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and _cell != Vector2i.MAX:
+			_relocate()
+
+	func _relocate() -> void:
+		var next := cell_for(position)
+		if next == _cell:
+			return
+		_unlink()
+		_cell = next
+		if not _cells.has(next):
+			_cells[next] = {}
+		_cells[next][self] = true
+
+	func _unlink() -> void:
+		if _cell != Vector2i.MAX:
+			_cells[_cell].erase(self)
+			if _cells[_cell].is_empty():
+				_cells.erase(_cell)
+			_cell = Vector2i.MAX
+
+	func _exit_tree() -> void:
+		_unlink()
+
 var oil_reaction: OilReaction
 var outing: RefCounted
 var _body_frame := -1
@@ -61,6 +97,7 @@ var settings: Dictionary
 var carried: Array[Pickup] = []
 var space_bag: Array[Pickup] = []
 var loose: Array[Pickup] = []
+var _pickup_cells := {}
 var water: Dictionary
 var show_backpack := false
 var in_settlement := false
@@ -120,8 +157,8 @@ func add_item(kind: String, at: Vector3) -> Pickup:
 	item.color = Color(spec.color)
 	item.crush_color = item.color
 	item.position = at
-	item.collision_layer = 2
-	item.collision_mask = 1
+	item.collision_layer = PhysicsLayers.PICKUP
+	item.collision_mask = PhysicsLayers.WORLD
 	var collider := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
 	shape.radius = item.radius
@@ -137,6 +174,7 @@ func add_item(kind: String, at: Vector3) -> Pickup:
 	if not is_zero_approx(item.rest_offset):
 		visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	item.add_child(visual)
+	item.tree_entered.connect(item.track.bind(_pickup_cells))
 	add_child(item)
 	if not water.is_empty():
 		item.water_motion = RigidWater.new()
@@ -186,14 +224,18 @@ func _physics_process(delta: float) -> void:
 			eat_resource()
 	var ready: Array[Pickup] = []
 	for item in loose:
-		if not item.freeze and not is_zero_approx(item.rest_offset):
+		# Fruit still attached to a plant and other fixed sockets cannot float
+		# or soak. Released items resume water queries on this same tick.
+		if item.freeze:
+			continue
+		if not is_zero_approx(item.rest_offset):
 			# Keep a released pile resting on the bottom of its rolling sphere.
 			var view := item.get_child(1) as MeshInstance3D
 			view.global_basis = Basis.IDENTITY
 			view.global_position = item.global_position - Vector3.UP * item.rest_offset
 		if item.water_motion != null and item.water_motion.pickup_touches_water():
 			item.water_motion.step(delta)
-		if not hydrate.is_empty() and hydrate.inputs.has(item.kind) and not item.freeze:
+		if not hydrate.is_empty() and hydrate.inputs.has(item.kind):
 			item.wet_time = item.wet_time + delta if _wet_seed(item) else 0.0
 			var progress := clampf(item.wet_time / hydrate.required_work, 0.0, 1.0)
 			var seed := item.get_child(1) as MeshInstance3D
@@ -367,8 +409,8 @@ func _pack(item: Pickup) -> void:
 	item.collect_only = false
 	item.wet_time = 0.0
 	item.freeze = true
-	item.collision_layer = 0
-	item.collision_mask = 0
+	item.collision_layer = PhysicsLayers.NONE
+	item.collision_mask = PhysicsLayers.NONE
 	item.visible = false
 	# Remove the plot's display offset before storing or dropping this item.
 	item.get_child(1).transform = Transform3D.IDENTITY
@@ -548,7 +590,7 @@ func release_preview() -> Dictionary:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = item.get_child(0).shape
 	query.transform.origin = center + forward * distance
-	query.collision_mask = 1
+	query.collision_mask = PhysicsLayers.WORLD
 	query.exclude = [player.body.body_rid()]
 	var space := get_world_3d().direct_space_state
 	if not space.intersect_shape(query, 1).is_empty():
@@ -576,19 +618,33 @@ func release_last() -> bool:
 
 func _nearby(kinds: Array) -> Pickup:
 	var nearest: Pickup
-	var distance := pow(float(settings.reach_m), 2.0)
+	var reach := float(settings.reach_m)
+	var distance := reach * reach
 	var center: Vector3 = player.body.body_center()
 	var space := get_world_3d().direct_space_state
-	for item in loose:
-		if item.is_queued_for_deletion() or (not kinds.is_empty() and (item.kind not in kinds or item.collect_only)):
-			continue
-		var d := center.distance_squared_to(item.global_position)
-		if d > distance:
-			continue
-		var query := PhysicsRayQueryParameters3D.create(center, item.global_position, 1, [player.body.body_rid()])
-		if space.intersect_ray(query).is_empty():
-			distance = d
-			nearest = item
+	var local := to_local(center)
+	var extent := Vector3.ONE * reach / global_basis.get_scale().abs()
+	var first := Pickup.cell_for(local - extent)
+	var last := Pickup.cell_for(local + extent)
+	var best_index := -1
+	for z in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			for item: Pickup in _pickup_cells.get(Vector2i(x, z), {}):
+				if item.is_queued_for_deletion() or (not kinds.is_empty() and (item.kind not in kinds or item.collect_only)):
+					continue
+				var d := center.distance_squared_to(item.global_position)
+				if d > distance:
+					continue
+				# Storage, companions and harvesters can change ownership in this tick.
+				# Preserve the original last-in-list winner at equal distance.
+				var index := loose.find(item)
+				if index < 0 or (d == distance and index < best_index):
+					continue
+				var query := PhysicsRayQueryParameters3D.create(center, item.global_position, PhysicsLayers.WORLD, [player.body.body_rid()])
+				if space.intersect_ray(query).is_empty():
+					distance = d
+					best_index = index
+					nearest = item
 	return nearest
 
 
@@ -643,8 +699,8 @@ func respawn(fatal := false) -> void:
 func _release(item: Pickup, at: Vector3, velocity: Vector3) -> void:
 	item.global_position = at
 	item.visible = true
-	item.collision_layer = 2
-	item.collision_mask = 1
+	item.collision_layer = PhysicsLayers.PICKUP
+	item.collision_mask = PhysicsLayers.WORLD
 	item.freeze = false
 	item.linear_velocity = velocity
 	loose.append(item)

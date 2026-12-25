@@ -1,4 +1,5 @@
 extends Node3D
+const LoadTimes := preload("res://scripts/gen/load_times.gd")
 
 const Sounds := preload("res://data/GameAudio.tres")
 
@@ -49,19 +50,25 @@ func _ready() -> void:
 
 func _start_course(route: Dictionary, spawn: Vector3, origin := Vector3.ZERO) -> void:
 	player_state = Player.new()
+	var tick := Time.get_ticks_usec()
 	if not player_state.setup(config.forms, {} if slot_fixture else route.lake, config.switch):
 		return
+	tick = LoadTimes.mark("player.forms", tick)
 	add_child(player_state)
 	if route.has("physics_menu"):
 		route.physics_menu.bind_water(player_state)
 		add_child(route.physics_menu)
 	player_state.form_changed.connect(_on_form_changed)
 	player_state.checkpoint = spawn
+	tick = LoadTimes.mark("player.menu", tick)
 	player_state.spawn(config.forms[0], spawn)
+	tick = LoadTimes.mark("player.spawn", tick)
 	if not slot_fixture:
 		_add_resources(route)
+		tick = LoadTimes.mark("player.resources", tick)
 		if not _den.is_empty():
 			_add_den(origin)
+			tick = LoadTimes.mark("player.den", tick)
 	if with_view:
 		_add_view()
 		_on_form_changed(player_state.form_id, player)
@@ -275,6 +282,7 @@ func _add_slot_lead(origin: Vector3, slot: Dictionary, side: float, at_z: float,
 
 func add_box(label: String, center: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
+	body.collision_layer = PhysicsLayers.SOLID_WORLD
 	body.name = label
 	body.position = center
 	var collision := CollisionShape3D.new()

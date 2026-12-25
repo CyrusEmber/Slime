@@ -36,7 +36,7 @@ func audible(at: Vector3, listener: Vector3, reach: float) -> bool:
 	if at.distance_to(listener) > reach:
 		return false
 	var eye := to_global(listener) + Vector3.UP * 1.25
-	var ray := PhysicsRayQueryParameters3D.create(eye, to_global(at) + Vector3.UP * 1.25, 1)
+	var ray := PhysicsRayQueryParameters3D.create(eye, to_global(at) + Vector3.UP * 1.25, PhysicsLayers.WORLD)
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
@@ -60,6 +60,10 @@ func _physics_process(delta: float) -> void:
 		nearby = local.x > -1.5 and local.x < 0.25 and local.z >= 3.0 and local.z < 12.25
 	_inside = alarm > 0 and nearby and local.y < 2.4 and local.y > 0
 	_update_people(delta)
+
+
+func _patrol_interrupted() -> bool:
+	return alarm > 0
 
 
 func _on_duty(_body: Resident) -> bool:

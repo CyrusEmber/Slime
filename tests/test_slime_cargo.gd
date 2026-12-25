@@ -41,8 +41,9 @@ func _run() -> void:
 	_check("shoreline_entry", _cargo.carried_ball == stone)
 	await _press(KEY_E)
 	await _ticks(18)
-	_check("single_ball", _cargo.carried_ball == stone and wood.collision_layer == 1
-			and elastic.collision_layer == 1 and _cargo.balls.size() == 3)
+	_check("single_ball", _cargo.carried_ball == stone and stone.collision_layer == PhysicsLayers.NONE
+			and wood.collision_layer == PhysicsLayers.SOLID_WORLD and elastic.collision_layer == PhysicsLayers.SOLID_WORLD
+			and _cargo.balls.size() == 3)
 	await _capture("shore_loaded")
 	var start: Vector3 = _island.player.body_center()
 	var rest_offset := stone.global_position - start
@@ -72,7 +73,8 @@ func _run() -> void:
 	var spit_origin: Vector3 = _island.player.body_center()
 	await _press(KEY_Q)
 	_check("dry_release", _cargo.carried_ball == null and not stone.freeze
-			and stone.collision_layer == 1 and stone.global_position.z < spit_origin.z - 0.30
+			and stone.collision_layer == PhysicsLayers.SOLID_WORLD and stone.collision_mask == PhysicsLayers.WORLD
+			and stone.global_position.z < spit_origin.z - 0.30
 			and is_equal_approx(_island.player.total_mass, _empty_mass))
 	_island.player.get_parent().free()
 
@@ -188,6 +190,7 @@ func _measure_start() -> float:
 
 func _add_level_ground() -> void:
 	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = PhysicsLayers.SOLID_WORLD
 	floor_body.position = LEVEL_GROUND - Vector3.UP * 0.25
 	floor_body.physics_material_override = PhysicsMaterial.new()
 	floor_body.physics_material_override.friction = 0.0

@@ -42,6 +42,7 @@ func _run() -> void:
 	_check(not opening.responded, "backwards")
 	camera.rotation = Vector3.ZERO
 	var wall := StaticBody3D.new()
+	wall.collision_layer = PhysicsLayers.SOLID_WORLD
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1, 1, 0.5)

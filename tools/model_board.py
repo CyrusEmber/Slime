@@ -497,7 +497,16 @@ class Board(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path == '/':
             self.send(Path(__file__).with_suffix('.html').read_bytes(), 'text/html; charset=utf-8')
-        elif self.path in ('/model_viewer.js','/vendor/three/viewer.js'):
+        elif self.path == '/api/performance':
+            if __package__:
+                from .performance import history
+            else:
+                from performance import history
+            try:
+                self.send(json.dumps(history(self.server.root), ensure_ascii=False).encode())
+            except (ValueError, OSError) as error:
+                self.send(json.dumps(str(error)).encode(), status=500)
+        elif self.path in ('/model_viewer.js','/performance.js','/vendor/three/viewer.js'):
             self.send((Path(__file__).parent/self.path[1:]).read_bytes(),'text/javascript; charset=utf-8')
         elif self.path == '/api':
             with self.server.lock:

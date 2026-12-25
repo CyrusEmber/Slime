@@ -24,6 +24,7 @@ var _report := 0.0
 var _visit := false
 var _reply := false
 var _chat := false
+var _caption := ""
 
 
 func open(library: RefCounted, patrol: Guard, counter: Vector3) -> void:
@@ -66,10 +67,11 @@ func available() -> bool:
 	return can_process() and _report <= 0 and _listen <= 0 and guard.alarm <= 0 and position.is_equal_approx(MEETING)
 
 
-func step(delta: float, hour: float, visit: bool, chat: bool, reply: bool, nearby: bool) -> void:
+func step(delta: float, hour: float, visit: bool, chat: bool, reply: bool, center: Vector3) -> void:
 	if not can_process():
 		return
 	var before := global_position
+	var changed := _visit != visit or Routine.period(hour) != Routine.period(_hour)
 	_hour = hour
 	_visit = visit
 	_chat = chat
@@ -78,15 +80,20 @@ func step(delta: float, hour: float, visit: bool, chat: bool, reply: bool, nearb
 	if guard.alarm > 0:
 		_report = 0.0
 		_listen = 0.0
-	sign.text = ""
+	_caption = ""
 	gait.working = false
 	gait.eating = false
 	gait.speaking = false
 	gait.resting = false
-	ai.step(delta)
+	var routine := not changed and _report <= 0.0 and _listen <= 0.0 and guard.alarm <= 0.0 \
+			and not chat and ai.current in [&"work", &"visit", &"rest", &"meal"]
+	if lod.begin(delta, center, not routine):
+		lod.decide(ai, delta)
+	else:
+		ai.execute(delta)
+	sign.text = _caption
 	encounter.visible = not gait.resting
-	if nearby:
-		animate(delta, before, false, 0.0)
+	animate(delta, before, false, 0.0)
 
 
 func _face(offset: Vector3, delta: float) -> void:
@@ -112,7 +119,7 @@ func _go(stop: float, delta: float, urgent := false) -> bool:
 
 
 func _seek_guard(delta: float) -> void:
-	sign.text = tr("Guards!")
+	_caption = tr("Guards!")
 	_go(_end, delta, true)
 	if guard.heard_call(position, _incident):
 		_report = 0.0
@@ -121,13 +128,13 @@ func _seek_guard(delta: float) -> void:
 
 
 func _shelter(delta: float) -> void:
-	sign.text = "!"
+	_caption = "!"
 	# Keep clear of the patrol heading toward the reported site.
 	_go(_end if guard.destination.z > 4.0 else _well, delta, true)
 
 
 func _search(delta: float) -> void:
-	sign.text = "?"
+	_caption = "?"
 	if _go(lane.get_closest_offset(_noise), delta):
 		_face(_noise - position, delta)
 	_listen = maxf(0.0, _listen - delta)
@@ -142,7 +149,7 @@ func _talk(delta: float) -> void:
 	_visit_yard(delta)
 	gait.speaking = _reply
 	if _reply:
-		sign.text = tr("A fresh batch this morning!")
+		_caption = tr("A fresh batch this morning!")
 
 
 func _serve(delta: float) -> void:
@@ -161,4 +168,4 @@ func _rest(delta: float) -> void:
 	if _go(0.0, delta):
 		_face(Vector3.LEFT, delta)
 		gait.resting = true
-		sign.text = tr("Zzz")
+		_caption = tr("Zzz")

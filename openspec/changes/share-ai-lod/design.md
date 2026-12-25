@@ -1,0 +1,10 @@
+## Decisions
+Use one visibility notifier per actor and a shared policy. Protect both the player and active camera within 24 m inclusive. Only distant routine decisions can be reused. Keep movement, collisions, clocks and action ownership on their original steps. For distant actors use 4/12 tick decision intervals and 30/10 Hz pose limits split at 64 m. Distant offscreen actors suppress cosmetic poses and recheck routine choices once per simulation second. Absent rendering feedback must not suppress gameplay. Existing signals and changes to action preconditions wake actors. Keep a periodic fallback for ongoing perception.
+
+Gameplay owners provide urgency, execute actions, and separate contact transforms from cosmetic updates. The GM panel reads actor counters without driving the simulation. Keep occluder geometry experimental. Collision faces need visual review before use as production occluders.
+
+## Deferred options
+- Unified scheduler. Consider a per-world wake queue for timed jobs, staggered optional work and budgets if actor traversal dominates. Preserve stable actor order and immediate interrupts. Cancel on removal and world replacement.
+- Spatial grid. If candidate scans dominate, reuse the pickup grid pattern for per-world dynamic actor buckets, not pickup ownership. Update on movement, spawn and removal. Query intersecting cells then retain exact distance, height, faction and sight tests. Compare candidate counts and maintenance costs against the current scan at multiple densities.
+- Global event subscriptions. If local signals become insufficient, consider scoped noise, threat, ownership, weather and time events. Filter by world and reach, deduplicate per actor per tick, invalidate stale targets and unregister on exit. Compare event bursts with periodic checks. No global bus in this change.
+- Remote travel. Reserve time-based route advancement for known clear, noninteractive paths. Keep exact progress on occupied paths, chase, hazards and resource competition.

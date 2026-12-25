@@ -32,6 +32,7 @@ var shell: MeshInstance3D
 var oil_reaction: OilReaction
 var blaze: AudioStreamPlayer3D
 var brain: BTPlayer
+var lod := preload("res://scripts/ai/actor_lod.gd").new()
 var ai: Selector
 var locomotion := Motion.new()
 var _grounded_step := false
@@ -48,6 +49,7 @@ var _greeting_hop := 0.0
 
 
 func setup(center: Vector3, initial: float, index: int, grown: float) -> void:
+	add_child(lod)
 	encounter.attach(self, Encounter.Kind.SLIME, 0.0)
 	_newborn = initial
 	_grown = grown
@@ -191,6 +193,8 @@ func turn_in_sleep(seconds: float) -> void:
 
 
 func wake_face(seconds: float) -> void:
+	if not lod.pose_due:
+		return
 	# The second blink opens a little wider before the stretch.
 	var first := smoothstep(0.0, 0.18, seconds) - smoothstep(0.22, 0.32, seconds)
 	var second := smoothstep(0.34, 0.51, seconds) - smoothstep(0.58, 0.71, seconds)
@@ -207,6 +211,8 @@ func wake_face(seconds: float) -> void:
 
 func _expression(emotion: Mood) -> void:
 	mood = emotion
+	if not lod.pose_due:
+		return
 	var smiling := mood in [Mood.HAPPY, Mood.COZY, Mood.ASLEEP]
 	var closed := mood in [Mood.COZY, Mood.SQUISHED, Mood.ASLEEP] or fmod(_time, 3.7) < 0.09
 	var bite := absf(sin(chewing * 16.0)) if mood == Mood.CHEWING else 0.0
@@ -232,9 +238,10 @@ func _expression(emotion: Mood) -> void:
 		piece.visible = smiling
 
 
-func step_ai(delta: float) -> void:
+func step_ai(delta: float, center := Vector3.INF, roaming := false) -> void:
 	_grounded_step = false
-	brain.update(delta)
+	var decide := lod.begin(delta, center, not roaming or ai.current != &"Roam")
+	lod.tick_tree(brain, ai, delta, decide)
 	# Blocked paths, rides, stack jumps and handoffs own their pose this tick.
 	if not _grounded_step:
 		locomotion.cancel()

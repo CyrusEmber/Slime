@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>时之笛 · 标题曲逐音听记</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f4ed;color:#183b39;font:16px/1.7 system-ui;margin:auto;max-width:960px;padding:0 4% 70px}header{padding:36px 0 8px}small,.muted{color:#586b68;font-size:14px}h1,h2{font-family:Georgia,'Microsoft YaHei',serif;margin:.2em 0}h1{font-size:clamp(25px,4vw,38px)}h2{font-size:21px;margin-top:24px}p{margin:.55em 0}button,select{background:#fffdf8;color:inherit;border:1px solid #b1c6bf;border-radius:8px;padding:7px 11px;font:inherit;cursor:pointer;margin:3px 3px 3px 0}button:hover,button.on{background:#155854;color:white}audio{width:100%;height:40px;display:block;margin-top:8px}aside{position:sticky;top:0;z-index:3;background:#f7f4ed;padding:9px 0;border-bottom:1px solid #a4bbb4}#now{font:600 17px/1.8 monospace;color:#155854}article{padding:14px 0;border-bottom:1px solid #c8d3cc}article b{display:inline-block;min-width:80px}strong{color:#924e21}code{font-size:16px;line-height:2;word-spacing:4px}#roll{max-height:440px;overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:6px 5px;border-bottom:1px solid #d8dad4}th{background:#e0eae4;position:sticky;top:0}tr.active{background:#ffdea4}td button{padding:2px 6px;font:14px monospace}a{color:#11645f}
+</style>
+<header><small>耳听研究　/　近藤浩治　/　约 1′29″</small><h1>《时之笛》标题曲 · 逐音听记</h1>
+<p>先听两组琶音共有的结尾，再听同一个长音怎样随低音改变颜色。</p></header>
+<aside><select id="source" aria-label="音源"><option>原录音</option><option>钢琴缩编</option><option>主旋律 · 钢琴</option><option>前奏琶音 · 钢琴</option></select>
+<select id="speed" aria-label="速度"><option value="1">原速</option><option value=".75">¾ 速</option><option value=".5">半速</option></select>
+<label><input id="loop" type="checkbox"> 循环选段</label> <button id="all">全曲</button>
+<audio id="player" controls preload="metadata"></audio><div id="now"></div></aside>
+<p class="muted">点时间听原曲选段，播放中可切换至钢琴缩编。表格时间均对齐原曲。主旋律单听从原曲 14 秒开始。琶音单听限前 16.6 秒。</p>
+<h2>01　两组琴键，先快后慢</h2>
+<article><button data-a="0" data-b="8.95">0:00 快奏</button><button data-a="9" data-b="16.58">0:09 慢奏</button><button data-a="73.4" data-b="89.09">1:13 尾声</button>
+<p><b>第一组</b><code>F2 C3 F3 A3 <strong>D4 E4</strong></code>　Fmaj7(add13)</p>
+<p><b>第二组</b><code>C2 G2 E3 B3 <strong>D4 E4</strong></code>　Cmaj9</p>
+<p>两次都从低音向上跨纯五度，再穿过中音区，停在相同的 D、E。低音从 F 降到 C，内声 F 移到 E、A 移到 B。手感相似，色彩改变。第一组首次约 0.41 秒弹完，第二轮约 1.94 秒。等下一次落键的时间本身就在变化。</p></article>
+<h2>02　把四次回归放在一起听</h2>
+<p>共同句头约为 <code>D5 E5 ↗ D6 C♯6 C6 B5</code>。先向上跳小七度，再沿三个半音降落。C♯ 是很短的经过音，吹奏音高带有滑动。B5 是停留最久的音之一。</p>
+<article><button data-a="14.5" data-b="22.44">① 0:14.6</button> <code>B5 → A5 G5</code>　再下两步，收稳。<br>
+<button data-a="22.53" data-b="29.24">② 0:22.7</button> <code>B5 → C6 B5</code>　上方半音轻碰一下。<br>
+<button data-a="29.48" data-b="36.28">③ 0:29.7</button> <code>B5 → A5 G5</code>　第一次的句尾果然回来。<br>
+<button data-a="36.35" data-b="44.9">④ 0:36.5</button> <code>B5 → E6 B5</code>　方向和第二次一样，半音扩大到纯四度。</article>
+<article><button data-a="18.2" data-b="21.31">0:18.2 长音</button>把注意力放在下面。约 19.98 秒钢琴换到 C2，B5 仍在响。B 对 F 是增四度，作为和声色彩可听作升十一度。对 C 它变成大七度。上方没有换音，下面却已经让人换了一种感受。</article>
+<h2>03　从四个音长出高潮</h2>
+<article><button data-a="45.03" data-b="52.14">0:45</button> <code>A5 E5　D5 G5</code>　低音 F → G<br>
+<button data-a="52.14" data-b="59.15">0:52</button> <code>A5 E5　B5 G5</code>　低音 F → G → E<br>
+<button data-a="59.15" data-b="65.98">0:59</button> <code>A5 E5　D5 G5</code>　低音 E → F → G<br>
+<button data-a="65.98" data-b="73.42">1:06</button> <code>C6 G5　F5 G5</code>　低音 A♭ → B♭</article>
+<p>第四句前三音把第一句整体抬高小三度。照此推下去，末音该到 B♭5，实际又落回 G5。低音走到 A♭、B♭，打开陌生色彩，旋律却守住熟悉的终点。约 73.56 秒低音 F 和旧琶音一起回来。</p>
+<h2>04　逐音核对</h2>
+<p>中央 C 记作 C4。点起始秒可从该音前约 0.12 秒开始听。止秒为听辨时值，和声缩编的起止是和声覆盖区间。高亮表示缩编中仍在延续的音。</p>
+<select id="part" aria-label="筛选声部"><option value="">全部声部</option><option>主旋律</option><option>钢琴琶音</option><option>低音与和声缩编</option></select>
+<div id="roll"><table><thead><tr><th>起秒</th><th>止秒</th><th>音</th><th>声部</th><th>位置</th><th>把握</th></tr></thead><tbody id="rows"></tbody></table></div>
+<h2>听记边界</h2>
+<p class="muted">依据你提供的 B 站 BV1yKYJ61ENB 立体声文件，按频谱、起音和重复片段对齐听写。未取用总谱或原始分轨。主旋律按最突出的高声部记，八度重奏、呼吸和弯音未逐条拆开。中段多件乐器合奏，低声部按听到的和声合并，不能据此断言每个音由哪件乐器演奏。MIDI 以秒对齐，速度仅是时间标尺。缩编为钢琴示范，使用 <a href="https://github.com/Tonejs/audio/tree/master/salamander">Alexander Holm 的 Salamander</a>（<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>，移调与混音）。原录音仅供本地对照。</p>
+<script>
+const notes=NOTESDATA,songs=AUDIODATA;
+const el=id=>document.getElementById(id),p=el('player'),sel=el('source'),rate=el('speed');
+let lo=0,hi=89.09,offset=0,limit=89.09;
+function change(idx,a,b,play){
+ sel.selectedIndex=idx;offset=idx===2?14:0;limit=[89.09,89.09,73,16.6][idx];
+ if(a>=limit||b<=offset){a=offset;b=limit}
+ lo=Math.max(a,offset);hi=Math.min(b,limit);
+ p.src=songs[idx];p.currentTime=lo-offset;p.playbackRate=Number(rate.value);
+ if(play)p.play()
+}
+sel.onchange=()=>{let t=p.currentTime+offset,playing=!p.paused;change(sel.selectedIndex,lo,hi,false);if(t>=lo&&t<hi)p.currentTime=t-offset;if(playing)p.play()};
+rate.onchange=()=>p.playbackRate=Number(rate.value);
+function jump(a,b){let i=sel.selectedIndex;if(a<offset||a>=limit||b>limit+.01)i=0;change(i,a,b,true)}
+el('all').onclick=()=>jump(0,89.09);
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>jump(+b.dataset.a,+b.dataset.b));
+const rows=notes.map(([a,b,l,s,k,q])=>{let tr=el('rows').insertRow();tr.innerHTML='<td><button>'+a.toFixed(2)+'</button></td>'+[b.toFixed(2),k,l,s,q].map(x=>'<td>'+x+'</td>').join('');tr.querySelector('button').onclick=()=>jump(Math.max(0,a-.12),Math.min(89.09,b+.35));return tr});
+el('part').onchange=()=>rows.forEach((r,i)=>r.hidden=el('part').value!==''&&notes[i][2]!==el('part').value);
+function finish(){if(el('loop').checked){p.currentTime=lo-offset;p.play()}else p.pause()}
+p.onended=finish;
+function update(){let t=p.currentTime+offset;if(!p.paused&&t>=hi)finish();let current=[];notes.forEach(([a,b,l,s,k],i)=>{let hit=a<=t&&t<b&&(sel.selectedIndex<2||(sel.selectedIndex===2?l==='主旋律':l==='钢琴琶音'));rows[i].classList.toggle('active',hit);if(hit)current.push(k)});el('now').textContent=t.toFixed(2)+' s　'+[...new Set(current)].join(' · ')}
+change(0,0,89.09,false);setInterval(update,50);update()
+</script></html>

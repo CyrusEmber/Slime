@@ -20,6 +20,7 @@ func _ready() -> void:
 	two_sided = matte.duplicate()
 	two_sided.cull_mode = BaseMaterial3D.CULL_DISABLED
 	obstacles = StaticBody3D.new()
+	obstacles.collision_layer = PhysicsLayers.SOLID_WORLD
 	add_child(obstacles)
 	_make_shore()
 	_make_mountains()
@@ -92,6 +93,7 @@ func _make_shore() -> void:
 	ground_material.shader = preload("res://assets/shaders/alpine_ground.gdshader")
 	land.material_override = ground_material
 	land.create_trimesh_collision()
+	land.get_child(-1).collision_layer = PhysicsLayers.SOLID_WORLD
 	# The mountains hide the edge of the playable terrain.
 	for i in 4:
 		var rotation_y := PI * 0.5 * i

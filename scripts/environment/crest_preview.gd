@@ -679,7 +679,13 @@ func start(surface: ShaderMaterial, host: Node) -> void:
 	var capacity := 0
 	for bed_map in _sim.beds:
 		capacity += bed_map.pixels.size()
+	if regions:
+		capacity += regions.reserved_pixels
 	if enabled_layers.has("DepthLod"):
+		if regions and not surface.get_shader_parameter("bed_height"):
+			await regions.get_parent().water_load.bed_ready
+			if _closed:
+				return
 		var texture: Texture2D = surface.get_shader_parameter("bed_height")
 		var bed := texture.get_image()
 		bed.convert(Image.FORMAT_RGBAF)
@@ -751,6 +757,11 @@ func _publish(textures: Array[RID]) -> void:
 		_material.set_shader_parameter("shallow_reach", Vector3(reach.center.x, reach.center.y, reach.width))
 	ready = true
 	print("CREST_LIVE ", sample_name, " ", enabled_layers)
+
+
+func append_district_bed(bed: Dictionary) -> void:
+	if not _closed:
+		RenderingServer.call_on_render_thread(_sim.append_district_bed.bind(bed))
 
 
 func upload_valley_bed(bed: Dictionary) -> void:

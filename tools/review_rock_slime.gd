@@ -100,6 +100,7 @@ func _setup_view() -> void:
 
 func _add_ground(center: Vector3, size: Vector3, tilt: float, color: Color) -> void:
 	var body := StaticBody3D.new()
+	body.collision_layer = PhysicsLayers.SOLID_WORLD
 	body.position = center
 	body.rotation_degrees.z = tilt
 	var collider := CollisionShape3D.new()

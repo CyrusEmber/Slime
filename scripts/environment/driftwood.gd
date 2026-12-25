@@ -10,6 +10,10 @@ const LENGTH := 0.7
 const RADIUS := 0.09
 var water_body := RigidWaterBody.new()
 
+func _init() -> void:
+	collision_layer = PhysicsLayers.SOLID_WORLD
+
+
 func setup(xz: Vector2, water: Dictionary, ripple_field, driftwood_cfg: Dictionary = {}) -> void:
 	var level := float(water.get("level", 0.0))
 	mass = 0.4

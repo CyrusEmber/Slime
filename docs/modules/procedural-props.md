@@ -150,11 +150,11 @@ Run `./verify.ps1 procedural_props valley_editor valley_settlements valley_play`
 
 ### Survival demo source meshes
 
-Survival and inspection rocks share the three PCG grids and the baked normal and cavity atlas `assets/textures/shore_relief.png`. The nearest grid uses 2,352 triangles per block plus moss, with a 10,000-triangle budget per complete rock variant. The survival scene leaves the eight full sculpts on disk. Other demo props keep their full source meshes at every distance.
+Survival and inspection rocks share the three PCG grids and the baked normal and cavity atlas `assets/textures/shore_relief.png`. The nearest grid uses 2,352 triangles per block plus moss, with a 10,000-triangle budget per complete rock variant. The survival scene leaves the eight full sculpts on disk. Harvest plants use their full source meshes up close and the three lower meshes from the harvest library at distance.
 
 1. Run `blender --factory-startup -b --python-exit-code 1 -P assets/models/export_demo_high.py` from the repository root. It reads `source/harvest.blend` and the welded 196,608-triangle master in `source/beach_parts.blend`. It checks the full plant and shell templates against the recipe library. Intermediates go to `screenshots/harvest/demo_high/`.
 2. Run the Godot console with `--headless --path . --script res://tools/bake_demo_high.gd`. This writes four plant resources and eight rock variants to `assets/models/demo_high/`. Repeat the bake after changing rock recipes or seeds. Re-export after changing source geometry.
-3. Run `./verify.ps1 survival_catalog survival_transactions` and press F5 in the editor opened by `run-slime.bat`. Check actual mesh resources at spawn and beside each crop. The catalog passes single-mesh resources to `setup_model`. Each batch retains one render mesh while visibility, reflection layers and collision proxies remain independent.
+3. Run `./verify.ps1 survival_catalog survival_transactions` and press F5 in the editor opened by `run-slime.bat`. Check actual mesh resources at spawn and beside each crop. The catalog passes four levels to `setup_model`. The original anchors and hidden berry socket meshes stay fixed across all cuts.
 
 ### Survival vegetation
 

@@ -73,6 +73,7 @@ func _landing(body: FormTarget) -> void:
 	camera.follow_form(body, WATER_CAMERA)
 	root.add_child(camera)
 	var wall := StaticBody3D.new()
+	wall.collision_layer = PhysicsLayers.SOLID_WORLD
 	var collider := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(3, 0.32, 0.12)
@@ -82,13 +83,22 @@ func _landing(body: FormTarget) -> void:
 	root.add_child(wall)
 	await _run_for(0.2)
 	# This rail is below the elevated aim ray, but across the player's centre.
-	var sight := PhysicsRayQueryParameters3D.create(camera.global_position, body.center, 1)
+	var sight := PhysicsRayQueryParameters3D.create(camera.global_position, body.center, PhysicsLayers.WORLD)
 	_check("rail_sightline", root.world_3d.direct_space_state.intersect_ray(sight).is_empty())
 	box.size = Vector3(3, 4, 0.12)
 	wall.position = body.center + Vector3.BACK * 0.7
 	await _run_for(0.2)
 	_check("landing_framing", camera.is_position_in_frustum(body.center)
 			and camera.global_position.distance_to(body.center) > 1.1
+			and camera.global_position.z < wall.position.z - 0.06)
+	# The form only queries World. A camera-only wall must still limit the
+	# full arm, even when the player can pass through it.
+	wall.collision_layer = PhysicsLayers.CAMERA_BLOCKER
+	wall.collision_mask = PhysicsLayers.NONE
+	await _run_for(0.6)
+	sight.from = body.center
+	sight.to = body.center + camera.offset
+	_check("camera_only_wall", root.world_3d.direct_space_state.intersect_ray(sight).is_empty()
 			and camera.global_position.z < wall.position.z - 0.06)
 	var start := camera.global_position
 	wall.free()
@@ -120,4 +130,4 @@ class FormTarget extends Node3D:
 		return RID()
 
 	func body_collision_mask() -> int:
-		return 1
+		return PhysicsLayers.WORLD

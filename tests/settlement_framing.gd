@@ -49,7 +49,7 @@ func sample(eye: Camera3D, body: Node3D, center: Vector3, check_edges: bool) -> 
 func _check_edges(eye: Camera3D, rid: RID, center: Vector3, edges: Array[Vector3]) -> void:
 	# Stop just inside the surface to exclude a vertex touching the ground.
 	var space := eye.get_world_3d().direct_space_state
-	var ray := PhysicsRayQueryParameters3D.create(eye.global_position, center, 1, [rid])
+	var ray := PhysicsRayQueryParameters3D.create(eye.global_position, center, PhysicsLayers.WORLD, [rid])
 	for edge in edges:
 		ray.to = center.lerp(edge, 0.995)
 		var hit := space.intersect_ray(ray)

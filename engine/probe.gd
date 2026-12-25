@@ -1,5 +1,8 @@
 extends SceneTree
 
+## The probe splits two test populations independently of gameplay roles.
+const GROUP_A := 1 << 0
+const GROUP_B := 1 << 1
 const RADIUS := 0.45
 const SPEED := 1.2
 const INWARD_RATIO := 0.22
@@ -135,7 +138,7 @@ func _make_body(side: int, parent: Node = null, surface: Mesh = null) -> SoftBod
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	body.material_override = mat
 	if "masked" in args:
-		body.collision_layer = 1 if side < 0 else 2
+		body.collision_layer = GROUP_A if side < 0 else GROUP_B
 		body.collision_mask = body.collision_layer
 	(parent if parent else root).add_child(body)
 	return body

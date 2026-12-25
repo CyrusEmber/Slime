@@ -2,10 +2,32 @@ extends MeshInstance3D
 ## GPU boundary attachment from engine/gpu_skin.gd. The player's visual OBJ
 ## shares the rest surface, so each UV copy has one exact particle support.
 const SKIN := preload("res://assets/models/slime_soft.obj")
+const BODY := preload("res://assets/shaders/slime_jelly_body.gdshader")
+const REFLECTIVE := preload("res://assets/shaders/slime_jelly_water.gdshader")
 
 var _body: SoftBody3D
 var _positions: Image
 var _stream: ImageTexture
+
+
+static func _bound_mesh(visual: Array, support: PackedFloat32Array) -> ArrayMesh:
+	visual[Mesh.ARRAY_CUSTOM0] = support
+	var bound := ArrayMesh.new()
+	bound.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, visual, [], {},
+			Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return bound
+
+
+static func warm_surface(material: ShaderMaterial) -> Dictionary:
+	# Same imported streams and custom vertex attribute as the live skin.
+	# The warmup mesh never enters the tree or samples the simulation.
+	var visual := SKIN.surface_get_arrays(0)
+	var support := PackedFloat32Array()
+	support.resize(visual[Mesh.ARRAY_VERTEX].size())
+	var bound := _bound_mesh(visual, support)
+	var surface := RenderingServer.mesh_get_surface(bound.get_rid(), 0)
+	surface.material = material.get_rid()
+	return surface
 
 
 func bind(body: SoftBody3D, material: ShaderMaterial) -> void:
@@ -30,10 +52,7 @@ func bind(body: SoftBody3D, material: ShaderMaterial) -> void:
 			push_error("Unbound player skin vertex %s" % v)
 			return
 		support.append(id)
-	visual[Mesh.ARRAY_CUSTOM0] = support
-	var bound := ArrayMesh.new()
-	bound.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, visual, [], {},
-			Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	var bound := _bound_mesh(visual, support)
 	_body = body
 	top_level = true
 	global_transform = Transform3D.IDENTITY

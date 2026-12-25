@@ -1,0 +1,75 @@
+{
+  "time": "2026-12-25T14:33:29+08:00",
+  "commit": "3a27c9d7e5f2bc92e27ef6fa28a8e8773a3ababa",
+  "dirty": true,
+  "case": "valley",
+  "baseline": true,
+  "id": "20261225-143329",
+  "env": [
+    "Godot Engine v4.7.2.stable.mono.custom_build",
+    "Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3060 Ti",
+    [
+      1920,
+      1080
+    ],
+    "11th Gen Intel(R) Core(TM) i7-11700 @ 2.50GHz"
+  ],
+  "samples": [
+    {
+      "帧 P50": 32.68,
+      "帧 P95": 44.57,
+      "帧 P99": 54.095,
+      "GPU 均值": 22.939999999999998,
+      "valley gate P95": 40.15,
+      "valley bank P95": 38.32,
+      "site7 P95": 32.52,
+      "site8 P95": 52.4,
+      "site11 P95": 38.69,
+      "site12 P95": 56.91,
+      "site9 P95": 79.06,
+      "site10 P95": 48.99
+    },
+    {
+      "帧 P50": 38.724999999999994,
+      "帧 P95": 50.11,
+      "帧 P99": 52.985,
+      "GPU 均值": 27.185,
+      "valley gate P95": 42.4,
+      "valley bank P95": 45.03,
+      "site7 P95": 49.4,
+      "site8 P95": 52.25,
+      "site11 P95": 39.71,
+      "site12 P95": 55.01,
+      "site9 P95": 58.96,
+      "site10 P95": 50.82
+    },
+    {
+      "帧 P50": 20.240000000000002,
+      "帧 P95": 32.605,
+      "帧 P99": 37.485,
+      "GPU 均值": 13.135,
+      "valley gate P95": 38.6,
+      "valley bank P95": 39.12,
+      "site7 P95": 49.63,
+      "site8 P95": 24.37,
+      "site11 P95": 17.99,
+      "site12 P95": 29.66,
+      "site9 P95": 35.55,
+      "site10 P95": 25.8
+    }
+  ],
+  "values": {
+    "帧 P50": 32.68,
+    "帧 P95": 44.57,
+    "帧 P99": 52.985,
+    "GPU 均值": 22.939999999999998,
+    "valley gate P95": 40.15,
+    "valley bank P95": 39.12,
+    "site7 P95": 49.4,
+    "site8 P95": 52.25,
+    "site11 P95": 38.69,
+    "site12 P95": 55.01,
+    "site9 P95": 58.96,
+    "site10 P95": 48.99
+  }
+}

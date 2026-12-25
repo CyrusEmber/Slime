@@ -1,6 +1,8 @@
 extends SceneTree
 
 ## GPU check. Exercise the actual F3 binding and the rendered player skin.
+const GelSkin := preload("res://scripts/slime_forms/gel_skin.gd")
+const Graphics := preload("res://scripts/render/game_graphics.gd")
 var failed := false
 
 
@@ -88,10 +90,14 @@ func _run() -> void:
 	var material := skin.material_override as ShaderMaterial
 	_check("player_skin", material == state.body.body_surface_material() and skin.is_visible_in_tree())
 	_check("off", material.get_shader_parameter("slime_ssr_enabled") == 0.0)
+	_check("basic_shader", material.shader == GelSkin.BODY and not Graphics.saved_slime_ssr(button.get_parent().profile_path))
+	var cage: Texture2D = material.get_shader_parameter("cage_positions")
 	clock.inspect("wetness", 1.0)
 	_choose(button, 1)
 	await _frames(4)
 	_check("on", material.get_shader_parameter("slime_ssr_enabled") == 1.0)
+	_check("reflective_shader", material.shader == GelSkin.REFLECTIVE and Graphics.saved_slime_ssr(button.get_parent().profile_path))
+	_check("live_binding", cage != null and skin.material_override == material and material.get_shader_parameter("cage_positions") == cage)
 	var weather: Vector4 = skin.get_instance_shader_parameter("receiver_weather")
 	_check("skin_weather", weather.x > 0.0 and weather == state.body.get_node("Slime").get_instance_shader_parameter("receiver_weather"))
 	_check("day_focus", rig._projecting)
@@ -126,6 +132,7 @@ func _run() -> void:
 		var current: ShaderMaterial = state.body.body_surface_material()
 		_check("form_" + kind, state.form_id == kind and current != material and current.shader.get_shader_uniform_list().size() > 0)
 		if kind != "fire":
+			_check("reflective_" + kind, current.shader == GelSkin.REFLECTIVE)
 			_check("inherit_" + kind, current.get_shader_parameter("slime_ssr_enabled") == 1.0)
 			_check("probe_" + kind, is_instance_valid(rig._gel_probe)
 					and state.body.get_node("GelSkin").layers == rig._gel_probe.reflection_mask)
@@ -134,5 +141,6 @@ func _run() -> void:
 	_choose(button, 0)
 	await _frames(2)
 	_check("reset", state.body.body_surface_material().get_shader_parameter("slime_ssr_enabled") == 0.0
+			and state.body.body_surface_material().shader == GelSkin.BODY
 			and not rig._projecting)
 	quit(int(failed))

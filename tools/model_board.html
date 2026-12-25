@@ -225,6 +225,21 @@ button#accept{border-color:#46665d;color:#a6dece}
  #space{height:54dvh}
  #review button{font-size:13px}
 }
+#perfBoard{width:min(1100px,96vw);max-height:90dvh;background:#1c1c20;font-variant-numeric:tabular-nums}
+#perfBoard h2{font-size:20px}
+#perfBoard table{width:100%;border-collapse:collapse;white-space:nowrap}
+#perfBoard td,#perfBoard th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right}
+#perfBoard :is(td,th):first-child{text-align:left}
+#perfBoard th{color:var(--dim);font-weight:500;font-size:12px}
+#perfBoard tr[aria-selected=true]{background:#352e28}
+#perfBoard tr[aria-selected=true] button{color:var(--gold)}
+#perfBoard td button{background:none;padding:0;border:0}
+#perfBoard svg{width:105px;height:28px;vertical-align:middle}
+#perfBoard .scroll{overflow-x:auto}
+#perfBoard .bad{color:#ff9a92}
+#perfBoard .warn{color:var(--gold)}
+#perfBoard .ok{color:#92d9c7}
+#perfBoard small{display:block;overflow-wrap:anywhere}
 </style>
 <header>
 <svg viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M16 2 30 10 16 18 2 10Z M2 17 16 25 30 17 M2 24 16 32 30 24 M16 2V18"/></svg>
@@ -232,8 +247,15 @@ button#accept{border-color:#46665d;color:#a6dece}
 <small class="push" id="status"></small>
 <button id="generate" hidden>生成评审图和预览</button>
 <button id="refresh">刷新</button>
+<button id="perfOpen">性能</button>
 <button id="audioButton" popovertarget="audioMenu">♫ 音频 ▾</button>
 </header>
+<dialog id="perfBoard" aria-labelledby="perfTitle">
+ <div class="row"><h2 id="perfTitle">性能基线</h2><small>每项独立运行三次，取中位数</small>
+ <button class="push" id="perfRefresh">更新数据</button><button id="perfClose">关闭</button></div>
+ <div id="perfContent" aria-live="polite"></div>
+</dialog>
+<script defer src="/performance.js"></script>
 <div id="audioMenu" popover aria-label="音频工具">
  <button id="music" popovertarget="bgm">♪ BGM</button>
  <button id="labLink" title="Alt + M" onclick="location.href='/music-lab'">动态配乐</button>

@@ -10,7 +10,7 @@ func _init(space: World3D) -> void:
 
 
 func cast(a: Vector3, b: Vector3) -> Dictionary:
-	return world.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
+	return world.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, PhysicsLayers.WORLD))
 
 
 # Require at least one lower-storey window with room to look through it.

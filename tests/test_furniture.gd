@@ -182,7 +182,7 @@ func _combinations() -> void:
 
 
 func _hit(a: Vector3, b: Vector3) -> bool:
-	var query := PhysicsRayQueryParameters3D.create(a, b, 1)
+	var query := PhysicsRayQueryParameters3D.create(a, b, PhysicsLayers.WORLD)
 	return not root.world_3d.direct_space_state.intersect_ray(query).is_empty()
 
 

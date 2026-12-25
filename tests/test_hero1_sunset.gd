@@ -15,9 +15,24 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if OS.get_cmdline_user_args().has("--prebuilt"):
+		var loader := preload("res://scripts/gen/pilgrim_load.gd").new()
+		loader.begin()
+		while loader.busy():
+			await process_frame
+		hero.prepared = loader.take()
+		if not loader.preassembled or not hero.prepared.has("fit"):
+			push_error("Expected the offline fit, not the GLTF fallback")
+			quit(1)
+			return
+		print("PASS_preassembled=true worker_ms=", loader.elapsed_ms)
 	root.add_child(hero)
 	hero.set_physics_process(false)
 	if not hero.sword or not hero.wearable or not _shadows() or not _guard_fire():
+		quit(1)
+		return
+	if not _chain_distance():
+		push_error("Chain sleep, flame clock or wake failed")
 		quit(1)
 		return
 	var pose := hero.sword.global_transform
@@ -55,6 +70,24 @@ func _run() -> void:
 			return
 	print("PASS_sunset=", gap < 0.001 and clearance > 0.0, " grip_m=", gap, " clearance_m=", clearance)
 	quit(0 if gap < 0.001 and clearance > 0.0 else 1)
+
+
+func _chain_distance() -> bool:
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	var at := hero.wearable.global_position
+	var phase := hero.wearable._phase
+	camera.position = at + Vector3.BACK * 25.0
+	hero._physics_process(1.0 / 60.0)
+	var ok := hero._chain_asleep and hero.wearable._phase > phase
+	camera.position = at + Vector3.BACK * 18.0
+	hero._physics_process(1.0 / 60.0)
+	ok = ok and hero._chain_asleep
+	camera.position = at + Vector3.BACK * 3.0
+	hero._physics_process(1.0 / 60.0)
+	camera.free()
+	return ok and not hero._chain_asleep and hero.wearable.points == hero.wearable.rest
 
 
 func _steel_heat(blade: MeshInstance3D, inlay: StandardMaterial3D) -> float:

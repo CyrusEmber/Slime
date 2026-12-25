@@ -72,6 +72,7 @@ func _check_sight() -> void:
 	var person := _visitor(host, Encounter.Kind.HUMAN, Vector3.ZERO)
 	var slime := _visitor(host, Encounter.Kind.SLIME, Vector3(2, 0.4, 0))
 	var wall := StaticBody3D.new()
+	wall.collision_layer = PhysicsLayers.SOLID_WORLD
 	host.add_child(wall)
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()

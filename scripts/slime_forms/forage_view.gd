@@ -33,7 +33,7 @@ func hide_rabbit() -> void:
 
 
 func refresh(at: Vector3, eating: bool, adult: bool, delta: float, motion: Motion, peek: float,
-		visitor := Vector3.INF) -> void:
+		visitor := Vector3.INF, update_pose := true) -> void:
 	_cache.visible = adult
 	if at == _burrow and peek <= 0.0:
 		hide_rabbit()
@@ -45,6 +45,8 @@ func refresh(at: Vector3, eating: bool, adult: bool, delta: float, motion: Motio
 	_rabbit.show()
 	_rabbit.position = at
 	_rabbit.rotation.y = motion.heading
+	if not update_pose:
+		return
 	var alert := motion.phase == Motion.Phase.PREPARE or peek > 0.0
 	_rabbit.hop(delta, distance, eating, &"observe" if alert else &"move")
 	_rabbit.finish_step(delta, previous, at, yaw_step, Vector3.ZERO, motion.heading, 0.0, Callable())

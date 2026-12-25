@@ -40,6 +40,7 @@ func build(level: float) -> void:
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
 	var body := StaticBody3D.new()
+	body.collision_layer = PhysicsLayers.SOLID_WORLD
 	add_child(body)
 	body.add_child(collider)
 	body.scale = Vector3.ONE * PITCH

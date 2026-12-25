@@ -11,6 +11,10 @@ const Recipes := preload("res://scripts/environment/prop_recipes.gd")
 const FLAT := Vector3(1, 0, 1)
 
 var brain: BTPlayer
+var lod := preload("res://scripts/ai/actor_lod.gd").new()
+var _player_center := Vector3.INF
+var _pose_travel := 0.0
+var _pose_turn := 0.0
 var ai: Selector
 var encounter := Encounter.new()
 var hunt: Callable
@@ -94,8 +98,9 @@ func _init_species(species: String, recipes: Dictionary, placement: int) -> void
 		clearance.radius = _radius * 0.7
 		_query.shape = clearance
 		_probe_height = clearance.radius
-	_query.collision_mask = 1
+	_query.collision_mask = PhysicsLayers.WORLD
 	encounter.attach(self, Encounter.Kind.ANIMAL, 0.32)
+	add_child(lod)
 	brain = Brain.attach(self, TREE, self)
 
 
@@ -134,6 +139,7 @@ func _spot() -> Vector3:
 
 
 func sense(center: Vector3, locations: Dictionary[String, Vector3], delta := 0.0) -> void:
+	_player_center = get_parent_node_3d().to_global(center) if center.is_finite() and get_parent_node_3d() else center
 	_threat = center
 	if _social in [&"greet", &"accompany"]:
 		_focus = locations.get(_friend, Vector3.INF)
@@ -142,7 +148,7 @@ func sense(center: Vector3, locations: Dictionary[String, Vector3], delta := 0.0
 	_predator = locations.get(_recipe.get("predator", ""), Vector3.INF)
 	_visitor = Vector3.INF
 	if delta > 0.0 and is_visible_in_tree():
-		encounter.sense(delta)
+		encounter.sense(delta, true, not lod.near)
 		if encounter.interested():
 			_visitor = get_parent_node_3d().to_local(encounter.target.global_position)
 		if encounter.threat.is_finite():
@@ -289,7 +295,12 @@ func step(delta: float, body: RID, locations: Dictionary[String, Vector3]) -> vo
 	var facing := rotation.y
 	_aim = Vector3.ZERO
 	_pace = 0.0
-	brain.update(delta)
+	var urgent := _alert() or ai.current in [&"hunt", &"search"]
+	var decide := lod.begin(delta, _player_center, urgent)
+	# Keep the hunting fox's prey eligibility live, even during a quiet patrol.
+	var routine: bool = _social == &"" and _look_left <= 0.0 and not _visitor.is_finite() \
+			and pursuit == null and ai.current == (_recipe.rest if _pause > 0.0 else &"roam")
+	lod.tick_tree(brain, ai, delta, decide or not routine)
 	var planted := _pace == 0.0 and _pause > 0.0
 	var braking := 0.0
 	if ai.current in [&"hunt", &"search"]:
@@ -303,7 +314,16 @@ func step(delta: float, body: RID, locations: Dictionary[String, Vector3]) -> vo
 			braking = clampf(locomotion.speed / float(_recipe.speed), 0.0, 1.0)
 		_move(delta, planted)
 	_social_left = maxf(0.0, _social_left - delta)
-	var travel := ((position - previous) * FLAT).length()
+	_pose_travel += ((position - previous) * FLAT).length()
+	_pose_turn += angle_difference(facing, rotation.y)
+	if lod.sleeping:
+		_pose_travel = 0.0
+		_pose_turn = 0.0
+	if not lod.pose_due:
+		return
+	delta = lod.pose_delta
+	var travel := _pose_travel
+	_pose_travel = 0.0
 	if name == &"rabbit":
 		pose.position.y = 0.0
 		pose.hop(delta, travel, false, ai.current)
@@ -311,7 +331,8 @@ func step(delta: float, body: RID, locations: Dictionary[String, Vector3]) -> vo
 		pose.advance(delta, travel, ai.current)
 		if pursuit:
 			pose.fox_focus(pursuit, _last_seen - position, rotation.y, delta)
-	var turn := angle_difference(facing, rotation.y)
+	var turn := _pose_turn
+	_pose_turn = 0.0
 	pose.finish_step(delta, previous, position, turn, _aim, rotation.y, braking, _ground)
 
 

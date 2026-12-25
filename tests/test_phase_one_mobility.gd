@@ -9,6 +9,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var ground := StaticBody3D.new()
+	ground.collision_layer = PhysicsLayers.SOLID_WORLD
 	ground.position.y = -0.25
 	var floor_shape := BoxShape3D.new()
 	floor_shape.size = Vector3(20.0, 0.5, 100.0)

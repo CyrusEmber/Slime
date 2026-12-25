@@ -88,6 +88,22 @@ def inspect(browser, url, output, real=False):
     command('Page.navigate', url=url)
     while json.loads(socket.recv()).get('method') != 'Page.loadEventFired':
         pass
+    if real and '--performance' in sys.argv:
+        evaluate("$('#perfOpen').click()")
+        wait("$('#perfBoard').open && $('#perfContent tbody button')")
+        assert evaluate("all('#perfContent table:first-of-type')[0].tBodies[0].rows.length===7")
+        for index in range(7):
+            evaluate(f"all('#perfContent tbody button')[{index}].click()")
+            assert evaluate("$('#perfContent code').textContent.includes('tools/performance.py')")
+            if '--full-baseline' in sys.argv:
+                assert evaluate("$('#perfContent select').selectedOptions[0].textContent.includes('基线')")
+                assert evaluate("$('#perfContent table:last-of-type') && all('#perfContent table')[1].tBodies[0].rows.length>0")
+        evaluate("$('#perfRefresh').click()")
+        wait("$('#perfContent tbody button')")
+        evaluate("$('#perfClose').click()")
+        assert evaluate("!$('#perfBoard').open")
+        socket.close()
+        return
     wait('window.document.querySelector("nav button")')
     assert evaluate("!part&&performance.getEntriesByType('resource').every(r=>!r.name.includes('/image/')&&!r.name.includes('/api/history'))")
     command('Page.bringToFront')

@@ -51,6 +51,7 @@ func _saw(fixed: Kit, part: Kit, library: RefCounted) -> void:
 	moving.position = LOG_START
 	if bag:
 		var body := AnimatableBody3D.new()
+		body.collision_layer = PhysicsLayers.SOLID_WORLD
 		var collider := CollisionShape3D.new()
 		var shape := CylinderShape3D.new()
 		shape.height = 1.63

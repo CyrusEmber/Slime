@@ -39,6 +39,7 @@ func setup(points: Dictionary, depths: Node3D, bag: Node3D, ram_speed: float) ->
 	for id in points:
 		_sites[id] = depths.to_global(points[id])
 		var gate := StaticBody3D.new()
+		gate.collision_layer = PhysicsLayers.SOLID_WORLD
 		gate.name = id.capitalize()
 		add_child(gate)
 		gate.global_position = _sites[id]
@@ -111,10 +112,12 @@ func _spawn(kind: String, site: String, offset: Vector2, index: int) -> void:
 	actor.global_position = _sites[site] + Vector3(offset.x, 0, offset.y)
 	var model := Node3D.new()
 	actor.add_child(model)
+	var lod := preload("res://scripts/ai/actor_lod.gd").new()
+	actor.add_child(lod)
 	var brain := Brain.attach(actor, TREE, self)
 	var record: Dictionary = TRAITS[kind].duplicate()
 	record.merge({"node": actor, "model": model, "kind": kind, "home": actor.global_position,
-			"legs": _art.creature(model, kind), "brain": brain, "phase": float(index),
+			"lod": lod, "legs": _art.creature(model, kind), "brain": brain, "phase": float(index),
 			"state": "idle", "windup": 0.0, "sees": false, "site": site})
 	brain.blackboard.set_var(&"actor", record)
 	actors.append(record)
@@ -185,12 +188,18 @@ func _physics_process(delta: float) -> void:
 		var d := _center - node.global_position
 		actor.sees = not cleared.has(actor.site) and absf(d.y) < 1.45 and d.length() < 4.25 and (
 				_clear(node.global_position + Vector3.UP*.36, _center))
+		var urgent: bool = actor.sees or actor.windup > 0 or actor.get("recoil", 0.0) > 0.0 or actor.state in ["hunt", "flee"]
+		var decide: bool = actor.lod.begin(delta, _center, urgent)
 		if actor.get("recoil", 0.0) > 0.0:
 			var speed: float = actor.recoil
 			_move(actor, node.global_position + actor.away * 2.0, speed * delta)
 			actor.recoil = maxf(0.0, speed - 10.0 * delta)
+		elif decide:
+			actor.lod.decide(actor.brain, delta)
 		else:
-			actor.brain.update(delta)
+			return_home(actor, delta)
+		if not actor.lod.pose_due:
+			continue
 		var stride := sin(_clock * 12.0 + actor.phase)
 		var moving: bool = actor.state in ["hunt","flee","return"]
 		actor.model.position.y = absf(stride) * (.055 if moving else .012)
@@ -204,7 +213,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _clear(a: Vector3, b: Vector3) -> bool:
-	var ray := PhysicsRayQueryParameters3D.create(a, b, 1, [_player.body.body_rid()])
+	var ray := PhysicsRayQueryParameters3D.create(a, b, PhysicsLayers.WORLD, [_player.body.body_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 

@@ -115,11 +115,23 @@ func _tone(color: Color, variation := 0.12) -> Color:
 	return Color(color.r * v, color.g * v, color.b * v)
 
 
+func _draw_groups() -> Dictionary:
+	return _groups
+
+
 func attach(host: Node3D) -> void:
+	_attach_buildings(host)
+	attach_batches(host, _draw_groups(), _glow)
+
+
+func _attach_buildings(host: Node3D) -> void:
 	buildings.attach(host)
-	for key: String in _groups:
-		var group: Dictionary = _groups[key]
-		var material := _glow if group.family == LAMP else null
+
+
+static func attach_batches(host: Node3D, batches: Dictionary, glow: Material) -> void:
+	for key: String in batches:
+		var group: Dictionary = batches[key]
+		var material := glow if group.family == LAMP else null
 		var custom: PackedColorArray = group.get("custom_data", PackedColorArray())
 		if not custom.is_empty():
 			custom.resize(group.poses.size())

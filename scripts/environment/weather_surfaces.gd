@@ -289,6 +289,22 @@ func _bind_knight(knight: Node3D) -> void:
 	for id in ["armor_leather", "armor_cloth"]:
 		var profile: Dictionary = _library.responses[id]
 		receiver.layers[id] = Mobile.new(profile.drying_rate, 0.0, profile.snow_retention)
+	if "presentation" in knight:
+		knight.presentation.changed.connect(_knight_visual.bind(receiver))
+		knight = knight.presentation.visual
+	_knight_visual(knight, receiver)
+
+
+func _knight_visual(knight: Node3D, receiver: Mobile) -> void:
+	# Keep the anchor's exposure and deposits through unload and re-entry.
+	receiver.meshes.clear()
+	receiver.materials.clear()
+	receiver.last = Vector4(-1, -1, -1, -1)
+	for layer: Mobile in receiver.layers.values():
+		layer.materials.clear()
+		layer.last = receiver.last
+	if not knight:
+		return
 	var shared := {}
 	for piece: MeshInstance3D in knight.weather_pieces():
 		receiver.meshes.append(piece)
@@ -329,6 +345,7 @@ func _bind_knight(knight: Node3D) -> void:
 			shared[original] = surface
 			var layer: Mobile = receiver.layers.get(id, receiver)
 			layer.materials.append(surface)
+	receiver.publish()
 
 
 func _bind_course(island: Node3D) -> void:

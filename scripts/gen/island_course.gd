@@ -19,11 +19,12 @@ var _entry_sign: Label3D
 var _mobility_signs: Array[Label3D] = []
 
 
-func configure(settings: Dictionary, water: Dictionary) -> void:
+func configure(settings: Dictionary, water: Dictionary,
+		gel_shader: Shader = preload("res://assets/shaders/slime_jelly_body.gdshader")) -> void:
 	origin = _vector(settings.den_origin)
 	_drop_height = settings.drop_height_m
 	_water = water.duplicate()
-	_water["slime_shader"] = "res://assets/shaders/slime_jelly_water.gdshader"
+	_water["slime_shader"] = gel_shader.resource_path
 	_water.merge({"width": 64.0, "entry_z": 32.0, "ramp_end_z": -32.0})
 
 
@@ -81,6 +82,8 @@ func _build_mobility_lane() -> void:
 	var tunnel := origin + Vector3(-6.25, 0, -1.5)
 	for part in ["TunnelNorth", "TunnelSouth", "TunnelRoof"]:
 		var body := fixtures.get_node(part) as StaticBody3D
+		if part == "TunnelRoof":
+			body.collision_layer = PhysicsLayers.WORLD
 		_take_fixture(body)
 		body.transform = Transform3D(turn, tunnel) * Transform3D(
 				body.basis, body.position - Vector3(32, 0, 0))
@@ -202,8 +205,6 @@ func survival_layout() -> Dictionary:
 func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 	active = true
 	camera = follow
-	# The transparent ceiling constrains the slime but leaves it visible.
-	camera.collision_exceptions.assign([$TunnelRoof.get_rid()])
 	camera.water_ramp_m = 0.0
 	camera.set_physics_process(true)
 	var route := {"lake": _water, "resources": []}
@@ -227,6 +228,7 @@ func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 				"columns": 4, "rows": 2, "spacing": 0.4},
 		]
 	_start_course(route, spawn if spawn.is_finite() else origin + _vector(_den.spawn), origin)
+	var tick := Time.get_ticks_usec()
 	if survival:
 		resources.terrain = get_parent()
 		resources.hydrate = catalog.recipes.hydrate
@@ -238,7 +240,14 @@ func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 		plants.ground = get_parent().get_node("SandPoint").material_override
 		colony.heat_pass.vegetation = plants
 		colony.setup(player_state, resources, origin, _vector(_den.spawn), catalog, _survival_settings)
-		_spawn_pilgrim()
+		tick = LoadTimes.mark("player.colony", tick)
+		var scheduler := get_parent().get_node_or_null("WorldLoad")
+		if scheduler:
+			await scheduler.phase(&"player")
+		_spawn_pilgrim(scheduler)
+		if scheduler:
+			await scheduler.phase()
+		tick = Time.get_ticks_usec()
 		var combat := preload("res://scripts/slime_forms/water_combat.gd").new()
 		combat.name = "WaterCombat"
 		add_child(combat)
@@ -246,27 +255,31 @@ func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 		combat.whip_started.connect(_audio.impacts.begin_whip)
 		combat.setup(player_state, colony, camera, Vector3(wall.global_position.x, origin.y, origin.z))
 		resources.feedback.hit.connect(camera.shake.on_hit)
+		tick = LoadTimes.mark("player.combat", tick)
 		var plan = get_parent().pcg_plan
 		for site in plan.buildings:
 			if site.get("kind") != "kingdom":
 				_start_outpost(site)
+		tick = LoadTimes.mark("player.outposts", tick)
 		var companion := preload("res://scripts/slime_forms/space_slime.gd").new()
 		companion.name = "SpaceSlime"
 		add_child(companion)
 		var water_mesh := get_parent().get_node_or_null("Water") as MeshInstance3D
 		companion.setup(player_state, _water.level, water_mesh.material_override if water_mesh else null)
 		resources.enable_space_bag()
+		tick = LoadTimes.mark("player.companion", tick)
 	_add_inventory(colony.hud if survival else get_node_or_null("../PlaygroundTools"))
+	LoadTimes.mark("player.inventory", tick)
 	if survival:
 		get_node("InventoryHUD").bind_summary(colony.bag_summary)
 	set_physics_process(true)
 
 
-func enable_journal(folder: String) -> CanvasLayer:
+func enable_journal(folder: String, scheduler: CanvasLayer = null) -> CanvasLayer:
 	var journal := preload("res://scripts/slime_forms/survival_journal.gd").new()
 	journal.name = "SurvivalJournal"
 	add_child(journal)
-	journal.setup(folder)
+	journal.setup(folder, scheduler)
 	return journal
 
 
@@ -288,11 +301,17 @@ func _start_outpost(site: Dictionary) -> void:
 		progress.setup(colony, village, origin)
 
 
-func _spawn_pilgrim() -> void:
+func _spawn_pilgrim(scheduler: Node = null) -> void:
 	# Keep the approach to the kiln and its output on the den side clear.
-	var pilgrim := preload("res://scripts/hero1.gd").new()
+	const Pilgrim := preload("res://scripts/gen/pilgrim_load.gd")
+	var pilgrim: Node3D
+	if scheduler:
+		pilgrim = Pilgrim.Anchor.new()
+		pilgrim.presentation = scheduler.register_visual(pilgrim, Pilgrim.new())
+	else:
+		pilgrim = load("res://scripts/hero1.gd").new()
+		pilgrim.simulate_cape = true
 	pilgrim.name = "Hero1"
-	pilgrim.simulate_cape = true
 	var outward := (Vector3.RIGHT + Vector3.BACK).normalized()
 	pilgrim.position = $Kiln.position + outward * float(_den.kiln.reach_m)
 	pilgrim.position.y = get_parent().height_at(pilgrim.position.x, pilgrim.position.z)

@@ -60,7 +60,7 @@ func _fit_hud() -> void:
 
 func show_meal(pool: bool, nutrition: int, food: Mesh) -> void:
 	_meal.visible = not pool and nutrition > 0
-	if _meal.visible:
+	if _meal.visible and _meal.mesh != food:
 		_meal.mesh = food
 	if pool and _sign.text != "Fully grown":
 		_sign.text = ""
@@ -168,7 +168,6 @@ func refresh(hint: String, preview: bool, ready_bowl: bool, full: bool, grown: b
 		_hint.offset_right = _hint.get_minimum_size().x * 0.5
 		_hint.add_theme_color_override("font_color", UI.GOLD if preview else UI.TEXT)
 	_bowl.visible = ready_bowl
-	_meal.visible = full
 	if grown:
 		_sign.text = "Fully grown"
 	else:

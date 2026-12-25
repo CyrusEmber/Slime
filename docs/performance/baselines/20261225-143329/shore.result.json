@@ -1,0 +1,55 @@
+{
+  "time": "2026-12-25T14:33:29+08:00",
+  "commit": "3a27c9d7e5f2bc92e27ef6fa28a8e8773a3ababa",
+  "dirty": true,
+  "case": "shore",
+  "baseline": true,
+  "id": "20261225-143329",
+  "env": [
+    "Godot Engine v4.7.2.stable.mono.custom_build",
+    "Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3060 Ti",
+    [
+      1920,
+      1080
+    ],
+    "11th Gen Intel(R) Core(TM) i7-11700 @ 2.50GHz"
+  ],
+  "samples": [
+    {
+      "帧 P50": 29.04,
+      "帧 P95": 40.71,
+      "帧 P99": 52.03,
+      "GPU 均值": 15.79,
+      "valley chia0 P95": 63.37,
+      "valley chia1 P95": 40.71,
+      "valley chia2 P95": 35.23
+    },
+    {
+      "帧 P50": 29.96,
+      "帧 P95": 48.56,
+      "帧 P99": 54.19,
+      "GPU 均值": 15.75,
+      "valley chia0 P95": 66.34,
+      "valley chia1 P95": 48.56,
+      "valley chia2 P95": 36.79
+    },
+    {
+      "帧 P50": 36.45,
+      "帧 P95": 63.0,
+      "帧 P99": 68.63,
+      "GPU 均值": 15.7,
+      "valley chia0 P95": 63.0,
+      "valley chia1 P95": 53.73,
+      "valley chia2 P95": 76.59
+    }
+  ],
+  "values": {
+    "帧 P50": 29.96,
+    "帧 P95": 48.56,
+    "帧 P99": 54.19,
+    "GPU 均值": 15.75,
+    "valley chia0 P95": 63.37,
+    "valley chia1 P95": 48.56,
+    "valley chia2 P95": 36.79
+  }
+}

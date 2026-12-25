@@ -11,12 +11,85 @@ var pickups: Array[Dictionary] = []
 var work_frame := Transform3D.IDENTITY
 var _fixed := {}
 var _camera_pass := {}
-var _walkways: Array[CollisionShape3D] = []
+var _walkways: Array[Dictionary] = []
+var defer_static := false
+var _later := {}
+var _home_bounds := AABB()
+var _bounds_ready := false
+
+
+func _attach_buildings(host: Node3D) -> void:
+	# Keep contacts, work anchors and weather cover. Defer creating each
+	# ArrayMesh, furniture MultiMesh and material binding until visible.
+	if not defer_static:
+		super(host)
+
+
+func _draw_groups() -> Dictionary:
+	var groups := super._draw_groups()
+	if not defer_static:
+		return groups
+	# Simulation binds the moving slots by batch name at construction.
+	var live := {}
+	for joint in motion.joints:
+		for piece in joint.pieces:
+			live[piece.group] = true
+	var immediate := {}
+	for key: String in groups:
+		if live.has(key) or groups[key].family == LAMP:
+			immediate[key] = groups[key]
+		else:
+			_later[key] = groups[key]
+	return immediate
+
+
+func prepare_bounds() -> void:
+	for home in buildings.models:
+		for batch in home.groups.values():
+			for vertex: Vector3 in batch.vertices:
+				_home_bounds = _home_bounds.expand(home.pose * vertex)
+	for item in buildings.samples:
+		_home_bounds = _home_bounds.merge(item.box)
+	_bounds_ready = true
+
+
+func schedule_static(host: Node3D, library: RefCounted, scheduler: Node) -> void:
+	if _later.is_empty() and buildings.models.is_empty():
+		return
+	if not _bounds_ready:
+		prepare_bounds()
+	var bounds := _home_bounds
+	for group in _later.values():
+		var shape: AABB = group.mesh.get_aabb()
+		for pose: Transform3D in group.poses:
+			bounds = bounds.merge(pose * shape)
+	scheduler.queue_landmark(host, host.global_transform * bounds, _publish.bind(host, library, _later, buildings))
+	_later = {}
+
+
+static func _publish(host: Node3D, library: RefCounted, batches: Dictionary, homes: Buildings) -> void:
+	homes.attach(host)
+	attach_batches(host, batches, null)
+	if library.has_material("valley_" + TIMBER):
+		var mask := preload("res://scripts/environment/island_props.gd").SHORE_MASK
+		bind(host, library, "valley_", mask)
+		_bind_buildings(host, library, mask, homes)
+	else:
+		bind(host, library)
 
 
 func _put(shape: String, at: Vector3, size: Vector3, color: Color, family := MASONRY,
 		rotation := Basis.IDENTITY) -> void:
 	super(shape, at, size, color, family, rotation)
+	_collect_solid(shape, family, PhysicsLayers.SOLID_WORLD)
+
+
+func _bridge_beam(at: Vector3, size: Vector3, tint: Color, layer: int) -> void:
+	super._put("box", at, size, tint, TIMBER)
+	_collect_solid("box", TIMBER, layer)
+
+
+func _collect_solid(shape: String, family: String, layer: int) -> void:
 	if not playable or _moving or shape in ["step", "ironwork"] or family == LAMP:
 		return
 	# Keep full shape faces for structural pieces, including the conical
@@ -26,11 +99,14 @@ func _put(shape: String, at: Vector3, size: Vector3, color: Color, family := MAS
 	if extent.length() < 1.0 or extent[extent.min_axis_index()] < 0.08:
 		return
 	var cell := Vector3i((pose.origin / CELL).floor())
-	var key: Variant = cell if extent.length() <= CELL else _fixed.size()
-	if not _fixed.has(key):
-		_fixed[key] = PackedVector3Array()
+	# Layers belong to whole physics bodies. Never share a compound
+	# between a rail and structural faces in the same spatial cell.
+	var bins := _camera_pass if layer == PhysicsLayers.WORLD else _fixed
+	var key: Variant = cell if extent.length() <= CELL else bins.size()
+	if not bins.has(key):
+		bins[key] = PackedVector3Array()
 	var mesh: Mesh = _shapes[shape]
-	_fixed[key].append_array(pose * mesh.get_faces())
+	bins[key].append_array(pose * mesh.get_faces())
 
 
 func finish(host: Node3D, library: RefCounted) -> void:
@@ -41,7 +117,8 @@ func finish(host: Node3D, library: RefCounted) -> void:
 	if library.has_material("valley_" + TIMBER):
 		var mask := preload("res://scripts/environment/island_props.gd").SHORE_MASK
 		bind(host, library, "valley_", mask)
-		_bind_buildings(host, library, mask)
+		if not defer_static:
+			_bind_buildings(host, library, mask, buildings)
 	else:
 		bind(host, library)
 	if motion.joints:
@@ -49,26 +126,34 @@ func finish(host: Node3D, library: RefCounted) -> void:
 	var chunks := _fixed.values()
 	if playable:
 		chunks.append_array(buildings.solid_chunks())
-	var fixed_count := chunks.size()
-	chunks.append_array(_camera_pass.values())
-	for i in chunks.size():
-		var faces: PackedVector3Array = chunks[i]
+	_attach_chunks(host, chunks, PhysicsLayers.SOLID_WORLD)
+	_attach_chunks(host, _camera_pass.values(), PhysicsLayers.WORLD)
+	for span in _walkways:
+		var solid := BoxShape3D.new()
+		solid.size = span.size
+		solid.margin = 0.0
+		var deck := CollisionShape3D.new()
+		deck.shape = solid
+		deck.transform = span.pose
+		_solid(host, deck, PhysicsLayers.SOLID_WORLD, true)
+
+
+func _attach_chunks(host: Node3D, chunks: Array, layer: int) -> void:
+	for faces: PackedVector3Array in chunks:
 		var shape := ConcavePolygonShape3D.new()
 		shape.backface_collision = true
 		shape.set_faces(faces)
 		var collider := CollisionShape3D.new()
 		collider.shape = shape
-		_solid(host, collider, false, i >= fixed_count)
-	for deck in _walkways:
-		_solid(host, deck, true)
+		_solid(host, collider, layer)
 
 
-func _bind_buildings(host: Node3D, library: RefCounted, mask: int) -> void:
-	if not buildings.pool or not library.has_material("valley_kit_" + TIMBER):
+static func _bind_buildings(host: Node3D, library: RefCounted, mask: int, homes: Buildings) -> void:
+	if homes.models.is_empty() or not library.has_material("valley_kit_" + TIMBER):
 		return
 	var finishes := {}
 	for family in [TIMBER, MASONRY]:
-		finishes[buildings.pool.materials.get_material(family)] = library.get_material("valley_kit_" + family)
+		finishes[homes.pool.materials.get_material(family)] = library.get_material("valley_kit_" + family)
 	for mesh in host.get_node("Buildings").get_children():
 		mesh.layers |= mask
 		if mesh is MultiMeshInstance3D:
@@ -80,10 +165,9 @@ func _bind_buildings(host: Node3D, library: RefCounted, mask: int) -> void:
 					mesh.set_surface_override_material(i, finishes[mat])
 
 
-static func _solid(host: Node3D, collider: CollisionShape3D, deck: bool, camera_pass := false) -> void:
+static func _solid(host: Node3D, collider: CollisionShape3D, layer: int, deck := false) -> void:
 	var body := StaticBody3D.new()
-	if camera_pass:
-		body.add_to_group(&"camera_pass")
+	body.collision_layer = layer
 	if deck:
 		body.add_to_group("grip_ramps")
 		body.set_meta(&"surface_material", &"wood")
@@ -93,7 +177,7 @@ static func _solid(host: Node3D, collider: CollisionShape3D, deck: bool, camera_
 
 ## A clear walking surface continuous across individual plank courses.
 ## Each end matches the neighbouring section at exactly the same vertices.
-func _deck(a: Vector3, b: Vector3, width: float, rails: bool) -> void:
+func _deck(a: Vector3, b: Vector3, width: float, rails: bool, rail_layer := PhysicsLayers.SOLID_WORLD) -> void:
 	var forward := a.direction_to(b)
 	var axis := Basis.looking_at(forward, Vector3.UP, true)
 	var run := a.distance_to(b)
@@ -102,13 +186,8 @@ func _deck(a: Vector3, b: Vector3, width: float, rails: bool) -> void:
 	if playable:
 		# One oriented solid is the exact union of the flush planks on this
 		# pitch. It has no internal seams or diagonal through the walking face.
-		var solid := BoxShape3D.new()
-		solid.size = Vector3(width, PLANK, run)
-		solid.margin = 0.0
-		var deck := CollisionShape3D.new()
-		deck.shape = solid
-		deck.transform = frame.translated_local(Vector3.DOWN * PLANK * 0.5)
-		_walkways.append(deck)
+		_walkways.append({"size": Vector3(width, PLANK, run),
+				"pose": frame.translated_local(Vector3.DOWN * PLANK * 0.5)})
 	var count := ceili(run / 0.29)
 	for i in count:
 		var z := run * ((i + 0.5) / count - 0.5)
@@ -119,14 +198,14 @@ func _deck(a: Vector3, b: Vector3, width: float, rails: bool) -> void:
 		var x: float = sign_x * (width * 0.5 - 0.12)
 		_wood(Vector3(x, -0.3, 0), Vector3(0.22, 0.29, run + 0.02))
 		if rails:
-			_wood(Vector3(x, 0.88, 0), Vector3(0.13, 0.13, run + 0.02), EDGE)
-			_wood(Vector3(x, 0.43, 0), Vector3(0.10, 0.096, run + 0.02), OAK)
+			_bridge_beam(Vector3(x, 0.88, 0), Vector3(0.13, 0.13, run + 0.02), EDGE, rail_layer)
+			_bridge_beam(Vector3(x, 0.43, 0), Vector3(0.10, 0.096, run + 0.02), OAK, rail_layer)
 	frame = base
 
 
-func _signal(at: Vector3, color: Color) -> void:
-	_wood(at + Vector3.UP * 1.55, Vector3(0.17, 3.15, 0.17), OAK)
-	_wood(at + Vector3(0.11, 2.69, 0), Vector3(1.46, 0.12, 0.14), EDGE)
+func _signal(at: Vector3, color: Color, layer := PhysicsLayers.SOLID_WORLD) -> void:
+	_bridge_beam(at + Vector3.UP * 1.55, Vector3(0.17, 3.15, 0.17), OAK, layer)
+	_bridge_beam(at + Vector3(0.11, 2.69, 0), Vector3(1.46, 0.12, 0.14), EDGE, layer)
 	_rod(at + Vector3.UP * 2.12, at + Vector3(0.54, 2.64, 0), 0.108)
 	_lantern(at + Vector3(-0.45, 2.24, 0))
 	_standard(at + Vector3(0.49, 2.54, 0), 0.54, color)

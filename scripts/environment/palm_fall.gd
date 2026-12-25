@@ -41,7 +41,7 @@ func _landing_angle(space: PhysicsDirectSpaceState3D, spine: PackedVector3Array,
 		var offset := point - _standing.origin
 		var at := _standing.origin + flat * offset
 		at.y = _standing.origin.y
-		var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.0, at + Vector3.DOWN * 2.0, 1)
+		var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.0, at + Vector3.DOWN * 2.0, PhysicsLayers.WORLD)
 		var hit := space.intersect_ray(ray)
 		if hit.is_empty():
 			continue

@@ -38,11 +38,16 @@ func _run() -> void:
 	island.weather.set_review_hour(23.0)
 	await _ticks(60)
 	_check("rest", workers.all(func(p): return p.ai.current == &"rest"))
+	_check("remote_animation", workers.any(func(p): return p.rig.pose_interval > 0.0))
+	var rest_mesh: TriangleMesh = seller.sign.generate_triangle_mesh()
+	await _ticks(3)
+	_check("stable_rest_label", rest_mesh != null and seller.sign.generate_triangle_mesh() == rest_mesh
+			and seller.sign.text == timber.tr("Zzz"))
 	_check("night_cover", camp.people.filter(func(person): return person.body.ai.current == &"Break").size() == 1
 			and camp.people.any(func(person): return person.body.ai.current == &"Patrol"))
 	island.weather.set_review_hour(9.0)
 	await _ticks(100)
-	_check("day_jobs", workers.all(func(p): return p.ai.current == &"work"))
+	_check("day_jobs", workers.all(func(p): return p.ai.current == &"work" and p.sign.text.is_empty()))
 	var incident: Vector3 = witness.position
 	witness.water_hit(1, Vector3.LEFT)
 	_check("cry", witness.ai.evaluate() == &"report" and witness.ai.current == &"work")
@@ -52,6 +57,7 @@ func _run() -> void:
 			break
 	_check("report_location", watch.alarm > 0 and watch.destination.is_equal_approx(incident)
 			and watch.people[0].body.ai.current != &"Alert")
+	_check("urgent_animation", witness.rig.pose_interval == 0.0)
 	_check("local_only", sites[9].get_node("DailyLife").guard.alarm == 0)
 	await _ticks(570)
 	_check("calm", watch.alarm == 0 and witness.ai.current == &"work")

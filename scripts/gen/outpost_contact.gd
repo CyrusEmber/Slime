@@ -2,7 +2,6 @@ extends RefCounted
 
 ## The GLB props are rigidly weighted to one hand. Use that same skin transform
 ## for the visible pose and contact samples, including during animation blends.
-const WORLD_AND_PLAYER := 1 | 4
 const DRAW := 6.0 / 24.0
 const RELEASE := 14.0 / 24.0
 const SWING_START := 9.0 / 24.0
@@ -60,7 +59,7 @@ func swing_contact(player: RID) -> Vector3:
 	var current := skin_pose() * club_points
 	var space := skeleton.get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.new()
-	ray.collision_mask = WORLD_AND_PLAYER
+	ray.collision_mask = PhysicsLayers.WORLD_AND_PLAYER
 	ray.hit_from_inside = true
 	# Jolt rays hit the live SoftBody3D surface. Sweep between consecutive
 	# physics poses as well as testing the edges of the current mesh.

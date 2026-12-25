@@ -36,7 +36,7 @@ func _initialize() -> void:
 		var indices: int = model.bases[0].surface_get_array_index_len(0)
 		if not model.anchors.is_empty():
 			indices += model.items[0].surface_get_array_index_len(0) * model.anchors.size()
-		_check("source_mesh_" + id, model.bases.size() == 1 and indices == source_triangles[id] * 3)
+		_check("source_mesh_" + id, model.bases.size() == 4 and indices == source_triangles[id] * 3)
 	_check("sunberry", berry.label == "Sunberry" and berry.mass_kg == 0.05
 			and berry.radius_m == 0.145 and berry.buoyancy_density == 0.72
 			and berry.color == "#ff953d" and berry.nutrition == 10)

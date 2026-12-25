@@ -21,6 +21,14 @@ var light: String
 var porch_cover := AABB()
 
 
+# Keep roofs, glazing, doors and structural timbers. Leave the physical
+# contacts untouched even when small fittings are no longer resolved.
+func _distant_face(part: String, finish: String) -> bool:
+	if part.ends_with("_light"):
+		return finish not in ["wood", "oak"]
+	return part not in ["pipe", "gutter", "flower_box", "pew", "baluster", "shutter"]
+
+
 func assemble(plan: Room, lot: String, seed_value: int, tint: Color, side: int) -> void:
 	id = lot
 	pose = plan.pose

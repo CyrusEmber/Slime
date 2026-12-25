@@ -65,6 +65,8 @@ func _run() -> void:
 	island.weather.set_review_hour(9.0)
 	await _wait(300)
 	_check(room.door.visible and room.activity == Croft.Activity.WORK, "leave_and_lock")
+	_check(room.door.collision_layer == PhysicsLayers.SOLID_WORLD
+			and room.door.collision_mask == PhysicsLayers.WORLD, "closed_door_blocks_camera")
 	_check(room.resident.ai.current == &"daily", "daily_score")
 	_check(not room.guard.heard_call(Vector3(0, 0, 1.0)), "closed_door_muffles_call")
 	_check(Croft.schedule(6.5) == Croft.Activity.COOK and Croft.schedule(14) == Croft.Activity.GARDEN,
@@ -131,6 +133,7 @@ func _household() -> void:
 	island.weather.set_review_hour(23.0)
 	await _wait(1200)
 	_check(room._asleep and not room.door.visible, "sleep")
+	_check(room.door.collision_layer == PhysicsLayers.NONE, "open_door_clears_camera")
 	room._refresh_stock(60, false)
 	_check(room.supplies.mycelium in bag.carried, "no_restock_in_sight")
 	room._refresh_stock(0, true)
@@ -142,7 +145,7 @@ func _household() -> void:
 	var camera: Vector3 = island.camera.global_position
 	for side in [-1, 1]:
 		var edge: Vector3 = state.body.body_center() + room.global_basis.x * side * 0.42
-		var ray := PhysicsRayQueryParameters3D.create(camera, edge, 1, [state.body.body_rid()])
+		var ray := PhysicsRayQueryParameters3D.create(camera, edge, PhysicsLayers.WORLD, [state.body.body_rid()])
 		_check(room.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(),
 				"visible_past_jamb_%d" % side)
 	await _place(Vector3(0, 0.55, 3.25))

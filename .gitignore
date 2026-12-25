@@ -4,6 +4,7 @@
 *.tmp
 screenshots/
 /docs/performance/water/runs/
+/docs/performance/history/
 *.mp4
 /docs/diorama-reviews/
 /*.unitypackage

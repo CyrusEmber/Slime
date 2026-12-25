@@ -26,6 +26,7 @@ class Batch:
 	var charts := PackedVector2Array()
 	var indices := PackedInt32Array()
 	var far := PackedInt32Array()
+	var distant := PackedInt32Array()
 
 	func append_face(face: Dictionary, transform: Transform3D, color: Color, sized: bool, near: bool) -> void:
 		var start := vertices.size()
@@ -138,9 +139,16 @@ func add(part: String, at: Vector3, size := Vector3.ONE, tint := Color.WHITE,
 			color = linear
 		var first := batch.indices.size()
 		batch.append_face(face, placement, color, size != Vector3.ONE or unit_scale != Vector3.ONE, near or face.near)
+		if not near and not face.near and _distant_face(part, finish):
+			for i in range(first, batch.indices.size()):
+				batch.distant.append(batch.indices[i])
 		if solid:
 			for i in range(first, batch.indices.size()):
 				contacts.append(batch.vertices[batch.indices[i]])
+
+
+func _distant_face(_part: String, _finish: String) -> bool:
+	return false
 
 
 func attach(parent: Node3D, materials: RefCounted, glass: Material) -> void:
@@ -150,6 +158,8 @@ func attach(parent: Node3D, materials: RefCounted, glass: Material) -> void:
 		var lods := {}
 		if not batch.far.is_empty() and batch.far.size() < batch.indices.size():
 			lods[0.025] = batch.far
+		if not batch.distant.is_empty() and batch.distant.size() < batch.far.size():
+			lods[0.12] = batch.distant
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, batch.arrays(), [], lods)
 		var material: Material = glass if family == GLASS else materials.get_material(family)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)

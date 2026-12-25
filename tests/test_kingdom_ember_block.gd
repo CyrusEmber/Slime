@@ -547,7 +547,7 @@ func _inn_lane(city: City, preview: City, unloaded: bool) -> void:
 		for x in [-0.66, 0.0, 0.66, -1.14, 1.14]:
 			var foot := Vector3(x, 0.26, plan.depth / 2)
 			var ray := PhysicsRayQueryParameters3D.create(
-					pose * (foot + Vector3.FORWARD * 0.25), pose * (foot + Vector3.BACK * 0.12), 1)
+					pose * (foot + Vector3.FORWARD * 0.25), pose * (foot + Vector3.BACK * 0.12), PhysicsLayers.WORLD)
 			var clear := root.world_3d.direct_space_state.intersect_ray(ray).is_empty()
 			_check(clear == (absf(x) < 0.82), "inn_%s_threshold_%s" % [id, x])
 	var start: Vector2 = City.Surface.INN_LANE[0]
@@ -629,7 +629,7 @@ func _room_clear(city: City, kit: City.Surface, plan: Plan, pose: Transform3D) -
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = volume
 	query.transform = pose.translated_local(Vector3(0, 1, 0))
-	query.collision_mask = 1
+	query.collision_mask = PhysicsLayers.WORLD
 	for hit in root.world_3d.direct_space_state.intersect_shape(query, 64):
 		if hit.collider != body or hit.shape < first_item:
 			print("room intrusion ", hit.collider, " shape=", hit.shape)
@@ -693,7 +693,7 @@ func _routes(extended: bool) -> void:
 	await _ticks(60)
 	var porch: Transform3D = kit.lots["-1_0_0"]
 	var across_lamp := PhysicsRayQueryParameters3D.create(
-			porch * Vector3(0.8, 1.64, 2.54), porch * Vector3(1.3, 1.64, 2.54), 1)
+			porch * Vector3(0.8, 1.64, 2.54), porch * Vector3(1.3, 1.64, 2.54), PhysicsLayers.WORLD)
 	_check(not root.world_3d.direct_space_state.intersect_ray(across_lamp).is_empty(), "porch_lamp")
 	var args := OS.get_cmdline_user_args()
 	var visit_mode := not args.is_empty() and args[0] in ["--homes", "--unloaded", "--visibility"]
@@ -810,7 +810,7 @@ func _observe(p: Vector3) -> void:
 					" from=", last_camera - route_origin, " to=", eye - route_origin)
 	last_camera = eye
 	last_rotation = rotation
-	var sight := PhysicsRayQueryParameters3D.create(eye, p, 1, [actor.body_rid()])
+	var sight := PhysicsRayQueryParameters3D.create(eye, p, PhysicsLayers.WORLD, [actor.body_rid()])
 	if not root.world_3d.direct_space_state.intersect_ray(sight).is_empty():
 		occluded += 1
 	if not follow.is_position_in_frustum(p):
@@ -839,7 +839,7 @@ func _walk(goal: Vector2) -> bool:
 			break
 		var d := diff.normalized()
 		var eye := p + Vector3(-d.x * 4, 1.7, -d.y * 4)
-		var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, eye, 1))
+		var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, eye, PhysicsLayers.WORLD))
 		if not hit.is_empty():
 			clearance = minf(clearance, p.distance_to(hit.position))
 		if follow:

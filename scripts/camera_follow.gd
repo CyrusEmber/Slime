@@ -25,11 +25,12 @@ const MAX_ELEVATION := PI * 4.0 / 9.0
 const MIN_ELEVATION := -MAX_ELEVATION
 const OPENING_FOV := 43.5
 
-var collision_exceptions: Array[RID] = []
 var interior_weight := 0.0
 var interior_door: Node3D
 var shake := preload("res://scripts/camera_shake.gd").new()
 var _clearance := INF
+var _previous_yaw := INF
+var _previous_turn := 0.0
 var _probe := PhysicsShapeQueryParameters3D.new()
 var _buffer := PhysicsShapeQueryParameters3D.new()
 var _previous_center := Vector3.INF
@@ -44,7 +45,6 @@ var sensitivity := 1.0
 var _orbit_yaw := 0.0
 var _orbit_pitch := 0.0
 var _profile_transition: Tween
-
 var _opening_origin := Vector3.INF
 var _opening_angles := Vector2.ZERO
 var _opening_fov := 0.0
@@ -92,6 +92,7 @@ func _ready() -> void:
 func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
 	_end_opening()
 	shake.clear()
+	_previous_yaw = INF
 	_clearance = INF
 	_previous_center = Vector3.INF
 	_target = body
@@ -105,6 +106,7 @@ func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
 func reset_orbit() -> void:
 	_end_opening()
 	shake.clear()
+	_previous_yaw = INF
 	_clearance = INF
 	_previous_center = Vector3.INF
 	_orbit_yaw = 0.0
@@ -302,17 +304,9 @@ func _ramp_above_water(position: Vector3) -> Vector3:
 	return position
 
 func _clear_camera_position(pivot: Vector3, desired: Vector3, delta: float) -> Vector3:
-	var mask: int
-	var rid: RID
-	if _form_target:
-		mask = _target.body_collision_mask()
-		rid = _target.body_rid()
-	else:
-		var slime := _target as SoftBody3D
-		mask = slime.collision_mask
-		rid = slime.get_physics_rid()
-	var query := PhysicsRayQueryParameters3D.create(pivot, desired, mask)
-	query.exclude = collision_exceptions + [rid]
+	var query := PhysicsRayQueryParameters3D.create(pivot, desired, PhysicsLayers.CAMERA_BLOCKER)
+	var rid: RID = _target.body_rid() if _form_target else _target.get_physics_rid()
+	query.exclude = [rid]
 	var space := get_world_3d().direct_space_state
 	var hit := space.intersect_ray(query)
 	if not hit.is_empty() and desired.y < _follow_center.y and hit.normal.y > 0.7:
@@ -325,16 +319,34 @@ func _clear_camera_position(pivot: Vector3, desired: Vector3, delta: float) -> V
 	# A ray still covers initial overlaps ignored by shape motion in tight gaps.
 	_probe.transform = Transform3D(Basis.IDENTITY, pivot)
 	_probe.exclude = query.exclude
-	_probe.collision_mask = mask
+	_probe.collision_mask = PhysicsLayers.CAMERA_BLOCKER
 	var arm := desired - pivot
 	var limit := _reachable(space, arm, hit)
+	var continuous := pivot.distance_squared_to(_previous_center) < 0.25
 	# Anticipate beams and doorposts without catching a low lip under the view.
 	_buffer.transform = Transform3D(Basis.IDENTITY, pivot + Vector3.UP * COLLISION_MARGIN * 2.0)
 	_buffer.exclude = query.exclude
-	_buffer.collision_mask = mask
-	_buffer.motion = arm
-	var early := space.cast_motion(_buffer)[0] * arm.length()
-	limit = minf(limit, maxf(1.05, early + COLLISION_MARGIN))
+	_buffer.collision_mask = PhysicsLayers.CAMERA_BLOCKER
+	limit = minf(limit, _early_limit(space, arm))
+	var turn := angle_difference(_previous_yaw, _orbit_yaw) if is_finite(_previous_yaw) else 0.0
+	# Mouse events can arrive every other physics tick. Average only the
+	# forecast so a gap does not extend the arm back toward the same post.
+	var forecast_turn := (turn + _previous_turn) * 0.5 if is_finite(_previous_yaw) else 0.0
+	_previous_turn = turn
+	_previous_yaw = _orbit_yaw
+	# Only a centred orbit keeps its heading when the arm changes length.
+	# Shoulder framing must still ease the lateral offset with the radius.
+	var steering := continuous and not is_zero_approx(forecast_turn) \
+			and is_zero_approx(shoulder_offset) and interior_weight == 0.0 \
+			and not Input.is_action_pressed("crawl")
+	if steering:
+		# A roof can constrain the whole orbit even without an active door.
+		query.to = pivot + Vector3.UP * arm.length()
+		steering = space.intersect_ray(query).is_empty()
+	if steering:
+		var forecast := _turn_clearance(space, arm, forecast_turn, delta)
+		var nearest := global_position.distance_to(pivot) - RETRACT_SPEED * delta
+		limit = minf(limit, maxf(nearest, forecast))
 	var returning := is_finite(_clearance)
 	_clearance = minf(limit, _clearance + CLEARANCE_RETURN_SPEED * delta)
 	var clear := _clearance >= arm.length()
@@ -361,10 +373,43 @@ func _clear_camera_position(pivot: Vector3, desired: Vector3, delta: float) -> V
 		reach = _landing_view(space, query, arm, reach)
 	if crawling:
 		reach = _squeeze_view(space, query, limit, reach, low, delta, slot)
-	var continuous := pivot.distance_squared_to(_previous_center) < 0.25
+	# A manual orbit already has a safe radius. Keep its angular input
+	# independent from the linear travel budget used for automatic corrections.
+	if steering and not crawling and _clearance >= CLOSE_DISTANCE \
+			and global_position.distance_to(pivot) >= CLOSE_DISTANCE:
+		if clear:
+			_clearance = INF
+		return pivot + reach
 	var recovering := returning and water
 	if continuous and (minf(reach.length(), global_position.distance_to(pivot)) < 2.4 or recovering):
 		reach = _turn_arm(space, query, reach, delta)
+	return _resolve_travel(space, query, reach, arm, clear, continuous, delta)
+
+
+func _early_limit(space: PhysicsDirectSpaceState3D, arm: Vector3) -> float:
+	_buffer.motion = arm
+	var early := space.cast_motion(_buffer)[0] * arm.length()
+	return maxf(1.05, early + COLLISION_MARGIN)
+
+
+# Budget radial travel before the orbit reaches a post. Sample the wider
+# sweep along the requested arc. The current sightline still sets the hard limit.
+func _turn_clearance(space: PhysicsDirectSpaceState3D, arm: Vector3, turn: float,
+		delta: float) -> float:
+	var limit := arm.length()
+	var step := RETRACT_SPEED * delta
+	for ticks in [3, 6, 9, 12]:
+		var travel: float = (ticks - 3) * step
+		if travel + BODY_CLEARANCE >= limit or absf(turn) * ticks > PI * 0.5:
+			break
+		var future := arm.rotated(Vector3.UP, turn * ticks)
+		limit = minf(limit, _early_limit(space, future) + travel)
+	return limit
+
+
+func _resolve_travel(space: PhysicsDirectSpaceState3D, query: PhysicsRayQueryParameters3D,
+		reach: Vector3, arm: Vector3, clear: bool, continuous: bool, delta: float) -> Vector3:
+	var pivot := query.from
 	var result := pivot + reach
 	# When the orbit brushes an edge, retract along the last clear sightline.
 	# Discard this easing immediately on a warp or if the body moves behind cover.

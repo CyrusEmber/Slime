@@ -16,6 +16,7 @@ func _run() -> void:
 
 func _add_floor(center: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
+	body.collision_layer = PhysicsLayers.SOLID_WORLD
 	body.position = center
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()

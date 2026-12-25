@@ -25,6 +25,7 @@ func _run() -> void:
 	bag.inventory_changed.connect(func(_summary): changes += 1)
 	await _ticks(45)
 	_check("empty_bag", bag.carried.is_empty())
+	_check_pickup_cells()
 	_check_landscape(entry.get_node("Islet"))
 	await _oil_plot()
 	_source_rules()
@@ -37,6 +38,27 @@ func _run() -> void:
 	_check("no_ghost_work", bag.processing.progress == 0.0)
 	await _check_gel_cargo()
 	quit(0 if _passed else 1)
+
+
+func _check_pickup_cells() -> void:
+	var at: Vector3 = state.body.body_center() + Vector3.UP * 0.05
+	var a: RigidBody3D = bag.add_item("berry", at)
+	var b: RigidBody3D = bag.add_item("berry", at + Vector3.RIGHT * 20.0)
+	a.freeze = true
+	b.freeze = true
+	_check("indexed_nearest", bag._nearby(["berry"]) == a)
+	b.global_position = at
+	_check("indexed_tie", bag._nearby(["berry"]) == b)
+	bag.loose.erase(b)
+	_check("indexed_storage", bag._nearby(["berry"]) == a)
+	bag.loose.append(b)
+	b.collect_only = true
+	_check("indexed_filter", bag._nearby(["berry"]) == a and bag._nearby([]) == b)
+	a.global_position -= Vector3.RIGHT * 20.0
+	_check("indexed_move", bag._nearby(["berry"]) != a)
+	for item in [a, b]:
+		bag.loose.erase(item)
+		item.queue_free()
 
 
 func _check_gel_cargo() -> void:
@@ -429,6 +451,9 @@ func _pickup_models() -> void:
 				and mesh.surface_get_material(0) is ShaderMaterial)
 		if mesh == null:
 			continue
+		if counts[kind] > 100000:
+			var imported := ImporterMesh.from_mesh(mesh)
+			_check("pickup_lods_" + kind, imported.get_surface_lod_count(0) >= 2)
 		tiles.append(mesh.get_meta("cargo_tile", 0))
 	tiles.sort()
 	_check("cargo_tiles", tiles == [1, 2, 3, 4, 5]
@@ -438,7 +463,7 @@ func _pickup_models() -> void:
 		var model: Resource = family.catalog.plants[species.plant_id].plant_model
 		var bush: bool = plot.primary == "berry"
 		var plant: Node3D = plot.visual.get_node("Bush" if bush else "Heads")
-		_check("live_plant_" + plot.id, not plant.is_processing() and plant.base.mesh == model.bases[0])
+		_check("live_plant_" + plot.id, plant.is_processing() and plant.base.mesh == model.bases[plant.level])
 		for item in plot.items:
 			var view := item.get_child(1) as MeshInstance3D
 			if bush:

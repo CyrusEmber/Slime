@@ -96,7 +96,7 @@ func unload() -> void:
 
 
 func _clear(start: Vector3, end: Vector3) -> bool:
-	var ray := PhysicsRayQueryParameters3D.create(start, end, 1, [_family.player.body.body_rid()])
+	var ray := PhysicsRayQueryParameters3D.create(start, end, PhysicsLayers.WORLD, [_family.player.body.body_rid()])
 	return _family.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
@@ -173,7 +173,7 @@ func _move(center: Vector3, goal: Vector3, delta: float) -> void:
 		_blocked = 0.0
 	# Use solid ground on decks and slopes. Stay level with a swimming parent.
 	var ray := PhysicsRayQueryParameters3D.create(next + Vector3.UP * 0.35,
-			next + Vector3.DOWN * 1.25, 1, [_family.player.body.body_rid()])
+			next + Vector3.DOWN * 1.25, PhysicsLayers.WORLD, [_family.player.body.body_rid()])
 	var hit: Dictionary = _family.get_world_3d().direct_space_state.intersect_ray(ray)
 	var feet := next - Vector3.UP * adult._radius * 0.84
 	if not hit.is_empty() and hit.normal.y > 0.55:
@@ -201,7 +201,7 @@ func assist(people: Array, center: Vector3) -> void:
 	var distance := 4.5
 	for person: Dictionary in people:
 		var body: Area3D = person.body
-		if person.state != "alert" or body.collision_layer == 0 or not body.can_process():
+		if person.state != "alert" or body.collision_layer == PhysicsLayers.NONE or not body.can_process():
 			continue
 		var point := body.global_position + Vector3.UP * 0.65
 		var d := adult.position.distance_to(point)

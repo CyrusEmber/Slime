@@ -5,8 +5,9 @@ const Rig := preload("res://scripts/render/islet_sunset.gd")
 const Sounds := preload("res://data/GameAudio.tres")
 const SCALES := [1.0, 0.75, 2.0 / 3.0, 0.5]
 const FILTER_SETTING := "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"
+const PROFILE := "user://slime_graphics.cfg"
 
-var profile_path := "user://slime_graphics.cfg"
+var profile_path := PROFILE
 var _rig: Rig
 var _scale := OptionButton.new()
 var _msaa := OptionButton.new()
@@ -93,6 +94,14 @@ func _update_sizes() -> void:
 	for i in SCALES.size():
 		var pixels := Vector2i(size * float(SCALES[i]))
 		_scale.set_item_text(i, "3D  %d×%d  ·  %d%%" % [pixels.x, pixels.y, roundi(SCALES[i] * 100)])
+
+
+static func saved_slime_ssr(path := PROFILE) -> bool:
+	var config := ConfigFile.new()
+	if config.load(path) != OK:
+		return false
+	var value: Variant = config.get_value("graphics", "SlimeSSR", 0)
+	return value is int and value == 1
 
 
 func _restore(config: ConfigFile, button: OptionButton, fallback: int) -> void:

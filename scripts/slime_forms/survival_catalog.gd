@@ -166,7 +166,21 @@ func _models() -> bool:
 					return _invalid("models", model, "id")
 				if model.shape in ["bush", "cluster"] and asset.anchors.is_empty():
 					return _invalid("models", model, "shape")
-				model.plant_model = asset
+				# Keep the original near mesh and physical sockets. Berry sockets
+				# anchor loose bodies, so their local bounds must never change.
+				var reduced := load(Harvest.DATA % model.id) as Harvest.Model
+				if reduced == null or reduced.bases.size() != 4 or (
+						not asset.anchors.is_empty() and reduced.items.size() != 4):
+					return _invalid("models", model, "id")
+				var runtime := Harvest.Model.new()
+				runtime.anchors = asset.anchors
+				runtime.bases = [asset.bases[0]]
+				runtime.items.assign(asset.items)
+				for level in range(1, 4):
+					runtime.bases.append(reduced.bases[level])
+					if not asset.anchors.is_empty():
+						runtime.items.append(asset.items[0] if model.shape == "bush" else reduced.items[level])
+				model.plant_model = runtime
 			"primitive":
 				if model.has("item_id") or not _id(model.get("shape")) or (
 						model.shape not in SHAPES.items and model.shape not in SHAPES.plants

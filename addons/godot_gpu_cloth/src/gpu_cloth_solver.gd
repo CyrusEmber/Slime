@@ -19,6 +19,8 @@ extends Node3D
 # 3 (fork's 48 B bone-matrix encoding), 5 (fishing on predicted, mid-substep,
 # no velocity-damp), 8 (RID cleanup via render-thread callable).
 
+var log_setup := true
+
 @export_group("Mesh Input")
 ## MeshInstance3D whose mesh and skeleton drive the simulation.
 @export var target_mesh: NodePath:
@@ -568,6 +570,11 @@ var _needs_warm_start: bool = true
 #  Lifecycle
 # ---------------------------------------------------------------------------
 
+func _log_setup(message: String) -> void:
+	if log_setup:
+		print(message)
+
+
 func _ready() -> void:
 	_plugin_dir = get_script().resource_path.get_base_dir().get_base_dir()
 
@@ -579,7 +586,7 @@ func _ready() -> void:
 		return
 
 	set_process_priority(100)
-	print("[GPUCloth] ── Initializing GPUClothSolver ──────────────────────────")
+	_log_setup("[GPUCloth] ── Initializing GPUClothSolver ──────────────────────────")
 	_initialize()
 
 
@@ -726,7 +733,7 @@ func _initialize() -> void:
 	_ref_node = _skeleton_node if _use_skinning else (self as Node3D)
 	if _use_skinning:
 		_bind_count = _skin.get_bind_count()
-		print("[GPUCloth] Skeleton: %s  bones: %d  Skin binds: %d" % [
+		_log_setup("[GPUCloth] Skeleton: %s  bones: %d  Skin binds: %d" % [
 			_skeleton_node.name, _skeleton_node.get_bone_count(), _bind_count])
 	else:
 		_bind_count = 0
@@ -737,7 +744,7 @@ func _initialize() -> void:
 			reason = "no skeleton (skin present but unused)"
 		else:
 			reason = "no skin (skeleton present but unused)"
-		print("[GPUCloth] Unrigged mode (%s). Simulation runs in solver-local space; pin_targets are the only anchor source." % reason)
+		_log_setup("[GPUCloth] Unrigged mode (%s). Simulation runs in solver-local space; pin_targets are the only anchor source." % reason)
 
 	# ── Multi-surface mesh ingestion ──
 	# v2.x's _extract_mesh_data walks every triangle-primitive surface, dedupes,
@@ -862,7 +869,7 @@ func _initialize() -> void:
 
 	_render_vert_count = _src_vertices.size()
 	_tri_count = _src_indices.size() / 3
-	print("[GPUCloth] Cloth surface(s) %s contribute %d render verts / %d triangles (from %d raw verts / %d raw triangles, %d cross-seam triangles dropped)." % [
+	_log_setup("[GPUCloth] Cloth surface(s) %s contribute %d render verts / %d triangles (from %d raw verts / %d raw triangles, %d cross-seam triangles dropped)." % [
 		str(cloth_surface_idxs), _render_vert_count, _tri_count,
 		_raw_render_count, raw_tri_count, dropped_tris])
 
@@ -876,7 +883,7 @@ func _initialize() -> void:
 	_welded_positions   = welded.welded_positions
 	_original_to_welded = welded.original_to_welded
 	_particle_count = _welded_positions.size()
-	print("[GPUCloth] Welded particles: %d (from %d render verts)" % [_particle_count, _render_vert_count])
+	_log_setup("[GPUCloth] Welded particles: %d (from %d render verts)" % [_particle_count, _render_vert_count])
 
 	# ── Optional skin-offset clearance buffer ──
 	# Push each welded particle outward along its mesh-local face normal by
@@ -919,7 +926,7 @@ func _initialize() -> void:
 				_welded_positions[p] += (particle_normals[p] / nl) * signed_offset
 			else:
 				skipped_normals += 1
-		print("[GPUCloth] Skin offset %.4f m applied to %d particles (%d had degenerate normals; flip_normals=%s, effective sign=%s)." % [
+		_log_setup("[GPUCloth] Skin offset %.4f m applied to %d particles (%d had degenerate normals; flip_normals=%s, effective sign=%s)." % [
 			cloth_skin_offset, _particle_count - skipped_normals, skipped_normals,
 			flip_normals, "−" if flip_normals else "+"])
 
@@ -1047,7 +1054,7 @@ func _initialize() -> void:
 		if disagreements > 0:
 			push_warning("[GPUCloth] %d source vertices disagreed on bone weights with their welded particle's first vertex (took first-vertex weights as authoritative)." % disagreements)
 
-	print("[GPUCloth] Cloth weights → anchored: %d  blend: %d  free: %d" % [n_anchored, n_blend, n_free])
+	_log_setup("[GPUCloth] Cloth weights → anchored: %d  blend: %d  free: %d" % [n_anchored, n_blend, n_free])
 
 	# Per-channel statistics across raw vertex colors. Helps diagnose "pinning isn't
 	# working" cases where you can't tell from the inspector whether the painted
@@ -1062,11 +1069,11 @@ func _initialize() -> void:
 			ch_max[i] = maxf(ch_max[i], vals[i])
 			ch_sum[i] += vals[i]
 	var n: float = float(maxi(_src_colors.size(), 1))
-	print("[GPUCloth] Vertex color channels (across %d src verts):" % _src_colors.size())
-	print("           R  min=%.3f  max=%.3f  mean=%.3f%s" % [ch_min[0], ch_max[0], ch_sum[0]/n, "  ← active" if cloth_weight_channel == 0 else ""])
-	print("           G  min=%.3f  max=%.3f  mean=%.3f%s" % [ch_min[1], ch_max[1], ch_sum[1]/n, "  ← active" if cloth_weight_channel == 1 else ""])
-	print("           B  min=%.3f  max=%.3f  mean=%.3f%s" % [ch_min[2], ch_max[2], ch_sum[2]/n, "  ← active" if cloth_weight_channel == 2 else ""])
-	print("           A  min=%.3f  max=%.3f  mean=%.3f%s" % [ch_min[3], ch_max[3], ch_sum[3]/n, "  ← active" if cloth_weight_channel == 3 else ""])
+	_log_setup("[GPUCloth] Vertex color channels (across %d src verts):" % _src_colors.size())
+	_log_setup("           R  min=%.3f  max=%.3f  mean=%.3f%s" % [ch_min[0], ch_max[0], ch_sum[0]/n, "  ← active" if cloth_weight_channel == 0 else ""])
+	_log_setup("           G  min=%.3f  max=%.3f  mean=%.3f%s" % [ch_min[1], ch_max[1], ch_sum[1]/n, "  ← active" if cloth_weight_channel == 1 else ""])
+	_log_setup("           B  min=%.3f  max=%.3f  mean=%.3f%s" % [ch_min[2], ch_max[2], ch_sum[2]/n, "  ← active" if cloth_weight_channel == 2 else ""])
+	_log_setup("           A  min=%.3f  max=%.3f  mean=%.3f%s" % [ch_min[3], ch_max[3], ch_sum[3]/n, "  ← active" if cloth_weight_channel == 3 else ""])
 
 	if n_anchored == 0 and pin_targets.is_empty():
 		push_warning("[GPUCloth] Zero anchored vertices and no pin_targets — cloth will fall freely.")
@@ -1132,7 +1139,7 @@ func _initialize() -> void:
 		pos_data[best_idx*4+3] = 0.0
 		_pin_map.append({marker = marker, particle_idx = best_idx, smoothed_pos = marker_ref_pos})
 	_has_anchors = enable_fishing_line and not _pin_map.is_empty()
-	print("[GPUCloth] Marker pins: %d  fishing-line enabled: %s" % [_pin_map.size(), _has_anchors])
+	_log_setup("[GPUCloth] Marker pins: %d  fishing-line enabled: %s" % [_pin_map.size(), _has_anchors])
 
 	# ── Constraints (welded-space topology, structural + bending) ──
 	# Rest distances must be measured in the simulation's reference frame, not
@@ -1144,7 +1151,7 @@ func _initialize() -> void:
 	# pre-scaled rest size — the cloth blows up even with zero forces.
 	var con_data := _build_mesh_constraints(mesh_to_ref)
 	_constraint_count = con_data.size() / 4
-	print("[GPUCloth] Constraints: %d in %d groups" % [_constraint_count, _constraint_groups.size()])
+	_log_setup("[GPUCloth] Constraints: %d in %d groups" % [_constraint_count, _constraint_groups.size()])
 
 	# ── Discover colliders ──
 	_colliders.clear()
@@ -1176,7 +1183,7 @@ func _initialize() -> void:
 			_build_collider_mesh()
 
 	_collider_count = _colliders.size() + _auto_colliders.size() + _auto_spheres.size()
-	print("[GPUCloth] Colliders: %d manual + %d auto-capsule + %d body-sphere = %d total, plus %d mesh-collider tris" % [
+	_log_setup("[GPUCloth] Colliders: %d manual + %d auto-capsule + %d body-sphere = %d total, plus %d mesh-collider tris" % [
 		_colliders.size(), _auto_colliders.size(), _auto_spheres.size(), _collider_count, _collider_tris.size()])
 
 	# ── Welded-space adjacency (Hazard 1) ──
@@ -1211,7 +1218,7 @@ func _initialize() -> void:
 	_tex_h = ceili(float(_particle_count) / float(_tex_w))
 	_render_tex_w = mini(_raw_render_count, 4096)
 	_render_tex_h = ceili(float(_raw_render_count) / float(_render_tex_w))
-	print("[GPUCloth] Output texture: %dx%d (welded)  Lookup: %dx%d (raw render)" \
+	_log_setup("[GPUCloth] Output texture: %dx%d (welded)  Lookup: %dx%d (raw render)" \
 		% [_tex_w, _tex_h, _render_tex_w, _render_tex_h])
 
 	# Welded-index lookup payload — RGBA32F (only .r used) for sampler2D parity.
@@ -1310,9 +1317,9 @@ func _initialize() -> void:
 			_mesh_instance_node.set_surface_override_material(s, _surf_mat)
 		else:
 			native_surfaces.append(s)
-	print("[GPUCloth] Cloth shader applied to surface(s): %s" % str(cloth_surface_idxs))
+	_log_setup("[GPUCloth] Cloth shader applied to surface(s): %s" % str(cloth_surface_idxs))
 	if not native_surfaces.is_empty():
-		print("[GPUCloth] Surface(s) left with authored materials: %s" % str(native_surfaces))
+		_log_setup("[GPUCloth] Surface(s) left with authored materials: %s" % str(native_surfaces))
 	_surf_mat.set_shader_parameter("tex_width",              _tex_w)
 	_surf_mat.set_shader_parameter("render_tex_width",       _render_tex_w)
 	_surf_mat.set_shader_parameter("skel_to_mesh_transform", mesh_to_ref.affine_inverse())
@@ -1389,7 +1396,7 @@ func _initialize() -> void:
 	init_data["vel_bytes"].resize(_particle_count * 16)
 
 	RenderingServer.call_on_render_thread(_gpu_do_init.bind(init_data))
-	print("[GPUCloth] GPU init queued on render thread.")
+	_log_setup("[GPUCloth] GPU init queued on render thread.")
 
 	_prev_skel_world_pos   = _ref_node.global_position
 	_prev_skel_world_basis = _ref_node.global_transform.basis
@@ -1402,7 +1409,7 @@ func _initialize() -> void:
 	for w_idx in _particle_count:
 		_debug_cloth_weights[w_idx] = cloth_w_data[w_idx * 4]
 
-	print("[GPUCloth] ── CPU initialization complete ───────────────────────────")
+	_log_setup("[GPUCloth] ── CPU initialization complete ───────────────────────────")
 
 
 # ---------------------------------------------------------------------------
@@ -1640,7 +1647,7 @@ func _gpu_do_init(init_data: Dictionary) -> void:
 		_self_collide_push.encode_float(8, self_collide_thickness)
 		_self_collide_push.encode_float(12, collider_friction)
 		_self_collide_push.encode_u32(16, 1)             # is_self = 1
-		print("[GPUCloth] Self-collide wired: %d proxy tris, thickness %.4f m" % [_peer_proxy_tri_count, self_collide_thickness])
+		_log_setup("[GPUCloth] Self-collide wired: %d proxy tris, thickness %.4f m" % [_peer_proxy_tri_count, self_collide_thickness])
 	elif self_collide:
 		push_warning("[GPUCloth] self_collide is enabled but peer_collider_voxel_resolution = 0 (no proxy mesh built) — self-collision disabled. Set peer_collider_voxel_resolution > 0.")
 
@@ -1649,7 +1656,7 @@ func _gpu_do_init(init_data: Dictionary) -> void:
 	# lazily from _gpu_do_simulate on first use — the peer solvers might still
 	# be running their own _gpu_do_init at this point, so their buffers won't
 	# exist yet. Lazy init lets each solver finish independently.
-	print("[GPUCloth] GPU init complete on render thread.")
+	_log_setup("[GPUCloth] GPU init complete on render thread.")
 
 
 # ---------------------------------------------------------------------------
@@ -1726,7 +1733,7 @@ func _gpu_do_warm_start() -> void:
 	_dispatch_output_passes(cl, groups, -1.0 if flip_normals else 1.0)
 
 	_rd.compute_list_end()
-	print("[GPUCloth] Warm start complete.")
+	_log_setup("[GPUCloth] Warm start complete.")
 
 
 # ---------------------------------------------------------------------------
@@ -2456,7 +2463,7 @@ func _build_adjacency() -> Dictionary:
 		list.append_array(vert_tris[v])
 		offset += vert_tris[v].size()
 
-	print("[GPUCloth] Adjacency list: %d entries for %d welded particles." % [list.size(), _particle_count])
+	_log_setup("[GPUCloth] Adjacency list: %d entries for %d welded particles." % [list.size(), _particle_count])
 	return {counts = counts, offsets = offsets, list = list}
 
 
@@ -2562,7 +2569,7 @@ func _build_auto_colliders() -> void:
 		var v_bone_local: Vector3 = body_skin.get_bind_pose(bind_i) * b_verts[v]
 		bone_verts[bone_idx].append(v_bone_local)
 	if skipped_split > 0:
-		print("[GPUCloth] Skipped %d body verts with split weights (heaviest < %.2f). Lower auto_collider_dominance_threshold if too few bones qualify." % [
+		_log_setup("[GPUCloth] Skipped %d body verts with split weights (heaviest < %.2f). Lower auto_collider_dominance_threshold if too few bones qualify." % [
 			skipped_split, auto_collider_dominance_threshold])
 
 	# ── Sphere cloud (optional, additive on top of capsules) ──
@@ -2603,7 +2610,7 @@ func _build_auto_colliders() -> void:
 				radius = body_sphere_radius,
 			})
 			n_spheres += 1
-		print("[GPUCloth] Body sphere cloud: %d spheres at LOD %d (step %d, %d skipped split-weight, radius %.3f m)" % [
+		_log_setup("[GPUCloth] Body sphere cloud: %d spheres at LOD %d (step %d, %d skipped split-weight, radius %.3f m)" % [
 			n_spheres, body_sphere_lod, step, n_skipped_sphere, body_sphere_radius])
 
 	# LOD thresholds — minimum number of verts a bone must own to get a capsule.
@@ -2684,12 +2691,12 @@ func _build_auto_colliders() -> void:
 			radius = radius,
 		})
 		n_built += 1
-		print("[GPUCloth]   capsule for bone '%s' (idx %d) → '%s': %d verts (%d in-range, percentile %.2f), radius %.4f m" % [
+		_log_setup("[GPUCloth]   capsule for bone '%s' (idx %d) → '%s': %d verts (%d in-range, percentile %.2f), radius %.4f m" % [
 			_skeleton_node.get_bone_name(bone_idx), bone_idx,
 			_skeleton_node.get_bone_name(best_child) if best_child >= 0 else "<self>",
 			verts_here.size(), perp_sqs.size(), auto_collider_radius_percentile, radius])
 
-	print("[GPUCloth] Auto-colliders: built %d capsules (LOD %d, threshold %d verts)" % [
+	_log_setup("[GPUCloth] Auto-colliders: built %d capsules (LOD %d, threshold %d verts)" % [
 		n_built, auto_collider_lod, weight_threshold])
 
 
@@ -2846,7 +2853,7 @@ func _build_collider_mesh() -> void:
 			continue
 		_collider_tris.append(tri_verts)
 
-	print("[GPUCloth] Mesh collider: %d source tris → %d after decimation (voxel res %d, %d dropped degenerate)" % [
+	_log_setup("[GPUCloth] Mesh collider: %d source tris → %d after decimation (voxel res %d, %d dropped degenerate)" % [
 		src_tri_count, _collider_tris.size(), body_collider_voxel_resolution, dropped])
 
 
@@ -2968,7 +2975,7 @@ func _build_peer_proxy_indices() -> PackedInt32Array:
 		# No decimation requested — peers will fall back to the full welded
 		# index buffer in _ensure_peer_uniform_sets. Return empty so we don't
 		# pay for an unused proxy buffer.
-		print("[GPUCloth] Peer proxy: decimation disabled (voxel_resolution = 0) — peers will bind full %d-tri mesh." % (_welded_indices.size() / 3))
+		_log_setup("[GPUCloth] Peer proxy: decimation disabled (voxel_resolution = 0) — peers will bind full %d-tri mesh." % (_welded_indices.size() / 3))
 		return PackedInt32Array()
 
 	# Mesh AABB → voxel size along the longest axis.
@@ -3036,7 +3043,7 @@ func _build_peer_proxy_indices() -> PackedInt32Array:
 		deduped.push_back(a); deduped.push_back(b); deduped.push_back(c)
 
 	var reps: int = cell_to_rep.size()
-	print("[GPUCloth] Peer proxy: %d welded verts → %d reps (voxel res %d), %d source tris → %d proxy tris (%d degenerate, %d duplicate)" % [
+	_log_setup("[GPUCloth] Peer proxy: %d welded verts → %d reps (voxel res %d), %d source tris → %d proxy tris (%d degenerate, %d duplicate)" % [
 		n_p, reps, peer_collider_voxel_resolution,
 		src_tri_count, deduped.size() / 3, dropped, dup_dropped])
 	return deduped
@@ -3095,7 +3102,7 @@ func _ensure_peer_uniform_sets() -> void:
 			push = push,
 		})
 		var src_tag := "proxy" if peer._peer_proxy_tri_count > 0 else "full"
-		print("[GPUCloth] Peer cloth collider wired: %s (%d tris, %s) — both collide + sanitize" % [peer.name, peer_idx_tri_count, src_tag])
+		_log_setup("[GPUCloth] Peer cloth collider wired: %s (%d tris, %s) — both collide + sanitize" % [peer.name, peer_idx_tri_count, src_tag])
 
 
 # Per-frame: skin each collider triangle's verts (single-bone dominant skinning,
@@ -3207,7 +3214,7 @@ func _port_standard_material(target: ShaderMaterial, src: StandardMaterial3D) ->
 			target.set_shader_parameter("ao_channel", mini(int(src.ao_texture_channel), 3))
 			target.set_shader_parameter("ao_light_affect", src.ao_light_affect)
 			ported.append("ao_texture(ch=%d)" % src.ao_texture_channel)
-	print("[GPUCloth] Auto-ported StandardMaterial3D → cloth_surface_textured: %s" % ", ".join(ported))
+	_log_setup("[GPUCloth] Auto-ported StandardMaterial3D → cloth_surface_textured: %s" % ", ".join(ported))
 
 
 # ---------------------------------------------------------------------------

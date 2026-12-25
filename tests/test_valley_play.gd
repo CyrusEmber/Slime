@@ -3,6 +3,7 @@ extends SceneTree
 const Entry := preload("res://scenes/play_test.tscn")
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 const Plan := Rules.Valley
+const Region := preload("res://scripts/pcg/valley_region.gd")
 const Shore := preload("res://scripts/environment/island_props.gd")
 
 var _passed := true
@@ -45,10 +46,17 @@ func _run() -> void:
 	_check(region.cells.size() == 64 and region.places.size() == 6, "all cells and the six sites")
 	_check(_issues.is_empty(), "sparse or overlapping collision compounds: %s" % str(_issues))
 	_check(region.passages.size() == 2, "mine and submerged passages")
+	_check(not region.find_children("MountainOcclusion", "OccluderInstance3D", true, false).is_empty(),
+			"upland terrain occluders")
+	_check(not region.find_children("BuildingOcclusion", "OccluderInstance3D", true, false).is_empty(),
+			"valley structural occluders")
+	_check(not _island.course.colony.kingdom.find_children("BuildingOcclusion", "OccluderInstance3D", true, false).is_empty(),
+			"city structural occluders")
 	_cover_contacts(region)
 	_tree_partitions()
 	_deck_contacts(region)
 	if RenderingServer.get_rendering_device():
+		_city_batches()
 		_structures(region)
 	_check(_island.course.resources._over_water(Vector3(_world.field.lakes[0].x, 0, _world.field.lakes[0].y)),
 			"resources can hydrate at the head lake")
@@ -123,7 +131,7 @@ func _collect(bag: Node3D, item: RigidBody3D) -> bool:
 	sphere.radius = 0.49
 	var body := PhysicsShapeQueryParameters3D.new()
 	body.shape = sphere
-	body.collision_mask = 1
+	body.collision_mask = PhysicsLayers.WORLD
 	# Stand alongside the item or on its supporting crate. Leave line of
 	# sight, capacity, reach and the actual input to the game.
 	for radius in [0.63, 0.30]:
@@ -132,7 +140,7 @@ func _collect(bag: Node3D, item: RigidBody3D) -> bool:
 			var at := p + Vector3.BACK.rotated(Vector3.UP, step * TAU / 12.0) * float(radius)
 			body.exclude = [_state.body.body_rid()]
 			var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.94,
-					at + Vector3.DOWN * 1.25, 1, body.exclude)
+					at + Vector3.DOWN * 1.25, PhysicsLayers.WORLD, body.exclude)
 			var hit := space.intersect_ray(ray)
 			if hit.is_empty() or hit.normal.y < 0.65:
 				continue
@@ -225,6 +233,15 @@ func _cover_contacts(region: Node3D) -> void:
 	var shapes := {}
 	var solids := 0
 	var batches := 0
+	for species in ["grass", "bloom", "reed", "hedge", "fern"]:
+		var source: ArrayMesh = region.cover._recipes[species].mesh
+		var imported := ImporterMesh.from_mesh(source)
+		_check(imported.get_surface_lod_count(0) == 2, species + " has two reduced buffers")
+		var previous := source.surface_get_array_index_len(0)
+		for level in imported.get_surface_lod_count(0):
+			var count := imported.get_surface_lod_indices(0, level).size()
+			_check(count > 0 and count < previous and count % 3 == 0, species + " reduces geometry")
+			previous = count
 	for key: Vector2i in region.cells:
 		var host: Node3D = region.cells[key].get_node_or_null("Cover")
 		if not host:
@@ -243,6 +260,9 @@ func _cover_contacts(region: Node3D) -> void:
 				batch = node.multimesh
 				species = node.name.to_lower()
 				index = 0
+				if region.cover._recipes[species].grass:
+					_check(node.visibility_range_end >= 56.0 and node.visibility_range_end_margin > 0.0,
+							"ground cover has distance culling with hysteresis")
 				if region.cover._recipes[species].solid:
 					batches += batch.instance_count
 				continue
@@ -465,6 +485,28 @@ func _tree_partitions() -> void:
 	host.free()
 
 
+func _city_batches() -> void:
+	var city: Node3D = _island.course.colony.kingdom
+	var bound := 0
+	for host in [city._ground, city._ground.get_node_or_null("Courtyard")]:
+		if not host:
+			continue
+		var motion = city._motion if host == city._ground else city._courtyard_motion
+		var used := {}
+		for joint in motion.joints:
+			for piece in joint.pieces:
+				var node := host.get_node(piece.group) as MultiMeshInstance3D
+				var slot := [piece.mesh, piece.index]
+				_check(not used.has(slot) and node.multimesh == piece.mesh, "unique district joint")
+				used[slot] = true
+				if "__" in piece.group:
+					bound += 1
+					var actual: Transform3D = piece.mesh.get_instance_transform(piece.index)
+					_check(actual.is_equal_approx(joint.pose * piece.local), "district joint pose")
+	_check(bound > 0, "animated pieces in district batches")
+	print("VALLEY district joints=", bound)
+
+
 func _forest_bounds(forest: Node3D) -> void:
 	for key in forest._batches:
 		var node: MultiMeshInstance3D = forest._batches[key]
@@ -502,6 +544,19 @@ func _structures(region: Node3D) -> void:
 						moving[piece.mesh] = {}
 					moving[piece.mesh][piece.index] = true
 		var expected := {}
+		# Buildings live below a nested mesh layer. Rebuild their solid-only
+		# recipe, including furniture, independently of the live physics bodies.
+		if host.has_meta("site"):
+			var site: Dictionary = host.get_meta("site")
+			var kit: Region.Kit
+			if site.kind in ["mill", "timber", "pottery"]:
+				kit = Region.Village.new()
+				kit.village(site, true)
+			else:
+				kit = Region.Landmark.new()
+				kit.landmark(site, _world.field, true)
+			for chunk in kit.buildings.solid_chunks():
+				_triangles(expected, chunk)
 		var actual := {}
 		for node in host.get_children():
 			if node is StaticBody3D:
@@ -555,7 +610,7 @@ func _deck_contacts(region: Node3D) -> void:
 		for side: int in [-1, 1]:
 			var face := shape.global_position + normal * side * 0.09
 			var step := normal * side * 0.04
-			var probe := PhysicsRayQueryParameters3D.create(face + step, face - step, 1)
+			var probe := PhysicsRayQueryParameters3D.create(face + step, face - step, PhysicsLayers.WORLD)
 			var hit := space.intersect_ray(probe)
 			# At the quay the first plank is bedded into the bank, and a
 			# loading crane rests on the last one. Isolate the deck itself.
@@ -572,6 +627,24 @@ func _deck_contacts(region: Node3D) -> void:
 
 
 func _ground() -> void:
+	var ground := preload("res://scripts/pcg/valley_ground.gd").new()
+	for indices: PackedInt32Array in ground._lods.values():
+		var used := {}
+		var area := 0
+		for i in range(0, indices.size(), 3):
+			var points: Array[Vector2i] = []
+			for j in 3:
+				var k := indices[i + j]
+				used[k] = true
+				points.append(Vector2i(k % ground.ROW, k / ground.ROW))
+			var u := points[1] - points[0]
+			var v := points[2] - points[0]
+			_check(u.x * v.y > u.y * v.x, "terrain winding")
+			area += u.x * v.y - u.y * v.x
+		_check(area == 2 * ground.STEPS * ground.STEPS and indices.size() < ground._indices.size(), "terrain coverage")
+		for i in ground.ROW:
+			_check(used.has(i) and used.has(ground.STEPS * ground.ROW + i)
+					and used.has(i * ground.ROW) and used.has(i * ground.ROW + ground.STEPS), "terrain seam")
 	var space := root.world_3d.direct_space_state
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2485
@@ -588,7 +661,7 @@ func _ground() -> void:
 		if h <= _world.field.water_level + Plan.Field.DEEP + 0.01:
 			continue
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
-				Vector3(p.x, 52, p.y), Vector3(p.x, _world.field.water_level + Plan.Field.DEEP - 1, p.y), 1))
+				Vector3(p.x, 52, p.y), Vector3(p.x, _world.field.water_level + Plan.Field.DEEP - 1, p.y), PhysicsLayers.WORLD))
 		if hit.is_empty():
 			holes += 1
 			continue
@@ -605,7 +678,7 @@ func _clearance() -> void:
 	ball.radius = 0.41
 	var probe := PhysicsShapeQueryParameters3D.new()
 	probe.shape = ball
-	probe.collision_mask = 1
+	probe.collision_mask = PhysicsLayers.WORLD
 	var obstacles := {}
 	var samples := 0
 	for path in _world.routes.roads:

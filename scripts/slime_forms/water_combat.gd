@@ -60,7 +60,7 @@ func _body_changed(id: String, body: Node3D) -> void:
 	_pounce_left = 0.0
 	if id == "primitive":
 		_primitive = body.get_node("Slime")
-		_primitive.collision_mask |= Cap.SOLID_LAYER
+		_primitive.collision_mask |= PhysicsLayers.IMPACT_SOLID
 		_primitive.pounced.connect(_start_pounce)
 	if id == "water":
 		_body_frame = Engine.get_physics_frames()
@@ -110,7 +110,7 @@ func _pounce_contacts(delta: float) -> void:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _pounce_shape
 	query.transform.origin = center
-	query.collision_mask = Cap.LAYER
+	query.collision_mask = PhysicsLayers.TARGET
 	query.collide_with_bodies = false
 	query.collide_with_areas = true
 	query.exclude = _pounce_hits
@@ -126,7 +126,7 @@ func _pounce_contacts(delta: float) -> void:
 	var damage := target.impact_damage(_primitive.total_mass, speed, hit.normal)
 	if damage <= 0.0:
 		return
-	var ray := PhysicsRayQueryParameters3D.create(center, hit.point, 1, [_player.body.body_rid()])
+	var ray := PhysicsRayQueryParameters3D.create(center, hit.point, PhysicsLayers.WORLD, [_player.body.body_rid()])
 	if not space.intersect_ray(ray).is_empty():
 		return
 	target.impact_hit(damage, -hit.normal)
@@ -144,7 +144,7 @@ func _sync_rinse_target() -> void:
 	if active and not is_instance_valid(_rinse_target):
 		_rinse_target = RinseTarget.new()
 		_rinse_target.oil = oil
-		_rinse_target.collision_mask = 0
+		_rinse_target.collision_mask = PhysicsLayers.NONE
 		_rinse_target.monitoring = false
 		var collider := CollisionShape3D.new()
 		var sphere := SphereShape3D.new()
@@ -155,7 +155,7 @@ func _sync_rinse_target() -> void:
 	if is_instance_valid(_rinse_target):
 		_rinse_target.position = home._body.position
 		_rinse_target.scale = Vector3.ONE * home._radius
-		_rinse_target.collision_layer = Cap.LAYER if active else 0
+		_rinse_target.collision_layer = PhysicsLayers.TARGET if active else PhysicsLayers.NONE
 
 
 func _physics_process(delta: float) -> void:
@@ -205,7 +205,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _trace(start: Vector3, end: Vector3) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(start, end, 1 | Cap.LAYER)
+	var query := PhysicsRayQueryParameters3D.create(start, end, PhysicsLayers.WORLD_AND_TARGET)
 	query.collide_with_areas = true
 	query.hit_from_inside = true
 	return get_world_3d().direct_space_state.intersect_ray(query)

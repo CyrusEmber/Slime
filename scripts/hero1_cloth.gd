@@ -300,6 +300,7 @@ func fit(model: Node3D) -> void:
 
 func start_cape() -> void:
 	cape = GPUClothSolver.new()
+	cape.log_setup = OS.is_stdout_verbose()
 	_last_position = global_position
 	cape.substeps = 3
 	cape.solver_iterations = 6

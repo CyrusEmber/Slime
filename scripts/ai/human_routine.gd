@@ -28,7 +28,7 @@ static func audible(listener: Node3D, source: Vector3, reach: float) -> bool:
 	var ear := listener.global_position + Vector3.UP * 1.25
 	if ear.distance_squared_to(source) > reach * reach:
 		return false
-	var ray := PhysicsRayQueryParameters3D.create(ear, source, 1)
+	var ray := PhysicsRayQueryParameters3D.create(ear, source, PhysicsLayers.WORLD)
 	return listener.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
@@ -39,10 +39,10 @@ static func walkable(host: Node3D, start: Vector3, target: Vector3) -> Vector3:
 	var ahead := a.direction_to(b) * 0.28
 	for height in [0.42, 1.24]:
 		var lift: Vector3 = Vector3.UP * height
-		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(a + lift, b + ahead + lift, 1)).is_empty():
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(a + lift, b + ahead + lift, PhysicsLayers.WORLD)).is_empty():
 			return Vector3.INF
 	var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
-			b + Vector3.UP * 0.26, b - Vector3.UP * 0.32, 1))
+			b + Vector3.UP * 0.26, b - Vector3.UP * 0.32, PhysicsLayers.WORLD))
 	if floor_hit.is_empty() or floor_hit.normal.y < 0.72:
 		return Vector3.INF
 	return host.to_local(floor_hit.position)

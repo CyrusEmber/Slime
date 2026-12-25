@@ -32,18 +32,19 @@ class Resident extends "res://scripts/slime_forms/impact_target.gd":
 	var rest := 0.0
 	var brain: BTPlayer
 	var ai: Selector
+	var lod := preload("res://scripts/ai/actor_lod.gd").new()
 	var encounter := Encounter.new()
 
 	func water_hit(amount: int, _direction: Vector3) -> void:
 		impact_hit(amount, _direction)
 
 	func impact_hit(amount: float, _direction: Vector3) -> void:
-		if rest > 0 or collision_layer == 0:
+		if rest > 0 or collision_layer == PhysicsLayers.NONE:
 			return
 		health = maxf(0.0, health - amount)
 		if health == 0:
 			rest = 9.0
-			collision_layer = 0
+			collision_layer = PhysicsLayers.NONE
 			set_solid(false)
 			staggered.emit()
 
@@ -119,6 +120,7 @@ func _solid(at: Vector3, size: Vector3, surface: StringName = &"rock") -> void:
 	if _player == null:
 		return
 	var body := StaticBody3D.new()
+	body.collision_layer = PhysicsLayers.SOLID_WORLD
 	body.set_meta(&"surface_material", surface)
 	body.position = at
 	add_child(body)
@@ -182,6 +184,7 @@ func _build_camp(city := false, detail := 0) -> Architecture:
 				var span := (threshold.basis * Vector3(home.door.x, 0, depth)).abs()
 				_mark_cells(threshold * (Vector3.BACK * (depth / 2)), Vector2(span.x, span.z), true)
 		var rooms := StaticBody3D.new()
+		rooms.collision_layer = PhysicsLayers.SOLID_WORLD
 		rooms.name = "BuildingCollision"
 		add_child(rooms)
 		for faces in kit.buildings.solid_chunks():
@@ -241,8 +244,8 @@ func _person(model: PackedScene, path: Array) -> void:
 	if _patrol_grid:
 		path = path.map(_patrol_stop)
 	var body := Resident.new()
-	body.collision_layer = 0
-	body.collision_mask = 0
+	body.collision_layer = PhysicsLayers.NONE
+	body.collision_mask = PhysicsLayers.NONE
 	body.monitoring = false
 	var hitbox := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -282,6 +285,7 @@ func _person(model: PackedScene, path: Array) -> void:
 	sign.text = "!"
 	sign.hide()
 	body.encounter.attach(body, Encounter.Kind.HUMAN, 1.22)
+	body.add_child(body.lod)
 	body.brain = Brain.attach(body, RESIDENT_TREE, self)
 	var person := {"body": body, "anim": player, "bow": model == BOW, "path": path, "index": 1, "sign": sign,
 			"contact": contact, "shown_health": 0, "shift": people.size(), "duty": &"patrol",
@@ -313,11 +317,23 @@ func _update_people(delta: float) -> void:
 		var body: Resident = person.body
 		if not body.can_process():
 			continue
-		body.collision_layer = 512 if body.rest <= 0 and _inside and _on_duty(body) else 0
+		body.collision_layer = PhysicsLayers.TARGET if body.rest <= 0 and _inside and _on_duty(body) else PhysicsLayers.NONE
 		var before := body.global_position
 		body.encounter.visible = body.rest <= 0.0
-		body.encounter.sense(delta, body.encounter.visible and can_watch(person))
-		body.brain.update(delta)
+		var routine: bool = not _inside and body.rest <= 0.0 and person.state == "patrol" \
+				and _caster != person and body.recoil.is_zero_approx() and not _patrol_interrupted()
+		var decide := body.lod.begin(delta, _center, not routine)
+		body.encounter.sense(delta, body.encounter.visible and can_watch(person), not body.lod.near)
+		var anim: AnimationPlayer = person.anim
+		var manual := body.lod.pose_interval > 0.0
+		if manual != (anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL):
+			anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if manual \
+					else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+		var changed: bool = body.encounter.interested() or body.ai.current not in [&"Patrol", &"Break"] \
+				or (body.ai.current == &"Break") != (person.duty != &"patrol")
+		body.lod.tick_tree(body.brain, body.ai, delta, decide or changed)
+		if manual and body.lod.pose_due:
+			anim.advance(body.lod.pose_delta)
 		body.walk_velocity = (body.global_position - before) / delta
 	if _inside and _resources.outing != null and _resources.outing.adult != null:
 		_resources.outing.assist(people, _center)
@@ -325,6 +341,10 @@ func _update_people(delta: float) -> void:
 		_advance_arrow(delta)
 	if not _caster.is_empty() and _caster.body.can_process():
 		_attack(delta)
+
+
+func _patrol_interrupted() -> bool:
+	return false
 
 
 func _on_duty(body: Resident) -> bool:
@@ -396,9 +416,9 @@ func _advance_arrow(delta: float) -> void:
 	# if the arrow crosses the entire soft body between physics frames.
 	var start := _arrow.global_position
 	var end := start + _flight * delta
-	var ray := PhysicsRayQueryParameters3D.create(start, end, Contact.WORLD_AND_PLAYER)
+	var ray := PhysicsRayQueryParameters3D.create(start, end, PhysicsLayers.WORLD_AND_PLAYER)
 	if _reflected:
-		ray.collision_mask = 1 | 512
+		ray.collision_mask = PhysicsLayers.WORLD_AND_TARGET
 		ray.collide_with_areas = true
 	ray.hit_from_inside = true
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
@@ -441,7 +461,7 @@ func sees_player(person: Dictionary) -> bool:
 	var radius := float(_settings.leave_m if person.state == "alert" else _settings.notice_m)
 	if not _inside or not _on_duty(body) or eye.distance_squared_to(_center) > radius * radius:
 		return false
-	var query := PhysicsRayQueryParameters3D.create(eye, _center, 1)
+	var query := PhysicsRayQueryParameters3D.create(eye, _center, PhysicsLayers.WORLD)
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 

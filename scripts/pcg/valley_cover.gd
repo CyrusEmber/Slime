@@ -13,9 +13,25 @@ var _keys := {}
 var _material: ShaderMaterial
 var _grass: ShaderMaterial
 var _library: RefCounted
+var _prepared := {}
 
 
-func sync(plan: RefCounted, cells: Dictionary, library: RefCounted, physics: bool, dirty: Dictionary) -> void:
+func prepare(plan: RefCounted) -> void:
+	harvest = forage(plan)
+	for z in Plan.COUNT:
+		for x in Plan.COUNT:
+			var key := Vector2i(x, z)
+			var bounds := Plan.cell_bounds(key)
+			if not bounds.intersects(Field.RECT):
+				continue
+			var masks := _masks(plan, bounds)
+			var kinds := {}
+			var groups := placements(plan.valley, key, bounds.position, masks, kinds, ["canopy", "understory"])
+			_prepared[key] = [groups, kinds]
+
+
+func sync(plan: RefCounted, cells: Dictionary, library: RefCounted, physics: bool, dirty: Dictionary,
+		scheduler: Node = null) -> void:
 	_library = library
 	if _recipes.is_empty():
 		_recipes = Flora.recipes()
@@ -24,8 +40,14 @@ func sync(plan: RefCounted, cells: Dictionary, library: RefCounted, physics: boo
 	counts.clear()
 	habitats.clear()
 	var world: Plan = plan.valley
-	harvest = forage(plan)
-	for key: Vector2i in cells:
+	if _prepared.is_empty():
+		harvest = forage(plan)
+	var keys := cells.keys()
+	if scheduler:
+		keys.sort_custom(func(a, b):
+			return scheduler.nearer(Plan.cell_bounds(a).get_center(), Plan.cell_bounds(b).get_center()))
+	var batch_start := Time.get_ticks_usec()
+	for key: Vector2i in keys:
 		var bounds := Plan.cell_bounds(key)
 		if not bounds.intersects(Field.RECT):
 			continue
@@ -39,7 +61,10 @@ func sync(plan: RefCounted, cells: Dictionary, library: RefCounted, physics: boo
 			host = Node3D.new()
 			host.name = "Cover"
 			cell.add_child(host)
-			_cell(world, host, key, bounds.position, masks, physics)
+			_cell(world, host, key, bounds.position, masks, physics, scheduler)
+			if scheduler and scheduler.batch_due(batch_start):
+				await scheduler.phase()
+				batch_start = Time.get_ticks_usec()
 		for species: String in host.get_meta("counts"):
 			counts[species] = counts.get(species, 0) + host.get_meta("counts")[species]
 		for id: int in host.get_meta("habitats"):
@@ -72,7 +97,8 @@ func _masks(plan: RefCounted, bounds: Rect2) -> Array[Dictionary]:
 	return masks
 
 
-func placements(world: Plan, key: Vector2i, corner: Vector2, masks: Array[Dictionary], kinds: Dictionary) -> Dictionary:
+func placements(world: Plan, key: Vector2i, corner: Vector2, masks: Array[Dictionary], kinds: Dictionary,
+		layers := ["canopy", "understory", "verge"]) -> Dictionary:
 	var field := world.field
 	var trees := Batch.tree_recipes(_library) if world.mainland else null
 	var groups := {}
@@ -83,7 +109,7 @@ func placements(world: Plan, key: Vector2i, corner: Vector2, masks: Array[Dictio
 	patches.frequency = 0.25
 	for id: String in _recipes:
 		groups[id] = [] as Array[Transform3D]
-	for layer in ["canopy", "understory", "verge"]:
+	for layer in layers:
 		var rng := world.stream(layer, key)
 		var canopy: bool = layer == "canopy"
 		var verge: bool = layer == "verge"
@@ -140,6 +166,11 @@ func placements(world: Plan, key: Vector2i, corner: Vector2, masks: Array[Dictio
 						var flowers := patch + 0.28 * variety > (0.30 if verge else 0.51)
 						species = "bloom" if flowers and y > 0.52 else "grass"
 						scale = (0.78 + 0.82 * variety) * (1.0 + 0.32 * patch)
+						if not verge and habitat == Field.Habitat.WOODS and species == "grass":
+							if patch > -0.08 and variety > 0.49:
+								species = "fern"
+							else:
+								scale *= 0.73
 				if species.is_empty() or _excluded(at, species, masks):
 					continue
 				if canopy and _near_lane(field, at, scale * 1.2):
@@ -150,7 +181,7 @@ func placements(world: Plan, key: Vector2i, corner: Vector2, masks: Array[Dictio
 					yaw = atan2(-gradient.x, -gradient.y) + sin(yaw) * 0.41
 				var basis := Basis(Vector3.UP, yaw)
 				var place := Vector3(pos.x, height, pos.y)
-				if stone or species in ["hedge", "grass", "bloom"]:
+				if stone or species in ["hedge", "grass", "bloom", "fern"]:
 					var normal := Vector3(-gradient.x, 1, -gradient.y).normalized()
 					basis = Basis(Quaternion(Vector3.UP, normal)) * basis
 					place -= normal * scale * (0.11 if stone else 0.023)
@@ -167,12 +198,29 @@ func placements(world: Plan, key: Vector2i, corner: Vector2, masks: Array[Dictio
 	return groups
 
 
-func _cell(world: Plan, host: Node3D, key: Vector2i, corner: Vector2, masks: Array[Dictionary], physics: bool) -> void:
+func _cell(world: Plan, host: Node3D, key: Vector2i, corner: Vector2, masks: Array[Dictionary],
+		physics: bool, scheduler: Node = null) -> void:
 	var kinds := {}
-	var groups := placements(world, key, corner, masks, kinds)
+	# Verge has an independent cell stream and only yields decorative plants.
+	# Skip the 80 x 80 lane search entirely until the cell approaches.
+	if scheduler and scheduler.near_landing(Plan.cell_bounds(key).get_center()):
+		scheduler = null
+	var groups: Dictionary
+	if _prepared.has(key):
+		groups = _prepared[key][0]
+		kinds = _prepared[key][1]
+		_prepared.erase(key)
+		if not scheduler:
+			var verge := placements(world, key, corner, masks, kinds, ["verge"])
+			for id in verge:
+				groups[id].append_array(verge[id])
+	else:
+		groups = placements(world, key, corner, masks, kinds,
+				["canopy", "understory"] if scheduler else ["canopy", "understory", "verge"])
 	var totals := {}
 	var obstacles := PackedVector3Array()
 	var trees: Array[Dictionary] = []
+	var detail := {}
 	for id: String in groups:
 		var poses: Array[Transform3D] = groups[id]
 		if poses.is_empty():
@@ -189,18 +237,14 @@ func _cell(world: Plan, host: Node3D, key: Vector2i, corner: Vector2, masks: Arr
 				trees.append({"asset": id, "seed": hash(at), "transform": pose})
 			continue
 		var recipe: Dictionary = _recipes[id]
-		var data := PackedColorArray()
-		if recipe.grass:
-			data.resize(poses.size())
-			data.fill(Color(0, 0, 1, 0))
-		var mesh := Batch.build(recipe.mesh, _grass if recipe.grass else _material, poses, PackedColorArray(), data)
-		mesh.name = id.capitalize()
-		mesh.layers |= preload("res://scripts/environment/island_props.gd").SHORE_MASK
-		mesh.extra_cull_margin = 0.25
-		host.add_child(mesh)
+		if scheduler and recipe.grass and not recipe.solid:
+			detail[id] = poses
+			continue
+		_attach_mesh(host, id, poses, physics)
 		if physics and recipe.solid:
 			for pose in poses:
 				var body := StaticBody3D.new()
+				body.collision_layer = PhysicsLayers.SOLID_WORLD
 				body.set_meta(&"surface_material", &"rock" if id in Flora.STONES else &"wood")
 				body.transform = Transform3D(pose.basis.orthonormalized(), pose.origin)
 				var shape := CollisionShape3D.new()
@@ -217,6 +261,48 @@ func _cell(world: Plan, host: Node3D, key: Vector2i, corner: Vector2, masks: Arr
 	host.set_meta("counts", totals)
 	host.set_meta("wildlife_obstacles", obstacles)
 	host.set_meta("habitats", kinds)
+	if scheduler:
+		scheduler.queue_detail(Plan.cell_bounds(key).get_center(),
+				_attach_detail.bind(host, detail, world, key, corner, masks))
+
+
+func _attach_detail(host: Node3D, groups: Dictionary, world: Plan, key: Vector2i,
+		corner: Vector2, masks: Array[Dictionary]) -> void:
+	if not is_instance_valid(host) or not host.is_inside_tree():
+		return
+	var kinds := {}
+	var verge := placements(world, key, corner, masks, kinds, ["verge"])
+	var totals: Dictionary = host.get_meta("counts")
+	var local: Dictionary = host.get_meta("habitats")
+	for id: String in verge:
+		if verge[id].is_empty():
+			continue
+		if not groups.has(id):
+			groups[id] = [] as Array[Transform3D]
+		groups[id].append_array(verge[id])
+		totals[id] = groups[id].size()
+		counts[id] = counts.get(id, 0) + verge[id].size()
+	for id: int in kinds:
+		local[id] = local.get(id, 0) + kinds[id]
+		habitats[id] = habitats.get(id, 0) + kinds[id]
+	for id: String in groups:
+		_attach_mesh(host, id, groups[id], true)
+
+
+func _attach_mesh(host: Node3D, id: String, poses: Array[Transform3D], physics: bool) -> void:
+	var recipe: Dictionary = _recipes[id]
+	var data := PackedColorArray()
+	if recipe.grass:
+		data.resize(poses.size())
+		data.fill(Color(0, 0, 1, 0))
+	var mesh := Batch.build(recipe.mesh, _grass if recipe.grass else _material, poses, PackedColorArray(), data)
+	mesh.name = id.capitalize()
+	mesh.layers |= preload("res://scripts/environment/island_props.gd").SHORE_MASK
+	mesh.extra_cull_margin = 0.25
+	if recipe.grass and physics:
+		mesh.visibility_range_end = 56.0 + mesh.multimesh.get_aabb().size.length() * 0.5
+		mesh.visibility_range_end_margin = 5.0
+	host.add_child(mesh)
 
 
 static func _excluded(at: Vector2, species: String, masks: Array[Dictionary]) -> bool:

@@ -60,6 +60,7 @@ func rebuild(profile: Dictionary, sites: Array[Dictionary], library: RefCounted,
 		batch.add_child(lamp)
 	if playable:
 		var body := StaticBody3D.new()
+		body.collision_layer = PhysicsLayers.SOLID_WORLD
 		batch.add_child(body)
 		for faces in kit.solid_chunks():
 			var shape := ConcavePolygonShape3D.new()

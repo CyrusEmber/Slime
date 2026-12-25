@@ -457,6 +457,30 @@ msgstr "Damping"
 msgid "Damping Coefficient"
 msgstr "Damping Coefficient"
 
+msgid "AI  %d    Near  %d    Poses off  %d    %d decisions/s    %.2f ms/step"
+msgstr "AI  %d    Near  %d    Poses off  %d    %d decisions/s    %.2f ms/step"
+
+msgid "Active actors, nearby actors and paused poses. Time covers selection and its action on decision steps."
+msgstr "Active actors, nearby actors and paused poses. Time covers selection and its action on decision steps."
+
+msgid "Occlusion On"
+msgstr "Occlusion On"
+
+msgid "Occlusion Off"
+msgstr "Occlusion Off"
+
+msgid "Show occluders"
+msgstr "Show occluders"
+
+msgid "Hide occluders"
+msgstr "Hide occluders"
+
+msgid "Cyan terrain and orange structures. Hide the overlay before profiling."
+msgstr "Cyan terrain and orange structures. Hide the overlay before profiling."
+
+msgid "Debug"
+msgstr "Debug"
+
 msgid "Defaults"
 msgstr "Defaults"
 
@@ -532,11 +556,11 @@ msgstr "F7 Play · Restart for kingdom map"
 msgid "FOOD"
 msgstr "FOOD"
 
-msgid "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms"
-msgstr "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms"
+msgid "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s"
+msgstr "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s"
 
-msgid "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms"
-msgstr "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms"
+msgid "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --"
+msgstr "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --"
 
 msgid "FRUIT"
 msgstr "FRUIT"
@@ -702,6 +726,9 @@ msgstr "Gusts"
 
 msgid "H stores an item. Y takes it back."
 msgstr "H stores an item. Y takes it back."
+
+msgid "Show overhead text on characters and objects."
+msgstr "Show overhead text on characters and objects."
 
 msgid "HUD"
 msgstr "HUD"

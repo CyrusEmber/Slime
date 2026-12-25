@@ -14,6 +14,7 @@ var dangerous := false
 var target: Node3D
 var threat := Vector3.INF
 var _scan := 0.0
+var _staggered := false
 var _left := 0.0
 var _cooldown := 0.0
 var _answered := false
@@ -40,7 +41,7 @@ func answer() -> bool:
 	return true
 
 
-func sense(delta: float, attentive := true) -> void:
+func sense(delta: float, attentive := true, remote := false) -> void:
 	_left = maxf(0.0, _left - delta)
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_scan -= delta
@@ -53,6 +54,10 @@ func sense(delta: float, attentive := true) -> void:
 	if _scan > 0.0:
 		return
 	_scan = SAMPLE_SECONDS
+	# First scan stays immediate. Shorten only the first remote interval.
+	if remote and not _staggered:
+		_staggered = true
+		_scan *= float(1 + get_instance_id() % 8) / 8.0
 	threat = Vector3.INF
 	var nearest: Node3D
 	var closest := INF
@@ -73,7 +78,7 @@ func sense(delta: float, attentive := true) -> void:
 		var attention := distance * 0.65 if other == target and _left > 0.0 else distance
 		if attention >= closest and (not unsafe or distance >= danger):
 			continue
-		var ray := PhysicsRayQueryParameters3D.create(here, there, 1)
+		var ray := PhysicsRayQueryParameters3D.create(here, there, PhysicsLayers.WORLD)
 		if not world.direct_space_state.intersect_ray(ray).is_empty():
 			continue
 		if unsafe and distance < danger:

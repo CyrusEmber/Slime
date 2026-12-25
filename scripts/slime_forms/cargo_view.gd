@@ -4,9 +4,53 @@ extends RefCounted
 const MAX_VISIBLE_ITEMS := 8
 
 
+# Shared by every instance and tint. Keep the original vertex attributes,
+# index buffer and cargo atlas tile for close views and physical bounds.
+static func _with_lods(source: ArrayMesh) -> ArrayMesh:
+	if source.has_meta(&"pickup_lods"):
+		return source.get_meta(&"pickup_lods")
+	var lods := _indices(ImporterMesh.from_mesh(source), source.surface_get_array_index_len(0))
+	return publish_lods(source, lods)
+
+
+static func prepare_lods(entries: Array) -> void:
+	for entry in entries:
+		entry[0] = _indices(entry[0], entry[1])
+
+
+static func _indices(importer: ImporterMesh, count: int) -> Dictionary:
+	importer.generate_lods(60.0, 0.0, [])
+	var budgets := [8192, 1536, 192]
+	var lods := {}
+	for tier in budgets.size():
+		var best := PackedInt32Array()
+		for i in importer.get_surface_lod_count(0):
+			var indices := importer.get_surface_lod_indices(0, i)
+			if indices.size() >= budgets[tier] * 3 and indices.size() < count:
+				best = indices
+				count = indices.size()
+		if not best.is_empty():
+			lods[[0.004, 0.012, 0.032][tier]] = best
+	return lods
+
+
+static func publish_lods(source: ArrayMesh, lods: Dictionary) -> ArrayMesh:
+	if source.has_meta(&"pickup_lods"):
+		return source.get_meta(&"pickup_lods")
+	if lods.is_empty():
+		return source
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source.surface_get_arrays(0), [], lods)
+	mesh.surface_set_material(0, source.surface_get_material(0))
+	mesh.resource_name = source.resource_name
+	mesh.set_meta(&"cargo_tile", source.get_meta(&"cargo_tile"))
+	source.set_meta(&"pickup_lods", mesh)
+	return mesh
+
+
 static func pickup_mesh(kind: String, spec: Dictionary) -> Mesh:
 	if spec.has("pickup_mesh"):
-		var mesh: ArrayMesh = spec.pickup_mesh
+		var mesh := _with_lods(spec.pickup_mesh)
 		var surface := mesh.surface_get_material(0) as ShaderMaterial
 		if surface.get_shader_parameter("catalog_color") != Color(spec.color):
 			# Only the processed substrate needs a different tint from the raw clod.

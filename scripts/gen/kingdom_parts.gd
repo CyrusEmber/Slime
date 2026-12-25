@@ -23,6 +23,8 @@ var playable := false
 var populate_people := false
 var paving: Array[Transform3D] = []
 var _moving: Motion.Joint
+var _occlusion := preload("res://scripts/pcg/world_occlusion.gd").new()
+var static_cache: RefCounted
 
 
 func _init() -> void:
@@ -45,9 +47,79 @@ func _put(shape: String, at: Vector3, size: Vector3, color: Color, family := MAS
 	if _moving:
 		var key := family + "_" + shape
 		_moving.include(key, _groups[key].poses)
+		if playable:
+			var piece := _moving.pieces.back() as Motion.Piece
+			_groups[key].get_or_add("joints", {})[piece.index] = piece
+	elif playable and shape == "box" and family == MASONRY and size.length_squared() >= 4.0:
+		_occlusion.panel(_groups[family + "_" + shape].poses.back())
+
+
+## Keep recipe indices and collision geometry unchanged. Only the final render
+## batches and the joint slots bound to them use district-local indices.
+func _draw_groups() -> Dictionary:
+	if not playable:
+		return _groups
+	if static_cache:
+		return static_cache.batches(_groups, _partition)
+	return _partition()
+
+
+func _partition() -> Dictionary:
+	const DISTRICT := 24.0
+	const MIN_INSTANCES := 320
+	var batches := {}
+	for key: String in _groups:
+		var source: Dictionary = _groups[key]
+		var poses: Array[Transform3D] = source.poses
+		# Paving owns a separate receiver mask and an externally indexed pose list.
+		if poses.size() < MIN_INSTANCES or key.ends_with("_paving") or key.ends_with("_step") \
+				or source.family == LAMP:
+			batches[key] = source
+			continue
+		var bounds := AABB(poses[0].origin, Vector3.ZERO)
+		for pose in poses:
+			bounds = bounds.expand(pose.origin)
+		var span := Vector2(bounds.size.x, bounds.size.z)
+		if span[span.max_axis_index()] <= DISTRICT:
+			batches[key] = source
+			continue
+		var cells := (span / DISTRICT).ceil().max(Vector2.ONE)
+		var step := span.max(Vector2.ONE) / cells
+		var start := Vector2(bounds.position.x, bounds.position.z)
+		var joints: Dictionary = source.get("joints", {})
+		var custom: PackedColorArray = source.get("custom_data", PackedColorArray())
+		for i in poses.size():
+			var p := poses[i].origin
+			var cell := ((Vector2(p.x, p.z) - start) / step).floor().min(cells - Vector2.ONE)
+			var id := "%s__%d_%d" % [key, cell.x, cell.y]
+			# A single foundation or curtain can span the entire settlement.
+			# Do not force its neighbouring details into the same giant bounds.
+			var extent: Vector3 = (poses[i] * source.mesh.get_aabb()).size
+			if maxf(extent.x, extent.z) > DISTRICT * 0.5:
+				id = key + "__span"
+			if not batches.has(id):
+				batches[id] = {"mesh": source.mesh, "family": source.family,
+						"poses": [] as Array[Transform3D], "tints": PackedColorArray(),
+						"custom_data": PackedColorArray()}
+			var batch: Dictionary = batches[id]
+			if joints.has(i):
+				var piece: Motion.Piece = joints[i]
+				piece.group = id
+				piece.index = batch.poses.size()
+			batch.poses.append(poses[i])
+			batch.tints.append(source.tints[i])
+			if not custom.is_empty():
+				batch.custom_data.append(custom[i] if i < custom.size() else Color(0, 0, 0, 0))
+	return batches
 
 
 func solid_chunks() -> Array[PackedVector3Array]:
+	if static_cache:
+		return static_cache.colliders(_groups, _collision_geometry)
+	return _collision_geometry()
+
+
+func _collision_geometry() -> Array[PackedVector3Array]:
 	# Use recipe poses directly. A headless MultiMesh has no render-side transforms.
 	# Keep each closed piece intact. Large slabs get their own bounds instead
 	# of expanding a bin of nearby details across the street or the floor below.

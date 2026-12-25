@@ -33,6 +33,7 @@ var east := PackedFloat32Array()
 var _west_join: float
 var _east_join: float
 var _graded := PackedInt32Array()
+var cache_hit := false
 
 
 class Strip:
@@ -41,7 +42,7 @@ class Strip:
 	var vegetation := PackedFloat32Array()
 
 
-func build(plan: RefCounted, level: float) -> void:
+func build(plan: RefCounted, level: float, cache_folder := "") -> void:
 	water_level = level
 	var rock: RandomNumberGenerator = plan.stream("relief")
 	var seeds := Vector3i(rock.randi(), rock.randi(), rock.randi())
@@ -49,6 +50,19 @@ func build(plan: RefCounted, level: float) -> void:
 	track.resize(SIDE * SIDE)
 	wear.resize(SIDE * SIDE)
 	paving.resize(SIDE * SIDE)
+	# Bump the relief revision whenever the strip algorithm changes. Grades,
+	# tracks and settlements are applied later and are never persisted here.
+	var cache := preload("res://scripts/gen/world_cache.gd").new(cache_folder, "relief",
+			[1, plan.VERSION, plan.terrain_seed, level, ORIGIN, SIDE, PITCH, seeds, main, west, east, lakes])
+	const PLANE := SIDE * SIDE * 4
+	var payload := cache.read(PLANE * 6)
+	cache_hit = not payload.is_empty()
+	if cache_hit:
+		heights = payload.slice(0, PLANE).to_float32_array()
+		vegetation = payload.slice(PLANE, PLANE * 2).to_float32_array()
+		beds = payload.slice(PLANE * 2).to_vector4_array()
+		natural = heights.duplicate()
+		return
 	# Each strip reads the same seeds and channels, samples into private
 	# arrays, then joins the grid in row order regardless of scheduling.
 	var strips: Array[Strip] = []
@@ -65,6 +79,11 @@ func build(plan: RefCounted, level: float) -> void:
 		beds.append_array(strip.beds)
 		vegetation.append_array(strip.vegetation)
 	natural = heights.duplicate()
+	if not cache_folder.is_empty():
+		payload = heights.to_byte_array()
+		payload.append_array(vegetation.to_byte_array())
+		payload.append_array(beds.to_byte_array())
+		cache.store(payload)
 
 
 func _sample_strip(index: int, strips: Array[Strip], seeds: Vector3i) -> void:

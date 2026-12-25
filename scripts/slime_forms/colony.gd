@@ -1,4 +1,5 @@
 extends Node3D
+const LoadTimes := preload("res://scripts/gen/load_times.gd")
 
 const Sounds := preload("res://data/GameAudio.tres")
 
@@ -72,6 +73,7 @@ func _init(nursery_only := false) -> void:
 func setup(state: Node3D, inventory: Node3D, origin: Vector3, spawn: Vector3,
 		definitions: Dictionary, config: Dictionary) -> void:
 	catalog = definitions
+	var tick := Time.get_ticks_usec()
 	settings = config
 	player = state
 	player.form_changed.connect(_body_changed)
@@ -93,20 +95,26 @@ func setup(state: Node3D, inventory: Node3D, origin: Vector3, spawn: Vector3,
 	add_child(_view)
 	_view.setup(_bowl, resources)
 	hud = _view.hud
+	tick = LoadTimes.mark("colony.view", tick)
 	station.name = "FormStation"
 	add_child(station)
 	station.setup(self)
+	tick = LoadTimes.mark("colony.station", tick)
 	add_child(foraging)
 	foraging.setup(resources, settings.foraging, origin, _den)
+	tick = LoadTimes.mark("colony.foraging", tick)
 	campfire.name = "Campfire"
 	add_child(campfire)
 	campfire.setup(self)
+	tick = LoadTimes.mark("colony.campfire", tick)
 	add_child(heat_pass)
 	add_child(garden)
 	garden.setup(self, origin, _den, _bowl)
+	tick = LoadTimes.mark("colony.garden", tick)
 	add_child(nursery)
 	outing.setup(self)
 	care.setup(self)
+	tick = LoadTimes.mark("colony.care", tick)
 	_update_view()
 
 
@@ -159,7 +167,7 @@ func step_residents(delta: float, temperature: float) -> void:
 		child.thermal.step(temperature, child.oil_reaction.burning, delta)
 		child.encounter.dangerous = child.oil_reaction.burning
 		if player:
-			child.encounter.sense(delta)
+			child.encounter.sense(delta, true, not child.lod.near)
 		child.chewing = maxf(0.0, child.chewing - delta)
 		child.satiety = maxf(0.0, child.satiety - delta)
 	if diner == null or diner.adult or diner.chewing <= 0.0:
@@ -167,8 +175,9 @@ func step_residents(delta: float, temperature: float) -> void:
 	if garden:
 		care.prepare()
 	nursery.prepare(self, delta, temperature)
+	var center: Vector3 = player.body.body_center() if player and is_instance_valid(player.body) else Vector3.INF
 	for child in residents:
-		child.step_ai(delta)
+		child.step_ai(delta, center, in_nursery(child))
 
 
 func next_diner() -> Companion:
@@ -360,7 +369,7 @@ func _present(delta: float) -> void:
 	_serving = leftovers.front()
 	if not _introduced:
 		var center: Vector3 = player.body.body_center()
-		var ray := PhysicsRayQueryParameters3D.create(home.position, center, 1, [player.body.body_rid()])
+		var ray := PhysicsRayQueryParameters3D.create(home.position, center, PhysicsLayers.WORLD, [player.body.body_rid()])
 		if center.distance_to(home.position) > 4.0 or not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			_absent += delta
 			_visit_time = 0.0

@@ -57,6 +57,7 @@ func _run() -> void:
 	var old_body: RID = state.body.body_rid()
 	bag.settings.maximum_volume = 1.05
 	var obstacle := StaticBody3D.new()
+	obstacle.collision_layer = PhysicsLayers.SOLID_WORLD
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
 	obstacle.add_child(shape)

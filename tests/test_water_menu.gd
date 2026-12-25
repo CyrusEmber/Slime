@@ -25,6 +25,28 @@ func _run() -> void:
 		push_error("Tab still opens GM")
 		quit(1)
 		return
+	var performance := menu.get_node("Performance") as Label
+	var headless := DisplayServer.get_name() == "headless"
+	var diagnostics_ok := performance.visible == (not headless)
+	if headless:
+		performance.show()
+	await process_frame
+	menu._gm._sample_start_usec = Time.get_ticks_usec() - 300_000
+	await process_frame
+	diagnostics_ok = diagnostics_ok and performance.is_visible_in_tree() and menu._gm._frames == 0
+	var readings: Array = performance.get_node("LocalizedText").values
+	diagnostics_ok = diagnostics_ok and readings.size() == 12
+	if readings.size() == 12:
+		var center: Vector3 = state.body.body_center()
+		diagnostics_ok = diagnostics_ok and Vector3(readings[5], readings[6], readings[7]).distance_to(center) < 0.1
+		diagnostics_ok = diagnostics_ok and readings[8] >= 0 and readings[8] < 360
+		diagnostics_ok = diagnostics_ok and not String(readings[11]).is_empty()
+	var island: Node3D = entry.get_node("Islet")
+	island.weather.set_review_hour(22.5)
+	island.set_weather("mist")
+	menu._gm._sample_start_usec = Time.get_ticks_usec() - 300_000
+	await process_frame
+	diagnostics_ok = diagnostics_ok and performance.text.contains("22:30")
 	await _key(KEY_F3)
 	var engines := menu.get_node("%Engine") as OptionButton
 	var uses_jolt := engines.get_item_text(engines.selected) == "Jolt Physics" and engines.is_item_disabled(1)
@@ -33,7 +55,50 @@ func _run() -> void:
 		push_error("F3 did not open water physics with VSync")
 		quit(1)
 		return
+	var stats := menu.find_child("AIStats", true, false) as Label
+	var activity: Array = stats.get_node("LocalizedText").values
+	var agents := get_nodes_in_group(&"island_ai_lod")
+	for brain in entry.find_children("*", "BTPlayer", true, false):
+		var host := brain.get_parent()
+		diagnostics_ok = diagnostics_ok and agents.any(func(agent): return agent.get_parent() == host)
+	diagnostics_ok = diagnostics_ok and activity[0] > 30 and activity[3] > 0 and activity[4] > 0
+	var culling := menu.find_child("Occlusion", true, false) as Button
+	var proxies := menu.find_child("Occluders", true, false) as Button
+	var initial := root.use_occlusion_culling
+	diagnostics_ok = diagnostics_ok and culling.button_pressed == initial and not proxies.button_pressed
+	await _click(culling)
+	diagnostics_ok = diagnostics_ok and root.use_occlusion_culling != initial
+	await _click(proxies)
+	var previews := island.find_children("OcclusionPreview", "MeshInstance3D", true, false)
+	diagnostics_ok = diagnostics_ok and previews.size() > 1 and root.use_occlusion_culling != initial
+	for mesh in previews:
+		diagnostics_ok = diagnostics_ok and mesh.ignore_occlusion_culling and mesh.get_parent() is OccluderInstance3D
+	await _click(culling)
+	diagnostics_ok = diagnostics_ok and root.use_occlusion_culling == initial and proxies.button_pressed
+	await _click(proxies)
+	diagnostics_ok = diagnostics_ok and island.find_children("OcclusionPreview", "MeshInstance3D", true, false).is_empty()
 	var pressure := menu.get_node("%Fields/pressure_coefficient") as SpinBox
+	var debug := menu.find_child("Debug", true, false) as Button
+	var labels := entry.find_children("*", "Label3D", true, false)
+	var overhead := labels.filter(func(label): return label.billboard != BaseMaterial3D.BILLBOARD_DISABLED)
+	var fixed := labels.filter(func(label): return label.billboard == BaseMaterial3D.BILLBOARD_DISABLED)
+	diagnostics_ok = diagnostics_ok and not debug.button_pressed and not overhead.is_empty()
+	diagnostics_ok = diagnostics_ok and overhead.all(func(label): return label.layers == 0)
+	diagnostics_ok = diagnostics_ok and fixed.all(func(label): return label.layers != 0)
+	var late := Label3D.new()
+	course.add_child(late)
+	late.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	late.layers = 4
+	late.hide()
+	await process_frame
+	diagnostics_ok = diagnostics_ok and late.layers == 0
+	await _click(debug)
+	diagnostics_ok = diagnostics_ok and late.layers == 4 and not late.visible
+	diagnostics_ok = diagnostics_ok and overhead.all(func(label): return label.layers != 0)
+	await _click(debug)
+	late.show()
+	diagnostics_ok = diagnostics_ok and late.layers == 0
+	late.queue_free()
 	var forces := menu.get_node("ForceDebug") as Control
 	var toggle := menu.find_child("Forces", true, false) as Button
 	var forces_ok := not forces.visible
@@ -53,8 +118,6 @@ func _run() -> void:
 	await process_frame
 	var live := is_equal_approx(original.get_node("Slime").configured_pressure(), target)
 	var panel := menu.get_node("Overlay/Center/Panel") as Control
-	var performance: Label = panel.get_node("Content/Performance")
-	performance.show()
 	await process_frame
 	await process_frame
 	var layout_ok: bool = menu.get_node("Overlay").scale == Vector2.ONE
@@ -65,12 +128,16 @@ func _run() -> void:
 		lang.set_language(code, false)
 		for frame in 4:
 			await process_frame
+		diagnostics_ok = diagnostics_ok and stats.text.contains("Near" if code == "en" else "近距")
+		diagnostics_ok = diagnostics_ok and performance.text.contains("XYZ")
+		diagnostics_ok = diagnostics_ok and performance.text.contains("View" if code == "en" else "视角")
+		diagnostics_ok = diagnostics_ok and performance.text.contains("Mist" if code == "en" else "薄雾")
 		layout_ok = layout_ok and root.get_visible_rect().encloses(panel.get_global_rect())
+		layout_ok = layout_ok and root.get_visible_rect().encloses(performance.get_global_rect())
+		layout_ok = layout_ok and not panel.get_global_rect().intersects(performance.get_global_rect())
 		layout_ok = layout_ok and is_equal_approx(pressure.value, target) and panel.is_visible_in_tree()
 	lang.set_language(original_locale, false)
-	layout_ok = layout_ok and panel.get_global_rect().encloses(performance.get_global_rect())
-	if DisplayServer.get_name() == "headless":
-		performance.hide()
+	layout_ok = layout_ok and performance.is_visible_in_tree()
 	live = live and not FileAccess.file_exists(path)
 	print("PASS_live_pressure=", live)
 	if "--capture" in OS.get_cmdline_user_args():
@@ -124,6 +191,11 @@ func _run() -> void:
 	await _key(KEY_B)
 	ok = ok and not paused and course.get_node("InventoryHUD/InventoryMenu").visible and not menu.get_node("Overlay").visible
 	await _key(KEY_B)
+	diagnostics_ok = diagnostics_ok and performance.is_visible_in_tree()
+	print("PASS_persistent_performance=", diagnostics_ok)
+	ok = ok and diagnostics_ok
+	if headless:
+		performance.hide()
 	await _key(KEY_F3)
 	await _click(menu.get_node("%ShowJump"))
 	ok = ok and not paused and menu.get_node("%JumpPage").is_visible_in_tree()

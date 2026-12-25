@@ -76,5 +76,5 @@ func observe(camera: Camera3D, body: Node3D, core: Vector4) -> void:
 static func _clear(camera: Camera3D, point: Vector3) -> bool:
 	if not camera.is_position_in_frustum(point):
 		return false
-	var query := PhysicsRayQueryParameters3D.create(camera.global_position, point, 1)
+	var query := PhysicsRayQueryParameters3D.create(camera.global_position, point, PhysicsLayers.WORLD)
 	return camera.get_world_3d().direct_space_state.intersect_ray(query).is_empty()

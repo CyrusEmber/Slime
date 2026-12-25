@@ -69,7 +69,7 @@ func _run() -> void:
 	await _ticks(25)
 	_check("flattened", cap.health == 0)
 	await _ticks(130)
-	_check("regrown", cap.health == 4 and cap.collision_layer == Cap.LAYER)
+	_check("regrown", cap.health == 4 and cap.collision_layer == PhysicsLayers.TARGET)
 	_check("no_cost", is_equal_approx(state.volume_ratio, 1.0) and route.resources.carried.is_empty())
 	# A solid obstacle must block both actions even if the cap is in range.
 	var obstacle := route.add_box("TestWall", base + Vector3(0, 0.6, 0.9),
@@ -129,6 +129,10 @@ func _run() -> void:
 		_check("rescue_companion", false)
 		quit(1)
 		return
+	# Match the campfire dinner fixture. A newborn stays in the nursery
+	# and its rinse area sits below the horizontal marble path.
+	home.grow(route.colony.settings.initial_limit - home.volume)
+	_check("adult_diner", home.adult)
 	var oil: RefCounted = home.oil_reaction
 	for action in [&"water_whip", &"water_marble"]:
 		oil.reset()
@@ -138,16 +142,19 @@ func _run() -> void:
 		await _ticks(30)
 		var before: float = home.volume
 		_check("ignite_" + String(action), oil.ignite(Vector3.UP))
+		if action == &"water_marble":
+			_check("rescue_marble_aim", combat._view.aim.on_target)
 		await _attack(action)
 		await _ticks(33)
 		_check("rescue_" + String(action), not oil.burning and not oil.exposed() and home.volume == before
-				and oil.digesting and not oil.ignite(Vector3.UP) and combat._rinse_target.collision_layer == 0)
+				and oil.digesting and not oil.ignite(Vector3.UP) and combat._rinse_target.collision_layer == PhysicsLayers.NONE)
 	oil.reset()
 	oil.start_meal()
 	oil.step(oil.settings.film_onset_s)
 	state.spawn("water", home.global_position + Vector3(0, 0.2, 1.45))
 	await _ticks(30)
 	_check("exposed", oil.exposed())
+	_check("prevent_ignition_aim", combat._view.aim.on_target)
 	await _attack(&"water_marble")
 	await _ticks(33)
 	_check("rinse_before_ignition", oil.digesting and not oil.exposed() and not oil.ignite(Vector3.UP))

@@ -52,6 +52,18 @@ func _visit(valley: bool, chia: bool, replay: bool) -> bool:
 	var start := Time.get_ticks_msec()
 	root.add_child(entry)
 	current_scene = entry
+	if "--world" in OS.get_cmdline_user_args():
+		var build_ms := (Time.get_ticks_msec() - start)
+		await RenderingServer.frame_post_draw
+		var first_ms := Time.get_ticks_msec()
+		for frame in WARMUP:
+			await process_frame
+		var initial := OS.get_static_memory_usage()
+		for frame in FRAMES:
+			await process_frame
+		print("WORLD build_ms=", build_ms, " first_ms=", first_ms, " memory_mb=",
+				initial / 1048576.0, " growth_mb=", (OS.get_static_memory_usage() - initial) / 1048576.0)
+		return true
 	var label := "valley" if valley else "control"
 	print("PROFILE ", label, " load_ms=", Time.get_ticks_msec() - start, " scale=", root.scaling_3d_scale,
 			" msaa=", root.msaa_3d, " shadows=", island.find_child("Shadows", true, false).selected,
@@ -65,6 +77,8 @@ func _visit(valley: bool, chia: bool, replay: bool) -> bool:
 	island.camera.arrive(gate, gate + Vector3.FORWARD * 3)
 	if not await _sample(label + " gate"):
 		return false
+	if "--game" in OS.get_cmdline_user_args():
+		return true
 	var x: float = course.origin.x
 	while x < 50 and course.resources.terrain.height_at(x, 4.35) > -0.18:
 		x += 0.1
@@ -170,7 +184,7 @@ func _sample(label: String) -> bool:
 		return false
 	var mean := (previous - start) * 0.001 / FRAMES
 	samples.sort()
-	print("PERF %s fps=%.1f ms=%.2f median=%.2f p95=%.2f gpu=%.2f steps=%.2f" % [label, 1000 / mean,
-			mean, samples[FRAMES / 2], samples[floori(FRAMES * 0.95)], gpu / FRAMES,
+	print("PERF %s fps=%.1f ms=%.2f median=%.2f p95=%.2f p99=%.2f gpu=%.2f steps=%.2f" % [label, 1000 / mean,
+			mean, samples[FRAMES / 2], samples[floori(FRAMES * 0.95)], samples[floori(FRAMES * 0.99)], gpu / FRAMES,
 			float(Engine.get_physics_frames() - steps) / FRAMES])
 	return true

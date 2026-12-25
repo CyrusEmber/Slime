@@ -2,6 +2,32 @@
 
 以 PCG 沙滩的棕榈、岩石和草为例。**Blender 制作可复用的部件，Godot 按配方生成有限数量的变体，地图选择变体并摆放。** 日常调参使用[全岛配方](../../../data/props.json)和[沙滩配方](../../../data/beach_props.json)。前者提供通用棕榈、草、石块和贝壳，后者提供迎风棕榈、开花草丛和三种岩石。
 
+主岛橡树、松树与林下植被的造型目标、开源生成器对比和样树评审见[主岛植被美术设计（讨论稿）](vegetation.md)。
+
+## 余烬研究所
+
+[Blender 制作脚本](../../../assets/models/make_ember_lab.py)生成可单独编辑的石作、铁件、木作、仪器和遗物。标准圣徽从项目已有的 A 版轮廓提取，缺口保持在观看者左下方。物件的对象原点是装配基准，Blender 里的陈列位置只用于挑选构件。改形时编辑网格或修改器，保留对象名、材质名和 `MaterialMetres` UV。改动对象旋转或缩放后，导出前应用这些变换。
+
+[烘焙工具](../../../tools/bake_ember_lab.gd)将求值后的 Blender 网格打包成[构件库](../../../assets/models/ember_lab.res)。每个物件一个网格，顶点色保存线性色，UV2.x 对应[室内材质](../../../assets/shaders/environment/ember_lab.gdshader)的表面类型。下列命令用新的草稿文件名重建。已有草稿拒绝覆盖。
+
+```powershell
+./tools/with-temp.ps1 {
+    param($scratch)
+    $blender = 'E:/SteamLibrary/steamapps/common/Blender/blender.exe'
+    $draft = 'production/models/ember_lab/parts/kit/latest/lab-' + (Get-Date -Format yyyyMMdd-HHmmss) + '.blend'
+    $stream = Join-Path $scratch 'lab.bin'
+    & $blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assets/models/make_ember_lab.py -- $draft $stream
+    if ($LASTEXITCODE) { throw 'Blender export failed' }
+    $godot = & ./tools/godot-path.ps1 -Console
+    & $godot --headless --path . --script res://tools/bake_ember_lab.gd -- $stream res://assets/models/ember_lab.res
+    if ($LASTEXITCODE) { throw 'Laboratory bake failed' }
+}
+```
+
+从手改的草稿重烘焙时，把上面的 `$draft` 设为该文件，并将 Blender 命令换为 `& $blender -b --factory-startup --disable-autoexec $draft --python-exit-code 1 -P assets/models/make_ember_lab.py -- $stream`。只传一个输出参数会读取当前文件的求值网格。
+
+[石室配方](../../../scripts/pcg/mainland/nest.gd)从地块种子选变体，按构件名合批。室内使用出生洞局部坐标，+Y 向上，−Z 朝出口。门下的净空取决于横带底缘与实际沟床的距离。改楼梯时同时核对连续坡面，保留洞口外的朝向。运行 `./verify.ps1 mainland mainland_play`，检查生成复现、出洞共鸣、携带浆果的水形态穿门往返。试玩验收另看[开场设计](opening.md)。
+
 ## 聚落建筑制造与验收
 
 同一套 Blender 构件用于主城、河谷、栈桥村落和围墙镇。正式入口为 [PCG 预览](../../../scenes/pcg_test.tscn) 和 [游玩](../../../scenes/play_test.tscn)。从地块用途和种子出发生成外壳与陈设，不在场景里摆房子。新建房型按以下顺序处理。

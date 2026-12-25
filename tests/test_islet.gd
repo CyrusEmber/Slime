@@ -1,5 +1,6 @@
 extends SceneTree
 
+
 func _initialize() -> void:
 	_check.call_deferred()
 
@@ -116,7 +117,7 @@ func _clearance(islet: Node3D, slime: SoftBody3D, center: Vector3) -> float:
 	var city: Node3D = islet.course.colony.kingdom
 	if not is_instance_valid(city):
 		return center.y - islet.height_at(center.x, center.z)
-	var ray := PhysicsRayQueryParameters3D.create(center, center + Vector3.DOWN * 8, 1, [slime.get_physics_rid()])
+	var ray := PhysicsRayQueryParameters3D.create(center, center + Vector3.DOWN * 8, PhysicsLayers.WORLD, [slime.get_physics_rid()])
 	var hit := root.world_3d.direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or not city.is_ancestor_of(hit.collider):
 		return INF

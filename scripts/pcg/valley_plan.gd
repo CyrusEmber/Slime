@@ -36,11 +36,11 @@ func settings() -> Dictionary:
 	return config
 
 
-func prepare(level: float) -> void:
+func prepare(level: float, cache_folder := "") -> void:
 	if field and is_equal_approx(field.water_level, level):
 		return
 	field = Field.new()
-	field.build(self, level)
+	field.build(self, level, cache_folder)
 	routes = null
 	_inputs.clear()
 

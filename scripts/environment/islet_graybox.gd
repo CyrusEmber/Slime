@@ -30,6 +30,7 @@ var _stretch := Vector2.ONE
 var _terrace: Vector3
 var _material_library := MaterialLibrary.new()
 var inspection_props: IslandProps
+var water_load: Node
 var _coastline := PackedVector2Array()
 
 
@@ -56,11 +57,30 @@ func build_environment(environment: Dictionary, layout: Dictionary) -> bool:
 	_build_land(environment, sand)
 	if layout.has("plan"):
 		layout.plan.generate(height_at, environment.water.level)
-	_build_crest(float(environment.water.level))
+		if layout.has("scheduler"):
+			_prepare_regions(layout.plan, layout.scheduler)
+	await _build_crest(float(environment.water.level), layout.get("scheduler"))
+	if layout.has("scheduler"):
+		await layout.scheduler.phase()
+		await layout.scheduler.publish_trees(_material_library)
 	var props := IslandProps.new()
 	if layout.is_empty():
 		inspection_props = props
 	return props.build(self, environment, _material_library, layout)
+
+
+func _prepare_regions(plan: RefCounted, scheduler: Node) -> void:
+	# Surveyed heights and building seeds are final. Overlap recipes with
+	# island decoration, water and the player, leaving all nodes on this thread.
+	for site in plan.buildings:
+		if site.kind == "kingdom" and site.full_size:
+			var center: Vector3 = site.center
+			var end_z := center.z + IslandProps.Kingdom.Surface.BRIDGE_START + IslandProps.Kingdom.Surface.BRIDGE_RUN
+			scheduler.prepare_capital(site, center.y + IslandProps.Kingdom.Surface.LIFT - height_at(center.x, end_z) + 0.06)
+			break
+	if plan.valley:
+		var work := preload("res://scripts/pcg/valley_work.gd").new()
+		work.begin(plan, scheduler)
 
 
 func _prepare_land(environment: Dictionary, ids: Array[String]) -> bool:
@@ -92,6 +112,7 @@ func _build_palm(environment: Dictionary) -> void:
 		part.layers |= IslandProps.SHORE_MASK
 	add_child(palms)
 	palm.get_node("Trunk").create_convex_collision()
+	palm.get_node("Trunk").get_child(-1).collision_layer = PhysicsLayers.SOLID_WORLD
 
 func _coast_radius(angle: float) -> float:
 	return 1.0 + 0.10 * cos(3 * angle + 0.5) + 0.055 * sin(5 * angle - 0.2) + 0.025 * cos(8 * angle)
@@ -240,10 +261,11 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 	material.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
 	land.create_trimesh_collision()
 	var ground := land.get_child(0) as StaticBody3D
+	ground.collision_layer = PhysicsLayers.SOLID_WORLD
 	var surfaces := preload("res://scripts/environment/terrain_surface.gd")
 	ground.set_meta(&"surface_sampler", surfaces.island.bind(patches, float(environment.water.level)))
 
-func _bed_texture(size: Vector2) -> ImageTexture:
+func bed_image(size: Vector2) -> Image:
 	var side := roundi(size.x / 0.125)
 	var bed := Image.create_empty(side, side, false, Image.FORMAT_RF)
 	for row in bed.get_height():
@@ -251,11 +273,14 @@ func _bed_texture(size: Vector2) -> ImageTexture:
 		for col in bed.get_width():
 			var x := ((col + 0.5) / bed.get_width() - 0.5) * size.x
 			bed.set_pixel(col, row, Color(height_at(x, z), 0, 0))
-	return ImageTexture.create_from_image(bed)
+	return bed
 
 
 func include_reef_bed(faces: PackedVector3Array) -> void:
 	# Project the fixed collision proxies into the existing bed, independent of LOD.
+	if water_load and water_load.pending():
+		water_load.reefs.append_array(faces)
+		return
 	var surface: ShaderMaterial = $Water.material_override
 	var texture: ImageTexture = surface.get_shader_parameter("bed_height")
 	rasterize_bed(texture, faces, surface.get_shader_parameter("water_extent"))
@@ -289,11 +314,14 @@ static func rasterize_bed(texture: ImageTexture, faces: PackedVector3Array, exte
 	texture.update(image)
 
 
-func _build_crest(level: float) -> void:
+func _build_crest(level: float, scheduler: Node = null) -> void:
 	var extent := Vector2(64, 64) * _island_scale
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/environment/crest_surface.gdshader")
-	material.set_shader_parameter("bed_height", _bed_texture(extent))
+	if water_load:
+		water_load.begin(self, material, extent)
+	else:
+		material.set_shader_parameter("bed_height", ImageTexture.create_from_image(bed_image(extent)))
 	material.set_shader_parameter("water_extent", extent.x)
 	if _island_scale > 1.0:
 		material.set_shader_parameter("crest_lake", Vector4(ORIGIN.x, ORIGIN.y, LAKE_RADII.x, LAKE_RADII.y))
@@ -317,7 +345,7 @@ func _build_crest(level: float) -> void:
 	contacts.sea = host
 	contacts.level = level
 	if has_node("OceanRegions"):
-		$OceanRegions.populate(host)
+		$OceanRegions.populate(host, scheduler)
 	if "pcg_plan" in self and self.pcg_plan and self.pcg_plan.valley:
 		var field = self.pcg_plan.valley.field
 		for id in ["valley_ground", "valley_cover", "beach_sedge"]:
@@ -403,6 +431,7 @@ func _build_dune_details(environment: Dictionary, clipped: ShaderMaterial) -> vo
 		rock.scale = Vector3(size, size*1.24, size)
 		rock.rotation.y = rng.randf()*TAU
 		rock.create_convex_collision()
+		rock.get_child(-1).collision_layer = PhysicsLayers.SOLID_WORLD
 
 	var shells := SurfaceTool.new()
 	shells.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -428,6 +457,7 @@ func _build_wall(clipped: ShaderMaterial) -> void:
 	wall.name = "Wall"
 	_add_mirror_rock(wall, clipped)
 	wall.create_trimesh_collision()
+	wall.get_child(-1).collision_layer = PhysicsLayers.SOLID_WORLD
 
 
 func each_wall_stone(rng: RandomNumberGenerator, emit: Callable) -> void:
@@ -457,6 +487,7 @@ func _build_reef(clipped: ShaderMaterial) -> void:
 			rock.rotation.y = rng.randf() * TAU
 			rock.scale *= rng.randf_range(0.68, 1.05)
 			rock.create_convex_collision()
+			rock.get_child(-1).collision_layer = PhysicsLayers.SOLID_WORLD
 	var stacks := SurfaceTool.new()
 	stacks.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# A headland beyond the reef establishes a second depth plane in the beach view.
@@ -470,6 +501,7 @@ func _build_reef(clipped: ShaderMaterial) -> void:
 	var headland := _place_mesh(stacks.commit(), Vector3.ZERO, material)
 	_add_mirror_rock(headland, clipped)
 	headland.create_trimesh_collision()
+	headland.get_child(-1).collision_layer = PhysicsLayers.SOLID_WORLD
 
 # Share the mesh with the mirror. Its clipped material never enters the
 # main camera or its shadow pass.

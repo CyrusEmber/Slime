@@ -1,4 +1,5 @@
 extends Node3D
+const LoadTimes := preload("res://scripts/gen/load_times.gd")
 
 ## The world and compact previews share one city. Lifting
 ## the section into view keeps the island terrain and ocean out of the chambers.
@@ -28,6 +29,9 @@ var ray_shadows: RayShadows
 var paving: Array[Transform3D] = []
 var paving_batch: MultiMeshInstance3D
 var encounters: Node3D
+var static_cache: RefCounted
+var prepared: RefCounted
+var recipe_hit := false
 
 
 func build_site(site: Dictionary, library: RefCounted, weather: WeatherState, playable: bool) -> void:
@@ -56,23 +60,37 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 	scale = Vector3.ONE if full_size else Vector3.ONE * MODEL_SCALE
 	_ground.name = "Surface"
 	add_child(_ground)
-	var kit := Surface.new()
+	var kit: Surface = prepared.kit if prepared else Surface.new()
+	var tick := Time.get_ticks_usec()
 	var parcel: Commoners.Parcel
-	if full_size:
+	if prepared:
+		parcel = prepared.parcel
+		recipe_hit = prepared.hit
+	elif full_size:
 		var generator := Commoners.new()
 		kit.pool = generator.furniture_pool()
+		tick = LoadTimes.mark("city.furniture", tick)
 		if not kit.pool:
 			push_error("Cannot load the capital furniture recipes")
 		elif courtyard_enabled:
 			parcel = generator.generate(seed_value)
+			tick = LoadTimes.mark("city.parcel", tick)
 			if parcel == null:
 				push_error(generator.error)
 			kit.courtyard_enabled = parcel != null
-	if full_size and playable:
+	if full_size and playable and not prepared:
 		var end_z := center.z + Surface.BRIDGE_START + Surface.BRIDGE_RUN
 		kit.bridge_drop = center.y - get_parent().height_at(center.x, end_z) + 0.06
-	kit.populate_people = playable
-	kit.build(seed_value, full_size and playable)
+	if not prepared:
+		kit.populate_people = playable
+		kit.build(seed_value, full_size and playable)
+		tick = LoadTimes.mark("city.build", tick)
+	prepared = null
+	if full_size and playable:
+		var scheduler := get_parent().get_node_or_null("WorldLoad")
+		if scheduler:
+			static_cache = preload("res://scripts/gen/kingdom_cache.gd").new(scheduler.cache_folder, seed_value)
+			kit.static_cache = static_cache
 	if playable:
 		_build_solids(_ground, kit.solid_chunks())
 		if not kit.ramps.is_empty():
@@ -84,8 +102,11 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 			stairs.name = "Stairs"
 			stairs.add_to_group("stair_flights")
 	_forge = kit.forge
+	tick = LoadTimes.mark("city.solids", tick)
 	kit.attach(_ground)
+	tick = LoadTimes.mark("city.attach", tick)
 	Forest.attach_town(_ground, kit.trees, library, playable)
+	tick = LoadTimes.mark("city.trees", tick)
 	for point in kit.lanterns:
 		_add_light(point, false)
 	for point in kit.hearths:
@@ -93,9 +114,11 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 	if parcel:
 		_attach_courtyard(parcel, library, playable)
 	_update_lamps()
+	tick = LoadTimes.mark("city.courtyard", tick)
 	Surface.bind(_ground, library)
 	_motion = kit.motion
 	_motion.bind(_ground)
+	tick = LoadTimes.mark("city.bind", tick)
 	if full_size and playable:
 		ray_shadows = RayShadows.new()
 		paving = kit.paving
@@ -174,6 +197,7 @@ static func flight_chunks(faces: PackedVector3Array) -> Array[PackedVector3Array
 func _build_solids(layer: Node3D, chunks: Array[PackedVector3Array]) -> StaticBody3D:
 	# Bake the vault scale into the faces, leaving the physics body unscaled.
 	var body := StaticBody3D.new()
+	body.collision_layer = PhysicsLayers.SOLID_WORLD
 	body.name = layer.name + "Collision"
 	add_child(body)
 	for faces in chunks:

@@ -1,0 +1,3 @@
+- [x] Overlap bed generation with world construction
+- [x] Gate restored physics on local water support
+- [x] Compare bed pixels, exercise three entries and measure startup

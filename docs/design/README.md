@@ -22,6 +22,7 @@
 
 | 设计问题 | 文档 |
 |---|---|
+| 从启动到可操作要等哪些内容？哪些世界数据可以缓存或按需加载？ | [游戏底层加载设计](world/loading.md) |
 | 新界面怎样支持中英文切换并检查漏翻？ | [多语言系统设计](localization.md) |
 | 什么会着火？同伴怎样把火带回巢边？ | [火与受热](world/fire.md) |
 | 史莱姆钻出地底时看见什么？换形后，眼前的世界怎样打开？ | [初见残日 · 地下开局与大陆探索](world/opening.md) |
@@ -42,6 +43,7 @@
 | 玩家操控谁，为什么换形？ | [形态与切换规则](slime/README.md) · [操控与相机](slime/3c.md) · [移动](slime/movement.md) · [物理](slime/physics.md) |
 | 哪些路能走？ | [地形门槛](world/gates.md) · [水形态](slime/forms/water.md) · [石质形态](slime/forms/stone.md) |
 | 同一片海岸如何生成，又会留下哪些变化？ | [PCG 与环境交互](world/pcg.md) |
+| 橡树与松树从树下到远景应该保留哪些特征？ | [主岛植被美术设计（讨论稿）](world/vegetation.md) |
 | 入夜后怎样沿溪岸找到回家的路？ | [昼夜循环与动态光影](art-direction.md#昼夜循环与动态光影) |
 | 能否在下雨前看出天要变了，来得及找屋檐？ | [自动天气演变](world/weather.md#自动天气演变) |
 | 怎样从草浪看出风向，从湿石和积雪看出刚才的天气？ | [岛屿天气与材质反应](world/weather.md) |

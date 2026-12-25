@@ -2,6 +2,7 @@ extends "res://scripts/environment/islet_graybox.gd"
 
 const Preset := preload("res://scripts/gen/preset.gd")
 const SlimeWaterShader := preload("res://assets/shaders/slime_jelly_water.gdshader")
+const GelSkin := preload("res://scripts/slime_forms/gel_skin.gd")
 const FollowCamera = preload("res://scripts/camera_follow.gd")
 const RenderRig := preload("res://scripts/render/islet_sunset.gd")
 const IslandWeather := preload("res://scripts/environment/island_weather.gd")
@@ -25,6 +26,8 @@ var _poi_editor: Control
 var _editor_view := {}
 var _slime_ssr_enabled := false
 var playable := false
+var entry_folder := ""
+var world_load: CanvasLayer
 var pcg_plan: IslandProps.PoiRegions
 var valley_region: ValleyRegion
 var trial_region := -1
@@ -33,6 +36,20 @@ var opening := preload("res://scripts/pcg/mainland/opening.gd").new()
 @export var weather_preset := ""
 
 func _ready() -> void:
+	# Scripted checks and trials use direct construction unless a fixture
+	# explicitly supplies its own isolated slot directory.
+	if playable and trial_region == -1 and DisplayServer.get_name() != "headless":
+		if entry_folder.is_empty() and not get_tree().get_script() and OS.get_environment("SLIME_AUTOMATION") != "1":
+			entry_folder = "user://"
+		if not entry_folder.is_empty():
+			world_load = preload("res://scripts/gen/world_load.gd").new()
+			world_load.name = "WorldLoad"
+			add_child(world_load)
+			world_load.open(entry_folder)
+			await world_load.chosen
+			_slime_ssr_enabled = preload("res://scripts/render/game_graphics.gd").saved_slime_ssr()
+			world_load.warm_player(_gel_shader())
+			await world_load.phase()
 	_load_settings()
 	var environment := _environment_settings
 	if not pcg_plan:
@@ -48,7 +65,10 @@ func _ready() -> void:
 			push_error(mainland.error)
 			get_tree().quit(1)
 			return
-		pcg_plan.valley.prepare(environment.water.level)
+		if world_load:
+			world_load.prepare(pcg_plan.valley, environment.water.level)
+		else:
+			pcg_plan.valley.prepare(environment.water.level)
 	var layout := {}
 	if playable:
 		if DisplayServer.get_name() != "headless":
@@ -57,19 +77,32 @@ func _ready() -> void:
 		if not course.prepare_survival():
 			return
 		layout = course.survival_layout()
+		if world_load:
+			world_load.prepare_pickups(course.catalog)
+	if world_load:
+		await world_load.join_terrain()
+		await world_load.phase()
 	var regions: Node3D
 	if playable and RenderingServer.get_rendering_device():
 		regions = preload("res://scripts/gen/ocean_regions.gd").new()
 		regions.name = "OceanRegions"
 		add_child(regions)
 		regions.build_river(environment.water.level)
-	if not build_environment(environment, layout):
+		water_load = preload("res://scripts/gen/water_load.gd").new()
+		water_load.name = "WaterLoad"
+		add_child(water_load)
+		if world_load:
+			water_load.cache_folder = world_load.cache_folder
+			layout.scheduler = world_load
+	if not await build_environment(environment, layout):
 		return
 	if playable and pcg_plan.valley and pcg_plan.valley.mainland and not pcg_plan.valley.mainland.error.is_empty():
 		push_error(pcg_plan.valley.mainland.error)
 		get_tree().quit(1)
 		return
 	_start_rig(environment)
+	if world_load:
+		await world_load.phase()
 	if playable:
 		camera = FollowCamera.new()
 		if RenderingServer.get_rendering_device():
@@ -109,7 +142,13 @@ func _ready() -> void:
 			spawn = nest * Vector3(0, 0, 7)
 			spawn.y = height_at(spawn.x, spawn.z) + 0.85
 			focus = nest * Vector3(0, 0, -15)
-		course.start(camera, true, spawn)
+		if world_load:
+			world_load.origin(spawn)
+			await world_load.publish_pickups()
+		await course.start(camera, true, spawn)
+		if world_load:
+			# Overlap nearby reads with the capital. The journal rechecks the actual slot.
+			world_load.models.update(world_load.landing, world_load.landing)
 		if is_chapel_trial():
 			course.player_state.water_learned = true
 		if focus.is_finite():
@@ -134,10 +173,14 @@ func _ready() -> void:
 		_poi_editor.setup(self)
 	_track_weather(environment)
 	if playable:
+		if world_load:
+			await world_load.phase()
 		for site in pcg_plan.buildings:
 			if site.kind == "kingdom":
 				var city := IslandProps.Kingdom.new()
 				city.name = "Kingdom%d" % site.region_id
+				if world_load and site.full_size:
+					city.prepared = await world_load.take_capital(site)
 				add_child(city)
 				city.build_site(site, _material_library, weather.state, true)
 				if site.full_size:
@@ -145,20 +188,20 @@ func _ready() -> void:
 					city.open_depths(course.resources, course.kiln_settings())
 					course.colony.kingdom_bounds = site.bounds
 				course.settlement_cover.append_array(city.weather_cover)
-		sync_valley()
-		if playable:
-			for glass: StaticBody3D in get_tree().get_nodes_in_group(&"camera_pass"):
-				camera.collision_exceptions.append(glass.get_rid())
+		if world_load:
+			await world_load.phase()
+		await sync_valley()
 	weather.setup(self, _weather_rig, _render_settings)
 	if playable and trial_region == -1 and pcg_plan.valley and pcg_plan.valley.mainland:
 		# The initial crawl takes about 20 seconds at 1 game minute per second.
 		weather.set_day_minute(17 * 60 + 40)
 	if playable:
 		_weather_rig.setup_wet_player(self)
-		# Test SceneTrees and region trials must never touch the player's slot.
-		if trial_region == -1 and not get_tree().get_script() and DisplayServer.get_name() != "headless" \
-				and OS.get_environment("SLIME_AUTOMATION") != "1":
-			course.enable_journal("user://")
+		if water_load:
+			water_load.publish_if_finished()
+		if world_load:
+			await world_load.phase()
+			course.enable_journal(entry_folder, world_load)
 	else:
 		_poi_editor._refresh()
 		if get_tree().current_scene == self or get_tree().current_scene == get_parent():
@@ -224,7 +267,7 @@ func sync_valley(plan: IslandProps.PoiRegions = pcg_plan) -> void:
 		valley_region = ValleyRegion.new()
 		valley_region.name = "Valley"
 		add_child(valley_region)
-	valley_region.sync(plan, playable)
+	await valley_region.sync(plan, playable, world_load)
 
 
 func _load_settings() -> void:
@@ -245,7 +288,7 @@ func _load_settings() -> void:
 func _create_course(environment: Dictionary) -> void:
 	course = preload("res://scripts/gen/island_course.gd").new()
 	course.name = "WestTerrace"
-	course.configure(environment.west, environment.water)
+	course.configure(environment.west, environment.water, _gel_shader())
 	if pcg_plan and pcg_plan.valley:
 		course._water["valley_area"] = pcg_plan.valley.BOUNDS
 	add_child(course)
@@ -324,10 +367,18 @@ func set_slime_ssr(enabled: bool) -> void:
 		player.get_surface_override_material(0).set_shader_parameter("slime_ssr_enabled", float(enabled))
 
 
+func _gel_shader() -> Shader:
+	return GelSkin.REFLECTIVE if _slime_ssr_enabled else GelSkin.BODY
+
+
 func _bind_slime_ssr(id: String, body: Node3D) -> void:
 	var skin: MeshInstance3D
 	if id in ["primitive", "water"] and is_instance_valid(body):
 		var material: ShaderMaterial = body.body_surface_material()
+		var selected := _gel_shader()
+		if material.shader != selected:
+			# Retain live skin, cargo, impact and weather uniforms on the same material.
+			material.shader = selected
 		material.set_shader_parameter("slime_ssr_enabled", float(_slime_ssr_enabled))
 		if _slime_ssr_enabled:
 			skin = body.get_node_or_null("GelSkin")

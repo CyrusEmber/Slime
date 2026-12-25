@@ -14,6 +14,10 @@ var clips_interior := false
 var solver := Floating.new()
 
 
+func _init() -> void:
+	collision_layer = PhysicsLayers.SOLID_WORLD
+
+
 func matches(row: Dictionary, id: String) -> bool:
 	return row.get("instance", []) == instance and id == root_id
 

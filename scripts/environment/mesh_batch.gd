@@ -47,6 +47,7 @@ static func attach_trees(host: Node3D, samples: Array[Dictionary], library: Mate
 			contacts.assign(_wood_contacts(proxy))
 		for pose: Transform3D in group.transforms:
 			var body := StaticBody3D.new()
+			body.collision_layer = PhysicsLayers.SOLID_WORLD
 			body.set_meta(&"surface_material", &"wood")
 			body.transform = Transform3D(pose.basis.orthonormalized(), pose.origin)
 			for shape in contacts:

@@ -1,4 +1,5 @@
 extends "res://tools/measure_island_water.gd"
+
 ## Fixed-pose A/B test. Vary the force point layout only, keeping the
 ## 60 Hz force loop, 30 Hz observations and full island simulation identical.
 const Floating := preload("res://scripts/environment/crest_floating.gd")
@@ -131,8 +132,8 @@ func _grow(count: int) -> void:
 		var body := RigidBody3D.new()
 		body.mass = 0.4
 		body.gravity_scale = 0
-		body.collision_layer = 0
-		body.collision_mask = 0
+		body.collision_layer = PhysicsLayers.NONE
+		body.collision_mask = PhysicsLayers.NONE
 		var collider := CollisionShape3D.new()
 		var shape := CylinderShape3D.new()
 		shape.radius = SIZE.x * 0.5

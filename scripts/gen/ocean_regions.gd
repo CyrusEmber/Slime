@@ -23,6 +23,9 @@ var helm: RigidBody3D
 var driving := false
 var _offset := Vector2.ZERO
 var _kingdom := Rect2()
+var _pending := {}
+var reserved_pixels := 0
+const APPROACH := 144.0
 
 
 func build_river(level: float) -> void:
@@ -37,7 +40,7 @@ func build_river(level: float) -> void:
 	river.position += Vector3(_offset.x, 0, _offset.y)
 
 
-func populate(host: Node) -> void:
+func populate(host: Node, scheduler: Node = null) -> void:
 	sea = host
 	if not FileAccess.file_exists(Data.DEFAULT_PATH):
 		return
@@ -45,35 +48,70 @@ func populate(host: Node) -> void:
 	for id in CENTERS:
 		for guid in source.objects:
 			if source.paths[guid].ends_with("/" + id + ".unity"):
-				_add_region(guid, CENTERS[id], false)
+				_register(guid, CENTERS[id], false)
 				break
 	for i in source.examples.size():
 		var center := Vector2(-360 - (i % 5) * 110, -220 + (i / 5) * 110)
-		_add_region(source.examples[i], center, true)
-	if districts.has("Boat"):
-		helm = districts.Boat.helm
+		_register(source.examples[i], center, true)
+	if scheduler:
+		ensure_near(scheduler.landing)
+	else:
+		for id: String in _pending.keys():
+			ensure_region(id)
 
 
-func _add_region(guid: String, center: Vector2, example: bool) -> void:
+func _register(guid: String, center: Vector2, example: bool) -> void:
+	var id: String = source.paths[guid].get_file().get_basename()
+	var side := 0
+	for row in source.objects[guid] + source.scenes[guid]:
+		if row["class"] == "DepthProbe" and row.enabled and row.get("active", true):
+			side = int(row.settings._Resolution)
+	reserved_pixels += side * side
+	_pending[id] = {"guid": guid, "center": center + _offset, "pixels": side * side}
+	presets[id] = guid if example else ""
+	destinations.append(id)
+
+
+func _near(id: String, at: Vector3) -> bool:
+	return Vector2(at.x, at.z).distance_squared_to(_pending[id].center) <= APPROACH * APPROACH
+
+
+func ensure_near(at: Vector3) -> void:
+	if at.is_finite():
+		for id: String in _pending.keys():
+			if _near(id, at):
+				ensure_region(id)
+
+
+func ensure_region(id: String) -> void:
+	if not _pending.has(id):
+		return
+	var item: Dictionary = _pending[id]
+	_pending.erase(id)
+	reserved_pixels -= item.pixels
 	var district := District.new()
 	add_child(district)
-	district.build(source, guid, sea, center + _offset)
+	district.build(source, item.guid, sea, item.center)
 	districts[district.sample] = district
+	if id == "Boat":
+		helm = district.helm
 	if not district.bed.is_empty():
 		beds.append(district.bed)
-	presets[district.sample] = guid if example else ""
-	destinations.append(district.sample)
+		if sea.is_inside_tree():
+			sea.append_district_bed(district.bed)
 
 
 func select_water(id: String) -> bool:
 	if not presets.has(id):
 		return false
+	ensure_region(id)
 	return await sea.switch_water(id, districts.get(id), presets[id])
 
 
 func travel(id: String) -> void:
 	if id not in destinations:
 		return
+	ensure_region(id)
 	drive(false)
 	var island := get_parent()
 	var player: Node3D = island.course.player_state
@@ -118,6 +156,8 @@ func travel(id: String) -> void:
 
 
 func drive(enabled: bool) -> void:
+	if enabled:
+		ensure_region("Boat")
 	if not helm or driving == enabled:
 		return
 	driving = enabled
@@ -137,6 +177,10 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if not camera:
 		return
+	for id: String in _pending.keys():
+		if _near(id, camera.global_position):
+			ensure_region(id)
+			break
 	if driving:
 		var back := helm.global_basis.z.slide(Vector3.UP).normalized()
 		camera.look_at_from_position(helm.global_position + back * 18 + Vector3.UP * 8, helm.global_position)

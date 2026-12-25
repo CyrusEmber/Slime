@@ -1,7 +1,6 @@
 extends "res://scripts/slime_forms/impact_target.gd"
 
 ## Upright caps block Primitive and receive both water and pounce hits.
-const LAYER := 1 << 9
 const HEALTH := 4
 
 var health: float = HEALTH
@@ -14,8 +13,8 @@ var _return_delay := 0.0
 
 
 func _ready() -> void:
-	collision_layer = LAYER
-	collision_mask = 0
+	collision_layer = PhysicsLayers.TARGET
+	collision_mask = PhysicsLayers.NONE
 	monitoring = false
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
@@ -98,7 +97,7 @@ func impact_hit(amount: float, direction: Vector3) -> void:
 	_spring.tween_property(_stem, "rotation", bend, 0.07)
 	_spring.parallel().tween_property(_cap_material, "albedo_color", Color("d36c32"), 0.23)
 	if health == 0:
-		collision_layer = 0
+		collision_layer = PhysicsLayers.NONE
 		set_solid(false)
 		_spring.parallel().tween_property(_stem, "scale", Vector3(1.1, 0.1, 1.1), 0.14)
 		_spring.tween_interval(1.6)
@@ -111,6 +110,6 @@ func impact_hit(amount: float, direction: Vector3) -> void:
 
 func _recover() -> void:
 	health = HEALTH
-	collision_layer = LAYER
+	collision_layer = PhysicsLayers.TARGET
 	set_solid(true)
 	_status.text = ""

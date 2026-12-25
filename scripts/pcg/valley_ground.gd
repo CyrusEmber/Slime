@@ -10,12 +10,22 @@ const ROW := STEPS + 1
 const COUNT := ROW * ROW
 
 var _indices := PackedInt32Array()
+var _lods := {}
 var _material: ShaderMaterial
 var _field: Field
 var _previous: Array[PackedFloat32Array] = []
+var _prepared := {}
+
+
+func prepare(field: Field) -> void:
+	for z in range(0, Field.WIDTH, SIZE):
+		for x in range(0, Field.WIDTH, SIZE):
+			var offset := Vector2i(x, z)
+			_prepared[offset] = _samples(field, offset)
 
 
 func _init() -> void:
+	_lods = {0.105: _coarse_grid(2), 0.235: _coarse_grid(4)}
 	_indices.resize(STEPS * STEPS * 6)
 	for z in STEPS:
 		for x in STEPS:
@@ -29,23 +39,68 @@ func _init() -> void:
 			_indices[k + 5] = i + ROW
 
 
-func build(field: Field, cells: Dictionary, playable: bool, material: ShaderMaterial) -> Dictionary:
+# Every tile retains all four full-resolution edges. A fan stitches each
+# boundary block to the sparse interior, independent of its neighbour's LOD.
+static func _coarse_grid(stride: int) -> PackedInt32Array:
+	var result := PackedInt32Array()
+	for z in range(0, STEPS, stride):
+		for x in range(0, STEPS, stride):
+			var a := z * ROW + x
+			var b := a + stride
+			var c := b + stride * ROW
+			var d := a + stride * ROW
+			if x > 0 and z > 0 and x + stride < STEPS and z + stride < STEPS:
+				result.append_array(PackedInt32Array([a, b, d, b, c, d]))
+				continue
+			var center := a + (stride >> 1) * (ROW + 1)
+			_edge(result, center, a, 1, stride, z == 0)
+			_edge(result, center, b, ROW, stride, x + stride == STEPS)
+			_edge(result, center, c, -1, stride, z + stride == STEPS)
+			_edge(result, center, d, -ROW, stride, x == 0)
+	return result
+
+
+static func _edge(indices: PackedInt32Array, center: int, start: int, step: int,
+		stride: int, border: bool) -> void:
+	var segments := stride if border else 1
+	var delta := step if border else step * stride
+	for i in segments:
+		indices.append(center)
+		indices.append(start + i * delta)
+		indices.append(start + (i + 1) * delta)
+
+
+func build(field: Field, cells: Dictionary, playable: bool, material: ShaderMaterial,
+		scheduler: Node = null) -> Dictionary:
 	_material = material
 	_material.set_shader_parameter("water_clip_y", field.water_level)
 	var dirty := {}
 	var channels: Array[PackedFloat32Array] = [field.heights, field.track, field.wear, field.paving]
+	var offsets: Array[Vector2i] = []
 	for z in range(0, Field.WIDTH, SIZE):
 		for x in range(0, Field.WIDTH, SIZE):
-			var corner := Field.ORIGIN + Vector2(x, z)
-			var key := Plan.cell_at(corner)
 			if field == _field and _unchanged(channels, Vector2i(Vector2(x, z) / Field.PITCH)):
 				continue
-			dirty[key] = true
-			var parent: Node3D = cells[key]
-			var old := parent.get_node_or_null("Ground_%s_%s" % [x, z])
-			if old:
-				old.free()
-			_tile(parent, field, Vector2i(x, z), playable)
+			offsets.append(Vector2i(x, z))
+	if scheduler:
+		var center := Field.ORIGIN + Vector2.ONE * (SIZE * 0.5)
+		offsets.sort_custom(func(a, b): return scheduler.nearer(center + Vector2(a), center + Vector2(b)))
+	var submitted := 0
+	var batch_start := Time.get_ticks_usec()
+	for offset in offsets:
+		var key := Plan.cell_at(Field.ORIGIN + Vector2(offset))
+		if scheduler and submitted == 0:
+			scheduler.first_cell = key
+		dirty[key] = true
+		var parent: Node3D = cells[key]
+		var old := parent.get_node_or_null("Ground_%s_%s" % [offset.x, offset.y])
+		if old:
+			old.free()
+		_tile(parent, field, offset, playable)
+		submitted += 1
+		if scheduler and submitted < offsets.size() and scheduler.batch_due(batch_start):
+			await scheduler.phase()
+			batch_start = Time.get_ticks_usec()
 	if not playable:
 		_field = field
 		_previous.clear()
@@ -70,7 +125,7 @@ func _unchanged(channels: Array[PackedFloat32Array], start: Vector2i) -> bool:
 	return true
 
 
-func _tile(parent: Node3D, field: Field, offset: Vector2i, playable: bool) -> void:
+static func _samples(field: Field, offset: Vector2i) -> Dictionary:
 	var top := -INF
 	var heights := PackedFloat32Array()
 	var points := PackedVector3Array()
@@ -105,7 +160,17 @@ func _tile(parent: Node3D, field: Field, offset: Vector2i, playable: bool) -> vo
 			colors[k] = Color(track[i], traits[i], water[i].w, wear[i])
 			extra[k] = Vector2(paving[i], 0)
 	if top <= field.water_level + Field.DEEP:
+		return {}
+	return {"top": top, "points": points, "heights": heights, "normals": normals,
+			"colors": colors, "extra": extra}
+
+
+func _tile(parent: Node3D, field: Field, offset: Vector2i, playable: bool) -> void:
+	var data: Dictionary = _prepared[offset] if _prepared.has(offset) else _samples(field, offset)
+	_prepared.erase(offset)
+	if data.is_empty():
 		return
+	var points: PackedVector3Array = data.points
 	var tile := MeshInstance3D.new()
 	tile.name = "Ground_%s_%s" % [offset.x, offset.y]
 	var center := Field.ORIGIN + Vector2(offset) + Vector2.ONE * SIZE * 0.5
@@ -114,24 +179,29 @@ func _tile(parent: Node3D, field: Field, offset: Vector2i, playable: bool) -> vo
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_INDEX] = _indices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_TEX_UV] = extra
+	arrays[Mesh.ARRAY_NORMAL] = data.normals
+	arrays[Mesh.ARRAY_COLOR] = data.colors
+	arrays[Mesh.ARRAY_TEX_UV] = data.extra
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _lods if playable else {})
 	tile.mesh = mesh
 	tile.material_override = _material
 	tile.layers |= preload("res://scripts/environment/island_props.gd").SHORE_MASK
 	parent.add_child(tile)
 	if playable:
+		if data.top > field.water_level + 2.0:
+			var proxy := preload("res://scripts/pcg/world_occlusion.gd").new()
+			proxy.terrain(points, ROW, field.water_level)
+			proxy.attach(tile, "MountainOcclusion")
 		var shape := HeightMapShape3D.new()
 		shape.map_width = ROW
 		shape.map_depth = ROW
-		shape.map_data = heights
+		shape.map_data = data.heights
 		var collision := CollisionShape3D.new()
 		collision.shape = shape
 		collision.scale = Vector3.ONE * Field.PITCH
 		var body := StaticBody3D.new()
+		body.collision_layer = PhysicsLayers.SOLID_WORLD
 		body.name = "Terrain"
 		var surfaces := preload("res://scripts/environment/terrain_surface.gd")
 		body.set_meta(&"surface_sampler", surfaces.valley.bind(field, center))

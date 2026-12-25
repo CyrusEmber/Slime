@@ -224,6 +224,21 @@ func update_valley_bed(bed: Dictionary) -> void:
 			push_error("Crest valley bed update failed")
 
 
+## Keep the existing descriptors and layer maps in place. A pending preset
+## may still be waiting for its first upload when the player travels.
+func append_district_bed(bed: Dictionary) -> void:
+	if _static_maps_uploaded:
+		var offset := _bed_offset
+		for prior in beds:
+			offset += prior.pixels.size()
+		var bytes: PackedByteArray = bed.pixels.to_byte_array()
+		if offset + bed.pixels.size() > _map_capacity or _rd.buffer_update(_buffers[5], offset * 16, bytes.size(), bytes) != OK:
+			push_error("Crest district depth upload failed")
+			return
+	beds.append(bed)
+	_river_rect.w = beds.size()
+
+
 func update_foam_map(pixels: PackedVector4Array) -> void:
 	if not _rd or _before.is_empty() or not maps.has("FoamLod") or pixels.size() != maps.FoamLod.pixels.size():
 		return

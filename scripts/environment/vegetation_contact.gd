@@ -271,7 +271,7 @@ func _touching_zone(plant: Plant, start: Vector3, end: Vector3, radius: float, e
 		# surface so its own solid trunk cannot shield it from direct contact.
 		var limit := b.move_toward(a, zone.radius) if plant.palm else b
 		if not a.is_equal_approx(limit):
-			var query := PhysicsRayQueryParameters3D.create(a, limit, 1)
+			var query := PhysicsRayQueryParameters3D.create(a, limit, PhysicsLayers.WORLD)
 			if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 				continue
 		return index

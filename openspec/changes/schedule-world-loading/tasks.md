@@ -1,0 +1,16 @@
+- [x] Split title and world creation, retaining full validation
+- [x] Schedule parallel generation and phased commits around the destination
+- [x] Prefetch visual batches by position and motion
+- [x] Validate static caches, cold and warm GPU entry and save compatibility
+- [x] Defer sample water, verify repeat visits and water bed reuse
+- [x] Preprocess Hero1 and measure the first draw
+- [x] Stream valley visuals and cache kingdom static results
+- [x] Bake the resting pilgrim before play, verify cold startup, grips and fallback
+- [x] Schedule NPC and ordinary model residency, verify distance transitions and close saved entry with Hero1
+- [x] Measure cache reuse and prepare player pipelines during loading
+- [x] Separate optional gel reflections and verify switching and appearance
+- [x] Budget valley submissions by elapsed time and recheck startup stalls
+- [x] Record component timings and compare equivalent entries
+- [x] Cache capital generation data and overlap capital and valley preparation
+- [x] Defer distant settlement presentation and stage survival dependencies
+- [x] Verify cold, warm, damaged and remote entries, motion and first frames

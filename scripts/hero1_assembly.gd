@@ -39,10 +39,12 @@ var digest: String
 var wearable: Necklace
 var has_baked_ao := false
 var steel_finish: Texture2D
+var prepared := {}
 
 
 func load_latest(bare: bool, cloth: Fabric, dressed := true) -> bool:
-	var selected := Files.resolve("assembly")
+	var imported: Dictionary = prepared.get("assembly", {})
+	var selected: Dictionary = Files.resolve("assembly") if imported.is_empty() else imported.selected
 	if selected.is_empty():
 		return false
 	version = selected.version
@@ -53,9 +55,9 @@ func load_latest(bare: bool, cloth: Fabric, dressed := true) -> bool:
 	var trial := bake or (OS.is_debug_build() and args.has("--hero1-shoulders"))
 	if trial:
 		file = FINISH_TRIAL + ("armor.glb" if bake else "shoulders.glb")
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file(file, state) != OK:
+	var doc: GLTFDocument = GLTFDocument.new() if imported.is_empty() else imported.doc
+	var state: GLTFState = GLTFState.new() if imported.is_empty() else imported.state
+	if imported.is_empty() and doc.append_from_file(file, state) != OK:
 		return false
 	var extras: Dictionary = state.json.asset.get("extras", {})
 	has_baked_ao = extras.has("hero1_ao")

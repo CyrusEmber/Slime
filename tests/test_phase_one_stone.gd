@@ -87,6 +87,7 @@ func _wait_ticks(count: int) -> void:
 
 func _add_box(center: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
+	body.collision_layer = PhysicsLayers.SOLID_WORLD
 	body.position = center
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()

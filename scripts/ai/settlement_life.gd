@@ -14,8 +14,10 @@ const WORKER_RADIUS := 0.26
 class Worker extends "res://scripts/slime_forms/impact_target.gd":
 	signal attacked(person: Worker)
 	var ai := Selector.new()
+	var lod := preload("res://scripts/ai/actor_lod.gd").new()
 	var motion := Motion.new()
 	var sign := Label3D.new()
+	var caption := ""
 	var encounter := Encounter.new()
 	var rig: Rig.Worker
 	var home: Vector3
@@ -80,14 +82,15 @@ func _add_worker(rig: Rig.Worker) -> void:
 	person.name = String(rig.role).capitalize() + str(workers.size())
 	add_child(person)
 	workers.append(person)
+	person.add_child(person.lod)
 	person.rig = rig
 	person.position = rig.frame.origin
 	person.home = person.position
 	person.seat = person.home
 	person.facing = rig.frame.basis.get_euler().y
 	person.rotation.y = person.facing
-	person.collision_layer = 512
-	person.collision_mask = 0
+	person.collision_layer = PhysicsLayers.TARGET
+	person.collision_mask = PhysicsLayers.NONE
 	person.monitoring = false
 	var shape := CapsuleShape3D.new()
 	shape.height = 1.58
@@ -240,6 +243,7 @@ func _physics_process(delta: float) -> void:
 	if _next_pair <= 0.0 and hour >= 13 and hour < 17:
 		_meet()
 		_next_pair = 5.0
+	var center: Vector3 = _bag.player.body.body_center()
 	for p in workers:
 		if not p.can_process():
 			continue
@@ -248,11 +252,27 @@ func _physics_process(delta: float) -> void:
 		p.period = Routine.period(fposmod(hour + 0.055 * (p.get_index() % 4), 24.0))
 		if p.chat > 0 and (p.period != &"work" or not p.partner.can_process()):
 			_end_chat(p)
-		p.sign.text = ""
+		var quiet := p.calling <= 0 and p.checking <= 0 and p.evacuated <= 0 and p.chat <= 0
+		var routine := quiet and p.ai.current == p.period and p.recoil.is_zero_approx()
+		var reuse := not p.lod.begin(delta, center, not routine)
+		p.rig.pose_interval = p.lod.pose_interval
+		if p.rig.pose_sleeping and not p.lod.sleeping:
+			p.rig.next_pose = 0.0
+		p.rig.pose_sleeping = p.lod.sleeping
+		if reuse and p.motion.phase == Motion.Phase.IDLE and p.rig.role != &"COURIER" \
+				and is_equal_approx(p.rotation.y, p.facing) and p.walk_velocity.is_zero_approx():
+			continue
 		p.turn = p.facing
-		p.destination = p.position
 		var before := p.position
-		p.ai.step(delta)
+		if not reuse:
+			p.caption = ""
+			p.destination = p.position
+			p.lod.decide(p.ai, delta)
+			# Clearing the label before choosing the same caption queues a mesh rebuild every tick.
+			if p.sign.text != p.caption:
+				p.sign.text = p.caption
+		elif p.rig.role == &"COURIER":
+			_daily(delta, p)
 		_move(p, delta)
 		_pose(p, before, delta)
 
@@ -260,7 +280,7 @@ func _physics_process(delta: float) -> void:
 func _talk(delta: float, p: Worker) -> void:
 	_look(p, p.partner.position)
 	if p.first == (p.chat > 2.0):
-		p.sign.text = tr("Busy today?") if p.first else tr("Since dawn!")
+		p.caption = tr("Busy today?") if p.first else tr("Since dawn!")
 	p.chat = maxf(0.0, p.chat - delta)
 	if p.chat <= 0:
 		p.partner = null
@@ -275,16 +295,16 @@ func _look(p: Worker, point: Vector3) -> void:
 func _daily(_delta: float, p: Worker) -> void:
 	p.destination = p.home if p.period == &"work" else p.seat
 	if p.period == &"meal":
-		p.sign.text = tr("Meal break")
+		p.caption = tr("Meal break")
 	elif p.period == &"rest":
-		p.sign.text = tr("Zzz")
+		p.caption = tr("Zzz")
 	elif p.rig.role == &"COURIER":
 		var end := p.home + p.rig.frame.basis.z * Rig.STRIDE * Rig.STEPS
 		p.destination = end if fmod(p.clock, 8.0) < 4.0 else p.home
 
 
 func _investigate(delta: float, p: Worker) -> void:
-	p.sign.text = "?"
+	p.caption = "?"
 	p.checking = maxf(0, p.checking - delta)
 	_look(p, p.focus)
 	if p.position.distance_to(p.focus) > 1.1:
@@ -293,7 +313,7 @@ func _investigate(delta: float, p: Worker) -> void:
 
 func _report(delta: float, p: Worker) -> void:
 	p.calling = maxf(0.0, p.calling - delta)
-	p.sign.text = tr("Guards!")
+	p.caption = tr("Guards!")
 	if not guard and _neighbors:
 		guard = _neighbors.guard
 	if guard and not guard.people.is_empty():
@@ -309,7 +329,7 @@ func _report(delta: float, p: Worker) -> void:
 
 
 func _shelter(delta: float, p: Worker) -> void:
-	p.sign.text = "!"
+	p.caption = "!"
 	p.evacuated = maxf(0, p.evacuated - delta)
 	_look(p, p.focus)
 
@@ -341,6 +361,9 @@ func _pose(p: Worker, before: Vector3, delta: float) -> void:
 	rig.activity = p.ai.current
 	rig.moving = distance > 0.00001
 	rig.feet = 2.0 * Rig.STEP_TIME + fposmod(rig.feet + distance * Rig.STEP_TIME / Rig.STRIDE, 2.0 * Rig.STEP_TIME)
+	p.encounter.visible = p.period != &"rest" or p.ai.current != &"rest"
+	if rig.pose_sleeping:
+		return
 	var scale_factor := rig.frame.basis.get_scale()
 	var pose := Transform3D(p.basis.scaled_local(scale_factor), p.position)
 	if rig.activity == &"rest":
@@ -350,4 +373,3 @@ func _pose(p: Worker, before: Vector3, delta: float) -> void:
 	rig.body = rig.frame.affine_inverse() * pose
 	if rig.character:
 		rig.character.rotation.y = p.rotation.y
-	p.encounter.visible = p.period != &"rest" or p.ai.current != &"rest"

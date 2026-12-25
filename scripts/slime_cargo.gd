@@ -8,7 +8,6 @@ const REACH := 1.12
 const ENTRY_DURATION := 0.22
 const RELEASE_CLEARANCE := 0.06
 const SPIT_SPEED := 3.3
-const COLLISION_LAYER := 1
 
 class CargoBall extends RigidBody3D:
 	var material_name: String
@@ -45,6 +44,7 @@ func configure(island: Node3D, config: Dictionary, water: Dictionary) -> void:
 	sphere.rings = 12
 	for preset: Dictionary in config["balls"]:
 		var ball := CargoBall.new()
+		ball.collision_layer = PhysicsLayers.SOLID_WORLD
 		ball.material_name = preset["material"]
 		ball.name = ball.material_name + "Ball"
 		ball.color = Color(preset["color"])
@@ -140,7 +140,7 @@ func _swallow(center: Vector3) -> void:
 		var distance := center.distance_squared_to(ball.global_position)
 		if distance > nearest:
 			continue
-		var ray := PhysicsRayQueryParameters3D.create(center, ball.global_position, COLLISION_LAYER)
+		var ray := PhysicsRayQueryParameters3D.create(center, ball.global_position, PhysicsLayers.WORLD)
 		ray.exclude = [_player.get_physics_rid(), ball.get_rid()]
 		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			carried_ball = ball
@@ -148,8 +148,8 @@ func _swallow(center: Vector3) -> void:
 	if carried_ball == null:
 		return
 	carried_ball.freeze = true
-	carried_ball.collision_layer = 0
-	carried_ball.collision_mask = 0
+	carried_ball.collision_layer = PhysicsLayers.NONE
+	carried_ball.collision_mask = PhysicsLayers.NONE
 	carried_ball.linear_velocity = Vector3.ZERO
 	carried_ball.angular_velocity = Vector3.ZERO
 	_entry_offset = carried_ball.global_position - center
@@ -175,7 +175,7 @@ func _spit(center: Vector3, velocity: Vector3) -> void:
 	var distance: float = _player.body_extent(direction) + _shape.radius + RELEASE_CLEARANCE
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _shape
-	query.collision_mask = COLLISION_LAYER
+	query.collision_mask = PhysicsLayers.WORLD
 	query.exclude = [_player.get_physics_rid(), carried_ball.get_rid()]
 	query.transform.origin = center + direction * distance
 	var space := get_world_3d().direct_space_state
@@ -188,8 +188,8 @@ func _spit(center: Vector3, velocity: Vector3) -> void:
 		return
 	carried_ball.global_position = center + direction * distance
 	carried_ball.visible = true
-	carried_ball.collision_layer = COLLISION_LAYER
-	carried_ball.collision_mask = COLLISION_LAYER
+	carried_ball.collision_layer = PhysicsLayers.SOLID_WORLD
+	carried_ball.collision_mask = PhysicsLayers.WORLD
 	carried_ball.freeze = false
 	carried_ball.linear_velocity = velocity + direction * SPIT_SPEED
 	carried_ball = null

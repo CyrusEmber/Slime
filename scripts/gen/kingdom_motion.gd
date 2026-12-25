@@ -30,6 +30,10 @@ class Worker:
 	var feet := 0.0
 	var moving := false
 	var character: Node3D
+	var pose_interval := 0.0
+	var pose_sleeping := false
+	var next_pose := 0.0
+	var update_pose := true
 
 
 func begin_worker(frame: Transform3D, role: StringName) -> void:
@@ -88,7 +92,13 @@ func advance(delta: float, wind_speed: float) -> void:
 	time += delta
 	# Integrate the hub angle so a wind change cannot jump the blades.
 	rotation = fposmod(rotation + delta * clampf(wind_speed * 0.2, 0.0, 1.22), TAU)
+	for actor in workers:
+		actor.update_pose = not actor.pose_sleeping and (actor.pose_interval == 0.0 or time >= actor.next_pose)
+		if actor.update_pose:
+			actor.next_pose = time + actor.pose_interval
 	for joint in joints:
+		if joint.worker and not joint.worker.update_pose:
+			continue
 		joint.pose = joint.rest * _motion(joint)
 		if joint.parent:
 			joint.pose = joint.parent.pose * joint.pose

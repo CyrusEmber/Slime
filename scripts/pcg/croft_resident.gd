@@ -40,14 +40,16 @@ class Gait extends Kit.Motion:
 
 
 var ai := preload("res://scripts/ai/utility_selector.gd").new()
+var lod := preload("res://scripts/ai/actor_lod.gd").new()
 var sign := Label3D.new()
 var visual := Node3D.new()
 var gait := Gait.new()
 
 
 func setup(library: RefCounted, seller := false) -> void:
-	collision_layer = 512
-	collision_mask = 0
+	add_child(lod)
+	collision_layer = PhysicsLayers.TARGET
+	collision_mask = PhysicsLayers.NONE
 	monitoring = false
 	var box := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -90,8 +92,13 @@ func animate(delta: float, before: Vector3, asleep: bool, sweep: float) -> void:
 		gait.stride_time = 2 * gait.STEP_TIME + fposmod(gait.stride_time + travel * gait.STEP_TIME / gait.STRIDE, 2 * gait.STEP_TIME)
 	else:
 		gait.stride_time = 0.0
+	# Sleeping changes collisions even when the visual is outside the view.
+	collision_layer = PhysicsLayers.NONE if asleep else PhysicsLayers.TARGET
+	set_solid(not asleep)
+	if not lod.pose_due:
+		return
 	gait.sweeping = sweep
-	gait.advance(delta, 0.0)
+	gait.advance(lod.pose_delta, 0.0)
 	if asleep:
 		visual.global_transform = get_parent().global_transform * Transform3D(
 				Basis(Vector3.RIGHT, -PI * 0.5), Vector3(-1.82, 0.74, 0.27))
@@ -99,5 +106,3 @@ func animate(delta: float, before: Vector3, asleep: bool, sweep: float) -> void:
 	else:
 		visual.transform = Transform3D.IDENTITY
 		sign.position = Vector3.UP * 1.91
-	collision_layer = 0 if asleep else 512
-	set_solid(not asleep)

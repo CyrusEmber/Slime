@@ -27,6 +27,7 @@ func setup(library: RefCounted, inventory: Resources) -> void:
 	if bag:
 		bag.spat.connect(_feed)
 		roller = AnimatableBody3D.new()
+		roller.collision_layer = PhysicsLayers.SOLID_WORLD
 		var shape := CylinderShape3D.new()
 		shape.radius = RADIUS
 		shape.height = 1.06

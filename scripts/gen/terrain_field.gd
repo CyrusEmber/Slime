@@ -156,6 +156,7 @@ func build() -> Node3D:
 	shape.map_data    = hmap
 
 	var body     := StaticBody3D.new()
+	body.collision_layer = PhysicsLayers.SOLID_WORLD
 	body.name     = "TerrainBody"
 	var col      := CollisionShape3D.new()
 	col.shape     = shape

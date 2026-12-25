@@ -1,0 +1,3 @@
+- [x] Implement manual probes and history
+- [x] Integrate the project board and test comparisons
+- [x] Run the local baseline

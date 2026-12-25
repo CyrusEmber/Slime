@@ -180,6 +180,9 @@ func _physics_process(delta: float) -> void:
 	if not _initialized:
 		_prev_center = c
 		_initialized = true
+		# Only a restored swimmer can already have a wet support reply.
+		if is_instance_valid(water_sampler) and water_sampler.contacts.wet:
+			_step_water(_velocity, false, delta)
 		if not _velocity.is_zero_approx():
 			apply_central_impulse(_velocity * total_mass)
 		return
@@ -238,7 +241,7 @@ func _control(vel: Vector3, delta: float) -> void:
 
 
 ## Return the current from the same support sample used for buoyancy and drag.
-func _step_water(vel: Vector3, diving: bool) -> Vector3:
+func _step_water(vel: Vector3, diving: bool, entry_step := 0.0) -> Vector3:
 	water_force = Vector3.ZERO
 	if not water_enabled or _water.is_empty():
 		return Vector3.ZERO
@@ -258,8 +261,12 @@ func _step_water(vel: Vector3, diving: bool) -> Vector3:
 	water_force = acceleration * total_mass
 	if diving and water.valid:
 		water_force.y -= (total_mass - _cargo_mass) * float(_water.dive_accel_mps2)
-	for i in _points.size():
-		apply_force(i, water_force / _points.size())
+	if entry_step > 0.0:
+		# Jolt's vertex force uses the previous step, which can be zero on load.
+		apply_central_impulse(water_force * entry_step)
+	else:
+		for i in _points.size():
+			apply_force(i, water_force / _points.size())
 	return water.get("support_velocity", water.get("surface_velocity", Vector3.ZERO))
 
 

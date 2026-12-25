@@ -34,7 +34,7 @@ func _ramp_clear(low: Vector3, high: Vector3, label: String) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = box
 	query.transform = Transform3D(frame, foot.lerp(crest, 0.5) + frame.y * 0.55)
-	query.collision_mask = 1
+	query.collision_mask = PhysicsLayers.WORLD
 	if not city.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
 		push_error(label + " ramp has an obstruction above its walking surface")
 		return false

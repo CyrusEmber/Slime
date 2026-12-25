@@ -209,6 +209,7 @@ func _mesh(row: Dictionary, parent: Node3D, pose: Transform3D) -> void:
 		bed.faces.append_array(pose * mesh.get_faces())
 	if parent == self and sample in ["Main", "Stylized", "Waterfall"] and mesh is not QuadMesh:
 		node.create_trimesh_collision()
+		node.get_child(-1).collision_layer = PhysicsLayers.SOLID_WORLD
 
 
 func _process(delta: float) -> void:

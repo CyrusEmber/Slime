@@ -46,12 +46,15 @@ var _reflection: OmniLight3D
 var _phase := 0.0
 
 
-func fit(model: Node3D) -> bool:
+func fit(model: Node3D, fitted := PackedVector3Array()) -> bool:
 	add_child(model)
 	pendant = Node3D.new()
 	add_child(pendant)
 	bones = Skeleton3D.new()
 	add_child(bones)
+	if not fitted.is_empty() and fitted.size() != COUNT:
+		return false
+	rest = fitted.duplicate()
 	rest.resize(COUNT)
 	rest[ANCHOR] = EYE
 	for i in COUNT:
@@ -62,7 +65,10 @@ func fit(model: Node3D) -> bool:
 		return false
 	for piece in model.get_children():
 		if piece.name == &"Chain | L" or piece.name == &"Chain | R":
-			if not _bind_strand(piece, skin, 1 if piece.name == &"Chain | L" else -1):
+			if not fitted.is_empty():
+				piece.skin = skin
+				piece.skeleton = piece.get_path_to(bones)
+			elif not _bind_strand(piece, skin, 1 if piece.name == &"Chain | L" else -1):
 				return false
 		elif piece != ring and piece.name != &"Chain | Nape ring":
 			piece.reparent(pendant, false)
@@ -108,10 +114,10 @@ func _fit_fire() -> bool:
 
 func link_guard(guard: TwinFlame) -> void:
 	_guard = guard
-	_update_fire(0.0)
+	advance_flame(0.0)
 
 
-func _update_fire(delta: float) -> void:
+func advance_flame(delta: float) -> void:
 	var speed := maxf(0.0, flame_speed)
 	_phase += delta * speed
 	var pulse := 0.58 * sin(_phase * 6.7) + 0.28 * sin(_phase * 10.1) + 0.14 * sin(_phase * 18.6)
@@ -169,7 +175,7 @@ func reset() -> void:
 	_tip = EYE + DROP
 	_last_tip = _tip
 	pendant.transform = Transform3D.IDENTITY
-	_update_fire(0.0)
+	advance_flame(0.0)
 	_pose_links()
 
 
@@ -183,7 +189,7 @@ func advance(delta: float) -> void:
 	var start := _last
 	for i in range(1, steps + 1):
 		_integrate(start.interpolate_with(pose, float(i) / steps), delta / steps)
-	_update_fire(delta)
+	advance_flame(delta)
 	_pose_links()
 
 

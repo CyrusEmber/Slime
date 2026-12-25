@@ -32,6 +32,8 @@ uniform vec4 backpack = vec4(0.0);
 #ifdef SLIME_SCREEN_REFLECTION
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+#endif
+#if defined(SLIME_SCREEN_REFLECTION) || defined(SLIME_BODY_ONLY)
 uniform float slime_ssr_enabled = 0.0;
 #endif
 uniform sampler2D rest_positions : repeat_disable, filter_nearest;
@@ -241,6 +243,9 @@ float gel_wisp(vec3 origin, vec3 ray, float exit_distance, vec3 center, vec3 hal
 #endif
 
 void fragment() {
+#ifdef SLIME_BODY_ONLY
+	ALPHA = 1.0;
+#endif
 	vec3 normal = normalize(NORMAL);
 	float facing = clamp(dot(normal, VIEW), 0.0, 1.0);
 	// The part of the shell turning into the floor changes as the slime rolls.
@@ -495,15 +500,13 @@ void fragment() {
 	// Opaque features retain their exact deformed mesh positions and depth.
 	if (clear_shell && max(face.a, max(cargo_coverage, covered)) < 0.01) { discard; }
 	ALBEDO = mix(mix(body_color, cargo_tint, cargo_coverage), face.rgb * 0.88, face.a);
-	SSS_STRENGTH = 0.45 * (1.0 - face.a);
-#ifdef SLIME_FIRE
-	SSS_STRENGTH = 0.0;
-#endif
+	// Forward+ composites these gel surfaces after the SSS pass. Writing
+	// SSS_STRENGTH here enabled separate-specular pipelines scene-wide
+	// without contributing to the transparent result. Fire used zero.
 	EMISSION = base_color.rgb * (0.055 + 0.07 * fresnel) * (1.0 - face.a);
 	EMISSION += internal_light * (1.0 - face.a) * (1.0 - cargo_coverage);
 	if (carried_count > 0 && cargo_sphere.w > 0.0) {
 		EMISSION += cargo_tint * cargo_coverage * 0.32 * (1.0 - face.a);
-		SSS_STRENGTH *= 1.0 - 0.85 * cargo_coverage;
 	}
 #else
 	ALBEDO = mix(gel_tint, face.rgb * 0.88, face.a);
@@ -548,7 +551,6 @@ void fragment() {
 		float mask = oil.a * (1.0 - max(face.a, max(cargo_coverage, covered)));
 		ALBEDO = mix(ALBEDO, oil.rgb * 0.52, mask);
 		EMISSION = mix(EMISSION, oil.rgb * 0.62, mask);
-		SSS_STRENGTH *= 1.0 - mask;
 		ROUGHNESS = mix(ROUGHNESS, mix(0.06, 0.86, oil_state.w), mask);
 		CLEARCOAT *= 1.0 - oil_state.w * mask;
 	}

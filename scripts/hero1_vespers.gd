@@ -16,14 +16,14 @@ const FINGERS := {
 }
 
 
-static func load_latest() -> Node3D:
-	var selected := Files.resolve("vespers")
+static func load_latest(imported := {}, offline := false) -> Node3D:
+	var selected: Dictionary = Files.resolve("vespers") if imported.is_empty() else imported.selected
 	if selected.is_empty():
 		return null
 	var path: String = selected.file
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file(path, state) != OK:
+	var doc: GLTFDocument = GLTFDocument.new() if imported.is_empty() else imported.doc
+	var state: GLTFState = GLTFState.new() if imported.is_empty() else imported.state
+	if imported.is_empty() and doc.append_from_file(path, state) != OK:
 		return null
 	print("Vespers ", selected.source, " ", selected.digest, " batched=", selected.batched)
 	# Warm the forged steel only. The crack strata and ember passes keep their own finishes.
@@ -41,26 +41,42 @@ static func load_latest() -> Node3D:
 	if sword:
 		sword.name = "Vespers"
 		if sword.has_node("01b · Ash | 灰烬剑身"):
-			sword.set_script(preload("res://scripts/hero1_reconstruction.gd"))
 			var extras: Dictionary = state.json.get("asset", {}).get("extras", {})
-			sword.bind_blade(float(extras.get("vespers_emission_scale", 0.0)))
+			var energy := float(extras.get("vespers_emission_scale", 0.0))
+			if offline:
+				sword.set_meta("emission_scale", energy)
+			else:
+				bind_blade(sword, energy)
 	return sword
 
 
-static func equip(hero: Node3D) -> Node3D:
-	var sword := load_latest()
+static func bind_blade(sword: Node3D, energy: float) -> void:
+	sword.set_script(preload("res://scripts/hero1_reconstruction.gd"))
+	sword.bind_blade(energy)
+
+
+static func equip(hero: Node3D, imported := {}) -> Node3D:
+	var sword := load_latest(imported)
 	if not sword:
 		return null
+	rest_pose(hero, sword)
+	activate(hero, sword)
+	return sword
+
+
+static func rest_pose(hero: Node3D, sword: Node3D) -> void:
 	var torso := hero.get_node("Torso") as Node3D
 	torso.add_child(sword)
 	for side in [1, -1]:
 		grasp(hero, side)
 	hold(torso, sword, REST_AXIS.normalized(), REST_CENTER, 0.0)
+
+
+static func activate(hero: Node3D, sword: Node3D) -> void:
 	add_ash(sword)
 	if sword.has_method("set_reconstruction"):
 		sword.set_reconstruction(0.0)
 	light_guard(sword, hero.wearable)
-	return sword
 
 
 static func light_guard(sword: Node3D, wearable: Node3D) -> void:

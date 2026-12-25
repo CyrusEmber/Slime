@@ -457,6 +457,30 @@ msgstr "阻尼"
 msgid "Damping Coefficient"
 msgstr "阻尼系数"
 
+msgid "AI  %d    Near  %d    Poses off  %d    %d decisions/s    %.2f ms/step"
+msgstr "AI  %d    近距  %d    停播  %d    %d 次决策/秒    %.2f 毫秒/步"
+
+msgid "Active actors, nearby actors and paused poses. Time covers selection and its action on decision steps."
+msgstr "活跃角色、近距角色和暂停动画的角色数。耗时只统计重新决策及当步动作。"
+
+msgid "Occlusion On"
+msgstr "遮挡剔除开"
+
+msgid "Occlusion Off"
+msgstr "遮挡剔除关"
+
+msgid "Show occluders"
+msgstr "显示遮挡体"
+
+msgid "Hide occluders"
+msgstr "隐藏遮挡体"
+
+msgid "Cyan terrain and orange structures. Hide the overlay before profiling."
+msgstr "青色为山体，橙色为建筑。测性能前请隐藏遮挡体。"
+
+msgid "Debug"
+msgstr "调试"
+
 msgid "Defaults"
 msgstr "默认值"
 
@@ -532,11 +556,11 @@ msgstr "F7 试玩当前布局　·　重开项目恢复王国地图"
 msgid "FOOD"
 msgstr "食物"
 
-msgid "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms"
-msgstr "帧率  %d     帧耗时  %.2f ms\n物理  %.2f ms\nCPU 渲染  %.2f ms\nGPU 渲染  %s ms"
+msgid "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s"
+msgstr "帧率  %d     帧耗时  %.2f ms\n物理  %.2f ms\nCPU 渲染  %.2f ms\nGPU 渲染  %s ms\nXYZ  %.2f  %.2f  %.2f\n视角  %d°  (0° = -Z)\n时间  %02d:%02d     天气  %s"
 
-msgid "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms"
-msgstr "帧率  --     帧耗时  -- ms\n物理  -- ms\nCPU 渲染  -- ms\nGPU 渲染  -- ms"
+msgid "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --"
+msgstr "帧率  --     帧耗时  -- ms\n物理  -- ms\nCPU 渲染  -- ms\nGPU 渲染  -- ms\nXYZ  --  --  --\n视角  --°  (0° = -Z)\n时间  --:--     天气  --"
 
 msgid "FRUIT"
 msgstr "水果"
@@ -702,6 +726,9 @@ msgstr "阵风"
 
 msgid "H stores an item. Y takes it back."
 msgstr "按 H 存入物品，按 Y 取回。"
+
+msgid "Show overhead text on characters and objects."
+msgstr "显示角色和物体上方的文字。"
 
 msgid "HUD"
 msgstr "界面"

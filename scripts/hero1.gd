@@ -9,6 +9,9 @@ var sword: Node3D
 var sunset: Sunset
 var _plates: Array[ShaderMaterial] = []
 var _sky_energy := -1.0
+var _chain_asleep := false
+var _detailed := true
+var _sleeping_particles: Array[GPUParticles3D] = []
 
 
 func bind_plate(surface: ShaderMaterial) -> void:
@@ -27,15 +30,54 @@ func _ready() -> void:
 		wind_receiver = Fabric.new()
 		add_child(wind_receiver)
 		wind_receiver.start_cape()
+	if prepared.has("fit"):
+		sword = preload("res://scripts/hero1_prebuilt.gd").mount(self, prepared.fit, wind_receiver)
+		prepared = {}
+		if not sword:
+			push_error("Failed to mount the preassembled Hero1")
+			hide()
+			set_physics_process(false)
+			return
+		_light_armor()
+		return
 	if not load_latest(false, wind_receiver):
 		push_error("Could not load the latest Hero1 assembly for the island.")
 		hide()
 		set_physics_process(false)
 		return
-	sword = preload("res://scripts/hero1_vespers.gd").equip(self)
+	sword = preload("res://scripts/hero1_vespers.gd").equip(self, prepared.get("vespers", {}))
+	prepared = {}
 	if not sword:
 		push_error("Could not equip Hero1 with Vespers.")
 	_light_armor()
+
+
+func set_model_detail(enabled: bool) -> void:
+	_detailed = enabled
+	if enabled and not wind_receiver and RenderingServer.get_rendering_device():
+		wind_receiver = Fabric.new()
+		add_child(wind_receiver)
+		wind_receiver.start_cape()
+		for piece: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+			if piece.name != &"Hood" and not String(piece.name).begins_with("Cape | "):
+				continue
+			for i in piece.mesh.get_surface_count():
+				var fabric := piece.get_active_material(i) as ShaderMaterial
+				if fabric:
+					wind_receiver.bind_motion(piece, fabric)
+	if wind_receiver:
+		wind_receiver.process_mode = PROCESS_MODE_INHERIT if enabled else PROCESS_MODE_DISABLED
+	if enabled:
+		for emitter in _sleeping_particles:
+			if is_instance_valid(emitter):
+				emitter.emitting = true
+		_sleeping_particles.clear()
+	else:
+		_chain_asleep = true
+		for emitter: GPUParticles3D in find_children("*", "GPUParticles3D", true, false):
+			if emitter.emitting:
+				_sleeping_particles.append(emitter)
+				emitter.emitting = false
 
 
 func _light_armor() -> void:
@@ -61,7 +103,7 @@ func _light_armor() -> void:
 
 
 func swing_vespers(empowered := true) -> bool:
-	if not sword or sunset:
+	if not sword or sunset or not _detailed:
 		return false
 	sunset = Sunset.new(self, empowered)
 	return true
@@ -84,8 +126,22 @@ func _physics_process(delta: float) -> void:
 				plate.set_shader_parameter("plate_energy", _sky_energy)
 	if sunset and sunset.advance(delta):
 		sunset = null
-	if wearable:
-		wearable.advance(delta)
+	if wearable and (_detailed or sunset):
+		var camera := get_viewport().get_camera_3d()
+		var sleep := false
+		if camera and not sunset and wearable.skill_heat <= 0.0:
+			var at := wearable.global_position
+			var distance := camera.global_position.distance_squared_to(at)
+			# Keep the chain active near the camera and through a sword swing.
+			var limit := 16.0 if _chain_asleep else 20.0
+			sleep = distance > limit * limit or (distance > 4.0 and camera.is_position_behind(at))
+		if sleep:
+			wearable.advance_flame(delta)
+		elif _chain_asleep:
+			wearable.reset()
+		else:
+			wearable.advance(delta)
+		_chain_asleep = sleep
 
 
 func weather_pieces() -> Array[MeshInstance3D]:

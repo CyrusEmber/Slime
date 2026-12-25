@@ -629,6 +629,10 @@ func _record_home(id: String, plan: Room) -> void:
 
 func attach(host: Node3D) -> void:
 	super.attach(host)
+	if playable:
+		_occlusion.houses(buildings.models)
+		_occlusion.houses(houses)
+		_occlusion.attach(host, "BuildingOcclusion")
 	if not houses.is_empty():
 		var glass := House.glazing()
 		for home in houses:

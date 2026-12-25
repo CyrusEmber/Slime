@@ -110,6 +110,7 @@ func _build_chamber() -> void:
 	var ring := _mesh(rim, Vector3(0, 0.84, 0.563), lip)
 	ring.rotation.x = PI * 0.5
 	var base := StaticBody3D.new()
+	base.collision_layer = PhysicsLayers.SOLID_WORLD
 	base.position.y = 0.56
 	var collider := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()

@@ -20,28 +20,23 @@ var _body := VBoxContainer.new()
 var _status: Label
 
 
-func setup(journal: CanvasLayer, folder: String) -> void:
+func setup(journal: CanvasLayer, folder: String, summary := Callable()) -> void:
 	_journal = journal
-	_camera = journal.snapshot.course.camera
+	if not summary.is_valid():
+		_camera = journal.snapshot.course.camera
+		summary = journal.snapshot.valid
 	_settings_path = folder.path_join("preferences.cfg")
 	var prefs := ConfigFile.new()
 	if prefs.load(_settings_path) == OK:
 		_volume = clampi(int(prefs.get_value("game", "volume", 100)), 0, 100)
 		_sensitivity = clampi(int(prefs.get_value("game", "sensitivity", 100)), 25, 200)
 		_apply()
-	for index in Slot.COUNT:
-		var slot := Slot.new(folder, journal.snapshot.valid, index)
-		slots.append(slot)
-		var data := slot.read()
-		records.append(data)
-		if not data.is_empty() and (latest < 0 or slot.timestamp(data) > slots[latest].timestamp(records[latest])):
-			latest = index
+	_read_slots(folder, summary)
 	theme = UI.build(21)
 	get_window().title = GAME_NAME
 	for state in ["grabber_area","grabber_area_highlight"]:
 		theme.set_stylebox(state, "HSlider", UI.box(Type.GOLD, 0, 3, 3))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# The terrain generator depends on the survival course, which owns this menu.
 	var art: TextureRect = load("res://scripts/slime_forms/menu_island.gd").new()
 	add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -51,6 +46,42 @@ func setup(journal: CanvasLayer, folder: String) -> void:
 	resized.connect(_fit)
 	_body.resized.connect(_fit)
 	show_page(Page.HOME)
+
+
+func _read_slots(folder: String, validate: Callable) -> void:
+	latest = -1
+	slots.clear()
+	records.clear()
+	for index in Slot.COUNT:
+		var slot := Slot.new(folder, validate, index)
+		slots.append(slot)
+		var data := slot.read()
+		records.append(data)
+		if not data.is_empty() and (latest < 0 or slot.timestamp(data) > slots[latest].timestamp(records[latest])):
+			latest = index
+
+
+func busy() -> void:
+	process_mode = Node.PROCESS_MODE_DISABLED
+	for child in _body.get_children():
+		if child is Button:
+			child.disabled = true
+	LocalizedText.bind_text(_status, "Loading   ·   %s", [&"Island"])
+	_status.show()
+
+
+func attach_course(journal: CanvasLayer, folder: String) -> void:
+	_journal = journal
+	_camera = journal.snapshot.course.camera
+	_apply()
+	_read_slots(folder, journal.snapshot.valid)
+
+
+func retry(unreadable: bool) -> void:
+	process_mode = Node.PROCESS_MODE_INHERIT
+	show_page(Page.HOME)
+	_status.text = "Unreadable save" if unreadable else "Save failed. Check available disk space and permissions."
+	_status.show()
 
 
 func _fit() -> void:
@@ -234,7 +265,8 @@ func _slider(title: String, value: int, low: int, high: int, volume: bool) -> vo
 
 func _apply() -> void:
 	AudioServer.set_bus_volume_linear(0, _volume / 100.0)
-	_camera.sensitivity = _sensitivity / 100.0
+	if _camera:
+		_camera.sensitivity = _sensitivity / 100.0
 
 
 func _save_settings() -> void:

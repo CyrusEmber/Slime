@@ -2,7 +2,6 @@ extends Area3D
 
 ## Keep attack queries on the outer area. The slightly inset solid lets
 ## the soft skin register the incoming speed before contact slows it.
-const SOLID_LAYER := 1 << 11
 const RESTITUTION := 0.65
 const BRAKE_MPS2 := 4.0
 const JOULES_PER_HP := 3.5
@@ -21,8 +20,8 @@ func add_solid(hitbox: CollisionShape3D, mass: float, surface: StringName = &"ha
 	disable_mode = DISABLE_MODE_KEEP_ACTIVE
 	_solid.disable_mode = DISABLE_MODE_KEEP_ACTIVE
 	mass_kg = mass
-	_solid.collision_layer = SOLID_LAYER
-	_solid.collision_mask = 0
+	_solid.collision_layer = PhysicsLayers.IMPACT_SOLID
+	_solid.collision_mask = PhysicsLayers.NONE
 	_collider.shape = hitbox.shape
 	_collider.transform = hitbox.transform
 	_collider.scale *= 0.9
@@ -32,7 +31,7 @@ func add_solid(hitbox: CollisionShape3D, mass: float, surface: StringName = &"ha
 
 
 func set_solid(active: bool) -> void:
-	_solid.collision_layer = SOLID_LAYER if active else 0
+	_solid.collision_layer = PhysicsLayers.IMPACT_SOLID if active else PhysicsLayers.NONE
 
 
 func impact_velocity() -> Vector3:
@@ -77,7 +76,7 @@ func _physics_process(delta: float) -> void:
 	query.shape = _collider.shape
 	query.transform = _collider.global_transform
 	query.motion = (recoil + next) * (0.5 * delta)
-	query.collision_mask = 1
+	query.collision_mask = PhysicsLayers.WORLD
 	var travel := get_world_3d().direct_space_state.cast_motion(query)
 	global_position += query.motion * travel[0]
 	recoil = next if travel[0] == 1.0 else Vector3.ZERO

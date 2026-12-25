@@ -21,6 +21,7 @@ const GOALS := [
 var slot: Slot
 var snapshot: Snapshot
 var choosing := false
+var handoff_ms := 0
 var menu: Control
 var played := 0.0
 var _elapsed := 0.0
@@ -32,9 +33,12 @@ var _total := Label.new()
 var _stages := VBoxContainer.new()
 var _shade := ColorRect.new()
 var _marks: Array[Label] = []
+var _waiting_water: Node
+var _waiting_models: Node
+var _wait_start := 0
 
 
-func setup(folder: String) -> void:
+func setup(folder: String, scheduler: CanvasLayer = null) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 110
 	hide()
@@ -45,13 +49,23 @@ func setup(folder: String) -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	show()
+	if scheduler:
+		menu = scheduler.menu
+		menu.attach_course(self, folder)
+		var selected: int = scheduler.index
+		var data: Dictionary = {} if scheduler.creating else menu.records[selected]
+		if not scheduler.creating and data.is_empty():
+			menu.retry(true)
+		elif not enter(menu.slots[selected], data):
+			menu.retry(false)
+		return
 	menu = preload("res://scripts/slime_forms/start_menu.gd").new()
 	add_child(menu)
 	menu.setup(self, folder)
 
 
 func enter(selected: Slot, data: Dictionary) -> bool:
-	if not choosing:
+	if not choosing or _waiting_water or _waiting_models:
 		return false
 	slot = selected
 	if data.is_empty():
@@ -60,6 +74,25 @@ func enter(selected: Slot, data: Dictionary) -> bool:
 	else:
 		snapshot.restore(data)
 		played = data.get("played", 0.0)
+	var water: Node = snapshot.course.get_parent().get_node_or_null("WaterLoad")
+	var scheduler := snapshot.course.get_parent().get_node_or_null("WorldLoad")
+	var at: Vector3 = snapshot.player.checkpoint if data.is_empty() else snapshot.course._vector(data.at)
+	if scheduler:
+		scheduler.track(snapshot.player, at)
+		if not scheduler.entry_ready():
+			_waiting_models = scheduler
+	if water and water.needs_water(at):
+		_waiting_water = water
+		water.request_support(at, snapshot.player.body)
+	if _waiting_water or _waiting_models:
+		_wait_start = Time.get_ticks_msec()
+		menu.process_mode = Node.PROCESS_MODE_DISABLED
+		return true
+	_resume_game()
+	return true
+
+
+func _resume_game() -> void:
 	choosing = false
 	# Island cloud shadows use global shader uniforms. Rebind the playable sun
 	# after the title rig has cleared its own cloud state on exit.
@@ -70,12 +103,28 @@ func enter(selected: Slot, data: Dictionary) -> bool:
 	menu = null
 	hide()
 	_shade.show()
+	handoff_ms = Time.get_ticks_msec()
 	get_tree().paused = false
 	snapshot.course.camera._capture_mouse.call_deferred()
-	return true
 
 
 func _process(delta: float) -> void:
+	if _waiting_water or _waiting_models:
+		if _waiting_models and _waiting_models.entry_ready():
+			_waiting_models = null
+		if _waiting_water and _waiting_water.support_ready(_waiting_models == null):
+			_waiting_water = null
+		if not _waiting_models and not _waiting_water:
+			_resume_game()
+		elif Time.get_ticks_msec() - _wait_start > 30000:
+			# Restore touched the in-memory world. Reopen a clean selector
+			# without autosaving a partially restored slot.
+			_waiting_water = null
+			_waiting_models = null
+			push_error("Timed out waiting for nearby models or water support at the saved position")
+			if get_tree().reload_current_scene() != OK:
+				get_tree().quit(1)
+		return
 	if choosing or get_tree().paused:
 		return
 	played += delta

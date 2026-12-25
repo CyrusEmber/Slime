@@ -102,10 +102,11 @@ func _exit_tree() -> void:
 
 
 func _close(closed: bool) -> void:
-	if door.visible == closed and door.collision_layer == int(closed):
+	var layers := PhysicsLayers.SOLID_WORLD if closed else PhysicsLayers.NONE
+	if door.visible == closed and door.collision_layer == layers:
 		return
 	door.visible = closed
-	door.collision_layer = 1 if closed else 0
+	door.collision_layer = layers
 
 
 func _supply(kind: String) -> void:
@@ -198,18 +199,19 @@ func _physics_process(delta: float) -> void:
 	_camera.interior_weight = smoothstep(0, 0.85, depth) if _indoors(point) else 0.0
 	_refresh_stock(delta, point.length_squared() > 81)
 	var hour: float = _weather.hour()
+	var previous_activity := activity
 	activity = schedule(hour)
 	_player_point = point
 	if resident.can_process():
-		_step_householder(delta)
+		_step_householder(delta, activity != previous_activity)
 	var talking := resident.can_process() and resident.ai.current == &"talk"
 	if not talking:
 		_chat = 0.0
 	var visit := activity == Activity.GARDEN and _next_visit == 0 and reaction == Reaction.CALM
-	baker.step(delta, hour, visit, talking, _chat >= 1.9, point.distance_squared_to(baker.position) < 45 * 45)
+	baker.step(delta, hour, visit, talking, _chat >= 1.9, to_global(point))
 
 
-func _step_householder(delta: float) -> void:
+func _step_householder(delta: float, changed: bool) -> void:
 	var before := resident.global_position
 	_seen = _indoors(_player_point) and _sees(_player_point)
 	_remaining = maxf(0, _remaining - delta)
@@ -217,15 +219,19 @@ func _step_householder(delta: float) -> void:
 		_exposure = move_toward(_exposure, NOTICE_SECONDS if _seen else 0.0, delta)
 	_sweep_pose = 0.0
 	encounter.visible = not _asleep
-	encounter.sense(delta, encounter.visible and reaction == Reaction.CALM)
+	encounter.sense(delta, encounter.visible and reaction == Reaction.CALM, not resident.lod.near)
 	resident.gait.eating = false
 	resident.gait.working = false
 	resident.gait.speaking = false
 	_next_visit = maxf(0.0, _next_visit - delta)
-	resident.ai.step(delta)
+	var routine := not changed and reaction == Reaction.CALM and resident.ai.current == &"daily" \
+			and not _seen and not _can_watch() and not _can_talk() and guard.alarm <= 0
+	if resident.lod.begin(delta, to_global(_player_point), not routine):
+		resident.lod.decide(resident.ai, delta)
+	else:
+		resident.ai.execute(delta)
 	_feedback()
-	if _player_point.distance_squared_to(resident.position) < 45 * 45:
-		resident.animate(delta, before, _asleep, _sweep_pose)
+	resident.animate(delta, before, _asleep, _sweep_pose)
 
 
 func _search(delta: float) -> void:
@@ -271,7 +277,7 @@ func _sees(point: Vector3) -> bool:
 	if offset.length() > 0.68 and resident.basis.z.dot(offset.normalized()) < 0.53:
 		return false
 	var eye := resident.global_position + Vector3.UP * 1.41
-	var ray := PhysicsRayQueryParameters3D.create(eye, to_global(point), 1)
+	var ray := PhysicsRayQueryParameters3D.create(eye, to_global(point), PhysicsLayers.WORLD)
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 

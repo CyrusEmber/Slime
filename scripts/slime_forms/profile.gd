@@ -5,7 +5,7 @@ const StoneArmor := preload("res://scripts/slime_forms/stone_armor.gd")
 const StoneCore := preload("res://scripts/slime_forms/stone_core.gd")
 const RockSurface := preload("res://scripts/slime_forms/rock_surface.gd")
 const BODY_RANGES := {
-	"collision_layer": [1, 4294967295],
+	"collision_layer": [1, PhysicsLayers.ALL],
 	"radius_m": [0.01, 10.0],
 	"mass_kg": [0.01, 10000.0],
 }

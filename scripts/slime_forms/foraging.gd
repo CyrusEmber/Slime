@@ -25,6 +25,7 @@ var burrow: Vector3
 var rabbit: Vector3
 var fled := false
 var rabbit_brain: BTPlayer
+var rabbit_lod := preload("res://scripts/ai/actor_lod.gd").new()
 var rabbit_encounter := Encounter.new()
 var rabbit_ai: UtilitySelector
 var rabbit_motion := Motion.new()
@@ -60,6 +61,7 @@ func setup(bag: Node3D, config: Dictionary, origin: Vector3, den: Vector3) -> vo
 	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS))
 	_view.setup(burrow, leaf, recipes.rabbit)
 	rabbit_encounter.attach(_view._rabbit, Encounter.Kind.ANIMAL, 0.32)
+	_view._rabbit.add_child(rabbit_lod)
 	rabbit_brain = Brain.attach(_view._rabbit, RABBIT_TREE, self)
 	_rabbit_spec = recipes.rabbit
 	_hunt = recipes[_rabbit_spec.predator].hunt
@@ -143,8 +145,10 @@ func step_rabbit(delta: float, center: Vector3, adult: bool) -> void:
 	_scan = maxf(0.0, _scan - delta)
 	_wait = maxf(0.0, _wait - delta)
 	_player_distance = center.distance_to(rabbit + Vector3.UP * 0.32)
-	rabbit_encounter.sense(delta, rabbit != burrow)
-	rabbit_brain.update(delta)
+	rabbit_encounter.sense(delta, rabbit != burrow, not rabbit_lod.near)
+	var waiting := rabbit == burrow and not _can_leave() and rabbit_ai.current == &"rest"
+	var decide := rabbit_lod.begin(delta, to_global(center), _chase > 0.0 or rabbit_motion.action == &"flee")
+	rabbit_lod.tick_tree(rabbit_brain, rabbit_ai, delta, decide or not waiting)
 	var peek := 0.0
 	var delay := maxf(_wait, _hide_time)
 	if rabbit == burrow and not fled and delay > 0.0 and delay < 0.46 and _available(fruit):
@@ -153,7 +157,8 @@ func step_rabbit(delta: float, center: Vector3, adult: bool) -> void:
 	var visitor := Vector3.INF
 	if rabbit_encounter.interested():
 		visitor = to_local(rabbit_encounter.target.global_position)
-	_view.refresh(rabbit, _bite > 0.0, adult, delta, rabbit_motion, peek, visitor)
+	_view.refresh(rabbit, _bite > 0.0, adult, delta, rabbit_motion, peek, visitor,
+			rabbit_lod.pose_due or peek > 0.0)
 
 
 func step_animals(delta: float, center: Vector3) -> void:
@@ -172,7 +177,7 @@ func _blocked(at: Vector3, target: Vector3) -> bool:
 	var direction := (target - at).normalized()
 	if direction.is_zero_approx():
 		return false
-	var query := PhysicsRayQueryParameters3D.create(at, at + direction * 0.56, 1,
+	var query := PhysicsRayQueryParameters3D.create(at, at + direction * 0.56, PhysicsLayers.WORLD,
 			[_bag.player.body.body_rid()])
 	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
@@ -223,7 +228,7 @@ func travel(home: Companion, gathering: bool, delta: float) -> void:
 ## has a burrow, a competing food source and a recoverable rabbit population.
 func _clear_path(start: Vector3, end: Vector3) -> bool:
 	var lift := Vector3.UP * 0.32
-	var ray := PhysicsRayQueryParameters3D.create(start + lift, end + lift, 1,
+	var ray := PhysicsRayQueryParameters3D.create(start + lift, end + lift, PhysicsLayers.WORLD,
 			[_bag.player.body.body_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 

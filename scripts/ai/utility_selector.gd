@@ -2,6 +2,7 @@ extends RefCounted
 
 ## Scores read the same actor state. Only the winner may change it.
 var current: StringName
+var reuse_once := false
 var _actions: Dictionary = {}
 
 
@@ -26,6 +27,13 @@ func evaluate() -> StringName:
 
 
 func step(delta: float) -> void:
-	current = evaluate()
+	if not reuse_once or current == &"":
+		current = evaluate()
+	reuse_once = false
+	execute(delta)
+
+
+## Only repeat when the owner has checked that the routine still applies.
+func execute(delta: float) -> void:
 	if current != &"":
 		_actions[current].act.call(delta)

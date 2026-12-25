@@ -82,6 +82,9 @@ func assemble(preset: String, sources := {}, ancestors: Array = []) -> Node:
 		if not issue.is_empty():
 			error = location + " " + id + "." + issue
 			break
+		if preset in ["crawl_playground", "test_room"] and target is PhysicsBody3D \
+				and target.collision_layer == PhysicsLayers.WORLD:
+			target.collision_layer = PhysicsLayers.SOLID_WORLD
 		if resource:
 			resources[id] = target
 	if not error.is_empty() and root != null:

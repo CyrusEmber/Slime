@@ -287,8 +287,8 @@ func _check_hull(island: Node, level: float, contacts: Node) -> bool:
 	box.size = Vector3(0.5, 0.3, 1.2)
 	collider.shape = box
 	hull.add_child(collider)
-	hull.collision_mask = 0
-	hull.collision_layer = 0
+	hull.collision_mask = PhysicsLayers.NONE
+	hull.collision_layer = PhysicsLayers.NONE
 	hull.position = Vector3(11.2, level - 0.12, -16.8)
 	hull.rotation.x = 0.32
 	hull.linear_velocity = Vector3.RIGHT

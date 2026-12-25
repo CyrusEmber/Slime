@@ -72,6 +72,7 @@ func _run() -> void:
 	await _toggle()
 	_check("extinguish", not fire.lit and not fire._spark.visible and not family._view._hint.visible)
 	var wall := StaticBody3D.new()
+	wall.collision_layer = PhysicsLayers.SOLID_WORLD
 	var collider := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(0.06, 1.5, 1.0)

@@ -1,5 +1,6 @@
 ---
 owner_files:
+  - scripts/gen/water_load.gd
   - scripts/environment/water_settings.gd
   - scripts/environment/driftwood.gd
   - scripts/environment/rigid_water_body.gd
@@ -69,6 +70,20 @@ The [island generator](islet-environment.md) binds water to the camera and playe
 See [water performance history](../performance/water/README.md) for solver, viewport and GPU stage benchmarks. Keep routine measurements in the ignored runs directory and promote selected reference runs to baselines.
 
 The island uses Crest for both playable and review scenes. The water level and physics fixture settings live in `data/environment.json`. The Island profile and surface textures live in `data/island_water/`. Historical captures remain in `screenshots/islet/`.
+
+Survival registers all sample destinations at entry. A district loads within 144 m of the landing or camera, or on explicit travel, helm or preset selection. The shared simulation reserves map capacity at startup and appends late depth probes on the render thread. Direct fixture loads keep all districts available for tests.
+
+Playable GPU worlds prepare the full bed on a detached terrain copy while the main thread constructs the island. Survival reuses the unmodified RF buffer in `user://world_cache` only when terrain inputs, sampling revision, byte length and checksum match. Crest waits for the texture before reading DepthLod. Reef collision proxies are rasterized on the main thread after that snapshot. See [entry priority and cross-launch cache checks](../design/world/loading.md). Run `./verify.ps1 world_load water_load_job water_entry survival_journal` for scheduling, teardown, buoyancy and slot regressions. To check real GPU entry with disposable slots, run the following from the project root.
+
+```powershell
+./tools/with-temp.ps1 {
+    param($scratch)
+    foreach ($mode in 'cave', 'city', 'shore', 'swim') {
+        python -B tools/capture.py --fixed-fps 60 --script res://tools/check_water_load_priority.gd -- $scratch $mode
+        if ($LASTEXITCODE) { throw "Entry check failed for $mode" }
+    }
+}
+```
 
 ## DX12 island preview
 

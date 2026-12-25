@@ -22,6 +22,7 @@ var _view := GardenView.new()
 var _bed: Vector3
 var _tint := Color.WHITE
 var _meal_mesh: Mesh
+var _shown_home := []
 
 
 func setup(colony: Node3D, origin: Vector3, den: Vector3, bowl: Vector3) -> void:
@@ -148,23 +149,28 @@ func step(delta: float) -> void:
 	if not crops.mill_culture and has_sample() and _colony.at_den():
 		crops.mill_culture = true
 	crops.step(delta)
-	var near := _at_original_den()
+	if _colony.preview:
+		return
 	var center: Vector3 = _colony.player.body.body_center()
-	var fire := closest_fire(center)
-	var can_toggle: bool = not _colony.preview and fire.in_reach(_colony.player.body.body_center())
-	if can_toggle and Input.is_action_just_pressed("campfire_toggle"):
-		fire.toggle()
+	if Input.is_action_just_pressed("campfire_toggle"):
+		var fire := closest_fire(center)
+		if fire.in_reach(center):
+			fire.toggle()
+	if not (Input.is_action_just_pressed("nest_use") or Input.is_action_just_pressed("nest_take")
+			or Input.is_action_just_pressed("pool_build") or Input.is_action_just_pressed("bed_plant")):
+		return
+	var near := _at_original_den()
 	var sac := sites.nearest(["storage_sac"], center, _colony.settings.den_reach_m)
 	if near and installed.has("storage_sac") and not sac.is_empty() and center.distance_to(_view._sac.global_position) < center.distance_to(sac.at):
 		sac = {}
-	if not _colony.preview and not sac.is_empty() and (Input.is_action_just_pressed("nest_use") or Input.is_action_just_pressed("nest_take")):
+	if not sac.is_empty() and (Input.is_action_just_pressed("nest_use") or Input.is_action_just_pressed("nest_take")):
 		if Input.is_action_just_pressed("nest_use"):
 			if not _bag.store_last(sac.storage, _structures.storage_sac.capacity):
 				_colony._notify("Bag empty or sac full")
 		elif not _bag.retrieve_last(sac.storage):
 			_colony._notify("Sac empty or bag full")
 		sac.node.scale = Vector3.ONE * (0.85 + sac.storage.size() * 0.08)
-	elif near and not _colony.preview:
+	elif near:
 		if Input.is_action_just_pressed("nest_use"):
 			if not installed.has("gel_nest"):
 				build("gel_nest")
@@ -195,5 +201,12 @@ func closest_fire(center: Vector3) -> Node3D:
 
 
 func refresh() -> void:
-	_view.update_home(installed, storage, nutrition, _structures.nutrient_pool.capacity, _tint)
+	var state := [installed.has("gel_nest"), installed.has("mycelium_bed"), installed.has("nutrient_pool"),
+			installed.has("storage_sac"), nutrition, _tint]
+	for item in storage:
+		state.append(item.get_child(1).mesh)
+		state.append(item.visible)
+	if state != _shown_home:
+		_shown_home = state
+		_view.update_home(installed, storage, nutrition, _structures.nutrient_pool.capacity, _tint)
 	_colony._view.show_meal(installed.has("nutrient_pool"), nutrition, _meal_mesh)

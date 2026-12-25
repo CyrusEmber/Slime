@@ -14,8 +14,8 @@ func _run() -> void:
 		body.position = Vector3(positions[i].x, positions[i].y, 0)
 		body.simulation_precision = precision[i]
 		bodies.append(body)
-	bodies[-1].collision_layer = 2
-	bodies[-1].collision_mask = 2
+	bodies[-1].collision_layer = GROUP_B
+	bodies[-1].collision_mask = GROUP_B
 	root.add_child(fixture)
 	for tick in 5:
 		await physics_frame

@@ -8,6 +8,7 @@ const Landmark := preload("res://scripts/pcg/valley_landmark.gd")
 const Kit := preload("res://scripts/pcg/valley_kit.gd")
 
 var _passed := true
+var _reduced_surfaces := 0
 
 
 func _initialize() -> void:
@@ -22,6 +23,7 @@ func _initialize() -> void:
 		_check(plan.valley.sites.size() == 6, "six settlements")
 		for site in plan.valley.sites:
 			_compare(site, plan.valley.field)
+	_check(_reduced_surfaces > 0, "distant houses omit small fittings")
 	print("PASS_VALLEY_SETTLEMENTS=", _passed)
 	quit(0 if _passed else 1)
 
@@ -47,6 +49,17 @@ func _compare(site: Dictionary, field: Kit.Field) -> void:
 	var play := _build(site, field, true)
 	var label := "%s %d " % [site.kind, site.seed]
 	_check(preview._fixed.is_empty() and not play._fixed.is_empty(), label + "physics ownership")
+	for house in play.buildings.models:
+		for batch in house.groups.values():
+			_check(batch.distant.size() <= batch.far.size() and batch.distant.size() % 3 == 0,
+					label + "distant house triangle count")
+			if not batch.distant.is_empty() and batch.distant.size() < batch.far.size():
+				_reduced_surfaces += 1
+				var cursor := 0
+				for index in batch.far:
+					if cursor < batch.distant.size() and batch.distant[cursor] == index:
+						cursor += 1
+				_check(cursor == batch.distant.size(), label + "distant indices preserve source order")
 	_check(preview.weather_cover == play.weather_cover, label + "roof footprints")
 	_check(preview.work_frame == play.work_frame, label + "matching workshop anchors")
 	_check((play.work_frame == Transform3D.IDENTITY) == (site.kind == "mill"), label + "workshop placement")
@@ -63,9 +76,8 @@ func _compare(site: Dictionary, field: Kit.Field) -> void:
 				label + key + " preview poses and palette")
 	if play is Landmark:
 		_check(play.passage == preview.passage, label + "passage")
-	# The test never attaches a host, so release its unparented pier shapes.
 	for deck in play._walkways:
-		deck.free()
+		_check(deck.size.is_finite() and deck.pose.is_finite(), label + "deck recipe")
 	# Check representative roof spans in local metres. Roof cover for a
 	# new workshop must not disappear when switching out a generic shed.
 	match site.kind:

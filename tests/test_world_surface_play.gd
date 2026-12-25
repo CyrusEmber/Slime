@@ -13,7 +13,7 @@ func _run() -> void:
 			and Surface.sample(sand, sand.to_global(Vector3(0, -0.2, 0))).water_depth > 0.19)
 	var camp := course.get_node("Outpost")
 	var at: Vector3 = camp.global_position + Vector3(-4, 0, -7)
-	var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.25, at - Vector3.UP * 0.25, 1)
+	var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.25, at - Vector3.UP * 0.25, PhysicsLayers.WORLD)
 	var hit := root.world_3d.direct_space_state.intersect_ray(query)
 	_check("outpost_planks", Surface.from_hit(hit).get("material") == &"wood")
 	var guard: Node3D = camp.people[3].body

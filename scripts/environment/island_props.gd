@@ -72,6 +72,7 @@ func build(host: Node3D, environment: Dictionary, library: MaterialLibrary, layo
 		_regions = _plants
 		_regions.name = "SurvivalLandscape"
 		_collision = StaticBody3D.new()
+		_collision.collision_layer = PhysicsLayers.SOLID_WORLD
 		_collision.name = "PropCollision"
 		_regions.add_child(_collision)
 	var center := Vector2(environment.palm_xz[0], environment.palm_xz[1])

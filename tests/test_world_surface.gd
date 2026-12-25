@@ -8,7 +8,7 @@ const Field := preload("res://scripts/pcg/valley_field.gd")
 
 func _ray(x: float, z: float) -> Dictionary:
 	return root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-			Vector3(x, 40, z), Vector3(x, -5, z), 1))
+			Vector3(x, 40, z), Vector3(x, -5, z), PhysicsLayers.WORLD))
 
 
 func _terrain() -> void:

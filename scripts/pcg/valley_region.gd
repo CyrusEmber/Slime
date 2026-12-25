@@ -1,4 +1,5 @@
 extends Node3D
+const LoadTimes := preload("res://scripts/gen/load_times.gd")
 
 const Plan := preload("res://scripts/pcg/valley_plan.gd")
 const Ground := preload("res://scripts/pcg/valley_ground.gd")
@@ -28,10 +29,37 @@ var _lamps: Array[OmniLight3D] = []
 var _bridge_cover: Array[AABB] = []
 var _route_nodes: Array[Node3D] = []
 var _dusk := -1.0
+var _play_view: Viewport
+var _previous_occlusion := false
 
 
-func sync(plan: RefCounted, playable: bool) -> void:
+func _exit_tree() -> void:
+	_sync_occlusion(false)
+
+
+func _sync_occlusion(playable: bool) -> void:
+	if playable and not _play_view:
+		_play_view = get_viewport()
+		_previous_occlusion = _play_view.use_occlusion_culling
+		_play_view.use_occlusion_culling = "--no-world-occlusion" not in OS.get_cmdline_user_args()
+	elif not playable and _play_view:
+		_play_view.use_occlusion_culling = _previous_occlusion
+		_play_view = null
+
+
+func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 	var island := get_parent()
+	var prepared := {}
+	if scheduler and scheduler.valley_work:
+		await scheduler.take(&"valley")
+		var work: RefCounted = scheduler.valley_work
+		scheduler.valley_work = null
+		_ground = work.ground
+		cover = work.cover
+		prepared = work.sites
+		if LoadTimes.enabled:
+			LoadTimes.totals.merge(work.times)
+	_sync_occlusion(playable)
 	var dirty := {}
 	if world != plan.valley:
 		for child in get_children():
@@ -59,7 +87,10 @@ func sync(plan: RefCounted, playable: bool) -> void:
 	var rebuild := _revision != world.revision
 	if rebuild:
 		_revision = world.revision
-		dirty = _ground.build(world.field, cells, playable, island._material_library.get_material("valley_ground"))
+		var start := Time.get_ticks_usec()
+		dirty = await _ground.build(world.field, cells, playable,
+				island._material_library.get_material("valley_ground"), scheduler)
+		LoadTimes.mark("valley.ground_with_yields", start)
 		if not playable and island.has_node("Water/Sea"):
 			island.get_node("Water/Sea").sync_valley_bed(world.field.beds)
 		for host in _route_nodes:
@@ -112,7 +143,9 @@ func sync(plan: RefCounted, playable: bool) -> void:
 		var layer: Node3D = island.opening.layer
 		if is_instance_valid(layer) and "weather_cover" in layer:
 			weather_cover.append_array(layer.weather_cover)
-	cover.sync(plan, cells, island._material_library, playable, dirty)
+	var cover_start := Time.get_ticks_usec()
+	await cover.sync(plan, cells, island._material_library, playable, dirty, scheduler)
+	LoadTimes.mark("valley.cover_with_yields", cover_start)
 	wildlife.sync(island, plan, cells, cover.harvest, playable)
 	if playable and rebuild:
 		var colony = island.course.colony
@@ -132,19 +165,31 @@ func sync(plan: RefCounted, playable: bool) -> void:
 	_lamps = _lamps.filter(is_instance_valid)
 	for site in world.sites:
 		if not places.has(site.id):
+			if scheduler:
+				await scheduler.phase()
+			var tick := Time.get_ticks_usec()
 			var kit: Kit
-			if site.kind in ["mill", "timber", "pottery"]:
+			if prepared.has(site.id):
+				kit = prepared[site.id]
+				prepared.erase(site.id)
+			elif site.kind in ["mill", "timber", "pottery"]:
 				kit = Village.new()
 				kit.village(site, playable)
 			else:
 				kit = Landmark.new()
 				kit.landmark(site, world.field, playable)
-				if kit.passage.size() > 0:
-					passages[site.id] = Transform3D(Basis.IDENTITY, site.origin) * kit.passage
+			if kit is Landmark and kit.passage.size() > 0:
+				passages[site.id] = Transform3D(Basis.IDENTITY, site.origin) * kit.passage
+			if scheduler:
+				kit.defer_static = not scheduler.near_landing(Vector2(site.origin.x, site.origin.z))
+			tick = LoadTimes.mark("site.recipe." + site.kind, tick)
 			var host := _attach(kit, "%s_%d" % [site.kind.capitalize(), site.id], site.origin)
+			if kit.defer_static:
+				kit.schedule_static(host, island._material_library, scheduler)
 			host.set_meta("site", site.duplicate())
 			host.set_meta("cover", kit.weather_cover)
 			places[site.id] = host
+			tick = LoadTimes.mark("site.attach." + site.kind, tick)
 			if site.kind == "mill":
 				var mill := Mill.new()
 				mill.name = "Threshing"
@@ -165,6 +210,7 @@ func sync(plan: RefCounted, playable: bool) -> void:
 			if playable:
 				for item in kit.pickups:
 					island.course.resources.add_item(item.kind, host.to_global(item.at))
+			LoadTimes.mark("site.logic." + site.kind, tick)
 		var place: Node3D = places[site.id]
 		for box: AABB in place.get_meta("cover"):
 			weather_cover.append(place.global_transform * box)

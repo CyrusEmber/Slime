@@ -194,7 +194,7 @@ func _run() -> void:
 
 
 func _solid(landscape: Node3D, start: Vector3, end: Vector3) -> bool:
-	var query := PhysicsRayQueryParameters3D.create(start, end, 1)
+	var query := PhysicsRayQueryParameters3D.create(start, end, PhysicsLayers.WORLD)
 	var hit := landscape.get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.get("collider") == landscape.get_node("PropCollision")
 

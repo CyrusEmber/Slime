@@ -64,6 +64,12 @@ func sync_valley_bed(pixels: PackedVector4Array) -> void:
 		_pending.upload_valley_bed(valley_bed)
 
 
+func append_district_bed(bed: Dictionary) -> void:
+	crest_preview.append_district_bed(bed)
+	if _pending:
+		_pending.append_district_bed(bed)
+
+
 func switch_water(sample: String, district: Node3D, guid: String) -> bool:
 	if switching or not crest_preview.ready:
 		return false

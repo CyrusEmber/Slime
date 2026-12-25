@@ -48,6 +48,8 @@ func _check_trees(library: MaterialLibrary) -> bool:
 	if not recipes.load_config(library, MeshBatch.TREES) or not rebuilt.load_config(library, MeshBatch.TREES):
 		return false
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MeshBatch.TREES))
+	if not _field_oak_study(table.oak):
+		return false
 	var alternate := PropRecipes.new()
 	var alternate_rebuilt := PropRecipes.new()
 	var settings: Dictionary = table.oak.duplicate(true)
@@ -92,6 +94,35 @@ func _check_trees(library: MaterialLibrary) -> bool:
 					return false
 		print("TREE ", id, " variants=", variants)
 	return true
+
+
+func _field_oak_study(row: Dictionary) -> bool:
+	var oak := preload("res://scripts/environment/field_oak_study.gd").new()
+	if not oak.load_parts():
+		return false
+	var seed_value := PropRecipes.variant_seed("oak", int(row.seed), 0)
+	var pair := oak.specimen(row.shape, seed_value)
+	var repeated := oak.specimen(row.shape, seed_value)
+	for i in 2:
+		if _geometry(pair[i]) != _geometry(repeated[i]):
+			return false
+		var faces := pair[i].get_faces()
+		for j in range(0, faces.size(), 3):
+			var normal := (faces[j + 1] - faces[j]).cross(faces[j + 2] - faces[j])
+			if not normal.is_finite() or normal.length_squared() == 0:
+				return false
+	var wood: Dictionary = pair[0].get_meta("part_ranges")
+	var leaves: Dictionary = pair[1].get_meta("part_ranges")
+	if not wood.has_all(["root", "limb", "branch", "twig"]) or not leaves.has_all(["blade", "fork", "oak_leaf"]):
+		return false
+	var tags: PackedVector2Array = pair[1].surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	var dark := 3.0
+	var bright := 2.0
+	for tag in tags:
+		dark = minf(dark, tag.x)
+		bright = maxf(bright, tag.x)
+	return (pair[0].get_aabb().intersects(pair[1].get_aabb()) and wood.twig.size() > wood.branch.size()
+			and wood.branch.size() > wood.limb.size() and bright - dark > 0.3)
 
 
 func _woodland(levels: Array, pine: bool) -> bool:

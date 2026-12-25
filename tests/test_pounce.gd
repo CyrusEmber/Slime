@@ -185,7 +185,7 @@ func _run() -> void:
 	_check_damage(cap, guard)
 	var initial := guard.global_position
 	var approach := guard.global_position + Vector3(0, 0.54, 2.4)
-	guard.collision_layer = Cap.LAYER
+	guard.collision_layer = PhysicsLayers.TARGET
 	state.spawn("primitive", approach)
 	await _ticks(55)
 	_pounce_button(true)
@@ -196,7 +196,7 @@ func _run() -> void:
 		await _ticks(1)
 		if route.resources.feedback.is_stopped(guard):
 			held += 1
-			_check("guard_collision_active", guard.collision_layer == Cap.LAYER and guard._solid.collision_layer == Target.SOLID_LAYER)
+			_check("guard_collision_active", guard.collision_layer == PhysicsLayers.TARGET and guard._solid.collision_layer == PhysicsLayers.IMPACT_SOLID)
 	_check("pounce_hold", held == 4)
 	print("GUARD ", guard.health, " ", state.body.body_center() - guard.global_position, " ", state.body.body_velocity())
 	var remaining: float = guard.health

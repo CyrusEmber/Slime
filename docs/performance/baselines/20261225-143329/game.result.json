@@ -1,0 +1,43 @@
+{
+  "time": "2026-12-25T14:33:29+08:00",
+  "commit": "3a27c9d7e5f2bc92e27ef6fa28a8e8773a3ababa",
+  "dirty": true,
+  "case": "game",
+  "baseline": true,
+  "id": "20261225-143329",
+  "env": [
+    "Godot Engine v4.7.2.stable.mono.custom_build",
+    "Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3060 Ti",
+    [
+      1920,
+      1080
+    ],
+    "11th Gen Intel(R) Core(TM) i7-11700 @ 2.50GHz"
+  ],
+  "samples": [
+    {
+      "帧 P50": 19.38,
+      "帧 P95": 31.29,
+      "帧 P99": 35.56,
+      "GPU 均值": 8.9
+    },
+    {
+      "帧 P50": 28.28,
+      "帧 P95": 40.1,
+      "帧 P99": 89.93,
+      "GPU 均值": 14.85
+    },
+    {
+      "帧 P50": 17.5,
+      "帧 P95": 28.53,
+      "帧 P99": 35.38,
+      "GPU 均值": 9.56
+    }
+  ],
+  "values": {
+    "帧 P50": 19.38,
+    "帧 P95": 31.29,
+    "帧 P99": 35.56,
+    "GPU 均值": 9.56
+  }
+}

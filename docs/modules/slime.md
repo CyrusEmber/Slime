@@ -15,6 +15,7 @@ owner_files:
   - scripts/slime_controller.gd
   - scripts/xpbd_controller.gd
   - scripts/slime_force_debug.gd
+  - scripts/render/occlusion_debug.gd
   - scripts/slime_forms/gel_skin.gd
   - data/player_tets.json
   - data/presets/player_cage.json
@@ -26,6 +27,7 @@ owner_files:
   - scripts/camera_shake.gd
   - assets/shaders/slime_jelly.gdshader
   - assets/shaders/slime_jelly.gdshaderinc
+  - assets/shaders/slime_jelly_body.gdshader
   - assets/shaders/slime_jelly_water.gdshader
 ---
 
@@ -47,11 +49,15 @@ Soft-body character: movement impulse, jump, landing absorption, follow camera.
 - F3 → Audio → Bus mixer controls the [native bus layout](../../default_bus_layout.tres). `bus_mixer.gd` owns monitoring and three presets in `user://slime_mixer.cfg`. `CourseAudio` feeds movement, submersion, menus and impacts to `mix_dynamics.gd`. Its offsets clear on respawn and exit. See [mix settings](../design/sound-effects.md#f3-混音台) and run `./verify.ps1 audio_mixer adaptive_music action_audio`.
 - The follow orbit allows 80° above and below horizontal. When looking up against the seabed the camera projects its desired position onto the floor with clearance, then checks the new sightline for obstacles.
 - The island camera ignores the transparent tunnel roof for visibility only. The follow camera checks a ray and a swept 0.18 m sphere from the body centre. A second, higher sweep anticipates beams and posts. The orbit recovers at up to 12 m/s after clearing an edge. Check the box-to-tunnel approach with `./verify.ps1 tunnel_camera`.
+- Follow rays and sweeps query only 3D layer 13 (`CameraBlocker`). Generators set `PhysicsLayers.SOLID_WORLD` on camera obstacles and `PhysicsLayers.WORLD` on pass-through bodies. [PhysicsLayers](../../scripts/physics_layers.gd) contains only constants. The starting causeway batches rails, posts and lamps separately from the deck, piers and guard stations. Only the followed body needs a RID exclusion. See [layer assignments and runtime changes](../design/slime/physics.md#相机碰撞层).
+- During outdoor mouse turns with a centred camera, sample the higher sweep up to 12 physics ticks ahead along the orbit. Shorten the arm before a post so retraction leaves the requested heading free. The current sightline always limits the radius. Shoulder views, close quarters, crawling and interior framing retain their own motion constraints. Run `./verify.ps1 bridge_camera` for full turns on the starting drawbridge and causeway with input every tick and every other tick.
 - At short range the aim eases toward the actual body centre. At a wall, try a higher view, then a level or lateral view under a low ceiling. Sweep the previous sightline before turning around a jamb. If the arc is blocked, retract or slide one step along a clear direction. An immediate correction remains possible when there is no safe step. Movement uses the requested orbit heading throughout. Run `./verify.ps1 phase_one_camera camera camera_shake mill_croft` and the courtyard fixture with `-- --routes` and `-- --unloaded`.
 - Close turns use a combined yaw and pitch budget of 3.5 rad/s. Limit the orbit direction separately from radial retraction and check the intermediate sightline again. At a post, try holding position or taking a quarter step before sliding the full distance. Smooth the aim only while the projected centre has 0.46 m of room on each side. Framing and collision avoidance take priority over the turn budget. The two inner north visits check both angular and linear steps at 60 Hz.
 - `scripts/gen/islet.gd::create_player_slime()` — creates the blue slime for the shore fixture and physics probes. Gameplay uses `scripts/slime_forms/water.gd` with `data/slime_forms/water.json#body.pressure`.
 
 ### Force display
+
+The F3 diagnostics row toggles native viewport occlusion and [occluder wireframes](../../scripts/render/occlusion_debug.gd) independently. Cyan marks terrain and orange marks structures. Wireframes remain visible with F3 closed. Hide them before profiling. Run `./verify.ps1 water_menu world_occlusion`.
 
 In play, toggle **F3 → Forces**, then close F3 to keep the overlay while moving. The display reads the active XPBD body's published sample without changing the drive. It clears the five-second history when the body changes or the display is disabled. Run `./verify.ps1 slime_forces water_menu` for the contact measurements and menu toggle.
 
@@ -87,6 +93,7 @@ The downhill component projects the applied gravity force onto the support plane
 - `get_point_transform(i)` returns **world** space. `body_center()` averages it and falls back to `global_position` only when the mesh has no points.
 - The playable [GPU skin](../../scripts/slime_forms/gel_skin.gd) binds the 729 render vertices of `assets/models/slime_soft.obj` to 642 boundary particles. UV copies share their position and one-ring normal. The independent 1,280-triangle skin reads the completed step in world space. Inventory and support queries use the physical boundary. The shore and test-room presets keep the original ball.
 - Playable soft forms have 642 boundary particles, 283 interior particles and 3,478 tetrahedra. [FEM XPBD](../../engine/native/fem.inc) uses a volume-preserving active rest shape, followed by damped shape recovery and contact. The 1,920 welded hinges remain available for fold diagnostics. `./verify.ps1 slot_crease` measures local dents during sustained forward input at the slot without Ctrl, even when every triangle still faces outward.
+- The island uses `slime_jelly_body` for primitive and water forms with reflections off. With SlimeSSR on it selects `slime_jelly_water`. Warm the selected shader after slot choice. Switch shaders on the live material to preserve skin and cargo bindings. Keep both surfaces in the transparent pass and avoid writing the opaque SSS output. Verify with `tools/check_slime_ssr.gd` and `tools/check_world_load.gd`.
 - Water starts at pressure 7.5. Ctrl lowers its profile. Opposing walls detected across the approach, middle and tail cause lateral contraction instead. The pressure cap in a narrow gap or under a low ceiling is 3.25. A body inside the passage retains the contraction until clear. Check `./verify.ps1 xpbd_player slot_crease water_folds phase_one_slot tunnel_camera phase_three_loop` after tuning. Repeat the tunnel run in Forward+ because the exact fold counts can differ from headless.
 - Under a low static roof, Ctrl keeps crawl speed while the added compression fades. Steering into a static side wall slows the approach and spreads the contact side along the wall. Releasing input lets the shell round out. Run `./verify.ps1 tunnel_side` to check contact span, lateral travel, reversal and volume retention.
 - Jolt uses a project-wide soft body point radius of 0.029 m. On Godot 4.7.2 the water form reattaches to its space once before its first step to apply that radius. Recheck this workaround on engine upgrades with `phase_one_water` (3 cm floor seam and jump) and `phase_one_slot` (intentional squeeze).
@@ -131,6 +138,8 @@ The shore fixture uses the 2,562-vertex sphere from `assets/models/make_slime.py
 ## 5. How to verify
 
 See [Forms and courses](forms.md) for switching, diving and stone behavior. See [Inventory](inventory.md) for the backpack, energy and kiln.
+
+The performance display shows the player body's world XYZ position in metres, the camera's horizontal heading, in-game time and current weather. Zero faces −Z and 90° faces +X. In play, floating text above characters and objects starts hidden. Toggle **F3 → Debug** to show it while playing. Lettering attached to road signs and the screen HUD remain independent.
 
 In `play_test`, F3 opens the right-hand GM panel in any form without pausing movement or jumps. Choose an unlocked form directly. VSync toggles vertical synchronization immediately for the current session. Pressure and damping preview live, and Reset restores the profile pressure. Save Settings persists the body values. Changing precision, stiffness or base mass also rebuilds the water body. Jump has its own save button. The base mass excludes volume and cargo. Water overrides persist in the `water_slime` section of `user://slime_physics.cfg` across form changes and restarts. Tick rate remains project-wide. The Windows player requires Jolt Physics. Its platform setting takes priority over older engine selections. Run `./verify.ps1 water_menu` to check the menu with a temporary save file.
 

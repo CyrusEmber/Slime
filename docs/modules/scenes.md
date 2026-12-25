@@ -20,6 +20,10 @@ owner_files:
   - scripts/gm_theme.gd
   - scripts/hero1_cloth.gd
   - scripts/hero1.gd
+  - scripts/gen/pilgrim_load.gd
+  - scripts/hero1_prebuilt.gd
+  - tools/prebuild_hero1.gd
+  - tests/test_hero1_prebuilt.gd
   - assets/shaders/hero1_halo.gdshader
   - assets/shaders/hero1_hollow.gdshader
   - assets/shaders/hero1_ember.gdshader
@@ -75,6 +79,10 @@ The exporter batches compatible rigid parts and uses meshoptimizer to reorder op
 Only batches made entirely of closed, outward-wound opaque rigid pieces use backface culling. Keep open or mixed surfaces, named attack overlays, cloth, the visor and necklace double-sided. Keep the motion and finish tables in sync with the Godot loaders. The assembly and sword cast shadows with their visible meshes. The optional position-only mesh in `scripts/hero1_shadow.gd` (experiment 2.3) is disabled because it increased memory use without consistent GPU savings. The `hero1_sunset` regression checks both casters and rejects auxiliary shadow meshes. See Hero1 → 游戏内 → 骑士近景 for the combined 2.1, 2.2 and 2.4 result. The four individual experiments remain available for comparison.
 
 On startup and restart, `addons/hero1_export/files.gd` verifies the game GLB against its manifest and the adopted `part.json`. A missing or stale derivative can fall back to the checked local intermediate with a warning. The export plugin packs the selected GLB, its part profile and any runtime manifest under `res://assets/models/hero1/`. Local board history is optional. Check the shipped vertex streams with `./verify.ps1 -Quick` and check spawn, restart and grips with `./verify.ps1 island_playground hero1_sunset`.
+
+Before editor play or export, the Hero1 plugin checks the offline fit. Missing or outdated inputs trigger a headless build through `tools/prebuild_hero1.gd`. The ignored `production/.local/hero1/prebuilt/` directory holds native mesh data, local joint transforms, fitted wool, material overrides, skinned chain strands and the resting sword grip. Export includes the native resource and its manifest alongside the source fallback. No extra scene is needed.
+
+In scheduled survival play `WestTerrace/Hero1` is the persistent anchor. [WorldLoad](../design/world/loading.md) requests `pilgrim_load.gd` only near the player, landing or camera. It verifies the native fit on a worker and falls back to GLTF import. The gameplay thread attaches `Visual` and rebinds weather on each return. The cape solver starts on first close approach. Use `--verbose` for its diagnostics. Trials and previews retain the original import. Run `./verify.ps1 model_stream hero1_prebuilt hero1_sunset` to check streaming, the fit and the original swing. Add `-- --prebuilt` to the standalone sunset test to require the prebuilt route.
 
 `scripts/hero1.gd` uses the assembled resting pose and applies island weather to the armor. The running preview drives the same joint groups from its gait. Both draw four tapered gold arcs behind the hood, shade the cheek plates and apply the unlit hollow to surface 0 of `Visor/Helm_Coif`. Keep the inner steel on surface 2 of `Visor/Helm_Visor` intact. The standalone clothing probe still uses the combined fitting visor with its coif on surface 3.
 

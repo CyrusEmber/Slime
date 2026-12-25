@@ -1,6 +1,9 @@
 ---
 owner_files:
   - scripts/ai/island_brain.gd
+  - scripts/ai/actor_lod.gd
+  - tests/test_actor_lod.gd
+  - tools/profile_ai_lod.gd
   - scripts/ai/utility_selector.gd
   - scripts/ai/utility_branch.gd
   - scripts/ai/encounter.gd
@@ -52,6 +55,10 @@ owner_files:
 ---
 
 # Island behavior trees
+
+Visual residency belongs to [WorldLoad](../design/world/loading.md). Keep each actor's target area, encounter state and transforms alive independently of its meshes. The pilgrim's worker always references the same anchor. AI decisions and hit queries must continue to work while its visual is absent.
+
+[Actor LOD](../../scripts/ai/actor_lod.gd) preserves normal updates within 24 m of either player or camera and during urgent actions. At 60 physics ticks/s, distant routine choices and poses target 15/30 Hz through 64 m and 5/10 Hz beyond. Offscreen distant actors can skip cosmetic poses and recheck decisions at 1 Hz. Keep contact, clocks, movement, danger and wake conditions in gameplay code. A visibility notifier never determines an actor's sight. GM decision timing includes action execution on selection ticks only. Run `./verify.ps1 actor_lod water_menu`. See [measurements](../../openspec/changes/share-ai-lod/measurements.md).
 
 [Encounters](../../scripts/ai/encounter.gd) sample nearby visible actors of other kinds in the same physics world. Keep social attention separate from animal danger. Reuse the species' existing alert and safe distances for humans and burning companions. A visit must never consume a pickup, renew the guard alarm or redirect a worker. See [cross-species interactions](../design/phase4/creature-ai.md#跨物种相遇). Run `./verify.ps1 wildlife_encounters meadow_animals wildlife outpost mill_croft companion_outing slime_interactions`.
 
