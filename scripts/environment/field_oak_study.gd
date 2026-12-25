@@ -113,4 +113,3 @@ func _leaf_clusters(sprays: Array[Spray]) -> void:
 			_emit_spray(spray, sky, false)
 			if crowd < 2.6:
 				_emit_oak_leaf(spray, sky)
-

@@ -43,5 +43,3 @@ for repeat in np.split(audio,4):
     assert np.array_equal(repeat,audio[:8*sr])
     assert not repeat[0].any() and not repeat[-1].any()
 print('4 identical 8s phrases',np.sqrt(np.mean(x*x)))
-
-

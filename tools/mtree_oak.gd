@@ -56,4 +56,3 @@ func _triples(values: Array) -> PackedVector3Array:
 		for i in range(0, values.size(), 3):
 			result.append(Vector3(values[i], values[i + 1], values[i + 2]))
 	return result
-

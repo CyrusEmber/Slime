@@ -114,4 +114,3 @@ if __name__ == "__main__":
     assert data == export(6119, raised), "Non-deterministic oak"
     print(len(data["faces"]) // 3, "wood triangles,", len(data["tips"]) // 3, "shoots")
     Path(sys.argv[1]).write_text(json.dumps(data, allow_nan=False, separators=(",", ":")))
-

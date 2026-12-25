@@ -54,4 +54,3 @@ def render(meter):
 
 
 render(6)
-

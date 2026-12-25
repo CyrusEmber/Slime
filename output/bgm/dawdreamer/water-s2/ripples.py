@@ -57,4 +57,3 @@ def render(meter):
 
 for meter in (5,6):
     render(meter)
-
