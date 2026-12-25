@@ -14,6 +14,15 @@ owner_files:
   - scripts/pcg/valley_routes.gd
   - scripts/pcg/valley_region.gd
   - scripts/pcg/valley_ground.gd
+  - tools/profile-town-trees.ps1
+  - tools/profile_town_trees.gd
+  - tools/profile-forest-cells.ps1
+  - tools/profile_forest_selection.gd
+  - tests/test_forest_selection.gd
+  - tools/profile_forest_cells.gd
+  - scripts/pcg/forest_hlod.gd
+  - scripts/pcg/crown_volume.gd
+  - scripts/environment/woodland_crown.gd
   - scripts/pcg/valley_cover.gd
   - scripts/pcg/wildlife_plan.gd
   - scripts/pcg/valley_wildlife.gd
@@ -156,6 +165,8 @@ Enable **动物分布 / Wildlife ranges** in the F7 editor. Gold numbers identif
 
 The [wildlife survey](../../scripts/pcg/wildlife_plan.gd) runs after settlement, road, crop and cover placement. Each [pair](../../data/valley_wildlife.json) uses its own terrain-seeded stream. Survey points exclude wet ground, steep grades, roads, reserved lots, all-content exclusion zones, solid vegetation and crops. Ranges need two viable points and 26 m separation from earlier centres. Missing sites or unsuitable ground can omit a range. On the mainland the arrival pair uses the cave approach. Preview builds static poses and play advances groups within 64 m of the player. Run `./verify.ps1 wildlife_plan wildlife valley_editor valley_play` to check seeds, local encounters, UI and gameplay.
 
+[Forest HLOD](../../scripts/pcg/forest_hlod.gd) splits 64 m cells with at least 48 trees into 32 m quadrants at levels 0–2. Quadrants with at least 20 trees split again at levels 0–1 into 16 m cells. Distant valley proxies share the parent. Playable settlement layers use 16 m groups at all levels through `ForestHLOD.attach_town`. See the [integration and CPU profile](../../openspec/changes/world-occlusion/forest-motion.md). Rebuild bounds from active transforms on membership changes. Keep trunk contacts, original full detail batches, layer bits and wind margins intact.
+
 Natural oak and pine, F7 groves and site trees use the [shared mainland tree recipes](procedural-props.md#mainland-trees). A grove on dry mainland chooses pine in upland habitat and a seeded oak/pine mix elsewhere. Island groves keep palms. Natural cover selects variants by world XZ after route and plot exclusions, independently of the other vegetation streams. The grove kind keeps the draft ID `grove` in both languages.
 
 Use 全图 to see the 512 × 512 m plan. Scroll to zoom at the pointer and hold the middle mouse button to pan. 王城 returns to the northern island. 定位选区 moves the editor to the selected zone and 近看 frames the actual generated site. Use 在此试玩 on a connected site to start at its road entrance. A normal F7 start faces the gate from the sign at the fork outside the capital. Turn around and cross the drawbridge to reach the mainland causeway.
@@ -213,6 +224,12 @@ In play, open **F3 → Chapel trial**. The [GM button](../../scripts/slime_gm.gd
 The [chapel recipe](../../scripts/pcg/ember/church.gd) places the 8 × 12 m nave on a 13 × 16 m reserved lot. The lot seed controls eaves, roof rise, window width and bay spacing. The 40 cm slot has a 1.4 m throat for the Water controller's side probes. The shallow gutter is a visual route marker. The [Blender bake](../../tools/bake_chapel_stone.py) produces a seamless pigment and roughness tile. The [packer](../../tools/pack_chapel_stone.gd) saves it with mipmaps for the chapel masonry shader. Run `./verify.ps1 chapel kingdom_ember mainland mainland_play language -Spec play-ember-chapel` to check the circuit and integration.
 
 ### Kingdom city inspection
+
+ForestHLOD shares derived camera values only while frame, active camera, camera pose, projection and viewport height match. It caches the exact hysteresis limits. Run `./verify.ps1 forest_selection valley_play` and the [moving selection benchmark](../../openspec/changes/world-occlusion/forest-selection.md) to check per-tree levels from the first unselected frame through motion. A cell reuses its levels only within the last complete scan’s motion bound. Recompute margins for the selected levels during that same scan.
+
+For the valley, `./tools/profile-forest-cells.ps1` measures [four ForestHLOD partition policies](../../openspec/changes/world-occlusion/forest-cells.md) on stationary and moving cameras. Pass `-Gallery screenshots/temporary/性能调试/<timestamp>-<label>` for matched clips and frames.
+
+Run `./tools/profile-town-trees.ps1` for the [town tree partition, ForestHLOD and shadow comparison](../../openspec/changes/world-occlusion/town-trees.md). Use `-Gallery screenshots/temporary/性能调试/<timestamp>-<label>` for matched views and clips.
 
 In F6 on `pcg_test`, press F7 and select region 06 (王国城市). Choose 分区近看. Use the district buttons and location menu, or ← / → to step through all views. Drag to orbit, scroll to zoom and use 复位 to restore the current view. P or Esc returns to editing. Keys 1–4 leave inspection for the island cameras.
 

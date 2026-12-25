@@ -77,6 +77,9 @@ func _check_trees(library: MaterialLibrary) -> bool:
 				return false
 			if (leaves.size.x > leaves.size.y) != (id == "oak"):
 				return false
+			if id == "pine" or (id == "oak" and i != table.oak.adult_variant):
+				if not _woodland(parts[1].levels, id == "pine"):
+					return false
 			if id == "oak" and i == table.oak.adult_variant:
 				if not _adult_oak(parts, rebuilt.get_parts(id, i)) or not _oak_collision(library, i):
 					return false
@@ -88,6 +91,29 @@ func _check_trees(library: MaterialLibrary) -> bool:
 				if parts[1].mesh.get_meta("part_ranges").has("lobe") == other[1].mesh.get_meta("part_ranges").has("lobe"):
 					return false
 		print("TREE ", id, " variants=", variants)
+	return true
+
+
+func _woodland(levels: Array, pine: bool) -> bool:
+	var ranges: Dictionary = levels[0].get_meta("part_ranges")
+	if ranges.get("twig", []).is_empty() or ranges.blade.is_empty():
+		return false
+	var previous := 2147483647
+	for level in levels.size():
+		var arrays: Array = levels[level].surface_get_arrays(0)
+		var data: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		if data.is_empty() or data.size() >= previous or arrays[Mesh.ARRAY_TANGENT].size() != data.size() * 4:
+			return false
+		previous = data.size()
+		var tiles := {}
+		for uv in data:
+			if uv.y == 8 and level == 0:
+				continue
+			if uv.x < 2 or uv.x > 3 or uv.y not in ([6.0, 7.0] if pine else [0.0, 1.0]):
+				return false
+			tiles[uv.y] = true
+		if tiles.size() != 2:
+			return false
 	return true
 
 

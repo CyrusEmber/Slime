@@ -4,6 +4,7 @@ render_mode cull_disabled, diffuse_burley;
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
 #include "res://assets/shaders/environment/plant_surface.gdshaderinc"
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
+uniform sampler2D pine_needles : filter_linear_mipmap, repeat_disable;
 uniform sampler2D oak_sprays : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D oak_leaf_detail : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D oak_lobes : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -13,6 +14,7 @@ uniform float rain_sheen = 0.0;
 uniform float roughness_wet = 0.54;
 uniform float albedo_scale_dry = 1.0;
 uniform float albedo_scale_wet = 0.86;
+instance uniform bool distant_crown = false;
 instance uniform vec3 crown_joint = vec3(0.0);
 
 varying flat float instance_scale;
@@ -39,13 +41,13 @@ void vertex() {
 		// Only grass leaves stubble. The crown has burnt away by touchdown.
 		VERTEX *= vec3(1.0, 0.24, 1.0) * is_grass;
 	}
-	if (weather_submerged < 0.5 && condition < 2.5) {
+	if (!distant_crown && weather_submerged < 0.5 && condition < 2.5) {
 		if (UV2.x > 1.5) {
-			// Pin the base of each oak spray to the moving twig.
+			// Pin the base of each spray to the moving twig.
 			VERTEX += wind_offset(MODEL_MATRIX, VERTEX, bark_weight(VERTEX.y), 0.18, 0.92);
 			// Keep duplicated UV seams on closed lobes together. Real leaves
 			// start 81% along the parent spray and follow its wind weight.
-			float reach = UV2.y > 4.5 ? 0.81 + 0.24 * UV.x : (UV2.y > 3.5 ? 0.0 : UV.x);
+			float reach = UV2.y > 7.5 ? 0.0 : UV2.y > 5.5 ? UV.x : UV2.y > 4.5 ? 0.81 + 0.24 * UV.x : (UV2.y > 3.5 ? 0.0 : UV.x);
 			VERTEX += wind_offset(MODEL_MATRIX, VERTEX, 0.08 * reach, wind_response, wind_stiffness);
 		} else {
 			VERTEX += wind_offset(MODEL_MATRIX, VERTEX, foliage_weight(VERTEX.y, length(VERTEX.xz), is_grass),
@@ -66,16 +68,23 @@ void fragment() {
 	float pattern = 0.94 + midrib * 0.37 + edge * 0.24 + veins * 0.045;
 	vec3 base = COLOR.rgb * instance_scale * mix(1.35, pattern, blade);
 	float transmission = 0.0;
-	if (UV2.x > 1.5) {
+	if (UV2.x > 1.5 && UV2.y < 7.5) {
 		vec4 spray;
-		vec4 detail;
-		if (UV2.y > 3.5) {
+		// Distant cutouts retain both sides and the alpha silhouette.
+		// Use a flat normal and mean visibility instead of a second atlas.
+		vec4 detail = vec4(0.5, 0.5, 0.8, 0.45);
+		if (UV2.y > 5.5) {
+			vec2 atlas = vec2((UV.x + UV2.y - 6.0) * 0.5, UV.y);
+			vec4 needles = texture(pine_needles, atlas, -0.5);
+			spray = vec4(vec3(0.71 + 0.53 * needles.b), needles.a * 1.32);
+			detail = vec4(needles.rgb, needles.b * 0.37);
+		} else if (UV2.y > 3.5) {
 			vec2 atlas = UV2.y < 4.5 ? UV * vec2(1.0, 0.75) :
 					(vec2(8.5, 776.5) + UV * vec2(383.0, 239.0)) / vec2(1536.0, 1024.0);
 			spray = texture(oak_lobes, atlas, -0.5);
-			detail = texture(oak_lobes_detail, atlas, -0.5);
+			if (!distant_crown) { detail = texture(oak_lobes_detail, atlas, -0.5); }
 			// Let the surrounding twigs break up the volume's grazing edges.
-			if (UV2.y < 4.5) {
+			if (!distant_crown && UV2.y < 4.5) {
 				float facing = abs(dot(normalize(NORMAL), VIEW));
 				spray.a *= smoothstep(0.18, 0.39, facing - dot(detail.rg, vec2(0.21, 0.12)));
 			}
@@ -84,20 +93,29 @@ void fragment() {
 			vec2 atlas = vec2((UV.x + UV2.y - 2.0 * fork) * 0.5,
 					(2.0 * fork + UV.y * (2.0 - fork)) / 3.0);
 			spray = texture(oak_sprays, atlas, -0.5);
-			detail = texture(oak_leaf_detail, atlas, -0.5);
+			if (!distant_crown) { detail = texture(oak_leaf_detail, atlas, -0.5); }
 		}
 		if (spray.a < 0.4) { discard; }
 		// Forward+ already flips NORMAL for back faces. Invert only the
 		// tangent-plane perturbation so the underside follows the same leaf.
 		vec2 tilt = (detail.rg * 2.0 - 1.0) * (FRONT_FACING ? 1.0 : -1.0);
 		float nz = sqrt(max(0.0, 1.0 - dot(tilt, tilt)));
-		NORMAL = normalize(NORMAL * nz + TANGENT * tilt.x + BINORMAL * tilt.y);
+		if (!distant_crown) {
+			NORMAL = normalize(NORMAL * nz + TANGENT * tilt.x + BINORMAL * tilt.y);
+		}
 		float sky = clamp(UV2.x - 2.0, 0.0, 1.0);
 		float visibility = detail.b * mix(0.55, 1.0, sky);
 		AO = visibility;
 		AO_LIGHT_AFFECT = 0.32;
 		base = COLOR.rgb * instance_scale * spray.rgb * mix(0.87, 1.23, sky);
 		transmission = detail.a * mix(0.44, 1.0, sky);
+	} else if (distant_crown) {
+		// Project a continuous pigment pattern across closed lobes. Keep all
+		// pixels covered and share the existing atlas and weather response.
+		vec2 patch_uv = fract(leaf_anchor * 0.17 + blade_height * vec2(0.13, 0.079));
+		vec4 pigment = textureGrad(oak_lobes, patch_uv * vec2(1.0, 0.75),
+				dFdx(leaf_anchor) * 0.042, dFdy(leaf_anchor) * 0.042);
+		base *= mix(0.64, 1.36, pigment.a) * vec3(0.95, 1.04, 0.87);
 	}
 	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (outside_shore_mirror(CAMERA_VISIBLE_LAYERS, p.y)) {
@@ -105,8 +123,8 @@ void fragment() {
 	}
 	vec2 surface = surface_history(p, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y), leaf_anchor);
 	ALBEDO = base * mix(albedo_scale_dry, albedo_scale_wet, surface.x);
-	BACKLIGHT = base * (0.24 + 0.32 * edge) * blade;
-	if (UV2.x > 1.5) {
+	BACKLIGHT = base * (distant_crown ? 0.2 : (0.24 + 0.32 * edge) * blade);
+	if (UV2.x > 1.5 && UV2.y < 7.5) {
 		BACKLIGHT = base * vec3(1.65, 1.44, 0.86) * transmission;
 	}
 	ROUGHNESS = mix(roughness_dry, roughness_wet, surface.x);
@@ -146,5 +164,7 @@ void fragment() {
 	float sunlight = cloud_transmission(p);
 	ALBEDO *= sunlight;
 	BACKLIGHT *= sunlight;
-	EMISSION += vec3(0.48, 0.56, 0.64) * drop_splash(p, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
+	if (!distant_crown) {
+		EMISSION += vec3(0.48, 0.56, 0.64) * drop_splash(p, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
+	}
 }

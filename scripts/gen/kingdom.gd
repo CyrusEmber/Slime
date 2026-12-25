@@ -2,6 +2,7 @@ extends Node3D
 
 ## The world and compact previews share one city. Lifting
 ## the section into view keeps the island terrain and ocean out of the chambers.
+const Forest := preload("res://scripts/pcg/forest_hlod.gd")
 const Surface = preload("res://scripts/gen/kingdom_surface.gd")
 const Commoners = preload("res://scripts/pcg/ember/commoners_block.gd")
 const Depths = preload("res://scripts/gen/kingdom_depths.gd")
@@ -84,7 +85,7 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 			stairs.add_to_group("stair_flights")
 	_forge = kit.forge
 	kit.attach(_ground)
-	Surface.Batch.attach_trees(_ground, kit.trees, library, playable)
+	Forest.attach_town(_ground, kit.trees, library, playable)
 	for point in kit.lanterns:
 		_add_light(point, false)
 	for point in kit.hearths:
@@ -111,7 +112,7 @@ func _attach_courtyard(parcel: Commoners.Parcel, library: RefCounted, playable: 
 	_ground.add_child(layer)
 	parcel.connect_to_city()
 	parcel.attach(layer)
-	Surface.Batch.attach_trees(layer, parcel.trees, library, playable)
+	Forest.attach_town(layer, parcel.trees, library, playable)
 	Surface.bind(layer, library)
 	_court_landings = parcel.landings
 	_courtyard_motion = parcel.motion

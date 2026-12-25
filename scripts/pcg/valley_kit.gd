@@ -2,6 +2,7 @@ extends "res://scripts/gen/kingdom_surface.gd"
 
 ## The city and its hinterland use the same masonry, timber, weather response
 ## and mechanical joints. Collision stays in small, independent spatial bins.
+const Forest := preload("res://scripts/pcg/forest_hlod.gd")
 const Field := preload("res://scripts/pcg/valley_field.gd")
 const CELL := 3.5
 const PLANK := 0.18
@@ -33,7 +34,7 @@ func _put(shape: String, at: Vector3, size: Vector3, color: Color, family := MAS
 
 func finish(host: Node3D, library: RefCounted) -> void:
 	attach(host)
-	Batch.attach_trees(host, trees, library, playable, preload("res://scripts/environment/island_props.gd").SHORE_MASK)
+	Forest.attach_town(host, trees, library, playable, preload("res://scripts/environment/island_props.gd").SHORE_MASK)
 	# Crest's second view sees the same animated batches, clipped to the
 	# viewer's side of the water. Leave the island's own materials alone.
 	if library.has_material("valley_" + TIMBER):

@@ -58,18 +58,25 @@ func configure(entries: Variant, library: MaterialLibrary) -> bool:
 	for id: String in entries:
 		var entry: Dictionary = entries[id]
 		var recipe_variants: Array[Array] = []
+		if entry.kind == "tree" and entry.shape.type == "pine":
+			var foliage := library.get_material(entry.materials.crown)
+			if not foliage.has_meta(&"needle_atlas"):
+				var atlas := preload("res://scripts/environment/woodland_crown.gd").needle_atlas()
+				foliage.set_shader_parameter(&"pine_needles", atlas)
+				foliage.set_meta(&"needle_atlas", atlas)
 		for index in int(entry["variant_count"]):
 			var seed_value := variant_seed(id, int(entry["seed"]), index)
 			var meshes: Dictionary
 			if entry.kind == "furniture":
 				meshes = _furniture.build(entry, seed_value, index)
-			elif entry.get("adult_variant", -1) == index:
+			elif entry.kind == "tree" and entry.shape.type == "oak":
 				var foliage := library.get_material(entry.materials.crown)
 				foliage.set_shader_parameter(&"oak_sprays", OakParts.SPRAYS)
 				foliage.set_shader_parameter(&"oak_leaf_detail", OakParts.LEAF_DETAIL)
 				foliage.set_shader_parameter(&"oak_lobes", OakParts.LOBES)
 				foliage.set_shader_parameter(&"oak_lobes_detail", OakParts.LOBES_DETAIL)
-				meshes = _oak.build(entry, seed_value, index)
+				var builder: RefCounted = _oak if entry.get("adult_variant", -1) == index else _beach
+				meshes = builder.build(entry, seed_value, index)
 			else:
 				meshes = _beach.build(entry, seed_value, index)
 			var parts: Array[Dictionary] = []

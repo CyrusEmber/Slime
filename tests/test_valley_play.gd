@@ -46,6 +46,7 @@ func _run() -> void:
 	_check(_issues.is_empty(), "sparse or overlapping collision compounds: %s" % str(_issues))
 	_check(region.passages.size() == 2, "mine and submerged passages")
 	_cover_contacts(region)
+	_tree_partitions()
 	_deck_contacts(region)
 	if RenderingServer.get_rendering_device():
 		_structures(region)
@@ -269,9 +270,11 @@ func _tree_contacts(host: Node3D, poses: Dictionary, corner: Vector2) -> void:
 	var recipes = _island._material_library.get_meta(&"mainland_trees")
 	var expected := {}
 	var contacts := {}
+	var samples: Array[Dictionary] = []
 	for id in ["oak", "pine"]:
 		for pose: Transform3D in poses[id]:
 			var at := corner + Vector2(pose.origin.x, pose.origin.z)
+			samples.append({"asset": id, "seed": hash(at), "transform": pose})
 			for part: Dictionary in recipes.get_parts(id, hash(at)):
 				if not expected.has(part.mesh):
 					expected[part.mesh] = []
@@ -280,6 +283,7 @@ func _tree_contacts(host: Node3D, poses: Dictionary, corner: Vector2) -> void:
 					contacts[pose.origin] = [pose, part.levels.back()]
 	var trees := host.get_node_or_null("Trees")
 	if trees:
+		_forest_detail(trees, samples)
 		for node in trees.get_children():
 			if node is MultiMeshInstance3D:
 				var batch: MultiMesh = node.multimesh
@@ -313,6 +317,172 @@ func _tree_contacts(host: Node3D, poses: Dictionary, corner: Vector2) -> void:
 				_check(count == proxy.get_faces().size(), "all wood triangles retained")
 				contacts.erase(origin)
 	_check(expected.is_empty() and contacts.is_empty(), "all tree parts and trunk contacts present")
+
+
+func _forest_detail(trees: Node3D, samples: Array[Dictionary]) -> void:
+	var forest := trees.get_node_or_null("../ForestHLOD")
+	var gpu := RenderingServer.get_rendering_device() != null
+	if not gpu:
+		forest = preload("res://scripts/pcg/forest_hlod.gd").new()
+		forest.setup(trees, samples, _island._material_library)
+	if not forest:
+		_check(false, "playable forest has a detail controller")
+		return
+	var bodies := trees.find_children("*", "StaticBody3D", false, false)
+	var view := Transform3D.IDENTITY
+	forest.select_detail(view, 0.01, true)
+	_check(forest.visible and not trees.visible, "far proxy replaces local batches")
+	var count := 0
+	var distant_indices := 0
+	var poses := {}
+	for sample in samples:
+		poses[sample.transform.origin] = sample.transform
+	var copies := {}
+	for node: MultiMeshInstance3D in forest.get_children():
+		if not node.visible:
+			continue
+		var batch := node.multimesh
+		_check(node.layers == trees.get_child(0).layers, "same reflection layers")
+		var indices: int = batch.mesh.surface_get_array_index_len(0)
+		distant_indices += (indices if indices > 0 else batch.mesh.surface_get_array_len(0)) * batch.visible_instance_count
+		count += batch.visible_instance_count
+		if gpu:
+			for i in batch.visible_instance_count:
+				var pose := batch.get_instance_transform(i)
+				_check(poses.has(pose.origin) and pose.is_equal_approx(poses[pose.origin]), "far tree pose")
+				copies[pose.origin] = copies.get(pose.origin, 0) + 1
+	_check(count == samples.size() * 2, "one distant trunk and crown per tree")
+	_forest_bounds(forest)
+	var local_indices := 0
+	var checked := {}
+	for choices in forest._parts:
+		for mesh: ArrayMesh in choices[2]:
+			local_indices += maxi(mesh.surface_get_array_index_len(0), mesh.surface_get_array_len(0))
+		var medium: ArrayMesh = choices[3][1]
+		var small: ArrayMesh = choices[4][1]
+		if checked.has(medium):
+			continue
+		checked[medium] = true
+		var data := medium.surface_get_arrays(0)
+		var tags: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+		var cutouts := 0
+		var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+		for index in indices:
+			if tags[index].x > 1.5:
+				cutouts += 1
+		_check(small.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] == null, "small crown stays solid")
+		if small.surface_get_array_index_len(0) == 50 * 3:
+			_check(cutouts > 0 and cutouts <= 40 * 3 and cutouts % 6 == 0, "complete oak silhouette cards")
+		else:
+			_check(cutouts == 0 and indices.size() > 112 * 3, "pine retains solid needle fans")
+		_check(small.surface_get_array_index_len(0) < medium.surface_get_array_index_len(0)
+				and medium.surface_get_array_index_len(0) <= 600, "two crown budgets")
+	_check(distant_indices > 0 and distant_indices < local_indices, "proxy reduces submitted geometry beyond LOD2")
+	if gpu:
+		for origin: Vector3 in poses:
+			_check(copies.get(origin) == 2, "each distant pose retained")
+	for i in forest.CUTS.size():
+		var limit: float = forest.CUTS[i]
+		_check(forest.level_for(limit, i) == i and forest.level_for(limit, i + 1) == i + 1, "pixel hysteresis")
+		_check(forest.level_for(limit * 0.89, i) == i + 1 and forest.level_for(limit * 1.11, i + 1) == i, "pixel cuts")
+	if samples.size() >= 2:
+		var delta: Vector3 = forest._centers[1] - forest._centers[0]
+		if delta.length() > 0.1:
+			var axis := delta.normalized()
+			var up := Vector3.UP if absf(axis.y) < 0.98 else Vector3.RIGHT
+			var mixed := Transform3D(Basis.looking_at(axis, up), forest._centers[0])
+			forest.select_detail(mixed.affine_inverse(), 8.0 * delta.length() / forest._heights[1])
+			_check(forest._levels[0] < forest._levels[1], "independent projected size in one grove")
+			for i in samples.size():
+				for part in 2:
+					var slot: int = forest._slots[part][i]
+					var key: Array = forest._key(i, forest._levels[i], part)
+					_check(forest._owners[key][slot] == i, "packed tree slot")
+					if gpu:
+						var multi: MultiMesh = forest._batches[key].multimesh
+						_check(multi.get_instance_transform(slot).is_equal_approx(samples[i].transform),
+								"packed tree transform")
+			_forest_bounds(forest)
+	forest.select_detail(view, 10000.0, true)
+	_check(trees.visible == forest._near_zones.is_empty() and trees.visible != forest.visible,
+			"keep refined full-detail batches active")
+	_forest_bounds(forest)
+	_check(bodies == trees.find_children("*", "StaticBody3D", false, false), "same trunk bodies")
+	if not gpu:
+		forest.free()
+
+
+func _tree_partitions() -> void:
+	const Forest := preload("res://scripts/pcg/forest_hlod.gd")
+	var samples: Array[Dictionary] = []
+	for i in 48:
+		var point := Vector3(i % 20, 0, i / 20)
+		if i >= 20:
+			point.x += 32
+		if i >= 39:
+			point.z += 32
+		samples.append({"asset": "oak", "seed": 1, "transform": Transform3D(Basis.IDENTITY, point)})
+	var forest := Forest.new()
+	var host := Node3D.new()
+	var library = _island._material_library
+	_check(Forest.Batch.attach_trees(host, samples, library, false), "forest test meshes")
+	var trees := host.get_node("Trees") as Node3D
+	forest.setup(trees, samples, library)
+	_check(forest._key(0, 0, 0) != forest._key(16, 0, 0), "20 trees split at 16m")
+	_check(forest._key(20, 1, 0) == forest._key(36, 1, 0), "19 trees keep the quadrant")
+	_check(forest._key(0, 2, 0) == forest._key(16, 2, 0), "LOD2 keeps 32m")
+	_check(forest._key(0, 3, 0) == forest._key(20, 3, 0), "distant trunks share the parent")
+	_check(forest._levels.count(-1) == samples.size(), "new forest starts unselected")
+	var view := Transform3D(Basis.IDENTITY, Vector3(0, 0, -5))
+	forest.select_detail(view, 100.0, false, 0.5)
+	for i in samples.size():
+		var point := view * forest._centers[i]
+		var pixels := forest._heights[i] * 100.0 / maxf(maxf(point.length() * 0.5, -point.z), 0.01)
+		var expected := 0
+		while expected < Forest.CUTS.size() and pixels < Forest.CUTS[expected] * (1.0 - Forest.MARGIN):
+			expected += 1
+		_check(forest._levels[i] == expected, "initial forest level at tree %d" % i)
+	forest.free()
+	forest = Forest.new()
+	samples.resize(47)
+	forest.setup(trees, samples, library)
+	_check(forest._key(0, 0, 0) == forest._key(20, 0, 0), "47 trees keep the parent")
+	forest.free()
+	forest = Forest.new()
+	samples.resize(3)
+	samples[0].transform.origin.x = -0.1
+	samples[1].transform.origin.x = 0.0
+	samples[2].transform.origin.x = 15.9
+	forest.setup(trees, samples, library, true)
+	for level in 5:
+		_check(forest._key(0, level, 1) != forest._key(1, level, 1)
+				and forest._key(1, level, 1) == forest._key(2, level, 1), "town cells across zero")
+	for scale in [0.1, 10000.0, 0.1]:
+		forest.select_detail(Transform3D.IDENTITY, scale, true)
+		_check(not trees.visible and forest.visible, "town retains partition at every detail")
+		_forest_bounds(forest)
+	forest.free()
+	host.free()
+
+
+func _forest_bounds(forest: Node3D) -> void:
+	for key in forest._batches:
+		var node: MultiMeshInstance3D = forest._batches[key]
+		var owners: Array = forest._owners[key]
+		_check(node.visible == (not owners.is_empty()), "empty batch hidden")
+		if owners.is_empty():
+			continue
+		var mesh: AABB = node.multimesh.mesh.get_aabb()
+		var bounds: AABB = forest._poses[owners[0]] * mesh
+		for tree: int in owners:
+			var pose: Transform3D = forest._poses[tree]
+			if forest._poses.size() >= forest.DENSE and forest._levels[tree] < 3:
+				var zone := int(pose.origin.x >= 32.0) + 2 * int(pose.origin.z >= 32.0)
+				if forest._levels[tree] < 2 and forest._capacity[zone] >= 20:
+					zone = 4 + floori(pose.origin.x / 16) + 4 * floori(pose.origin.z / 16)
+				_check(zone == key[1], "tree retained in its adaptive cell")
+			bounds = bounds.merge(pose * mesh)
+		_check(node.multimesh.custom_aabb.is_equal_approx(bounds), "only active poses bound the batch")
 
 
 ## Match all stationary load-bearing pieces to the physical triangles in

@@ -40,7 +40,7 @@ func rebuild(profile: Dictionary, sites: Array[Dictionary], library: RefCounted,
 		next.append(kit.external(site))
 	var batch := Node3D.new()
 	kit.attach(batch)
-	Church.Batch.attach_trees(batch, kit.trees, library, playable)
+	preload("res://scripts/pcg/forest_hlod.gd").attach_town(batch, kit.trees, library, playable)
 	Church.bind(batch, library)
 	var walls := batch.get_node_or_null("outpost_masonry_chapel_block") as MultiMeshInstance3D
 	if walls:

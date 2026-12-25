@@ -359,50 +359,26 @@ func _tree(s: Dictionary) -> Dictionary:
 			_add("root", limb, wood, 0.73, 0.55)
 			forks.append(joint)
 	var trunk := _commit(true)
-	_begin(3)
 	var light := float(s.value) * _rng.randf_range(0.89, 1.12)
-	if oak:
-		for joint in forks:
-			_oak_sprays(joint, span, light * joint.y / (height * 0.75))
-	else:
-		_conifer(s, spine, span, height, light)
+	if oak or s.type == "pine":
+		var generator := preload("res://scripts/environment/woodland_crown.gd").new()
+		return {"trunk": trunk, "crown": generator.build(s, forks, spine, span, height, light, _rng)}
+	_begin(3)
+	_cypress(s, spine, span, height, light)
 	return {"trunk": trunk, "crown": _commit()}
 
 
-## Overlapping fans at different inclinations let light through the forks.
-func _oak_sprays(joint: Vector3, span: float, light: float) -> void:
-	var phase := _rng.randf() * TAU
-	for fan in 3:
-		var axis := Basis(Vector3.UP, phase + fan * 2.094)
-		var origin := joint + (axis.x * 0.12 + Vector3.UP * (fan - 1) * 0.095) * span
-		for i in 11:
-			var turn := axis.rotated(Vector3.UP, i * 2.4)
-			var length := span * _rng.randf_range(0.21, 0.39)
-			var slope := _rng.randf_range(-0.68, 0.51) + 0.09 * fan
-			var value := light * _rng.randf_range(0.79, 1.31) * (0.84 + 0.35 * fan)
-			var leaf := func(p: Vector3) -> Vector3:
-				var t := 0.78 * p.x + 0.46 * p.y
-				var edge := p.z * (0.32 + 0.105 * sin(33 * t))
-				var arch := slope * t + 0.41 * p.y - 0.18 * absf(p.z)
-				return origin + turn * Vector3(t, arch, edge) * length
-			var tint := func(p: Vector3) -> Color:
-				return Color("38462e").srgb_to_linear().lerp(Color("96a452").srgb_to_linear(),
-						0.14 + p.x * 0.53 + slope * 0.18) * value
-			_add("blade", leaf, tint, 0.67)
-
-
-func _conifer(s: Dictionary, spine: Callable, span: float, height: float, light: float) -> void:
-	var pine: bool = s.type == "pine"
+func _cypress(s: Dictionary, spine: Callable, span: float, height: float, light: float) -> void:
 	for tier in int(s.branches):
 		var f: float = float(tier) / (s.branches - 1)
-		var reach := span * (1.0 - 0.9 * pow(f, 1.06 if pine else 2.2))
+		var reach := span * (1.0 - 0.9 * pow(f, 2.2))
 		var count := 9 - int(f * 3)
 		for i in count:
 			var angle := tier * 2.4 + TAU * (i + _rng.randf_range(-0.23, 0.23)) / count
-			var t := lerpf(0.34 if pine else 0.13, 0.9, f) + _rng.randf_range(-0.035, 0.035)
+			var t := lerpf(0.13, 0.9, f) + _rng.randf_range(-0.035, 0.035)
 			var base: Vector3 = spine.call(t)
 			var length := reach * _rng.randf_range(0.74, 1.1)
-			var lift := height * (0.065 + 0.064 * f if pine else 0.23 - f * 0.11)
+			var lift := height * (0.23 - f * 0.11)
 			for j in range(-1, 2):
 				var turn := Basis(Vector3.UP, angle + 0.31 * j)
 				var value := light * _rng.randf_range(0.87, 1.39)
@@ -410,12 +386,6 @@ func _conifer(s: Dictionary, spine: Callable, span: float, height: float, light:
 					var u := 0.81 * p.x + 0.4 * p.y
 					var width := (0.29 + 0.14 * sin(36.0 * u)) * p.z
 					var y := lift * u - length * 0.13 * absf(j)
-					if pine:
-						# A rising leader above two hanging sprays. Close the whorls
-						# at the top without making another horizontal skirt.
-						y -= length * (0.46 * u + 0.19 * absf(p.z))
-						y += height * (0.042 - 0.096 * absf(j)) * p.y
-						u *= 1.0 - 0.64 * f * f * p.x
 					return base + turn * Vector3(u * length, y, width * length)
 				var tint := func(p: Vector3) -> Color:
 					return Color("293523").srgb_to_linear().lerp(Color("748044").srgb_to_linear(),

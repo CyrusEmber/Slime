@@ -208,7 +208,12 @@ func _cell(world: Plan, host: Node3D, key: Vector2i, corner: Vector2, masks: Arr
 				shape.scale = pose.basis.get_scale()
 				body.add_child(shape)
 				host.add_child(body)
-	Batch.attach_trees(host, trees, _library, physics, preload("res://scripts/environment/island_props.gd").SHORE_MASK)
+	if Batch.attach_trees(host, trees, _library, physics, preload("res://scripts/environment/island_props.gd").SHORE_MASK) \
+			and physics and not trees.is_empty() and RenderingServer.get_rendering_device():
+		var forest := preload("res://scripts/pcg/forest_hlod.gd").new()
+		forest.name = "ForestHLOD"
+		forest.setup(host.get_node("Trees"), trees, _library)
+		host.add_child(forest)
 	host.set_meta("counts", totals)
 	host.set_meta("wildlife_obstacles", obstacles)
 	host.set_meta("habitats", kinds)
