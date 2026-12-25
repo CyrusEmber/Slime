@@ -23,6 +23,7 @@ const GATE_HOUSE_X := 2.45
 var frame := Transform3D.IDENTITY
 var buildings := Buildings.new()
 var weather_cover: Array[AABB] = []
+var drip_edges: Array[PackedVector3Array] = []
 var curtain: Array[AABB] = []
 var _groups := {}
 var _shapes := {}
@@ -283,8 +284,21 @@ func house(at: Vector3, height: float, variant: int, tower := false) -> void:
 			var stack := Vector3(-0.57 if variant % 2 else 0.57, height + rise - 0.52, -0.52)
 			model.add("chimney", frame.basis.inverse() * stack, Vector3(0.72, 1, 0.72))
 		weather_cover.append(frame * model.porch_cover)
+		var porch := model.porch_cover
+		var lip := Vector3(porch.position.x, porch.position.y, porch.end.z)
+		drip_edges.append(PackedVector3Array([frame * lip, frame * porch.end]))
 		var span := Vector3(2.5, 0.0, 2.94)
 		weather_cover.append(AABB(at + Vector3.UP * height - span/2, span))
+		for side in [-1, 1]:
+			var edge := at + Vector3(side * span.x * 0.5, height, 0)
+			var run := Vector3.BACK * span.z * 0.5
+			# The hood intercepts runoff above side-facing doors.
+			if across and side == -signf(at.x):
+				var gap := Vector3.BACK * porch.size.x * 0.5
+				drip_edges.append(PackedVector3Array([edge - run, edge - gap]))
+				drip_edges.append(PackedVector3Array([edge + gap, edge + run]))
+			else:
+				drip_edges.append(PackedVector3Array([edge - run, edge + run]))
 	frame = Transform3D.IDENTITY
 
 

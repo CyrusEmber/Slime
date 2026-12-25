@@ -9,7 +9,11 @@ const WETNESS_ENDPOINTS := [
 const RESPONSE_DEFAULTS := {
 	"wet_darkening": 0.0, "roughness_wet": 1.0, "drying_rate": 0.075, "snow_retention": 0.0,
 	"snow_slope": 90.0, "wind_response": 0.0, "wind_stiffness": 0.5,
+	"absorption": 0.0, "film_strength": 0.0, "film_roughness": 1.0, "film_specular": 0.5,
+	"puddle_retention": 0.0, "runoff_strength": 0.0, "droplet_retention": 0.0, "impact_strength": 0.0,
 }
+const FILM_KEYS := ["absorption", "film_strength", "film_roughness", "film_specular",
+		"puddle_retention", "runoff_strength", "droplet_retention", "impact_strength"]
 
 var _materials: Dictionary[String, ShaderMaterial] = {}
 var responses := {}
@@ -130,6 +134,11 @@ func apply_response(material: ShaderMaterial, id: String) -> void:
 	var profile: Dictionary = responses[id]
 	for key in ["wet_darkening", "roughness_wet", "snow_retention", "snow_slope"]:
 		material.set_shader_parameter(key, profile[key])
+	if not id.begins_with("slime_"):
+		for key in FILM_KEYS:
+			material.set_shader_parameter(key, profile[key])
+	elif id == "slime_rock":
+		material.set_shader_parameter("legacy_splash", true)
 
 
 func has_material(id: String) -> bool:

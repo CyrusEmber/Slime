@@ -13,6 +13,16 @@ enum Location { COVERED, OPEN, SUBMERGED }
 
 class Deposit:
 	var wet := 0.0
+	# Bound moisture is part of wet, never an additional source of water.
+	var absorbed := 0.0
+	var capacity := 0.0
+
+	func configure_absorption(amount: float) -> void:
+		capacity = amount * 0.55
+		absorbed = minf(wet, capacity)
+
+	func free_water() -> float:
+		return clampf((wet - absorbed) / (1.0 - capacity), 0.0, 1.0)
 	# The same material also covers steep faces where no snow can melt.
 	var liquid_only := 0.0
 	var snow := 0.0
@@ -50,11 +60,14 @@ class Deposit:
 		else:
 			wet = maxf(0.0, wet - dry_rate * drying)
 			liquid_only = maxf(0.0, liquid_only - dry_rate * dt)
+		# Water wicks into pores while available. Surface water evaporates first.
+		absorbed = minf(wet, move_toward(absorbed, capacity, dt * capacity * 1.8))
 
 	func inspect(key: String, value: float) -> void:
 		if key == "wetness":
 			wet = value
 			liquid_only = value
+			absorbed = minf(wet, capacity)
 		else:
 			snow = retention * value
 
@@ -65,17 +78,40 @@ class Deposit:
 		wet = value[0]
 		snow = value[1]
 		liquid_only = value[2]
+		absorbed = value[3] if value.size() > 3 else minf(wet, capacity)
 
 	func save() -> Array:
-		return [wet, snow, liquid_only]
+		return [wet, snow, liquid_only, absorbed]
+
+
+## Keep imported skinning materials, maps and transparent gel passes intact.
+class Finish:
+	var material: StandardMaterial3D
+	var tint: Color
+	var roughness: float
+	var profile: Dictionary
+
+	func _init(source: StandardMaterial3D, response: Dictionary) -> void:
+		material = source.duplicate()
+		tint = source.albedo_color
+		roughness = source.roughness
+		profile = response
+
+	func apply(amount: float) -> void:
+		material.albedo_color = tint.darkened(profile.wet_darkening * amount)
+		material.roughness = lerpf(roughness, minf(roughness, profile.roughness_wet), amount)
+		material.clearcoat = 0.72 * amount
+		material.clearcoat_roughness = 0.08
 
 
 class Mobile extends Deposit:
+	var finishes: Array[Finish] = []
 	var owner: Node3D
 	var history_id: int
 	var meshes: Array[GeometryInstance3D] = []
 	var height := 0.0
 	var last := Vector4(-1, -1, -1, -1)
+	var last_free := -1.0
 	# One transform and one exposure sample, even on a mixed-material assembly.
 	var layers: Dictionary[String, Mobile] = {}
 	var materials: Array[ShaderMaterial] = []
@@ -107,23 +143,29 @@ class Mobile extends Deposit:
 	func restore(value: Array) -> void:
 		super(value)
 		for id in layers:
-			layers[id].restore(value[3][id] if value.size() > 3 else [0.0, 0.0, 0.0])
+			layers[id].restore(value[4][id] if value.size() > 4 else [0.0, 0.0, 0.0])
 
 	func publish() -> void:
 		for id in layers:
 			layers[id].exposed = exposed
 			layers[id].publish()
 		var value := Vector4(wet, snow, float(exposed), liquid_only)
-		if last == value:
+		if last == value and last_free == free_water():
 			return
 		last = value
+		last_free = free_water()
+		for finish in finishes:
+			finish.apply(wet)
 		if not materials.is_empty():
 			for material in materials:
 				material.set_shader_parameter(&"wearer_weather", value)
+				material.set_shader_parameter(&"surface_water", last_free)
 		else:
 			for mesh in meshes:
 				if is_instance_valid(mesh):
 					mesh.set_instance_shader_parameter(&"receiver_weather", value)
+					if capacity > 0.0:
+						mesh.set_instance_shader_parameter(&"mobile_water", last_free)
 
 
 var exposure := Exposure.new()
@@ -162,6 +204,7 @@ func setup(island: Node3D, state: RefCounted) -> void:
 			continue
 		var profile: Dictionary = _library.responses[id]
 		fixed[id] = Deposit.new(profile.drying_rate, state.wetness, profile.snow_retention)
+		fixed[id].configure_absorption(profile.absorption)
 	if plants:
 		plants.set_exposure(exposure)
 		var player: Node = island.course.player_state
@@ -169,6 +212,15 @@ func setup(island: Node3D, state: RefCounted) -> void:
 		player.form_changed.connect(_body_changed)
 		_body_changed(player.form_id, player.body)
 		_bind_knight(island.get_node("WestTerrace/Hero1"))
+		if island.course.colony:
+			var colony: Node = island.course.colony
+			colony.resident_added.connect(_bind_companion)
+			for child in colony.residents:
+				_bind_companion(child)
+		var village := island.get_node_or_null("WestTerrace/Outpost")
+		if village:
+			for person in village.people:
+				_bind_resident(person.body)
 		_bind_course(island)
 
 
@@ -215,6 +267,7 @@ func _register_profile(owner: Node3D, height: float, id: String) -> Mobile:
 	var profile: Dictionary = _library.responses[id]
 	var receiver := register(owner, height, profile.drying_rate)
 	receiver.retention = profile.snow_retention
+	receiver.configure_absorption(profile.absorption)
 	return receiver
 
 
@@ -284,11 +337,60 @@ func _solid(source: StandardMaterial3D, id: String) -> ShaderMaterial:
 	return surface
 
 
+func _bind_companion(child: Node3D) -> void:
+	var receiver := _register_profile(child, 0.1, "slime_gel")
+	var finish := Finish.new(child.shell.material_override, _library.responses.slime_gel)
+	finish.material.clearcoat_enabled = true
+	child.shell.material_override = finish.material
+	receiver.finishes.append(finish)
+	receiver.publish()
+
+
+static func resident_finish(source: StandardMaterial3D) -> String:
+	match source.resource_name:
+		"Hide", "Welt":
+			return "armor_leather"
+		"Chestnut":
+			return "island_wood"
+		"Steel", "Pewter", "Brass":
+			return "armor_metal"
+		"Madder", "Cowl", "Quilting", "Shadow":
+			return "armor_cloth"
+	return "armor_metal" if source.metallic >= 0.4 else "armor_cloth"
+
+
+func _bind_resident(body: Node3D) -> void:
+	var receiver := _register_profile(body, 1.22, "armor_cloth")
+	var shared := {}
+	for piece: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if not piece.mesh:
+			continue
+		for i in piece.mesh.get_surface_count():
+			var source := piece.get_active_material(i) as StandardMaterial3D
+			if not _opaque(source):
+				continue
+			if not shared.has(source):
+				var id := resident_finish(source)
+				var profile: Dictionary = _library.responses[id]
+				var finish := _solid(source, id)
+				shared[source] = finish
+				if id == "armor_cloth":
+					receiver.materials.append(finish)
+				else:
+					if not receiver.layers.has(id):
+						receiver.layers[id] = Mobile.new(profile.drying_rate, 0.0, profile.snow_retention)
+						receiver.layers[id].configure_absorption(profile.absorption)
+					receiver.layers[id].materials.append(finish)
+			piece.set_surface_override_material(i, shared[source])
+	receiver.publish()
+
+
 func _bind_knight(knight: Node3D) -> void:
 	var receiver := _register_profile(knight, 1.44, "armor_metal")
 	for id in ["armor_leather", "armor_cloth"]:
 		var profile: Dictionary = _library.responses[id]
 		receiver.layers[id] = Mobile.new(profile.drying_rate, 0.0, profile.snow_retention)
+		receiver.layers[id].configure_absorption(profile.absorption)
 	if "presentation" in knight:
 		knight.presentation.changed.connect(_knight_visual.bind(receiver))
 		knight = knight.presentation.visual
@@ -359,7 +461,10 @@ func _bind_course(island: Node3D) -> void:
 		var wall := body.get_node_or_null("Surface") as MeshInstance3D
 		if body is StaticBody3D and wall:
 			_bind_fixed(wall, "island_stone")
-	for piece in course.get_node("Kiln").get_children():
+	var kiln := course.get_node("Kiln") as Node3D
+	var heat := kiln.to_global(Vector3(0.0, 0.26, 0.54))
+	_library.get_material("kiln_clay").set_shader_parameter("hearth", Vector4(heat.x, heat.y, heat.z, 0.87))
+	for piece in kiln.get_children():
 		if piece is MeshInstance3D:
 			_bind_fixed(piece, "kiln_clay")
 	var river := island.get_node_or_null("OceanRegions/River")
@@ -370,6 +475,7 @@ func _bind_course(island: Node3D) -> void:
 func _bind_wood(owner: Node3D, mesh: MeshInstance3D, height: float) -> void:
 	var source := mesh.get_active_material(0) as StandardMaterial3D
 	mesh.material_override = _solid(source, "island_wood")
+	mesh.material_override.set_shader_parameter("joinery", 1.0)
 	var receiver := _register_profile(owner, height, "island_wood")
 	receiver.meshes.append(mesh)
 	receiver.publish()
@@ -456,6 +562,10 @@ func publish() -> void:
 		_writing = false
 	for id in fixed:
 		var value := Vector3(fixed[id].wet, fixed[id].snow, fixed[id].liquid_only)
+		var free := fixed[id].free_water()
+		if _previous.get(id + "_free") != free:
+			_library.get_material(id).set_shader_parameter("surface_water", free)
+			_previous[id + "_free"] = free
 		if _previous.get(id) != value:
 			_library.get_material(id).set_shader_parameter("weather_history", value)
 			_previous[id] = value

@@ -18,4 +18,5 @@ void fragment() {
 	ALBEDO = snowy_color(dye.rgb * (1.0 - surface.x * wet_darkening), surface.y);
 	ROUGHNESS = mix(mix(roughness, min(roughness, roughness_wet), surface.x), 0.89, surface.y);
 	METALLIC = metallic;
+	damp_fabric(surface, ALBEDO, ROUGHNESS, SPECULAR);
 }

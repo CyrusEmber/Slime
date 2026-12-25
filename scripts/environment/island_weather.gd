@@ -29,6 +29,8 @@ var _return_pose: Transform3D
 var _return_fov := 0.0
 var _reduce_playback := false
 var _beds := {}
+var _rain_filter: AudioEffectLowPassFilter
+var _rain_bus: StringName
 var _live_minutes := 1080.0
 var _take_minutes := 0.0
 var _review_hour := -1.0
@@ -97,6 +99,17 @@ func setup(island: Node3D, rig: Node3D, settings: Dictionary) -> void:
 			Sounds.bind_voice(voice, id)
 			add_child(voice)
 			_beds[id] = voice
+		# Filter only rain. Surf, wind and other ambience keep their own perspective.
+		_rain_bus = StringName("Rain_%d" % get_instance_id())
+		var index := AudioServer.bus_count
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(index, _rain_bus)
+		AudioServer.set_bus_send(index, _beds.rain.bus)
+		_rain_filter = AudioEffectLowPassFilter.new()
+		_rain_filter.cutoff_hz = 7600.0
+		_rain_filter.resonance = 0.1
+		AudioServer.add_bus_effect(index, _rain_filter)
+		_beds.rain.bus = _rain_bus
 	if island.inspection_props:
 		island.inspection_props.preview_cover_changed.connect(_preview_cover)
 	# Use this tick's soft/rigid water probes, before vegetation and heat at 100+.
@@ -229,9 +242,17 @@ func _physics_process(delta: float) -> void:
 	publish()
 	if not state.held and not _beds.is_empty():
 		var outside := 1.0 if surfaces.exposure.exposed(_camera.global_position) else 0.32
-		Sounds.fade_loop(_beds.rain, outside * state.air.rain, delta / 0.65)
+		_mix_rain(state.air.rain, outside < 1.0, delta)
 		Sounds.fade_loop(_beds.snow, outside * state.air.snow, delta / 0.85)
 		Sounds.fade_loop(_beds.wind, breeze_strength(), delta / 1.2)
+
+
+func _mix_rain(amount: float, sheltered: bool, delta: float) -> void:
+	var cutoff := 1650.0 if sheltered else lerpf(5100.0, 9200.0, amount)
+	_rain_filter.cutoff_hz = lerpf(_rain_filter.cutoff_hz, cutoff, 1.0 - exp(-delta * 6.0))
+	# Keep fine drizzle audible and leave headroom for nearby wind and thunder.
+	var level := pow(amount, 0.78) * (0.40 if sheltered else 0.83)
+	Sounds.fade_loop(_beds.rain, level, delta / 0.85)
 
 
 func breeze_strength() -> float:
@@ -310,6 +331,10 @@ func stop() -> void:
 
 
 func _exit_tree() -> void:
+	if _rain_filter:
+		var index := AudioServer.get_bus_index(_rain_bus)
+		if index > 0:
+			AudioServer.remove_bus(index)
 	stop()
 	surfaces.close()
 	wind.close()

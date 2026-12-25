@@ -172,9 +172,10 @@ func _check_street_probe(rig: Node, clock: Node, city: Node3D, view: Viewport, c
 		_check("street_probe_created", false)
 		return
 	var gel: ReflectionProbe = rig._gel_probe
-	var walls := city.get_node("Surface/outpost_masonry_block") as MultiMeshInstance3D
+	var walls := city.get_node("Surface").find_children("outpost_masonry_block*", "MultiMeshInstance3D", false, false)
 	_check("probe_mask", probe.box_projection and (probe.reflection_mask & city.paving_batch.layers) != 0
-			and (probe.reflection_mask & walls.layers) == 0 and (probe.reflection_mask & gel.reflection_mask) == 0)
+			and not walls.is_empty() and walls.all(func(w): return (probe.reflection_mask & w.layers) == 0)
+			and (probe.reflection_mask & gel.reflection_mask) == 0)
 	var requests: int = street.requests
 	# Look down at the pavement. Compare the sky alone with the same probe including scenery.
 	camera.look_at_from_position(city.to_global(Vector3(0.35, 1.36, 9.2)), city.to_global(Vector3(0.0, 0.08, 7.7)))
@@ -217,11 +218,28 @@ func _check_puddles(rig: Node, clock: Node, city: Node3D, view: Viewport) -> voi
 	for i in batch.instance_count:
 		if batch.get_instance_custom_data(i).r > 0.5:
 			marked += 1
-	var walls := city.get_node("Surface/outpost_masonry_block") as MultiMeshInstance3D
+	var walls := city.get_node("Surface").find_children("outpost_masonry_block*", "MultiMeshInstance3D", false, false)
 	_check("paving_only", marked == city.paving.size() and marked == batch.instance_count
-			and not walls.multimesh.use_custom_data and walls.multimesh.instance_count > 0)
+			and not walls.is_empty() and walls.all(func(w):
+				return not w.multimesh.use_custom_data and w.multimesh.instance_count > 0))
 	rig.set_wet_surface_ssr(false)
 	await _frames(6)
+	# The approach can end in a joint. Walk onto a slab before testing a landing.
+	var on_slab := false
+	for step in 8:
+		var local := city.to_local(ripples._player.body.body_center())
+		for pose: Transform3D in city.paving:
+			var hit := pose.affine_inverse() * local
+			if absf(hit.x) < 0.42 and absf(hit.z) < 0.42:
+				on_slab = true
+				break
+		if on_slab:
+			break
+		Input.action_press("move_left")
+		await _frames(4)
+		Input.action_release("move_left")
+		await _frames(32)
+	_check("jump_from_slab", on_slab)
 	var initial: int = ripples._index
 	Input.action_press("jump")
 	await _frames(23)
@@ -234,6 +252,8 @@ func _check_puddles(rig: Node, clock: Node, city: Node3D, view: Viewport) -> voi
 		if ripples._index != initial:
 			landed = true
 			break
+	print("WET_LANDING local=", city.to_local(ripples._player.body.body_center()),
+			" air=", ripples._airborne, " landed=", landed, " ssr=", rig._environment.ssr_enabled)
 	_check("landing_wave", landed and not rig._environment.ssr_enabled)
 	await _frames(110)
 	_check("wave_decay", ripples._waves.all(func(w): return w == Vector4.ZERO))
@@ -255,5 +275,18 @@ func _check_puddles(rig: Node, clock: Node, city: Node3D, view: Viewport) -> voi
 	_check("evaporation", changes[0] > changes[1] and changes[1] > changes[2] and changes[3] < 120
 			and moisture[1] > moisture[2] and moisture[2] > 0.0 and is_zero_approx(moisture[3]))
 	clock.inspect("wetness", 1.0)
+	clock.publish()
+	# Freeze airborne particles and vary only the surface impact clock.
+	var samples: Array[Image] = []
+	for phase in [0.0, 0.0, 0.15]:
+		RenderingServer.global_shader_parameter_set(&"weather_precipitation",
+				Vector4(1.0, 0.0, phase, clock.precipitation._level))
+		await _frames(8)
+		samples.append(view.get_texture().get_image())
+	var pavement := Rect2i(140, 440, 920, 255)
+	var still := _changed(samples[0], samples[1], pavement)
+	var rain := _changed(samples[1], samples[2], pavement)
+	print("WET_RAIN still=", still, " moving=", rain)
+	_check("rain_ripples", rain > still + 100)
 	clock.publish()
 	paused = false

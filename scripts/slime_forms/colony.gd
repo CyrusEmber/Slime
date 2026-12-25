@@ -1,4 +1,7 @@
 extends Node3D
+
+signal resident_added(child: Node3D)
+
 const LoadTimes := preload("res://scripts/gen/load_times.gd")
 
 const Sounds := preload("res://data/GameAudio.tres")
@@ -257,6 +260,7 @@ func add_resident(birth_center: Vector3) -> Companion:
 	add_child(baby)
 	baby.setup(birth_center, settings.child_volume, residents.size(), settings.initial_limit)
 	residents.append(baby)
+	resident_added.emit(baby)
 	baby.oil_reaction = Companion.OilReaction.new(catalog.oil_reaction)
 	baby.brain = Brain.attach(baby, COMPANION_TREE, self)
 	if first:

@@ -15,4 +15,5 @@ void fragment() {
 	vec2 surface = snow_sample(wearer_weather.xyw, height, up, UV, snow_slope, snow_retention);
 	ALBEDO = snowy_color(texture(albedo, UV).rgb * (1.0 - surface.x * wet_darkening), surface.y);
 	ROUGHNESS = mix(mix(roughness, min(roughness, roughness_wet), surface.x), 0.89, surface.y);
+	damp_fabric(surface, ALBEDO, ROUGHNESS, SPECULAR);
 }

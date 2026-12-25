@@ -60,10 +60,17 @@ Own scene-local shader material instances and the world wetness read by responsi
 | `sand_darkening` | 0–1 | Exposed sand ROI luma |
 | `wet_darkening` | 0–1 | Wet albedo loss. Mutually exclusive with sand or paired albedo endpoints |
 | `drying_rate` | Units/s, positive | Surface loss without new water. Default 0.075 |
+| `absorption` | 0–1 | Up to 55% of the deposit can bind inside the material. Surface water dries first. Replay preserves both amounts |
+| `film_strength`, `film_roughness`, `film_specular` | 0–1 | Surface film coverage, smoothness limit and specular target |
+| `puddle_retention` | 0–1 | Scales local pooling on flat ground after slope and relief |
+| `runoff_strength`, `droplet_retention` | 0–1 | Strength of vertical streaks and fraction of sites holding beads |
+| `impact_strength` | 0–1 | Normal perturbation from fresh rain on exposed upward faces |
 | `snow_retention`, `snow_slope` | 0–1, 0–90° | Horizontal capacity and slope cutoff |
 | `wind_response`, `wind_stiffness` | 0–1 | Deflection and recovery |
 
 ## 5. How to verify
+
+Outpost guards share exposure per wearer. Hide and Welt use leather, Chestnut uses wood, Steel, Pewter and Brass use metal, and Madder, Cowl, Quilting and Shadow use cloth. Each source slot keeps its tint and dry finish. The weather surface test checks the mapping on both guard models. Mobile wood uses instance slot 14 for available surface water. The kiln attenuates moisture near its hearth.
 
 `./verify.ps1 material_wetness weather_surfaces`
 

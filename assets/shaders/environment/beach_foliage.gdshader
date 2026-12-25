@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+#include "res://assets/shaders/environment/rain_film.gdshaderinc"
 #include "res://assets/shaders/environment/plant_surface.gdshaderinc"
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
 uniform sampler2D pine_needles : filter_linear_mipmap, repeat_disable;
@@ -164,7 +165,7 @@ void fragment() {
 	float sunlight = cloud_transmission(p);
 	ALBEDO *= sunlight;
 	BACKLIGHT *= sunlight;
-	if (!distant_crown) {
-		EMISSION += vec3(0.48, 0.56, 0.64) * drop_splash(p, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
+	if (!distant_crown && condition < 1.5) {
+		rain_film(p, p, 1.0, surface, 1.0, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
 	}
 }

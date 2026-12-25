@@ -528,16 +528,21 @@ void fragment() {
 	vec2 deposit = snow_sample(receiver_weather.xyw, world_point.y, (view_to_world * normal).y,
 			rest_position.xz * 1.8, snow_slope, snow_retention);
 	if (deposit.x > 0.0) {
+		float film = deposit.x * (1.0 - max(face.a, max(cargo_coverage, covered))) * (1.0 - contact);
+		ALBEDO *= 1.0 - wet_darkening * film;
+		EMISSION *= 1.0 - wet_darkening * film;
+		ROUGHNESS = mix(ROUGHNESS, min(ROUGHNESS, roughness_wet), film);
+		SPECULAR = mix(SPECULAR, 0.64, film);
+		CLEARCOAT = mix(CLEARCOAT, 0.78, film);
+		CLEARCOAT_ROUGHNESS = mix(CLEARCOAT_ROUGHNESS, 0.045, film);
 		vec3 cell = rest_position / body_radius * 13.0;
 		vec3 center = fract(cell) - 0.5;
 		float phase = fract(sin(dot(floor(cell), vec3(41.2, 83.1, 17.3))) * 724.9);
 		float bead = (1.0 - smoothstep(0.05, 0.21, length(center))) * smoothstep(0.36, 0.77, phase);
-		bead *= deposit.x * (1.0 - max(face.a, max(cargo_coverage, covered)));
+		bead *= film;
 		float footprint = max(length(dFdx(cell)),length(dFdy(cell)));
 		float glint = (1.0 - smoothstep(0.12,0.38,footprint)) * (0.18 + 0.42*fresnel);
 		EMISSION += vec3(0.47, 0.61, 0.74) * bead * glint;
-		ALBEDO *= 1.0 - wet_darkening * bead;
-		ROUGHNESS = mix(ROUGHNESS, min(ROUGHNESS, roughness_wet), bead);
 	}
 	float frost = deposit.y * (1.0 - max(face.a, max(cargo_coverage, covered)));
 	ALBEDO = snowy_color(ALBEDO, frost);

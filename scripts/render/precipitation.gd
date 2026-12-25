@@ -12,6 +12,7 @@ var _river_bank: ShaderMaterial
 var _exposure: RefCounted
 var _rain: MultiMeshInstance3D
 var _snow: MultiMeshInstance3D
+var _runoff: MeshInstance3D
 var _camera: Camera3D
 var _level := 0.0
 var _rainfall := PackedFloat32Array()
@@ -31,8 +32,35 @@ func setup(island: Node3D, exposure: RefCounted, weather_seed: int) -> void:
 	process_priority = 150
 	_rain = _field("Rain")
 	_snow = _field("Snow")
+	var village := island.get_node_or_null("WestTerrace/Outpost")
+	if village and not village.drip_edges.is_empty():
+		_build_runoff(village)
 	set_exposure(exposure)
 	set_process(false)
+
+
+func _build_runoff(village: Node3D) -> void:
+	var strip := SurfaceTool.new()
+	strip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var start := _seed
+	for edge: PackedVector3Array in village.drip_edges:
+		var length := edge[0].distance_to(edge[1])
+		for corner in [0, 1, 2, 2, 1, 3]:
+			var point := edge[corner % 2]
+			var drop := point.y if corner >= 2 else 0.0
+			strip.set_uv(Vector2(start + length * (corner % 2), drop))
+			strip.add_vertex(point - Vector3.UP * drop)
+		start += length + 1.0
+	_runoff = MeshInstance3D.new()
+	_runoff.name = "RoofRunoff"
+	_runoff.mesh = strip.commit()
+	_runoff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/environment/roof_runoff.gdshader")
+	_runoff.material_override = material
+	add_child(_runoff)
+	_runoff.global_transform = village.global_transform
+	OpticalLayers.register_air(_runoff)
 
 
 func set_exposure(exposure: RefCounted) -> void:
@@ -96,6 +124,10 @@ func publish(state: RefCounted, streak_speed: float) -> void:
 		_surface.set_shader_parameter("rain_history", _rainfall)
 		_surface.set_shader_parameter("rain_tick", _tick)
 	_update_field(_rain, intensity, state.rain_time, state, streak_speed)
+	if _runoff:
+		_runoff.visible = intensity > 0.0
+		if _runoff.visible:
+			_runoff.material_override.set_shader_parameter("fall_phase", state.rain_time * streak_speed)
 	_update_field(_snow, state.air.snow, state.time, state)
 	# Retained snow still needs the local water height once precipitation stops.
 	set_process(_rain.visible or _snow.visible or (_river_bank and state.cover > 0.0))

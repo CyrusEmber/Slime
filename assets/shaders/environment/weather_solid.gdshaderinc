@@ -1,9 +1,13 @@
 #define WEATHER_SOLID
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+instance uniform float mobile_water : instance_index(14) = -1.0;
+#include "res://assets/shaders/environment/rain_film.gdshaderinc"
 uniform float roughness_wet = 0.35;
 uniform float roughness_dry = 1.0;
 uniform vec4 base_tint : source_color = vec4(1.0);
 uniform float metal = 0.0;
+uniform bool legacy_splash = false;
+uniform vec4 hearth = vec4(0.0);
 #ifdef HERO1_SOLID
 uniform float plate_polish = 0.0;
 uniform samplerCube plate_environment : filter_linear;
@@ -84,6 +88,7 @@ void fragment() {
 #endif
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float above_water = 1.0;
+	float relief_bias = 0.0;
 #ifdef HERO1_SOLID
 	// The wearer publishes liquid, retained snow and shelter for each finish.
 	vec2 anchor = rest.xz + rest.y * vec2(0.3, 0.5);
@@ -94,6 +99,9 @@ void fragment() {
 	vec4 receiver = weather_receiver();
 	vec2 anchor = receiver.x >= 0.0 ? rest.xz + rest.y * vec2(0.3, 0.5) : p.xz;
 	vec2 surface = surface_history(p, up, anchor);
+	if (hearth.w > 0.0) {
+		surface *= smoothstep(0.12, hearth.w, length(p - hearth.xyz));
+	}
 	float exposed = receiver.x >= 0.0 ? receiver.z : 1.0;
 #ifdef RIVER_BANK
 	if (has_waves && p.y < weather_precipitation.w + 2.0 && (surface.y > 0.0 || weather_precipitation.x > 0.0)) {
@@ -108,6 +116,7 @@ void fragment() {
 	// Project in metres like the other instanced masonry. Offset successive courses.
 	vec2 stone = texture(limestone, grain_coord / 1.35).rg;
 	tint *= 0.48 + stone.r;
+	relief_bias = stone.r - 0.5;
 #else
 	if (joinery > 0.5) {
 		vec2 uv = grain_coord;
@@ -120,6 +129,10 @@ void fragment() {
 		}
 		float micro = (snow_grain(uv) - 0.5) * (1.0 - smoothstep(0.4, 1.4, length(fwidth(uv))));
 		float grain = 0.79 + 0.40 * broad + 0.44 * micro;
+		// Combine existing grain with the local edges of unit planks and pavers.
+		float seam = smoothstep(0.43, 0.5, max(abs(rest.x), abs(rest.z)));
+		relief_bias = (grain - 1.0) * 0.62 - seam * 0.37;
+		relief_bias *= (1.0 - smoothstep(0.008, 0.035, length(fwidth(p)))) * float(!joinery_uv);
 		tint *= joinery_uv ? mix(1.0, grain, COLOR.a) : grain;
 	}
 #endif
@@ -213,19 +226,26 @@ void fragment() {
 	ROUGHNESS = mix(dry, min(roughness_wet, dry), surface.x);
 	SPECULAR = mix(0.5, 0.65, surface.x);
 #ifndef HERO1_SOLID
-	if (paving_data.x > 0.5 && up > 0.90 && surface.x > 0.30 && surface.y < 0.2) {
-		vec3 water = street_water(p.xz, paving_data.y, surface.x, surface.y);
-		ROUGHNESS = mix(ROUGHNESS, 0.14, water.z);
-		SPECULAR = mix(SPECULAR, 0.78, water.z);
-		ALBEDO *= 1.0 - 0.32 * water.z;
-		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(water.x, 0.0, water.y));
+	if (receiver.x < 0.0 && above_water > 0.0) {
+		float retention = street_paving == 0.0 ? 0.0 : 1.0;
+		rain_film(p, p, exposed, surface, retention, paving_data.y + relief_bias, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
+		if (paving_data.x > 0.5 && up > 0.90 && surface.x > 0.30 && surface.y < 0.2) {
+			vec2 slope = contact_wave(p.xz, street_wave_a) + contact_wave(p.xz, street_wave_b)
+					+ contact_wave(p.xz, street_wave_c);
+			float depth = (1.0 - smoothstep(0.075, 0.23, ROUGHNESS)) * surface.x;
+			NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, slope.y) * depth);
+		}
 	}
 #endif
+	vec4 local_weather = weather_receiver();
+	if (local_weather.x >= 0.0 && !legacy_splash) {
+		rain_film(p, rest, exposed, surface, 1.0, relief_bias, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
+	}
 	ALBEDO = snowy_color(ALBEDO, surface.y);
 	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
 	METALLIC *= 1.0 - surface.y;
 	// Moving owners can carry water indoors. Only their current exposure admits new impacts.
-	EMISSION = vec3(0.44, 0.53, 0.61) * drop_splash(p, above_water * exposed * up);
+	EMISSION = legacy_splash ? vec3(0.44, 0.53, 0.61) * drop_splash(p, above_water * exposed * up) : vec3(0.0);
 #ifndef HERO1_SOLID
 	if (joinery > 0.5) { EMISSION += gel_focus(p, up, ALBEDO); }
 #endif

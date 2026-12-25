@@ -1,6 +1,7 @@
 shader_type spatial;
 
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+#include "res://assets/shaders/environment/rain_film.gdshaderinc"
 uniform float water_clip_y = 0.0;
 uniform float roughness_dry = 0.83;
 uniform float roughness_wet = 0.21;
@@ -46,5 +47,5 @@ void fragment() {
 	NORMAL_MAP_DEPTH = mix(0.82, 0.14, moss) * (1.0 - 0.72 * surface.y);
 	ALBEDO = snowy_color(ALBEDO, surface.y) * cloud_transmission(world);
 	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
-	EMISSION += vec3(0.44, 0.53, 0.61) * drop_splash(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+	rain_film(world, world, 1.0, surface, 1.0 - moss, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
 }

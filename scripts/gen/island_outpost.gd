@@ -6,6 +6,7 @@ const Sounds := preload("res://data/GameAudio.tres")
 const Architecture = preload("res://scripts/gen/outpost_architecture.gd")
 const LIGHT := Color("ffb761")
 var weather_cover: Array[AABB] = []
+var drip_edges: Array[PackedVector3Array] = []
 const CLUB := preload("res://assets/models/Club.glb")
 const BOW := preload("res://assets/models/Bow.glb")
 # Keep the gate and the 0.8 m apron fixed as the deck extends behind the gate.
@@ -196,6 +197,7 @@ func _build_camp(city := false, detail := 0) -> Architecture:
 			rooms.add_child(collider)
 	for local in kit.weather_cover:
 		weather_cover.append(global_transform * local)
+	drip_edges.append_array(kit.drip_edges)
 	return kit
 
 

@@ -45,6 +45,7 @@ func _run() -> void:
 	_check("manual_reset", is_zero_approx(sand.get_shader_parameter("weather_history").x))
 	_materials(island)
 	var village: Node3D = island.get_node("WestTerrace/Outpost")
+	_residents(island, surfaces, village)
 	var under := village.global_position + Vector3(5.24, 0.04, -3.4)
 	var outside := under + Vector3.LEFT
 	_check("roof", not surfaces.exposure.exposed(under) and surfaces.exposure.exposed(outside)
@@ -136,6 +137,65 @@ func _run() -> void:
 	entry.free()
 	_preview_cover()
 	quit(1 if failed else 0)
+
+
+func _residents(island: Node, surfaces: Surfaces, village: Node) -> void:
+	var roles := {}
+	var slots := {"Hide": "armor_leather", "Welt": "armor_leather", "Chestnut": "island_wood",
+			"Steel": "armor_metal", "Brass": "armor_metal", "Pewter": "armor_metal",
+			"Madder": "armor_cloth", "Cowl": "armor_cloth", "Quilting": "armor_cloth", "Shadow": "armor_cloth"}
+	for person in village.people:
+		var guard: Surfaces.Mobile = surfaces.moving[person.body.get_instance_id()]
+		var seen := {}
+		for piece: MeshInstance3D in person.body.find_children("*", "MeshInstance3D", true, false):
+			if not piece.mesh:
+				continue
+			for i in piece.mesh.get_surface_count():
+				var source := piece.mesh.surface_get_material(i)
+				if not source or not slots.has(source.resource_name):
+					continue
+				var id: String = slots[source.resource_name]
+				var layer: Surfaces.Mobile = guard if id == "armor_cloth" else guard.layers.get(id)
+				var finish := piece.get_active_material(i) as ShaderMaterial
+				if layer and finish and finish in layer.materials and is_equal_approx(
+						finish.get_shader_parameter("film_strength"), island._material_library.responses[id].film_strength):
+					seen[source.resource_name] = true
+				else:
+					_check("wrong_guard_slot_" + source.resource_name, false)
+		roles[person.bow] = true
+		print("GUARD_SLOTS bow=", person.bow, " ", seen.keys())
+		_check("guard_slots", seen.has_all(slots.keys()))
+	_check("both_guard_roles", roles.size() == 2)
+	var porous := Surfaces.Deposit.new(0.1)
+	porous.configure_absorption(0.9)
+	porous.inspect("wetness", 1.0)
+	porous.advance({"rain": 0.0, "snow": 0.0, "temperature": 12.0}, 6.0)
+	_check("bound_moisture", porous.wet > 0.0 and porous.free_water() == 0.0)
+	var damp := porous.save()
+	porous.inspect("wetness", 0.0)
+	porous.restore(damp)
+	_check("bound_replay", porous.save() == damp and porous.free_water() == 0.0)
+	var colony: Node = island.course.colony
+	var child: Node3D = colony.add_resident(Vector3.ZERO)
+	var child_id := child.get_instance_id()
+	var companion: Surfaces.Mobile = surfaces.moving[child_id]
+	var shell: StandardMaterial3D = child.shell.material_override
+	var dry := shell.albedo_color
+	companion.exposed = true
+	var rain := {"rain": 1.0, "snow": 0.0, "temperature": 8.0}
+	companion.advance(rain, 2.0)
+	companion.publish()
+	_check("companion_wet", shell.albedo_color.r < dry.r and shell.albedo_color.a == dry.a
+			and shell.roughness < 0.1 and shell.clearcoat > 0.5)
+	companion.exposed = false
+	companion.advance(rain, 3.0)
+	companion.publish()
+	_check("companion_dry", shell.albedo_color == dry and is_zero_approx(shell.clearcoat))
+	colony.residents.erase(child)
+	if colony.home == child:
+		colony.home = null
+	child.free()
+	_check("companion_removed", not surfaces.moving.has(child_id))
 
 
 func _materials(island: Node3D) -> void:
@@ -252,6 +312,11 @@ func _materials(island: Node3D) -> void:
 
 
 func _matches(material: ShaderMaterial, profile: Dictionary) -> bool:
+	if profile.film_strength > 0:
+		for key in ["absorption", "film_strength", "film_roughness", "film_specular"]:
+			var bound: Variant = material.get_shader_parameter(key)
+			if not bound is float or not is_equal_approx(bound, profile[key]):
+				return false
 	for field in ["snow_retention", "snow_slope", "wet_darkening", "roughness_wet"]:
 		if not is_equal_approx(material.get_shader_parameter(field), profile[field]):
 			return false

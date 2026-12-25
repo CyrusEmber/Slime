@@ -26,6 +26,7 @@ uniform float roughness_dry = 0.93;
 uniform float roughness_wet = 0.24;
 instance uniform vec4 fire_light = vec4(0.0);
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+#include "res://assets/shaders/environment/rain_film.gdshaderinc"
 #include "res://assets/shaders/gel_focus.gdshaderinc"
 
 varying vec3 world_pos;
@@ -146,5 +147,5 @@ void fragment() {
 	}
 	ALBEDO *= cloud_transmission(world_pos);
 	EMISSION += gel_focus(world_pos, up, ALBEDO);
-	EMISSION += vec3(0.39, 0.48, 0.56) * drop_splash(world_pos, up);
+	rain_film(world_pos, world_pos, 1.0, surface, 1.0, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
 }

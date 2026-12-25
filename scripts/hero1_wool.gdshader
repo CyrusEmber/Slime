@@ -83,4 +83,5 @@ void fragment() {
 	SPECULAR = 0.14 * min(lining, 1.0);
 	float rough = 0.91 - 0.12 * flax.b;
 	ROUGHNESS = mix(mix(rough, min(rough, roughness_wet), surface.x), 0.89, frost);
+	damp_fabric(surface, ALBEDO, ROUGHNESS, SPECULAR);
 }

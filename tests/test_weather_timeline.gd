@@ -207,6 +207,8 @@ func _run() -> void:
 		weather.advance(1.0 / 60.0)
 	weather.publish()
 	var drops: ShaderMaterial = rain._rain.material_override
+	_check("roof_runoff", rain._runoff.visible and rain._runoff.mesh.get_surface_count() == 1
+			and is_equal_approx(rain._runoff.material_override.get_shader_parameter("fall_phase"), 0.25))
 	var flakes: ShaderMaterial = rain._snow.material_override
 	_check("rain_rate", is_equal_approx(drops.get_shader_parameter("fall_phase"), 0.25)
 			and drops.get_shader_parameter("fall_rate") == 0.25
@@ -221,6 +223,7 @@ func _run() -> void:
 	weather.change({"rain": 0.0, "snow": 0.0})
 	weather.advance(1.0 / 60.0)
 	_check("rain_outlasts_drops", established.tail == rain.RING_TICKS and rain._tail == rain.RING_TICKS - 1
+			and not rain._runoff.visible
 			and not rain._rain.visible and rain._rainfall[rain._tick % rain.RING_TICKS] == 0)
 	weather.advance(1.0)
 	_check("rings_expire", rain._tail == 0 and not rain._rainfall.has(1.0))

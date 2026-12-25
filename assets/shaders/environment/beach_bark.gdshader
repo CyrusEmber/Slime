@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+#include "res://assets/shaders/environment/rain_film.gdshaderinc"
 #include "res://assets/shaders/environment/plant_surface.gdshaderinc"
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rain_sheen = 0.0;
@@ -73,6 +74,9 @@ void fragment() {
 	AO = min(1.0, tone);
 	NORMAL_MAP = vec3(fibre.rg, 1.0);
 	NORMAL_MAP_DEPTH = COLOR.a * 0.88;
+	if (condition <= 0.5) {
+		rain_film(p, p, 1.0, surface, 1.0, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
+	}
 	if (condition > 1.5) {
 		float ash = dot(ALBEDO, vec3(0.21, 0.72, 0.07));
 		float amount = condition > 2.5 ? 1.0 : fire_progress;

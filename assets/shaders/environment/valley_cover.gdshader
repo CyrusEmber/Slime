@@ -3,6 +3,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "res://assets/shaders/noise_2d.gdshaderinc"
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+#include "res://assets/shaders/environment/rain_film.gdshaderinc"
 #include "res://assets/shaders/environment/weather_wind.gdshaderinc"
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
 #include "res://assets/shaders/gel_focus.gdshaderinc"
@@ -69,4 +70,5 @@ void fragment() {
 	SPECULAR = mix(0.25, 0.48, wet);
 	EMISSION = gel_focus(world_pos, up, ALBEDO) + 0.055 * leaf * ALBEDO;
 	EMISSION += sqrt(ALBEDO) * vec3(0.57, 0.43, 0.19) * transmission * (1.0 - max(wet, history.y));
+	rain_film(world_pos, world_pos, 1.0, history, 1.0, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
 }

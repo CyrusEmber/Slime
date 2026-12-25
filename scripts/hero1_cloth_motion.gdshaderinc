@@ -2,6 +2,21 @@ uniform vec4 wearer_weather = vec4(0.0);
 #include "res://assets/shaders/environment/weather_response.gdshaderinc"
 varying vec2 cloth_rest;
 #include "res://assets/shaders/environment/weather_snow.gdshaderinc"
+// Woven fabric absorbs rain without a standing layer or mobile droplets.
+uniform float absorption = 0.0;
+uniform float surface_water = -1.0;
+uniform float film_strength = 0.0;
+uniform float film_roughness = 1.0;
+uniform float film_specular = 0.5;
+
+void damp_fabric(vec2 history, inout vec3 color, inout float rough, inout float spec) {
+	float wet = history.x * (1.0 - smoothstep(0.0, 0.2, history.y));
+	float film = film_strength * smoothstep(0.0, 0.76 + absorption * 0.24,
+			surface_water < 0.0 ? wet : min(wet, surface_water));
+	color *= 1.0 - 0.12 * absorption * wet - 0.06 * film;
+	rough = mix(rough, min(rough, film_roughness), film);
+	spec = mix(spec, film_specular, film);
+}
 
 uniform sampler2D positions : filter_nearest;
 uniform sampler2D rest_pose : filter_nearest;

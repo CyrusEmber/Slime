@@ -4,6 +4,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "res://assets/shaders/noise_2d.gdshaderinc"
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+#include "res://assets/shaders/environment/rain_film.gdshaderinc"
 #include "res://assets/shaders/gel_focus.gdshaderinc"
 
 uniform float water_clip_y = 0.0;
@@ -95,5 +96,6 @@ void fragment() {
 	ALBEDO = snowy_color(albedo, surface.y) * cloud_transmission(world_pos);
 	ROUGHNESS = mix(mix(roughness_dry - 0.19 * paving * path, roughness_wet, wet), 0.89, surface.y);
 	SPECULAR = mix(0.22, 0.55, wet * (1.0 - surface.y));
-	EMISSION = gel_focus(world_pos, up, ALBEDO) + vec3(0.39, 0.48, 0.56) * drop_splash(world_pos, up);
+	EMISSION = gel_focus(world_pos, up, ALBEDO);
+	rain_film(world_pos, world_pos, 1.0, surface, mix(0.54, 1.0, path), relief * 16.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
 }

@@ -35,6 +35,17 @@ func _run() -> void:
 	current_scene = entry
 	await _ticks(45)
 	var island := entry.get_node("Islet")
+	var weather: Node = island.weather
+	var rain: AudioStreamPlayer = weather._beds.rain
+	weather._mix_rain(1.0, false, 1.0)
+	var outside := rain.volume_linear
+	_check("open_rain", rain.playing and weather._rain_filter.cutoff_hz > 8500.0
+			and AudioServer.get_bus_send(AudioServer.get_bus_index(rain.bus)) == &"Ambience")
+	weather._mix_rain(1.0, true, 1.0)
+	_check("sheltered_rain", rain.playing and rain.volume_linear < outside
+			and weather._rain_filter.cutoff_hz < 2000.0)
+	weather._mix_rain(0.0, false, 1.0)
+	_check("rain_stopped", not rain.playing)
 	var course: Node3D = island.course
 	var state: Node3D = course.player_state
 	var bag: Node3D = course.resources

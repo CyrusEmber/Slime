@@ -16,6 +16,16 @@ func _run() -> void:
 	var grass := library.get_material("beach_sedge")
 	var rock := library.get_material("beach_stone")
 	var ok := grass != null and rock != null and grass == library.get_material("beach_sedge")
+	for id in library.responses:
+		if id in ["slime_gel", "slime_rock"]:
+			continue
+		var material := library.get_material(id)
+		for key in MaterialLibrary.FILM_KEYS:
+			var bound: Variant = material.get_shader_parameter(key)
+			ok = bound is float and is_equal_approx(bound, library.responses[id][key]) and ok
+	for key in MaterialLibrary.FILM_KEYS:
+		ok = not _accepts(library, {key: 1.1}) and ok
+		ok = not _accepts(library, {key: -0.1}) and ok
 	ok = library.get_material("missing") == null and ok
 	ok = not _accepts(library, {"typo": 0.5}) and ok
 	ok = not _accepts(library, {"rim_lift": 0.5}) and ok
@@ -71,7 +81,7 @@ func _profiles(library: MaterialLibrary) -> bool:
 		var profile: Dictionary = library.responses[id]
 		var wet: float = material.get_shader_parameter("roughness_wet")
 		var dry: float = material.get_shader_parameter("roughness_dry")
-		if wet != profile.roughness_wet or wet > dry or profile.size() != 7:
+		if wet != profile.roughness_wet or wet > dry or profile.size() != MaterialLibrary.RESPONSE_DEFAULTS.size():
 			return false
 	if not is_equal_approx(library.responses.beach_stone.wet_darkening, 0.57):
 		return false

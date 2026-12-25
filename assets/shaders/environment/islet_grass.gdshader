@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+#include "res://assets/shaders/environment/rain_film.gdshaderinc"
 #include "res://assets/shaders/environment/weather_wind.gdshaderinc"
 uniform vec4 rim_lift : source_color = vec4(0.62, 0.76, 0.34, 1.0);
 uniform float roughness_dry = 0.86;
@@ -33,4 +34,5 @@ void fragment() {
 	float sunlight = cloud_transmission(p);
 	ALBEDO = snowy_color(ALBEDO, frost) * sunlight;
 	BACKLIGHT *= (1.0 - frost) * sunlight;
+	rain_film(p, p, 1.0, surface, 1.0, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
 }
