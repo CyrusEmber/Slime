@@ -449,6 +449,11 @@ func grade(at: Vector2) -> float:
 
 func gradient(at: Vector2) -> Vector2:
 	var i := clampi(nearest(at), SIDE + 1, heights.size() - SIDE - 2)
+	return gradient_at_index(i)
+
+
+## The caller supplies an interior vertex with four neighbours.
+func gradient_at_index(i: int) -> Vector2:
 	return Vector2(heights[i + 1] - heights[i - 1], heights[i + SIDE] - heights[i - SIDE]) / (2.0 * PITCH)
 
 

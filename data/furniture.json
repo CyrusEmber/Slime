@@ -1,0 +1,72 @@
+{
+  "bed": {
+    "kind": "furniture", "seed": 709, "variant_count": 2,
+    "shape": {"type": "bed", "size": [0.91, 0.47, 1.65]},
+    "materials": {"body": "outpost_wood"}
+  },
+  "oven": {
+    "kind": "furniture", "seed": 728, "variant_count": 2,
+    "shape": {"type": "oven", "size": [0.94, 1.45, 1.12]},
+    "materials": {"body": "outpost_masonry"}
+  },
+  "bench": {
+    "kind": "furniture", "seed": 747, "variant_count": 2,
+    "shape": {"type": "bench", "size": [0.76, 0.83, 1.48], "top": 0.1, "boards": 5},
+    "materials": {"body": "outpost_wood"}
+  },
+  "counter": {
+    "kind": "furniture", "seed": 766, "variant_count": 2,
+    "shape": {"type": "counter", "size": [0.82, 0.93, 1.52], "top": 0.1, "boards": 5},
+    "materials": {"body": "outpost_wood"}
+  },
+  "cupboard": {
+    "kind": "furniture", "seed": 785, "variant_count": 2,
+    "shape": {"type": "cupboard", "size": [0.57, 1.54, 0.96]},
+    "materials": {"body": "outpost_wood"}
+  },
+  "pantry_table": {
+    "kind": "furniture", "seed": 1108, "variant_count": 2,
+    "shape": {"type": "table", "size": [0.66, 0.775, 1.6], "top": 0.12, "boards": 4},
+    "materials": {"body": "outpost_wood"}
+  },
+  "table": {
+    "kind": "furniture", "seed": 804, "variant_count": 2,
+    "shape": {"type": "table", "size": [0.82, 0.73, 1.14], "top": 0.1, "boards": 4},
+    "materials": {"body": "outpost_wood"}
+  },
+  "deck_desk": {
+    "kind": "furniture", "seed": 1143, "variant_count": 2,
+    "shape": {"type": "table", "size": [0.5, 0.7, 1.1], "top": 0.07, "boards": 3},
+    "materials": {"body": "outpost_wood"}
+  },
+  "deck_chest": {
+    "kind": "furniture", "seed": 1131, "variant_count": 2,
+    "shape": {"type": "chest", "size": [0.43, 0.47, 0.8]},
+    "materials": {"body": "outpost_wood"}
+  },
+  "chest": {
+    "kind": "furniture", "seed": 823, "variant_count": 2,
+    "shape": {"type": "chest", "size": [0.66, 0.58, 0.89]},
+    "materials": {"body": "outpost_wood"}
+  },
+  "chair": {
+    "kind": "furniture", "seed": 842, "variant_count": 2,
+    "shape": {"type": "chair", "size": [0.46, 0.86, 0.46]},
+    "materials": {"body": "outpost_wood"}
+  },
+  "bowl": {
+    "kind": "furniture", "seed": 861, "variant_count": 1,
+    "shape": {"type": "bowl", "size": [0.246, 0.091, 0.246]},
+    "materials": {"body": "outpost_masonry"}
+  },
+  "mallet": {
+    "kind": "furniture", "seed": 880, "variant_count": 1,
+    "shape": {"type": "mallet", "size": [0.21, 0.1, 0.43]},
+    "materials": {"body": "outpost_wood"}
+  },
+  "ledger": {
+    "kind": "furniture", "seed": 899, "variant_count": 1,
+    "shape": {"type": "ledger", "size": [0.24, 0.07, 0.31]},
+    "materials": {"body": "outpost_wood"}
+  }
+}

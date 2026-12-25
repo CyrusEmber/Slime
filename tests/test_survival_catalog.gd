@@ -48,11 +48,14 @@ func _initialize() -> void:
 			and catalog.data.harvests.berry_cluster.primary_item_id == "berry")
 	var evolution: Dictionary = catalog.data.water_evolution
 	for bad in [["digestion_s", 0], ["absorb_per_s", INF], ["water_loss_per_s", NAN],
-			["gel_loss_per_s", evolution.loss_per_s], ["water_cost", evolution.capacity],
-			["reserve", -1], ["berry_cost", 1.5], ["berry_cost", 9]]:
+			["gel_loss_per_s", evolution.loss_per_s]]:
 		var invalid := tables.duplicate(true)
 		invalid.settings.water_evolution[bad[0]] = bad[1]
 		_check("reject_water_" + bad[0], not catalog.build(invalid) and is_same(evolution, catalog.data.water_evolution))
+	for bad in [["requires", "water"], ["item", "missing"], ["volume", -1]]:
+		var invalid := tables.duplicate(true)
+		invalid.settings.form_station.recipes.rock[bad[0]] = bad[1]
+		_check("reject_station_" + bad[0], not catalog.build(invalid))
 	var oil: Dictionary = catalog.data.oil_reaction
 	_check("oil_settings", oil.is_read_only() and oil.item_id == "oil_fruit"
 			and catalog.data.habitats[oil.habitat_id].renewal == "individual")

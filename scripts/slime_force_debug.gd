@@ -1,14 +1,15 @@
 extends Control
 
 ## Read the published physics tick without resampling the body or waking it.
+const UI := preload("res://scripts/gm_theme.gd")
 const Cage := preload("res://scripts/xpbd_controller.gd")
 const WEIGHT := Color("ff737b")
 const DOWNHILL := Color("ffb455")
 const FRICTION := Color("50e8a3")
 const SUPPORT := Color("65bcff")
 const GRIP := Color("cd9aff")
-const INK := Color("ebf3ff")
-const MUTED := Color("a6bfd7")
+const INK := UI.TEXT
+const MUTED := UI.MUTED
 const SECONDS := 5.0
 
 var player: Node3D
@@ -21,6 +22,7 @@ var _axis := Vector3.ZERO
 var _history: Array[Vector4] = []
 var _time := 0.0
 var _font := SystemFont.new()
+var _surface := UI.frame(0, 0, true)
 
 
 func _ready() -> void:
@@ -78,8 +80,8 @@ func _draw() -> void:
 	var factor := clampf(minf(size.y / 720.0, size.x / 1190.0), 0.6, 1.65)
 	draw_set_transform(Vector2(16, 16), 0, Vector2.ONE * factor)
 	var valid := is_instance_valid(_cage) and _sample.has("floor_grip")
-	draw_rect(Rect2(0, 0, 346, 522 if valid else 84), Color("091626ec"))
-	_text(20, 34, "受力调试    /    XPBD", INK, 20)
+	draw_style_box(_surface, Rect2(0, 0, 346, 522 if valid else 84))
+	_text(20, 34, "受力调试    /    XPBD", UI.GOLD, 20)
 	if not valid:
 		_text(20, 66, "等待软体物理采样", MUTED)
 		return

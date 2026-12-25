@@ -53,6 +53,11 @@ func _run() -> void:
 	var route: Node3D = entry.get_node("Islet").course
 	route.camera.set_process_input(false)
 	var state: Node3D = route.player_state
+	var launches := []
+	route.get_node("WaterCombat").child_entered_tree.connect(func(node: Node):
+		if node.get_meta(&"cue", "") == "pounce":
+			launches.append(node)
+	)
 	var camp := route.get_node("Outpost")
 	# Hold the patrol at its route start to isolate player contact from club attacks.
 	camp.set_physics_process(false)
@@ -70,27 +75,49 @@ func _run() -> void:
 	await _key(KEY_B)
 	await _ticks(25)
 	_check("pounce_menu_blocked", absf(state.body.body_center().z - origin.z) < 0.05)
+	_check("blocked_silent", launches.is_empty())
 	_pounce_button(true)
 	await _ticks(2)
 	_pounce_button(false)
 	await _ticks(60)
 	var tap: float = origin.z - state.body.body_center().z
 	_check("pounce_tap", tap > 0.5 and tap < 1.5 and cap.health == 4)
+	_check("tap_sound", launches.size() == 1)
 
 	state.spawn("primitive", start)
 	await _ticks(55)
 	_pounce_button(true)
 	await _ticks(42)
 	_check("pounce_loaded", state.body.body_center().y < origin.y - 0.06 and cap.health == 4)
+	_check("no_early_launch", launches.size() == 1)
+	var loaded_body: SoftBody3D = state.body.get_node("Slime")
+	var standing_yield: float = loaded_body._ground_yield
 	_pounce_button(false)
-	await _ticks(18)
+	await _ticks(4)
+	_check("charged_keeps_stance", standing_yield > 0.0 and loaded_body._push_time >= 0.0
+			and is_equal_approx(loaded_body._ground_yield, standing_yield))
+	await _ticks(14)
 	_check("pounce_low_arc", state.body.body_center().y > origin.y and state.body.body_velocity().z < -3.0)
+	_check("launch_once", launches.size() == 2)
 	_pounce_button(true)
 	_pounce_button(false)
 	# Compare reversal at the same simulated time, excluding the four held ticks.
 	await _ticks(10)
 	_check("pounce_reverse", state.body.body_velocity().z > 1.0)
-	await _ticks(42)
+	var gel: ShaderMaterial = state.body.body_surface_material()
+	var profile: Vector4 = gel.get_shader_parameter("impact_profile")
+	var axis: Vector3 = gel.get_shader_parameter("impact_axis")
+	_check("pounce_squash_toward_cap", profile.x > 0.0 and axis.z < -0.8)
+	var charged_drops: int = route.resources.feedback.get_child(0)._drops.visible_instance_count
+	var response: Vector3 = gel.get_shader_parameter("impact_response")
+	var normal: Vector3 = route.resources.feedback.get_child(0).global_basis.z
+	_check("pounce_recoil_from_cage", response.z > 0.0
+			and is_equal_approx(response.z, clampf(normal.dot(state.body.body_velocity()), 0.0, 4.0)))
+	await _ticks(11)
+	_check("pounce_visible_follow_through", gel.get_shader_parameter("impact_profile") == profile
+			and gel.get_shader_parameter("impact_age") > 0.30)
+	await _ticks(31)
+	_check("pounce_surface_recovers", gel.get_shader_parameter("impact_profile") == Vector4.ZERO)
 	var separation: float = state.body.body_center().z - cap.global_position.z
 	var charged: float = Cap.HEALTH - cap.health
 	_check("pounce_once", charged > 2.0 and charged < 2.4 and separation > 1.4)
@@ -112,9 +139,22 @@ func _run() -> void:
 
 	state.spawn("primitive", cap.global_position + Vector3(0, 0.54, 1.42))
 	await _ticks(55)
+	var tap_body: SoftBody3D = state.body.get_node("Slime")
+	standing_yield = tap_body._ground_yield
 	_pounce_button(true)
 	_pounce_button(false)
-	await _ticks(45)
+	await _ticks(4)
+	_check("tap_keeps_stance", standing_yield > 0.0 and tap_body._push_time >= 0.0
+			and is_equal_approx(tap_body._ground_yield, standing_yield))
+	await _ticks(10)
+	var tap_gel: ShaderMaterial = state.body.body_surface_material()
+	var tap_profile: Vector4 = tap_gel.get_shader_parameter("impact_profile")
+	_check("light_pounce_short_stroke", tap_profile.x > 0.0 and tap_profile.x * 2.0 < profile.x)
+	_check("light_pounce_tight_spray", route.resources.feedback.get_child_count() > 0
+			and route.resources.feedback.get_child(0)._drops.visible_instance_count < charged_drops)
+	await _ticks(12)
+	_check("light_pounce_recovers_early", tap_gel.get_shader_parameter("impact_profile") == Vector4.ZERO)
+	await _ticks(19)
 	var light: float = Cap.HEALTH - charged - cap.health
 	print("POUNCE charged_damage=", charged, " light_damage=", light, " remaining=", cap.health)
 	_check("pounce_light_contact", light > 1.1 and light < 1.3 and cap.health > 0.0)

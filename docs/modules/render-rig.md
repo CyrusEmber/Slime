@@ -54,8 +54,7 @@ Controls how the frame looks: sunset key light, sky + clouds, Environment settin
 
 The [vegetation fire shader](islet-environment.md#vegetation-contact) samples the wind published by `weather_wind.gd` at each flame. Gusts bend the visible tips. Ignition and spread still require direct contact.
 
-- F5 begins at 18:00 except for the mainland nest start at 17:40. At 1× each unpaused simulation second advances one island minute. Daylight spans 04:00–20:00 including twilight. The eclipsed sun is 21° above the horizon at 18:00. Its key fades to zero at night. Stars, diffuse sky light and local lamps remain visible without a moon. Fog and Crest follow the same clock.
-- Under the eclipsed sun, clear noon uses 65% of the daytime key and 85% of the fill. The sky darkens more overhead than near the horizon. Cloud cover reduces this additional dimming, which fades to zero at 06:00 and 18:00. Use the real mainland play test with `--real --daylight --lip <scratch>` at 60 fps to compare the same view from noon through sunset.
+- F5 begins at 18:00 except for the [mainland nest](../design/world/opening.md#大陆生成与验收) at 17:40. At 1× each unpaused simulation second advances one island minute. Fog and Crest follow the same clock.
 - F3 → **Time** sets the live minute from 00:00 to 23:59. **Pause / Resume** and 1×, 5×, 15×, 60× or 240× affect only daylight. Scrubbing works while paused. Closing F3 keeps the settings for the run. Weather **Hold** is independent. Replay locks these controls and displays the minute sampled on each recorded step, including jumps and pauses. Stop returns to the live clock. Run `./verify.ps1 weather_timeline island_lighting`.
 - Fixed shots default to 18:00. Set `SLIME_DAY_HOUR` in [0, 24) for a fixed fractional hour in `tools/shoot.gd`. See `hour` in weather.json. Weather warmup does not advance this clock.
 - The generator selects `data/render.json#weather` and passes the chosen profile to `islet_sunset.gd`. `sunset` selects clear weather at the current hour. `rainy` overrides the overcast lighting, fog and rain settings.
@@ -86,10 +85,11 @@ The [vegetation fire shader](islet-environment.md#vegetation-contact) samples th
 - RT reflections use the main camera's resolved depth and normal/roughness buffers to trace one bounce for glossy surfaces near the knight and upward-facing surfaces around the kingdom. Static architecture, rigid moving town pieces and kiln geometry supply simplified hit colours. The resolve preserves existing lighting on misses. The output excludes a complete material evaluation, deformable meshes and dedicated water reflections. See the [experiment](../../openspec/changes/try-hybrid-reflections/design.md).
 - Check the F3 toggle and atlas with `python tools/capture.py --fixed-fps 60 --script res://tools/check_kingdom_ray.gd` on a supported Vulkan device. The tool saves settings to a temporary profile. The ReSTIR motion probe runs independently.
 - The environment uses 0.32 m SSAO for local contacts and 1.6 m SSIL for nearby reflected colour. Direct light and the material AO channel have zero SSAO influence.
-- Exposure and white point follow the recorded hour. Dawn is cooler than sunset and noon uses 69% of the preset exposure. Direct energy vanishes at 04:00 and 20:00. Moon and sun arcs meet at both handoffs.
+- Daylight spans 04:00–20:00 including twilight. The sun stays below the horizon overnight. At midnight the disc and ring are hidden, direct sunlight and screen-space solar scattering are zero, and diffuse skylight and local lamps remain available. There is no moon.
+- Exposure and white point follow the recorded hour. Dawn is cooler than sunset. Noon exposure is 69% of the preset. At clear noon the eclipse scales the noon key by 0.65 and fill by 0.85 after the 1.06 midday multiplier. The sky darkens more overhead than near the horizon. Cloud cover weakens the eclipse dimming, which fades to zero at 06:00 and 18:00.
 - A sea-level optical column drives single scattering and the water's diffuse estimate. Mist adds volumetric scattering within 30 m, without temporal reprojection. Clear air retains depth fog.
 - Half-resolution sky rays integrate 12 samples through a wind-driven cloud layer starting at 82 m. The sun, ring and corona use three samples of the same bank and edge erosion. Keep wind phase and scale in sync. Disabling shadows clears the projected attenuation on sand, props, grass and Crest. The sky still has clouds.
-- The sun subtends 11.8° and follows the key light. The mainland cave axis sets west. World plans without church landmarks use the same sky with no roof emitters. The projected light source drives screen-space scattering and goes dark after sunset. See the [mesh budgets and capture checks](../../openspec/changes/add-kingdom-ember-pcg/verification.md).
+- The 11.8° disc follows the key light. [The entry](../../scripts/gen/islet.gd) passes the outward cave axis to [`set_ember`](../../scripts/render/islet_sunset.gd) as west, falling back to `Vector3.FORWARD` without a cave. At 18:00 the sun is 21° above that bearing. Plans without churches use the same sky with no roof emitters. The grade uses the projected sun only above the horizon and in front of the camera.
 - The clear sky supplies the background, reflections and indirect sky light. Its colour blends into the overcast profile before the lightning pulse. Filmic and Softlight precede the grade. The grade cools shadows at constant luminance and lifts backlit midtones below the interface. The lift fades with the stronger of cloud cover and fog. The low mist fades in over 2.5–10 m independently of depth fog.
 - Depth fog provides distance falloff. The low mist follows world wind over banks and water. The airborne pass shares the near waterline test and the mirrored view. A submerged view sees transmitted air only through the surface.
 - The sunset grade uses one fullscreen post pass. Apply material-specific effects in their respective shaders.
@@ -101,9 +101,9 @@ The [vegetation fire shader](islet-environment.md#vegetation-contact) samples th
 
 | Configuration key | Effect |
 |---|---|
-| `data/render.json#sunset.elevation_deg`, `data/render.json#sunset.azimuth_deg` | Sun orientation in degrees and shadow placement |
+| `data/render.json#sunset.elevation_deg`, `data/render.json#sunset.azimuth_deg` | Default sun orientation in degrees. Binding the eclipsed sun overrides elevation and a nonzero west axis overrides azimuth. |
 | `data/render.json#sunset.key_energy`, `data/render.json#sunset.key_color` | Direct light intensity and tint |
-| `data/render.json#sunset.sun_angular_deg`, `data/render.json#sunset.shadow_blur` | Shadow softness |
+| `data/render.json#sunset.sun_angular_deg`, `data/render.json#sunset.shadow_blur` | Shadow softness. The visible disc keeps its 11.8° diameter. |
 | `data/render.json#sunset.fill_color`, `data/render.json#sunset.fill_energy`, `data/render.json#sunset.fill_sky_share` | Ambient light and sky contribution in shadow |
 | `data/render.json#sunset.white_point`, `data/render.json#sunset.exposure` | Filmic highlight response and exposure |
 | `data/render.json#sunset.glow_threshold`, `data/render.json#sunset.glow_intensity` | Glow onset and intensity |
@@ -126,7 +126,9 @@ python tools/capture.py --fixed-fps 60 --script res://tests/test_weather_atmosph
 Compare the measured `shadow_hue_deg`, `luma_p50` and `clip_high` with the [visual targets](../contract.md#metric-targets).
 Only a recorded `shadow_sample_count` of zero permits an absent shadow hue.
 
-The lighting test compares exposed sand with the rock shadow and repeats the shaded patch with shadows off. It checks adjacent-row luminance steps across the inner bank in `beach`, mirror clipping from both sides of the water and the contrast of the right-hand rocks in the rainy `beach_props` view. Check the dark foliage in `grass_detail` and the kiln mouth in play when tuning the grade. The shadow tint blend peaks at 58% and fades out at luminance 0.38.
+Headless `island_lighting` checks the disc angle, key direction, noon dimming, clock seeks and moonless night in clear and rainy weather. For the actual cave view, see the [mainland capture modes](../../openspec/changes/add-kingdom-ember-pcg/verification.md#opening-checks) and [Forward+ measurements](../../openspec/changes/add-kingdom-ember-pcg/verification.md#reduced-eclipse-and-atmospheric-light).
+
+On a GPU the lighting test also compares exposed sand with the rock shadow and repeats the shaded patch with shadows off. It checks adjacent-row luminance steps across the inner bank in `beach`, mirror clipping from both sides of the water and the contrast of the right-hand rocks in the rainy `beach_props` view. Check the dark foliage in `grass_detail` and the kiln mouth in play when tuning the grade. The shadow tint blend peaks at 58% and fades out at luminance 0.38.
 
 ## 6. Known traps
 

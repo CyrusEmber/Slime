@@ -4,10 +4,13 @@ extends RefCounted
 const ShoreRock = preload("res://scripts/environment/shore_rock.gd")
 const SOURCE := "res://assets/models/beach_parts.json"
 const TYPES := {
+	"tree": ["oak", "pine", "cypress"],
 	"stone": ["rock", "ledge", "split", "worn"], "grass": ["fan", "meadow", "reed"],
 	"palm": ["palm"], "shell": ["shell"], "deadwood": ["log"],
 }
 const RANGES := {
+	"tree": {"height": [2, 14], "radius": [0.05, 0.8], "span": [0.3, 5],
+			"lean": [0, 1], "branches": [4, 14]},
 	"deadwood": {"height": [0.4, 6.0], "radius": [0.02, 0.5]},
 	"shell": {"width": [0.01, 0.5], "length": [0.01, 0.5], "height": [0.003, 0.2]},
 	"stone": {"width": [0.05, 8], "height": [0.05, 8], "depth": [0.05, 8], "roughness": [0, 0.15]},
@@ -67,7 +70,7 @@ static func invalid_field(kind: String, shape: Variant) -> String:
 			return key
 		if number < limits[key][0] or number > limits[key][1]:
 			return key
-		if key in ["beds", "fronds", "blooms"] and floorf(number) != number:
+		if key in ["beds", "fronds", "blooms", "branches"] and floorf(number) != number:
 			return key
 	return ""
 
@@ -210,6 +213,8 @@ func build(entry: Dictionary, seed_value: int, index: int) -> Dictionary:
 		return {"body": ShoreRock.new().build(_parts.rock, entry.shape, seed_value)}
 	_begin(1 if entry.kind == "shell" else 3)
 	match entry.kind:
+		"tree":
+			return _tree(entry.shape)
 		"deadwood":
 			_deadwood(entry.shape)
 			return {"body": _commit(true)}
@@ -231,7 +236,8 @@ func build(entry: Dictionary, seed_value: int, index: int) -> Dictionary:
 	return {"body": _commit()}
 
 
-func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grain := -1.0) -> void:
+func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grain := -1.0,
+		adjust_normal := Callable()) -> void:
 	# The plume reuses the blade template but has its own range, above the leaves.
 	var template: Dictionary = _parts["blade" if id == "reed_plume" else id]
 	var points: PackedVector3Array = template.vertices
@@ -258,7 +264,7 @@ func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grai
 		if grain >= 0.0:
 			color.a = grain
 			# Unbent coordinates keep the grain running along a curved stem or root.
-			if id == "root":
+			if id == "root" and not template.get("axial", false):
 				uvs.append(Vector2(p.z * 0.65, -p.x * 0.5))
 			else:
 				uvs.append(Vector2(atan2(-p.z, p.x) / TAU, -p.y * 1.65))
@@ -272,6 +278,9 @@ func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grai
 		faces.append(normal)
 		for j in 3:
 			normals[indices[i + j]] += normal
+	if adjust_normal.is_valid():
+		for i in vertices.size():
+			normals[i] = adjust_normal.call(vertices[i], normals[i].normalized())
 	# Share the deformation and smooth normals across LODs. Recompute the wrap
 	# per emitted triangle so coarser bark rings still cross the short UV arc.
 	# LOD0 emits one vertex per index. Keep each blade, root and frond identifiable.
@@ -308,6 +317,110 @@ func _emit(surface: SurfaceTool, indices: PackedInt32Array, vertices: PackedVect
 		surface.set_normal(normal)
 		surface.set_color(colors[k])
 		surface.add_vertex(vertices[k])
+
+
+## Keep the fork positions for both the wood and the foliage pass. All
+## dimensions are local to the recipe, before PCG applies its placement.
+func _tree(s: Dictionary) -> Dictionary:
+	var oak: bool = s.type == "oak"
+	var height := float(s.height) * _rng.randf_range(0.96, 1.04)
+	var span := float(s.span) * _rng.randf_range(0.91, 1.08)
+	var radius := float(s.radius)
+	var bend := float(s.lean) * _rng.randf_range(-1.0, 1.0)
+	var spine := func(t: float) -> Vector3:
+		return Vector3(t * bend, t * height, sin(t * TAU) * float(s.lean) * 0.35)
+	var stem := func(p: Vector3) -> Vector3:
+		var t := p.y * (0.83 if oak else 0.96)
+		var width := radius * (1.0 - smoothstep(0.18, 1.0, p.y) * 0.89)
+		return spine.call(t) + Vector3(p.x * width, minf(p.y, 0.0) * 4.0, p.z * width)
+	var bark := func(p: Vector3) -> Color:
+		return Color("493328").srgb_to_linear().lerp(Color("936847").srgb_to_linear(), _bark_ridge(p))
+	var wood := func(p: Vector3) -> Color:
+		return Color("684935").srgb_to_linear() * (0.87 + 0.28 * p.y + 0.12 * sin(p.z * 39))
+	_add("bark", stem, bark, 0.64, 0.72)
+	for i in 5:
+		var turn := Basis(Vector3.UP, i * TAU / 5 + _rng.randf_range(-0.32, 0.32))
+		var size := Vector3(_rng.randf_range(2.7, 4.1), 2.6, 2.1) * radius
+		_add("root", func(p: Vector3) -> Vector3: return turn * (p * size), wood, 0.78, 0.52)
+	var forks := PackedVector3Array()
+	if oak:
+		for i in int(s.branches):
+			var tier: float = float(i) / (s.branches - 1)
+			var turn := Basis(Vector3.UP, i * 2.4 + _rng.randf_range(-0.27, 0.27))
+			var reach := span * (0.61 - 0.56 * tier * tier) * _rng.randf_range(0.78, 1.1)
+			var base: Vector3 = spine.call(0.29 + 0.38 * tier)
+			var joint: Vector3 = spine.call(0.56 + 0.3 * tier + _rng.randf_range(-0.05, 0.05))
+			joint += turn.x * reach
+			var limb := func(p: Vector3) -> Vector3:
+				var arc := sin(p.x * PI)
+				var offset := Vector3(arc * reach * 0.22, (p.y - 0.42 + p.x * 0.5) * radius * 2.2,
+						p.z * radius * 2.45 + arc * bend * 0.46)
+				return base.lerp(joint, p.x) + turn * offset
+			_add("root", limb, wood, 0.73, 0.55)
+			forks.append(joint)
+	var trunk := _commit(true)
+	_begin(3)
+	var light := float(s.value) * _rng.randf_range(0.89, 1.12)
+	if oak:
+		for joint in forks:
+			_oak_sprays(joint, span, light * joint.y / (height * 0.75))
+	else:
+		_conifer(s, spine, span, height, light)
+	return {"trunk": trunk, "crown": _commit()}
+
+
+## Overlapping fans at different inclinations let light through the forks.
+func _oak_sprays(joint: Vector3, span: float, light: float) -> void:
+	var phase := _rng.randf() * TAU
+	for fan in 3:
+		var axis := Basis(Vector3.UP, phase + fan * 2.094)
+		var origin := joint + (axis.x * 0.12 + Vector3.UP * (fan - 1) * 0.095) * span
+		for i in 11:
+			var turn := axis.rotated(Vector3.UP, i * 2.4)
+			var length := span * _rng.randf_range(0.21, 0.39)
+			var slope := _rng.randf_range(-0.68, 0.51) + 0.09 * fan
+			var value := light * _rng.randf_range(0.79, 1.31) * (0.84 + 0.35 * fan)
+			var leaf := func(p: Vector3) -> Vector3:
+				var t := 0.78 * p.x + 0.46 * p.y
+				var edge := p.z * (0.32 + 0.105 * sin(33 * t))
+				var arch := slope * t + 0.41 * p.y - 0.18 * absf(p.z)
+				return origin + turn * Vector3(t, arch, edge) * length
+			var tint := func(p: Vector3) -> Color:
+				return Color("38462e").srgb_to_linear().lerp(Color("96a452").srgb_to_linear(),
+						0.14 + p.x * 0.53 + slope * 0.18) * value
+			_add("blade", leaf, tint, 0.67)
+
+
+func _conifer(s: Dictionary, spine: Callable, span: float, height: float, light: float) -> void:
+	var pine: bool = s.type == "pine"
+	for tier in int(s.branches):
+		var f: float = float(tier) / (s.branches - 1)
+		var reach := span * (1.0 - 0.9 * pow(f, 1.06 if pine else 2.2))
+		var count := 9 - int(f * 3)
+		for i in count:
+			var angle := tier * 2.4 + TAU * (i + _rng.randf_range(-0.23, 0.23)) / count
+			var t := lerpf(0.34 if pine else 0.13, 0.9, f) + _rng.randf_range(-0.035, 0.035)
+			var base: Vector3 = spine.call(t)
+			var length := reach * _rng.randf_range(0.74, 1.1)
+			var lift := height * (0.065 + 0.064 * f if pine else 0.23 - f * 0.11)
+			for j in range(-1, 2):
+				var turn := Basis(Vector3.UP, angle + 0.31 * j)
+				var value := light * _rng.randf_range(0.87, 1.39)
+				var spray := func(p: Vector3) -> Vector3:
+					var u := 0.81 * p.x + 0.4 * p.y
+					var width := (0.29 + 0.14 * sin(36.0 * u)) * p.z
+					var y := lift * u - length * 0.13 * absf(j)
+					if pine:
+						# A rising leader above two hanging sprays. Close the whorls
+						# at the top without making another horizontal skirt.
+						y -= length * (0.46 * u + 0.19 * absf(p.z))
+						y += height * (0.042 - 0.096 * absf(j)) * p.y
+						u *= 1.0 - 0.64 * f * f * p.x
+					return base + turn * Vector3(u * length, y, width * length)
+				var tint := func(p: Vector3) -> Color:
+					return Color("293523").srgb_to_linear().lerp(Color("748044").srgb_to_linear(),
+							0.13 + f * 0.43 + p.x * 0.41) * value
+				_add("blade", spray, tint, 0.72)
 
 
 func _palm(s: Dictionary) -> Dictionary:

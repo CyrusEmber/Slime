@@ -41,7 +41,7 @@ func _run() -> void:
 		click.pressed = true
 		var action := &"water_whip" if button == MOUSE_BUTTON_LEFT else &"water_marble"
 		_check(String(action), click.is_action_pressed(action))
-	_check("no_poke", not state.body.get_node("Slime/Interaction").is_processing_unhandled_input())
+	_check("water_input", not state.body.has_node("Slime/Interaction"))
 	await _shot("combat_start")
 	# Face the first cap from outside whip reach, then close the gap.
 	state.spawn("water", base + Vector3(0, 0.54, 3.75))
@@ -74,11 +74,19 @@ func _run() -> void:
 	# A solid obstacle must block both actions even if the cap is in range.
 	var obstacle := route.add_box("TestWall", base + Vector3(0, 0.6, 0.9),
 			Vector3(3, 1.2, 0.15), Color.WHITE) as StaticBody3D
+	obstacle.set_meta(&"surface_material", &"wood")
+	var wall_cues := []
+	route.get_node("CourseAudio/Impacts").child_entered_tree.connect(func(node: Node):
+		wall_cues.append(node.get_meta(&"cue", ""))
+	)
 	await _ticks(4)
 	for action in [&"water_whip", &"water_marble"]:
+		wall_cues.clear()
 		await _attack(action)
 		await _ticks(32)
 		_check("blocked_" + String(action), cap.health == 4 and combat._marbles.is_empty())
+		_check("wall_audio_" + String(action), wall_cues.count("water_hit") == 1
+				and wall_cues.count("impact_wood") == 1)
 	obstacle.queue_free()
 	await _ticks(4)
 	await _gm_action("stone")

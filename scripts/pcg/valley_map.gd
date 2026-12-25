@@ -120,6 +120,32 @@ func overlay(canvas: Control, pixel: Callable) -> void:
 		canvas.draw_line(point + Vector2.UP * 4, point + Vector2.DOWN * 2, Palette.MINT, 2.0)
 
 
+func draw_ranges(canvas: Control, pixel: Callable, groups: Array, tags: Array) -> void:
+	var font := get_theme_default_font()
+	var gold := Color("ffd48c")
+	var used: Array[Rect2] = []
+	for tag in tags:
+		used.append(tag.box)
+	for i in groups.size():
+		var at: Vector2 = pixel.call(groups[i].at)
+		if not Rect2(Vector2.ZERO, canvas.size).has_point(at):
+			continue
+		var mark := at
+		for offset in [Vector2.ZERO, Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			mark = at + offset * 32.0
+			var rect := Rect2(mark - Vector2.ONE * 15, Vector2.ONE * 30)
+			if not used.any(func(other): return other.intersects(rect)):
+				break
+		used.append(Rect2(mark - Vector2.ONE * 15, Vector2.ONE * 30))
+		if mark != at:
+			canvas.draw_line(at, mark, gold, 2.0, true)
+			canvas.draw_circle(at, 3.0, gold, true, -1, true)
+		canvas.draw_circle(mark, 15.0, Palette.INK, true, -1, true)
+		canvas.draw_circle(mark, 12.5, gold, true, -1, true)
+		canvas.draw_string(font, mark + Vector2(-12, 5), "%02d" % (i + 1),
+				HORIZONTAL_ALIGNMENT_CENTER, 24, 14, Palette.INK)
+
+
 func _pier(canvas: Control, a: Vector2, b: Vector2, scale_m: float, width: float) -> void:
 	var side := a.direction_to(b).orthogonal() * scale_m * width * 0.5
 	for outline in [true, false]:

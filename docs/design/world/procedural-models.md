@@ -2,6 +2,157 @@
 
 以 PCG 沙滩的棕榈、岩石和草为例。**Blender 制作可复用的部件，Godot 按配方生成有限数量的变体，地图选择变体并摆放。** 日常调参使用[全岛配方](../../../data/props.json)和[沙滩配方](../../../data/beach_props.json)。前者提供通用棕榈、草、石块和贝壳，后者提供迎风棕榈、开花草丛和三种岩石。
 
+## 聚落建筑制造与验收
+
+同一套 Blender 构件用于主城、河谷、栈桥村落和围墙镇。正式入口为 [PCG 预览](../../../scenes/pcg_test.tscn) 和 [游玩](../../../scenes/play_test.tscn)。从地块用途和种子出发生成外壳与陈设，不在场景里摆房子。新建房型按以下顺序处理。
+
+| 生产环节 | 修改位置与约束 |
+| --- | --- |
+| 确认用途、占地和朝向 | 在[主城地表](../../../scripts/gen/kingdom_surface.gd)、[村落与围墙镇](../../../scripts/gen/outpost_architecture.gd)、[河谷村庄](../../../scripts/pcg/valley_village.gd)、[矿场和港口](../../../scripts/pcg/valley_landmark.gd)或[教堂](../../../scripts/pcg/ember/church.gd)确定局部坐标和贴地高度。保留风车、卷扬机、炉膛、钟楼及工作位。 |
+| 规划房间与家具 | [聚落装配](../../../scripts/pcg/settlement_buildings.gd)按用途、地块坐标和区域种子分出独立随机流。可用房间走 `build`，门楼、塔窗等局部构件走 `shell`。[房间配方](../../../scripts/pcg/settlement_room.gd)先预留进门转身、工作、门廊、楼梯、翼楼横廊和排水口，再放主家具及台面小件。窄屋沿后墙横放，石仓留装卸口。 |
+| 选择结构和窗型 | [建筑配方](../../../scripts/pcg/settlement_house.gd)按立面分段。木场用交错圆木和木山花，陶坊用陶瓦、菱格和屋顶小室，港仓保留阶梯山墙和铁格，磨坊与谷仓用分段圆墙。礼拜堂、教堂与塔楼使用玫瑰窗或尖拱窄窗。共墙、紧贴挡土墙及被屋面遮住的墙段留实墙，必要时在山墙加高窗。 |
+| 装配和碰撞 | 站点共用一套材质和家具池。两入口使用相同网格、变体和变换。游玩用 `solid_chunks()` 取得实际墙、窗、门框和家具的三角面。楼梯保留连续坡面，木地板和瓦片依托基层。巡逻占地单独维护，守卫追到门口时给出口留路。 |
+
+### 主城住宅与共用构件
+
+全尺寸主城的旅店巷五户和西门庭院八户使用同一套构件。制作入口是 [Blender 构件脚本](../../../assets/models/make_houses.py)，运行时读取 [构件数据](../../../assets/models/house_parts.json)。[房屋生成器](../../../scripts/pcg/ember/house.gd)负责分墙、开洞、装配和屋面排布，[网格生成器](../../../scripts/pcg/ember/house_mesh.gd)负责米制 UV、合批、远景索引和接触面。修改源配方后重新导出，保留先前的 Blender 草稿。
+
+1. **定地块与净空。** 原点在地面中心，局部 +Z 朝街，单位为米。先核对街道、城墙、邻屋、窗台、雨棚和挑檐的空间，再定宽度、进深和檐高。主城原有 13 户保留 1.64 米净门宽、1.38 米室内通道和阁楼楼梯开口。其他地块按用途分配门宽，栈桥窄屋为 1.40 米，装卸口为 1.99 米。住户用途决定招牌和室内家具，地块决定转角、店面、阳台或阁楼。固定种子必须复现尺寸、窗洞和家具变换。
+2. **制作构件。** 在 Blender 中按封闭实体生成木梁、板材、坡顶、瓦片、檐沟、排水管、烟囱、踏步、栏杆、门扇、窗组、百叶、花箱和招牌。用独立对象命名组合件，保留材质槽和面属性 `near_detail`。导出转换 XYZ 至 XZ−Y，并反转三角形绕序。修改文件结构时同时升级脚本和读取器的版本。
+3. **验窗洞与接触。** 标准矩形洞宽 0.72 米、高 0.96 米，墙厚 0.20 米，玫瑰窗以 1 米见方的外框为基准。按净空伸缩窗组，重新计算米制 UV。墙体沿边界断开，窗框和玻璃各有接触面。玻璃用厚 0.012 米的封闭实体，背面剔除，Alpha 为 0.105。每侧只透过一次，禁用遮住远景的不透明预通道。按家具和隔断的投影避让窗位，必要时抬高窗台。至少保留一扇低窗，窗内可观察空间 0.58 米，窗外净距 1 米。每扇窗从内外射线测首个命中面，允许 2 毫米误差。再用实际渲染检测远侧红蓝色块。
+4. **验材质与性能。** 按木材、石材和玻璃分组，每栋仅提交用到的表面，以整栋为剔除单位。远景去掉瓦片、五金和饰面等细节，保留屋面基层、门窗和玻璃。记录每栋近远景三角数及合批数，检查过渡时的屋脊、玻璃透视和窗框。按下节检查源件和最终网格，保存原有 13 户和每种新增构造的 10 cm 棋盘图。
+5. **验正式入口。** 核对两入口逐区的网格、材质与家具变换。分别空载和载物进门、转身、返程，覆盖阁楼、门廊、西门、排水沟、翼楼和台阶。谷仓下保留沟槽，厨房台面高 0.79 米，侧面给 Water 留出 0.62 米高的开口。解锁时走门，日间验锁和低口。跟随相机使用真实控制器，逐帧检查遮挡、出画、裁切、位移和转角。相同种子和机位的 4K 前后截图、视频与路线日志分别保存，静态展示镜头不能代替行走测试。
+6. **检查村镇门廊。** 栈桥住宅的七块斜板共用 0.60 米出挑。檐口梁底决定遮雨高度，斜撑贴门框。沿各屋局部 +Z 在门外 0.53 米和 0.82 米处向上发射物理射线，前者应命中雨棚且不挤占门洞，后者应畅通。两种布局都要检查巡逻点、相邻点间的路径和门口追击。巡逻停靠点避开门前区域，狭巷保留穿行能力。围墙镇两侧门楼的低窗必须贯穿外墙和砌体背板，石质窗套封闭两层墙之间的空隙。距玻璃 1 米向室内复查首个命中面，再检查窗边石墙。庭院住宅按门廊宽度向外多留一个转身直径，选取休息点时计入住户的碰撞半径。
+
+从仓库根目录执行。指定新的草稿目录，导出器会拒绝覆盖已有的 `.blend`。图形检查使用项目的[后台截取流程](../../ai/windows.md)，请在能运行 `tools/capture.py` 的 Python 环境中执行。
+
+```powershell
+$tag = Get-Date -Format yyyyMMdd-HHmmss
+$draft = "production/.local/architecture/houses/$tag/house-kit.blend"
+$blender = 'blender'
+if (-not (Get-Command $blender -ErrorAction SilentlyContinue)) {
+    $blender = "${env:ProgramFiles(x86)}/Steam/steamapps/common/Blender/blender.exe"
+}
+& $blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assets/models/make_houses.py -- $draft
+if ($LASTEXITCODE) { throw "住宅构件导出失败" }
+& $blender -b --factory-startup --disable-autoexec $draft --python-exit-code 1 -P assets/models/make_houses.py -- --check
+if ($LASTEXITCODE) { throw "草稿与住宅构件数据不一致" }
+$env:GODOT = & ./tools/godot-path.ps1 -Console
+$env:SLIME_AUTOMATION = "1"
+& $env:GODOT --headless --path . --script res://tests/test_house_parts.gd
+if ($LASTEXITCODE) { throw "住宅网格验收失败" }
+& $env:GODOT --headless --path . --fixed-fps 60 --script res://tests/test_house_parts.gd -- --seeds
+if ($LASTEXITCODE) { throw "换种子后邻屋或家具挡窗" }
+foreach ($test in 'furniture','collision_bounds','abbey','chapel','mill_croft','outpost','guard_contact','weather_surfaces','tunnel_camera') {
+    & $env:GODOT --headless --path . --fixed-fps 60 --script "res://tests/test_$test.gd"
+    if ($LASTEXITCODE) { throw "构件或通行检查失败 $test" }
+}
+foreach ($case in '--plans','--inn','--inn --unloaded','--capital','--capital --unloaded','--routes','--unloaded') {
+    $options = $case.Split(' ')
+    & $env:GODOT --headless --path . --fixed-fps 60 --script res://tests/test_kingdom_ember_block.gd -- @options
+    if ($LASTEXITCODE) { throw "住宅路线失败 $case" }
+}
+foreach ($load in 'cargo','empty') {
+    $flags = @()
+    if ($load -eq 'empty') { $flags += '--unloaded' }
+    & $env:GODOT --headless --path . --fixed-fps 60 --script res://tests/test_settlement_routes.gd -- @flags
+    if ($LASTEXITCODE) { throw "聚落门洞往返失败 $load" }
+    & $env:GODOT --headless --path . --fixed-fps 60 --script res://tests/test_settlement_world.gd -- --walk @flags
+    if ($LASTEXITCODE) { throw "正式场景往返失败 $load" }
+    & $env:GODOT --headless --path . --fixed-fps 60 --script res://tests/test_settlement_world.gd -- --walk --site=walled @flags
+    if ($LASTEXITCODE) { throw "围墙镇往返失败 $load" }
+    & $env:GODOT --headless --path . --fixed-fps 60 --script res://tests/test_settlement_world.gd -- --walk --site=water --angles @flags
+    if ($LASTEXITCODE) { throw "厨房与排水沟变形往返失败 $load" }
+}
+& $env:GODOT --headless --path . --fixed-fps 60 --script res://tests/test_settlement_world.gd -- --walk --morning
+if ($LASTEXITCODE) { throw "营业时段实装往返失败" }
+$waterViews = (New-Item -ItemType Directory "screenshots/review/$tag-house-kit/water").FullName
+python -B tools/capture.py --resolution 3840x2160 --fixed-fps 60 --disable-render-loop --script res://tests/test_settlement_world.gd -- --walk --site=water --angles "--water-views=$waterViews"
+if ($LASTEXITCODE) { throw "4K 视锥下的 Water 往返失败" }
+python -B tools/capture.py --resolution 3840x2160 --fixed-fps 60 --script res://tests/test_house_glass.gd -- --render
+if ($LASTEXITCODE) { throw "玻璃双向透视失败" }
+foreach ($layout in 'play','walled') {
+    $flags = @()
+    if ($layout -eq 'walled') { $flags += '--site=walled' }
+    $views = (New-Item -ItemType Directory "screenshots/review/$tag-house-kit/$layout").FullName
+    python -B tools/capture.py --resolution 3840x2160 --fixed-fps 60 --disable-render-loop --script res://tests/test_settlement_world.gd -- "--outlooks=$views" @flags
+    if ($LASTEXITCODE) { throw "实装窗景采集失败 $layout" }
+}
+$out = (New-Item -ItemType Directory "screenshots/review/$tag-house-kit/uv-grid").FullName
+python -B tools/capture.py --resolution 3840x2160 --fixed-fps 60 --script res://tests/test_house_parts.gd -- --grid $out
+if ($LASTEXITCODE) { throw "住宅棋盘图生成失败" }
+```
+
+导出后用新的 Blender 进程打开刚保存的草稿。`--check` 只读回查对象名、封闭性、硬边切缝、按面材质、`near_detail`、UV0 和三角形绕序。逐构件与导出数据比对，出现 `HOUSE_DRAFT_OK` 且退出码为零才可继续。修改既有构件时保留旧稿，在新目录生成下一版。
+
+无渲染模式下的 `PASS_HOUSE_GLASS_MATERIALS` 校验已装配材质、探针两面的法线和远景索引。制造验收还要跑上方 `--render`，要求 14 次红蓝换色都能透过窗格并得到 `PASS_HOUSE_GLASS=true`。缺少渲染设备会报错。
+
+每条 `HOUSE` 记录给出地块名、房型、近远景三角数、材质表面数和窗数。某个材质没有简化索引时按原网格计算远景成本。门楼另存 `_reveal.png` 背面视角，核对窗台和两墙之间的窗套。
+
+[构件检查](../../../tests/test_house_parts.gd)覆盖备选的围墙镇、独立教堂和礼拜堂，窗数包含这些模板。`--seeds` 固定地形，轮换四组区域种子，用实际邻屋、连廊、立柱和家具复查窗前净空。[地块路线](../../../tests/test_settlement_routes.gd)走新增房型和两种村镇配置。[整图路线](../../../tests/test_settlement_world.gd)核对两入口并实走本次预设的全部房间、旅店巷、西门、台阶、修道院地下坡道和磨坊沟槽。原有 13 户、北侧门廊和 Water 返程另跑[主城路线](../../../tests/test_kingdom_ember_block.gd)。分别报告模板覆盖量、实际装配量和路线数。失败时从地块名、构件名和局部坐标回查源配方。
+
+整图测试按区核对网格、玻璃参数、木石材质、家具变体和实例变换。海岛编辑器保留剖面预览，游玩时主城整体升高 4.25 米以容纳地下室。各区单独校验世界变换，屋内局部变换必须一致。`--site=walled` 仅在本次测试的内存中将八户村落替换为十三户围墙镇。默认预设与替代布局分别记录，不能相加。天气测试先用七份无效材质校验拒绝行为，随后要求 `PASS_porch_shelter=true` 和其余断言全部通过。
+
+`--walk` 在 23 时走完整路线，`--morning` 改为 9 时，厨房上锁时改走 Water 缝隙。用 `--walk --site=water` 单独跑厨房和庭院排水沟，从进入到返程、松开爬行后恢复，全程沿用游玩相机。切换载荷只发生在折返点。每帧在原有中心、半径和镜头连续性检查之外，用 [settlement_framing.gd](../../../tests/settlement_framing.gd) 将 Jolt 实际表面顶点投影到视锥，检查近远裁面和四边。两条 Water 路线还要向上下左右四个轮廓点各发一条射线，取中心到边界的 99.5%，避开地面接触点。`clipped` 和 `edge_hidden` 必须同时为零。低矮洞口按水体底部留出镜头探测球的净空，窄槽根据相对侧墙找出通道方向，退出时让镜头随形体恢复。移动方向仍按玩家输入计算。
+
+加 `--angles` 后，每处在正向之外再从 10 个初始偏航角进入。包括 2° 擦边、90° 侧视、斜后方和 180° 回望，每种载荷共 22 段。保留原有单帧位移小于 0.30 米、转角小于 5° 的要求。透明顶教学隧道仍须在箱子挡住起点时收镜，在隧道中保持 3 米以上视距。检查两轮日志中的 `SKIN` 行，再用 4K 分辨率复测载物路线。
+
+`--water-views=<绝对目录>` 从当前跟随相机直接采图，要求目录已存在并启用渲染。厨房选第 22、48、119、228、420 帧，覆盖草叶、搁板和转身。排水沟选第 25、219、308、389、611 帧，覆盖收镜、穿行、反向和恢复。帧号从该段第一次观测算起。正面两段共 10 张，带 `--angles` 时共 110 张。脚本核对实际保存数，缺帧或使用无渲染模式都会报错退出。
+
+例如 `-60_kitchen_water-119.png` 是从 −60° 开始的厨房路线第 119 帧。正向文件名省略角度。按路线名与帧号复查机位和角色轮廓。按需渲染时，阴影、环境动画和粒子的状态可能与连续录像不同。转向速度和遮挡以连续观测日志及录像为准。
+
+厨房的 `PANTRY_GAP` 同时控制室内取物区、墙体开口、搁板和室外草丛避让范围。通过开口往外检查装饰网格的包围盒。草叶不带碰撞，单用物理射线会漏检。庭院排水沟的两端都要留出展开和折返的空间，菜摊木桶按最外层铁箍选边。回看 4K 画面时，重点看贴地草叶、两侧石墙、过梁，以及松开爬行后形体恢复的瞬间。
+
+`--outlooks` 从通过物理净空检查的低窗中选取视距最长的一扇，最远比较 20 米。从玻璃内侧 0.58 米处向外采集，每间一张。默认布局覆盖 46 间，备选布局单独采集围墙镇 13 间。逐张核对窗框、窗套、外墙和邻屋。窄巷窗可能正对邻屋，贴窗的实墙、立柱或家具仍应回到配方处理。视野采集使用独立检查镜头，跟随相机由 `--walk` 验证。
+
+## 家具制作与验收
+
+[主城预设](../../../data/kingdom_world.json)在全尺寸王国区域启用 `courtyard`。[庭院生成器](../../../scripts/pcg/ember/commoners_block.gd)用区域细节种子生成八户住宅，东侧街道通过西门连接旅店巷。预览和游玩共用这套布局。旧草稿未设置该字段时保留原城墙和占地。
+
+全尺寸主城的旅店巷另有五户，独立于西门庭院开关。[主城地表生成器](../../../scripts/gen/kingdom_surface.gd)按地块生成宽度、进深、檐高和朝向。两片住宅共用墙板、门洞、木构、屋顶和家具库。给新户型定尺寸时，扣除两端墙厚，先预留 1.38 米宽的通道，再按可用墙长选家具。后屋要核对城塔和斜城墙占地，前两户之间保留通向高屋的巷道。
+
+[配方表](../../../data/furniture.json)定义类别、尺寸、种子、变体数和材质。[造型生成器](../../../scripts/environment/furniture_parts.gd)负责板材、倒角、车木、拼接和支撑面。[家具接口](../../../scripts/environment/furniture.gd)提供摆放、合批和静态碰撞。[房间规划](../../../scripts/pcg/ember/commoners_plan.gd)按用途、墙面位置、楼层和剩余空间组合家具。保持分工，避免在房间脚本中重建网格或复制尺寸表。
+
+1. **定尺寸和方向。** 以米为单位，原点在底面中心，局部 −X 朝使用者，+Y 向上，Z 沿墙。配方的 `size` 是成品外包尺寸，包含拉手、盖板和床柱。改变造型时在部件层调整尺寸，实例只旋转和平移。不要把成品非均匀缩放后继续使用原 UV 密度。
+2. **制作构件。** 直板由 Godot 按截面挤出。车木腿和陶碗由 [Blender 脚本](../../../assets/models/make_furniture.py)旋转剖面生成。修改剖面后在仓库根目录运行下列命令，草稿路径另选新文件。脚本会重建 `assets/models/furniture_parts.json`。导出时将 Blender 的 XYZ 转成 Godot 的 XZ−Y，生成网格时反转三角形绕序。保留径向接缝和端盖分岛。
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 -P assets/models/make_furniture.py -- "<新草稿绝对路径>.blend"
+if ($LASTEXITCODE) { throw "家具部件生成失败" }
+./verify.ps1 furniture procedural_props
+```
+
+3. **验 UV 布线。** 按下节检查 Blender 源件和最终实例使用的每个网格变体。记录用途、接缝位置、方向、允许重叠区域、最大误差、网格图和异常。共享材质默认仍用投影，家具单独打开 `joinery_uv`，顶点色 Alpha 控制木纹强度。
+4. **验贴合。** 外包盒只用于候选筛选和净空预留。静态家具按最终网格三角面建立双面碰撞，沿用选定变体和同一刚体变换。不能用整件外包盒封住桌底、床底或炉口。用实际物理射线同时测应命中和应穿过的位置，覆盖转向、薄件和凹腔。改模型后重新检查，不把村镇小件的过滤规则套到家具上。
+5. **验组合与通行。** 桌面附件在支撑矩形内落底，椅子朝桌端，工作台放木槌，柜台放账簿。先排主要家具，再放可选件。逐件检查房间边界、楼梯、通道、相邻物和使用方向。用 `tests/test_kingdom_ember_block.gd` 的 `--routes`、`--unloaded` 和 `--visibility` 分别检查负重、空载和相机。保留同种子、同机位成对截图和视频。角色走通、相机可读和玩家验收分别记录。
+
+6. **验主城接入。** 对 `tests/test_kingdom_ember_block.gd` 分别传入 `--capital` 和 `--capital --unloaded`。检查区域预留、预览合批、游玩碰撞面和屋顶遮雨范围。从旅店巷穿西门到庭院，逐户进出，检查楼梯与返程，记录跟随相机的遮挡、出画和裁切次数。
+
+7. **验旅店巷。** 同一脚本运行 `--plans` 检查换种子和复现，再分别运行 `--inn`、`--inn --unloaded`。核对五户房间内是否有其他建筑的碰撞面，低位射线应穿过门洞并命中左右石基。沿旅店巷双向走，逐户进门、转身、离开，检查实际家具碰撞和跟随相机。
+
+## 程序化模型的 UV 检查
+
+先查材质实际读哪个通道。检查生成和变形后的最终三角面，不能只检查源模板。新增部件、改截面、重排索引、变形、切档和合批后都要复查。按通道用途选择判据。
+
+| 用途 | 布线和复查要点 |
+|---|---|
+| 住宅构件 | Blender 的 `MaterialMetres` 对每个平面按最长边定 U，法线叉乘 U 得到 V。硬边切缝，按面分岛。刚性窗组、五金等保留源 UV，变长梁板和瓦片在变形后重新按米投影。允许重复材质跨 0–1 和面间重叠，烘焙需另做唯一图集。木材开启 `joinery_uv`。逐三角形检查最终索引、法线、切线、UV 面积、方向及边长，沿用家具的误差上限。 |
+| 家具重复材质 | UV0 每单位 1 米。长板 U 沿长轴，V 绕截面，端盖独立投影。车木和陶碗按剖面段展开锥台，在 +X 切缝，车木 U 沿轴向。各硬边和部件可复用同一纹理区域，允许跨 0–1。不能直接用作唯一烘焙图集。 |
+| 树皮与棕榈 | 跨角度接缝时走短弧。复查弯曲、分叉和根部的纹理方向，以及各档切换时的接缝。 |
+| 岩石烘焙图集 | 检查图集边界、留白、镜像和切线。共边两侧保留各自 UV，检查法线连续性和低 mip 串色。UV2 的崩边权重单独核实。 |
+| 叶片与花梗 | 核对叶脉方向、烧蚀范围和负 U 标记。承载着色器标记的退化坐标不按米制贴图判定。 |
+
+建筑与家具共用[网格检查](../../../tests/test_furniture.gd)。用最终渲染网格按索引逐三角检查坐标、正反面、退化面及跨材质重复面。比较 UV 与三维的三条边长和面积比。相对误差上限为 0.5%，Blender 导出阶段边长误差上限为 0.1%。再由 Godot `SurfaceTool.generate_tangents()` 逐表面重算，检查每个顶点的切线长度、方向和副切线符号。按本库的展开方向，V 轴为法线叉乘 U，Godot 切线的 W 分量应为 −1。仅检查棋盘图和正交性会漏掉符号错误。另查家具尺寸、接触面、重建、变体差异和共享批次。失败时定位到地块、材质表面或家具变体，再修生成器。
+
+用后台捕获程序出 10 cm 棋盘图，红线标 U 等值线，蓝线标 V 等值线。沿长边、锐角、曲面过渡、端盖和内壁找拉长、反转、突然变密和接缝跳变。结合实际材质近景复核，逐面等距仍可能出现跨岛断纹。使用新的输出目录。
+
+```powershell
+$env:GODOT = & ./tools/godot-path.ps1 -Console
+$out = (New-Item -ItemType Directory "screenshots/review/$(Get-Date -Format yyyyMMdd-HHmmss)-furniture/grid").FullName
+python -B tools/capture.py --script res://tests/test_furniture.gd -- --grid $out
+if ($LASTEXITCODE) { throw "家具 UV 检查失败" }
+```
+
 ## Demo 高模
 
 **当前先制作、验收并交付可编辑的源高模。生存 Demo 全距离使用高模，暂停减面、新增 LOD 和性能优化。** 已有分档资源保留给独立预览和 PCG 检视。下面的分档预算和切换步骤适用于后续明确恢复分档的任务。高模仍需检查造型、材质、几何、挂点和实际面数，超出预算如实记录。

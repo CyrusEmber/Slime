@@ -56,7 +56,7 @@ func skin_pose() -> Transform3D:
 	return skeleton.global_transform * skeleton.get_bone_global_pose(hand) * inverse_rest
 
 
-func swing_hits(player: RID) -> bool:
+func swing_contact(player: RID) -> Vector3:
 	var current := skin_pose() * club_points
 	var space := skeleton.get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.new()
@@ -67,12 +67,14 @@ func swing_hits(player: RID) -> bool:
 	for i in previous.size():
 		ray.from = previous[i]
 		ray.to = current[i]
-		if space.intersect_ray(ray).get("rid") == player:
-			return true
+		var hit := space.intersect_ray(ray)
+		if hit.get("rid") == player:
+			return hit.position
 	previous = current
 	for i in range(0, club_edges.size(), 2):
 		ray.from = current[club_edges[i]]
 		ray.to = current[club_edges[i + 1]]
-		if space.intersect_ray(ray).get("rid") == player:
-			return true
-	return false
+		var hit := space.intersect_ray(ray)
+		if hit.get("rid") == player:
+			return hit.position
+	return Vector3.INF

@@ -8,6 +8,9 @@ owner_files:
   - scripts/audio/adaptive_music.gd
   - scripts/audio/sound_mix.gd
   - scripts/audio/audio_editor.gd
+  - scripts/audio/bus_mixer.gd
+  - scripts/audio/mix_dynamics.gd
+  - scripts/audio/mixer_panel.gd
   - data/GameAudio.tres
   - scripts/slime_controller.gd
   - scripts/xpbd_controller.gd
@@ -17,7 +20,6 @@ owner_files:
   - data/presets/player_cage.json
   - scripts/slime_anchor_crawl.gd
   - scripts/slime_appearance.gd
-  - scripts/slime_interaction.gd
   - scripts/slime_cargo.gd
   - scripts/slime_cargo_motion.gd
   - scripts/camera_follow.gd
@@ -27,24 +29,26 @@ owner_files:
   - assets/shaders/slime_jelly_water.gdshader
 ---
 
-# Slime (physics, impulse, jump, poke, camera)
+# Slime (physics, impulse, jump, camera)
 
 ## 1. One-line role
 
-Soft-body character: movement impulse, jump, poke deformation, landing absorption, follow camera.
+Soft-body character: movement impulse, jump, landing absorption, follow camera.
 
 ## 2. Entry and interface
 
 - `scripts/xpbd_controller.gd` drives the native `SlimeCage3D` in playable soft forms. Use the [player build](../../engine/README.md#play-the-game). The physics loop in `scripts/slime_controller.gd` shares surface sampling, support checks, momentum, buoyancy and cargo. Only the XPBD controller handles soft-body jumps.
-- `scripts/slime_interaction.gd` — mouse poke via raycast.
 - `scripts/camera_follow.gd` — follows `body_center()`, not node position.
 - Edit [the sound bank](../../data/GameAudio.tres) in the Inspector. The soft-body preset also has default sounds for isolated fixtures. Playable forms select jump and impact sounds from the bank. See the [audio guide and recordings](../../assets/audio/README.md).
 - F5 attaches one [adaptive score](../../scripts/audio/adaptive_music.gd) to CourseAudio. It follows movement, coast, canopy, weather and the resources' injury and death signals across body replacements. See [playtest controls](../design/music/adaptive.md#f5-海岛试玩) and run `./verify.ps1 adaptive_music world_audio`.
 - `CourseAudio` survives changes of body. Soft movement uses XPBD friction work per kg per second, radial strain rate and changes in the fraction of particles touching a fixed support. A sleeping step, loss of support or immersion fades friction. Body replacement clears contact history. Rigid rolling uses grounded speed. Swimming uses horizontal travel and submerged belly speed relative to the current. The underwater loop also follows vertical travel. The crossfade allows for a dip of 20% of the radius during a stroke. Each campfire owns its spatial loop. Combat, foraging and construction play spatial sounds on successful actions. Rain, wind and snow follow the island weather and shelter.
 - `transformed` marks a successful form switch. `form_changed` also runs on growth, damage and spawn. Jump charge follows the controller’s supported charge fraction. Rigid contacts go through the course’s wall break check first. Soft bumps require deceleration and a nearby wall. Each burning actor has one loop and burning vegetation shares one nearest loop. Injury follows a successful damage resize. Fatal damage and leaving the world play a centered death and revival pair.
 - F3 → Audio opens the live editor. `sound_mix.gd` binds preview and game voices by cue, preserving the speed and impact modulation when a trim changes. The F5 game loads local file paths and trims from `user://slime_audio.json`. Headless checks use the project defaults. Run `./verify.ps1 audio world_audio event_audio action_audio body_audio weather_atmosphere`.
+- F3 → Audio → Bus mixer controls the [native bus layout](../../default_bus_layout.tres). `bus_mixer.gd` owns monitoring and three presets in `user://slime_mixer.cfg`. `CourseAudio` feeds movement, submersion, menus and impacts to `mix_dynamics.gd`. Its offsets clear on respawn and exit. See [mix settings](../design/sound-effects.md#f3-混音台) and run `./verify.ps1 audio_mixer adaptive_music action_audio`.
 - The follow orbit allows 80° above and below horizontal. When looking up against the seabed the camera projects its desired position onto the floor with clearance, then checks the new sightline for obstacles.
-- The island camera ignores the transparent tunnel roof for visibility only. Solid obstacles shorten the camera distance immediately. After clearing an edge, the camera recovers up to 12 m/s. Check the box-to-tunnel approach with `./verify.ps1 tunnel_camera`.
+- The island camera ignores the transparent tunnel roof for visibility only. The follow camera checks a ray and a swept 0.18 m sphere from the body centre. A second, higher sweep anticipates beams and posts. The orbit recovers at up to 12 m/s after clearing an edge. Check the box-to-tunnel approach with `./verify.ps1 tunnel_camera`.
+- At short range the aim eases toward the actual body centre. At a wall, try a higher view, then a level or lateral view under a low ceiling. Sweep the previous sightline before turning around a jamb. If the arc is blocked, retract or slide one step along a clear direction. An immediate correction remains possible when there is no safe step. Movement uses the requested orbit heading throughout. Run `./verify.ps1 phase_one_camera camera camera_shake mill_croft` and the courtyard fixture with `-- --routes` and `-- --unloaded`.
+- Close turns use a combined yaw and pitch budget of 3.5 rad/s. Limit the orbit direction separately from radial retraction and check the intermediate sightline again. At a post, try holding position or taking a quarter step before sliding the full distance. Smooth the aim only while the projected centre has 0.46 m of room on each side. Framing and collision avoidance take priority over the turn budget. The two inner north visits check both angular and linear steps at 60 Hz.
 - `scripts/gen/islet.gd::create_player_slime()` — creates the blue slime for the shore fixture and physics probes. Gameplay uses `scripts/slime_forms/water.gd` with `data/slime_forms/water.json#body.pressure`.
 
 ### Force display
@@ -62,14 +66,16 @@ The downhill component projects the applied gravity force onto the support plane
 - During continuous open-ground strides the belly follows the input vector with a 0.06 s time constant. Its length scales shear so a reversal unloads along the same line and a tight turn shortens the stroke. Face yaw turns independently. Friction changes the direction of travel. Run `./verify.ps1 phase_one_water` to check lateral drift and shear during a running reversal.
 - When braking or turning, horizontal velocity loss excites a damped spring (12 rad/s, damping ratio 0.32). The resulting shear loads the upper shell and fades above the contact patch. Its forces balance in translation and torque. Straight strides retain passive upper motion. Jumps, bracing, water, stairs and confined movement reset the spring.
 - On turns the fraction of incoming speed across the requested heading increases upper-shell shear by up to 72% and lowers the damping ratio to 0.19. The effect fades over at most two thirds of a second, keeping the first recoil visible. Straight reversals and stops add no lateral load. Pressure stays at the form setting. `phase_one_water` checks outward lean and recoil on a right-angle turn, volume retention and a running reversal followed by a charged jump.
-- On level ground, the idle rest target follows 80% of measured vertical compression up to 11%, with a 0.28 s time constant. Supported walking uses an 8% target to avoid feeding the active belly stroke back into the body. Primitive and Fire ease this spread during turns. Both horizontal axes widen to preserve target volume. Ground compression fades by a 10° incline. Charging holds the current stance. Running and takeoff release it, and automatic steps deduct the stored extension from their stroke. Check idle width, walking height and low ledges with `./verify.ps1 phase_one_water`.
+- On level ground, the idle rest target follows 80% of measured vertical compression up to 11%, with a 0.28 s time constant. Supported walking uses an 8% target to avoid feeding the active belly stroke back into the body. Primitive and Fire ease this spread during turns. Both horizontal axes widen to preserve target volume. Ground compression fades by a 10° incline. Charging holds the current stance. Running and ordinary jump takeoff release it, and automatic steps deduct the stored extension from their stroke. Check idle width, walking height and low ledges with `./verify.ps1 phase_one_water`.
 - Ordinary strides can trigger the belly push at a static ledge up to 0.10 m high with a level top. The automatic step adjusts belly extension to the vertical stride velocity and adds forward traction up to 2.4 m/s during the first 0.10 s while grounded. Body size, approach and deformation determine which gaps can be crossed. Use a directional jump for higher ledges.
+- When walking uphill, shorten belly shear with the square of the uphill component of the input, down to half the stroke at 30°. Level travel and descents keep their usual stroke. During uphill propulsion and the slope rest pose, the [native solver](../../engine/README.md) removes the tangential displacement corresponding to slip stopped by friction. Rebuild with `./engine/build.ps1` after updating the solver.
+- When running uphill on a generated `grip_ramps` surface, reduce belly compression by the uphill component of the input direction. Carry the last ramp normal through each stride hop so the belly regains contact sooner. Releasing run or landing on another surface clears the adjustment. Run `./verify.ps1 kingdom_depths` for the loaded market ascent.
 - Playable kingdom stairs use a continuous collision slope with a horizontal landing. Supported strides retain the walking rhythm at half the usual belly shear and compression. Traction targets up to 1.5 m/s along the surface. Releasing movement brakes downhill drift and damps the remaining outward bounce. The visible treads do not provide individual horizontal supports. Run `./verify.ps1 kingdom_stairs` for belly motion and stops on all three flights.
 - On open ground the belly frame follows the support normal with a 0.05 s time constant and holds through short stride hops. The ground-facing hemisphere compresses along this normal, expands in the tangent plane and shears along the projected heading. Grip still uses the raw hit. Stairs, jumps, confined motion and water retain the upright frame. On ordinary slopes the solver only applies local contact friction. The rest pose has no additional downhill brake. Run `tools/probe_slime_slopes.gd` headlessly at 60 Hz to measure signed distance over 300 ticks, peak rollback and drift over 120 ticks after release. Test with `./verify.ps1 slime_forces kingdom_stairs abbey kingdom_depths phase_one_water`.
-- On release, a stationary slope pose blends in over 0.30 s and unfolds over 0.45 s on movement. Target normal height interpolates through 100%, 97%, 90%, 80% and 75% at 0°, 10°, 20°, 30° and 40°, capped there. Tangential expansion preserves target volume. Static support forces can orient the pose when steep contacts miss the ground rays. This fallback does not grant jump support. Check settled geometry, force balance and movement recovery with `./verify.ps1 slime_forces`.
+- On release, a stationary slope pose blends in over 0.40 s and unfolds over 0.45 s on movement. Target normal height interpolates through 100%, 97%, 90%, 80% and 75% at 0°, 10°, 20°, 30° and 40°, capped there. Tangential expansion preserves target volume. Static support forces can orient the pose when steep contacts miss the ground rays. This fallback does not grant jump support. Check settled geometry, force balance and movement recovery with `./verify.ps1 slime_forces`.
 - Space loads the XPBD belly against the floor. At default full charge the target retains 65% of standing height with more compression below the face. Release extends the cage to 112% in 0.10 s and relaxes it over 0.15 s. A tap starts from the unloaded shape. Holding a direction sweeps the belly backward during extension. Contact supplies lift and horizontal traction without a central jump impulse. A press during a hop waits up to 0.8 s for support and a settled stroke. Floating clears pending jumps so Space cannot interrupt swimming. A brief contact gap during charging pauses the load for up to 0.10 s. The first jump landing uses at least 0.5 restitution.
 - A tap targets 118% of resting height to push off without a preload. F3 adjusts charge time, the compression curve and support checks. Contact and deformation determine takeoff speed.
-- Primitive's RMB pounce reuses the supported jump stroke at 55% preload and half extension. Release adds a single horizontal ground impulse scaled by unloaded mass. WASD at release overrides camera forward. No midair thrust. Space retains the normal stroke. See [island attacks](forms.md#island-water-attacks) and run `./verify.ps1 pounce phase_one_water`.
+- Primitive's RMB pounce reuses the supported jump stroke at 55% preload and half extension. A tap and a charged pounce both hold the existing ground compression through the stroke so the standing shape does not add a second vertical extension. Release adds a single horizontal ground impulse scaled by unloaded mass. WASD at release overrides camera forward. No midair thrust. Space retains the normal stroke. See [island attacks](forms.md#island-water-attacks) and run `./verify.ps1 pounce phase_one_water`.
 - While afloat, WASD drives the submerged belly at 0.98 Hz. A backward sweep takes 11.5% of the cycle, followed by a slow forward reach. Each submerged point catches water according to its velocity relative to the current. The downward reaction and buoyancy produce the bob. Releasing input stops thrust immediately and lets the stroke relax while the body coasts. The [swimming replay](../../tools/probe_slime_swim.gd) checks the controller in the island lake.
 - Wading with ground contact, squeezing and confined passages retain velocity-target impulses. The shore fixture also uses impulses scaled by unloaded mass, so cargo changes acceleration. Diving adds a downward force.
 - On the forward reach, the belly shortens as the contact patch grows. The strongest push waits for solver support after a hop. Run `./verify.ps1 phase_one_water` to check floor seams, charged launch, walking, Shift transitions on a 3° incline, upper-body lean, reversal and the zero-friction control.
@@ -77,7 +83,6 @@ The downhill component projects the applied gravity force onto the support plane
 - In the dive area, hold Ctrl once the water form touches the waterline. During a dive the controller caps lift at gravity before applying drag and the configured downward input. Release Ctrl to restore normal lift. Check bottom contact, the upward view and resurfacing with `python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- dive_check --dive`.
 - Island support and wake queries use [separate widths](water.md#island-contact-waves).
 - No free acceleration in mid-air; gravity and solver own vertical motion.
-- Poke impulse scaled by per-vertex mass (`total_mass / point_count`). Skipping this throws vertices ~153 m.
 - Landing absorption is a controller impulse, not solver damping; squash depth on ordinary landings is unaffected.
 - `get_point_transform(i)` returns **world** space. `body_center()` averages it and falls back to `global_position` only when the mesh has no points.
 - The playable [GPU skin](../../scripts/slime_forms/gel_skin.gd) binds the 729 render vertices of `assets/models/slime_soft.obj` to 642 boundary particles. UV copies share their position and one-ring normal. The independent 1,280-triangle skin reads the completed step in world space. Inventory and support queries use the physical boundary. The shore and test-room presets keep the original ball.
@@ -101,7 +106,6 @@ The downhill component projects the applied gravity force onto the support plane
 | `target_speed` | 2.2 m/s | Cruise speed |
 | `landing_restitution` | 0.15 | 0 = dead stop, 1 = solver unchanged |
 | Island ground reach | 0.65 m | Shorter → false airborne on deform |
-| `poke_target_speed` | 2.0 m/s | Dent depth ~9.2 cm, recovers in ~1.5 s |
 | `ground_friction` | 0.3 | Lower → skating; higher → box stuck |
 
 Water interaction (`data/environment.json` → `water`):
@@ -112,7 +116,7 @@ Water interaction (`data/environment.json` → `water`):
 | `density` | 0.62 | Default slime density relative to water. Each slime can set its own `relative_density`. A value of zero on the node uses the default. |
 | `buoyancy_gain` | 1.0 | Legacy multiplier on the Archimedes force |
 | `drag` | 1.8 | Linear drag, applied per unit of submerged volume |
-| `pressure` | 4.0 | Forced onto `pressure_coefficient` in `_ready()`; must stay at the scene value or poke/push regress |
+| `pressure` | 4.0 | Forced onto `pressure_coefficient` in `_ready()`; must stay at the scene value or push damping regresses |
 
 The graphical island uses the default FloatingObject offset and the height sampled before dynamic waves to measure depth in metres. This model has no deformable volume or cargo buoyancy correction. The density checks below apply to headless physics fixtures.
 
@@ -135,10 +139,10 @@ The shore fixture exercises the cargo prototype. E swallows the nearest reachabl
 The lakeshore, shore cargo and crawl fixtures use a plain soft body without a jump action. On the obstacle course, movement uses dual-anchor crawling by default, Ctrl squeezes the body, and Shift switches to rolling while held. Jump checks spawn the playable XPBD water form on the same floor. See [Forms](forms.md) for the playable island.
 
 ```
-python tests/run.py bounce movement landing poke push camera buoyancy
+python tests/run.py bounce movement landing push camera buoyancy
 ```
 
-The landing test uses the island slime on the test-room floor. Key measured values include displacement > 0.3 m, cruise 1.5–4.0 m/s, tap jump rise > 0.15 m, poke recovery < 2 s, bounce drift < 0.15 m over 12 launches, and submerged fraction 0.62 ± 10%.
+The landing test uses the island slime on the test-room floor. Key measured values include displacement > 0.3 m, cruise 1.5–4.0 m/s, tap jump rise > 0.15 m, bounce drift < 0.15 m over 12 launches, and submerged fraction 0.62 ± 10%.
 
 Frame-rate check: `SLIME_DOUBLE_TICKS=1` doubles `physics_ticks_per_second` inside `tests/test_buoyancy.gd`.
 
@@ -149,4 +153,4 @@ Frame-rate check: `SLIME_DOUBLE_TICKS=1` doubles `physics_ticks_per_second` insi
 - `body_center()` reads vertex positions; the slime must be in the scene tree before calling it.
 - `simulation_precision` × vertex count drives frame cost superlinearly; dropping subdivision is the cheapest perf lever.
 - Per-point hydrostatic buoyancy (`-ρ g A_i h_i n_i`) stretches this soft body to 1.86× its rest height. The stretch feeds back into the displaced-volume integral, so the body never floats: it descends at 0.54 m/s with `V_sub/V = 1.85`. Use `apply_central_impulse` for movement and handoff velocity. For sustained buoyancy use an equivalent-sphere integral spread evenly over every point, which translates without deforming.
-- `pressure_coefficient` below 4.0 lets the body flatten; 12.0 stiffens it enough that poke recovery and push damping fail their tests.
+- `pressure_coefficient` below 4.0 lets the body flatten; 12.0 stiffens it enough that push damping fails its test.

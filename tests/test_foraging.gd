@@ -2,6 +2,8 @@ extends "res://tests/test_phase_three.gd"
 
 const UtilitySelector := preload("res://scripts/ai/utility_selector.gd")
 
+var _plot_berries: Array = []
+
 
 func _check_selector() -> void:
 	var ai := UtilitySelector.new()
@@ -11,9 +13,17 @@ func _check_selector() -> void:
 	ai.register(&"second", func(): return scores[1], func(dt): calls.append(-dt))
 	ai.step(0.5)
 	_check("first_wins_tie", calls == [0.5])
+	var evaluated := []
+	var blocked_score := func():
+		evaluated.append(true)
+		return 100.0
+	ai.register(&"blocked", blocked_score, func(_dt): calls.append("blocked"), func(): return false)
+	ai.register(&"invalid", func(): return INF, func(_dt): calls.append("invalid"))
 	ai.register(&"new", func(): return scores[1] * 2, func(dt): calls.append(dt * 2))
+	_check("preview_only", ai.evaluate() == &"new" and ai.evaluate() == &"new"
+			and ai.current == &"first" and calls == [0.5] and evaluated.is_empty())
 	ai.step(0.5)
-	_check("new_action_only", calls == [0.5, 1.0] and ai.current == &"new")
+	_check("new_action_only", calls == [0.5, 1.0] and ai.current == &"new" and evaluated.is_empty())
 	scores.fill(0.0)
 	ai.step(0.5)
 	_check("no_eligible_action", calls.size() == 2 and ai.current == &"")
@@ -26,7 +36,11 @@ func _run() -> void:
 	var route: Node3D = entry.get_node("Islet").course
 	var family: Node3D = route.colony
 	var field: Node3D = family.foraging
+	# Isolate the original rabbit/slime race. test_meadow_hunt starts with a hungry fox.
+	field._fox_rest = field._hunt.fed_s
 	_check("waiting_at_home", field.rabbit_ai.current == &"rest" and field.rabbit == field.burrow)
+	var bunny: Node3D = field._view._rabbit
+	_check("hidden_at_home", not bunny.visible and bunny.parts.size() == 9)
 	var cues := []
 	for parent in [family, field]:
 		parent.child_entered_tree.connect(func(node): cues.append(node.get_meta(&"cue", "")))
@@ -38,6 +52,11 @@ func _run() -> void:
 	camera._orbit_yaw = 1.04
 	camera._orbit_pitch = 0.3
 	await _ticks(25)
+	# Individual mainland plots are independent of the six quota berries and contested crop.
+	for plot in family.garden.crops.plots:
+		for item in plot.items:
+			if is_instance_valid(item) and item.kind == "berry":
+				_plot_berries.append(item)
 	_check("six_plus_one", _loose(bag) == 7)
 	# Use normal split and feeding inputs, skipping only the trips for ingredients.
 	_check("resize", state.resize(family.settings.initial_limit))
@@ -67,6 +86,8 @@ func _run() -> void:
 	await _ticks(2)
 	_check("discover_and_move", field.rabbit_ai.current == &"search_food"
 			and field._rabbit_food == field.fruit and field.rabbit != field.burrow)
+	_check("rabbit_hop", bunny.visible and bunny.position.y > field.rabbit.y
+			and bunny.position.y <= field.rabbit.y + 0.13)
 	await _ticks(88)
 	await _shot("forage_race")
 	await _ticks(140)
@@ -77,6 +98,7 @@ func _run() -> void:
 	var berry: Node3D = field.fruit
 	await _ticks(180)
 	_check("real_cargo", field.cargo == berry and not bag.loose.has(berry))
+	_check("delivery_score", family.home.ai.current == &"Deliver")
 	_check("lost_target", field._rabbit_food == null and field._bite == 0.0)
 	_check("same_transport_mesh", berry.get_child(1).mesh == bag.pickup_mesh("berry"))
 	await _shot("forage_carry")
@@ -91,7 +113,8 @@ func _run() -> void:
 	state.water_learned = true
 	state.spawn("water", field.leaf + Vector3(0.36, 0.55, 0.16))
 	await _ticks(32)
-	_check("take_hint", family._hint().contains("Take the sunberry"))
+	_check("quiet_pickup", field.reserve == berry and family._hint().is_empty()
+			and not family._view._hint.visible)
 	await _shot("forage_take")
 	await _press(&"cargo_eat")
 	_check("protected", field.reserve == berry)
@@ -120,6 +143,7 @@ func _run() -> void:
 	await _ticks(90)
 	_check("biting", field._bite > 0.0)
 	_check("eat_action", field.rabbit_ai.current == &"eat" and field._rabbit_food == field.fruit)
+	_check("nibble", bunny.parts.head.rotation.x < -0.35 and bunny.position == field.rabbit)
 	state.spawn("water", field.bush + Vector3(0, 0.55, 0.98))
 	await _ticks(20)
 	_check("scared", field.fled and field.fruit != null)
@@ -162,7 +186,20 @@ func _run() -> void:
 				break
 			field.step_rabbit(1.0 / 60.0, state.checkpoint, true)
 		_check("chewing_contested", field._bite > 0.0 and field._rabbit_food == contested)
+		field._retry = 0.0
+		_check("gather_before_transfer", field.can_gather())
+		var before: Vector3 = family.home.position
+		_check("preview_gather", family.home.ai.evaluate() == &"Gather" and family.home.ai.current == &"ReturnHome")
 		_check("take_during_bite", bag.collect_item(contested))
+		_check("preview_return", family.home.ai.evaluate() == &"ReturnHome" and family.home.position == before
+				and family.home.ai.current == &"ReturnHome" and field.cargo == null)
+		# Ownership changes before the next scheduled fruit refresh.
+		_check("gather_rechecks_owner", not field.can_gather())
+		_check("preview_lost_target", field.rabbit_ai.evaluate() == &"search_food"
+				and field._rabbit_food == contested and field._bite > 0.0)
+		field.step_rabbit(field._settings.bite_s, state.checkpoint, true)
+		_check("rabbit_rechecks_owner", field._bite == 0.0 and field._rabbit_food == null
+				and field.rabbit_ai.current == &"search_food" and not contested.is_queued_for_deletion())
 		await _ticks(2)
 		_check("no_stale_bite", field._bite == 0.0 and field._rabbit_food == null
 				and field.fruit == null and bag.carried.has(contested))
@@ -170,4 +207,7 @@ func _run() -> void:
 
 
 func _loose(bag: Node3D) -> int:
-	return bag.loose.filter(func(item): return item.kind == "berry").size()
+	for item in _plot_berries:
+		if not is_instance_valid(item) or bag.loose.count(item) != 1 or not item.freeze:
+			return -1
+	return bag.loose.filter(func(item): return item.kind == "berry").size() - _plot_berries.size()

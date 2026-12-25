@@ -505,18 +505,43 @@ def hero1_reviews(root, shot, safe, *, subject_id=None, menu=False, watch=None):
     return parts
 
 
+TEMPORARY = '临时看板'
+TEMP_VERSION = re.compile(r'v([0-9]+)(?:-(.+))?')
+
+
+def temporary_entries(root, safe, subject_id=None, watch=None):
+    # Resolve IDs only by matching existing directories. Never join a request path.
+    base = root / 'screenshots/temporary'
+
+    def folders(parent, reverse=False):
+        if not safe(parent, root):
+            return
+        if watch:
+            watch(parent)
+        if parent.is_dir():
+            for child in sorted(parent.iterdir(), reverse=reverse):
+                if not child.name.startswith('.') and safe(child, root) and child.is_dir():
+                    yield child
+
+    for category in folders(base):
+        for entry in folders(category, reverse=True):
+            key = entry.relative_to(base).as_posix()
+            if subject_id is None or key == subject_id:
+                yield key, entry
+
+
 def galleries(root, shot, safe, *, group_id=None, subject_id=None, menu=False, watch=None):
     groups = {}
     base = root / 'screenshots'
 
-    def series(group, subject, folder, revisions, views, clip=None):
+    def series(group, subject, folder, revisions, views, clip=None, title=None):
         if (group_id and group_id != 'review-'+group) or (subject_id and subject_id != subject):
             return
         if menu and group in groups:
             return
         versions = _versions(root, shot, safe, folder, revisions, views, clip, menu, watch)
         if len(versions) >= 2:
-            groups.setdefault(group, []).append(dict(id=subject, name=subject, versions=versions))
+            groups.setdefault(group, []).append(dict(id=subject, name=title or subject, versions=versions))
 
     def png(**views):
         return {name: file+'.png' for name, file in views.items()}
@@ -588,34 +613,25 @@ def galleries(root, shot, safe, *, group_id=None, subject_id=None, menu=False, w
             continue
         series('视觉轮次', name, 'islet', [('基线 · '+baseline, baseline), ('候选 · '+name, name)], views)
 
-    # Explicit opt-in for new comparisons. Never crawl arbitrary output trees.
-    custom = base / 'review'
-    if watch and safe(custom, root) and group_id in (None, 'review-自定义对比'):
-        watch(custom)
-    if safe(custom, root) and custom.is_dir() and group_id in (None, 'review-自定义对比'):
-        assigned = {folder for _, folder in HERO1_REVIEWS.values()}
-        assigned.update(ENVIRONMENT_REVIEWS)
-        assigned.update(folder for previous in PREVIOUS_HOODS.values() for folder in previous.values())
-        for subject in sorted(custom.iterdir()):
-            if subject.name in assigned or (subject_id and subject.name != subject_id):
-                continue
-            if not safe(subject, root) or not subject.is_dir():
-                continue
-            if menu:
-                groups['自定义对比'] = []
-                break
+    if group_id in (None, 'review-'+TEMPORARY):
+        for key, subject in temporary_entries(root, safe, subject_id, watch):
             if watch:
                 watch(subject)
             versions, views = [], {}
             for path in subject.iterdir():
-                if not re.fullmatch(r'v[0-9]+', path.name) or not safe(path, root) or not path.is_dir():
+                version = TEMP_VERSION.fullmatch(path.name)
+                if not version or not safe(path, root) or not path.is_dir():
                     continue
-                versions.append((path.name, path.name))
+                versions.append((int(version[1]), version[2] or path.name, path.name))
                 for image in sorted(path.iterdir()):
                     if image.suffix.lower() in ('.png', '.jpg', '.webp'):
                         views[image.name] = image.name
-            versions.sort(key=lambda item: int(item[0][1:]))
-            series('自定义对比', subject.name, Path('review') / subject.name, versions, views, 'motion.mp4')
+            revisions = [(label, name) for _, label, name in sorted(versions)]
+            title = re.sub(r'^\d{8}-\d{6}-', '', subject.name)
+            series(TEMPORARY, key, subject.relative_to(base), revisions, views, 'motion.mp4',
+                   title=f'{subject.parent.name} · {title}')
+            if menu and TEMPORARY in groups:
+                break
 
     return [dict(id='review-'+name, name=name, gallery=True, parts=[] if menu else parts, counts=dict(total=0))
             for name, parts in groups.items()]

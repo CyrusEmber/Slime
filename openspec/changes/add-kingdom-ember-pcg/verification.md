@@ -8,10 +8,11 @@ The runtime has one eclipsed sun. Its 11.8° disc and two dark-gold arcs follow 
 | --- | --- |
 | Geometry | 3,646 triangles in the reduced ring and 2,400 in the sphere. The two arcs retain their open southwest quarter. |
 | Heraldry | The gables and banners use the shared standard A mesh. Its double flame belongs to the human crest. |
-| Gameplay | Seed 2485 exercised the mainland opening, single response, return and Water revisit. The mainland test scripts and spawn logic belong to the companion change. |
-| Visual review | [Latest paired captures and measurements](#reduced-eclipse-and-atmospheric-light). The folders under `screenshots/review` stay local. |
-| Repository checks | `./verify.ps1 -Quick -Spec add-kingdom-ember-pcg` passed on `ab54d6a`. Of 136 tests, 119 passed and 17 were skipped. Strict OpenSpec validation passed. Both generated scenes were current, all 965 localization entries passed and module ownership was complete. |
-| Pending | [Fourth-ring playtest and expansion agreement](#decision-still-open). The earlier depths failure is recorded under [checks](#checks). |
+| Mainland opening | [Cave exit, return and Water revisit](#opening-checks) passed. A separate visibility fixture checks that rebuilding landmarks cannot replay the response. |
+| Royal depths | **Passed** the [return with clay](#royal-depths-return), then fired the clay and collected the shell. See the [slope, abbey and cellar checks](#slope-abbey-and-cellar). |
+| Lighting | Forward+ `island_lighting` passed on an RTX 5070 at fixed 60 fps, including reflections, moving shadows, moonless nights and zero night scattering. The [earlier paired captures](#reduced-eclipse-and-atmospheric-light) remain local under `screenshots/review`. |
+| Repository checks | Strict OpenSpec validation and static checks passed. The [Quick rerun](#checks) failed in Python tests. |
+| Pending | [Fourth-ring playtest and expansion agreement](#decision-still-open) and [first-choice playtest](../../../docs/design/world/opening.md#大陆生成与验收). |
 
 The dated sections preserve earlier experiments and their test results. The loose fragments, second light at night and earlier solar elevations were superseded.
 
@@ -26,32 +27,84 @@ The [mainland planner](../add-mainland-pcg/design.md) passes the complete descri
 
 The full-size city owns the base abbey. The layer adds the crossing tower, both external churches and the eclipsed sun. In play, the layer registers generated roof boxes in settlement cover before weather setup. Preview omits physics and collects the layer's world-space roof boxes in `valley_region.weather_cover`.
 
-The descriptor's corona center and radius are survey proxies. At runtime the opening checks the projected sky sphere, visible skyline and player core. The caller owns camera and run state. The provider animates the body-specific cargo color for 1.2 s and restores it on exit.
+The descriptor's corona center and radius are survey proxies. At runtime the [render rig](../../../docs/modules/render-rig.md#3-invariants) positions the sphere relative to the camera. The provider animates the current body's cargo color for 1.2 s and restores it on exit.
+
+## Opening checks
+
+At 1× the clock advances from 17:40 to 18:00 in 20 seconds. [Opening.observe](../../../scripts/pcg/mainland/opening.gd) waits for the active camera to leave the cave exclusion area. The sun's center, 16 points on its apparent rim, the player core and at least one tower target must all pass the frustum and layer 1 ray checks. The first frame that meets these conditions triggers the response. Check cloud contrast and the gap between towers and ring in the rendered view.
+
+All three opening checks passed in the `d951d71` workspace. [mainland_view](../../../tests/test_mainland_view.gd) uses a test double to count calls. Facing away, an obstruction, a hidden core or a cropped disc delays the response. Turning in place triggers it once. Rebuilding the landmarks keeps the count at one.
+
+[mainland_play](../../../tests/test_mainland_play.gd) used the real landmarks at fixed 60 fps. The clock was sampled 24 physics ticks after reaching the lip. The minimum camera-to-body distance covers the outward and return walks and must exceed 1 m.
+
+| Arguments | Response at the exit | Lip sample | Minimum distance |
+| --- | --- | --- | --- |
+| `--real` | The follow view shows the evening sun over the capital and triggers the response. | 17:59:45 | 4.025 m |
+| `--real --shoal --backwards` | On terrain seed 76 the response waits until the camera turns back toward the capital. | 18:00:38 | 1.997 m |
+
+On both routes Primitive returned to the nest, walked the loop and could not cross the fissure. After gathering resources and learning Water the player crossed it both ways. Headless `kingdom_ember`, `kingdom_ember_crest` and `island_lighting` also passed.
+
+For a hidden Forward+ comparison, run `tools/capture.py` at 1920 × 1080 with `--fixed-fps 60 --script res://tests/test_mainland_play.gd --` and one mode below. Use a separate [scratch folder](../../../tools/with-temp.ps1) for each run. Each mode exits after capture, before the return and Water checks.
+
+| Mode | Frames to inspect |
+| --- | --- |
+| `--real --lip $scratch` | 48 frames with the normal clock at the cave lip. Check the gap above the towers and the complete disc. |
+| `--real --daylight --lip $scratch` | 48 frames from clear noon to 18:00. Compare the noon sky, exposure and moving shadows. |
+| `--real --nightfall --lip $scratch` | 48 frames from 18:00 to midnight plus `sky.png` at the former moon bearing. Check the local lights and absence of lunar glow. |
+
+## Royal depths return
+
+[test_kingdom_depths.gd](../../../tests/test_kingdom_depths.gd) passed with the same body throughout. The test checks that collecting clay adds its mass to the body and that the same item IDs and loaded mass reach the street. At fixed 60 fps the loaded return reached XZ (−0.001, 3.805) on tick 795 of 820, within the original 0.16 m tolerance of (0, 3.93). The player continued to the smithy, fired the clay and collected one shell.
+
+On `d951d71` the return timed out twice at Z 2.854 m despite a forward velocity of 2.50 m/s on the last tick. Loading the original city scripts reproduced the same failure. The [controller](../../../scripts/xpbd_controller.gd) now reduces belly compression when running uphill on tagged ramps, shortening the airborne part of the stroke. The route, cargo mass, friction limits and tick budgets are unchanged.
+
+自定义对比 `20261224-232409-kingdom-clay-ascent` shows ticks 200–319 (zero-based) of the loaded run. Both takes used seed 2485, the same route and a close camera tracking the ascent. The first take loaded the pre-fix controller from `d951d71` in scratch. At tick 290 the old and new local Z positions were −11.293 m and −10.881 m. The board found both 3840 × 2160 H.264 clips at 60 fps. Checked the matching stills and verified decoder seeks at frames 0, 60 and 119. The clips cover the ramp only. The headless test verifies delivery and firing.
+
+The first pass also cleared `kingdom`, `kingdom_stairs`, `phase_one_water`, `movement`, `phase_two_inventory` and `valley_travel`. The following three failures reproduced with both versions of the controller.
+
+## Slope, abbey and cellar
+
+Rebuild the [native player](../../../engine/README.md) with `./engine/build.ps1` before running `./verify.ps1 slime_forces abbey depths_encounters kingdom_depths`. The checks keep the existing timing, position tolerances and input routes.
+
+| Check | Before | After |
+| --- | --- | --- |
+| [30° slope](../../../tests/test_slime_forces.gd) | Peak rollback 164 mm and drift 4.054 m. | Peak rollback 26.0 mm, steady rollback 1.54 mm and drift 6.47 mm over 300 ticks after settling. Limits are 30, 10 and 10 mm respectively. The frictionless control still slides and intentional descent works. |
+| [Abbey](../../../tests/test_abbey.gd) | The walk stopped at Z −4.173 m on the way to −6.65 m. | The generator reserves the west ramp beside the bread stall and cuts the palace paving at the crest. The 1 m wide, 0.9 m high clearance check passed. The west ramp took 576 of 900 ticks and the return up the crypt passage took 985 of 1,100. |
+| [Cellar](../../../tests/test_depths_encounters.gd) | Fire rebounded out of contact before the web could burn in time for passage. | Drag perpendicular to the web keeps the body in contact. First burn and clearance occurred at ticks 81 and 111 (zero-based, 60 Hz). The body center crossed the web within 165 ticks. |
+
+The loaded route also passed with the updated solver. For gel, applying the standing compression response only at rest prevents a walking stroke from feeding its own strain back into the next step. Water keeps its spreading response while walking. The canal turn took 143 of 160 ticks. The loaded ascent reached XZ (0.004, 3.799) in 661 of 820 ticks, with the same item IDs, body and loaded mass. The shell collection check passed.
+
+自定义对比 `20261225-001800-slope-abbey-web` shows one second each of release on the 30° fixture, the approach beside the bread stall and Fire at the cellar web. Both versions use seed 2485, matched cameras and 60 fps. The baseline uses the original engine, the original ramp capture and temporary copies of the pre-fix slope and web logic for the reframed or retried shots. The repaired body holds on the slope, climbs past the stall and clears the web earlier. The web disappears in both takes. The crossing assertion checks the body position. Rendered and headless contact times differ. The board found both 3840 × 2160 H.264 videos. All 180 frames decoded in each video and seeks matched each segment's first, middle and last sampled frames.
 
 ## Checks
 
-Use the project console on Windows with these commands. Check exit status, script errors and false assertions.
+In the `d951d71` workspace, strict validation, 965 localization messages, resource checks, module ownership and both generated scenes passed. Quick reported 26 failures, 2 errors and 4 skips across 143 Python tests. The reports point to `test_model_evidence.py:168`, `test_model_review.py:47,85,120,185,204` and `test_localization.py:111`. All 13 localization tests passed on an isolated rerun. The model evidence and review failures remain open.
+
+Run the focused checks from the project root using the [Windows guide](../../../docs/ai/windows.md). Quick includes static checks and Python tests. Run each Godot command separately and treat a nonzero exit, script or shader error, or false assertion as a failure.
 
 ```powershell
+./verify.ps1 -Quick -Spec add-kingdom-ember-pcg
 $g = & ./tools/godot-path.ps1 -Console
+& $g --headless --path . --script res://tests/test_mainland_view.gd
+& $g --headless --path . --fixed-fps 60 --script res://tests/test_mainland_play.gd -- --real
+& $g --headless --path . --fixed-fps 60 --script res://tests/test_mainland_play.gd -- --real --shoal --backwards
 & $g --headless --path . --script res://tests/test_kingdom_ember.gd
 & $g --headless --path . --script res://tests/test_kingdom_ember_crest.gd
 & $g --headless --path . --script res://tests/test_island_lighting.gd
 & $g --headless --path . --script res://tests/test_kingdom_ember_capture.gd
 & $g --headless --path . --fixed-fps 60 --script res://tests/test_kingdom_ember_block.gd -- --all
 & $g --headless --path . --script res://tests/test_mainland_editor.gd -- --real
-& $g --headless --path . --script res://tests/test_mainland_play.gd -- --real
 & $g --headless --path . --script res://tests/test_kingdom.gd
 & $g --headless --path . --script res://tests/test_kingdom_stairs.gd
 & $g --headless --path . --script res://tests/test_kingdom_depths.gd
-openspec validate add-kingdom-ember-pcg --strict
-./verify.ps1
 ```
+
+### Original integration run
 
 - The descriptor, sampled finials, rotated extents, shuffled rebuild, deletion, refusal and response checks passed. Bad version, duplicate ID, unsupported kind, mirrored frame and missing seed intentionally emit warnings. Starting Primitive crossed both doorways. Two 6 s cycles give 16 abbey, 16 cathedral and 6 chapel departures from their independent schedules.
 - Real provider checks passed for the F7 editor and the opening walk with seed 2485, including return and Water revisit. Recorded cave origin (−88, 1.407, 126) m and minimum follow distance 4.041 m. B retains responsibility for integrated visual review across terrain seeds.
-- Kingdom and kingdom_stairs passed including tour, gate and bridge. The depths return failed in test_kingdom_depths.gd:83 after collecting clay. It reached (0.011497, 0.640178, 2.853809) on the way to XZ (0, 3.93). Repeated with the original HEAD kingdom.gd and kingdom_surface.gd loaded from scratch using take_over_path. Verified the active city used both originals and reproduced the identical failure. No route, test budget or movement threshold changes.
-- Full verify stopped at doc_drift for unregistered mainland and slime_forms scripts outside A's implementation. The three Ember scripts have module entries. Focused checks ran independently.
+- Kingdom and kingdom_stairs passed including tour, gate and bridge. The [royal depths return](#royal-depths-return) failed.
+- The original full `./verify.ps1` stopped at doc_drift for unregistered mainland and slime_forms scripts. Focused checks ran independently. On `ab54d6a`, `./verify.ps1 -Quick -Spec add-kingdom-ember-pcg` passed with 119 Python tests passing and 17 skipped.
 
 ## Matched GPU evidence
 
@@ -172,4 +225,4 @@ Forward+ shell probe luminance 0.381 → 0.484 → 0.594 → 0.381. Paired pulse
 
 The Forward+ island lighting check initially sampled two sunlit patches after the change in solar azimuth. The shadow toggle showed that the rock casts toward the camera. Moved the 48 × 19 px samples to y=284 at x=460 and x=690 in the 1280 × 720 fixture. Thresholds unchanged. The shaded patch measured (0.358, 0.451, 0.525) and rose to (0.856, 0.659, 0.502) without shadows. The full GPU lighting test passed.
 
-The four missing audio translations and three unowned scripts reported in the prior rounds were resolved before the final Quick run. The separate royal depths return test was outside that run.
+The four missing audio translations and three unowned scripts reported in the prior rounds were resolved before the Quick run on `ab54d6a`. See [current results](#current-result) for the later gameplay and repository checks.

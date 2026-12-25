@@ -37,7 +37,7 @@ func setup(weather: Node) -> void:
 	var title := Label.new()
 	title.text = "Island weather"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_color_override("font_color", GMTheme.MINT)
+	GMTheme.title(title, 20)
 	top.add_child(title)
 	_button(top, "Close", hide)
 	var mode := _row()
@@ -80,7 +80,7 @@ func _fit() -> void:
 	var area := get_viewport().get_visible_rect().size
 	var px := clampi(int(area.y / 52), 13, 22)
 	theme = GMTheme.build(px)
-	add_theme_stylebox_override("panel", GMTheme.box(GMTheme.PANEL, px, px, 14, GMTheme.LINE))
+	add_theme_stylebox_override("panel", GMTheme.frame(px, px))
 	_content.add_theme_constant_override("separation", maxi(5, px / 2))
 	position = Vector2(18, 20)
 	size = Vector2(minf(area.x - 36, px * 27 + 42), minf(area.y - 40, px * 36 + 108))

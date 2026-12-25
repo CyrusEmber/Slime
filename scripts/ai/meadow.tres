@@ -1,0 +1,81 @@
+[gd_resource type="BehaviorTree" format=3]
+
+[ext_resource type="Script" path="res://scripts/ai/meadow_branch.gd" id="1_branch"]
+[ext_resource type="Script" path="res://scripts/ai/meadow_action.gd" id="2_action"]
+
+[sub_resource type="BlackboardPlan" id="Plan"]
+
+[sub_resource type="BTAction" id="reaction"]
+custom_name = "reaction"
+script = ExtResource("2_action")
+action = &"reaction"
+score = 80.0
+
+[sub_resource type="BTAction" id="warned"]
+custom_name = "warned"
+script = ExtResource("2_action")
+action = &"warned"
+score = 68.0
+
+[sub_resource type="BTAction" id="observe"]
+custom_name = "observe"
+script = ExtResource("2_action")
+action = &"observe"
+score = 60.0
+
+[sub_resource type="BTAction" id="track"]
+custom_name = "track"
+script = ExtResource("2_action")
+action = &"track"
+score = 54.0
+
+[sub_resource type="BTAction" id="greet"]
+custom_name = "greet"
+script = ExtResource("2_action")
+action = &"greet"
+score = 48.0
+
+[sub_resource type="BTAction" id="accompany"]
+custom_name = "Accompany a neighbour"
+script = ExtResource("2_action")
+action = &"accompany"
+score = 46.0
+
+[sub_resource type="BTAction" id="rest"]
+custom_name = "rest"
+script = ExtResource("2_action")
+action = &"rest"
+score = 40.0
+
+[sub_resource type="BTAction" id="roam"]
+custom_name = "roam"
+script = ExtResource("2_action")
+action = &"roam"
+score = 10.0
+
+[sub_resource type="BTAction" id="hunt"]
+custom_name = "hunt"
+script = ExtResource("2_action")
+action = &"hunt"
+score = 75.0
+
+[sub_resource type="BTAction" id="search"]
+custom_name = "Search last sighting"
+script = ExtResource("2_action")
+action = &"search"
+score = 70.0
+
+[sub_resource type="BTAction" id="notice"]
+custom_name = "Notice visitor"
+script = ExtResource("2_action")
+action = &"notice"
+score = 56.0
+
+[sub_resource type="BTComposite" id="Utility"]
+custom_name = "Highest score"
+script = ExtResource("1_branch")
+children = [SubResource("reaction"), SubResource("warned"), SubResource("observe"), SubResource("notice"), SubResource("track"), SubResource("greet"), SubResource("accompany"), SubResource("rest"), SubResource("roam"), SubResource("hunt"), SubResource("search")]
+
+[resource]
+blackboard_plan = SubResource("Plan")
+root_task = SubResource("Utility")

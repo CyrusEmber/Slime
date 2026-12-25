@@ -11,6 +11,22 @@ func _run() -> void:
 	var course := Course.new()
 	course.phase_two = true
 	root.add_child(course)
+	var language := root.get_node("Language")
+	var initial_locale := TranslationServer.get_locale()
+	language.set_language("zh_CN", false)
+	await process_frame
+	var instructions := course._status.text
+	language.set_language("en", false)
+	await process_frame
+	var translated := "WASD Move" in course._status.text and "WASD Move" not in instructions
+	language.set_language("zh_CN", false)
+	await process_frame
+	translated = translated and course._status.text == instructions
+	language.set_language(initial_locale, false)
+	if not translated:
+		push_error("Course instructions must change language without switching form.")
+		quit(1)
+		return
 	var hud := course.get_node("InventoryHUD")
 	var menu := hud.find_child("InventoryMenu", true, false) as Control
 	var energy := hud.find_child("EnergyBar", true, false) as ProgressBar

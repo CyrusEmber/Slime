@@ -43,15 +43,31 @@ func _ready() -> void:
 	add_child(_prompt)
 
 
+func firing_state() -> float:
+	if is_instance_valid(_finished) and _finished in _resources.loose:
+		return -1.0
+	return _remaining
+
+
+func restore_firing(seconds: float) -> void:
+	_remaining = maxf(0.0, seconds)
+	if seconds < 0.0:
+		_make_shell()
+
+
+func _make_shell() -> void:
+	var offset: Array = _settings.output_offset
+	_finished = _resources.add_item(
+			_settings.output, to_global(Vector3(offset[0], offset[1], offset[2])))
+
+
 func _physics_process(delta: float) -> void:
 	if not _built_in:
 		_update_fire(delta)
 	if _remaining > 0.0:
 		_remaining = maxf(0.0, _remaining - delta)
 		if _remaining <= 0.0:
-			var offset: Array = _settings.output_offset
-			_finished = _resources.add_item(
-					_settings.output, to_global(Vector3(offset[0], offset[1], offset[2])))
+			_make_shell()
 			Sounds.play_at(self, "ceramic", global_position)
 	if is_instance_valid(_finished) and _finished not in _resources.loose:
 		_finished = null
@@ -61,9 +77,9 @@ func _physics_process(delta: float) -> void:
 		_try_fire()
 	if not nearby:
 		_missing_clay = false
-	_prompt.visible = nearby
-	if nearby:
-		_update_prompt()
+	_prompt.visible = nearby and (_remaining > 0.0 or _missing_clay)
+	if _prompt.visible:
+		_prompt.text = tr("Kiln  ·  Firing %.1fs") % _remaining if _remaining > 0.0 else "Lake clay needed"
 
 
 func _try_fire() -> void:
@@ -73,17 +89,6 @@ func _try_fire() -> void:
 	if not _missing_clay:
 		_remaining = float(_settings.firing_seconds)
 		Sounds.play_at(self, "kiln", global_position)
-
-
-func _update_prompt() -> void:
-	if _remaining > 0.0:
-		_prompt.text = tr("Kiln  ·  Firing %.1fs") % _remaining
-	elif is_instance_valid(_finished):
-		_prompt.text = "E  Collect fired shell"
-	elif _missing_clay:
-		_prompt.text = "Lake clay needed"
-	else:
-		_prompt.text = "G  Fire lake clay"
 
 
 func _build_chamber() -> void:

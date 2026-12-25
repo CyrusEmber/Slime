@@ -209,9 +209,13 @@ func _blocked(bounds: Rect2, kind: String, plan: RefCounted) -> bool:
 	return false
 
 
-func reserved(at: Vector2) -> bool:
+func reserved(at: Vector2, low_cover := false) -> bool:
 	if not field or not field.RECT.has_point(at):
 		return false
+	if mainland and not low_cover:
+		for area in mainland.canopy_clearance:
+			if area.has_point(at):
+				return true
 	for site in sites:
 		if site.bounds.grow(1.0).has_point(at):
 			return true

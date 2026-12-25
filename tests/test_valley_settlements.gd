@@ -53,6 +53,10 @@ func _compare(site: Dictionary, field: Kit.Field) -> void:
 	var count := 3 if site.kind == "mill" else 2
 	_check(preview.pickups == play.pickups and play.pickups.size() == count, label + "supplies")
 	_check(preview._groups.keys() == play._groups.keys(), label + "mesh families")
+	_check(preview.trees == play.trees, label + "tree species, variants and poses")
+	if site.kind in ["mill", "timber", "pottery"]:
+		var species := preview.trees.map(func(tree): return tree.asset)
+		_check("oak" in species and "cypress" in species, label + "shade and boundary trees")
 	for key: String in preview._groups:
 		var batch: Dictionary = preview._groups[key]
 		_check(batch.poses == play._groups[key].poses and batch.tints == play._groups[key].tints,

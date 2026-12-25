@@ -60,7 +60,7 @@ class ModelBoardTest(unittest.TestCase):
 
     def test_review_media(self):
         base = self.root / 'screenshots'
-        subject = base / 'review/跳跃'
+        subject = base / 'temporary/移动/跳跃'
         for version in ('v2', 'v10', 'draft'):
             path = subject / version
             path.mkdir(parents=True)
@@ -73,16 +73,62 @@ class ModelBoardTest(unittest.TestCase):
         meta = base / 'islet/trial/meta.json'
         meta.write_text(json.dumps(dict(label='trial', baseline='base', shots=['hero', '../escape'])))
         data, images = board.scan(self.root)
-        rounds, custom = [m for m in data['models'] if m.get('gallery')]
+        rounds, temporary = [m for m in data['models'] if m.get('gallery')]
         a, b = rounds['parts'][0]['versions']
         self.assertEqual(set(a['views']), {'hero'})
         self.assertEqual(images[b['views']['hero'][0]], base / 'islet/base/hero.png')
-        versions = custom['parts'][0]['versions']
+        self.assertEqual(temporary['parts'][0]['id'], '移动/跳跃')
+        versions = temporary['parts'][0]['versions']
         self.assertEqual([v['label'] for v in versions], ['v10', 'v2'])
         self.assertTrue(all(not v['views'] and v['video'] for v in versions))
         self.assertEqual(images[versions[0]['video']], subject / 'v10/motion.mp4')
         meta.write_text(json.dumps(dict(label='trial', baseline='../base', shots=['hero'])))
-        self.assertEqual([m['name'] for m in board.scan(self.root)[0]['models'] if m.get('gallery')], ['自定义对比'])
+        self.assertEqual([m['name'] for m in board.scan(self.root)[0]['models'] if m.get('gallery')], ['临时看板'])
+
+    def test_discard_temporary_only(self):
+        base = self.root / 'screenshots'
+        for folder in ('review/demo', 'temporary/demo', 'temporary/战斗/demo', 'temporary/移动/demo'):
+            for version in ('v1-轻扑', 'v2-蓄力'):
+                path = base / folder / version
+                path.mkdir(parents=True)
+                (path / 'motion.mp4').touch()
+        http = self.enterContext(board.server(self.root))
+        threading.Thread(target=http.serve_forever, daemon=True).start()
+        self.addCleanup(http.shutdown)
+        url = f'http://127.0.0.1:{http.server_port}'
+        model = 'review-临时看板'
+
+        def remove(part, group=model, origin=url):
+            payload = json.dumps(dict(model=group, part=part)).encode()
+            request = Request(url+'/api/temporary/delete', data=payload,
+                              headers={'Content-Type': 'application/json', 'Origin': origin})
+            with urlopen(request, timeout=5) as response:
+                self.assertTrue(json.load(response))
+
+        def index():
+            with urlopen(url+'/api/index', timeout=5) as response:
+                return [m['id'] for m in json.load(response)['models']]
+
+        self.assertEqual(index(), [model])
+        extra = base / 'temporary/战斗/demo/v1-轻扑/notes.txt'
+        extra.touch()
+        for part, group, origin, status in [('战斗/demo', model, 'https://example.org', 403),
+                                            ('战斗/demo', 'review-环境', url, 409),
+                                            ('../review/demo', model, url, 409),
+                                            ('战斗/demo', model, url, 409)]:
+            with self.assertRaises(HTTPError) as error:
+                remove(part, group, origin)
+            self.assertEqual(error.exception.code, status)
+            error.exception.close()
+        self.assertTrue(extra.with_name('motion.mp4').exists())
+        extra.unlink()
+        remove('战斗/demo')
+        self.assertFalse((base/'temporary/战斗/demo').exists())
+        self.assertEqual(index(), [model])
+        remove('移动/demo')
+        self.assertEqual(index(), [])
+        self.assertTrue((base/'review/demo/v1-轻扑/motion.mp4').exists())
+        self.assertTrue((base/'temporary/demo/v2-蓄力/motion.mp4').exists())
 
     def test_shoreline_comparison_only_appears_under_environment(self):
         folder = self.root / 'screenshots/review/20261221-182527-water-shoreline'
@@ -120,15 +166,15 @@ class ModelBoardTest(unittest.TestCase):
             return board.board_data(self.root, '/api/'+route, {k: [v] for k, v in params.items()}, board.Inputs())
 
         for data, _ in (board.scan(self.root), request('index')):
-            hero, custom = data['models']
-            self.assertEqual((hero['id'], custom['id']), ('hero1', 'review-自定义对比'))
+            hero, = data['models']
+            self.assertEqual(hero['id'], 'hero1')
             self.assertFalse(hero.get('gallery'))
             helmet, effect = hero['parts']
             self.assertFalse(helmet.get('gallery'))
             self.assertEqual(effect['id'], 'game_halo')
             self.assertTrue(effect['gallery'])
         menu, _ = request('gallery', model='review-自定义对比')
-        self.assertEqual([p['id'] for p in menu['parts']], ['demo'])
+        self.assertEqual(menu['parts'], [])
         item, media = request('history', model='hero1', part='game_halo')
         self.assertEqual([v['label'] for v in item['versions']], ['v2', 'v1'])
         for row in item['versions']:
@@ -233,7 +279,7 @@ class ModelBoardTest(unittest.TestCase):
         self.assertEqual(set(item['artwork']), set(item['versions'][0]['views']) - {'剑与护手'})
         self.assertEqual(media[item['artwork']['胸甲']['art'][0]], original)
         menu, _ = request('gallery', model='review-自定义对比')
-        self.assertEqual([p['id'] for p in menu['parts']], ['demo'])
+        self.assertEqual(menu['parts'], [])
 
     def test_bgm_streams_selected_electronic_mix_only(self):
         folder = self.root / 'output/bgm/dawdreamer'
@@ -306,7 +352,7 @@ class ModelBoardTest(unittest.TestCase):
             error.exception.close()
 
     def test_video_ranges(self):
-        folder = self.root / 'screenshots/review/demo/v1'
+        folder = self.root / 'screenshots/temporary/测试/demo/v1'
         folder.mkdir(parents=True)
         second=folder.with_name('v2')
         second.mkdir()

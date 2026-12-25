@@ -3,6 +3,7 @@ extends SceneTree
 const Entry := preload("res://scenes/pcg_test.tscn")
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 const Provider := preload("res://tests/mainland_provider.gd")
+const WaypostMesh := preload("res://scripts/pcg/waypost_mesh.gd")
 var passed := true
 
 
@@ -17,6 +18,7 @@ func _check(ok: bool, label: String) -> void:
 
 
 func _landmarks(scene: Node3D, plan: Rules, playable: bool) -> void:
+	_mileposts(scene.valley_region, plan.valley.routes.posts, playable)
 	var layer: Node3D = scene.opening.layer
 	if layer is Provider:
 		return
@@ -31,6 +33,30 @@ func _landmarks(scene: Node3D, plan: Rules, playable: bool) -> void:
 	for site in world.mainland.churches:
 		var probe: Vector3 = site.frame * Vector3.UP
 		_check(not scene.weather.surfaces.exposure.exposed(probe), "interior rain cover %s play=%s" % [site.kind, playable])
+
+
+func _mileposts(region: Node3D, posts: Array[Dictionary], playable: bool) -> void:
+	var hosts := region.find_children("Waypost_*", "Node3D", false, false)
+	_check(not posts.is_empty() and hosts.size() == posts.size(), "one milepost per surveyed site")
+	for i in mini(posts.size(), hosts.size()):
+		var host: Node = hosts[i]
+		_check(host.has_node("outpost_wood_carving") and host.has_node("lamp_panes"), "carved roadside lantern")
+		_check(host.find_children("*", "StaticBody3D", false, false).size() == int(playable), "milepost physics")
+		var labels := host.find_children("*", "Label3D", false, false)
+		_check(labels.size() == 4, "two inscriptions per side")
+		if labels.size() != 4:
+			continue
+		var post := posts[i]
+		for j in 2:
+			var kind: String = post.from if j == 0 else post.to
+			var metres: int = post.back_m if j == 0 else post.ahead_m
+			var title := tr(WaypostMesh.TITLES[kind])
+			var expected := tr("%s  %d m") % [title, metres]
+			var back: Label3D = labels[j * 2]
+			var front: Label3D = labels[j * 2 + 1]
+			_check(back.text == expected and front.text == expected, "same route and distance on both faces")
+			_check(back.basis.z.is_equal_approx(-front.basis.z) and back.basis.z.dot(back.position) > 0 \
+					and front.basis.z.dot(front.position) > 0, "inscriptions face outwards")
 
 
 func _run() -> void:
@@ -51,6 +77,11 @@ func _run() -> void:
 	_check(layer != null and not current_scene.opening.responded, "preview layer")
 	_check(current_scene.valley_region.find_children("*", "CollisionShape3D", true, false).is_empty(), "preview without physics")
 	_landmarks(current_scene, plan, false)
+	var language := root.get_node("Language")
+	var original := TranslationServer.get_locale()
+	language.set_language("en" if original == "zh_CN" else "zh_CN", false)
+	_mileposts(current_scene.valley_region, plan.valley.routes.posts, false)
+	language.set_language(original, false)
 	var previous := layer.get_child(0) if not layer is Provider else null
 	ui._select(6)
 	var before := plan.valley
@@ -87,6 +118,7 @@ func _run() -> void:
 	ui._toggle_mainland()
 	await scene_changed
 	_check(not current_scene.pcg_plan.valley.mainland and not current_scene.opening.layer, "leave mainland")
+	_mileposts(current_scene.valley_region, current_scene.pcg_plan.valley.routes.posts, false)
 	if not ResourceLoader.exists(Rules.Valley.Mainland.PROVIDER):
 		ui = current_scene._poi_editor
 		ui._toggle_mainland()

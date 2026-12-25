@@ -144,7 +144,10 @@ func _loose() -> int:
 	for item in bag.loose:
 		if item.kind == "berry" and item != family.foraging.fruit and item != family.foraging.reserve:
 			total += 1
-	return total
+	# Each independent roadside bush must retain its fruit throughout the
+	# island quota test. Count releases, deaths and the fixture crop as before.
+	var roadside: Dictionary = route.get_parent().valley_region.cover.harvest
+	return total - roadside.values().count("near")
 
 
 func _berries_on_branches(group: Dictionary) -> bool:
@@ -175,11 +178,7 @@ func _oil_plot() -> void:
 	_check("oil_growing", plot.items.is_empty())
 	garden.crops.step(plot.period * 0.5)
 	_check("oil_regrown", plot.items.size() == 2 and plot.items[0] not in pair and plot.items[1] not in pair)
-	# Exercise the selector with a learned form and pay its normal rebuild cost.
 	state.water_learned = true
-	state.water_amount = state.evolution.capacity
-	for i in int(state.evolution.berry_cost):
-		_give("berry")
 	await _gm_action("water")
 	_check("oil_water", state.form_id == "water" and bag.carried.size() == 2)
 	await _gm_action("primitive")
@@ -193,7 +192,7 @@ func _source_rules() -> void:
 	var group: Dictionary = garden.crops.quotas.front()
 	var far: Node
 	for item in bag.loose:
-		if item.kind == "berry" and item != family.foraging.fruit:
+		if item.kind == "berry" and group.sockets.has(item.position):
 			far = item
 			break
 	var berry: Dictionary = family.catalog.items.berry
@@ -209,7 +208,7 @@ func _source_rules() -> void:
 	_pickup_models()
 	_check("berry_sockets", _berries_on_branches(group))
 	_check("out_of_reach", not bag.collect_nearest() and _loose() == 6)
-	var wild: Dictionary = garden.crops.plots.back()
+	var wild: Dictionary = garden.crops.plots.filter(func(p): return p.id == "fungi").front()
 	var original: Node = wild.items.front()
 	for i in bag.carry_slot_limit():
 		_give("stone")
@@ -232,7 +231,7 @@ func _source_rules() -> void:
 	# Leave a vacancy so ignoring a dropped berry would cause an extra refill.
 	var shared: Node
 	for item in bag.loose:
-		if item.kind == "berry" and item != family.foraging.fruit:
+		if item.kind == "berry" and group.sockets.has(item.position):
 			shared = item
 			break
 	_check("vacancy", bag.collect_item(shared) and bag.consume_items([shared]))
@@ -250,7 +249,7 @@ func _source_rules() -> void:
 	var plot: Dictionary = garden.crops.plots.back()
 	_check("independent_quota", plot.items.size() == 3 and _loose() == 9)
 	for item in bag.loose:
-		if item.kind == "berry" and item != family.foraging.fruit and item not in plot.items:
+		if item.kind == "berry" and group.sockets.has(item.position):
 			_check("take_shared", bag.collect_item(item))
 			break
 	_check("drop_independent", bag.collect_item(plot.items.front()) and bag.release_last())
@@ -376,7 +375,7 @@ func _bowl_and_sac() -> void:
 	_empty()
 	var child := preload("res://scripts/slime_forms/companion.gd").new()
 	family.add_child(child)
-	child.setup(state.checkpoint, 1.15, true)
+	child.setup(state.checkpoint, 1.15, 0, family.settings.initial_limit)
 	garden.feed(child, 1.2)
 	garden.feed(child, 1.2)
 	_check("partial_meal", is_equal_approx(child.volume, 1.2) and garden.nutrition == 25)
@@ -435,12 +434,18 @@ func _pickup_models() -> void:
 	_check("cargo_tiles", tiles == [1, 2, 3, 4, 5]
 			and bag._cargo_material.get_shader_parameter("cargo_atlas") is Texture2D)
 	for plot in garden.crops.plots:
-		var plant: Node3D = plot.visual.get_node("Heads")
 		var species: Dictionary = family.catalog.habitats[plot.id]
 		var model: Resource = family.catalog.plants[species.plant_id].plant_model
+		var bush: bool = plot.primary == "berry"
+		var plant: Node3D = plot.visual.get_node("Bush" if bush else "Heads")
 		_check("live_plant_" + plot.id, not plant.is_processing() and plant.base.mesh == model.bases[0])
 		for item in plot.items:
 			var view := item.get_child(1) as MeshInstance3D
+			if bush:
+				_check("wild_socket", item.freeze and item in bag.loose and view.mesh == bag.pickup_mesh("berry")
+						and plant.items.any(func(socket): return view.global_position.is_equal_approx(
+								socket.to_global(socket.mesh.get_aabb().get_center()))))
+				continue
 			var height: float = view.global_position.y + view.mesh.get_aabb().position.y - plot.at.y
 			_check("plot_mesh_" + item.kind, view.mesh == bag.pickup_mesh(item.kind)
 					and is_equal_approx(item.position.y - plot.at.y, 0.32)

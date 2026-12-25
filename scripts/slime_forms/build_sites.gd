@@ -145,6 +145,8 @@ func problem(id: String, point: Vector3) -> String:
 	for site in placed:
 		if not is_same(site, upgrade) and _overlaps(at, site.at, radius + SIZE[site.id]):
 			return "Already occupied"
+	if _overlaps(at, family.station.global_position, radius + 0.53):
+		return "Leave space for facilities"
 	if _overlaps(at, family._bowl, radius + 0.42) or _overlaps(at, family.campfire.global_position, radius + SIZE.campfire):
 		return "Leave space for facilities"
 	if _overlaps(at, family.get_parent().get_node("Kiln").global_position, radius + 0.7):
@@ -189,22 +191,30 @@ func place(id: String, point: Vector3) -> bool:
 		site.id = id
 	else:
 		placed.append(site)
+	create_node(site)
+	Sounds.play_at(self, "build", site.at)
+	return true
+
+
+func create_node(site: Dictionary, saved := {}) -> void:
+	var id: String = site.id
 	if id == "campfire":
 		var fire := Campfire.new()
 		add_child(fire)
-		fire.setup(family, point)
-		fire.toggle()
+		fire.setup(family, site.at)
+		if saved.is_empty():
+			fire.toggle()
+		else:
+			fire.restore(true, saved.lit)
 		site.node = fire
 	else:
 		site.node = model(id)
 		add_child(site.node)
 		site.node.global_position = site.at
 		if id == "mycelium_bed":
-			site.plot = garden.crops.plant_plot(garden._structures[id], point, false)
-		if id == "nutrient_pool":
+			site.plot = garden.crops.plant_plot(garden._structures[id], site.at, false, saved.get("plot", {}))
+		if id in ["bowl", "nutrient_pool"]:
 			show_food(site)
-	Sounds.play_at(self, "build", site.at)
-	return true
 
 
 func show_food(site: Dictionary) -> void:

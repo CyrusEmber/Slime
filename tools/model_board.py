@@ -15,7 +15,7 @@ if __package__:
     from . import model_catalog as catalog
     from .model_board_index import Inputs, Subject, directory
     from .model_sync import sync
-    from .review_media import HERO1_REVIEWS, galleries, hero1_reviews
+    from .review_media import HERO1_REVIEWS, TEMPORARY, TEMP_VERSION, galleries, hero1_reviews, temporary_entries
     from .model_compare import compare, layer, paired_layers
     from .model_progress import progress, review, summarize
     from .model_context import art_design, assembly_records, references
@@ -24,7 +24,7 @@ else:
     import model_catalog as catalog
     from model_board_index import Inputs, Subject, directory
     from model_sync import sync
-    from review_media import HERO1_REVIEWS, galleries, hero1_reviews
+    from review_media import HERO1_REVIEWS, TEMPORARY, TEMP_VERSION, galleries, hero1_reviews, temporary_entries
     from model_compare import compare, layer, paired_layers
     from model_progress import progress, review, summarize
     from model_context import art_design, assembly_records, references
@@ -127,6 +127,32 @@ def safe(path, root):
             return False
         path = path.parent
     return True
+
+
+def delete_temporary(root, item):
+    if not isinstance(item, dict) or item.get('model') != 'review-'+TEMPORARY or not item.get('part'):
+        raise ValueError('只可删除临时看板中的项目')
+    entry = next((path for _, path in temporary_entries(root, safe, item['part'])), None)
+    if entry is None:
+        raise ValueError('未找到临时项目')
+    # Validate the entire selection before unlinking any file. Never recursively
+    # remove unrelated files, links or nested directories.
+    versions = list(entry.iterdir())
+    media = []
+    for folder in versions:
+        if not TEMP_VERSION.fullmatch(folder.name) or not safe(folder, root) or not folder.is_dir():
+            raise ValueError('项目含有其他文件或目录，已取消删除')
+        for path in folder.iterdir():
+            if (not safe(path, root) or not path.is_file() or
+                    (path.name != 'motion.mp4' and path.suffix.lower() not in ('.png', '.jpg', '.webp'))):
+                raise ValueError('项目含有其他文件或目录，已取消删除')
+            media.append(path)
+    for path in media:
+        path.unlink()
+    for folder in versions:
+        folder.rmdir()
+    entry.rmdir()
+    return entry
 
 
 def add_galleries(root, models, shot, *, menu=False, watch=None):
@@ -565,7 +591,8 @@ class Board(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (not self.local() or self.headers.get('Origin') != 'http://' + self.headers['Host']
-                or self.headers.get('Content-Type') != 'application/json' or self.path not in ('/review', '/version', '/generate', '/api/mixes')):
+                or self.headers.get('Content-Type') != 'application/json'
+                or self.path not in ('/review', '/version', '/generate', '/api/mixes', '/api/temporary/delete')):
             return self.send_error(403)
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -575,6 +602,11 @@ class Board(BaseHTTPRequestHandler):
             with self.server.lock:
                 if self.path == '/api/mixes':
                     return self.send(mixes(self.server.root, name))
+                if self.path == '/api/temporary/delete':
+                    entry = delete_temporary(self.server.root, name)
+                    self.server.cache.clear()
+                    self.server.images = {k: p for k, p in self.server.images.items() if not p.is_relative_to(entry)}
+                    return self.send(b'true')
                 if self.path == '/generate':
                     if not isinstance(name,dict) or not all(isinstance(name.get(k),str) for k in ('model','part')):
                         return self.send_error(400)

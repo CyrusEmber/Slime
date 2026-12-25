@@ -15,7 +15,7 @@ var _walkways: Array[CollisionShape3D] = []
 func _put(shape: String, at: Vector3, size: Vector3, color: Color, family := MASONRY,
 		rotation := Basis.IDENTITY) -> void:
 	super(shape, at, size, color, family, rotation)
-	if not playable or _moving or shape == "step" or family == LAMP:
+	if not playable or _moving or shape in ["step", "ironwork"] or family == LAMP:
 		return
 	# Keep full shape faces for structural pieces, including the conical
 	# roofs and rocks. Small decorative joinery follows the city convention.
@@ -33,15 +33,21 @@ func _put(shape: String, at: Vector3, size: Vector3, color: Color, family := MAS
 
 func finish(host: Node3D, library: RefCounted) -> void:
 	attach(host)
+	Batch.attach_trees(host, trees, library, playable, preload("res://scripts/environment/island_props.gd").SHORE_MASK)
 	# Crest's second view sees the same animated batches, clipped to the
 	# viewer's side of the water. Leave the island's own materials alone.
 	if library.has_material("valley_" + TIMBER):
-		bind(host, library, "valley_", preload("res://scripts/environment/island_props.gd").SHORE_MASK)
+		var mask := preload("res://scripts/environment/island_props.gd").SHORE_MASK
+		bind(host, library, "valley_", mask)
+		_bind_buildings(host, library, mask)
 	else:
 		bind(host, library)
 	if motion.joints:
 		motion.bind(host)
-	for faces: PackedVector3Array in _fixed.values():
+	var chunks := _fixed.values()
+	if playable:
+		chunks.append_array(buildings.solid_chunks())
+	for faces: PackedVector3Array in chunks:
 		var shape := ConcavePolygonShape3D.new()
 		shape.backface_collision = true
 		shape.set_faces(faces)
@@ -50,6 +56,23 @@ func finish(host: Node3D, library: RefCounted) -> void:
 		_solid(host, collider, false)
 	for deck in _walkways:
 		_solid(host, deck, true)
+
+
+func _bind_buildings(host: Node3D, library: RefCounted, mask: int) -> void:
+	if not buildings.pool or not library.has_material("valley_kit_" + TIMBER):
+		return
+	var finishes := {}
+	for family in [TIMBER, MASONRY]:
+		finishes[buildings.pool.materials.get_material(family)] = library.get_material("valley_kit_" + family)
+	for mesh in host.get_node("Buildings").get_children():
+		mesh.layers |= mask
+		if mesh is MultiMeshInstance3D:
+			mesh.material_override = finishes[mesh.material_override]
+		elif mesh is MeshInstance3D:
+			for i in mesh.mesh.get_surface_count():
+				var mat: Material = mesh.mesh.surface_get_material(i)
+				if finishes.has(mat):
+					mesh.set_surface_override_material(i, finishes[mat])
 
 
 static func _solid(host: Node3D, collider: CollisionShape3D, deck: bool) -> void:
@@ -110,17 +133,6 @@ func _store(kind: String, at: Vector3) -> void:
 ## Open workshops use the same roof footprint for rain and shelter.
 func _cover(w: float, d: float, y: float) -> void:
 	weather_cover.append(frame * AABB(Vector3(-w * 0.5, y, -d * 0.5), Vector3(w, 0, d)))
-
-
-func _bay_posts(w: float, d: float, h: float) -> void:
-	for side: int in [-1, 1]:
-		for end: int in [-1, 1]:
-			var foot := Vector3(side * w * 0.5, 0, end * d * 0.5)
-			_wood(foot + Vector3.UP * h * 0.5, Vector3(0.24, h, 0.24), OAK)
-			_round(foot + Vector3.UP * 0.18, 0.47, 0.45, STONE)
-			_rod(foot + Vector3.UP * (h - 0.96), foot + Vector3(-side * 0.82, h, 0), 0.16)
-		_wood(Vector3(side * w * 0.5, h, 0), Vector3(0.24, 0.27, d + 0.48))
-		_wood(Vector3(0, h, side * d * 0.5), Vector3(w + 0.37, 0.25, 0.23))
 
 
 func _vent(at: Vector3, w: float, d: float, h: float, tint: Color) -> void:

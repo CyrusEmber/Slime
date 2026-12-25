@@ -5,33 +5,58 @@ extends "res://scripts/gen/kingdom_parts.gd"
 enum Goods { PRODUCE, BREAD, CLOTH, FEED }
 enum Doorstep { CASK, CAT, WASH }
 
+const Vault = preload("res://scripts/gen/kingdom_depths.gd")
+const Room = preload("res://scripts/pcg/ember/commoners_plan.gd")
+const House = preload("res://scripts/pcg/ember/house.gd")
+const WaypostMesh := preload("res://scripts/pcg/waypost_mesh.gd")
 const TERRACE := 2.45
+const WEST_RAMP_X := -2.24
+const WEST_RAMP_WIDTH := 1.48
+const STALL_WIDTH := 2.72
+const AWNING_OFFSET := 0.49
+const AWNING_LENGTH := 1.14
 const ABBEY := Vector2(-12.88, -12.95)
 const CRYPT_X := ABBEY.x + 1.62
 const CRYPT_START := ABBEY.y - 1.35
-const CRYPT_END := 0.66
-const CRYPT_FOOT := -3.15
+# Carry the slope across the turn at the crystal, ending flush on
+# the top step. The whole belly can reverse on one support surface.
+const CRYPT_END := 1.28
+const LANDING_Y := -3.9
+const CRYPT_FOOT := LANDING_Y + Vault.DAIS_TOP * Vault.VAULT_SCALE
+# A gentler final course lets the main flight clear the street soffit.
+const CRYPT_CREST := Vector3(CRYPT_X, TERRACE, CRYPT_START)
+const CRYPT_BASE := Vector3(CRYPT_X, CRYPT_FOOT, CRYPT_END)
+const CRYPT_KNEE := CRYPT_BASE + Vector3(0, 0.27, -1.5)
 const CRYPT_WIDTH := 1.76
 const CRYPT_OPENING := Rect2(CRYPT_X - CRYPT_WIDTH / 2, CRYPT_START, CRYPT_WIDTH, 4.0)
 const CRYPT_SHAFT := Rect2(CRYPT_OPENING.position, Vector2(CRYPT_WIDTH, -4.375 - CRYPT_START))
 const CRYPT_DECK := Rect2(CRYPT_OPENING.position, Vector2(CRYPT_WIDTH, -3.15 - CRYPT_START))
 const DAIS := TERRACE + 1.08
 const STREET := 0.078
+const COURT_CENTER := Vector3(-43, STREET, 4)
+const COURT_HALF := Vector2(19, 16.5)
+const COURT_GATE := 2.8
 const LIFT := 4.25
-const LANDING_Y := -3.9
 const THRESHOLD := -4.6
 const LANDING := -16.4
 const BRIDGE_RUN := 15.0
 const BRIDGE_START := 19.5
 var bridge_drop := LIFT
-var playable := false
+var courtyard_enabled := false
+var pool: Room.Furniture
+var plans := {}
+var houses: Array[House] = []
+var samples: Array[Dictionary] = []
+var porch_contacts: Array[PackedVector3Array] = []
 var forge: Transform3D
 var lanterns := PackedVector3Array()
 var hearths := PackedVector3Array()
 var ramps := PackedVector3Array()
 var stairs := PackedVector3Array()
+var _waypost_labels: Array[Dictionary] = []
 const FOUNTAIN := Vector2(1.84, 2.04)
 const WAYPOST := Vector2(2.07, 12.26)
+const GATE := Vector2(0, 9.1)
 # +Z leads out of town. Keep the bridge and throat of the barbican in line.
 const APPROACH := [Vector2(0, 19.5), Vector2(0.9, 16.2), Vector2(0.56, 14.1),
 		Vector2(-0.4, 11.74), Vector2(0, 9.72)]
@@ -58,6 +83,10 @@ func _hearth(at: Vector3, diameter: float) -> void:
 
 func build(seed_value: int, with_depths := false) -> void:
 	playable = with_depths
+	buildings.pool = pool
+	pool = buildings.library()
+	if not pool:
+		return
 	_random.seed = seed_value
 	_land()
 	_walls()
@@ -66,9 +95,9 @@ func build(seed_value: int, with_depths := false) -> void:
 	_east_court()
 	_market()
 	_trades()
-	_tenements()
+	_lane_homes(seed_value)
 	_stockyard()
-	_farms()
+	_farms(seed_value)
 	_camp()
 	_graves()
 	_watchtower()
@@ -93,6 +122,8 @@ func _land() -> void:
 	for side: int in [-1, 1]:
 		for i in 20:
 			var p := Vector3(side * 23.05, -1.88, (i - 9.5) * 1.9)
+			if courtyard_enabled and side < 0 and absf(p.z - COURT_CENTER.z) < 3.0:
+				p.y -= 2.2
 			_rock(p, Vector3(2.65, 4.6 + 0.45 * sin(i), 3.9), STONE)
 			var tuft := p + Vector3.UP * (1.52 + 0.26 * sin(i * 2.11 + side))
 			_rock(tuft, Vector3(2.32, 1.6, 3.6), MOSS)
@@ -133,7 +164,8 @@ func _land() -> void:
 	_path(Vector3(0, TERRACE - 0.01, -11.5), 40.3, 14.25, 1.55, ASH, CRYPT_OPENING if playable else Rect2())
 	if playable:
 		_stairs(Vector3(1.91, 0.095, -4.47), 1.14, TERRACE - 0.09, 12, 0.29)
-		_ramp(Vector3(-2.24, TERRACE + 0.006, -4.36), Vector3(-2.24, 0.065, 2.64), 1.48)
+		_ramp(Vector3(WEST_RAMP_X, TERRACE + 0.006, -4.36),
+				Vector3(WEST_RAMP_X, 0.065, 2.64), WEST_RAMP_WIDTH)
 	else:
 		_stairs(Vector3(0, 0.095, -4.47), 4.85, TERRACE - 0.09, 12, 0.29)
 	for side: int in [-1, 1]:
@@ -144,8 +176,8 @@ func _land() -> void:
 		for j in 13:
 			_box(Vector3((j - 6) * 1.35, 2.86, 0), Vector3(0.82, 0.61, 0.51), STONE)
 		# Leave both playable approaches clear of the tower collars.
-		_lot((3.86 if playable else 3.08) * side, -4.16)
-		_tower(1.53, 4.34, 2.04)
+		_lot(3.86 * side, -4.16)
+		_tower(1.53, 4.34, 2.04, false, STONE, 0, Vector3.BACK)
 		_standard(Vector3(0, 1.79, 0.804), 0.79)
 		_lot(-3.25 if playable and side < 0 else 2.414 * side, -1.34, 0.43)
 		_put("block", Vector3.UP * 0.354, Vector3(0.49, 0.764, 0.47), STONE)
@@ -159,7 +191,13 @@ func _land() -> void:
 			_cypress(side * (5 + j * 1.42), -5.39, 2.2 + (j % 3) * 0.57)
 		_lot(0, 0)
 		for j in 6:
-			_cypress(side * 22.15, 5 - j * 4, 3 + 1.35 * cos(j))
+			var z := 5 - j * 4
+			if courtyard_enabled and side < 0 and absf(z - COURT_CENTER.z) < 2.0:
+				# Keep the same nine canopy draws as _cypress.
+				for i in 9:
+					_random.randf()
+			else:
+				_cypress(side * 22.15, z, 3 + 1.35 * cos(j))
 	_lot(0, 0)
 
 
@@ -247,41 +285,50 @@ func _collision_ramp(a: Vector3, b: Vector3, width: float) -> void:
 			a - side, a + side, b + side, b + side, b - side, a - side]))
 
 
-func _curtain(a: Vector2, b: Vector2, h: float) -> void:
+func _curtain(a: Vector2, b: Vector2, h: float, west_gate := false) -> void:
 	var delta := b - a
 	var length := delta.length()
 	var center := (a + b) * 0.5
 	_lot(center.x, center.y, 0, -rad_to_deg(delta.angle()))
-	_box(Vector3(0, h * 0.5, 0), Vector3(length, h, 0.88), _tone(STONE))
+	var opening := Rect2()
+	if west_gate:
+		var x := center.y - COURT_CENTER.z
+		opening = Rect2(x - COURT_GATE / 2, -1, COURT_GATE, 2)
+		_box(Vector3(x, h * 5 / 6, 0), Vector3(COURT_GATE, h / 3, 0.88), STONE)
+		weather_cover.append(frame * AABB(Vector3(opening.position.x, h, -0.55), Vector3(COURT_GATE, 0, 1.1)))
+	_slab(Vector3(0, h * 0.5, 0), Vector3(length, h, 0.88), _tone(STONE), opening)
 	# Bond courses on both sides, leaving narrow shadow lines at the joints.
 	for row in 6:
 		var n := ceili(length / 1.56) + row % 2
 		for i in n:
 			var p := Vector3(((i + 0.5) / n - 0.5) * length, (row + 0.5) * h / 6, 0)
-			_box(p, Vector3(length / n - 0.023, h / 6 - 0.02, 0.96), _tone(COBBLE))
+			_slab(p, Vector3(length / n - 0.023, h / 6 - 0.02, 0.96), _tone(COBBLE),
+					opening if row < 4 else Rect2())
 	for y in [0.21, h - 0.26, h]:
-		_box(Vector3(0, y, 0), Vector3(length, 0.19, 1.14), ASH)
+		_slab(Vector3(0, y, 0), Vector3(length, 0.19, 1.14), ASH, opening if y < 1 else Rect2())
 	var merlons := ceili(length / 1.31)
 	for i in merlons:
 		var x := ((i + 0.5) / merlons - 0.5) * length
 		_box(Vector3(x, h + 0.35, 0.22), Vector3(0.74, 0.67, 0.6), STONE)
 		_box(Vector3(x, h + 0.7, 0.22), Vector3(0.81, 0.11, 0.69), ASH)
-		if i % 3 == 1:
+		if i % 3 == 1 and not (west_gate and absf(x - opening.get_center().x) < COURT_GATE / 2 + 0.21):
 			_box(Vector3(x, h * 0.48, 0), Vector3(0.41, h, 1.32), STONE)
 			_box(Vector3(x, h * 0.68, 0), Vector3(0.13, 0.78, 1.34), IRON)
 
 
-func _tower(d: float, h: float, roof: float, flag := false, tint := STONE) -> void:
-	_round(Vector3.UP * h * 0.49, d, h + 0.14, tint)
-	for y in [0.19, h - 1.97, h - 0.38, h]:
+func _tower(d: float, h: float, roof: float, flag := false, tint := STONE,
+		base_y := 0.0, exposure := Vector3.ZERO) -> void:
+	# Turrets on inhabited buildings spring from the arcade or roof, above
+	# the occupied volume. Freestanding towers still stand on the ground.
+	var bottom := base_y - (h - base_y) * 0.01 - 0.07
+	var sill := h - 1.66
+	_round(Vector3.UP * ((bottom + sill) / 2), d, sill - bottom, tint)
+	_round(Vector3.UP * (h - 0.38), d, 0.76, tint)
+	var lantern := buildings.shell(frame.translated_local(Vector3.UP * (h - 1.21)), "turret")
+	lantern.turret(d, tint, exposure.normalized())
+	for y in [base_y + 0.19, h - 1.97, h - 0.38, h]:
 		_round(Vector3.UP * y, d + 0.21, 0.19, ASH)
 	_round(Vector3.UP * (h - 0.17), d * 1.13, 0.22, STONE)
-	var base := frame
-	for i in 6:
-		var rot := Basis(Vector3.UP, (i * 2 + 0.5) * PI / 6)
-		frame = base * Transform3D(rot, rot.z * d * 0.481)
-		_lancet(Vector3(0, h - 1.21, 0), clampf(d * 0.14, 0.18, 0.42), 0.8, i % 3 == 0)
-	frame = base
 	if roof <= 0.0:
 		for i in 10:
 			var turn := Basis(Vector3.UP, i * TAU / 10)
@@ -308,29 +355,38 @@ func _walls() -> void:
 		_curtain(a, bend, 3.36)
 		_curtain(bend, b, 3.36)
 		_curtain(b, c, 3.36)
-		_curtain(c, d, 4.22)
+		_curtain(c, d, 4.22, courtyard_enabled and side < 0)
 		for p in [b, Vector2(c.x, -4.3), d]:
 			_lot(p.x, p.y)
-			_tower(2.74, 5.02 if p == b else 6.12, 0.0 if p == b else 3.7)
+			var outside := Vector3.BACK if p == b else Vector3.RIGHT * side
+			_tower(2.74, 5.02 if p == b else 6.12, 0.0 if p == b else 3.7, false, STONE, 0, outside)
 		_lot(a.x, a.y)
-		_tower(2.91, 5.95, 3.8, true)
+		_tower(2.91, 5.95, 3.8, true, STONE, 0, Vector3.BACK)
 		_standard(Vector3(0, 2.87, 1.5), 1.04)
 	_curtain(Vector2(-20, -17.45), Vector2(20, -17.45), 5.2)
-	_lot(0, 9.1)
+	_lot(GATE.x, GATE.y)
 	frame.basis = frame.basis.scaled_local(Vector3(1.52, 1.21, 1.52))
 	gate()
 	_lot(0, 0)
 
 
 ## Gable front faces +Z. Overlapping courses catch grazing light on both slopes.
-func _gable(w: float, d: float, y: float, rise: float, tint: Color, wall: Color) -> void:
+func _gable(w: float, d: float, y: float, rise: float, tint: Color, wall: Color,
+		rose := Vector2.ZERO) -> void:
 	var half := w * 0.5 + 0.29
 	var slope := Vector2(half, rise).length()
 	weather_cover.append(frame * AABB(Vector3(-half, y + 0.11, -d * 0.5 - 0.32),
 			Vector3(2.0 * half, 0, d + 0.64)))
 	var rows := ceili(slope / 0.49)
 	var pitch := atan2(rise, half)
-	_put("gable", Vector3.UP * (y + rise * 0.5), Vector3(2.0 * half, rise, d), wall)
+	if rose == Vector2.ZERO:
+		_put("gable", Vector3.UP * (y + rise * 0.5), Vector3(2.0 * half, rise, d), wall)
+	else:
+		var front := buildings.shell(frame.translated_local(Vector3.BACK * d/2), "rose")
+		front.rose_head(half, y, rise, rose.x, rose.y, wall)
+		_put("gable", Vector3(0, y + rise/2, -d/2 + 0.1), Vector3(2*half, rise, 0.2), wall)
+		var end: Transform3D = _groups[MASONRY + "_gable"].poses[-1]
+		porch_contacts.append(end * _shapes.gable.get_faces())
 	for side: int in [-1, 1]:
 		var tilt := Basis(Vector3.BACK, -side * pitch)
 		var center := Vector3(side * half * 0.5, y + 0.5 * rise, 0)
@@ -366,81 +422,87 @@ func _rose(at: Vector3, radius: float) -> void:
 func _palace() -> void:
 	_lot(0, -13.15, TERRACE)
 	_wall(Vector3(0, 0.49, 0), 14.8, 1.08, 7.7, 2)
+	_box(Vector3(0, 1.018, 0), Vector3(14.74, 0.124, 7.7), ASH)
 	_stairs(Vector3(0, 0, 3.85), 4.0, 1.08, 6, 0.33, 7.7 * 0.06)
-	# The forecourt's first paving row otherwise cuts across the terrace stairs.
+	# Stop the paving at the terrace edge across both the ramp and stairs.
 	_path(Vector3(0, 0.029, 7.35), 3.94, 5.2, 0.72, COBBLE,
-			Rect2(1.34, 8.68, 1.14, 1.3) if playable else Rect2())
+			Rect2(-1.97, 8.68, 3.94, 1.3) if playable else Rect2())
 	# Raised keep, recessed arcades, a pair of lower wings and a crown of spires.
 	for side: int in [-1, 1]:
 		_lot(4.56 * side, -13.36, DAIS)
-		_box(Vector3.UP * 2.87, Vector3(4.7, 5.78, 5.1), LIME)
-		_gable(4.73, 5.15, 5.73, 2.57, COOL, ASH)
-		_rose(Vector3(0, 6.7, 2.61), 0.62)
-		for i in 4:
-			_lancet(Vector3((i - 1.5) * 1.02, 3.94, 2.58), 0.5, 1.55, i % 2 == 0)
+		var wing := _building("wing", 4.26, 5.15, 5.73, LIME, 1 if side < 0 else 3)
+		_pitch(wing, 2.57, ASH, COOL)
 		_box(Vector3(0, 2.94, 2.77), Vector3(4.86, 0.29, 1.27), STONE)
-		_box(Vector3(0, 1.47, 2.57), Vector3(4.44, 2.77, 0.08), LEAD)
 		frame.origin.z += 3.16
-		_colonnade(4.53, 3, 1.54, ASH)
+		_gallery(4.46, 1, 1.73, ASH)
 		_lot(6.69 * side, -10.3, DAIS)
-		_tower(2.6, 7.4, 4.85, true, LIME)
+		_tower(2.6, 7.4, 4.85, true, LIME, 2.81, Vector3(side, 0, 1))
 		_standard(Vector3(0, 4.03, 1.35), 1.17)
 		_lot(3.26 * side, -15.47, DAIS)
-		_tower(3.3, 9.15, 5.84, false, ASH)
+		_tower(3.3, 9.15, 5.84, false, ASH, 5.61, Vector3.FORWARD)
 		_lot(2.23 * side, -10.42, DAIS)
-		_tower(1.76, 8.78, 4.13, false, LIME)
+		_tower(1.76, 8.78, 4.13, false, LIME, 2.83, Vector3.BACK)
 	_lot(0, -14.84, DAIS)
-	_tower(4.1, 11.48, 6.07, true, ASH)
+	_tower(4.1, 11.48, 6.07, true, ASH, 7.81, Vector3.FORWARD)
 	_lot(0, -12.35, DAIS)
-	_box(Vector3.UP * 4.05, Vector3(4.85, 8.12, 4.64), ASH)
-	_gable(4.86, 4.65, 8.02, 3.96, LEAD, LIME)
-	_rose(Vector3(0, 9.04, 2.36), 0.87)
-	for i in 3:
-		_lancet(Vector3((i - 1) * 1.09, 6.0, 2.36), 0.68, 2.58, true)
+	var keep := _building("hall", 4.86, 4.65, 8.02, ASH)
+	_pitch(keep, 3.96, LIME, LEAD)
 	_box(Vector3(0, 4.46, 2.57), Vector3(4.43, 0.27, 0.9), STONE)
-	_box(Vector3(0, 1.35, 2.37), Vector3(2.42, 2.76, 0.2), BEAM)
-	_put("gable", Vector3(0, 3.32, 2.37), Vector3(2.47, 1.52, 0.2), OAK)
 	_arch(Vector3(0, 2.06, 2.57), 1.23, 0.36, 0.47, ASH)
 	_arch(Vector3(0, 2.06, 2.7), 1.1, 0.09, 0.36, GOLD)
-	for i in 10:
-		_wood(Vector3((i - 4.5) * 0.204, 1.35, 2.5), Vector3(0.189, 2.69, 0.1), _tone(OAK))
 	for side: int in [-1, 1]:
 		_round(Vector3(side * 1.24, 1.04, 2.61), 0.38, 2.09, ASH)
 		_lantern(Vector3(side * 1.52, 2.08, 2.9))
-		_box(Vector3(0, 1.3 + side * 0.96, 2.58), Vector3(2.1, 0.115, 0.083), BRONZE)
+		keep.add("folded_door", Vector3(side * 1.47, 1.35, 2.417), Vector3(1.67, 1.25, 1), WINE)
 	_pennant(Vector3(0, 12.16, 2.6), 1.35)
 
 
 func _abbey() -> void:
 	_lot(ABBEY.x, ABBEY.y, TERRACE)
-	_sanctuary()
+	_sanctuary(LEAD, true, 5.96 - TERRACE)
 	_lot(-17.51, -10.41, TERRACE)
+	_building("bell", 2.03 * 1.21, 2.31 * 1.21, 3.9 * 1.21, STONE)
 	frame.basis = frame.basis.scaled_local(Vector3.ONE * 1.21)
-	_wall(Vector3.UP * 1.94, 2.03, 3.96, 2.31, 7)
-	_door_at_front(1.18)
 	_belfry(3.9)
 
 
-func _sanctuary(roof := LEAD, cross := true) -> void:
-	for side in [-1, 1]:
-		_box(Vector3(side * 2.67, 2.65, 0), Vector3(0.22, 5.3, 7.69), ASH)
-		_box(Vector3(side * 1.9, 2.65, 3.73), Vector3(1.76, 5.3, 0.23), ASH)
-	_box(Vector3(0, 4.49, 3.73), Vector3(2.05, 1.62, 0.23), ASH)
-	_box(Vector3(0, 2.65, -3.73), Vector3(5.56, 5.3, 0.23), ASH)
-	_box(Vector3.UP * 5.21, Vector3(5.4, 0.18, 7.55), BEAM)
-	_gable(5.54, 7.74, 5.26, 3.57, roof, LIME)
-	_rose(Vector3(0, 5.53, 3.89), 1.19)
+func _sanctuary(roof := LEAD, cross := true, parapet := 0.0) -> void:
+	# The abbey backs onto the north parapet. Its upper lights sit above
+	# the battlements. The free-standing cathedral has a full-height bay.
+	var rear_y := (parapet + 5.26) / 2 if parapet > 0 else 2.41
+	var rear_height := minf(2.42, 5.26 - parapet - 0.54)
+	var rose_y := rear_y if parapet > 0 else 3.64
+	var rose_size := minf(2.36, 5.26 - parapet - 0.42)
+	var nave := buildings.shell(frame, "nave")
+	nave.render = ASH
+	nave.light = "arched_light"
+	for side: int in [-1, 1]:
+		var turn := Basis(Vector3.UP, side * PI/2)
+		nave.frame = Transform3D(turn, turn.z * 2.78)
+		nave._strip(-3.85, 3.85, 0, 5.26, [-2.88, -0.96, 0.96, 2.88], 2.91, Vector2(0.7, 2.51))
+		nave.frame = Transform3D(Basis.IDENTITY, Vector3.BACK * 3.87)
+		nave._strip(minf(side*1.02, side*2.78), maxf(side*1.02, side*2.78), 0, 4.17,
+				[side*1.93], 2.78, Vector2(0.54, 2.25))
+		nave._panel(minf(side*1.36, side*2.78), maxf(side*1.36, side*2.78), 4.17, 5.26)
+		nave.frame = Transform3D(Basis(Vector3.UP, PI), Vector3.FORWARD * 3.87)
+		nave._strip(minf(side*1.18, side*2.78), maxf(side*1.18, side*2.78), 0, 5.26,
+				[side*1.83], rear_y, Vector2(0.59, rear_height))
+	nave.light = "rose_light"
+	nave._strip(-1.18, 1.18, 0, 5.26, [0.0], rose_y, Vector2.ONE * rose_size)
+	nave.frame = Transform3D(Basis.IDENTITY, Vector3.BACK * 3.87)
+	nave._panel(-1.02, 1.02, 3.68, 4.17)
+	nave.frame = Transform3D.IDENTITY
+	_gable(5.54, 7.74, 5.26, 3.57, roof, LIME, Vector2(5.53, 2.72))
 	_arch(Vector3(0, 1.94, 4.03), 1.19, 0.29, 0.61, STONE)
 	_arch(Vector3(0, 1.94, 4.28), 1.06, 0.12, 0.26, ASH)
 	var seed_state := _random.state
-	_nave()
+	_nave(nave)
 	_random.state = seed_state
 	if cross:
 		_box(Vector3(0, 8.96, 4.02), Vector3(0.15, 1.66, 0.14), GOLD)
 		_box(Vector3(0, 9.19, 4.02), Vector3(0.93, 0.16, 0.14), GOLD)
 	for side: int in [-1, 1]:
 		_round(Vector3(side * 1.18, 0.99, 4.08), 0.34, 2.03, STONE)
-		_lancet(Vector3(side * 1.93, 2.86, 3.9), 0.43, 2.43, true)
 		_lantern(Vector3(side * 1.38, 1.5, 4.37))
 		_pinnacle(Vector3(side * 2.67, 5.72, 3.92), 1.65)
 		var base := frame
@@ -449,28 +511,20 @@ func _sanctuary(roof := LEAD, cross := true) -> void:
 		for i in 5:
 			_box(Vector3((i - 2) * 1.92, 2.79, 0), Vector3(0.43, 5.62, 0.64), STONE)
 			_box(Vector3((i - 2) * 1.92, 0.94, 0.21), Vector3(0.61, 1.91, 0.69), COBBLE)
-			if i < 4:
-				_lancet(Vector3((i - 1.5) * 1.92, 2.97, 0), 0.7, 2.73, true)
 		frame = base
 
 
-func _nave() -> void:
+func _nave(nave: Buildings.House) -> void:
 	# Keep a straight aisle and a turning bay on the right of the altar.
 	_box(Vector3(0, 0.019, 0.73), Vector3(1.32, 0.022, 5.91), WINE)
-	_rose(Vector3(0, 3.64, -3.56), 1.05)
 	_box(Vector3(0, 0.46, -3.06), Vector3(1.78, 0.91, 0.75), STONE)
 	_box(Vector3(0, 0.94, -3.06), Vector3(2.04, 0.14, 0.89), LIME)
 	_box(Vector3(0, 0.56, -2.66), Vector3(0.09, 0.55, 0.06), GOLD)
 	_box(Vector3(0, 0.65, -2.66), Vector3(0.41, 0.09, 0.06), GOLD)
 	for i in 3:
-		var z := 2.43 - i * 1.29
-		_wood(Vector3(-1.68, 0.4, z), Vector3(1.44, 0.11, 0.49), OAK)
-		_wood(Vector3(-1.68, 0.62, z + 0.22), Vector3(1.44, 0.1, 0.11), EDGE)
-		for side in [-1, 1]:
-			_wood(Vector3(-1.68 + side * 0.61, 0.35, z), Vector3(0.12, 0.68, 0.52))
+		nave.add("pew", Vector3(-1.68, 0.012, 2.43 - i * 1.29), Vector3.ONE, EDGE)
 	for side: int in [-1, 1]:
 		_box(Vector3(0.61 * side, 0.032, 0.73), Vector3(0.04, 0.012, 5.91), GOLD)
-		_lancet(Vector3(side * 1.7, 2.41, -3.57), 0.57, 2.42, true)
 		_lantern(Vector3(side * 0.74, 1.23, -3.05))
 		for z in [-2.55, 0.0, 2.55]:
 			_wood(Vector3(side * 2.48, 2.55, z), Vector3(0.17, 5.1, 0.19))
@@ -480,11 +534,11 @@ func _nave() -> void:
 		return
 	var base := frame
 	_lot(CRYPT_X, CRYPT_START, TERRACE)
-	var run := CRYPT_END - CRYPT_START
-	var drop := TERRACE - CRYPT_FOOT
-	var slope := Basis(Vector3.RIGHT, atan2(drop, run))
-	var mid := Vector3(0, -drop / 2, run / 2)
-	_ramp(frame.origin, frame * (mid * 2), CRYPT_WIDTH)
+	var descent := CRYPT_KNEE - CRYPT_CREST
+	var slope := Basis(Vector3.RIGHT, atan2(-descent.y, descent.z))
+	var mid := descent / 2
+	_ramp(CRYPT_CREST, CRYPT_KNEE, CRYPT_WIDTH)
+	_ramp(CRYPT_KNEE, CRYPT_BASE, CRYPT_WIDTH)
 	var span := CRYPT_OPENING.size.y
 	_box(Vector3(-0.94, 0.34, span / 2), Vector3(0.12, 0.68, span), STONE)
 	_wood(Vector3(-0.94, 0.71, span / 2), Vector3(0.16, 0.1, span), EDGE)
@@ -495,12 +549,18 @@ func _nave() -> void:
 	frame = base
 
 
-func _door_at_front(z: float) -> void:
-	var base := frame
-	frame = frame.translated_local(Vector3.BACK * z)
-	frame.basis = frame.basis.scaled_local(Vector3.ONE * 1.37)
-	_door(false)
-	frame = base
+func _gallery(length: float, side_bays: int, h: float, tint: Color) -> void:
+	# Reserve a wider central arch. The other bays share the remaining span.
+	var pitch := (length/2 - 1.08) / side_bays
+	_arch(Vector3.UP * (h - 0.18), 1.08, 0.196, 0.38, tint)
+	for side: int in [-1, 1]:
+		for i in side_bays + 1:
+			var x := (1.08 + i*pitch) * side
+			_round(Vector3(x, h/2, 0), 0.332, h, tint)
+			for y in [0.14, h - 0.14]:
+				_box(Vector3(x, y, 0), Vector3(0.444, 0.28, 0.442), ASH)
+			if i < side_bays:
+				_arch(Vector3(x + side*pitch/2, h - 0.08, 0), pitch/2, 0.212, 0.4, tint, 6)
 
 
 func _east_court() -> void:
@@ -508,27 +568,26 @@ func _east_court() -> void:
 	var rise := 1.34
 	_lot(13.6, -13.96, TERRACE)
 	_wall(Vector3.UP * (rise * 0.5), 10.62, rise, 5.75, 3, COBBLE)
+	_box(Vector3(0, rise - 0.06, 0.13), Vector3(10.64, 0.12, 6.01), ASH)
 	_stairs(Vector3(2.68, 0, 2.88), 1.79, rise, 6, 0.244, 2.88 - 5.75 * 0.44)
 	_lot(13.6, -14.74, TERRACE + rise)
-	_box(Vector3.UP * 2.43, Vector3(8.3, 4.86, 3.92), PARCHMENT)
-	_gable(8.25, 3.95, 4.8, 2.17, Color("854736"), LIME)
-	for i in 7:
-		_lancet(Vector3((i - 3) * 1.15, 3.44, 2), 0.54, 1.27, i % 3 == 1)
+	var manor := _building("manor", 8.25, 3.95, 4.8, PARCHMENT)
+	_pitch(manor, 2.17, LIME, Color("854736"))
 	_box(Vector3(0, 2.68, 2.31), Vector3(8.6, 0.26, 1.22), ASH)
-	_door_at_front(2.03)
-	frame.origin.z += 2.68
-	_colonnade(7.85, 5, 1.43, STONE)
+	frame.origin.z += 2.447
+	_gallery(7.85, 2, 1.56, STONE)
 	for side: int in [-1, 1]:
 		_lot(13.6 + side * 4.15, -12.85, TERRACE + rise)
-		_tower(1.95, 5.61, 2.94, false, LIME)
-		_lot(13.6 + side * 1.59 - 1.82, -11.59, TERRACE + rise)
-		_box(Vector3.UP * 0.22, Vector3(2.79, 0.43, 0.9), STONE)
-		for i in 5:
-			_rock(Vector3((i - 2) * 0.51, 0.62, 0), Vector3(1.01, 0.91, 0.79), MOSS)
+		_tower(1.95, 5.61, 2.94, false, LIME, 2.65)
+	# The hedge terminates before the central arch. Leave the right side
+	# entirely open to the return from the stair landing.
+	_lot(10.91, -11.59, TERRACE + rise)
+	_box(Vector3.UP * 0.22, Vector3(2.44, 0.43, 0.81), STONE)
+	for i in 4:
+		_rock(Vector3((i - 1.5) * 0.51, 0.62, 0), Vector3(1.01, 0.91, 0.79), MOSS)
 	_lot(11.25, -7.74, TERRACE)
-	_box(Vector3.UP * 1.85, Vector3(5.27, 3.71, 3.4), STONE)
-	_gable(5.26, 3.39, 3.68, 2.47, SLATE, ASH)
-	_door_at_front(1.73)
+	var armoury := _building("armoury", 5.26, 3.39, 3.68, STONE)
+	_pitch(armoury, 2.47, ASH, SLATE)
 	for side: int in [-1, 1]:
 		_standard(Vector3(side * 1.76, 2.38, 1.87), 1.16, LEAD)
 		_beam(Vector3(side * 0.85, 3.79, 1.86), Vector3(-side * 1.05, 5.38, 1.86), 0.16, 0.2, IRON, MASONRY)
@@ -554,40 +613,148 @@ func _shield(p: Vector3) -> void:
 	_box(p + Vector3(0, 0.15, 0.055), Vector3(0.8, 0.09, 0.06), GOLD)
 
 
-func _home(w: float, d: float, h: float, tint: Color, roof: Color, chimney := true) -> void:
+func _record_home(id: String, plan: Room) -> void:
+	plan.pose = frame
+	var home := House.new()
+	home.id = id
+	houses.append(home)
+	plans[id] = plan
+	for item in plan.furniture:
+		var sample: Dictionary = item.duplicate()
+		sample.lot = id
+		sample.transform = frame * item.transform
+		sample.box = frame * item.box
+		samples.append(sample)
+
+
+func attach(host: Node3D) -> void:
+	super.attach(host)
+	if not houses.is_empty():
+		var glass := House.glazing()
+		for home in houses:
+			home.attach(host, pool.materials, glass)
+	WaypostMesh.attach_labels(host, _waypost_labels)
+	if not samples.is_empty():
+		pool.attach(host, samples)
+
+
+func solid_chunks() -> Array[PackedVector3Array]:
+	var chunks := super.solid_chunks()
+	chunks.append_array(buildings.solid_chunks())
+	# The city collects box and shaft proxies in bulk. The carved post
+	# has its own closed mesh. Its glass and fittings remain decorative.
+	if _shapes.has("carving"):
+		for pose: Transform3D in _groups[TIMBER + "_carving"].poses:
+			chunks.append(pose * _shapes.carving.get_faces())
+	for home in houses:
+		chunks.append(home.pose * home.contacts)
+	chunks.append_array(porch_contacts)
+	if not samples.is_empty():
+		chunks.append_array(pool.contacts(samples))
+	return chunks
+
+
+func _shell(plan: Room, tint: Color, roof: Color) -> void:
+	var home := houses[-1]
+	var w := plan.width
+	var d := plan.depth
+	home.build(plan, home.id, tint, roof)
 	_frontage(w, d)
-	var base := frame
-	_box(Vector3.UP * h * 0.5, Vector3(w, h, d), tint)
-	_box(Vector3.UP * 0.26, Vector3(w + 0.16, 0.55, d + 0.16), STONE)
-	for face in 4:
-		var turn := Basis(Vector3.UP, face * PI / 2)
-		var width := w if face % 2 == 0 else d
-		frame = base * Transform3D(turn, turn.z * (d if face % 2 == 0 else w) * 0.5)
-		for side: int in [-1, 1]:
-			_wood(Vector3(side * (width * 0.5 - 0.03), h * 0.5, 0), Vector3(0.18, h, 0.185))
-			_beam(Vector3(side * (width * 0.5 - 0.08), h - 0.99, 0.06),
-					Vector3(side * (width * 0.5 - 0.82), h - 0.09, 0.06), 0.135, 0.145)
-		_wood(Vector3(0, h - 0.09, 0), Vector3(width, 0.19, 0.24))
-		if h > 3.6:
-			_wood(Vector3(0, 2.08, 0), Vector3(width + 0.12, 0.2, 0.29))
-			for j in 3:
-				_lancet(Vector3((j - 1) * width * 0.262, 0.5 * (h + 2.03), 0), 0.45, 0.83, (j + face) % 3 == 0)
-		if face == 0:
-			_door(false)
-			_lantern(Vector3(0.68, 1.37, 0.34))
-		else:
-			for j in 2:
-				_lancet(Vector3((j - 0.5) * width * 0.47, 1.17, 0), 0.47, 0.71, j == 1)
-		if face % 2 == 0:
-			_wood(Vector3(0, h + w * 0.21, 0.06), Vector3(0.14, w * 0.57, 0.21), OAK)
-			_window(Vector3(0, h + w * 0.16, 0.15), face == 0)
-	frame = base
-	_gable(w, d, h - 0.02, w * 0.57, roof, tint)
-	if chimney:
-		var p := Vector3(w * 0.24, h + w * 0.4, -d * 0.28)
-		_box(p, Vector3(0.51, 0.65 * w, 0.6), STONE)
-		_box(p + Vector3.UP * w * 0.31, Vector3(0.64, 0.18, 0.72), ASH)
-		_round(p + Vector3.UP * w * 0.355, 0.37, 0.24, OAK)
+	var lamp := Vector3(1.09, 1.64, d * 0.5 + 0.34)
+	_lantern(lamp)
+	var cage := Transform3D(Basis.from_scale(Vector3(0.245, 0.367, 0.245)), lamp)
+	porch_contacts.append(frame * cage * _shapes.box.get_faces())
+	var half := w / 2 + 0.29
+	weather_cover.append(frame * AABB(Vector3(-half, plan.height + 0.09, -d / 2 - 0.32),
+			Vector3(2 * half, 0, d + 0.64)))
+	# Preserve the original door plank and roof course draws for subsequent lots.
+	var rows := ceili(Vector2(half, w * 0.57).length() / 0.49)
+	for i in 6 + 2 * rows:
+		_random.randf()
+
+
+func _lane_homes(detail: int) -> void:
+	# Keep a continuous alley between the uphill pair, aligned with the high house.
+	const ALLEY := -15.27
+	const GAP := 1.84
+	var previous := _random
+	_random = RandomNumberGenerator.new()
+	_random.seed = hash([detail, "Inn Lane"])
+	var cap_key := MASONRY + "_cap"
+	var first_basin: int = _groups[cap_key].poses.size() if _groups.has(cap_key) else 0
+	var pins := {}
+	for id: String in ["uphill", "west", "east", "rear", "corner"]:
+		var layout := RandomNumberGenerator.new()
+		layout.seed = hash([detail, id, "shell"])
+		var w := layout.randf_range(3.02, 3.08)
+		var d := layout.randf_range(2.13, 2.21)
+		var h := layout.randf_range(3.05, 3.32)
+		var x := ALLEY
+		var z := -2.42
+		var angle := 0.0
+		var roof := LEAD
+		var doorstep := Doorstep.CASK
+		match id:
+			"uphill":
+				w = layout.randf_range(3.78, 3.89)
+				d = layout.randf_range(2.54, 2.65)
+				h = layout.randf_range(4.02, 4.23)
+			"west", "east":
+				var side := -1 if id == "west" else 1
+				x += side * (GAP + w) / 2
+				z = 1.12 if side < 0 else 1.42
+				if side > 0:
+					d = layout.randf_range(2.63, 2.69)
+				roof = OAK if side < 0 else STONE
+				doorstep = Doorstep.CASK if side < 0 else Doorstep.CAT
+			"rear":
+				# Follow the splayed curtain. Keep the back wall ahead of the round tower.
+				x = -16.58
+				z = 5.95
+				angle = 164.0
+				w = layout.randf_range(3.72, 3.76)
+				d = layout.randf_range(2.16, 2.2)
+				roof = SLATE
+				doorstep = Doorstep.WASH
+			"corner":
+				x = -12.43
+				z = 6.98
+				angle = 171.0
+				w = layout.randf_range(3.49, 3.56)
+				d = layout.randf_range(2.37, 2.49)
+				roof = OAK
+		_lot(x, z, STREET, angle + layout.randf_range(-1.4, 1.4))
+		var plan := Room.new()
+		if not plan.build(pool, detail, id, w, h, false, d):
+			push_error("seed=%d Inn Lane lot=%s: cannot furnish room" % [detail, id])
+			continue
+		_record_home(id, plan)
+		_shell(plan, _tone(LIME if id == "uphill" else EDGE), _tone(roof))
+		if id != "uphill":
+			pins[id] = _dress_cottage(w, d, h, doorstep)
+	_lot(0, 0)
+	if pins.size() == 4:
+		_swag(pins.east, pins.corner, true)
+		_swag(pins.west, pins.rear, true)
+	_tub(Vector3(-10.72, STREET, 5.76), 0.438)
+	# The street collision pass skips the tapered wash tubs and planters.
+	if _groups.has(cap_key):
+		var basins: Dictionary = _groups[cap_key]
+		for i in range(first_basin, basins.poses.size()):
+			porch_contacts.append(basins.poses[i] * basins.mesh.get_faces())
+	_random = previous
+
+
+func _shop(role: String, w: float, d: float, h: float, tint: Color, roof: Color) -> void:
+	_frontage(w, d)
+	var model := _building(role, w, d, h, tint)
+	_pitch(model, w * 0.57, tint, roof)
+	if role == "tavern":
+		model.add("chimney", Vector3(w * 0.24, h + w * 0.4, -d * 0.28))
+	_lantern(Vector3(1.069, 1.71, d * 0.5 + 0.32))
+	# Keep the rest of the district independent of the replaced door and roof.
+	for i in 6 + 2 * ceili(Vector2(w/2 + 0.29, w * 0.57).length() / 0.49):
+		_random.randf()
 
 
 func _market() -> void:
@@ -595,6 +762,11 @@ func _market() -> void:
 	_lot(-5.28, 6.26, STREET, 67)
 	_stall(WINE, Goods.PRODUCE)
 	_lot(-3.78, 0.27, STREET, 26)
+	if playable:
+		# Reserve the whole west ramp before fitting the rotated bread stall.
+		var depth := AWNING_OFFSET + AWNING_LENGTH * 0.5
+		var overhang := absf(frame.basis.x.x) * STALL_WIDTH * 0.5 + absf(frame.basis.z.x) * depth
+		frame.origin.x = minf(frame.origin.x, WEST_RAMP_X - WEST_RAMP_WIDTH * 0.5 - overhang)
 	_stall(PINE, Goods.BREAD)
 	_figure(Vector3(0.41, 0, 1.59), 173, COOL, Pose.SHOP, 0.96)
 	_lot(3.55, 5.91, STREET, -104)
@@ -634,7 +806,7 @@ func _market() -> void:
 func _tavern() -> void:
 	# A two-storey tavern with a projecting mug sign and barrels outside.
 	_lot(-8.6, -1.5, STREET, 12)
-	_home(5.3, 3.76, 4.32, Color("c79567"), Color("884c39"))
+	_shop("tavern", 5.3, 3.76, 4.32, Color("c79567"), Color("884c39"))
 	_wood(Vector3(1.82, 2.57, 2.66), Vector3(0.17, 0.18, 1.77))
 	_wood(Vector3(1.82, 1.97, 3.36), Vector3(1.23, 1.14, 0.16), OAK)
 	_box(Vector3(1.76, 1.98, 3.46), Vector3(0.52, 0.64, 0.087), GOLD)
@@ -643,21 +815,21 @@ func _tavern() -> void:
 	_box(Vector3(2.065, 1.98, 3.51), Vector3(0.125, 0.24, 0.055), OAK)
 	# Clear the threshold between the casks and the hanging sign.
 	for j in 2:
-		_barrel(Vector3(-1.91 + 0.767 * j, 0, 2.39))
+		_barrel(Vector3(-2.21 + 0.767 * j, 0, 2.39))
 	for i in 3:
 		var x := (i - 1) * 1.386
 		for side: int in [-1, 1]:
-			_wood(Vector3(x + side * 0.449, 3.154, 2.003), Vector3(0.301, 0.955, 0.063), PINE,
-					Basis(Vector3.UP, side * -0.364))
+			buildings.models[-1].add("shutter", Vector3(x + side * 0.536, 3.19, 1.968),
+					Vector3.ONE, PINE, Basis(Vector3.UP, side * -0.21))
 		_planter(Vector3(x, 2.56, 2.141), 1.11, WINE.lightened(0.12) if i != 1 else GOLD)
-	_wood(Vector3(-0.8, 1.95, 2.51), Vector3(3.42, 0.12, 1.47), WINE, Basis(Vector3.RIGHT, 0.26))
+	_wood(Vector3(-0.78, 2.292, 2.51), Vector3(3.57, 0.12, 1.47), WINE, Basis(Vector3.RIGHT, 0.26))
 	for i in 13:
-		_put("gable", Vector3(-0.8 + (i - 6) * 0.26, 1.69, 3.206), Vector3(0.26, 0.17, 0.061),
+		_put("gable", Vector3(-0.78 + (i - 6) * 0.275, 2.031, 3.206), Vector3(0.275, 0.17, 0.061),
 				WINE if i % 3 else GOLD, MASONRY, Basis(Vector3.BACK, PI))
-	for x in [-2.37, 0.78]:
-		_wood(Vector3(x, 0.88, 3.13), Vector3(0.11, 1.76, 0.11))
-	_tub(Vector3(1.127, 0, 2.97), 0.53, true)
-	_stack(Vector3(1.975, 0, 2.4))
+	for x in [-2.45, 0.938]:
+		_wood(Vector3(x, 1.057, 3.13), Vector3(0.11, 2.114, 0.11))
+	_tub(Vector3(1.37, 0, 2.97), 0.53, true)
+	_stack(Vector3(2.19, 0, 2.35))
 	_lot(-9.12, 5.92, STREET, -20)
 	_patio_table()
 	_figure(Vector3(-0.919, 0, 0.607), 115, WINE, Pose.DRINK, 1.03)
@@ -687,7 +859,7 @@ func _stall(color: Color, goods: Goods) -> void:
 			_wood(Vector3(x, h * 0.5, side * 0.67), Vector3(0.12, h, 0.12), OAK)
 		_wood(Vector3(x, hem - 0.036, 0), Vector3(0.12, 0.13, 1.68))
 	var stripes := 5 if goods == Goods.BREAD else 9
-	var w := 2.72 / stripes
+	var w := STALL_WIDTH / stripes
 	for i in stripes:
 		var stripe := color if i % 2 == 0 else PARCHMENT
 		var x := (i - (stripes - 1) * 0.5) * w
@@ -696,7 +868,7 @@ func _stall(color: Color, goods: Goods) -> void:
 					stripe if goods == Goods.CLOTH else MOSS, Basis(Vector3.RIGHT, 0.301))
 		else:
 			for side: int in [-1, 1]:
-				_box(Vector3(x, hem + 0.26, side * 0.49), Vector3(w + 0.003, 0.078, 1.14),
+				_box(Vector3(x, hem + 0.26, side * AWNING_OFFSET), Vector3(w + 0.003, 0.078, AWNING_LENGTH),
 						stripe, Basis(Vector3.RIGHT, 0.486 * side))
 		_box(Vector3(x, hem - 0.086, 0.98), Vector3(w, 0.211, 0.058), stripe)
 		if not lean_to:
@@ -739,12 +911,10 @@ func _trades() -> void:
 	forge = frame.translated_local(Vector3(1.08, 0.21, 1.27))
 	_frontage(5.28, 3.24)
 	_gable(5.28, 3.24, 3.02, 1.91, LEAD, OAK)
-	for x in [-2.43, 2.43]:
-		for z in [-1.39, 1.39]:
-			_wood(Vector3(x, 1.54, z), Vector3(0.25, 3.08, 0.26))
-	_box(Vector3(0, 1.47, -1.4), Vector3(5.15, 3.02, 0.26), STONE)
+	var smithy := _building("smithy", 4.86, 2.78, 3.02, STONE)
 	_wall(Vector3(1.08, 1.22, 0), 2.1, 2.47, 1.95, 6)
-	_box(Vector3(1.08, 1.16, 0.997), Vector3(1.32, 1.27, 0.08), DARK)
+	# This thin face must meet the opening even on rotated lots.
+	smithy.add("block", Vector3(1.08, 1.16, 0.997), Vector3(1.32, 1.27, 0.08), DARK)
 	_arch(Vector3(1.08, 1.17, 1.13), 0.76, 0.22, 0.25, STONE, 5)
 	_box(Vector3(1.08, 0.43, 1.15), Vector3(1.85, 0.42, 1.21), IRON)
 	_hearth(Vector3(1.08, 0.62, 1.29), 0.88)
@@ -779,26 +949,19 @@ func _trades() -> void:
 	_put("box", Vector3(-0.74, 1.253, 1.96), Vector3(0.125, 0.055, 0.327), EMBER, LAMP)
 	# Warehouse doors, winch and loaded pallets.
 	_lot(15.48, -1.47, STREET, 5)
-	_home(6.49, 4.32, 3.1, OAK, COOL, false)
-	for side: int in [-1, 1]:
-		var x: float = side * 0.88
-		_wood(Vector3(x, 1.32, 2.44), Vector3(1.73, 2.66, 0.23), EDGE)
-		_beam(Vector3(x - 0.82, 0.18, 2.59), Vector3(x + 0.82, 2.48, 2.59), 0.16, 0.11)
-		_beam(Vector3(x + 0.82, 0.18, 2.59), Vector3(x - 0.82, 2.48, 2.59), 0.16, 0.11)
-	_wood(Vector3(0, 4.86, 3.29), Vector3(0.19, 0.19, 2.49))
-	_wood(Vector3(0, 3.78, 4.4), Vector3(0.043, 2.12, 0.044), GOLD)
-	_crate(Vector3(0, 1.89, 4.4), 0.92)
+	_shop("warehouse", 6.49, 4.32, 3.1, OAK, COOL)
+	# Suspend the hoist over the pallets, outside the loading aisle.
+	_wood(Vector3(-1.43, 4.72, 3.29), Vector3(0.19, 0.19, 2.49))
+	_wood(Vector3(-1.43, 3.91, 4.4), Vector3(0.043, 1.62, 0.044), GOLD)
+	_crate(Vector3(-1.43, 2.21, 4.4), 0.92)
 	for i in 3:
 		_crate(Vector3(-1.53 - (i % 2) * 0.82, floorf(i / 2.0) * 0.77, 2.72), 0.77)
 	for x in [1.99, 2.86]:
 		_barrel(Vector3(x, 0, 2.79))
 
 
-func _cottage(x: float, z: float, angle: float, w: float, d: float, height: float, roof: Color,
-		doorstep := Doorstep.CASK) -> Vector3:
-	_lot(x, z, STREET, angle + _random.randf_range(-1.7, 1.7))
-	_home(w, d, height, _tone(EDGE), roof, height > 2.1)
-	var side := 1 if z < 4.0 else -1
+func _dress_cottage(w: float, d: float, height: float, doorstep: Doorstep) -> Vector3:
+	var side := 1 if frame.origin.z < 4.0 else -1
 	var pitch := atan2(w * 0.57, w * 0.5 + 0.29)
 	for j in 4:
 		var u := w * (0.36 - j * 0.063)
@@ -812,26 +975,14 @@ func _cottage(x: float, z: float, angle: float, w: float, d: float, height: floa
 			_tabby(_barrel(corner, 0.54))
 		Doorstep.CASK:
 			_barrel(corner, 0.54)
-	_planter(Vector3(0, height + w * 0.16 - 0.49, d * 0.5 + 0.312), 1.08)
+	var box := Vector3(0, height + w * 0.16 - 0.49, d * 0.5 + 0.312)
+	houses[-1].planter(box)
+	_blooms(box + Vector3.UP * 0.095, 0.86, GOLD)
 	if height > 2.3:
 		_tub(Vector3(w * 0.33, 0, d * 0.5 + 0.29), 0.473, true)
 	var pin := Vector3(w * 0.281, height + 0.392, d * 0.5 + 0.584)
 	_wood(pin + Vector3.FORWARD * 0.26, Vector3(0.09, 0.096, 0.66), OAK)
 	return frame * pin
-
-
-func _tenements() -> void:
-	# One shared courtyard opens behind the two cottages on the uphill bend.
-	_lot(-16.68, -2.21, STREET, 6)
-	_home(3.57, 2.65, 4.11, LIME, LEAD)
-	var west := _cottage(-17.24, 1.21, -12, 2.67, 2.14, 2.12, OAK)
-	var east := _cottage(-13.41, 1.62, 17, 2.76, 2.24, 2.56, STONE, Doorstep.CAT)
-	var rear := _cottage(-16.14, 6.57, 151, 2.47, 2.06, 2.78, SLATE, Doorstep.WASH)
-	var corner := _cottage(-12.55, 6.99, 110, 2.75, 2.39, 1.96, OAK)
-	_lot(0, 0)
-	_swag(east, corner, true)
-	_swag(west, rear, true)
-	_tub(Vector3(-10.72, STREET, 5.76), 0.438)
 
 
 func _stockyard() -> void:
@@ -900,17 +1051,45 @@ func _stockyard() -> void:
 		_bale(Vector3((i - 0.5) * 1.01, 0, 1.95))
 
 
-func _farms() -> void:
+## The valley subclass uses the same batches and collects collision at
+## insertion time. Only the wood should contribute to either physics path.
+func _mount_waypost(model: WaypostMesh) -> void:
+	for item in model.labels:
+		item.pose = frame * item.pose
+		_waypost_labels.append(item)
+	lanterns.append(frame * model.light)
+	_post_piece("ironwork", model.metal, MASONRY)
+	_post_piece("panes", model.glass, LAMP)
+	_post_piece("carving", model.wood, TIMBER, WaypostMesh.STOCK)
+
+
+func _post_piece(key: String, surface: SurfaceTool, family: String, size := Vector3.ONE) -> void:
+	surface.index()
+	_shapes[key] = surface.commit()
+	_put(key, Vector3.ZERO, size, Color.WHITE, family)
+
+
+func _gate_waypost(seed_value: int) -> void:
+	# APPROACH starts at the south bridge and ends at the paved gate ramp.
+	# Measure from the nearest station on the road, not across the verge.
+	var road := lane(APPROACH)
+	var station := road.get_closest_offset(WAYPOST)
+	var tangent := road.sample_baked_with_rotation(station).x
+	var to_gate: float = road.get_baked_length() - station + APPROACH[-1].distance_to(GATE)
+	var model := WaypostMesh.new()
+	model.build_milepost({"from": "bridge", "back_m": roundi(station),
+			"to": "gate", "ahead_m": roundi(to_gate)}, seed_value)
+	_lot(WAYPOST.x, WAYPOST.y, 0, -rad_to_deg(tangent.angle()))
+	_mount_waypost(model)
+
+
+func _farms(seed_value: int) -> void:
 	_shade_tree(-2.68, 17.38, 0.933, 0.0)
 	_lot(-2.55, 13.48, 0, -9)
 	_cart(true)
 	_lot(-1.017, 13.408, 0.018, 162)
 	_figure(Vector3.ZERO, 0, COOL, Pose.COURIER)
-	_lot(WAYPOST.x, WAYPOST.y, 0, -11)
-	_wood(Vector3(0, 1.42, 0), Vector3(0.162, 2.91, 0.163), OAK)
-	_wood(Vector3(-0.15, 2.417, 0), Vector3(1.27, 0.267, 0.121), EDGE)
-	_wood(Vector3(0.201, 2.087, 0), Vector3(1.05, 0.266, 0.124), OAK, Basis(Vector3.UP, 0.321))
-	_lantern(Vector3(0, 1.627, 0.345))
+	_gate_waypost(seed_value)
 	_tuft(Vector3(0.144, 0, 0.126))
 	_lot(0, 0)
 	for field in [Vector2(-17.98, 14.43), Vector2(-5.692, 14.89), Vector2(-11.55, 17.85)]:
@@ -953,8 +1132,8 @@ func _farms() -> void:
 
 
 func _windmill() -> void:
-	_round(Vector3.UP * 2.61, 4.67, 5.28, LIME, "cap")
-	_round(Vector3.UP * 0.41, 4.85, 0.79, STONE)
+	_building("mill", 4.67, 4.67, 5.04, LIME)
+	weather_cover.append(frame * AABB(Vector3(-2.04, 5.04, -2.04), Vector3(4.08, 0, 4.08)))
 	_round(Vector3.UP * 5.49, 3.48, 1.18, OAK)
 	_round(Vector3.UP * 6.07, 3.96, 0.21, BEAM)
 	for i in 12:
@@ -962,17 +1141,7 @@ func _windmill() -> void:
 		_wood(turn * Vector3(0, 5.48, 1.7), Vector3(0.12, 1.08, 0.14), BEAM, turn)
 	_round(Vector3.UP * 7.17, 4.01, 2.16, SLATE, "spire")
 	_pennant(Vector3.UP * 8.23, 1.13)
-	_door_at_front(2.26)
 	var base := frame
-	for i in 12:
-		var turn := Basis(Vector3.UP, i * PI / 6)
-		frame = base * Transform3D(turn, turn.z * 1.94)
-		_wood(Vector3(0, 3.19, 0), Vector3(1.32, 0.113, 0.19))
-		_wood(Vector3(0, 2.82, 0.11), Vector3(0.105, 0.88, 0.14))
-		_wood(Vector3(0, 2.45, 0), Vector3(1.32, 0.163, 0.54), OAK)
-		if i % 3 == 0:
-			_window(Vector3(0, 3.92, -0.22), true)
-	frame = base
 	# Radial sail frames with one-sided cloth and exposed lattice tips.
 	var hub := Vector3(0, 5.86, 2.43)
 	_moving = motion.pivot(Action.SAILS, base, hub)

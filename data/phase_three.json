@@ -7,16 +7,24 @@
   "den_reach_m": 2.45,
   "bowl_offset": [-1.25, 0.12, -0.82],
   "bowl_reach_m": 1.85,
+  "form_station": {
+    "offset": [-2.35, 0.0, -1.10],
+    "reach_m": 1.28,
+    "rebuild": 5,
+    "recipes": {
+      "water": {"item": "gel", "volume": 10},
+      "stone": {"item": "stone", "volume": 10},
+      "rock": {"item": "fired_shell", "volume": 20, "requires": "stone"},
+      "fire": {"item": "oil_fruit", "volume": 20}
+    }
+  },
   "water_evolution": {
     "capacity": 100,
     "absorb_per_s": 40,
     "loss_per_s": 13,
     "gel_loss_per_s": 2,
     "water_loss_per_s": 0.25,
-    "digestion_s": 24,
-    "reserve": 30,
-    "water_cost": 20,
-    "berry_cost": 1
+    "digestion_s": 24
   },
   "oil_reaction": {
     "item_id": "oil_fruit",

@@ -6,8 +6,8 @@ const WorldSurface := preload("res://scripts/environment/world_surface.gd")
 const SURFACES := {
 	&"soft": "impact_soft", &"metal": "impact_metal",
 	&"wood": "impact_wood", &"hard": "impact_hard",
-	&"grass": "impact_soft", &"dirt": "impact_soft", &"sand": "impact_soft",
-	&"gel": "impact_soft", &"water": "impact_soft",
+	&"grass": "impact_grass", &"dirt": "impact_dirt", &"sand": "impact_sand",
+	&"gel": "impact_gel", &"water": "impact_water", &"rock": "impact_rock", &"ice": "impact_ice",
 }
 var _last_target_id := 0
 var _last_tick := -100
@@ -37,8 +37,8 @@ func on_hit(kind: StringName, _source: Node3D, target: Node3D, point: Vector3,
 			# Pounce damage is proportional to reduced mass times closing speed squared.
 			play_pair("soft_bump", surface, point, sqrt(maxf(0.0, magnitude) / 3.5))
 		&"counter", &"arrow_counter":
-			play_pair("soft_bump", surface, point, magnitude)
-		&"whip":
+			play_pair("guard_release", surface, point, magnitude)
+		&"whip", &"whip_surface":
 			# One continuous sheet of water can strike several surfaces.
 			play_pair("" if _whip_splashed else "water_hit", surface, point, 0.35 * magnitude)
 			_whip_splashed = true
@@ -56,8 +56,27 @@ func play_pair(body_cue: String, surface: StringName, at: Vector3, strength: flo
 			lerpf(0.10, 0.96, weight * weight), lerpf(1.18, 0.84, weight))
 
 
+func scrape(surface: StringName, at: Vector3, strength: float) -> void:
+	if strength <= 0.0:
+		return
+	var id := "move_" + String(surface)
+	if id not in Sounds.LOOPS:
+		id = "move_rock"
+	var voice := Sounds.voice(self, "Scrape", id)
+	voice.top_level = true
+	voice.global_position = at
+	voice.max_distance = 14.0
+	voice.pitch_scale *= lerpf(0.9, 1.25, strength)
+	voice.play()
+	var fade := voice.create_tween()
+	fade.tween_property(voice, "volume_linear", db_to_linear(Sounds.db(id)) * strength, 0.025)
+	fade.tween_property(voice, "volume_linear", 0.0, 0.14)
+	fade.tween_callback(voice.queue_free)
+
+
 func _layer(id: String, at: Vector3, weight: float, gain: float, pitch: float) -> void:
 	var voice := Sounds.voice(self, id.to_pascal_case(), id)
+	voice.bus = &"Combat"
 	voice.top_level = true
 	voice.global_position = at
 	voice.volume_linear *= gain

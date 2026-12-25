@@ -95,6 +95,9 @@ func _check_day(island: Node, rig: Node) -> void:
 	island.set_weather("rainy")
 	_check("eclipse_clouds", sun.light_energy > rig._profile.key_energy * 1.06 * 0.65
 			and rig.sky_material.get_shader_parameter("eclipse_gain").z > gain.z)
+	_check("filament_clouds", fx.filaments.get_shader_parameter("celestial")
+			and fx.filaments.get_shader_parameter("cover") == fx.haze.get_shader_parameter("cover")
+			and fx.filaments.get_shader_parameter("horizon_fade") == fx.haze.get_shader_parameter("horizon_fade"))
 	island.set_weather("sunset")
 	_check("noon_exposure", rig._environment.tonemap_exposure < exposure)
 	var high_sun: Vector3 = rig.sky_material.get_shader_parameter("sun_transmission")

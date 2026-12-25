@@ -26,7 +26,11 @@ uniform float normal_amount = 0.0;
 uniform bool use_vertex_tint = false;
 // The village's instanced timber and stone use local metres to keep grain aligned to the pieces.
 uniform float joinery = 0.0;
+uniform bool joinery_uv = false;
 varying vec2 grain_coord;
+#ifdef CHAPEL_STONE
+uniform sampler2D limestone : filter_linear_mipmap_anisotropic, repeat_enable;
+#endif
 #endif
 
 void vertex() {
@@ -51,7 +55,10 @@ void vertex() {
 		} else {
 			grain_coord = vec2(q.z, q.x + q.y);
 		}
-		grain_coord += MODEL_MATRIX[3].xz;
+		grain_coord = joinery_uv ? UV : grain_coord + MODEL_MATRIX[3].xz;
+#ifdef CHAPEL_STONE
+		grain_coord.y += MODEL_MATRIX[3].y;
+#endif
 	}
 #endif
 }
@@ -97,6 +104,11 @@ void fragment() {
 #endif
 	vec3 tint = weather_tint.rgb * base_tint.rgb * texture(base_texture, UV).rgb;
 	if (use_vertex_tint) { tint *= COLOR.rgb; }
+#ifdef CHAPEL_STONE
+	// Project in metres like the other instanced masonry. Offset successive courses.
+	vec2 stone = texture(limestone, grain_coord / 1.35).rg;
+	tint *= 0.48 + stone.r;
+#else
 	if (joinery > 0.5) {
 		vec2 uv = grain_coord;
 		float broad = snow_grain(uv * 5.0);
@@ -107,13 +119,18 @@ void fragment() {
 			uv *= 37.0;
 		}
 		float micro = (snow_grain(uv) - 0.5) * (1.0 - smoothstep(0.4, 1.4, length(fwidth(uv))));
-		tint *= 0.79 + 0.40 * broad + 0.44 * micro;
+		float grain = 0.79 + 0.40 * broad + 0.44 * micro;
+		tint *= joinery_uv ? mix(1.0, grain, COLOR.a) : grain;
 	}
+#endif
 	NORMAL_MAP = texture(normal_texture, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_amount;
 	NORMAL_MAP_DEPTH *= 1.0 - 0.76 * surface.y;
 #endif
 	float dry = roughness_dry;
+#ifdef CHAPEL_STONE
+	dry *= stone.g;
+#endif
 	METALLIC = metal;
 #ifdef HERO1_SOLID
 	if (!baked_steel) {

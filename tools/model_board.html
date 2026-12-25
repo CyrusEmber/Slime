@@ -93,6 +93,8 @@ nav button[aria-pressed=true]::before,.directory nav button::before{color:var(--
 .history button{padding:8px 12px}.history button[data-side]::before{content:attr(data-side);color:var(--gold)}
 main[aria-busy=true]{opacity:.55;pointer-events:none}
 #directory{border:0;background:transparent;color:var(--gold);padding-left:0}
+nav .topic{grid-column:1/-1;display:block;margin:12px 8px 5px;color:var(--gold);white-space:nowrap}
+#discard{color:#efb4a7;background:none}
 #reference{display:none;position:relative;overflow:hidden;background:#111114}
 #reference canvas{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
 #stage.with-art{grid-template-columns:repeat(3,minmax(0,1fr));height:clamp(260px,calc((100vw - 320px)/3),580px)}
@@ -279,7 +281,7 @@ button#accept{border-color:#46665d;color:#a6dece}
 </aside>
 <main>
 <div class="row workspaceTitle">
- <div class="row subject"><button id="directory">‹ 目录</button><h1></h1><span class="tag" id="total"></span></div>
+ <div class="row subject"><button id="directory">‹ 目录</button><h1></h1><span class="tag" id="total"></span><button id="discard" hidden>看完删除</button></div>
  <div class="row modes" role="group" aria-label="对比模式">
   <button data-mode="pair">并排</button><button data-mode="overlay">叠加</button>
   <button id="play" hidden>视频</button><button id="spatial" hidden>3D 对比</button>
@@ -342,7 +344,8 @@ button#accept{border-color:#46665d;color:#a6dece}
 <details id="extra"><summary>检查与导出</summary><div class="row"><button data-mode="split">滑动</button><button data-mode="diff">像素差异</button><button data-mode="three">三图对照</button><button data-mode="contour">轮廓</button><a id="export" download="comparison.png">导出 PNG</a><button id="help">接入说明</button></div><small id="path"></small><pre id="metrics"></pre></details>
 </main></div>
 <dialog id="guide"><div class="row"><strong>添加对比和版本</strong><button class="push" onclick="this.closest('dialog').close()">关闭</button></div>
-<p>新对比放在 screenshots/review/项目名/v1/、v2/ 等目录，至少两版。同名 PNG、JPG 或 WebP 图片对应同一视角。每版可放一个 motion.mp4，双视频从零秒同步播放，使用左侧进度条控制。</p>
+<p>临时看板按分类显示。把一次对比放入 <code>screenshots/temporary/分类/项目名/</code>，至少两版，目录可用 v1、v2 或 v1-修改前、v2-修改后。同名 PNG、JPG 或 WebP 对应同一视角，每版可放一个 motion.mp4。双视频从零秒同步播放，使用左侧进度条控制。</p>
+<p>点击「看完删除」并确认后，会删除当前临时项目的所有版本、图片和视频。没有项目时，临时看板自动隐藏。</p>
 <p>将草稿保存到 <code>production/.local/模型/部件/draft.blend</code>。点击「生成评审图和预览」手动渲染。草稿、候选和评审文件只保存在本机。正式采用才更新游戏资产。</p>
 <p>有预览网格时可选择 3D 对比。只有同侧同坐标系的模型可以联动。灰模用于检查曲面，材质以正式渲染图为准。</p>
 <p>原画放在 <code>ref/models/模型/artwork/</code>，按清单关联视角。支持 Front、Back、Left、Right、Top、Oblique 等视角，支持 PNG、JPG、WebP。</p>
@@ -528,6 +531,8 @@ async function readBoard(path,params={}){
 }
 function menu(){
  const layout=$('.layout')
+ const temporary=model?.id==='review-临时看板'
+ $('#discard').hidden=!temporary||!part
  layout.hidden=!model
  if(!model){warn('未找到版本。请查看接入说明。');return}
  layout.classList.toggle('directory',!part)
@@ -548,11 +553,22 @@ function menu(){
  $('#heading').textContent=part?'对比项目':model.name
  $('#counts').textContent=part?items.length+' 项':items.length?'选择一项开始对比':'暂无可对比项目'
  $('#model').value=model.id
- $('nav').replaceChildren(...items.map((p,i)=>{
-  const el=button(p.name,p.id===part?.id,()=>choosePart(p))
+ const rows=[]
+ let topic
+ items.forEach((p,i)=>{
+  if(temporary&&topic!==p.id.split('/')[0]){
+   topic=p.id.split('/')[0]
+   const heading=document.createElement('strong')
+   heading.className='topic';heading.textContent=topic
+   rows.push(heading)
+  }
+  const title=temporary?p.name.slice((topic+' · ').length):p.name
+  const el=button(title,p.id===part?.id,()=>choosePart(p))
   el.dataset.index=String(i+1).padStart(2,'0')
-  return el
- }))
+  el.title=p.id
+  rows.push(el)
+ })
+ $('nav').replaceChildren(...rows)
 }
 function busy(state){
  switching=state
@@ -586,7 +602,8 @@ async function chooseModel(id,requested,initialMode,section='model',selection=nu
   if(selected){
    const restored=await choosePart(selected,false,null,selection)
    if(part?.id===selected.id&&part.versions.length&&!spatial){
-    if(initialMode==='activation'&&!$('#activation').hidden)showActivation(selection?.get('shot')||'Front')
+    if(initialMode==='video'&&a.video&&b.video)showVideo(true)
+    else if(initialMode==='activation'&&!$('#activation').hidden)showActivation(selection?.get('shot')||'Front')
     else if(initialMode==='lod'&&!$('#reduction').hidden)showReduction(selection?.get('shot')||'Front')
     else if(initialMode==='lod3d'&&!$('#reduction').hidden)showSpace(false,true)
     else if(initialMode==='embers'&&!$('#embers').hidden)$('#embers').click()
@@ -659,7 +676,7 @@ async function choosePart(next,keep=false,rows=null,selection=null){
   a=keep&&options.find(v=>key(v)===key(a))||ref
   b=pinned||keep&&!incoming&&options.find(v=>key(v)===key(b))||versions.find(v=>v.state==='候选'&&!v.blocked)||versions.find(v=>v.state==='当前')||versions.find(v=>v.hasViews||v.hasVideo||v.video||Object.keys(v.views||{}).length)||versions[0]
   if(part.gallery){
-   if(!keep||!options.includes(a)||a===b)a=result.artwork?versions[1]:versions.at(-1)
+   if(!keep||!options.includes(a)||a===b)a=result.artwork||model.id==='review-临时看板'?versions[1]:versions.at(-1)
    if(a===b)a=versions[0]
   }else if(isSource(a)&&isSource(b))b=versions[0]
   if((!keep||incoming&&a===ref)&&!part.gallery){
@@ -735,10 +752,13 @@ function showVideo(autoplay){
  if(dual){
   peer.hidden=false;peer.src='/video/'+b.video
   $('#provenance').hidden=false
-  $('#provenance').textContent='A 控制两段录像 · 从起点同步，到较短片段结束 · 动作未逐帧对齐'
+  $('#provenance').textContent=model.id==='review-临时看板'
+   ?'左侧 '+a.label+'　·　右侧 '+b.label+'　·　拖动左侧进度条可同步定位'
+   :'A 控制两段录像 · 从起点同步，到较短片段结束 · 动作未逐帧对齐'
  }
  fitStage()
  video.src='/video/'+clip;peer.playbackRate=video.playbackRate=Number($('#speed').value)
+ if(model.id==='review-临时看板')spaceHash()
  if(autoplay)playClip(video)
 }
 $('#speed').onchange=e=>video.playbackRate=Number(e.target.value)
@@ -820,6 +840,7 @@ function spaceHash(){
   if(!spatial)params.set('shot',reductionView)
  }
  else if(spatial)params.set('mode',$('#emberTools').hidden?'3d':'embers')
+ else if(!video.hidden&&model.id==='review-临时看板')params.set('mode','video')
  history.replaceState(null,'','#'+params)
 }
 function closeSpace(){
@@ -1299,6 +1320,21 @@ for(const tab of all('#categories button'))tab.onclick=()=>{
  if(tab.dataset.category!==category)chooseModel(model.id,null,false,tab.dataset.category)
 }
 $('#directory').onclick=()=>chooseModel(model.id,null,false,category)
+$('#discard').onclick=async()=>{
+ if(switching||model?.id!=='review-临时看板'||!part)return
+ if(!confirm('删除「'+part.name+'」全部 '+part.versions.length+' 版临时图片和视频？删除后无法恢复。'))return
+ const selected={model:model.id,part:part.id}
+ stopVideo();busy(true)
+ try{
+  const res=await fetch('/api/temporary/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(selected)})
+  if(!res.ok)throw Error(await res.json())
+  cache.clear()
+ }catch(error){
+  if(model?.id===selected.model&&part?.id===selected.part){await compare();warn(error.message)}
+  return
+ }finally{busy(false)}
+ await load(true)
+}
 $('#refresh').onclick=()=>load(true)
 let resizeTimer
 window.onresize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{

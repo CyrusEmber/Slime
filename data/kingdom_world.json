@@ -7,7 +7,7 @@
     {"id": 3, "x": -55, "z": 10, "rx": 7.5, "rz": 6, "mode": "weighted", "kind": "rocks", "other": "grove", "chance": 85, "weight": 65},
     {"id": 4, "x": -47.5, "z": 3, "rx": 5, "rz": 3, "mode": "chance", "kind": "flowers", "chance": 60},
     {"id": 5, "x": -42.5, "z": 5, "rx": 3.5, "rz": 4, "mode": "exclude", "kind": "all"},
-    {"id": 6, "x": -48, "z": -25, "rx": 35, "rz": 32, "mode": "fixed", "kind": "kingdom", "full_size": true},
+    {"id": 6, "x": -48, "z": -25, "rx": 78, "rz": 38, "mode": "fixed", "kind": "kingdom", "full_size": true, "courtyard": true},
     {"id": 7, "x": -155, "z": 186, "rx": 43, "rz": 37, "mode": "fixed", "kind": "mill"},
     {"id": 8, "x": -304, "z": 224, "rx": 32, "rz": 33, "mode": "fixed", "kind": "timber"},
     {"id": 9, "x": -148, "z": 292, "rx": 32, "rz": 30, "mode": "fixed", "kind": "pottery"},

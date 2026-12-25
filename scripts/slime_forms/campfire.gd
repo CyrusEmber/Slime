@@ -58,10 +58,14 @@ func warm_at(center: Vector3) -> bool:
 
 
 func toggle() -> void:
-	built = true
-	_logs.show()
-	lit = not lit
+	restore(true, not lit)
 	Sounds.play_at(self, "ignite" if lit else "snuff", _crackle.global_position)
+
+
+func restore(constructed: bool, burning: bool) -> void:
+	built = constructed
+	_logs.visible = built
+	lit = burning
 	_fire.visible = lit
 	_spark.hide()
 	_phase = 0.0
@@ -87,7 +91,7 @@ func emit_heat(field: RefCounted) -> void:
 	var base := global_position + Vector3.UP * 0.35
 	field.add_flame(base, base + Vector3.UP * 0.18, FLAME_RADIUS, field.settings.campfire_heat)
 	if _from.is_finite():
-		field.add_segment(_from, _to, SPARK_RADIUS, field.settings.spark_heat)
+		field.add_segment(_from, _to, SPARK_RADIUS, field.settings.spark_heat, null, true)
 
 
 func contact_local(center: Vector3, radius: float, extent := Callable()) -> Vector3:

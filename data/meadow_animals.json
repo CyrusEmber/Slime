@@ -1,0 +1,68 @@
+{
+  "red_fox": {
+    "seed": 737, "variant_count": 3,
+    "shape": {"height": 0.92, "tail": 1.0, "ear": 1.0, "scale_jitter": 0.055},
+    "speed": 0.82, "stride": 1.05, "radius": 0.48,
+    "quadruped": {"toe": 0.028, "ankle": 0.094, "front_bend": 0.09, "rear_bend": -0.14},
+    "habitat": [0.5, 0.54], "rest": "sniff",
+    "hunt": {"sight_m": 4.5, "speed_mps": 3.6, "max_s": 2.8, "retry_s": 38.0, "fed_s": 65.0, "hide_s": 2.5, "repopulate_s": 12.0,
+      "stalk_s": 0.44, "search_s": 1.35},
+    "alert_m": 2.5, "safe_m": 3.6, "reaction": "flee"
+  },
+  "hedgehog": {
+    "seed": 421, "variant_count": 3,
+    "shape": {"height": 0.48, "quills": 540, "scale_jitter": 0.06},
+    "speed": 0.37, "stride": 0.46, "radius": 0.32,
+    "gait": {"pattern":"scurry", "toe":0.02, "ankle":0.059, "front_bend":0.08, "rear_bend":-0.10, "lift":0.13, "pivot_rate":4.7},
+    "habitat": [0.5, -0.54], "rest": "sniff", "predator": "red_fox",
+    "alert_m": 1.55, "safe_m": 2.25, "reaction": "tuck"
+  },
+  "rabbit": {
+    "seed": 373, "variant_count": 3,
+    "shape": {"height": 0.90, "ear": 1.0, "scale_jitter": 0.025},
+    "radius": 0.31, "speed": 0.93, "stride": 0.63,
+    "gait": {"pattern":"hop", "toe":0.028, "front_toe":0.063, "rear_out":0.017, "ankle":0.107, "front_ankle":0.085, "front_bend":0.08, "rear_bend":-0.15, "lift":0.20},
+    "rest": "nibble", "predator": "red_fox",
+    "alert_m": 2.35, "safe_m": 3.4, "reaction": "flee"
+  },
+  "fawn": {
+    "seed": 613, "variant_count": 3,
+    "shape": {"height": 1.32, "ear": 1.0, "spots": 3, "scale_jitter": 0.05},
+    "speed": 0.91, "stride": 1.29, "radius": 0.57,
+    "quadruped": {"toe": 0.025, "ankle": 0.081, "front_bend": 0.08, "rear_bend": -0.11},
+    "habitat": [0.8, -1.95], "rest": "graze", "predator": "red_fox",
+    "alert_m": 3.1, "safe_m": 4.2, "reaction": "flee"
+  },
+  "red_squirrel": {
+    "seed": 354, "variant_count": 3,
+    "shape": {"height": 0.64, "plume": 1.0, "scale_jitter": 0.05},
+    "speed": 1.1, "stride": 0.61, "radius": 0.29,
+    "gait": {"pattern":"bound", "toe":0.024, "ankle":0.068, "front_bend":0.08, "rear_bend":-0.13, "lift":0.23, "pivot_rate":5.8},
+    "habitat": [-0.25, -0.75], "rest": "watch", "predator": "red_fox",
+    "alert_m": 1.95, "safe_m": 2.85, "reaction": "flee"
+  },
+  "hen": {
+    "seed": 959, "variant_count": 3,
+    "shape": {"height": 0.63, "comb": 1.0, "scale_jitter": 0.05},
+    "speed": 0.71, "stride": 0.39, "radius": 0.36,
+    "gait": {"pattern":"biped", "toe":0.064, "ankle":0.045, "rear_bend":-0.13, "lift":0.27},
+    "habitat": [1.37, 0.92], "rest": "peck", "predator": "red_fox",
+    "alert_m": 2.05, "safe_m": 3.05, "reaction": "flee"
+  },
+  "tortoise": {
+    "seed": 536, "variant_count": 3,
+    "shape": {"height": 0.39, "dome": 1.0, "scale_jitter": 0.04},
+    "speed": 0.21, "stride": 0.34, "radius": 0.4,
+    "gait": {"pattern":"crawl", "toe":-0.045, "front_toe":0.045, "rear_out":0.082, "front_out":0.082, "ankle":0.062, "front_bend":0.12, "rear_bend":-0.12, "lift":0.15, "pivot_rate":3.2},
+    "habitat": [-1.08, 0.43], "rest": "browse", "predator": "red_fox",
+    "alert_m": 1.35, "safe_m": 2.05, "reaction": "withdraw"
+  },
+  "raccoon": {
+    "seed": 822, "variant_count": 3,
+    "shape": {"height": 0.73, "bands": 5, "scale_jitter": 0.05},
+    "speed": 0.78, "stride": 0.86, "radius": 0.45,
+    "gait": {"pattern":"amble", "toe":0.017, "ankle":0.086, "front_bend":-0.10, "rear_bend":-0.12, "lift":0.18, "pivot_rate":5.2},
+    "habitat": [1.77, -0.89], "rest": "groom", "predator": "red_fox",
+    "alert_m": 2.25, "safe_m": 3.35, "reaction": "flee"
+  }
+}

@@ -33,9 +33,9 @@ func _init(config: Dictionary) -> void:
 	settings = config
 
 
-func add_segment(start: Vector3, end: Vector3, radius: float, rate: float, emitter: Node = null) -> void:
+func add_segment(start: Vector3, end: Vector3, radius: float, rate: float, emitter: Node = null, spark := false) -> void:
 	if rate > 0.0:
-		_sources.append({"start": start, "end": end, "radius": radius, "rate": rate, "emitter": emitter})
+		_sources.append({"start": start, "end": end, "radius": radius, "rate": rate, "emitter": emitter, "spark": spark})
 
 
 func add_flame(start: Vector3, end: Vector3, radius: float, rate: float, emitter: Node = null) -> void:
@@ -43,6 +43,22 @@ func add_flame(start: Vector3, end: Vector3, radius: float, rate: float, emitter
 	if flame_contact.is_valid():
 		flame_contact.call(start, end, radius)
 	add_segment(start, end, radius, rate, emitter)
+
+
+## Nearest sustained flame within the actor's warning distance. No heat is applied.
+func flame_offset(actor: Node, center: Vector3, reach: float) -> Vector3:
+	var result := Vector3.INF
+	for source in _sources:
+		if source.emitter == actor or source.spark:
+			continue
+		var nearest: Vector3 = source.start
+		if source.start != source.end:
+			nearest = Geometry3D.get_closest_point_to_segment(center, source.start, source.end)
+		var gap: float = center.distance_to(nearest) - source.radius
+		if gap <= reach:
+			reach = gap
+			result = nearest - center
+	return result
 
 
 func sample(actor: Node, center: Vector3, radius: float, extent := Callable()) -> void:

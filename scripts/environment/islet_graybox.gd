@@ -326,6 +326,13 @@ func _build_crest(level: float) -> void:
 			var finish := _material_library.add_variant("valley_" + family, family,
 					preload("res://assets/shaders/environment/valley_structure.gdshader"))
 			host.shore_materials.append(finish)
+			# The kit and the original massing share water clipping, but only
+			# Blender parts and furniture carry metric joinery charts.
+			var kit := _material_library.add_variant("valley_kit_" + family, family, finish.shader)
+			kit.set_shader_parameter("use_vertex_tint", true)
+			kit.set_shader_parameter("joinery", 1.0 if family == "outpost_wood" else 2.0)
+			kit.set_shader_parameter("joinery_uv", true)
+			host.shore_materials.append(kit)
 		host.valley_bed = {"center": field.RECT.get_center(), "width": field.WIDTH,
 				"side": field.SIDE, "pixels": field.beds.duplicate(), "valley": true, "bottom": level + field.DEEP}
 	water.add_child(host)

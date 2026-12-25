@@ -2,6 +2,9 @@ extends Node3D
 
 ## Home companions share a tree but own their poses and movement.
 const OilReaction := preload("res://scripts/slime_forms/oil_reaction.gd")
+const Selector := preload("res://scripts/ai/utility_selector.gd")
+const Motion := preload("res://scripts/ai/action_motion.gd")
+const Encounter := preload("res://scripts/ai/encounter.gd")
 const Sounds := preload("res://data/GameAudio.tres")
 
 enum Mood { CURIOUS, HAPPY, SURPRISED, SQUISHED, CHEWING, CHILLY, COZY, ASLEEP }
@@ -21,11 +24,19 @@ var _mouth: MeshInstance3D
 var _smile: Array[MeshInstance3D] = []
 var _cheeks: Array[MeshInstance3D] = []
 var volume: float
-var adult := false
+var adult := false:
+	set(value):
+		adult = value
+		thermal.cold_limit = -INF if adult else 8.0
 var shell: MeshInstance3D
 var oil_reaction: OilReaction
 var blaze: AudioStreamPlayer3D
 var brain: BTPlayer
+var ai: Selector
+var locomotion := Motion.new()
+var _grounded_step := false
+var encounter := Encounter.new()
+var thermal := preload("res://scripts/ai/thermal_response.gd").new()
 var _body := Node3D.new()
 var eager := true
 var _eyes: Array[MeshInstance3D] = []
@@ -33,9 +44,11 @@ var _glints: Array[MeshInstance3D] = []
 var _time := 0.0
 var _radius: float
 var _bounce := 0.0
+var _greeting_hop := 0.0
 
 
 func setup(center: Vector3, initial: float, index: int, grown: float) -> void:
+	encounter.attach(self, Encounter.Kind.SLIME, 0.0)
 	_newborn = initial
 	_grown = grown
 	birth_order = index
@@ -70,6 +83,7 @@ func setup(center: Vector3, initial: float, index: int, grown: float) -> void:
 		_smile.append(piece)
 	_expression(Mood.CURIOUS)
 	eager = index != 1
+	thermal.fire_margin = 0.0 if eager else 0.15
 	volume = initial
 	grow(0.0)
 	_body.scale = Vector3.ONE * _radius * 0.84
@@ -94,9 +108,27 @@ func _ball(at: Vector3, radius: float, color: Color, segments := 20) -> MeshInst
 
 func grow(amount: float) -> void:
 	volume += amount
+	# Burn loss can reduce volume after maturity without making the adult a diner again.
+	adult = adult or volume >= _grown
 	var maturity := smoothstep(_newborn, _grown, volume)
 	_radius = 0.5 * pow(volume, 1.0 / 3.0) * lerpf(0.6, 1.0, maturity)
+	bounce()
+
+
+func bounce() -> void:
 	_bounce = 0.28
+
+
+func greet_visitor(delta: float) -> void:
+	if not encounter.interested() or thermal.ai.current != &"normal":
+		return
+	if encounter.answer():
+		_greeting_hop = 0.28
+	_greeting_hop = maxf(0.0, _greeting_hop - delta)
+	_body.position.y = maxf(_body.position.y, _greeting_hop * (0.28 - _greeting_hop) * 8.0)
+	var offset := encounter.target.global_position - global_position
+	rotation.y = rotate_toward(rotation.y, atan2(offset.x, offset.z), delta * 6.0)
+	_expression(Mood.HAPPY)
 
 
 func tend_den(bowl: Vector3, delta: float) -> void:
@@ -200,18 +232,50 @@ func _expression(emotion: Mood) -> void:
 		piece.visible = smiling
 
 
+func step_ai(delta: float) -> void:
+	_grounded_step = false
+	brain.update(delta)
+	# Blocked paths, rides, stack jumps and handoffs own their pose this tick.
+	if not _grounded_step:
+		locomotion.cancel()
+
+
+## Keep the checked route and the slime's own turn and stretch. Only budget distance.
+func ground_step(at: Vector3, goal: Vector3, pace: float, delta: float) -> Vector3:
+	_grounded_step = true
+	var action := ai.current if ai else &""
+	# Hungry juveniles spring toward a meal promptly, even from the far play pad.
+	var preparation := 0.05 if action == &"Eat" else 0.10
+	if action == &"Escape":
+		preparation = 0.0
+	var distance := at.distance_to(goal)
+	var drive := locomotion.travel(action, distance > 0.00001, preparation, delta)
+	var acceleration := pace / maxf(preparation, 1.0 / 24.0)
+	var step := locomotion.stride(distance, pace * drive, acceleration, delta)
+	if step >= distance or distance <= 0.00001:
+		locomotion.speed = 0.0
+		if locomotion.phase in [Motion.Phase.PREPARE, Motion.Phase.ACTIVE]:
+			locomotion.recover(0.18)
+		return goal
+	return at.move_toward(goal, step)
+
+
 func _move(target: Vector3, speed: float, delta: float) -> void:
+	move_pose(ground_step(position, target, speed, delta), target, delta)
+
+
+func move_pose(next: Vector3, target: Vector3, delta: float) -> void:
 	_time += delta
 	_expression(Mood.CURIOUS)
 	var direction := target - position
 	var moving := direction.length() > 0.045
-	position = position.move_toward(target, speed * delta)
+	position = next
 	if moving and Vector2(direction.x, direction.z).length() > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), minf(1, delta * 9))
 	elif not moving:
 		var camera_dir := get_viewport().get_camera_3d().global_position - position
 		rotation.y = lerp_angle(rotation.y, atan2(camera_dir.x, camera_dir.z), minf(1, delta * 3))
-	var wave := absf(sin(_time * 8.0)) if moving else 0.0
+	var wave := absf(sin(_time * 8.0)) * smoothstep(0.0, 0.6, locomotion.speed)
 	_bounce = maxf(0.0, _bounce - delta)
 	var stretch := 0.84 + 0.05 * sin(_time * 3.2) + 0.12 * wave
 	_body.position.x = 0.0

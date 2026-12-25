@@ -45,6 +45,67 @@ uniform vec2 face_forward = vec2(0.0, 1.0);
 
 varying vec3 rest_position;
 
+// Only the latest hit drives the skin. Detached drops have their own lifetime.
+uniform vec4 impact_profile = vec4(0.0); // pounce, block, hurt, counter
+uniform vec3 impact_axis = vec3(0.0, 1.0, 0.0);
+uniform vec3 impact_response = vec3(0.0); // compression, radial and recoil speeds in m/s
+uniform float impact_age = 0.0;
+varying vec3 impact_band;
+varying vec3 expression_point;
+
+float gel_bell(float x) {
+	return exp(-x * x);
+}
+
+void impact_skin(inout vec3 point, inout vec3 normal, out vec3 band) {
+	float t = impact_age;
+	float fade = 1.0 - smoothstep(0.10, 0.39, t);
+	vec3 extent = max(face_extent, vec3(0.01));
+	vec3 n = normalize(point - face_center);
+	float facing = dot(n, impact_axis);
+	float r = length(n - impact_axis);
+	float radius = dot(extent, vec3(1.0 / 3.0));
+	float strain = impact_response.x;
+	float spring = clamp(impact_response.y, -1.2, 1.2);
+	float pressure = clamp(3.2 * strain - 0.18 * spring, -0.25, 0.65);
+	// Separate the loaded pose and recoil at gameplay speed. No reverse speed, no stretch.
+	float press = 1.0 - smoothstep(0.095, 0.175, t);
+	float release = smoothstep(0.105, 0.19, t) * (1.0 - smoothstep(0.225, 0.355, t));
+	float recoil = min(0.255, impact_response.z * 0.16);
+	float pounce = impact_profile.x * (0.46 * press - recoil * release);
+	float brace = impact_profile.y * 0.13 * (1.0 - smoothstep(0.09, 0.225, t));
+	float buckle = impact_profile.z * 0.235 * (1.0 - smoothstep(0.12, 0.28, t));
+	float snap = impact_profile.w * (0.145 * press - 0.20 * max(spring, 0.0) * fade);
+	// Reserve room for the real compression, especially when a braced body is already low.
+	float squeeze = (pounce + brace + buckle + snap) * (1.0 - 0.48 * pressure);
+	squeeze = clamp(squeeze, -0.27, 0.48);
+	float lateral = inversesqrt(1.0 - squeeze);
+	vec3 offset = point - face_center;
+	vec3 axial = impact_axis * dot(offset, impact_axis);
+	point += (lateral - 1.0) * (offset - axial) - squeeze * axial;
+	// Keep the nose near the target on attack and the far side planted on defence.
+	point += impact_axis * radius * (0.55 * max(pounce, 0.0) - 0.72 * (brace + buckle));
+	vec3 axial_normal = impact_axis * dot(normal, impact_axis);
+	normal = normalize((normal - axial_normal) / lateral + axial_normal / (1.0 - squeeze));
+
+	// A shallow broad brace, a deep lingering dent, or a short outward snap.
+	float dent = -0.115 * impact_profile.y * (1.0 - smoothstep(0.08, 0.205, t))
+			- 0.325 * impact_profile.z * (1.0 - smoothstep(0.12, 0.255, t))
+			+ 0.19 * impact_profile.w * (press + 0.55 * max(spring, 0.0) * release);
+	dent *= 1.0 - 0.55 * pressure;
+	float width = 0.33 + 0.19 * impact_profile.y + 0.055 * impact_profile.z + 0.12 * pressure;
+	float hollow = dent * gel_bell(r / width);
+	float front = 0.31 + t * (3.95 - 1.65 * impact_profile.y - 1.15 * impact_profile.z)
+			+ 0.42 * impact_profile.x;
+	float edge = r - front - 0.15 * pressure;
+	float ridge = dot(impact_profile, vec4(0.115, 0.095, 0.062, 0.085)) * gel_bell(edge / 0.17);
+	ridge *= 1.0 + 0.55 * pressure + 0.25 * max(spring, 0.0);
+	float slope = -2.0 * (hollow * r / (width * width) + ridge * edge / (0.17 * 0.17));
+	point += normal * radius * fade * (hollow + ridge);
+	normal = normalize(normal - (n * facing - impact_axis) * slope * fade / max(r, 0.01));
+	band = vec3(edge, r, fade * (1.0 + 0.54 * pressure + 0.29 * max(spring, 0.0)));
+}
+
 // Same directed one-ring as the GPU skin probe. UV duplicates share normals.
 vec3 cage_position(int id) {
 	return texelFetch(cage_positions, ivec2(id, 0), 0).xyz;
@@ -62,11 +123,18 @@ vec3 cage_normal(int id, vec3 p) {
 }
 
 void vertex() {
+	impact_band = vec3(0.0);
+	expression_point = VERTEX;
 	if (use_cage_skin) {
 		rest_position = normalize(VERTEX);
 		int id = int(CUSTOM0.x);
 		VERTEX = cage_position(id);
+		// Keep the expression attached to the cage as the visible skin buckles.
+		expression_point = VERTEX;
 		NORMAL = cage_normal(id, VERTEX);
+		if (any(greaterThan(impact_profile, vec4(0.0)))) {
+			impact_skin(VERTEX, NORMAL, impact_band);
+		}
 	} else {
 		rest_position = texelFetch(rest_positions, ivec2(VERTEX_ID, 0), 0).rgb;
 	}
@@ -304,7 +372,8 @@ void fragment() {
 	// Keep the expression upright as the gel rolls. Bubbles stay attached to the skin.
 	vec3 face_position = rest_position;
 	if (use_cage_skin) {
-		vec3 p = (world_point - face_center) / max(face_extent, vec3(0.001));
+		vec3 anchor = impact_band.z > 0.0 ? expression_point : world_point;
+		vec3 p = (anchor - face_center) / max(face_extent, vec3(0.001));
 		face_position = vec3(dot(p.xz, vec2(face_forward.y, -face_forward.x)), p.y, dot(p.xz, face_forward));
 	}
 	vec4 face = expression(face_position);
@@ -515,4 +584,24 @@ void fragment() {
 		CLEARCOAT *= 1.0-share;
 	}
 #endif
+	if (impact_band.z > 0.0) {
+		float edge = impact_band.x;
+		float clean = 1.0 - max(face.a, max(cargo_coverage, covered));
+		float sheen = 0.28 + 0.72 * smoothstep(-0.4, 0.88, (view_to_world * normal).y);
+		float amount = impact_band.z * clean * sheen * (1.0 - frost);
+		float crest = 0.88 * gel_bell(edge / 0.075) + 0.32 * gel_bell(edge / 0.155);
+		float line = gel_bell((edge - 0.235) / 0.044);
+		float shadow = gel_bell((edge + 0.12) / 0.09);
+		float spot = gel_bell(impact_band.y / 0.43);
+		vec3 wet = vec3(0.57, 0.86, 1.0);
+		vec3 shine = wet * (impact_profile.x * 1.46 + impact_profile.y * 1.08) * crest;
+		shine += wet * line * (0.78 * impact_profile.y + 0.24 * impact_profile.x);
+		shine += vec3(1.0, 0.24, 0.105) * impact_profile.z *
+				(0.64 * crest + 1.5 * spot * exp(-impact_age * 4.5));
+		shine += vec3(1.0, 0.80, 0.49) * impact_profile.w *
+				(1.16 * crest + 2.5 * spot * exp(-impact_age * 22.0));
+		float shade = 1.0 - 0.35 * amount * shadow;
+		ALBEDO *= shade;
+		EMISSION = EMISSION * shade + amount * shine;
+	}
 }

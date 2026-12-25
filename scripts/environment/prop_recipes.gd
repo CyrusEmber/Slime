@@ -1,6 +1,8 @@
 extends RefCounted
 
 const BeachParts = preload("res://scripts/environment/beach_parts.gd")
+const OakParts = preload("res://scripts/environment/oak_parts.gd")
+const FurnitureParts = preload("res://scripts/environment/furniture_parts.gd")
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
 const CONFIG_PATH := "res://data/props.json"
 const HIGH_ROCK := "res://assets/models/demo_high/%s_%d.res"
@@ -11,12 +13,15 @@ const INTEGER_RANGES := {
 	"blades": [1, 64],
 }
 const PARTS_BY_KIND := {
+	"furniture": ["body"],
 	"grass": ["body"], "stone": ["body"], "palm": ["trunk", "crown"],
-	"deadwood": ["body"], "shell": ["body"],
+	"deadwood": ["body"], "shell": ["body"], "tree": ["trunk", "crown"],
 }
 
 var _variants: Dictionary[String, Array] = {}
 var _beach: BeachParts
+var _oak: OakParts
+var _furniture: FurnitureParts
 
 
 static func variant_seed(id: String, seed_number: int, index: int) -> int:
@@ -33,7 +38,18 @@ func configure(entries: Variant, library: MaterialLibrary) -> bool:
 	for id: String in entries:
 		if not _validate(id, entries[id], library):
 			return false
-		if _beach == null:
+		if entries[id].has("adult_variant") and _oak == null:
+			var oak := OakParts.new()
+			if not oak.load_parts():
+				return _invalid(id, "could not load oak templates")
+			_oak = oak
+		if entries[id].kind == "furniture":
+			if _furniture == null:
+				var builder := FurnitureParts.new()
+				if not builder.load_parts():
+					return _invalid(id, "could not load furniture templates")
+				_furniture = builder
+		elif _beach == null:
 			var beach := BeachParts.new()
 			if not beach.load_parts():
 				return _invalid(id, "could not load Blender mesh parts")
@@ -44,7 +60,18 @@ func configure(entries: Variant, library: MaterialLibrary) -> bool:
 		var recipe_variants: Array[Array] = []
 		for index in int(entry["variant_count"]):
 			var seed_value := variant_seed(id, int(entry["seed"]), index)
-			var meshes := _beach.build(entry, seed_value, index)
+			var meshes: Dictionary
+			if entry.kind == "furniture":
+				meshes = _furniture.build(entry, seed_value, index)
+			elif entry.get("adult_variant", -1) == index:
+				var foliage := library.get_material(entry.materials.crown)
+				foliage.set_shader_parameter(&"oak_sprays", OakParts.SPRAYS)
+				foliage.set_shader_parameter(&"oak_leaf_detail", OakParts.LEAF_DETAIL)
+				foliage.set_shader_parameter(&"oak_lobes", OakParts.LOBES)
+				foliage.set_shader_parameter(&"oak_lobes_detail", OakParts.LOBES_DETAIL)
+				meshes = _oak.build(entry, seed_value, index)
+			else:
+				meshes = _beach.build(entry, seed_value, index)
 			var parts: Array[Dictionary] = []
 			for part: String in PARTS_BY_KIND[entry["kind"]]:
 				parts.append({"mesh": meshes[part][0], "levels": meshes[part],
@@ -73,8 +100,9 @@ func _validate(id: String, entry: Variant, library: MaterialLibrary) -> bool:
 		return _invalid(id, "expected an object")
 	var kind: Variant = entry.get("kind")
 	if not kind is String or not PARTS_BY_KIND.has(kind):
-		return _invalid(id, "kind: expected grass, stone, palm, deadwood or shell")
-	var shape_field := BeachParts.invalid_field(kind, entry.get("shape"))
+		return _invalid(id, "kind: unsupported recipe family")
+	var shape_field := FurnitureParts.invalid_field(entry.get("shape")) if kind == "furniture" \
+			else BeachParts.invalid_field(kind, entry.get("shape"))
 	if not shape_field.is_empty():
 		return _invalid(id, "invalid shape." + shape_field)
 	for field: String in INTEGER_RANGES:
@@ -83,6 +111,11 @@ func _validate(id: String, entry: Variant, library: MaterialLibrary) -> bool:
 		var bounds: Array = INTEGER_RANGES[field]
 		if not _is_whole_number(entry.get(field), bounds[0], bounds[1]):
 			return _invalid(id, "%s: expected an integer in %d..%d" % [field, bounds[0], bounds[1]])
+	if entry.has("adult_variant") and (kind != "tree" or entry.shape.type != "oak"
+			or not _is_whole_number(entry.adult_variant, 0, int(entry.variant_count) - 1)):
+		return _invalid(id, "adult_variant: expected an existing oak variant index")
+	if entry.has("adult_crown") and (not entry.has("adult_variant") or entry.adult_crown not in ["sprays", "lobes"]):
+		return _invalid(id, "adult_crown: expected sprays or lobes on an adult oak")
 	var materials: Variant = entry.get("materials")
 	if not materials is Dictionary:
 		return _invalid(id, "materials: expected an object")

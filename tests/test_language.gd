@@ -3,6 +3,19 @@ extends "res://tests/test_phase_three.gd"
 const LocalizedText := preload("res://scripts/localized_text.gd")
 
 
+class TextProbe extends Node:
+	var writes: Array[String] = []
+	var translation_changes := 0
+	var text: String:
+		set(value):
+			text = value
+			writes.append(value)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSLATION_CHANGED:
+			translation_changes += 1
+
+
 func _run() -> void:
 	var language := root.get_node("Language")
 	var original: String = language.settings_path
@@ -10,6 +23,7 @@ func _run() -> void:
 	language.settings_path = "user://test_language_%d.cfg" % OS.get_process_id()
 	language.load_language()
 	_check("default_chinese", tr("Build") == "建造")
+	_check("english_fallback", ProjectSettings.get_setting("internationalization/locale/fallback") == "en")
 	for code in ["zh_CN", "en"]:
 		var catalog := load("res://localization/%s.po" % code) as Translation
 		_check("native_po_" + code, catalog != null and catalog.locale == code)
@@ -21,6 +35,30 @@ func _run() -> void:
 				push_error("Translation mismatch: %s %s" % [code, key])
 		_check("catalog_" + code, all_loaded)
 	language.load_language()
+	var probe := TextProbe.new()
+	root.add_child(probe)
+	var values := [&"Kilns", 42]
+	LocalizedText.bind_text(probe, "%s  %d m", values)
+	_check("first_write", probe.writes == ["窑场  42 米"])
+	var changes := probe.translation_changes
+	language.set_language("zh_CN", false)
+	_check("same_locale", probe.translation_changes == changes)
+	LocalizedText.bind_text(probe, "%s  %d m", values)
+	_check("same_text", probe.writes.size() == 1)
+	values[1] = 99
+	language.set_language("en", false)
+	_check("snapshot", probe.text == "Kilns  42 m")
+	language.set_language("en")
+	language.set_language("invalid")
+	_check("ignore_invalid", TranslationServer.get_locale() == "en")
+	root.remove_child(probe)
+	language.set_language("zh_CN", false)
+	root.add_child(probe)
+	_check("reenter", probe.text == "窑场  42 米")
+	language.load_language()
+	_check("persist_current", TranslationServer.get_locale() == "en")
+	probe.queue_free()
+	language.set_language("zh_CN", false)
 	var sign := Label3D.new()
 	LocalizedText.bind_text(sign, "%s  %d m", [&"Kilns", 42])
 	root.add_child(sign)
@@ -71,7 +109,8 @@ func _run() -> void:
 	_check("audio_selection", editor._id == cue and editor._info.text.contains("变体"))
 	_check("panel_chinese", tr("Island weather") == "岛屿天气" and tr("Buoyancy") == "浮力")
 	_check("graphics_chinese", tr("Shadows  Balanced") == "阴影  均衡")
-	_check("route_chinese", tr("Kilns") == "窑场" and tr("G  Fire lake clay") == "G  烧制湖泥")
+	_check("route_chinese", tr("Kilns") == "窑场" and tr("Lake clay needed") == "需要湖泥")
+	_check("action_error_chinese", tr("Out of reach") == "距离太远" and tr("Bag empty") == "背包为空")
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "language", "unknown")
 	_check("invalid_fixture", cfg.save(language.settings_path) == OK)

@@ -1,6 +1,6 @@
 [Current results and verification history](verification.md) · [Shared contract](design.md#shared-contract-v1) · [Opening design](../../../docs/design/world/opening.md)
 
-The original and updated city reproduced the same depths return failure. The automated portion of 3.3 passed. Playtest feedback and the expansion agreement are pending.
+The [mainland cave return](verification.md#opening-checks) and [royal depths clay delivery](verification.md#royal-depths-return) passed. The automated portion of 3.3 passed. Playtest feedback and the expansion agreement are pending.
 
 ## 1. Public interface and generation
 

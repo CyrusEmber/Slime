@@ -1,5 +1,7 @@
 extends Node
 
+const Sounds := preload("res://data/GameAudio.tres")
+
 ## A held hit is committed after the release grace period. Ordinary damage
 ## (falls, oil, fire) never enters this path.
 const FULL_CHARGE := 0.45
@@ -17,6 +19,7 @@ var _hit_left := 0.0
 var _pending := 0.0
 var _reflect: Callable
 var _incoming := Vector3.ZERO
+var _contact := Vector3.INF
 
 
 func setup(colony: Node3D) -> void:
@@ -53,6 +56,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_held = true
 		_body.cancel_jump_charge()
 		_body.guarding = true
+		Sounds.play_at(self, "guard_brace", _body.body_center())
 	elif _held:
 		_held = false
 		_body.guarding = false
@@ -73,6 +77,7 @@ func reset() -> void:
 func _clear_hit() -> void:
 	_hit_left = 0.0
 	_pending = 0.0
+	_contact = Vector3.INF
 	_reflect = Callable()
 
 
@@ -99,7 +104,7 @@ func _physics_process(delta: float) -> void:
 			return
 		_hit_left -= delta
 		if _hit_left <= 0.0:
-			_colony.resources.take_damage(_pending)
+			_block(_pending, _incoming, _contact)
 			_clear_hit()
 	elif _held:
 		_load = minf(FULL_CHARGE, _load + delta)
@@ -112,20 +117,34 @@ func face_threat(at: Vector3) -> void:
 		_body.guard_facing = (at - _body.body_center()).slide(Vector3.UP).normalized()
 
 
-func intercept(amount: float, incoming: Vector3, reflect: Callable) -> bool:
+func intercept(amount: float, incoming: Vector3, reflect: Callable, point := Vector3.INF) -> bool:
+	if not _body or amount <= 0.0:
+		return false
+	if not point.is_finite():
+		# Reach-based attacks have no weapon sweep. Sample the facing side once.
+		var outward := -incoming.normalized()
+		point = _body.body_center() + outward * _body.body_extent(outward)
 	if _blocked() or (not _held and _release_left <= 0.0):
+		_colony.resources.feedback.show_impact(&"hurt", point, -incoming, amount)
 		return false
 	_body.absorb_strike(incoming)
 	if _pending > 0.0 or _load < MIN_CHARGE:
-		_colony.resources.take_damage(amount * DAMAGE_SCALE)
+		_block(amount * DAMAGE_SCALE, incoming, point)
 		return true
 	_pending = amount * DAMAGE_SCALE
 	_incoming = incoming
+	_contact = point
 	_reflect = reflect
 	_hit_left = AFTER
 	if _release_left > 0.0:
 		_rebound()
 	return true
+
+
+func _block(damage: float, incoming: Vector3, point: Vector3) -> void:
+	Sounds.play_at(self, "guard_block", _body.body_center())
+	_colony.resources.feedback.show_impact(&"block", point, -incoming, damage)
+	_colony.resources.take_damage(damage)
 
 
 func _rebound() -> void:

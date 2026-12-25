@@ -3,17 +3,22 @@ extends Node3D
 ## The world and compact previews share one city. Lifting
 ## the section into view keeps the island terrain and ocean out of the chambers.
 const Surface = preload("res://scripts/gen/kingdom_surface.gd")
+const Commoners = preload("res://scripts/pcg/ember/commoners_block.gd")
 const Depths = preload("res://scripts/gen/kingdom_depths.gd")
 const WeatherState = preload("res://scripts/environment/weather_state.gd")
+const Life = preload("res://scripts/ai/settlement_life.gd")
 const RayShadows = preload("res://scripts/render/kingdom_ray_shadows.gd")
 const MODEL_SCALE := 0.35
-const VAULT_SCALE := 0.56
+const VAULT_SCALE := Depths.VAULT_SCALE
 
 var weather_cover: Array[AABB] = []
 var _ground := Node3D.new()
 var _depths: Node3D
 var _seed: int
 var _motion: Surface.Motion
+var courtyard_enabled := false
+var _courtyard_motion: Surface.Motion
+var _court_landings: Array[Rect2] = []
 var _weather: WeatherState
 var _forge: Transform3D
 var _lamps: Array[OmniLight3D] = []
@@ -22,6 +27,19 @@ var ray_shadows: RayShadows
 var paving: Array[Transform3D] = []
 var paving_batch: MultiMeshInstance3D
 var encounters: Node3D
+
+
+func build_site(site: Dictionary, library: RefCounted, weather: WeatherState, playable: bool) -> void:
+	var center: Vector3 = site.center
+	if site.full_size and playable:
+		center.y += Surface.LIFT
+	courtyard_enabled = site.get("courtyard", false)
+	preview(center, site.seed, library, weather, site.full_size, playable)
+	if playable:
+		var bag: Node3D = get_parent().course.resources
+		Life.install(_ground, bag, _motion.workers)
+		if _courtyard_motion:
+			Life.install(_ground.get_node("Courtyard"), bag, _courtyard_motion.workers, null, _court_landings)
 
 
 func preview(center: Vector3, seed_value: int, library: RefCounted, weather: WeatherState,
@@ -38,9 +56,21 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 	_ground.name = "Surface"
 	add_child(_ground)
 	var kit := Surface.new()
+	var parcel: Commoners.Parcel
+	if full_size:
+		var generator := Commoners.new()
+		kit.pool = generator.furniture_pool()
+		if not kit.pool:
+			push_error("Cannot load the capital furniture recipes")
+		elif courtyard_enabled:
+			parcel = generator.generate(seed_value)
+			if parcel == null:
+				push_error(generator.error)
+			kit.courtyard_enabled = parcel != null
 	if full_size and playable:
 		var end_z := center.z + Surface.BRIDGE_START + Surface.BRIDGE_RUN
 		kit.bridge_drop = center.y - get_parent().height_at(center.x, end_z) + 0.06
+	kit.populate_people = playable
 	kit.build(seed_value, full_size and playable)
 	if playable:
 		_build_solids(_ground, kit.solid_chunks())
@@ -54,10 +84,13 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 			stairs.add_to_group("stair_flights")
 	_forge = kit.forge
 	kit.attach(_ground)
+	Surface.Batch.attach_trees(_ground, kit.trees, library, playable)
 	for point in kit.lanterns:
 		_add_light(point, false)
 	for point in kit.hearths:
 		_add_light(point, true)
+	if parcel:
+		_attach_courtyard(parcel, library, playable)
 	_update_lamps()
 	Surface.bind(_ground, library)
 	_motion = kit.motion
@@ -69,6 +102,30 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 		paving_batch.layers |= RayShadows.PAVING
 	for cover in kit.weather_cover:
 		weather_cover.append(global_transform * cover)
+
+
+func _attach_courtyard(parcel: Commoners.Parcel, library: RefCounted, playable: bool) -> void:
+	var layer := Node3D.new()
+	layer.name = "Courtyard"
+	layer.position = Surface.COURT_CENTER
+	_ground.add_child(layer)
+	parcel.connect_to_city()
+	parcel.attach(layer)
+	Surface.Batch.attach_trees(layer, parcel.trees, library, playable)
+	Surface.bind(layer, library)
+	_court_landings = parcel.landings
+	_courtyard_motion = parcel.motion
+	_courtyard_motion.bind(layer)
+	for point in parcel.lanterns:
+		_add_light(layer.transform * point, false)
+	for point in parcel.hearths:
+		_add_light(layer.transform * point, true)
+	for cover in parcel.weather_cover:
+		weather_cover.append(layer.global_transform * cover)
+	if playable:
+		_build_solids(layer, parcel.solid_chunks())
+		_build_solids(layer, flight_chunks(parcel.stairs)).add_to_group("stair_flights")
+		_build_solids(layer, flight_chunks(parcel.ramps)).add_to_group("grip_ramps")
 
 
 func open_depths(resources: Node3D, kiln_settings: Dictionary) -> void:
@@ -84,8 +141,7 @@ func open_depths(resources: Node3D, kiln_settings: Dictionary) -> void:
 	kit._light(self, Vector3(Surface.ABBEY.x, Surface.TERRACE + 2.6, Surface.ABBEY.y - 1.6),
 			Surface.EMBER, 2.25, 6.2)
 	for t in [0.25, 0.5, 0.75]:
-		var at := Vector3(Surface.CRYPT_X, lerpf(Surface.TERRACE, Surface.CRYPT_FOOT, t),
-				lerpf(Surface.CRYPT_START, Surface.CRYPT_END, t))
+		var at := Surface.CRYPT_CREST.lerp(Surface.CRYPT_KNEE, t)
 		kit._light(self, at + Vector3.UP * 1.16, Surface.EMBER, 1.4, 3.6)
 	_build_solids(_depths, kit.solid_chunks())
 	weather_cover.append(global_transform * AABB(Vector3(-21, -0.24, -18.6), Vector3(42, 0.2, 36)))
@@ -104,16 +160,6 @@ func open_depths(resources: Node3D, kiln_settings: Dictionary) -> void:
 	kiln.transform = _forge
 	kiln.setup(kiln_settings, resources, true)
 	add_child(kiln)
-
-
-func abbey_hint(at: Vector3) -> String:
-	var offset := (Vector2(at.x, at.z) - Surface.ABBEY).abs()
-	if at.y > Surface.TERRACE and offset.x < 2.7 and offset.y < 6.0:
-		return "Abbey   ·   Turn right beside the altar for the sanctuary"
-	if absf(at.x - Surface.CRYPT_X) < Surface.CRYPT_WIDTH / 2 and at.z > Surface.CRYPT_START \
-			and at.z < Surface.CRYPT_END and at.y < Surface.TERRACE:
-		return "Sanctuary   ·   Follow the slope down to the crystal"
-	return ""
 
 
 static func flight_chunks(faces: PackedVector3Array) -> Array[PackedVector3Array]:
@@ -184,6 +230,8 @@ func _process(delta: float) -> void:
 				ray_shadows.begin(_ground, _motion)
 			ray_shadows.update(enabled)
 		_motion.advance(delta, _weather.air.wind_speed)
+		if _courtyard_motion:
+			_courtyard_motion.advance(delta, _weather.air.wind_speed)
 
 
 func _exit_tree() -> void:

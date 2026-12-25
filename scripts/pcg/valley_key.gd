@@ -31,6 +31,7 @@ func _physics_process(_delta: float) -> void:
 	for site in region.world.sites:
 		if site.bounds.has_point(point) or (site.has("pier") and site.pier.has_point(point)):
 			bag.in_settlement = true
+			bag.visited["valley/%s" % site.id] = true
 			_check_site(region.places[site.id], at)
 			return
 

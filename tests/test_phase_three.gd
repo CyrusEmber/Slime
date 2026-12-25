@@ -80,9 +80,13 @@ func _run() -> void:
 	var bag: Node3D = route.resources
 	await _ticks(40)
 	_check("primitive_start", state.form_id == "primitive" and family.at_den()
-			and family._hint().contains("Water") and not state.water_learned)
+			and not state.water_learned and not family._view._hint.visible)
+	_check("no_controls_card", not family.hud.has_node("TopLeft/Controls"))
 	await _shot("start")
 	state.water_learned = true
+	await _ticks(3)
+	_check("learned_primitive_no_guidance", state.form_id == "primitive"
+			and family._hint().is_empty() and not family._view._hint.visible)
 	state.spawn("water", state.checkpoint)
 	await _ticks(40)
 	await _press(&"core_interact")
@@ -203,6 +207,9 @@ func _run() -> void:
 	_check("grown", is_equal_approx(resident.volume, family.settings.initial_limit)
 			and not family.bowl_full and family.next_diner() == child)
 	child.grow(family.settings.initial_limit - child.volume)
+	_check("adult_before_decision", child.adult)
+	_check("no_adult_diner", family.next_diner() == null and family.all_grown())
+	_check("only_eldest_works", not family.in_nursery(resident) and family.in_nursery(child))
 	await _ticks(3)
 	bag.add_item("berry", route.player.body_center() + Vector3.FORWARD * 0.6)
 	_check("full_bowl_setup", bag.collect_nearest() and family._view._sign.text.contains("grown"))

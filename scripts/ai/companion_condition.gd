@@ -1,27 +1,33 @@
 @tool
-extends BTCondition
-
-@export_enum("Burning", "Reunion", "Hungry", "Juvenile", "Loaded", "VisitReady", "FruitReady") var check: String
+extends "res://scripts/ai/utility_branch.gd"
 
 
-func _tick(_delta: float) -> Status:
+func eligible(action: String) -> bool:
 	var family: Node = blackboard.get_var(&"system")
-	if check == "Hungry":
-		return SUCCESS if agent == family.diner else FAILURE
-	if check == "Juvenile":
-		return SUCCESS if agent != family.home or not family._home_grown() else FAILURE
-	if agent != family.home:
-		return FAILURE
-	match check:
-		"Burning":
-			return SUCCESS if agent.oil_reaction.burning else FAILURE
-		"Reunion":
-			return SUCCESS if family.reunion > 0.0 else FAILURE
-		"Loaded":
-			return SUCCESS if family.foraging.cargo != null or not family.dinner_cargo.is_empty() else FAILURE
-		"VisitReady":
-			return SUCCESS if family.can_visit() else FAILURE
-		"FruitReady":
-			return SUCCESS if family.foraging.can_gather() else FAILURE
-	push_error("Unknown companion condition: " + check)
-	return FAILURE
+	match action:
+		"Escape":
+			return agent.thermal.ai.current == &"flee_fire"
+		"Travel":
+			return agent == family.outing.adult
+		"Eat":
+			return agent == family.diner
+		"HomeWork":
+			return family.care.assigned(agent)
+		"Roam":
+			return family.in_nursery(agent)
+	if agent != family.home or not family.foraging:
+		return false
+	match action:
+		"Reunite":
+			return family.reunion > 0.0
+		"Deliver":
+			var berry: bool = not family.care.enabled and family.foraging.cargo != null
+			return berry or not family.dinner_cargo.is_empty()
+		"Visit":
+			return family.can_visit()
+		"Gather":
+			return not family.care.enabled and family.foraging.can_gather()
+		"ReturnHome":
+			return true
+	push_error("Unknown companion action: " + action)
+	return false

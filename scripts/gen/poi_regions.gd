@@ -7,7 +7,7 @@ const Valley = preload("res://scripts/pcg/valley_plan.gd")
 const WORLD := "res://data/kingdom_world.json"
 const DRAFT := "user://poi_regions.json"
 const MODES := {"fixed": "固定", "chance": "概率", "weighted": "权重", "gradient": "渐变", "exclude": "排除"}
-const KINDS := {"grove": "棕榈林", "flowers": "花草地", "rocks": "岩丘", "village": "人类村庄",
+const KINDS := {"grove": "Grove", "flowers": "花草地", "rocks": "岩丘", "village": "人类村庄",
 		"city": "城墙小城", "kingdom": "王国城市", "mill": "磨坊村", "timber": "林场村",
 		"pottery": "陶窑村", "mine": "山地矿场", "harbour": "河口港", "ruins": "沉没遗迹", "all": "全部"}
 const SETTLEMENTS := ["village", "city", "kingdom"]
@@ -88,7 +88,7 @@ func parse(data: Variant) -> bool:
 		ids[id] = true
 		var zone := region(id, Rect2())
 		zone.merge(item, true)
-		if typeof(zone.get("full_size", false)) != TYPE_BOOL:
+		if typeof(zone.get("full_size", false)) != TYPE_BOOL or typeof(zone.get("courtyard", false)) != TYPE_BOOL:
 			return false
 		for key in ["x", "z", "rx", "rz"]:
 			if typeof(item.get(key)) not in [TYPE_INT, TYPE_FLOAT] or not absf(item[key]) <= 500.0:
@@ -261,10 +261,20 @@ func _building(zone: Dictionary, result: Dictionary, height: Callable, water: fl
 	# Include the short landing in both clearance checks and the vegetation mask.
 	var bounds := deck.expand(Vector2(gate.x, gate.z + 1.7))
 	var full_size: bool = result.kind == "kingdom" and zone.get("full_size", false)
+	var courtyard: bool = full_size and zone.get("courtyard", false)
 	if full_size:
 		# Include the rock skirt and the last plank of the southern approach.
 		bounds = Rect2(at - Vector2(24.5, 20.5), Vector2(49, 42.25))
 		gate.z = at.y + 19.5
+	# The west extension shares the raised deck. Preserve the survey used by
+	# the original gate, bridge and landmark lift when reserving the new lot.
+	var survey := bounds
+	if courtyard:
+		var west := at + Vector2(Surface.COURT_CENTER.x, Surface.COURT_CENTER.z)
+		bounds = bounds.merge(Rect2(west - Surface.COURT_HALF, Surface.COURT_HALF * 2))
+		if not contains(zone, Vector2(bounds.position.x, bounds.end.y)):
+			result.blocked = "区域过小，建议圈出 156 × 76 米"
+			return
 	if not contains(zone, bounds.end):
 		result.blocked = "区域过小，建议圈出 70 × 64 米" if full_size else "区域过小，建议圈出 27 × 24 米"
 		return
@@ -282,21 +292,22 @@ func _building(zone: Dictionary, result: Dictionary, height: Callable, water: fl
 			return
 	for x in 7:
 		for z in 6:
-			var p := bounds.position + bounds.size * Vector2(x / 6.0, z / 5.0)
+			var p := survey.position + survey.size * Vector2(x / 6.0, z / 5.0)
 			top = maxf(top, _foundation(height, p))
 	gate.y = top + 0.025
-	var site := {"kind": result.kind, "gate": gate, "bounds": bounds}
+	var site := {"kind": result.kind, "gate": gate, "bounds": bounds, "seed": result.seed}
 	if result.kind == "kingdom":
 		site.center = Vector3(at.x, gate.y, at.y)
 		site.full_size = full_size
+		if courtyard:
+			site.courtyard = true
 		site.region_id = zone.id
-		site.seed = result.seed
 	buildings.append(site)
 	result.count = 1
 
 
 func masked(p: Vector2, kind := "") -> bool:
-	if valley and valley.reserved(p):
+	if valley and valley.reserved(p, kind == "flowers"):
 		return true
 	for site in buildings:
 		if site.bounds.grow(0.45).has_point(p):
@@ -368,6 +379,9 @@ func _scatter(zone: Dictionary, result: Dictionary, height: Callable, water: flo
 					y = elevation
 			if y <= water + 0.13:
 				continue
+			if asset == "palm" and valley and valley.field.RECT.has_point(p) and valley.field.height(p) > water:
+				var upland := valley.field.habitat(p) == Valley.Field.Habitat.UPLAND
+				asset = "pine" if upland or variant % 5 == 0 else "oak"
 			var sink := 0.12 * scale if result.kind == "rocks" else 0.035
 			samples.append({"asset": asset, "seed": variant, "zone": zone.id,
 					"transform": Transform3D(pose, Vector3(p.x, y - sink, p.y))})

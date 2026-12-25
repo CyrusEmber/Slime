@@ -27,11 +27,14 @@ var _progress := ProgressBar.new()
 var _picker := FileDialog.new()
 var _category := ""
 var _id := ""
+var _mixer := preload("res://scripts/audio/mixer_panel.gd").new()
+var _switch: Button
+var _library: Array[Node]
 
 
 func _ready() -> void:
 	name = "AudioEditor"
-	color = Color("050f1b9c")
+	color = GMTheme.SHADE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	add_child(center)
@@ -43,6 +46,7 @@ func _ready() -> void:
 	_title.text = "音频编辑器"
 	_title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(_title)
+	_switch = _button(header, "OpenMixer", "Bus mixer", _toggle_mixer)
 	_button(header, "CloseAudio", "返回 GM", close)
 	_tabs.columns = 6
 	content.add_child(_tabs)
@@ -98,6 +102,9 @@ func _ready() -> void:
 	_status.text = "调音立即生效，保存后下次启动沿用。"
 	footer.add_child(_status)
 	_button(footer, "SaveAudio", "保存到本机", _save)
+	_library = content.get_children().slice(1)
+	_mixer.hide()
+	content.add_child(_mixer)
 	_preview.name = "Preview"
 	add_child(_preview)
 	_preview.finished.connect(_stop)
@@ -121,6 +128,7 @@ func _notification(what: int) -> void:
 func _fit(detail: PanelContainer) -> void:
 	var px := clampi(floori(minf(size.x / 65.0, size.y / 39.0)), 12, 40)
 	theme = GMTheme.build(px)
+	_mixer.fit(px)
 	_panel.custom_minimum_size = Vector2(px * 56, px * 36)
 	for axis in ["h_separation", "v_separation"]:
 		_tabs.add_theme_constant_override(axis, roundi(px * 0.32))
@@ -128,9 +136,9 @@ func _fit(detail: PanelContainer) -> void:
 	_list.theme = GMTheme.build(mini(px, 17))
 	_list.theme.default_font_size = px
 	_list.add_theme_constant_override("separation", roundi(px * 0.3))
-	_panel.add_theme_stylebox_override("panel", GMTheme.box(GMTheme.PANEL, px, px, 16, GMTheme.LINE))
-	detail.add_theme_stylebox_override("panel", GMTheme.box(GMTheme.INK, px, px, 12, GMTheme.LINE))
-	GMTheme.heading(_title, roundi(px * 1.48))
+	_panel.add_theme_stylebox_override("panel", GMTheme.frame(px, px))
+	detail.add_theme_stylebox_override("panel", GMTheme.box(GMTheme.INK, px, px, 6, GMTheme.LINE))
+	GMTheme.title(_title, roundi(px * 1.48))
 	GMTheme.heading(_cue, roundi(px * 1.25), GMTheme.MINT)
 	_audition.custom_minimum_size.x = px * 6
 	_progress.custom_minimum_size.y = px * 0.28
@@ -179,7 +187,18 @@ func _control(parent: Control, caption: String, slider: HSlider, value: Label, k
 	row.add_child(value)
 
 
+func _toggle_mixer() -> void:
+	_stop()
+	_mixer.visible = not _mixer.visible
+	for row: Control in _library:
+		row.visible = not _mixer.visible
+	_title.text = "Bus mixer" if _mixer.visible else "音频编辑器"
+	_switch.text = "Sound library" if _mixer.visible else "Bus mixer"
+
+
 func open() -> void:
+	if _mixer.visible:
+		_toggle_mixer()
 	get_parent().get_node("Center").hide()
 	show()
 

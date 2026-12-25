@@ -5,11 +5,14 @@ const RING := preload("res://data/ember/ember_halo.obj")
 const DURATION := 1.2
 const FLIGHT := 6.0
 const ANGULAR_RADIUS := 5.9
+const FILAMENT_PAIRS := 128
 
 var shell := ShaderMaterial.new()
 var halo := MeshInstance3D.new()
 var bronze := ShaderMaterial.new()
 var haze := ShaderMaterial.new()
+var filaments := ShaderMaterial.new()
+var _sun_materials := [shell, bronze, haze, filaments]
 var sparks := MultiMesh.new()
 var streams: Array[Dictionary] = []
 var elapsed := 0.0
@@ -48,6 +51,7 @@ func build(profile: Dictionary, sources: Array[Dictionary]) -> void:
 	glow.material_override = haze
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halo.add_child(glow)
+	_add_filaments(glow)
 	bronze.shader = preload("res://assets/shaders/ember/halo.gdshader")
 	bronze.set_shader_parameter("patina", shell.get_shader_parameter("crust"))
 	halo.mesh = RING
@@ -87,6 +91,26 @@ func build(profile: Dictionary, sources: Array[Dictionary]) -> void:
 	_animate()
 
 
+func _add_filaments(glow: MeshInstance3D) -> void:
+	# A stem and its offshoot share one seed. The shader grows both from UV.x.
+	var strip := QuadMesh.new()
+	strip.subdivide_width = 95
+	filaments.shader = preload("res://assets/shaders/ember/filaments.gdshader")
+	strip.material = filaments
+	var ribbons := MultiMesh.new()
+	ribbons.transform_format = MultiMesh.TRANSFORM_3D
+	ribbons.mesh = strip
+	ribbons.instance_count = FILAMENT_PAIRS * 2
+	for i in ribbons.instance_count:
+		ribbons.set_instance_transform(i, Transform3D.IDENTITY)
+	# Include the full shader displacement beyond the undeformed unit quad.
+	ribbons.custom_aabb = AABB(Vector3(-9, -6, -0.1), Vector3(18, 12, 0.2))
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = ribbons
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glow.add_child(batch)
+
+
 func place_sun(camera: Camera3D, direction: Vector3, daylight: bool, cover: float) -> void:
 	orb.visible = daylight
 	halo.visible = daylight
@@ -99,16 +123,17 @@ func place_sun(camera: Camera3D, direction: Vector3, daylight: bool, cover: floa
 	orb.global_position = camera.global_position + direction * distance
 	orb.scale = Vector3.ONE * (radius / orb.mesh.radius)
 	halo.global_transform = Transform3D(Basis.looking_at(direction).scaled(Vector3.ONE * radius), orb.global_position)
-	haze.set_shader_parameter("horizon_fade", smoothstep(-0.15, 0.02, direction.y))
-	for material in [shell, bronze, haze]:
+	var fade := smoothstep(-0.15, 0.02, direction.y)
+	haze.set_shader_parameter("horizon_fade", fade)
+	filaments.set_shader_parameter("horizon_fade", fade)
+	for material in _sun_materials:
 		material.set_shader_parameter("cover", cover)
 		material.set_shader_parameter("celestial", true)
 
 
 func _animate() -> void:
-	shell.set_shader_parameter("elapsed", elapsed)
-	bronze.set_shader_parameter("elapsed", elapsed)
-	haze.set_shader_parameter("elapsed", elapsed)
+	for material in _sun_materials:
+		material.set_shader_parameter("elapsed", elapsed)
 	var index := 0
 	for stream in streams:
 		if _sky_direction != Vector3.ZERO:
@@ -147,9 +172,8 @@ func pulse(body: Node3D) -> void:
 
 func _flash() -> void:
 	var value := (0.32 + 0.68 * smoothstep(0, 0.18, _age)) * (1 - smoothstep(0.18, DURATION, _age))
-	shell.set_shader_parameter("pulse", value)
-	bronze.set_shader_parameter("pulse", value)
-	haze.set_shader_parameter("pulse", value)
+	for material in _sun_materials:
+		material.set_shader_parameter("pulse", value)
 	_applied = _base.lerp(Color(2.8, 1.8, 0.92), value)
 	_material.set_shader_parameter("cargo_color", _applied)
 
@@ -162,9 +186,8 @@ func _finish() -> void:
 	_body = null
 	_material = null
 	_age = DURATION
-	shell.set_shader_parameter("pulse", 0.0)
-	bronze.set_shader_parameter("pulse", 0.0)
-	haze.set_shader_parameter("pulse", 0.0)
+	for material in _sun_materials:
+		material.set_shader_parameter("pulse", 0.0)
 
 
 func _process(delta: float) -> void:

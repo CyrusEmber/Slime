@@ -68,13 +68,19 @@ func build(tables: Dictionary) -> bool:
 	if not evolution is Dictionary:
 		return _bad("phase_three", "-", "water_evolution", evolution)
 	for key in ["capacity", "absorb_per_s", "loss_per_s", "gel_loss_per_s", "water_loss_per_s",
-			"digestion_s", "reserve", "water_cost"]:
+			"digestion_s"]:
 		if not _positive(evolution.get(key)):
 			return _bad("phase_three", "water_evolution", key, evolution.get(key))
-	if not _count(evolution.get("berry_cost")) or evolution.berry_cost > _carry_slots:
-		return _bad("phase_three", "water_evolution", "berry_cost", evolution.get("berry_cost"))
-	if evolution.reserve + evolution.water_cost > evolution.capacity:
-		return _bad("phase_three", "water_evolution", "reserve", evolution.reserve)
+	var station: Variant = tables.settings.get("form_station")
+	if not station is Dictionary or not _positive(station.get("reach_m")) or not _count(station.get("rebuild")) \
+			or not station.get("recipes") is Dictionary or not station.get("offset") is Array \
+			or station.offset.size() != 3 or not station.offset.all(func(n): return n is float or n is int):
+		return _bad("phase_three", "-", "form_station", station)
+	for id in ["water", "stone", "rock", "fire"]:
+		var rule: Variant = station.recipes.get(id)
+		if not rule is Dictionary or not _count(rule.get("volume")) or not _rows.items.has(rule.get("item")) \
+				or rule.get("requires", "") != ("stone" if id == "rock" else ""):
+			return _bad("phase_three", "form_station", id, rule)
 	if evolution.loss_per_s <= evolution.gel_loss_per_s or evolution.gel_loss_per_s <= evolution.water_loss_per_s:
 		return _bad("phase_three", "water_evolution", "gel_loss_per_s", evolution.gel_loss_per_s)
 	var soak: Dictionary = _rows.recipes.get("hydrate", {})

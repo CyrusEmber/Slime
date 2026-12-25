@@ -15,7 +15,6 @@ var _survival_settings: Dictionary
 var _drop_height: float
 var _water: Dictionary
 var _crossing := false
-var _gap_sign: Label3D
 var _entry_sign: Label3D
 var _mobility_signs: Array[Label3D] = []
 
@@ -43,7 +42,7 @@ func _ready() -> void:
 		var at := lane + _vector(drop)
 		drop.assign([at.x, at.y, at.z])
 	_sign("Stone  /  Ram", Vector3.UP * 1.22, wall)
-	_gap_sign = _sign("Water  /  Ctrl", origin + Vector3(0, 2.22, 0), self)
+	_sign("Water  /  Ctrl", origin + Vector3(0, 2.22, 0), self)
 	_entry_sign = _sign("9  /  Start forms and kiln", origin + _vector(_den.spawn) + Vector3.UP, self)
 	_build_mobility_lane()
 
@@ -131,8 +130,7 @@ func _sign(title: String, at: Vector3, host: Node3D) -> Label3D:
 	label.pixel_size = 0.004
 	label.visibility_range_end = 15.0
 	host.add_child(label)
-	if host == self:
-		_mobility_signs.append(label)
+	_mobility_signs.append(label)
 	return label
 
 
@@ -203,7 +201,6 @@ func survival_layout() -> Dictionary:
 
 func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 	active = true
-	_entry_sign.queue_free()
 	camera = follow
 	# The transparent ceiling constrains the slime but leaves it visible.
 	camera.collision_exceptions.assign([$TunnelRoof.get_rid()])
@@ -212,7 +209,9 @@ func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 	var route := {"lake": _water, "resources": []}
 	if survival:
 		config.forms = ["primitive"] + config.forms + ["fire"]
-		_gap_sign.text = "Chia gel  /  B Core  /  Water + Ctrl"
+		for sign in _mobility_signs:
+			sign.queue_free()
+		_mobility_signs.clear()
 		route["items"] = catalog.items
 		route["physics_menu"] = Preset.build("slime_physics_menu")
 		for point: Array in catalog.habitats.patches.anchors:
@@ -220,6 +219,7 @@ func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 			route.resources.append({"kind": "stone", "origin": [start_at.x, start_at.y, start_at.z],
 				"columns": 4, "rows": 1, "spacing": 0.4})
 	else:
+		_entry_sign.queue_free()
 		route.resources = [
 			{"kind": "water", "origin": [origin.x - 2.1, origin.y + 0.17, origin.z + 4],
 				"columns": 3, "rows": 2, "spacing": 0.35},
@@ -257,7 +257,17 @@ func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 		companion.setup(player_state, _water.level, water_mesh.material_override if water_mesh else null)
 		resources.enable_space_bag()
 	_add_inventory(colony.hud if survival else get_node_or_null("../PlaygroundTools"))
+	if survival:
+		get_node("InventoryHUD").bind_summary(colony.bag_summary)
 	set_physics_process(true)
+
+
+func enable_journal(folder: String) -> CanvasLayer:
+	var journal := preload("res://scripts/slime_forms/survival_journal.gd").new()
+	journal.name = "SurvivalJournal"
+	add_child(journal)
+	journal.setup(folder)
+	return journal
 
 
 func kiln_settings() -> Dictionary:
@@ -289,6 +299,11 @@ func _spawn_pilgrim() -> void:
 	pilgrim.rotation.y = -PI / 4.0
 	pilgrim.scale = Vector3.ONE * 1.30 # 1.16 m source rig to island resident height.
 	add_child(pilgrim)
+	var pilgrim_job := preload("res://scripts/gen/kingdom_motion.gd").Worker.new()
+	pilgrim_job.role = &"PILGRIM"
+	pilgrim_job.frame = pilgrim.transform
+	pilgrim_job.character = pilgrim
+	preload("res://scripts/ai/settlement_life.gd").install(self, resources, [pilgrim_job])
 
 
 func drop_trial() -> void:
@@ -317,9 +332,10 @@ func _on_form_changed(id: String, body: Node3D) -> void:
 func _physics_process(_delta: float) -> void:
 	var center: Vector3 = player.body_center()
 	if colony != null:
-		for sign in _mobility_signs:
-			if is_instance_valid(sign):
-				sign.visible = sign.global_position.distance_squared_to(center) > 2.25
+		if colony.kingdom_bounds.has_point(Vector2(center.x, center.z)):
+			resources.visited["kingdom"] = true
+			if center.y < -1.0:
+				resources.visited["depths"] = true
 	var limit := 1024.0 if get_parent().has_node("OceanRegions") or get_parent().pcg_plan else 30.0
 	if absf(center.x) > limit or absf(center.z) > limit or center.y < -5.0:
 		resources.respawn(true)

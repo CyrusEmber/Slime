@@ -5,18 +5,27 @@ var current: StringName
 var _actions: Dictionary = {}
 
 
-func register(name: StringName, score: Callable, act: Callable) -> void:
-	_actions[name] = { "score": score, "act": act }
+func register(name: StringName, score: Callable, act: Callable, condition := Callable()) -> void:
+	_actions[name] = { "condition": condition, "score": score, "act": act }
 
 
-func step(delta: float) -> void:
+## Preview the next action without changing the last action or advancing the actor.
+func evaluate() -> StringName:
 	var best := 0.0
 	var winner: StringName = &""
 	for name in _actions:
-		var value: float = _actions[name].score.call()
-		if value > best:
+		var action: Dictionary = _actions[name]
+		var condition: Callable = action.condition
+		if not condition.is_null() and not condition.call():
+			continue
+		var value: float = action.score.call()
+		if is_finite(value) and value > best:
 			best = value
 			winner = name
-	current = winner
-	if best > 0.0:
-		_actions[winner].act.call(delta)
+	return winner
+
+
+func step(delta: float) -> void:
+	current = evaluate()
+	if current != &"":
+		_actions[current].act.call(delta)

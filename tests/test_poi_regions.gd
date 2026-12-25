@@ -84,8 +84,13 @@ func _play_current_plan() -> void:
 	var solid := false
 	for child in current_scene.get_children():
 		if child is Kingdom:
-			for shape in child.find_children("*", "CollisionShape3D", true, false):
-				solid = not shape.shape.get_faces().is_empty()
+			# The settlement also contains movable residents with capsule
+			# shapes. Every chunk of the terrain and building body needs faces.
+			var body := child.get_node_or_null("SurfaceCollision")
+			solid = body != null and body.get_child_count() > 0
+			if body:
+				for shape in body.get_children():
+					solid = solid and shape.shape is ConcavePolygonShape3D and not shape.shape.get_faces().is_empty()
 	_check("kingdom replaces the camp", current_scene.course.active
 			and not current_scene.has_node("WestTerrace/Outpost") and solid)
 
@@ -169,16 +174,18 @@ func _belfry() -> void:
 	for pose: Transform3D in kit._groups.outpost_masonry_spire.poses:
 		roof = roof.merge(pose * kit._shapes.spire.get_aabb())
 	_check("spire over bell", roof.end.y > 8.0)
-	var openings := 0
-	for pose: Transform3D in kit._groups.lamp_shaft.poses:
-		if not is_equal_approx(pose.origin.y, 4.32):
-			continue
-		openings += 1
-		var planar := Vector2(pose.origin.x, pose.origin.z).abs()
+	var drum := kit.buildings.models[-1]
+	_check("four upper windows", drum.windows.size() == 4 and drum.uses.get("rose_light") == 4)
+	for window in drum.windows:
+		_check("upper window height", is_equal_approx(window.origin.y, 4.32))
+		var planar := Vector2(window.origin.x, window.origin.z).abs()
 		var face := 1.135 if planar.y > planar.x else 0.99
-		var depth := planar.length() - face
-		_check("window in stone reveal", depth > 0.0 and depth < 0.08)
-	_check("four upper windows", openings == 4)
+		var rim := -INF
+		for p: Vector3 in drum.groups[drum.STONE].vertices:
+			rim = maxf(rim, p.dot(window.basis.z))
+		_check("window in stone reveal", rim - face > 0.0 and rim - face < 0.08)
+		_check("pane recessed in wall", is_equal_approx(planar.length(), face))
+	_check("transparent belfry", drum.groups.has(drum.GLASS) and drum.glazing().albedo_color.a < 0.2)
 
 
 func _architecture(settlement: Node3D) -> bool:
@@ -186,7 +193,13 @@ func _architecture(settlement: Node3D) -> bool:
 	var bell := false
 	for batch: MultiMeshInstance3D in settlement.find_children("*", "MultiMeshInstance3D", true, false):
 		var multi := batch.multimesh
-		if not multi or not multi.instance_count or not multi.use_colors or not batch.material_override:
+		if not multi or not multi.instance_count or not batch.material_override:
+			return false
+		if batch.get_parent().name == "Buildings":
+			if not batch.material_override.get_shader_parameter("joinery_uv") or not multi.mesh:
+				return false
+			continue
+		if not multi.use_colors:
 			return false
 		var family: String = batch.get_meta("surface", "")
 		materials[family] = true

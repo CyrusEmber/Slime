@@ -6,6 +6,10 @@ func _run() -> void:
 	root.add_child(island)
 	current_scene = island
 	await _ticks(5)
+	if not island.has_node("PlaygroundTools") or not is_instance_valid(island.weather):
+		push_error("Shore weather and playground tools must initialize without a PCG plan.")
+		quit(1)
+		return
 	await _key(KEY_9)
 	var course: Node3D = island.course
 	if not course.active or island.height_at(course.origin.x, course.origin.z) <= 0.0:
@@ -39,6 +43,8 @@ func _run() -> void:
 	var low_energy: float = state.volume_ratio
 	await _move(&"move_left", func() -> bool:
 		return course.player.body_center().x < origin.x - 1.2, 100)
+	# Let the soft body settle after the drop and lateral movement before growing.
+	await _ticks(12)
 	await _press(&"cargo_eat")
 	var healed: bool = state.volume_ratio > low_energy
 	var lane: float = course.wall.position.x

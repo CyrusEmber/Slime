@@ -107,7 +107,13 @@ func _run() -> void:
 			for tick in 30:
 				await physics_frame
 		_check(island.opening.responded, "outgoing follow view")
+		var bush := await _harvest_verge()
 		_check(await _walk(Vector2(0, 7)), "return to nest")
+		if not bush.is_empty():
+			for tick in ceili(bush.wait * Engine.physics_ticks_per_second) + 2:
+				await physics_frame
+			_check(bush.items.size() == 1 and bush.items[0] in island.course.resources.loose,
+					"one replacement fruit after return")
 		_check(closest > 1.0, "camera clearance")
 		if island.opening.layer is Provider:
 			_check(island.opening.layer.responses == 1 and island.opening.layer.builds == 1, "one call")
@@ -121,6 +127,33 @@ func _run() -> void:
 		await process_frame
 	print("PASS_MAINLAND_PLAY=", passed)
 	quit(0 if passed else 1)
+
+
+func _harvest_verge() -> Dictionary:
+	var bag = island.course.resources
+	var bush := {}
+	var distance := 12.0
+	for plot: Dictionary in island.course.colony.garden.crops.plots:
+		var d: float = body.body_center().distance_to(plot.at)
+		if plot.primary == "berry" and d < distance:
+			bush = plot
+			distance = d
+	_check(not bush.is_empty() and bush.items.size() == 1, "ripe fruit at the opening fork")
+	if not passed:
+		return {}
+	var local: Vector3 = frame.affine_inverse() * bush.at
+	if not await _walk(Vector2(local.x, local.z)):
+		return {}
+	var fruit: RigidBody3D = bush.items[0]
+	Input.action_press("cargo_collect")
+	for tick in 2:
+		await physics_frame
+	Input.action_release("cargo_collect")
+	for tick in 2:
+		await physics_frame
+	_check(fruit in bag.carried and fruit not in bag.loose and bush.items.is_empty() and bush.wait > 0,
+			"pick the roadside berry into the bag and start regrowth")
+	return bush
 
 
 func _loop() -> void:
@@ -150,19 +183,20 @@ func _water_revisit() -> void:
 		await physics_frame
 	print("HARVEST ", _local(), " reach=", bag.settings.reach_m)
 	_check(bag.eat_resource() and state.gel_time_left > 0, "eat reachable gel")
-	_check(bag.collect_nearest() and not state.water_preview().berries.is_empty(), "collect berry")
+	_check(bag.collect_nearest() and not bag.select_items({"berry": 1}).is_empty(), "collect berry")
 	if not await _walk(Vector2(-3.8, 4)):
 		return
 	for i in 125:
 		await physics_frame
 	print("WATER at=", _local(), " amount=", state.water_amount, " digestion=", state.gel_time_left)
-	if not state.queue_water(state.water_preview(), true):
-		_check(false, state.water_requirement(state.water_preview(), true))
-		return
+	_check(state.water_amount >= 50.0 and not state.request_form("water"), "no evolution at the shore")
+	# Exercise the fissure with an already learned body. Station acquisition is covered at the den.
+	state.water_learned = true
+	_check(state.debug_form("water"), "prepare water for return trip")
 	for i in 8:
 		await physics_frame
 	body = state.body
-	_check(state.form_id == "water", "learn water")
+	_check(state.form_id == "water", "water revisit")
 	if not await _walk(Vector2(4.6, 5)):
 		return
 	Input.action_press("crawl")

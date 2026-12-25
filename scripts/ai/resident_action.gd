@@ -1,7 +1,8 @@
 @tool
 extends BTAction
 
-@export_enum("Recover", "Alert", "Return", "Patrol") var action: String
+@export_enum("Recover", "Alert", "Return", "Watch", "Break", "Patrol") var action: String
+@export var score := 10.0
 
 
 func _tick(delta: float) -> Status:
@@ -14,6 +15,10 @@ func _tick(delta: float) -> Status:
 			camp.alert(person, delta)
 		"Return":
 			camp.rejoin(person, delta)
+		"Watch":
+			camp.watch(person, delta)
+		"Break":
+			camp.take_break(person)
 		"Patrol":
 			camp.walk_route(person, delta)
 		_:

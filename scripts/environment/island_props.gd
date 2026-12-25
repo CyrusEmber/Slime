@@ -139,12 +139,12 @@ func preview_regions(plan: PoiRegions) -> void:
 				var city := Kingdom.new()
 				city.name = "Kingdom%d" % site.region_id
 				_preview.add_child(city)
-				city.preview(site.center, site.seed, _library, _host.weather.state, site.full_size)
+				city.build_site(site, _library, _host.weather.state, false)
 				cover.append_array(city.weather_cover)
 				continue
 			var village := PoiRegions.Outpost.new()
 			_preview.add_child(village)
-			village.preview(site.gate, site.kind == "city", _library)
+			village.preview(site.gate, site.kind == "city", _library, site.seed)
 			cover.append_array(village.weather_cover)
 		_preview_buildings = plan.buildings.duplicate()
 		_settlement_cover = cover
@@ -168,15 +168,28 @@ func _attach(label: String, samples: Array[Dictionary], submerged := false) -> b
 			if _plan and label == "NaturalPOI":
 				return not _reserved(point) and _host._terrace_distance(at.x, at.z) > 0.15
 			return not _plan.masked(point))
+	var trees: Array[Dictionary] = []
+	if label == "NaturalPOI":
+		var other: Array[Dictionary] = []
+		for sample in samples:
+			if sample.asset in ["oak", "pine", "cypress"]:
+				trees.append(sample)
+			else:
+				other.append(sample)
+		samples = other
 	var groups := MeshBatch.group_placements(samples, _recipes, _library)
-	if groups.is_empty():
-		return samples.is_empty()
+	if groups.is_empty() and not samples.is_empty():
+		return false
+	if groups.is_empty() and trees.is_empty():
+		return true
 	if _plants and not submerged:
 		for sample in samples:
 			var definition: Dictionary = _definitions[sample.asset]
 			if definition.kind in ["grass", "palm"]:
 				_plants.add_plant(sample.transform, definition.shape, definition.kind == "palm")
-	return _attach_groups(label, groups, submerged)
+	if not _attach_groups(label, groups, submerged):
+		return false
+	return trees.is_empty() or MeshBatch.attach_trees(_regions.get_node(label), trees, _library, _collision != null, SHORE_MASK)
 
 
 func _attach_groups(label: String, groups: Array[Dictionary], submerged := false) -> bool:

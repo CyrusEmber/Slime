@@ -5,104 +5,71 @@
 
 [sub_resource type="BlackboardPlan" id="Plan"]
 
-[sub_resource type="BTCondition" id="Hungry"]
-custom_name = "Hungry"
-script = ExtResource("1_condition")
-check = "Hungry"
+[sub_resource type="BTAction" id="Escape"]
+custom_name = "Escape"
+script = ExtResource("2_action")
+action = "Escape"
+score = 100.0
+
+[sub_resource type="BTAction" id="Travel"]
+custom_name = "Travel"
+script = ExtResource("2_action")
+action = "Travel"
+score = 90.0
+
+[sub_resource type="BTAction" id="Reunite"]
+custom_name = "Reunite"
+script = ExtResource("2_action")
+action = "Reunite"
+score = 80.0
 
 [sub_resource type="BTAction" id="Eat"]
 custom_name = "Eat"
 script = ExtResource("2_action")
 action = "Eat"
+score = 70.0
 
-[sub_resource type="BTSequence" id="IfHungry"]
-custom_name = "Hungry → Eat"
-children = [SubResource("Hungry"), SubResource("Eat")]
-
-[sub_resource type="BTCondition" id="Juvenile"]
-custom_name = "Juvenile"
-script = ExtResource("1_condition")
-check = "Juvenile"
+[sub_resource type="BTAction" id="HomeWork"]
+custom_name = "HomeWork"
+script = ExtResource("2_action")
+action = "HomeWork"
+score = 60.0
 
 [sub_resource type="BTAction" id="Roam"]
 custom_name = "Roam"
 script = ExtResource("2_action")
 action = "Roam"
+score = 50.0
 
-[sub_resource type="BTSequence" id="IfJuvenile"]
-custom_name = "Juvenile → Roam"
-children = [SubResource("Juvenile"), SubResource("Roam")]
+[sub_resource type="BTAction" id="Deliver"]
+custom_name = "Deliver"
+script = ExtResource("2_action")
+action = "Deliver"
+score = 40.0
 
-[sub_resource type="BTCondition" id="FruitReady"]
-custom_name = "FruitReady"
-script = ExtResource("1_condition")
-check = "FruitReady"
+[sub_resource type="BTAction" id="Visit"]
+custom_name = "Visit"
+script = ExtResource("2_action")
+action = "Visit"
+score = 30.0
 
 [sub_resource type="BTAction" id="Gather"]
 custom_name = "Gather"
 script = ExtResource("2_action")
 action = "Gather"
-
-[sub_resource type="BTSequence" id="IfFruitReady"]
-custom_name = "FruitReady → Gather"
-children = [SubResource("FruitReady"), SubResource("Gather")]
+score = 20.0
 
 [sub_resource type="BTAction" id="ReturnHome"]
 custom_name = "ReturnHome"
 script = ExtResource("2_action")
 action = "ReturnHome"
+score = 10.0
 
-[sub_resource type="BTCondition" id="Burning"]
+[sub_resource type="BTComposite" id="Utility"]
+custom_name = "Highest score"
 script = ExtResource("1_condition")
-check = "Burning"
-
-[sub_resource type="BTAction" id="Escape"]
-script = ExtResource("2_action")
-action = "Escape"
-
-[sub_resource type="BTSequence" id="IfBurning"]
-custom_name = "Burning → Escape"
-children = [SubResource("Burning"), SubResource("Escape")]
-
-[sub_resource type="BTCondition" id="Reunion"]
-script = ExtResource("1_condition")
-check = "Reunion"
-
-[sub_resource type="BTAction" id="Reunite"]
-script = ExtResource("2_action")
-action = "Reunite"
-
-[sub_resource type="BTSequence" id="IfReunion"]
-custom_name = "Reunion → Reunite"
-children = [SubResource("Reunion"), SubResource("Reunite")]
-
-[sub_resource type="BTCondition" id="Loaded"]
-script = ExtResource("1_condition")
-check = "Loaded"
-
-[sub_resource type="BTAction" id="Deliver"]
-script = ExtResource("2_action")
-action = "Deliver"
-
-[sub_resource type="BTSequence" id="IfLoaded"]
-custom_name = "Loaded → Deliver"
-children = [SubResource("Loaded"), SubResource("Deliver")]
-
-[sub_resource type="BTCondition" id="VisitReady"]
-script = ExtResource("1_condition")
-check = "VisitReady"
-
-[sub_resource type="BTAction" id="Visit"]
-script = ExtResource("2_action")
-action = "Visit"
-
-[sub_resource type="BTSequence" id="IfVisitReady"]
-custom_name = "VisitReady → Visit"
-children = [SubResource("VisitReady"), SubResource("Visit")]
-
-[sub_resource type="BTDynamicSelector" id="Priority"]
-children = [SubResource("IfBurning"), SubResource("IfReunion"), SubResource("IfHungry"), SubResource("IfJuvenile"), SubResource("IfLoaded"), SubResource("IfVisitReady"), SubResource("IfFruitReady"), SubResource("ReturnHome")]
+children = [SubResource("Escape"), SubResource("Travel"), SubResource("Reunite"), SubResource("Eat"), SubResource("HomeWork"), SubResource("Roam"), SubResource("Deliver"), SubResource("Visit"), SubResource("Gather"), SubResource("ReturnHome")]
 
 [resource]
 blackboard_plan = SubResource("Plan")
-root_task = SubResource("Priority")
+root_task = SubResource("Utility")

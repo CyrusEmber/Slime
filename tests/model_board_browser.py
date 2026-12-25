@@ -42,7 +42,7 @@ def fixture(root):
                             '-movflags', '+faststart', str(clip)], check=True)
             media.append(Media('motion', 'video', camera.id, clip.name, digest(clip)))
             for name, duration in [('v1', '4'), ('v2', '2')]:
-                target = root / 'screenshots/review/demo' / name / 'motion.mp4'
+                target = root / 'screenshots/temporary/测试/demo' / name / 'motion.mp4'
                 target.parent.mkdir(parents=True)
                 subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-loglevel', 'error', '-i', str(clip),
                                 '-t', duration, '-c', 'copy', str(target)], check=True)
@@ -121,7 +121,7 @@ def inspect(browser, url, output, real=False):
             assert evaluate(labels) == evaluate("model.parts.filter(p=>p.gallery).map(p=>p.name)")
             assert evaluate("!part&&location.hash.includes('category=game')")
         for subject in subjects:
-            model = 'hero1' if subject in hero_parts else 'review-自定义对比'
+            model = 'hero1' if subject in hero_parts else 'review-临时看板'
             part = hero_parts.get(subject, subject)
             evaluate(f"chooseModel({json.dumps(model)},{json.dumps(part)})")
             assert evaluate(f"part?.id==={json.dumps(part)}")

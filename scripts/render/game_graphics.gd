@@ -1,4 +1,4 @@
-extends HBoxContainer
+extends GridContainer
 
 ## Gameplay viewport only. Keep the HUD and the window at their native size.
 const Rig := preload("res://scripts/render/islet_sunset.gd")
@@ -23,6 +23,7 @@ var _original_msaa: Viewport.MSAA
 
 func setup(rig: Rig) -> void:
 	name = "Graphics"
+	columns = 4
 	_rig = rig
 	var view := get_viewport()
 	_original_scale = view.scaling_3d_scale

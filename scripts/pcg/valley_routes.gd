@@ -7,6 +7,11 @@ const Surface := preload("res://scripts/gen/kingdom_surface.gd")
 const STEP := 2
 const SIDE := Field.WIDTH / STEP + 1
 const LENGTH := 1.5 * STEP
+const STRIDE := int(STEP / Field.PITCH)
+const PREVIOUS := [Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1), Vector2i(1, -1)]
+const LOT_MARGIN := 1.5
+const LANE_RADIUS := 1.38
+const FORK_LOOKAHEAD := 6.0
 
 var roads: Array[PackedVector2Array] = []
 var bridges: Array[Dictionary] = []
@@ -15,6 +20,7 @@ var landing := Vector2.INF
 var spring := Vector2.INF
 var jetty := Vector2.INF
 var posts: Array[Dictionary] = []
+var fork_guide := {}
 var reservations: Array[Rect2] = []
 var _grid := AStar2D.new()
 var _land: Field
@@ -120,25 +126,43 @@ func _keep_mainland() -> void:
 
 func _survey(sites: Array[Dictionary], settlements: Array) -> void:
 	_grid.reserve_space(SIDE * SIDE)
+	# Both ends and the midpoint of every edge lie on terrain vertices.
+	assert(STRIDE * Field.PITCH == STEP and STRIDE % 2 == 0)
+	var heights := _land.heights
 	for row in range(1, SIDE - 1):
+		# Cull whole rows conservatively. _occupied still checks the exact
+		# footprint, including the open lanes through a workyard.
+		var start := Field.ORIGIN + Vector2.DOWN * row * STEP
+		var strip := Rect2(start, Vector2(Field.WIDTH, 0)).grow(LOT_MARGIN)
+		var lots: Array[Dictionary] = []
+		var towns: Array[Dictionary] = []
+		for site in sites:
+			if strip.intersects(site.bounds, true) or (site.has("pier") and strip.intersects(site.pier, true)):
+				lots.append(site)
+		for town: Dictionary in settlements:
+			if strip.intersects(town.bounds, true):
+				towns.append(town)
 		for col in range(1, SIDE - 1):
-			var at := Field.ORIGIN + Vector2(col, row) * STEP
-			var y := _land.height(at) - _land.water_level
+			var index := (row * Field.SIDE + col) * STRIDE
+			var y := heights[index] - _land.water_level
 			if y < 0.44 or y > 17.0:
 				continue
-			var grade := _land.grade(at)
-			if grade > 0.4 or _occupied(at, sites, settlements):
+			var at := start + Vector2.RIGHT * col * STEP
+			var grade := _land.gradient_at_index(index).length()
+			if grade > 0.4 or _occupied(at, lots, towns):
 				continue
 			var id := row * SIDE + col
-			var cost := 1.0 + grade * 4.0 + maxf(0, 1.0 - y) + _land.vegetation[Field.nearest(at)] * 0.3
+			var cost := 1.0 + grade * 4.0 + maxf(0, 1.0 - y) + _land.vegetation[index] * 0.3
 			_grid.add_point(id, at, cost)
-			for adjacent: int in [id - 1, id - SIDE, id - SIDE - 1, id - SIDE + 1]:
+			for offset: Vector2i in PREVIOUS:
+				var adjacent := id + offset.y * SIDE + offset.x
 				if not _grid.has_point(adjacent):
 					continue
-				var other := _grid.get_point_position(adjacent)
-				if absf(_land.height(other) - y - _land.water_level) > 0.35 * at.distance_to(other):
+				var delta := (offset.y * Field.SIDE + offset.x) * STRIDE
+				var rise := absf(heights[index + delta] - y - _land.water_level)
+				if rise > 0.35 * (Vector2(offset) * STEP).length():
 					continue
-				if _land.height(at.lerp(other, 0.5)) > _land.water_level + 0.3:
+				if heights[index + delta / 2] > _land.water_level + 0.3:
 					_grid.connect_points(id, adjacent)
 
 
@@ -153,7 +177,7 @@ static func _occupied(at: Vector2, sites: Array[Dictionary], settlements: Array)
 			if site.solid.grow(1.25).has_point(at):
 				return true
 			continue
-		if site.kind == "ruins" or not site.bounds.grow(1.5).has_point(at):
+		if site.kind == "ruins" or not site.bounds.grow(LOT_MARGIN).has_point(at):
 			continue
 		var delta: Vector2 = at - site.at
 		if absf(delta.x) > 1.1 and absf(delta.y) > 1.1:
@@ -279,7 +303,7 @@ func _finish_roads(sites: Array[Dictionary], settlements: Array) -> void:
 			var a: Vector2 = points[raw[i - 1]]
 			var b: Vector2 = points[raw[i]]
 			if raw[i - 1].distance_to(raw[i]) <= LENGTH:
-				_land.mark_road(a, b, 1.38)
+				_land.mark_road(a, b, LANE_RADIUS)
 				if a.distance_to(b) > LENGTH:
 					line.append(a.lerp(b, 0.5))
 			line.append(b)
@@ -374,6 +398,68 @@ func _furnish(sites: Array[Dictionary], towns: Array, exclusions: Array, gate: V
 			if not best.is_empty():
 				posts.append(best)
 				reservations.append(Rect2(best.at - Vector2.ONE * 1.42, Vector2.ONE * 2.84))
+	# Only the cave guide names the sacred lots. The ordinary two-ended
+	# distance posts have already been placed outside their approaches.
+	var cave := {}
+	for site in sites:
+		if site.kind == "cave":
+			cave = site
+		elif site.has("solid") and access.has(site.id):
+			ends[access[site.id]] = site.kind
+	if not cave.is_empty() and access.has(cave.id):
+		lots.erase(cave.bounds)
+		lots.append(cave.solid)
+		_place_guide(access[cave.id], cave.frame.basis, ends, lots)
+
+
+func _guide_rows(fork: Vector2, right: Vector2, ends: Dictionary) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var named := {}
+	for line in roads:
+		if line[0] != fork and line[-1] != fork:
+			continue
+		var reverse := line[-1] == fork
+		var end := line[0] if reverse else line[-1]
+		if not ends.has(end) or named.has(ends[end]):
+			continue
+		# The first link is the primary route. Follow it out of the paved
+		# junction before taking a bearing, even for an inbound road.
+		var point := fork
+		for i in range(1, line.size()):
+			point = line[-1 - i] if reverse else line[i]
+			if fork.distance_to(point) >= FORK_LOOKAHEAD:
+				break
+		var direction := fork.direction_to(point)
+		var arrow := Vector2(direction.dot(right), direction.dot(right.orthogonal()))
+		named[ends[end]] = true
+		# Overlapping lanes at the lookahead distance share one arrow.
+		var row := rows.find_custom(func(item):
+			return arrow.distance_to(item.arrow) * FORK_LOOKAHEAD < LANE_RADIUS * 2)
+		if row < 0:
+			rows.append({"arrow": arrow, "names": [ends[end]]})
+		else:
+			rows[row].names.append(ends[end])
+	rows.sort_custom(func(a, b): return a.arrow.y > b.arrow.y)
+	return rows
+
+
+func _place_guide(fork: Vector2, facing: Basis, ends: Dictionary, lots: Array[Rect2]) -> void:
+	var right := Vector2(facing.x.x, facing.x.z)
+	var forward := right.orthogonal()
+	var rows := _guide_rows(fork, right, ends)
+	if rows.is_empty():
+		return
+	# Face the cave, leaving the central skyline and the walking surface clear.
+	for side: int in [1, -1]:
+		for depth: float in [3.2, 4.2, 2.2, 5.2]:
+			for offset: float in [3.3, 3.9, 4.5, 5.1]:
+				var at := fork + forward * depth + right * offset * side
+				if not _post_clear(at, lots) or not _post_clear(at - right * 1.2, lots) \
+						or not _post_clear(at + right * 1.2, lots):
+					continue
+				fork_guide = {"at": at, "basis": facing, "rows": rows}
+				reservations.append(Rect2(at - Vector2.ONE * 1.5, Vector2.ONE * 3))
+				return
 
 
 func _post_clear(at: Vector2, lots: Array[Rect2]) -> bool:

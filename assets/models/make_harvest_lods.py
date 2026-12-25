@@ -432,9 +432,9 @@ def godot(v):
     return [round(x, 7) for x in (v.x, v.z, -v.y)]
 
 
-def surface_ids(mesh):
+def surface_ids(mesh, surfaces=SURFACES):
     """The brush starts a separate grid at every material boundary."""
-    palette = [SURFACES.index(m.name.split(" / ")[-1].split(".")[0]) for m in mesh.materials]
+    palette = [surfaces.index(m.name.split(" / ")[-1].split(".")[0]) for m in mesh.materials]
     faces = np.empty(len(mesh.polygons), np.int32)
     mesh.polygons.foreach_get("material_index", faces)
     corners = np.empty(len(mesh.loops), np.int32)
@@ -475,12 +475,12 @@ def export_reference():
                     stream.write(data)
 
 
-def pack(objects):
+def pack(objects, surfaces=SURFACES):
     data = dict(points=[], normals=[], colors=[], surfaces=[], indices=[])
     for o in objects:
         mesh = o.data
         offset = len(data["points"])//3
-        data["surfaces"].extend(surface_ids(mesh).tolist())
+        data["surfaces"].extend(surface_ids(mesh, surfaces).tolist())
         data["indices"].extend((triangles(mesh)[:, ::-1]+offset).ravel().tolist())
         for v, attr in zip(mesh.vertices, mesh.color_attributes["Pigment"].data):
             data["points"].extend(godot(v.co))

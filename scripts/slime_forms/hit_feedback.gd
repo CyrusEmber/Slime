@@ -4,9 +4,12 @@ extends Node
 signal hit(kind: StringName, source: Node3D, target: Node3D, point: Vector3, direction: Vector3, magnitude: float)
 
 const COUNTER_TICKS := 4
+const ImpactBurst := preload("res://scripts/slime_forms/impact_burst.gd")
 
 var _pending := {}
 var _held := {}
+var _primitive: Node3D
+var _surface_impact: ImpactBurst
 
 
 func _ready() -> void:
@@ -14,7 +17,8 @@ func _ready() -> void:
 	process_physics_priority = 100
 
 
-func report(kind: StringName, source: Node3D, target: Node3D, point: Vector3, direction: Vector3, magnitude: float) -> void:
+func report(kind: StringName, source: Node3D, target: Node3D, point: Vector3, direction: Vector3,
+		magnitude: float, pounce_charge := 0.0) -> void:
 	var ticks := 0
 	match kind:
 		&"pounce":
@@ -24,7 +28,37 @@ func report(kind: StringName, source: Node3D, target: Node3D, point: Vector3, di
 	if ticks > 0:
 		for body in [source, target]:
 			_pending[body] = maxi(_pending.get(body, 0), ticks)
+	if kind in [&"pounce", &"counter", &"arrow_counter"]:
+		show_impact(kind, point, direction, magnitude, pounce_charge)
 	hit.emit(kind, source, target, point, direction, magnitude)
+
+
+func bind_body(id: String, body: Node3D) -> void:
+	_primitive = body if id == "primitive" else null
+	# A damage resize replaces the material while the same hit is still visible.
+	if not _primitive:
+		clear_surface()
+	elif is_instance_valid(_surface_impact):
+		_surface_impact.bind_body(_primitive)
+
+
+func clear_surface() -> void:
+	if is_instance_valid(_surface_impact):
+		_surface_impact.bind_body(null)
+	_surface_impact = null
+
+
+## Incoming attacks have their own sound and never request hit stop or camera shake.
+func show_impact(kind: StringName, point: Vector3, direction: Vector3, magnitude: float,
+		pounce_charge := 0.0) -> void:
+	if magnitude <= 0.0 or direction.is_zero_approx():
+		return
+	var burst := ImpactBurst.new(kind)
+	add_child(burst)
+	if _primitive:
+		clear_surface()
+		_surface_impact = burst
+	burst.start(point, direction.normalized(), magnitude, _primitive, pounce_charge)
 
 
 func is_stopped(body: Node3D) -> bool:

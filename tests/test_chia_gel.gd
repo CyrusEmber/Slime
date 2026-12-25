@@ -84,17 +84,16 @@ func _run() -> void:
 	var left: float = state.gel_time_left
 	_check("no_refresh", not bag.eat_resource() and state.gel_time_left == left and bag.carried.size() == 2)
 	state.water_amount = state.evolution.capacity
-	var quote: Dictionary = state.water_preview()
-	_check("core_only", state.water_requirement(quote, true).is_empty() and not state.queue_water(quote, false))
+	_check("no_field_evolution", not state.request_form("water"))
 	await _ticks(ceili(left * Engine.physics_ticks_per_second) + 1)
 	_check("expired", state.gel_time_left == 0.0 and not state.water_learned and bag.carried.size() == 2)
-	_check("expired_quote", state.water_amount >= state.evolution.reserve + state.evolution.water_cost
-			and not state.queue_water(quote, true))
+	_check("expired_gel_no_unlock", state.water_amount > 0.0 and not state.request_form("water"))
 	var stored: float = state.water_amount
 	await _ticks(30)
 	_check("ordinary_loss_resumed", is_equal_approx(stored - state.water_amount,
 			state.evolution.loss_per_s * 30.0 / Engine.physics_ticks_per_second))
-	var crop: Dictionary = route.colony.garden.crops.plots.filter(func(p): return p.id == "chia").back()
+	var crop: Dictionary = route.colony.garden.crops.plots.filter(
+			func(p): return p.id == "chia" and p.at.distance_to(shore) < 1.0).front()
 	_check("renewal", crop.items.size() == 1 and crop.items.front().freeze and crop.items.front().wet_time == 0.0)
 	_check("retry_meal", bag.eat_resource() and state.gel_time_left > 0.0)
 	state.water_learned = true
@@ -104,7 +103,7 @@ func _run() -> void:
 	bag.collect_item(bag.add_item("mycelium", state.checkpoint))
 	await _ticks(3)
 	_check("substrate_pending", not bag.processing._batches.is_empty())
-	_check("switch_out", state.request_form("primitive"))
+	_check("switch_out", state.debug_form("primitive"))
 	await _ticks(3)
 	_check("cancel_substrate", bag.eat_resource() and bag.processing._batches.is_empty()
 			and bag.inventory_summary().counts.has("mycelium"))

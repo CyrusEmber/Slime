@@ -16,6 +16,27 @@ const STANCE := 0.124
 var joints: Array[Joint] = []
 var time := 0.0
 var rotation := 0.0
+var workers: Array[Worker] = []
+var worker: Worker
+
+
+## The actor writes a local pose. The batch retains the existing geometry
+## and per-piece joint indices, including the tools held in each hand.
+class Worker:
+	var frame: Transform3D
+	var role: StringName
+	var body := Transform3D.IDENTITY
+	var activity := &"work"
+	var feet := 0.0
+	var moving := false
+	var character: Node3D
+
+
+func begin_worker(frame: Transform3D, role: StringName) -> void:
+	worker = Worker.new()
+	worker.frame = frame
+	worker.role = role
+	workers.append(worker)
 
 
 class Piece:
@@ -26,6 +47,7 @@ class Piece:
 
 
 class Joint:
+	var worker: Worker
 	var action: Action
 	var offset: float
 	var parent: Joint
@@ -44,6 +66,7 @@ class Joint:
 
 func pivot(action: Action, frame: Transform3D, at: Vector3, offset := 0.0, parent: Joint = null) -> Joint:
 	var joint := Joint.new()
+	joint.worker = worker
 	joint.action = action
 	joint.offset = offset
 	joint.parent = parent
@@ -81,6 +104,26 @@ static func _gesture(t: float, rise: float, hold: float, end: float) -> float:
 func _motion(joint: Joint) -> Transform3D:
 	var t := time + joint.offset
 	var turn := Basis.IDENTITY
+	var actor := joint.worker
+	if actor:
+		if joint.action == Action.WALK:
+			return actor.body
+		if joint.action in [Action.LEG, Action.BOOT]:
+			if not actor.moving:
+				return Transform3D.IDENTITY
+			var clock := time
+			time = actor.feet
+			var foot := _walk(joint.action, joint.offset)
+			time = clock
+			return foot
+		if actor.activity != &"work":
+			if joint.action == Action.LOOK:
+				var tilt := 0.41 if actor.activity == &"rest" else 0.18 * sin(t * 4.2)
+				return Transform3D(Basis(Vector3.RIGHT, tilt), Vector3.ZERO)
+			if actor.activity == &"meal" and joint.action in [Action.SIP, Action.OFFER]:
+				var bite := _gesture(fposmod(t, 3.5), 0.75, 1.55, 2.24)
+				return Transform3D(Basis(Vector3.RIGHT, -0.94 * bite), Vector3.ZERO)
+			return Transform3D.IDENTITY
 	match joint.action:
 		Action.SAILS:
 			turn = Basis(Vector3.FORWARD, rotation + 0.085 * sin(rotation))

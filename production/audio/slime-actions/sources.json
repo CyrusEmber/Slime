@@ -1,0 +1,73 @@
+{
+  "source": "OpenAI Sound · generate_audio",
+  "date": "2026-12-24",
+  "use": "Original game Foley. Keep source reels local. Movement textures reuse the CC0 cuts in ../primitive-jump/field-recordings.json.",
+  "reels": [
+    {
+      "file": "music-24s-f73070124c82.wav",
+      "sha256": "1c5e810077dec55f69df1f01dc7c0a6bc36d9ee1b04351e6e412206992abae80",
+      "request": {
+        "seconds": 24,
+        "seed": 221724,
+        "caption": {
+          "description": "Clean game Foley sample library, a sequence of separate isolated effects for a small elastic gel creature, close microphone, dry studio, crisp and tactile. Three short variations of the requested action in each four seconds with a distinct silent gap between every example. No room tone, no music, no voices, no cartoon whistles or tonal synth."
+        },
+        "sections": [
+          {
+            "description": "Firmly squeeze and tense a dense flexible gel ball. Close soft rubbery creaking, damp compression with a tiny sticky stretch.",
+            "start": 0,
+            "end": 4
+          },
+          {
+            "description": "Three muted cushioned impacts as a padded mallet sinks into firm silicone. Tight low rubber thud with a tiny quiver.",
+            "start": 4,
+            "end": 8
+          },
+          {
+            "description": "Release stretched thick elastic, quick tactile wet snaps into place, a short soft flick with a light springy tail.",
+            "start": 8,
+            "end": 12
+          },
+          {
+            "description": "Fast air swishes passing the mic as a weighted rubber ball shoots forward. Short close punchy whooshes, no impacts.",
+            "start": 12,
+            "end": 16
+          },
+          {
+            "description": "Lift a soaked ball out of shallow water, little sprays and droplets pattering back. Three small clean close splashes trailing off.",
+            "start": 16,
+            "end": 20
+          },
+          {
+            "description": "Continuous soft rushing air flowing close over a smooth curved surface, neutral gently filtered wind, even volume, seamless loop, no transient.",
+            "start": 20,
+            "end": 24
+          }
+        ]
+      }
+    },
+    {
+      "file": "music-12s-6adaf08434ca.wav",
+      "sha256": "f2f5a2041d4e4b4e3425dcc11bd9a8da91f7e8fecd428db66962fe5ca416593b",
+      "request": {
+        "seconds": 12,
+        "seed": 221725,
+        "caption": {
+          "description": "Isolated natural foley recorded with a dry close microphone. The first half is small liquid splashes at the surface of a pool, little drops falling back one by one. The second half is a steady, neutral airy rush, like standing on a fast bicycle. No speech or music, no mechanical sounds."
+        },
+        "sections": [
+          {
+            "start": 0,
+            "end": 6,
+            "description": "Three separate gentle splashes from pulling a wet hand out of a basin, trickling water, droplets falling back into still pool. Quiet between splashes."
+          },
+          {
+            "start": 6,
+            "end": 12,
+            "description": "Smooth, steady broadband rushing air over a moving surface. Even soft wind, no whistling or gusts."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -2,12 +2,36 @@ extends "res://tests/slime_physics_fixture.gd"
 
 const City = preload("res://scripts/gen/kingdom.gd")
 const Library = preload("res://scripts/materials/material_library.gd")
+const Block = preload("res://scripts/pcg/ember/commoners_block.gd")
+const Rules = preload("res://scripts/gen/poi_regions.gd")
+const Parcel = Block.Parcel
+const Plan = Block.Plan
+const Follow = preload("res://scripts/camera_follow.gd")
 const SEED := 2485
+
+var generator := Block.new()
+var route_origin := Vector3.ZERO
+var route_seed := SEED
+
+
+class Ground extends Node3D:
+	var course := {"resources": null}
+
+	func height_at(_x: float, _z: float) -> float:
+		return 1.0
 
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() == 3:
+	if "--capital" in args or "--inn" in args:
+		await _capital("--unloaded" in args, "--inn" in args)
+		print("PASS_CAPITAL_COURTYARD=", not _failed)
+	elif args.size() == 1 and args[0] == "--plans":
+		var kit := _parcel()
+		if kit != null:
+			_check_generation(kit)
+		print("PASS_EMBER_PLANS=", not _failed)
+	elif args.size() == 3:
 		await _capture(args)
 	else:
 		if "--jumps" in args or "--all" in args:
@@ -20,6 +44,7 @@ func _run() -> void:
 func _capture(args: PackedStringArray) -> void:
 	var library := Library.new()
 	_check(library.load_config(Library.CONFIG_PATH, ["outpost_masonry", "outpost_wood"]), "library")
+	var kit: Parcel
 	var ground := MeshInstance3D.new()
 	ground.mesh = BoxMesh.new()
 	ground.scale = Vector3(36, 1, 30)
@@ -30,7 +55,9 @@ func _capture(args: PackedStringArray) -> void:
 	root.add_child(ground)
 	if args[0] != "v1":
 		ground.visible = false
-		var kit := _parcel()
+		kit = _parcel()
+		if kit == null:
+			return
 		var host := Node3D.new()
 		root.add_child(host)
 		kit.attach(host)
@@ -46,9 +73,25 @@ func _capture(args: PackedStringArray) -> void:
 	root.add_child(sun)
 	sun.shadow_enabled = true
 	sun.rotation_degrees = Vector3(-42, -35, 0)
+	if args[0] in ["follow", "follow_movie"]:
+		if args[0] == "follow_movie":
+			movie_folder = args[1]
+		follow_folder = args[2]
+		RenderingServer.render_loop_enabled = false
+		await _routes(false)
+		if movie_folder != "":
+			_check(movie_frame == 140, "follow_movie")
+		RenderingServer.render_loop_enabled = true
+		return
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.fov = 50
+	if args[0] == "furniture":
+		await _furniture_views(camera, kit, args)
+		return
+	if args[0] == "homes":
+		await _home_views(camera, args)
+		return
 	var views := ["court", "balcony", "lane", "porch"]
 	for i in 100:
 		camera.position = Vector3(0, 25, 34).rotated(Vector3.UP, PI * i / 95.0)
@@ -66,6 +109,58 @@ func _capture(args: PackedStringArray) -> void:
 		if root.get_texture().get_image().save_png(file) != OK:
 			_failed = true
 			return
+
+
+func _furniture_views(camera: Camera3D, kit: Parcel, args: PackedStringArray) -> void:
+	camera.fov = 66
+	var seen := {}
+	var index := 0
+	for id in kit.plans:
+		var lot: Transform3D = kit.lots[id]
+		for item in kit.plans[id].furniture:
+			if seen.has(item.asset) or item.asset not in ["table", "bench", "oven", "chest", "cupboard", "bed", "counter"]:
+				continue
+			seen[item.asset] = true
+			var box: AABB = item.box
+			var target := box.get_center()
+			target.y += 0.1
+			print("view ", item.asset, " ", id, " ", target)
+			for i in 12:
+				var angle := (i - 5.5) * 0.057
+				var delta := Vector3(-item.side * 1.47, 0.62, 0).rotated(Vector3.UP, angle)
+				camera.position = lot * (target + delta)
+				camera.look_at(lot * target)
+				await RenderingServer.frame_post_draw
+				var shot := root.get_texture().get_image()
+				if shot.save_png(args[1] + "/%03d.png" % index) != OK:
+					_failed = true
+					return
+				if i == 5:
+					_check(shot.save_png(args[2] + "/" + item.asset + ".png") == OK, item.asset)
+				index += 1
+	_check(seen.size() == 7, "furniture_views")
+
+
+func _home_views(camera: Camera3D, args: PackedStringArray) -> void:
+	camera.fov = 75
+	for i in 144:
+		var t := (i % 72) / 71.0
+		var south := i >= 72
+		var pose := Transform3D(Basis(Vector3.UP, PI if south else 0.0),
+				Vector3(-5.5, 0, 10.9) if south else Vector3(12.5, 0, -12.45))
+		var climb := smoothstep(0.53, 0.93, t) if south else 0.0
+		var local := Vector3(1.25 * smoothstep(0.38, 0.53, t) if south else 0.0,
+				1.18 + climb * 2.1, 5.6 - 4.45 * smoothstep(0, 0.52, t) - 2.45 * climb)
+		camera.position = pose * local
+		var yaw := 0.0 if south else PI * smoothstep(0.52, 1.0, t)
+		camera.look_at(camera.position + pose.basis * Vector3(sin(yaw), -0.22, -cos(yaw)))
+		await RenderingServer.frame_post_draw
+		var shot := root.get_texture().get_image()
+		if shot.save_png(args[1] + "/%03d.png" % i) != OK:
+			_failed = true
+			return
+		if i in [6, 50, 71, 78, 119, 143]:
+			_check(shot.save_png(args[2] + "/view-%03d.png" % i) == OK, "still")
 
 
 func _trials() -> void:
@@ -136,264 +231,456 @@ func _jump(held: int, approach: float, rise: float, gap: float, depth: float, vo
 	await _ticks(2)
 
 
-class Parcel extends City.Surface:
-	const ENTRIES := {"east": Vector2(17, 0), "west": Vector2(-17, 0),
-			"north": Vector2(0, -14), "south": Vector2(0, 14)}
-	const CELLAR := Rect2(5.25, -9, 3, 6)
-	var lanes := {}
-	var error := ""
-
-	func generate(detail: int, obstruct := false) -> bool:
-		_random.seed = detail
-		playable = true
-		# Reserve the central court and four uninterrupted three-metre streets.
-		lanes.court = Rect2(-5, -4, 10, 8)
-		for key in ENTRIES:
-			var tip: Vector2 = ENTRIES[key]
-			lanes[key] = Rect2(Vector2.ZERO, tip).abs().grow(1.5)
-		_slab(Vector3(0, -0.8, 0), Vector3(36, 1.6, 30), MOSS, CELLAR)
-		_path(Vector3(0, -0.01, 0), 10, 8, 0.77, COBBLE, CELLAR)
-		for side: int in [-1, 1]:
-			_path(Vector3(side * 11.5, -0.01, 0), 13, 3, 0.74)
-			_path(Vector3(0, -0.01, side * 9.5), 3, 11, 0.74)
-		_overlook()
-		_cellar()
-		for side: int in [-1, 1]:
-			for row in 2:
-				for col in 2:
-					var x := side * (5.5 + col * 7.0)
-					var z := (-12.45 if row == 0 else 10.9) + _random.randf_range(-0.13, 0.13)
-					_lot(x, z, 0, 180 if row else 0)
-					_row_house(_random.randf_range(4.55, 5.3), _random.randf_range(3.3, 4.85))
-		_lot(0, 0)
-		# Drain built around the same 40 cm horizontal squeeze as the cave.
-		for side: int in [-1, 1]:
-			_box(Vector3(7, 0.78, 4.5 + side * 1.2), Vector3(1.4, 1.56, 2), STONE)
-		_box(Vector3(7, 1.63, 4.5), Vector3(1.6, 0.16, 4.5), ASH)
-		_court()
-		if obstruct:
-			_box(Vector3(15, 1, 0), Vector3(1, 2, 5), STONE)
-		# solid_chunks batches separate objects in four-metre cells. Check each
-		# triangle so a high brace cannot extend a low wall across an open road.
-		for faces in solid_chunks():
-			for i in range(0, faces.size(), 3):
-				var bounds := AABB(faces[i], Vector3.ZERO).expand(faces[i + 1]).expand(faces[i + 2])
-				if bounds.end.y <= 0.08 or bounds.position.y > 1.25:
-					continue
-				var area := Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
-				for key in lanes:
-					if lanes[key].intersects(area, true):
-						error = "seed=%d court -> %s blocked by %s" % [detail, key, area]
-						return false
-		return true
-
-	func _row_house(width: float, height: float) -> void:
-		var home := frame
-		var corner := absf(frame.origin.x) > 9
-		var upper := frame.origin.z < 0
-		var shop := corner == upper
-		var roof := WINE.lerp(EDGE, 0.37) if shop else COOL
-		var plaster := PARCHMENT if corner else LIME
-		var h := height + (1.25 if shop else 0.55)
-		_home(width, 4.4, h, _tone(plaster, 0.09), _tone(roof))
-		# Timber trusses and shutters wrap both gables, including the street back.
-		for front: int in [-1, 1]:
-			frame = home * Transform3D(Basis(Vector3.UP, PI if front < 0 else 0.0),
-					Vector3(0, 0, front * 2.2))
-			_wood(Vector3(0, h, 0.09), Vector3(width, 0.21, 0.22))
-			for side: int in [-1, 1]:
-				_beam(Vector3(side * width * 0.42, h, 0.11),
-						Vector3(side * 0.07, h + width * 0.45, 0.11), 0.14, 0.15)
-				_wood(Vector3(side * width * 0.22, h + 0.145 * width, 0.09),
-						Vector3(0.13, width * 0.29, 0.18))
-				if front > 0:
-					_window(Vector3(side * 1.56, 1.25, 0.055), shop, true)
-				for hinge: int in [-1, 1]:
-					_wood(Vector3(side * width * 0.262 + hinge * 0.44, (h + 2.03) / 2, 0.13),
-							Vector3(0.3, 1.04, 0.09), PINE if shop else WINE,
-							Basis(Vector3.UP, -hinge * 0.4))
-				_planter(Vector3(side * width * 0.262, h * 0.5 + 0.37, 0.2), 1.1,
-						GOLD if upper else WINE.lightened(0.18))
-			_planter(Vector3(0, h + width * 0.16 - 0.47, 0.29), 1.08)
-		frame = home
-		_wood(Vector3(0, -0.04, 2.93), Vector3(2.9, 0.18, 1.46))
-		for side: int in [-1, 1]:
-			_wood(Vector3(side * 1.32, 1.08, 3.45), Vector3(0.14, 2.16, 0.14))
-			_rod(Vector3(side * 1.32, 1.55, 3.45), Vector3(side * 1.32, 2.2, 2.85), 0.12)
-		if shop:
-			for i in 11:
-				var tint := PARCHMENT if i % 2 else roof
-				var x := (i - 5) * 0.3
-				_wood(Vector3(x, 2.24, 2.95), Vector3(0.301, 0.07, 1.61), tint, Basis(Vector3.RIGHT, 0.25))
-				_put("gable", Vector3(x, 1.94, 3.72), Vector3(0.3, 0.24, 0.05), tint,
-						MASONRY, Basis(Vector3.BACK, PI))
-		else:
-			_wood(Vector3(0, 2.19, 2.92), Vector3(3.14, 0.17, 1.54), EDGE)
-			for i in 11:
-				_wood(Vector3((i - 5) * 0.29, 2.59, 3.62), Vector3(0.083, 0.76, 0.083))
-			_wood(Vector3(0, 2.98, 3.62), Vector3(3.16, 0.11, 0.17), EDGE)
-			_planter(Vector3(0, 2.49, 3.78), 1.8)
-		_stack(Vector3(-1.93, 0, 2.63))
-		_tub(Vector3(1.93, 0, 2.63), 0.54, true)
-		frame = home
-
-	func _court() -> void:
-		# Flush radial paving leaves the crossing free for a loaded body.
-		for ring in 3:
-			var radius := 1.47 + 0.21 * ring
-			for i in 40:
-				var spin := Basis(Vector3.UP, TAU * (i + ring * 0.5) / 40)
-				var stone := ASH if ring != 1 else COOL
-				_put("block", spin.z * radius, Vector3(radius * 0.15, 0.048, 0.19), _tone(stone), MASONRY, spin)
-		for i in 8:
-			var spin := Basis(Vector3.UP, TAU * i / 8)
-			_put("block", spin.z * 0.79, Vector3(0.15, 0.044, 1.01), ASH, MASONRY, spin)
-		for side: int in [-1, 1]:
-			for end: int in [-1, 1]:
-				var post := Vector3(side * 3.32, 0, end * 4.62)
-				_round(post + Vector3.UP * 0.33, 0.52, 0.66, STONE)
-				_wood(post + Vector3.UP * 2.6, Vector3(0.17, 5.2, 0.17))
-				_round(post + Vector3.UP * 5.25, 0.33, 0.29, BRONZE, "cap")
-				_lantern(post + Vector3(0, 2.34, 0.25))
-				_planter(post + Vector3(side * 0.78, 0.14, 0), 1.32, GOLD if side > 0 else WINE)
-			_swag(Vector3(-3.32, 5.1, side * 4.62), Vector3(3.32, 5.1, side * 4.62))
-			for edge: int in [-1, 1]:
-				_fence(Vector2(side * 16.42, edge * 2.25), Vector2(side * 16.42, edge * 12.9))
-				for j in 12:
-					_tuft(Vector3(side * _random.randf_range(15.75, 16.25), 0, edge * (2.5 + j * 0.92)))
-		# The south side serves the laundry and bread stall. Leave the drain clear.
-		_lot(-11.4, 4.58, 0, 180)
-		_stall(WINE, Goods.BREAD)
-		_figure(Vector3(0.46, 0, -1.1), 23, COOL, Pose.SELL)
-		_lot(12.1, 4.55, 0, 175)
-		_stall(PINE, Goods.PRODUCE)
-		_barrel(Vector3(1.77, 0, 0))
-		_lot(11.4, -4.56, 0, -27)
-		_cart(true)
-		_lot(0, 0)
-		_wash_tub(Vector3(-3.95, 0, 5.29))
-		_swag(Vector3(-3.32, 4.8, 4.62), Vector3(-10.26, 4.32, 8.86), true)
-		_tabby(_barrel(Vector3(-8.9, 0, 5.5)))
-		# Yard trees frame the four street approaches without occupying the paths.
-		for side: int in [-1, 1]:
-			_shade_tree(side * 14.8, 5.96, 1.23, 0)
-			_shade_tree(side * 14.91, -3.9, 1.07, 0)
-		_shade_tree(9.7, -7.34, 1.31, 0)
-		_shade_tree(-8.8, 6.67, 0.98, 0)
-		_lot(0, 0)
-		for side: int in [-1, 1]:
-			for row in 2:
-				var x := side * (2.35 + row * 6.5)
-				_cypress(x, 11.4, _random.randf_range(3.8, 5.5))
-				if row:
-					_cypress(x, -11.4, _random.randf_range(4.2, 6.3))
-		_passage()
-		# The cellar and the open drainage channel have separate stone surrounds.
-		_lot(6.75, -7.5, 1.53)
-		_gable(3.33, 3, 0, 1.07, COOL, ASH)
-		_arch(Vector3(0, -1.01, 1.55), 1.47, 0.19, 0.29, ASH)
-		for side: int in [-1, 1]:
-			_barrel(Vector3(side * 1.94, -1.53, 1.89), 0.53)
-			_lantern(Vector3(side * 1.55, -0.41, 1.82))
-		_lot(7, 4.5, 1.71, 90)
-		_gable(4.42, 1.4, 0, 0.9, LEAD, ASH)
-		_lot(0, 0)
-
-	func _passage() -> void:
-		# A suspended timber loft connects the upper storeys over the north road.
-		_lot(0, -12.37)
-		_wood(Vector3(0, 3.81, 0), Vector3(6.48, 0.29, 2.54))
-		_box(Vector3(0, 4.86, 0), Vector3(6.3, 1.95, 2.1), PARCHMENT)
-		for face: int in [-1, 1]:
-			_lot(0, -12.37 + face * 1.06, 0, 180 if face < 0 else 0)
-			for side: int in [-1, 1]:
-				_wood(Vector3(2.59 * side, 1.94, 0), Vector3(0.32, 3.88, 0.44))
-				_wall(Vector3(2.59 * side, 0.59, 0), 0.65, 1.18, 0.75, 5)
-				_beam(Vector3(2.59 * side, 2.36, 0), Vector3(1.18 * side, 3.76, 0), 0.24, 0.31)
-				_lantern(Vector3(2.59 * side, 2.59, 0.44))
-			for j in 5:
-				_window(Vector3((j - 2) * 1.04, 4.8, 0.05), j % 2 == 0, true)
-				_wood(Vector3((j - 2.5) * 1.04, 4.87, 0.07), Vector3(0.16, 1.96, 0.18))
-			_wood(Vector3(0, 5.68, 0.07), Vector3(6.19, 0.21, 0.18))
-			_planter(Vector3(0, 4.15, 0.22), 3.8, WINE.lightened(0.12))
-		_lot(0, -12.37, 0, 90)
-		_gable(2.18, 5.96, 5.8, 1.21, COOL, LIME)
-		_lot(0, 0)
-
-	func _overlook() -> void:
-		for x in [-10, -6.5]:
-			_stairs(Vector3(x, 0, -6.8), 2.1, 1.6, 9, 0.39)
-			for side: int in [-1, 1]:
-				var foot := Vector3(x + 1.05 * side, 0.22, -3.48)
-				var top := Vector3(foot.x, 1.6, -6.65)
-				for i in 5:
-					var post := foot.lerp(top, 0.25 * i)
-					_wood(post + Vector3.UP * 0.44, Vector3(0.11, 0.96, 0.11), EDGE)
-					if i == 0:
-						_round(post + Vector3.UP * 1.04, 0.24, 0.22, BRONZE, "cap")
-				_rod(foot + Vector3.UP * 0.89, top + Vector3.UP * 0.89, 0.15)
-		# The flat shed roof and balcony span the alley between both landings.
-		_wood(Vector3(-8.25, 1.49, -7.9), Vector3(5.8, 0.22, 2.2))
-		_box(Vector3(-10, 0.69, -7.9), Vector3(2, 1.38, 2), STONE)
-		for x in [-8, -6]:
-			_wood(Vector3(x, 0.7, -8.68), Vector3(0.18, 1.4, 0.18))
-		_wood(Vector3(-8.25, 2.15, -8.89), Vector3(5.8, 0.12, 0.12))
-		for i in 17:
-			_wood(Vector3(-10.97 + i * 0.34, 1.93, -8.89), Vector3(0.07, 0.73, 0.07))
-		_lot(-8.25, -7.87, 1.6)
-		for side: int in [-1, 1]:
-			_wood(Vector3(0, 1.18, 0.96 * side), Vector3(0.18, 2.36, 0.19))
-			_rod(Vector3(0, 1.53, 0.96), Vector3(0.78 * side, 2.25, 0.96), 0.13)
-		_lantern(Vector3(0, 1.31, 1.23))
-		_planter(Vector3(0, 0.09, 1.22), 1.27)
-		_gable(1.85, 1.97, 2.28, 0.91, WINE, EDGE)
-		_wood(Vector3(0, 2.25, 0), Vector3(2.06, 0.14, 2.27))
-		_lot(0, 0)
-		# Jump west to the low loading platform. The open yard leads to the street.
-		_box(Vector3(-14.2, 0.69, -7.9), Vector3(3, 1.38, 2.2), ASH)
-		_wall(Vector3(-14.2, 0.65, -6.81), 3, 1.3, 0.18, 5)
-		_crate(Vector3(-15, 1.38, -8.11))
-		_barrel(Vector3(-14.16, 1.38, -8.19), 0.61)
-
-	func _cellar() -> void:
-		_box(Vector3(6.75, -1.3, -6), Vector3(3, 0.2, 6), STONE)
-		_ramp(Vector3(6.75, -1.2, -5.95), Vector3(6.75, 0, -3), 3)
-		_box(Vector3(6.75, 1.4, -7.5), Vector3(3.4, 0.25, 3), LEAD)
-		for side: int in [-1, 1]:
-			_box(Vector3(6.75 + side * 1.61, 0.68, -7.5), Vector3(0.22, 1.36, 3), STONE)
-		_lantern(Vector3(6.75, 0.35, -8.7))
-
-
-func _parcel(obstruct := false) -> Parcel:
-	var kit := Parcel.new()
-	var accepted := kit.generate(SEED, obstruct)
-	if accepted == obstruct:
+func _parcel() -> Parcel:
+	var kit := generator.generate(SEED)
+	if kit == null:
 		_failed = true
-		push_error("Unexpected parcel decision " + kit.error)
+		push_error(generator.error)
 	return kit
 
 
 var actor: WaterForm
+var follow_folder := ""
+var movie_folder := ""
+var movie_frame := 0
+var visit_id := ""
+var follow: Follow
+var samples := 0
+var occluded := 0
+var outside := 0
+var cropped := 0
+var nearest := INF
+var max_camera_step := 0.0
+var max_turn_deg := 0.0
+var last_rotation := Quaternion.IDENTITY
+var last_camera := Vector3.ZERO
 var clearance := Vector2(4, 1.7).length()
+
+
+func _start_observation(id: String) -> void:
+	visit_id = id
+	samples = 0
+	occluded = 0
+	outside = 0
+	cropped = 0
+	nearest = INF
+	max_camera_step = 0.0
+	max_turn_deg = 0.0
+
+
+func _check_view(cargo: float) -> void:
+	print("follow ", visit_id, " cargo=", cargo, " samples=", samples,
+			" hidden=", occluded, " offscreen=", outside,
+			" cropped=", cropped, " nearest=", nearest, " max_step=", max_camera_step,
+			" max_turn_deg=", max_turn_deg)
+	_check(samples > 0 and occluded == 0 and outside == 0 and cropped == 0, "visibility_" + visit_id)
+
+
+func _apply_cargo(mass: float) -> void:
+	actor.set_cargo_load(mass)
+
+
+func _visit(kit: Parcel, id: String, cargo: float) -> bool:
+	var lot: Transform3D = kit.lots[id]
+	var plan: Plan = kit.plans[id]
+	var x := lot.origin.x
+	var side := signf(x)
+	var route: Array[Vector2] = []
+	if lot.origin.z < 0:
+		var lane := 4.33 if absf(x) < 9 else (11.93 if side < 0 else 13.56)
+		if absf(x) < 9:
+			route.append(Vector2(side * 1.8, -6.1))
+			route.append(Vector2(side * lane, -6.1))
+		else:
+			route.append(Vector2(side * lane, 0))
+		if x > 9:
+			# Turn in front of the posts, not between a post and the wall.
+			route.append(Vector2(lane, -8.08))
+			route.append(Vector2(x, -8.08))
+		else:
+			route.append(Vector2(side * lane, -9.56))
+	elif absf(x) > 9:
+		route.append(Vector2(side * 10, 0))
+		route.append(Vector2(side * 10, 6.72))
+		route.append(Vector2(x, 6.72))
+	else:
+		if side > 0:
+			route.append(Vector2(1.75, 6.5))
+			route.append(Vector2(x, 6.57))
+		else:
+			route.append(Vector2(side * 5.35, 0))
+	var local := [Vector2(0, 2.92), Vector2(0, 1.29), Vector2(0, -0.93)]
+	if plan.stair_x:
+		local = [Vector2(0, 2.92), Vector2(0, 1.12), Vector2(plan.stair_x, 1.3),
+				Vector2(plan.stair_x, -1.41), Vector2(0, -1.41), Vector2(0, 0.32)]
+	for point: Vector2 in local:
+		var world := lot * Vector3(point.x, 0, point.y)
+		route.append(Vector2(world.x, world.z))
+	_start_observation(id)
+	follow._orbit_yaw = lot.basis.get_euler().y
+	print("seed=", route_seed, " lot=", id, " role=", plan.role, " stair=", plan.stair_x)
+	for goal in route:
+		if not await _walk(goal):
+			return false
+	var level := Plan.RISE if plan.stair_x else 0.0
+	_check(absf(actor.body_center().y - route_origin.y - level - 0.55) < 0.3, id + "_level")
+	for i in 60:
+		follow._orbit_yaw += PI / 60
+		await physics_frame
+		_observe(actor.body_center())
+	_apply_cargo(cargo)
+	route.pop_back()
+	route.reverse()
+	route.append(Vector2.ZERO)
+	for goal in route:
+		if not await _walk(goal):
+			return false
+	_apply_cargo(0)
+	_check_view(cargo)
+	_check(max_camera_step < 0.3, "porch_camera_" + id)
+	_check(max_turn_deg < 5.0, "porch_turn_" + id)
+	return true
+
+
+func _check_plans(kit: Parcel) -> void:
+	_check(kit.plans.size() == 8 and kit.plans["-1_1_0"].stair_x != 0, "eight_homes_and_loft")
+	var ids := kit.plans.keys()
+	ids.reverse()
+	var copy := Plan.new()
+	var repaired := Plan.new()
+	for id in ids:
+		var original: Plan = kit.plans[id]
+		_check(copy.build(kit.pool, SEED, id, original.width, original.height)
+				and original.furniture == copy.furniture and original.partition == copy.partition
+				and original.reserved == copy.reserved and original.retries == copy.retries
+				and original.stair_x == copy.stair_x and original.role == copy.role, "reverse_" + id)
+		_check(repaired.build(kit.pool, SEED, id, original.width, original.height, true)
+				and repaired.retries > 0 and repaired.retries <= 12, "repair_" + id)
+		for item in repaired.furniture:
+			for region in repaired.reserved:
+				if region.intersects(item.box):
+					_check(false, "repair_conflict_" + id)
+
+
+func _check_generation(kit: Parcel) -> void:
+	_check_plans(kit)
+	_check_inn_generation(kit.pool)
+	var samples := kit.samples.duplicate(true)
+	for detail in [76, 173, 2026]:
+		var alternative := generator.generate(detail)
+		_check(alternative != null, "clear_streets_%d" % detail)
+		if alternative == null:
+			push_error(generator.error)
+			return
+		var layout_changed := false
+		var decor_changed := false
+		for id in kit.plans:
+			var a: Plan = kit.plans[id]
+			var b: Plan = alternative.plans[id]
+			layout_changed = layout_changed or a.partition != b.partition or a.stair_x != b.stair_x
+			decor_changed = decor_changed or a.furniture != b.furniture
+		_check(layout_changed and decor_changed, "varied_rooms_%d" % detail)
+		_check(alternative.houses[0].contacts != kit.houses[0].contacts,
+				"varied_houses_%d" % detail)
+	var blocked := generator.generate(SEED, true)
+	print("Forced obstruction ", generator.error)
+	_check(blocked == null and "court -> east" in generator.error and str(SEED) in generator.error,
+			"blocked_entry")
+	var replay := _parcel()
+	if replay == null:
+		return
+	_check(generator.error.is_empty() and kit != replay and kit.pool == replay.pool
+			and kit.pool.mesh("table", 0) == replay.pool.mesh("table", 0), "shared_furniture_pool")
+	_check(kit.samples == samples and replay.samples == samples and kit.lots == replay.lots
+			and kit.trees == replay.trees and kit.lanterns == replay.lanterns
+			and kit.paving == replay.paving and kit.motion.joints.size() == replay.motion.joints.size(),
+			"parcel_rebuild")
+	_check(kit.stairs == replay.stairs and kit.ramps == replay.ramps
+			and kit.solid_chunks() == replay.solid_chunks(), "parcel_collision_rebuild")
+	_check(kit._groups.keys() == replay._groups.keys(), "parcel_batch_keys")
+	for key in kit._groups:
+		if not replay._groups.has(key) or kit._groups[key].poses != replay._groups[key].poses \
+				or kit._groups[key].tints != replay._groups[key].tints:
+			_check(false, "parcel_batch_" + key)
+	# Inject a real solid after planning to exercise the final assembled check.
+	replay.frame = replay.lots["-1_1_0"]
+	replay._box(Vector3(0, 0.5, 2.1), Vector3(1.6, 1, 0.25), City.Surface.STONE)
+	_check(not replay._clear_homes(SEED) and "-1_1_0" in replay.error
+			and "door -> room" in replay.error and kit._clear_homes(SEED), "sealed_threshold")
+
+
+func _check_inn_generation(pool: Plan.Furniture) -> void:
+	var original := City.Surface.new()
+	original.pool = pool
+	original._lane_homes(SEED)
+	for detail in [76, 173, 2026, SEED]:
+		var rebuilt := City.Surface.new()
+		rebuilt.pool = pool
+		rebuilt._lane_homes(detail)
+		_check(rebuilt.plans.size() == 5 and rebuilt.weather_cover.size() >= 5,
+				"inn_generated_%d" % detail)
+		for plan: Plan in rebuilt.plans.values():
+			_check(plan.furniture.size() >= 2 and plan.reserved[0].size.x >= Vector3(1.38, 0, 0).x,
+					"inn_furnished_%d" % detail)
+		var same_shell := original.houses[0].contacts == rebuilt.houses[0].contacts
+		_check(same_shell == (detail == SEED) and (original.samples == rebuilt.samples) == same_shell,
+				"inn_repeatability_%d" % detail)
+
+
+func _capital(unloaded: bool, inn_only: bool) -> void:
+	var ground := Ground.new()
+	root.add_child(ground)
+	var rules := Rules.new()
+	var library := Library.new()
+	_check(rules.read_file(Rules.WORLD) and rules.generate(ground.height_at, 0), "world_plan")
+	_check(library.load_config(Library.CONFIG_PATH, ["outpost_masonry", "outpost_wood",
+			"beach_bark", "beach_frond"]), "capital_materials")
+	var cities := rules.buildings.filter(func(b): return b.get("full_size", false))
+	_check(cities.size() == 1 and cities[0].get("courtyard", false), "one_capital")
+	if _failed:
+		return
+	var site: Dictionary = cities[0]
+	_check_capital_region(rules, site, ground)
+	route_seed = site.seed
+	var kit := generator.generate(route_seed)
+	_check(kit != null and kit.plans.size() == 8, "capital_homes")
+	if _failed:
+		return
+	var weather := City.WeatherState.new()
+	weather.air.wind_speed = 0.0
+	var preview := City.new()
+	ground.add_child(preview)
+	preview.build_site(site, library, weather, false)
+	var city := City.new()
+	ground.add_child(city)
+	city.build_site(site, library, weather, true)
+	if inn_only:
+		await _inn_lane(city, preview, unloaded)
+		ground.free()
+		return
+	var block := city.get_node_or_null("Surface/Courtyard") as Node3D
+	var model := preview.get_node_or_null("Surface/Courtyard") as Node3D
+	_check(block != null and model != null, "both_surfaces")
+	if _failed:
+		return
+	_check_houses(block, model, kit)
+	route_origin = block.global_position
+	var center := Vector2(route_origin.x, route_origin.z)
+	_check(site.bounds.encloses(Rect2(center - City.Surface.COURT_HALF, City.Surface.COURT_HALF * 2))
+			and rules.masked(center + Vector2.LEFT * 17), "reserved_court")
+	_check(block.position == model.position and city.position == site.center + Vector3.UP * City.Surface.LIFT
+			and preview.find_children("*", "StaticBody3D", true, false).is_empty(), "preview_no_physics")
+	var count := 0
+	for batch in block.get_children():
+		if batch is MultiMeshInstance3D and batch.name.begins_with("Furniture"):
+			count += batch.multimesh.instance_count
+			var other := model.get_node_or_null(NodePath(batch.name)) as MultiMeshInstance3D
+			_check(other != null and other.multimesh.instance_count == batch.multimesh.instance_count,
+					"preview_" + batch.name)
+	_check(count == kit.samples.size() and count > 0, "capital_furniture")
+	_check(_placed_contacts(city, block, kit), "capital_furniture_contacts")
+	for cover in kit.weather_cover:
+		_check_cover(city, block.global_transform * cover)
+	preview.free()
+	if _failed:
+		return
+	var inn: Vector2 = City.Surface.INN_LANE[-1]
+	var entry := inn - Vector2(City.Surface.COURT_CENTER.x, City.Surface.COURT_CENTER.z)
+	actor = WaterForm.new()
+	actor.setup(Profiles.load_form("primitive"), route_origin + Vector3(entry.x, 0.6, entry.y), Vector3.ZERO, 1, {})
+	root.add_child(actor)
+	await _ticks(60)
+	follow = Follow.new()
+	follow.follow_form(actor, Profiles.load_form("primitive").camera)
+	root.add_child(follow)
+	follow.make_current()
+	await _walk_courtyard(kit, entry, 0.0 if unloaded else 0.35)
+	follow.free()
+	follow = null
+	actor.free()
+	ground.free()
+
+
+## Also driven by the installed player and camera in test_settlement_world.
+func _walk_courtyard(kit: Parcel, entry: Vector2, cargo: float) -> void:
+	follow.arrive(actor.body_center(), route_origin)
+	_start_observation("west_gate_in")
+	if not await _walk(Vector2.ZERO):
+		return
+	_check(absf(actor.body_center().y - route_origin.y - 0.55) < 0.3, "inn_lane_to_court")
+	_check_view(0.0)
+	for id in kit.lots:
+		if not await _visit(kit, id, cargo):
+			return
+	_apply_cargo(cargo)
+	follow.arrive(actor.body_center(), route_origin + Vector3(entry.x, 0, entry.y))
+	_start_observation("west_gate_out")
+	_check(await _walk(entry) and absf(actor.body_center().y - route_origin.y - 0.55) < 0.3, "court_to_inn_lane")
+	_check_view(cargo)
+
+
+func _inn_lane(city: City, preview: City, unloaded: bool) -> void:
+	var kit := City.Surface.new()
+	kit.pool = generator.furniture_pool()
+	kit._lane_homes(route_seed)
+	_check_houses(city._ground, preview._ground, kit)
+	_check(kit.plans.size() == 5 and kit.samples.size() >= 10, "inn_five_homes")
+	_check(_placed_contacts(city, city._ground, kit), "inn_furniture_contacts")
+	for cover in kit.weather_cover:
+		_check_cover(city, city.global_transform * cover)
+	for host in [city, preview]:
+		var count := 0
+		for batch in host._ground.get_children():
+			if batch is MultiMeshInstance3D and batch.name.begins_with("Furniture"):
+				count += batch.multimesh.instance_count
+		_check(count == kit.samples.size(), "inn_furniture_%d" % count)
+	_check(preview.find_children("*", "StaticBody3D", true, false).is_empty(), "inn_preview")
+	preview.free()
+	if _failed:
+		return
+	route_origin = city.global_position + Vector3.UP * City.Surface.STREET
+	await physics_frame
+	for id in kit.plans:
+		var plan: Plan = kit.plans[id]
+		var pose := city.global_transform * plan.pose
+		_check(_room_clear(city, kit, plan, pose), "inn_free_of_other_buildings_" + id)
+		for x in [-0.66, 0.0, 0.66, -1.14, 1.14]:
+			var foot := Vector3(x, 0.26, plan.depth / 2)
+			var ray := PhysicsRayQueryParameters3D.create(
+					pose * (foot + Vector3.FORWARD * 0.25), pose * (foot + Vector3.BACK * 0.12), 1)
+			var clear := root.world_3d.direct_space_state.intersect_ray(ray).is_empty()
+			_check(clear == (absf(x) < 0.82), "inn_%s_threshold_%s" % [id, x])
+	var start: Vector2 = City.Surface.INN_LANE[0]
+	actor = WaterForm.new()
+	actor.setup(Profiles.load_form("primitive"), route_origin + Vector3(start.x, 0.6, start.y), Vector3.ZERO, 1, {})
+	root.add_child(actor)
+	await _ticks(60)
+	follow = Follow.new()
+	follow.follow_form(actor, Profiles.load_form("primitive").camera)
+	root.add_child(follow)
+	follow.make_current()
+	await _walk_inn_lane(kit, 0.0 if unloaded else 0.35)
+	follow.free()
+	actor.free()
+
+
+func _walk_inn_lane(kit: City.Surface, cargo: float) -> void:
+	var lane := City.Surface.INN_LANE.duplicate()
+	follow.arrive(actor.body_center(), actor.body_center() + Vector3.LEFT)
+	_start_observation("inn_westbound")
+	for point: Vector2 in lane:
+		if not await _walk(point):
+			return
+	_check_view(0.0)
+	for id: String in ["west", "rear", "uphill", "east", "corner"]:
+		var plan: Plan = kit.plans[id]
+		var door := plan.pose * Vector3(0, 0, plan.depth / 2)
+		var crossing := City.Surface.lane(lane).get_closest_point(Vector2(door.x, door.z))
+		var target := plan.pose * Vector3(0, 0, plan.reserved[0].position.z + 0.61)
+		print("inn lot=", id, " role=", plan.role, " target=", target)
+		_start_observation("inn_" + id)
+		if not await _walk(crossing):
+			return
+		var yaw := plan.pose.basis.get_euler().y - atan2(follow.offset.x, follow.offset.z)
+		var turn := angle_difference(follow._orbit_yaw, yaw)
+		await _inn_turn(turn)
+		if not await _walk(Vector2(door.x, door.z)) or not await _walk(Vector2(target.x, target.z)):
+			return
+		_check(absf(actor.body_center().y - route_origin.y - 0.55) < 0.3, id + "_level")
+		await _inn_turn(PI)
+		_apply_cargo(cargo)
+		if not await _walk(Vector2(door.x, door.z)) or not await _walk(crossing):
+			return
+		_check_view(cargo)
+		_check(max_camera_step < 0.3 and max_turn_deg < 5.0, "inn_camera_" + id)
+		_apply_cargo(0)
+	_start_observation("inn_eastbound")
+	_apply_cargo(cargo)
+	lane.reverse()
+	for point: Vector2 in lane:
+		if not await _walk(point):
+			return
+	_check_view(cargo)
+
+
+func _inn_turn(angle: float) -> void:
+	for i in 60:
+		follow._orbit_yaw += angle / 60
+		await physics_frame
+		_observe(actor.body_center())
+
+
+func _check_houses(play: Node3D, preview: Node3D, kit: City.Surface) -> void:
+	for home in kit.houses:
+		var path := NodePath("House_" + home.id)
+		var a := play.get_node_or_null(path) as MeshInstance3D
+		var b := preview.get_node_or_null(path) as MeshInstance3D
+		_check(a != null and b != null and a.transform == home.pose and b.transform == home.pose
+				and a.mesh.get_faces() == b.mesh.get_faces(), "same_house_" + home.id)
+
+
+func _room_clear(city: City, kit: City.Surface, plan: Plan, pose: Transform3D) -> bool:
+	# Query the full room including the space behind the furniture. The
+	# street route alone cannot catch a tower protruding into a bed.
+	var body := city.get_node("SurfaceCollision") as StaticBody3D
+	var first_item := body.get_child_count() - kit.samples.size()
+	var volume := BoxShape3D.new()
+	volume.size = Vector3(plan.width - 0.44, 1.8, plan.depth - 0.44)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = volume
+	query.transform = pose.translated_local(Vector3(0, 1, 0))
+	query.collision_mask = 1
+	for hit in root.world_3d.direct_space_state.intersect_shape(query, 64):
+		if hit.collider != body or hit.shape < first_item:
+			print("room intrusion ", hit.collider, " shape=", hit.shape)
+			return false
+	return true
+
+
+func _check_capital_region(rules: Rules, site: Dictionary, ground: Ground) -> void:
+	var local := Rules.new()
+	var zone: Dictionary = rules.regions.filter(func(r): return r.id == site.region_id)[0].duplicate()
+	zone.rx = 35
+	zone.rz = 32
+	local.world_seed = rules.world_seed
+	local.regions.append(zone)
+	_check(local.generate(ground.height_at, 0) and local.buildings.is_empty()
+			and not local.results[zone.id].blocked.is_empty(), "reject_clipped_court")
+	zone.erase("courtyard")
+	_check(local.generate(ground.height_at, 0) and local.buildings.size() == 1, "legacy_capital")
+	if local.buildings.size() == 1:
+		var old: Dictionary = local.buildings[0]
+		_check(old.center == site.center and old.gate == site.gate and old.seed == site.seed
+				and not old.has("courtyard") and old.bounds.size == Vector2(49, 42.25), "stable_gate")
+
+
+func _placed_contacts(city: City, block: Node3D, kit: City.Surface) -> bool:
+	var body := city.get_node_or_null(NodePath(block.name + "Collision")) as StaticBody3D
+	if body == null or body.get_child_count() < kit.samples.size():
+		return false
+	# The surface appends one triangle soup per placement after the shell.
+	var first := body.get_child_count() - kit.samples.size()
+	var contacts := kit.pool.contacts(kit.samples)
+	for i in contacts.size():
+		var collider := body.get_child(first + i) as CollisionShape3D
+		var shape := collider.shape as ConcavePolygonShape3D
+		if not shape or shape.get_faces() != block.transform * contacts[i]:
+			return false
+	return true
+
+
+func _check_cover(city: City, cover: AABB) -> void:
+	if not city.weather_cover.has(cover):
+		_check(false, "missing roof cover " + str(cover))
 
 
 func _routes(extended: bool) -> void:
 	var kit := _parcel()
+	if kit == null:
+		return
+	_check_generation(kit)
 	if _failed:
 		return
-	var replay := _parcel()
-	_check(kit._groups.keys() == replay._groups.keys(), "parcel_batch_keys")
-	for key in kit._groups:
-		if kit._groups[key].poses != replay._groups[key].poses or kit._groups[key].tints != replay._groups[key].tints:
-			_failed = true
-	for detail in [76, 173, 2026]:
-		var alternative := Parcel.new()
-		_check(alternative.generate(detail), "clear_streets_%d" % detail)
-		_check(alternative._groups.outpost_masonry_box.poses != kit._groups.outpost_masonry_box.poses,
-				"varied_houses_%d" % detail)
-	var blocked := _parcel(true)
-	print("Forced obstruction ", blocked.error)
-	_check("court -> east" in blocked.error and str(SEED) in blocked.error, "blocked_entry")
 	var host := City.new()
 	root.add_child(host)
 	host.add_child(host._ground)
@@ -404,6 +691,34 @@ func _routes(extended: bool) -> void:
 	actor.setup(Profiles.load_form("primitive"), Vector3.UP * 0.6, Vector3.ZERO, 1, {})
 	root.add_child(actor)
 	await _ticks(60)
+	var porch: Transform3D = kit.lots["-1_0_0"]
+	var across_lamp := PhysicsRayQueryParameters3D.create(
+			porch * Vector3(0.8, 1.64, 2.54), porch * Vector3(1.3, 1.64, 2.54), 1)
+	_check(not root.world_3d.direct_space_state.intersect_ray(across_lamp).is_empty(), "porch_lamp")
+	var args := OS.get_cmdline_user_args()
+	var visit_mode := not args.is_empty() and args[0] in ["--homes", "--unloaded", "--visibility"]
+	if visit_mode or extended or follow_folder != "":
+		follow = Follow.new()
+		follow.follow_form(actor, Profiles.load_form("primitive").camera)
+		root.add_child(follow)
+		follow.make_current()
+		var single := visit_mode and args.size() == 2
+		if single and not kit.lots.has(args[1]):
+			_check(false, "unknown_lot")
+			return
+		for id in kit.lots:
+			if follow_folder != "" and id not in ["-1_1_0", "1_0_1"]:
+				continue
+			if single and args[1] != id:
+				continue
+			if not await _visit(kit, id, 0.0 if "--unloaded" in args else 0.35):
+				return
+		follow.free()
+		follow = null
+		clearance = Vector2(4, 1.7).length()
+		print("PASS_HOMES=", not _failed)
+		if not extended:
+			return
 	for key in Parcel.ENTRIES:
 		if not await _walk(Parcel.ENTRIES[key]):
 			return
@@ -451,18 +766,73 @@ func _routes(extended: bool) -> void:
 	var left := entered and await _walk(Vector2(5, 4.5))
 	Input.action_release("crawl")
 	_check(left, "water_drain")
+	if left:
+		await _ticks(60)
+		var resting := actor.body_center()
+		print("Water recovered ", resting)
+		_check(resting.y > 0.4 and Vector2(resting.x, resting.z).distance_to(Parcel.DRAIN_EXIT) < 0.18,
+				"water_drain_recovery")
 	actor.free()
 	host.free()
 	print("PASS_EMBER_BLOCK=", not _failed)
 
 
+func _observe(p: Vector3) -> void:
+	samples += 1
+	if follow_folder != "":
+		var marks := [1030, 1100, 1180, 1250, 1330, 1410] if visit_id == "1_0_1" else [
+				555, 630, 710, 840, 950, 1050, 1130, 1230, 1280, 1380, 1490]
+		var start := 1040 if visit_id == "1_0_1" else 550
+		var count := 40 if visit_id == "1_0_1" else 100
+		var record := movie_folder != "" and samples >= start and samples < start + count * 10 and samples % 10 == 0
+		if samples in marks or record:
+			RenderingServer.force_draw(false)
+			var shot := root.get_texture().get_image()
+			if samples in marks:
+				var file := "%s/%s-%04d.png" % [follow_folder, visit_id, samples]
+				_check(shot.save_png(file) == OK, file)
+			if record:
+				if shot.save_jpg(movie_folder + "/%03d.jpg" % movie_frame, 0.95) != OK:
+					_failed = true
+				movie_frame += 1
+	var eye := follow.global_position
+	var rotation := follow.global_basis.get_rotation_quaternion()
+	if samples > 1:
+		if rad_to_deg(last_rotation.angle_to(rotation)) >= 5.0:
+			print("camera turn ", visit_id, " frame=", samples, " actor=", p - route_origin,
+					" from=", last_camera - route_origin, " to=", eye - route_origin,
+					" clearance=", follow._clearance)
+		max_turn_deg = maxf(max_turn_deg, rad_to_deg(last_rotation.angle_to(rotation)))
+		nearest = minf(nearest, p.distance_to(eye))
+		max_camera_step = maxf(max_camera_step, eye.distance_to(last_camera))
+		if eye.distance_to(last_camera) >= 0.3 and visit_id.begins_with("inn_"):
+			print("camera jump ", visit_id, " frame=", samples, " actor=", p - route_origin,
+					" from=", last_camera - route_origin, " to=", eye - route_origin)
+	last_camera = eye
+	last_rotation = rotation
+	var sight := PhysicsRayQueryParameters3D.create(eye, p, 1, [actor.body_rid()])
+	if not root.world_3d.direct_space_state.intersect_ray(sight).is_empty():
+		occluded += 1
+	if not follow.is_position_in_frustum(p):
+		outside += 1
+	for axis: Vector3 in [follow.global_basis.x, follow.global_basis.y]:
+		if not follow.is_position_in_frustum(p + axis * 0.45) or not follow.is_position_in_frustum(p - axis * 0.45):
+			cropped += 1
+			break
+
+
 func _walk(goal: Vector2) -> bool:
+	goal += Vector2(route_origin.x, route_origin.z)
+	var hidden_before := occluded
+	var outside_before := outside
 	var ok := false
 	var ticks := 0
 	for tick in 1500:
 		ticks = tick
 		await physics_frame
 		var p := actor.body_center()
+		if follow:
+			_observe(p)
 		var diff := goal - Vector2(p.x, p.z)
 		if diff.length() < 0.18:
 			ok = true
@@ -472,6 +842,9 @@ func _walk(goal: Vector2) -> bool:
 		var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, eye, 1))
 		if not hit.is_empty():
 			clearance = minf(clearance, p.distance_to(hit.position))
+		if follow:
+			var input := follow.movement_basis().inverse() * Vector3(d.x, 0, d.y)
+			d = Vector2(input.x, input.z)
 		for pair in [["move_right", d.x], ["move_left", -d.x], ["move_back", d.y], ["move_forward", -d.y]]:
 			if pair[1] > 0.01:
 				Input.action_press(pair[0], pair[1])
@@ -479,8 +852,10 @@ func _walk(goal: Vector2) -> bool:
 				Input.action_release(pair[0])
 	for action in ["move_right", "move_left", "move_back", "move_forward"]:
 		Input.action_release(action)
+	if follow and (occluded > hidden_before or outside > outside_before):
+		print("camera -> ", goal, " hidden=", occluded - hidden_before, " outside=", outside - outside_before)
 	print("route ", goal, " ticks=", ticks, " end=", actor.body_center())
 	if not ok:
 		_failed = true
-		push_error("seed=%d failed to reach %s" % [SEED, goal])
+		push_error("seed=%d failed to reach %s" % [route_seed, goal])
 	return ok

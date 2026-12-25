@@ -7,7 +7,8 @@ class Binding extends Node:
 	var values: Array
 
 	func _notification(what: int) -> void:
-		if what == NOTIFICATION_TRANSLATION_CHANGED or what == NOTIFICATION_ENTER_TREE:
+		# Godot also sends this after every tree entry.
+		if what == NOTIFICATION_TRANSLATION_CHANGED:
 			render()
 
 	func render() -> void:
@@ -21,7 +22,8 @@ class Binding extends Node:
 				if args[i] is StringName:
 					args[i] = tr(args[i])
 			message = message % args
-		target.set("text", message)
+		if target.get("text") != message:
+			target.set("text", message)
 
 
 static func bind_text(target: Node, template: StringName, values: Array = []) -> void:
@@ -29,9 +31,12 @@ static func bind_text(target: Node, template: StringName, values: Array = []) ->
 	if not binding:
 		binding = Binding.new()
 		binding.name = "LocalizedText"
-		target.add_child(binding)
 	binding.template = template
 	binding.values = values.duplicate()
+	if not binding.get_parent():
+		target.add_child(binding)
+		if binding.is_node_ready():
+			return
 	binding.render()
 
 

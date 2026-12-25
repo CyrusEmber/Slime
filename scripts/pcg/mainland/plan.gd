@@ -5,6 +5,7 @@ const Field := preload("res://scripts/pcg/valley_field.gd")
 const TYPES := ["chapel", "cathedral", "cave"]
 const CAVE_HALF := Vector2(12, 15)
 const ATTEMPTS := 2048
+const NEAR_CLEARANCE := 90
 
 var provider: Script
 var accepted := {}
@@ -12,9 +13,12 @@ var error := ""
 var profile := {}
 var churches: Array[Dictionary] = []
 var lots: Array[Dictionary] = []
+var canopy_clearance: Array[Rect2] = []
 var cave := {}
 var rejected := {}
 var _seed: int
+var _view_from_lip: Transform3D
+var _roofline: AABB
 
 
 func _fail(site: String, reason: String) -> bool:
@@ -79,11 +83,15 @@ func survey(world: RefCounted, plan: RefCounted) -> bool:
 	return true
 
 
+static func trial_id(kind: String) -> int:
+	return -2 - TYPES.find(kind)  # -1 is the ordinary F7 start.
+
+
 func _choose(world: RefCounted, plan: RefCounted, kind: String, half: Vector2, door: Vector3, city: Vector3) -> Dictionary:
 	var rng: RandomNumberGenerator = world.stream("mainland/" + kind)
 	var field: Field = world.field
 	var axis := Basis(Vector3.UP, PI * 0.5 if kind == "chapel" else PI)
-	var id := -2 - TYPES.find(kind)  # -1 is the ordinary F7 start.
+	var id := trial_id(kind)
 	var detail: int = world.stream("mainland/detail/" + kind).randi()
 	rejected[kind] = {}
 	for attempt in ATTEMPTS:
@@ -177,12 +185,40 @@ func connect_lots(world: RefCounted) -> bool:
 			world.field.mark_road(line[-1], p, 1.25, true)
 			line.append(p)
 		routes.roads.append(line)
-		routes.reservations.append(site.bounds.grow(2.0))
+		if site.kind == "cave":
+			routes.reservations.append(site.solid)
+			canopy_clearance.append(site.bounds.grow(2.0))
+		else:
+			routes.reservations.append(site.bounds.grow(2.0))
 	# Keep tall cover out of the first stretch of the viewing corridor.
 	var lip: Vector2 = cave.door
 	var tower: Vector3 = profile.skyline[0]
 	var towards := lip.direction_to(Vector2(tower.x, tower.z))
-	for step in range(0, mini(90, int(lip.distance_to(Vector2(tower.x, tower.z)))), 5):
+	for step in range(0, mini(NEAR_CLEARANCE, int(lip.distance_to(Vector2(tower.x, tower.z)))), 5):
 		var at := lip + towards * step
-		routes.reservations.append(Rect2(at - Vector2.ONE * 5, Vector2.ONE * 10))
+		canopy_clearance.append(Rect2(at - Vector2.ONE * 5, Vector2.ONE * 10))
+	# At the fork the low follow camera is still near the lip. Frame the
+	# roofs under the spires, with one roof's width on either side.
+	var eye := Vector3(lip.x, cave.frame.origin.y + 0.6, lip.y)
+	var forward := Vector3(towards.x, 0, towards.y)
+	_view_from_lip = Transform3D(Basis.looking_at(forward), eye).inverse()
+	_roofline = AABB(_view_from_lip * tower, Vector3.ZERO)
+	for point: Vector3 in profile.skyline:
+		_roofline = _roofline.expand(_view_from_lip * point)
+	_roofline.position -= Vector3(6, 9, 0)
+	_roofline.size += Vector3(12, 9, 0)
 	return true
+
+
+## Beyond the existing near reservation, only reject crowns that overlap
+## the projected roofs. The opening widens and rises towards the city.
+func obscures_capital(pose: Transform3D, crown: AABB) -> bool:
+	var local := _view_from_lip * pose
+	var distance := -_roofline.position.z
+	if -local.origin.z < NEAR_CLEARANCE or -local.origin.z >= distance:
+		return false
+	var box := local * crown
+	var near := -box.end.z / distance
+	var far := -box.position.z / distance
+	return box.end.y >= _roofline.position.y * near and box.position.y <= _roofline.end.y * far \
+			and box.end.x >= _roofline.position.x * far and box.position.x <= _roofline.end.x * far

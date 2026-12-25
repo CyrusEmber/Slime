@@ -63,14 +63,18 @@ func _run() -> void:
 		var site := {"kind": kind, "id": i, "seed": 72 + i,
 				"frame": Transform3D(Basis(Vector3.UP, 0.6 + i), Vector3(40 * i, 0, 52))}
 		sites.append(site)
+		var pitches: Array[float] = []
 		for detail in [site.seed, 76, 2485, 2026]:
 			var variant := site.duplicate()
 			variant.seed = detail
-			_envelope(variant, profile.lots[kind])
+			pitches.append(_envelope(variant, profile.lots[kind]))
+		if kind == "chapel":
+			_check(pitches.min() != pitches.max(), "lot seed varies chapel roof rise")
 	var layer := Layer.new()
 	root.add_child(layer)
 	var library := Library.new()
-	_check(library.load_config(Library.CONFIG_PATH, ["outpost_masonry", "outpost_wood"]), "materials")
+	_check(library.load_config(Library.CONFIG_PATH, ["outpost_masonry", "outpost_wood",
+			"beach_bark", "beach_frond"]), "materials")
 	var weather := Weather.new()
 	_check(layer.rebuild(profile, sites, library, weather, false), "preview")
 	_check(layer.find_children("*", "StaticBody3D", true, false).is_empty(), "no preview collision")
@@ -78,6 +82,12 @@ func _run() -> void:
 	var cover := layer.weather_cover.size()
 	sites.reverse()
 	_check(layer.rebuild(profile, sites, library, weather, true), "play")
+	_check(layer.offerings.size() == 1 and layer.offerings[0].is_equal_approx(
+			sites[1].frame * Church.OFFERING), "one offering follows rotated altar")
+	var walls := layer.get_child(0).get_node("outpost_masonry_chapel_block") as MultiMeshInstance3D
+	var stone := walls.material_override as ShaderMaterial
+	_check(stone != library.get_material("outpost_masonry") and stone.get_shader_parameter("limestone")
+			== preload("res://assets/textures/chapel_stone.res"), "isolated baked chapel stone")
 	_check(before[1] == layer.sources[2] and before[2] == layer.sources[1], "stable shuffled roof sources")
 	var batch := layer.get_child(0)
 	var invalid := profile.duplicate(true)
@@ -107,6 +117,7 @@ func _run() -> void:
 	_response(layer)
 	var removed: Dictionary = sites.pop_back()
 	_check(layer.rebuild(profile, sites, library, weather, true), "remove chapel")
+	_check(layer.offerings.is_empty(), "removed chapel has no offering")
 	_check(not is_instance_valid(batch) and layer.get_child_count() == 1 and layer.sources.size() == 2
 			and layer.weather_cover.size() < cover and layer._effects.streams.size() == 2, "replace all")
 	await physics_frame
@@ -116,7 +127,7 @@ func _run() -> void:
 	quit(0 if passed else 1)
 
 
-func _envelope(site: Dictionary, lot: Dictionary) -> void:
+func _envelope(site: Dictionary, lot: Dictionary) -> float:
 	var kit := Church.new()
 	var roof := kit.external(site)
 	var replay := Church.new()
@@ -143,6 +154,7 @@ func _envelope(site: Dictionary, lot: Dictionary) -> void:
 				fits = fits and absf(v.x) <= half.x + 0.001 and absf(v.z) <= half.y + 0.001
 	_check(fits and high <= lot.height and absf(high - roof.point.y) < 0.01, site.kind + " envelope and roof")
 	_check(lot.door == Vector3.BACK * half.y and not kit.weather_cover.is_empty(), "door and cover")
+	return kit._groups.outpost_masonry_gable.poses[0].basis.y.length() if site.kind == "chapel" else 0.0
 
 
 func _ray(frame: Transform3D, a: Vector3, b: Vector3) -> Dictionary:
@@ -193,6 +205,9 @@ func _response(layer: Layer) -> void:
 	var triangles := (points.size() if indices.is_empty() else indices.size()) / 3
 	_check(triangles > 0 and triangles <= 3646, "reduced ring triangle budget")
 	_check(fx.haze.get_shader_parameter("plasma_map") is Texture2D, "plasma emission map")
+	var strands := fx.halo.find_children("*", "MultiMeshInstance3D", true, false)
+	_check(strands.size() == 1 and strands[0].multimesh.instance_count == fx.FILAMENT_PAIRS * 2
+			and strands[0].multimesh.mesh.material == fx.filaments, "paired solar filaments")
 	_check(normals.size() == points.size(), "lit ring normals")
 	var occupied := {}
 	# Reduced triangles can span several degrees. Count their full angular
@@ -219,11 +234,17 @@ func _response(layer: Layer) -> void:
 	_check(arcs == 2 and not occupied.has(30) and occupied.has(90), "two long torn arcs")
 	layer.play_resonance(body)
 	_check(fx.bronze.get_shader_parameter("pulse") == fx.shell.get_shader_parameter("pulse"), "halo response")
+	_check(fx.filaments.get_shader_parameter("pulse") == fx.shell.get_shader_parameter("pulse"),
+			"filaments respond to resonance")
+	var filament_time: float = fx.filaments.get_shader_parameter("elapsed")
 	_check(fx.shell.get_shader_parameter("pulse") > 0 and body.surface.get_shader_parameter("cargo_color") != base,
 			"same frame")
 	fx._process(1.3)
 	fx._process(2)
 	_check(fx.bronze.get_shader_parameter("pulse") == 0, "halo restored")
+	_check(fx.filaments.get_shader_parameter("pulse") == 0
+			and is_equal_approx(fx.filaments.get_shader_parameter("elapsed"), filament_time + 3.3),
+			"filament growth continues across resonance")
 	_check(fx.shell.get_shader_parameter("pulse") == 0 and body.surface.get_shader_parameter("cargo_color") == base,
 			"ambient restored")
 	layer.play_resonance(body)

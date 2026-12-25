@@ -10,6 +10,8 @@ func _check(label: String, ok: bool) -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(1280, 720)
 	if args.size() == 2 and args[1] == "narrow":
 		root.mode = Window.MODE_WINDOWED
 		root.size = Vector2i(800, 600)
@@ -33,7 +35,12 @@ func _run() -> void:
 		_check("pickup", bag.collect_item(bag.add_item(kind, bag.player.body.body_center())))
 	var original: Array = bag.carried.duplicate()
 	var load_before: float = bag.inventory_summary().mass_kg
+	_check("quiet_hud", not route.colony.hud.has_node("TopLeft") and not hud._summary.is_visible_in_tree())
 	await _key(KEY_B)
+	await process_frame
+	_check("home_summary", hud._summary.is_visible_in_tree() and hud._summary.text == route.colony.bag_summary())
+	_check("summary_bounds", root.get_visible_rect().encloses(hud._summary.get_global_rect())
+			and not hud._summary.get_global_rect().intersects(hud._grid.get_global_rect()))
 	_check("paired", not paused and right.size() == 8 and hud._space_grid.columns == 4
 			and hud._grid.get_global_rect().end.x < hud._space_grid.global_position.x)
 	var bounds: Rect2 = hud._grid.get_global_rect().merge(hud._space_grid.get_global_rect())
@@ -57,6 +64,7 @@ func _run() -> void:
 	await _hover(right[0])
 	_check("details", hud._details.visible and hud._title.text == bag.item_label("stone"))
 	await _key(KEY_ESCAPE)
+	_check("summary_closed", not hud._summary.is_visible_in_tree() and not hud.is_processing())
 	_check("escape_sound", cues.count("pack_close") == 1)
 	await _key(KEY_B)
 	_check("reopen", right[0].kind == "stone" and right[1].kind == "grain" and left[3].kind == "berry")

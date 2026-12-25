@@ -32,6 +32,7 @@ var _marbles: Array[Dictionary] = []
 var _body_frame := -1
 var _primitive: SoftBody3D
 var _pounce_left := 0.0
+var _pounce_charge := 0.0
 var _pounce_shape := SphereShape3D.new()
 var _pounce_hits: Array[RID] = []
 
@@ -62,7 +63,6 @@ func _body_changed(id: String, body: Node3D) -> void:
 		_primitive.collision_mask |= Cap.SOLID_LAYER
 		_primitive.pounced.connect(_start_pounce)
 	if id == "water":
-		body.get_node("Slime/Interaction").set_process_unhandled_input(false)
 		_body_frame = Engine.get_physics_frames()
 		return
 	_pending = &""
@@ -94,6 +94,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _start_pounce() -> void:
+	# The controller clears its charge immediately after takeoff.
+	_pounce_charge = _primitive.jump_charge_fraction()
+	Sounds.play_at(self, "pounce", _primitive.body_center(), lerpf(0.45, 1.0, _pounce_charge))
 	_pounce_left = 0.55
 	_pounce_hits.clear()
 
@@ -129,7 +132,7 @@ func _pounce_contacts(delta: float) -> void:
 	target.impact_hit(damage, -hit.normal)
 	var impulse := target.exchange_impulse(_primitive.total_mass, speed, hit.normal)
 	_primitive.apply_central_impulse(impulse)
-	_colony.resources.feedback.report(&"pounce", _primitive, target, hit.point, -hit.normal, damage)
+	_colony.resources.feedback.report(&"pounce", _primitive, target, hit.point, -hit.normal, damage, _pounce_charge)
 
 
 func _sync_rinse_target() -> void:
@@ -241,14 +244,16 @@ func _sweep(start: Vector3, delta: float) -> void:
 		if not hit.is_empty():
 			end = hit.position
 			var target: Object = hit.collider
-			if target.has_method("water_hit") and not _struck.has(target):
+			if not _struck.has(target):
 				_struck[target] = true
-				target.water_hit(2, direction)
+				if target.has_method("water_hit"):
+					target.water_hit(2, direction)
+					_view.splash(end)
 				if target is ImpactTarget:
 					_colony.resources.feedback.report(&"whip", _player.body, target, end, direction, 2.0)
 				else:
-					Sounds.play_at(self, "water_hit", end)
-				_view.splash(end)
+					var part := WorldSurface.contact_part(target, hit.shape)
+					_colony.resources.feedback.report(&"whip_surface", _player.body, part, end, direction, 1.0)
 		water_contact.emit(start, end, 0.20)
 	_view.whip(start, end, phase)
 

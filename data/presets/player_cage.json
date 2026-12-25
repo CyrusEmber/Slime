@@ -1,7 +1,6 @@
 [
   {"name": "Slime", "type": "SlimeCage3D", "properties": {"collision_mask": 1, "script": {"asset": "res://scripts/xpbd_controller.gd"}, "water_enabled": false}},
   {"name": "Appearance", "type": "Node", "parent": ".", "properties": {"script": {"asset": "res://scripts/slime_appearance.gd"}}},
-  {"name": "Interaction", "type": "Node3D", "parent": ".", "properties": {"script": {"asset": "res://scripts/slime_interaction.gd"}}},
   {"name": "SquishSound", "type": "AudioStreamPlayer3D", "parent": ".", "properties": {"unit_size": 8.0}},
   {"name": "JumpSound", "type": "AudioStreamPlayer3D", "parent": ".", "properties": {"unit_size": 8.0}}
 ]

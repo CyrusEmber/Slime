@@ -21,6 +21,10 @@ func _initialize() -> void:
 			quit(1)
 			return
 	_room = preload("res://scripts/gen/preset.gd").build("test_room")
+	if _room.has_node("Slime/Interaction") or Sounds.GROUPS.Body[1].has("poke"):
+		push_error("The sandbox body must not have a mouse interaction or its sound")
+		quit(1)
+		return
 	_room.get_node("Slime").free()
 	# The first tap must expire before support returns. A 2 m fall lands
 	# inside the 0.8 s buffer and correctly launches a second jump.
@@ -83,6 +87,10 @@ func _check_forms() -> void:
 		player.spawn(id, Vector3(-4, 2.0 if drop else height, 0))
 		_room.get_node("Camera3D").follow_form(player.body, player.profiles[id].camera)
 		var source := player.body.get_node("Slime") if soft else player.body
+		if soft and source.has_node("Interaction"):
+			push_error("Unexpected mouse interaction on " + id)
+			quit(1)
+			return
 		var land := source.get_node("SquishSound" if soft else "LandSound") as AudioStreamPlayer3D
 		var jump := source.get_node_or_null("JumpSound") as AudioStreamPlayer3D
 		var ok := _pool_matches(land, "squish" if id == "primitive" else id + "_land")
@@ -99,10 +107,12 @@ func _check_forms() -> void:
 				Input.action_release("jump")
 			await physics_frame
 			if jump and jump.playing and not jumped:
+				ok = ok and player.body.has_node("SurfaceLift")
 				ok = ok and tick >= (48 if soft else 16)
 				ok = ok and jump.global_position.distance_to(player.body.body_center()) < 0.2
 				jumped = true
 			if land.playing and not landed:
+				ok = ok and player.body.has_node("SurfaceLand")
 				ok = ok and (drop or jumped)
 				ok = ok and land.global_position.distance_to(player.body.body_center()) < 0.2
 				landed = true

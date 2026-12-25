@@ -12,8 +12,30 @@ uniform float roughness_wet = 0.62;
 varying flat float condition;
 varying float fire_progress;
 varying flat float burn_back;
+varying vec3 oak_local;
+
+// A periodic coordinate around each bent section keeps the short cracks
+// joined across the bark seam. The grain texture supplies smaller fibres.
+vec3 oak_grain(vec2 uv, float metres, vec3 fibre) {
+	float a = 6.2831853 * uv.x;
+	float h = uv.y * metres / 1.65;
+	float spread = mix(12.0, 38.0, step(3.3, metres));
+	float bend = 0.53 * sin(7.0 * a + h * 5.3) + 0.29 * sin(9.0 * h + 13.0 * a);
+	float wobble = 0.11 * sin(36.0 * h + 11.0 * a) + 0.24 * (fibre.b - 0.55);
+	float phase = uv.x * spread + bend + wobble;
+	float band = sin(phase * 6.2831853);
+	float split = abs(fract(phase + 0.5) - 0.5);
+	float depth = smoothstep(-0.75, 0.39, sin(h * 11.3 + 21.0 * a) + 0.55 * sin(h * 24.1 + 35.0 * a));
+	float mask = (1.0 - smoothstep(0.01, 0.103, split)) * depth;
+	float chip = 0.5 + 0.5 * sin(a * 93.0 + 4.0 * bend + h * 7.9 + fibre.b * 2.3);
+	float strength = 1.0 - smoothstep(0.17, 0.48, fwidth(phase));
+	float relief = 0.89 + 0.21 * chip + 0.14 * band - 0.61 * mask;
+	return vec3(fibre.r + strength * band * 0.25 * depth, fibre.g,
+			mix(1.0, relief * (0.67 + 0.58 * fibre.b), strength));
+}
 
 void vertex() {
+	oak_local = VERTEX;
 	condition = INSTANCE_CUSTOM.y;
 	burn_back = max(0.0, INSTANCE_CUSTOM.w - 5.0);
 	// Map the local trunk height to the three curved segments above the roots.
@@ -32,6 +54,17 @@ void fragment() {
 	}
 	vec3 fibre = texture(grain, UV).rgb;
 	float tone = mix(1.0, fibre.b * 1.53, COLOR.a);
+	if (UV2.x > 2.5) {
+		vec2 tuft = oak_local.xy + oak_local.z * vec2(0.71, -0.73);
+		float nap = texture(grain, tuft * 1.19).b;
+		float fleck = texture(grain, tuft.yx * 1.42 + nap * 0.04).b;
+		float variation = texture(grain, tuft * 0.22).b;
+		tone = 0.44 + 0.91 * smoothstep(0.41, 0.84, 0.33 * (fleck + nap + variation));
+		fibre.rg = vec2(nap, fleck);
+	} else if (UV2.x > 1.5) {
+		fibre = oak_grain(UV, UV2.y, fibre);
+		tone = fibre.b;
+	}
 	vec2 surface = surface_history(p, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, p.xz);
 	ALBEDO = COLOR.rgb * tone * (1.0 - wet_darkening * surface.x);
 	ROUGHNESS = mix(roughness_dry, roughness_wet, surface.x);

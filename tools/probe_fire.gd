@@ -25,7 +25,7 @@ func _run() -> void:
 	for i in 55:
 		await RenderingServer.frame_post_draw
 	var fire: bool = player.profiles.has("fire")
-	if fire and not player.request_form("fire"):
+	if fire and not player.debug_form("fire"):
 		quit(1)
 		return
 	for i in 50:

@@ -37,17 +37,248 @@ func _run() -> void:
 	ok = _check_shingle(recipes, library) and ok
 	ok = _check_inland(library, entries.deadwood.shape) and ok
 	ok = _check_batches(recipes, library) and ok
+	ok = _check_trees(library) and ok
 	print("PASS_PROCEDURAL_PROPS=", ok)
 	quit(0 if ok else 1)
 
 
-func _check_variants(id: String, recipes: PropRecipes, rebuilt: PropRecipes) -> bool:
+func _check_trees(library: MaterialLibrary) -> bool:
+	var recipes := PropRecipes.new()
+	var rebuilt := PropRecipes.new()
+	if not recipes.load_config(library, MeshBatch.TREES) or not rebuilt.load_config(library, MeshBatch.TREES):
+		return false
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MeshBatch.TREES))
+	var alternate := PropRecipes.new()
+	var alternate_rebuilt := PropRecipes.new()
+	var settings: Dictionary = table.oak.duplicate(true)
+	settings.adult_crown = "sprays" if settings.get("adult_crown", "sprays") == "lobes" else "lobes"
+	if not alternate.configure({"oak": settings}, library):
+		return false
+	if not alternate_rebuilt.configure({"oak": settings}, library):
+		return false
+	for id in ["oak", "pine", "cypress"]:
+		var variants := int(table[id].variant_count)
+		if not _check_variants(id, recipes, rebuilt, variants):
+			return false
+		for i in variants:
+			var parts := recipes.get_parts(id, i)
+			if parts.size() != 2 or parts[0].lod_role != "trunk" or parts[1].lod_role != "crown":
+				return false
+			if not parts[0].mesh.get_meta("part_ranges").has_all(["bark", "root"]):
+				return false
+			if not parts[1].mesh.get_meta("part_ranges").has("blade"):
+				return false
+			for part in parts:
+				if part.levels.size() != 3 or part.mesh != part.levels.front():
+					return false
+			var wood: AABB = parts[0].mesh.get_aabb()
+			var leaves: AABB = parts[1].mesh.get_aabb()
+			if wood.position.y >= 0 or not wood.intersects(leaves) or leaves.position.y <= 0:
+				return false
+			if (leaves.size.x > leaves.size.y) != (id == "oak"):
+				return false
+			if id == "oak" and i == table.oak.adult_variant:
+				if not _adult_oak(parts, rebuilt.get_parts(id, i)) or not _oak_collision(library, i):
+					return false
+				var other := alternate.get_parts(id, i)
+				if not _adult_oak(other, alternate_rebuilt.get_parts(id, i)):
+					return false
+				if _geometry(parts[0].mesh) != _geometry(other[0].mesh):
+					return false
+				if parts[1].mesh.get_meta("part_ranges").has("lobe") == other[1].mesh.get_meta("part_ranges").has("lobe"):
+					return false
+		print("TREE ", id, " variants=", variants)
+	return true
+
+
+func _adult_oak(parts: Array[Dictionary], repeated: Array[Dictionary]) -> bool:
+	var wood: ArrayMesh = parts[0].mesh
+	var crown: ArrayMesh = parts[1].mesh
+	var ranges: Dictionary = wood.get_meta("part_ranges")
+	if not ranges.has_all(["root", "limb", "branch", "twig"]):
+		return false
+	if ranges.twig.size() <= ranges.branch.size() or ranges.branch.size() <= ranges.limb.size():
+		return false
+	var foliage: Dictionary = crown.get_meta("part_ranges")
+	var blades: Array = foliage.blade
+	var hybrid := foliage.has("lobe")
+	if not hybrid and blades.size() < ranges.twig.size() * 4:
+		return false
+	for i in parts.size():
+		var mesh: Mesh = parts[i].mesh
+		if _geometry(mesh) != _geometry(repeated[i].mesh):
+			return false
+		var arrays := mesh.surface_get_arrays(0)
+		var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		if uvs.size() != positions.size():
+			return false
+		for j in range(0, positions.size(), 3):
+			var normal := (positions[j + 2] - positions[j]).cross(positions[j + 1] - positions[j])
+			if not normal.is_finite() or normal.length_squared() == 0:
+				return false
+			for k in 3:
+				if not uvs[j + k].is_finite() or (i == 0 and absf(uvs[j + k].x - uvs[j].x) > 0.501):
+					return false
+		if i == 1:
+			var forks: Array = foliage.get("fork", [])
+			if forks.is_empty() or forks.size() % 2:
+				return false
+			if hybrid:
+				if not _oak_lobes(arrays, foliage, ranges.twig.size()):
+					return false
+			elif blades.size() + forks.size() / 2 != ranges.twig.size() * 6:
+				return false
+			if not _oak_atlas(arrays, blades, forks) or not _oak_sprays(arrays, blades):
+				return false
+	var triangles := (wood.get_faces().size() + crown.get_faces().size()) / 3
+	print("OAK sprays=", blades.size(), " triangles=", triangles)
+	return triangles <= 10000 and wood.has_meta(&"trunk_capsule") and not wood.has_meta(&"wood_contacts")
+
+
+func _oak_lobes(arrays: Array, foliage: Dictionary, shoots: int) -> bool:
+	if not foliage.has("oak_leaf") or foliage.lobe.size() * 2 != shoots or foliage.oak_leaf.size() != shoots:
+		return false
+	if foliage.blade.size() != shoots or foliage.fork.size() != shoots * 4:
+		return false
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var markers: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	for span: Vector2i in foliage.lobe + foliage.oak_leaf:
+		var volume := markers[span.x].y == 4
+		if span.y != (60 if volume else 42):
+			return false
+		var edges := {}
+		for i in range(span.x, span.x + span.y, 3):
+			if is_zero_approx((uv[i + 1] - uv[i]).cross(uv[i + 2] - uv[i])):
+				return false
+			for k in 3:
+				if not normals[i + k].is_normalized() or markers[i + k].y != (4 if volume else 5):
+					return false
+				var a := positions[i + k]
+				var b := positions[i + (k + 1) % 3]
+				var edge := [a, b] if a < b else [b, a]
+				edges[edge] = edges.get(edge, 0) + 1
+		# The UV seam must not split the lobe. The real leaf has a free rim.
+		if volume and (edges.size() != 30 or edges.values().count(2) != 30):
+			return false
+		if not volume and edges.values().count(1) != 14:
+			return false
+	return true
+
+
+func _oak_atlas(arrays: Array, blades: Array, forks: Array) -> bool:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var marker: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	if tangents.size() != vertices.size() * 4:
+		return false
+	var tiles := {}
+	var darkest := 3.0
+	var lightest := 2.0
+	for span: Vector2i in blades + forks:
+		var tag := marker[span.x]
+		if tag.x < 2 or tag.x > 3 or tag.y not in [0.0, 1.0, 2.0, 3.0]:
+			return false
+		if span.y != (24 if tag.y < 2 else 12):
+			return false
+		tiles[tag.y] = true
+		darkest = minf(darkest, tag.x)
+		lightest = maxf(lightest, tag.x)
+		for j in range(span.x, span.x + span.y):
+			if marker[j] != tag or uvs[j] != uvs[j].clamp(Vector2.ZERO, Vector2.ONE):
+				return false
+			var k := 4 * j
+			var tangent := Vector3(tangents[k], tangents[k + 1], tangents[k + 2])
+			if not normals[j].is_normalized() or not tangent.is_normalized() or absf(tangents[k + 3]) != 1.0:
+				return false
+	for i in range(0, forks.size(), 2):
+		# The first two corners on the UV0 root edge straddle the twig socket.
+		var a: int = forks[i].x
+		var b: int = forks[i + 1].x
+		var root_a := vertices[a].lerp(vertices[a + 2], 0.5)
+		var root_b := vertices[b].lerp(vertices[b + 2], 0.5)
+		if root_a.distance_to(root_b) > 0.0001:
+			return false
+		var side_a := vertices[a].direction_to(vertices[a + 2])
+		var side_b := vertices[b].direction_to(vertices[b + 2])
+		if absf(side_a.dot(side_b)) > 0.7:
+			return false
+	print("OAK exposed forks=", forks.size() / 2, " sky range=", lightest - darkest)
+	return tiles.size() == 4 and lightest - darkest > 0.3
+
+
+func _oak_sprays(arrays: Array, blades: Array) -> bool:
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var outward_gain := 0.0
+	for span: Vector2i in blades:
+		var points := {}
+		var middle := Vector2(0.5, 0.5)
+		var geometric := Vector3.ZERO
+		for j in range(span.x, span.x + span.y, 3):
+			var face := (positions[j + 2] - positions[j]).cross(positions[j + 1] - positions[j])
+			for k in range(j, j + 3):
+				if not normals[k].is_normalized():
+					return false
+				points[uvs[k]] = k
+				if uvs[k] == middle:
+					geometric += face.normalized()
+		if not points.has_all([middle, Vector2(0, 0.5), Vector2(1, 0.5), Vector2(0.5, 0), Vector2(0.5, 1)]):
+			return false
+		var center := positions[points[middle]]
+		var base := positions[points[Vector2(0, 0.5)]]
+		var tip := positions[points[Vector2(1, 0.5)]]
+		var left := positions[points[Vector2(0.5, 0)]]
+		var right := positions[points[Vector2(0.5, 1)]]
+		var width := left.distance_to(right)
+		if center.distance_to(left.lerp(right, 0.5)) < 0.13 * width:
+			return false
+		if center.distance_to(base.lerp(tip, 0.5)) < 0.14 * width:
+			return false
+		# Across the crown, shading normals lean away from the twig.
+		var delta := normals[points[middle]] - geometric.normalized()
+		outward_gain += delta.dot((center - base).normalized())
+	print("OAK mean outward normal gain=", outward_gain / blades.size())
+	return outward_gain / blades.size() > 0.2
+
+
+func _oak_collision(library: MaterialLibrary, seed_value: int) -> bool:
+	var pose := Transform3D(Basis(Vector3.RIGHT, 0.17).scaled(Vector3.ONE * 1.3), Vector3(3, 2, 1))
+	var samples: Array[Dictionary] = [{"asset": "oak", "seed": seed_value, "transform": pose}]
+	for physics in [false, true]:
+		var host := Node3D.new()
+		var valid := MeshBatch.attach_trees(host, samples, library, physics)
+		var bodies := host.find_children("*", "StaticBody3D", true, false)
+		var shapes := host.find_children("*", "CollisionShape3D", true, false)
+		valid = valid and bodies.size() == int(physics) and shapes.size() == int(physics)
+		if physics and valid:
+			var collider := shapes[0] as CollisionShape3D
+			var capsule := collider.shape as CapsuleShape3D
+			var local: Transform3D = pose.affine_inverse() * bodies[0].transform * collider.transform
+			valid = capsule != null and local.basis.is_equal_approx(Basis.IDENTITY)
+			valid = valid and is_equal_approx(local.origin.y - capsule.height * 0.5, -0.12)
+			valid = valid and is_equal_approx(capsule.radius, 0.31 * 0.97)
+		host.free()
+		if not valid:
+			return false
+	var material := library.get_material("beach_frond")
+	var sprays := material.get_shader_parameter(&"oak_sprays") as Texture2D
+	var detail := material.get_shader_parameter(&"oak_leaf_detail") as Texture2D
+	return sprays != null and detail != null and sprays.get_size() == detail.get_size()
+
+
+func _check_variants(id: String, recipes: PropRecipes, rebuilt: PropRecipes, count := 2) -> bool:
 	var first := recipes.get_parts(id, 0)
 	var second := recipes.get_parts(id, 1)
 	var repeated := rebuilt.get_parts(id, 0)
 	for index in first.size():
 		var mesh: Mesh = first[index]["mesh"]
-		if (mesh != recipes.get_parts(id, 2)[index]["mesh"]
+		if (mesh != recipes.get_parts(id, count)[index]["mesh"]
 				or _geometry(mesh) == _geometry(second[index]["mesh"])
 				or _geometry(mesh) != _geometry(repeated[index]["mesh"])):
 			return false

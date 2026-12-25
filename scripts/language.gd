@@ -20,7 +20,8 @@ func load_language() -> void:
 func set_language(locale: String, persist := true) -> void:
 	if locale not in [DEFAULT, "en"]:
 		return
-	TranslationServer.set_locale(locale)
+	if TranslationServer.get_locale() != locale:
+		TranslationServer.set_locale(locale)
 	if persist:
 		var config := ConfigFile.new()
 		config.set_value("display", "language", locale)

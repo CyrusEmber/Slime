@@ -11,6 +11,7 @@ const Crops := preload("res://scripts/slime_forms/survival_crops.gd")
 var sites := preload("res://scripts/slime_forms/build_sites.gd").new()
 var installed := {}
 var nutrition := 0
+var meal_kind := ""
 var storage: Array = []
 var crops := Crops.new()
 var bed: Dictionary = {}
@@ -19,7 +20,6 @@ var _bag: Node3D
 var _structures: Dictionary
 var _view := GardenView.new()
 var _bed: Vector3
-var _hint := Label.new()
 var _tint := Color.WHITE
 var _meal_mesh: Mesh
 
@@ -35,11 +35,6 @@ func setup(colony: Node3D, origin: Vector3, den: Vector3, bowl: Vector3) -> void
 	_bed = den + Vector3(-2.7, 0, 1.24)
 	_view.setup(den, bowl, _bed, _structures)
 	crops.setup(colony.catalog, _bag, _view, colony.foraging, origin)
-	_colony._view._card(_hint, Control.PRESET_BOTTOM_RIGHT, Vector2(-20, -22), 16)
-	_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint.hide()
 	add_child(sites)
 
 
@@ -49,10 +44,10 @@ func build(id: String) -> bool:
 	var rule: Dictionary = _structures[id]
 	for need in rule.prerequisites:
 		if not (_colony.bowl_ready if need == "bowl" else installed.has(need)):
-			_colony._notify("Install the shell first" if need == "bowl" else "Line the nest first")
+			_colony._notify("Fired shell required" if need == "bowl" else "Gel nest required")
 			return false
 	if rule.behavior == "pool" and nutrition > rule.capacity:
-		_colony._notify("Wait for the bowl to empty")
+		_colony._notify("Bowl not empty")
 		return false
 	var payment: Array = _bag.select_items(rule.costs)
 	if payment.is_empty():
@@ -79,7 +74,6 @@ func _cost(rule: Dictionary) -> String:
 func pour(site := {}) -> bool:
 	var pool: bool = installed.has("nutrient_pool") if site.is_empty() else site.id == "nutrient_pool"
 	var amount: int = nutrition if site.is_empty() else site.nutrition
-	var color: Color = _tint if site.is_empty() else site.tint
 	if (site.is_empty() and not _colony.bowl_ready) or _colony.all_grown():
 		return false
 	if not pool and amount > 0:
@@ -94,25 +88,39 @@ func pour(site := {}) -> bool:
 		if pool and amount + points > _structures.nutrient_pool.capacity:
 			_colony._notify("Not enough room in the pool   ·   Food kept")
 			return false
-		var tint := color.lerp(item.color, float(points) / (amount + points))
-		var mesh: Mesh = _bag.pickup_mesh(item.kind)
 		if not _bag.consume_items([item]):
 			return false
-		if site.is_empty():
-			_tint = tint
-			_meal_mesh = mesh
-			nutrition += points
-		else:
-			site.tint = tint
-			site.mesh = mesh
-			site.nutrition += points
-			sites.show_food(site)
-		_colony.bowl_full = true
-		food_deposited.emit(item)
+		serve(item, site)
 		_colony._notify(tr("Food added   ·   %d points") % points)
 		return true
-	_colony._notify("Bring food to the pool" if pool else "Bring a sunberry or berry pulp")
+	_colony._notify("Food required" if pool else "Sunberry or pulp required")
 	return false
+
+
+## The caller checks the dish and relinquishes exactly one pickup.
+func serve(item: RigidBody3D, site: Dictionary) -> void:
+	var points := int(_bag.settings.types[item.kind].nutrition)
+	var amount: int = nutrition if site.is_empty() else site.nutrition
+	var color: Color = _tint if site.is_empty() else site.tint
+	var tint := color.lerp(item.color, float(points) / (amount + points))
+	var mesh: Mesh = _bag.pickup_mesh(item.kind)
+	if site.is_empty():
+		meal_kind = item.kind
+		_tint = tint
+		_meal_mesh = mesh
+		nutrition += points
+	else:
+		site.meal = item.kind
+		site.tint = tint
+		site.mesh = mesh
+		site.nutrition += points
+		sites.show_food(site)
+	_colony.bowl_full = true
+	food_deposited.emit(item)
+
+
+func restore_bed(at: Vector3, state: Dictionary) -> Dictionary:
+	return crops.plant_plot(_structures.mycelium_bed, at, false, state)
 
 
 func feed(home: Node3D, limit: float, site := {}) -> void:
@@ -137,6 +145,8 @@ func _at_original_den() -> bool:
 
 
 func step(delta: float) -> void:
+	if not crops.mill_culture and has_sample() and _colony.at_den():
+		crops.mill_culture = true
 	crops.step(delta)
 	var near := _at_original_den()
 	var center: Vector3 = _colony.player.body.body_center()
@@ -161,15 +171,21 @@ func step(delta: float) -> void:
 			elif not installed.has("storage_sac"):
 				build("storage_sac")
 			elif not _bag.store_last(storage, _structures.storage_sac.capacity):
-				_colony._notify("Storage sac full" if not _bag.carried.is_empty() else "Bring an item to store")
+				_colony._notify("Storage sac full" if not _bag.carried.is_empty() else "Bag empty")
 		elif Input.is_action_just_pressed("nest_take") and installed.has("storage_sac"):
 			if not _bag.retrieve_last(storage):
-				_colony._notify("Storage sac empty" if storage.is_empty() else "Make room in your bag")
+				_colony._notify("Storage sac empty" if storage.is_empty() else "Backpack full")
 		elif Input.is_action_just_pressed("pool_build"):
 			build("nutrient_pool")
 		elif Input.is_action_just_pressed("bed_plant"):
 			build("mycelium_bed")
-	_guidance(near, can_toggle, sac)
+
+
+func has_sample() -> bool:
+	for item in _bag.carried:
+		if item.mill_culture:
+			return true
+	return false
 
 
 func closest_fire(center: Vector3) -> Node3D:
@@ -181,45 +197,3 @@ func closest_fire(center: Vector3) -> Node3D:
 func refresh() -> void:
 	_view.update_home(installed, storage, nutrition, _structures.nutrient_pool.capacity, _tint)
 	_colony._view.show_meal(installed.has("nutrient_pool"), nutrition, _meal_mesh)
-
-
-func _guidance(near: bool, can_toggle: bool, sac: Dictionary) -> void:
-	var lines := PackedStringArray([tr("M   Build")])
-	var center: Vector3 = _colony.player.body.body_center()
-	if not sac.is_empty():
-		lines.append(tr("Sac   %d / %d    H   Store    Y   Take") % [sac.storage.size(), _structures.storage_sac.capacity])
-	var dish := sites.nearest(["bowl", "nutrient_pool"], center, _colony.settings.bowl_reach_m)
-	if not dish.is_empty():
-		lines.append(tr("%s   %d   ·   V   Feed") % [tr(dish.id.capitalize()), dish.nutrition])
-	if can_toggle:
-		var fire := closest_fire(center)
-		var verb := tr("Put out") if fire.lit else (tr("Relight") if fire.built else tr("Build and light"))
-		for event in InputMap.action_get_events("campfire_toggle"):
-			var key := event.as_text()
-			if event is InputEventKey and event.physical_keycode != 0:
-				key = OS.get_keycode_string(event.get_physical_keycode_with_modifiers())
-			lines.append(tr("%s   %s campfire") % [key, verb])
-			break
-	var note: String = _bag.processing.message
-	if not note.is_empty():
-		lines.append(tr(note))
-	if near and sac.is_empty() and installed.has("gel_nest"):
-		if installed.has("storage_sac"):
-			var top := tr("Empty") if storage.is_empty() else tr(_bag.item_label(storage.back().kind))
-			lines.append(tr("Sac   %d / %d   ·   %s     H   Store    Y   Take") % [
-					storage.size(), _structures.storage_sac.capacity, top])
-		else:
-			lines.append(tr("H   Build sac   ·   ") + _cost(_structures.storage_sac))
-		if installed.has("nutrient_pool"):
-			var action := tr("Fully grown") if _colony.all_grown() else tr("V   Pour")
-			lines.append(tr("Pool   %d / %d     %s") % [nutrition, _structures.nutrient_pool.capacity, action])
-		else:
-			lines.append(tr("U   Upgrade bowl   ·   ") + _cost(_structures.nutrient_pool))
-		if bed.is_empty():
-			lines.append(tr("K   Plant bed   ·   ") + _cost(_structures.mycelium_bed))
-		else:
-			lines.append(tr("Mushroom bed   ·   %d s") % ceili(bed.wait) if bed.wait > 0 else tr("E   Pick mushrooms"))
-	elif near and sac.is_empty():
-		lines.append(tr("H   Line nest   ·   ") + _cost(_structures.gel_nest))
-	_hint.visible = not lines.is_empty() and not _colony.preview
-	_hint.text = "\n".join(lines)

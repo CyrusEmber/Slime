@@ -1,16 +1,16 @@
 extends Node3D
 
-const FUR := Color("fff4da")
+const Pose := preload("res://scripts/environment/meadow_pose.gd")
+const Motion := preload("res://scripts/ai/action_motion.gd")
 const LEAF := Color("70a950")
 
-var _rabbit := Node3D.new()
-var _head := Node3D.new()
+var _rabbit := Pose.new()
 var _cache := Node3D.new()
 var _burrow: Vector3
-var _phase := 0.0
+var _head_turn := 0.0
 
 
-func setup(burrow: Vector3, leaf: Vector3) -> void:
+func setup(burrow: Vector3, leaf: Vector3, recipe: Dictionary) -> void:
 	_oval(self, burrow, Vector3(0.55, 0.11, 0.48), Color("93664b"))
 	_oval(self, burrow + Vector3.UP * 0.06, Vector3(0.39, 0.08, 0.32), Color("49372c"))
 	_burrow = burrow
@@ -21,33 +21,49 @@ func setup(burrow: Vector3, leaf: Vector3) -> void:
 		blade.rotation.z = 0.24 * side
 	_cache.hide()
 	add_child(_rabbit)
+	_rabbit.assemble("rabbit", recipe, hash(burrow))
 	_rabbit.position = burrow
 	_rabbit.hide()
-	_oval(_rabbit, Vector3(0, 0.24, -0.05), Vector3(0.2, 0.21, 0.29), FUR)
-	_oval(_rabbit, Vector3(0, 0.3, -0.34), Vector3.ONE * 0.09, Color.WHITE)
-	_rabbit.add_child(_head)
-	_head.position = Vector3(0, 0.42, 0.16)
-	_oval(_head, Vector3.ZERO, Vector3.ONE * 0.19, FUR)
-	_oval(_head, Vector3(0, -0.04, 0.18), Vector3.ONE * 0.032, Color("b66d5a"))
-	for side in [-1, 1]:
-		_oval(_rabbit, Vector3(0.13 * side, 0.08, 0), Vector3(0.095, 0.08, 0.19), FUR)
-		_oval(_head, Vector3(0.115 * side, 0.015, 0.145), Vector3.ONE * 0.032, Color("302d36"))
-		var ear := _oval(_head, Vector3(0.09 * side, 0.26, -0.03), Vector3(0.067, 0.21, 0.05), FUR)
-		ear.rotation = Vector3(-0.35, 0, -0.18 * side)
-		_oval(ear, Vector3(0, 0.05, 0.76), Vector3(0.56, 0.75, 0.27), Color("ebae92"))
 
 
-func refresh(at: Vector3, eating: bool, adult: bool) -> void:
+func hide_rabbit() -> void:
+	_head_turn = 0.0
+	_rabbit.position = _burrow
+	_rabbit.hide()
+
+
+func refresh(at: Vector3, eating: bool, adult: bool, delta: float, motion: Motion, peek: float,
+		visitor := Vector3.INF) -> void:
 	_cache.visible = adult
-	var motion := at - _rabbit.position
-	motion.y = 0.0
-	_phase += motion.length() * 5.0
-	_rabbit.visible = at != _burrow
+	if at == _burrow and peek <= 0.0:
+		hide_rabbit()
+		return
+	var previous := _rabbit.position
+	previous.y = at.y
+	var distance := previous.distance_to(at)
+	var yaw_step := angle_difference(_rabbit.rotation.y, motion.heading) if _rabbit.visible else 0.0
+	_rabbit.show()
 	_rabbit.position = at
-	if not motion.is_zero_approx():
-		_rabbit.rotation.y = atan2(motion.x, motion.z)
-		_rabbit.position.y += 0.13 * absf(sin(_phase))
-	_head.rotation.x = 0.55 if eating else 0.0
+	_rabbit.rotation.y = motion.heading
+	var alert := motion.phase == Motion.Phase.PREPARE or peek > 0.0
+	_rabbit.hop(delta, distance, eating, &"observe" if alert else &"move")
+	_rabbit.finish_step(delta, previous, at, yaw_step, Vector3.ZERO, motion.heading, 0.0, Callable())
+	var turn := 0.0
+	if peek > 0.0:
+		_rabbit.position.y -= 0.98 * (1.0 - smoothstep(0.0, 1.0, peek))
+		turn = 0.62 * sin(peek * TAU)
+	elif motion.action in [&"flee", &"return"]:
+		var offset := _burrow - at
+		var bearing := atan2(offset.x, offset.z)
+		turn = clampf(angle_difference(motion.heading, bearing), -0.7, 0.7)
+		_rabbit.position.y -= 0.84 * (1.0 - smoothstep(0.0, 0.38, offset.length()))
+		if alert:
+			_rabbit.position.y -= 0.05 * sin(motion.progress() * PI)
+	elif not eating and visitor.is_finite():
+		var bearing := atan2(visitor.x - at.x, visitor.z - at.z)
+		turn = clampf(angle_difference(motion.heading, bearing), -0.7, 0.7)
+	_head_turn = move_toward(_head_turn, turn, delta * 10.0)
+	_rabbit.parts.head.rotation.y = _head_turn
 
 
 func _oval(host: Node3D, at: Vector3, radii: Vector3, tint: Color) -> MeshInstance3D:

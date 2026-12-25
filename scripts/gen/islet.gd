@@ -7,6 +7,7 @@ const RenderRig := preload("res://scripts/render/islet_sunset.gd")
 const IslandWeather := preload("res://scripts/environment/island_weather.gd")
 const SlimeCargo := preload("res://scripts/slime_cargo.gd")
 const ValleyRegion := preload("res://scripts/pcg/valley_region.gd")
+const Mainland := preload("res://scripts/pcg/mainland/plan.gd")
 const OPENING_PITCH := 2.0
 
 var camera_settings: Dictionary
@@ -27,6 +28,7 @@ var playable := false
 var pcg_plan: IslandProps.PoiRegions
 var valley_region: ValleyRegion
 var trial_region := -1
+var _chapel_return := {}
 var opening := preload("res://scripts/pcg/mainland/opening.gd").new()
 @export var weather_preset := ""
 
@@ -91,6 +93,11 @@ func _ready() -> void:
 		if pcg_plan.valley and pcg_plan.valley.routes.access.has(trial_region):
 			var at: Vector2 = pcg_plan.valley.routes.access[trial_region]
 			spawn = Vector3(at.x, height_at(at.x, at.y) + 0.85, at.y)
+			if is_chapel_trial():
+				for lot in pcg_plan.valley.mainland.lots:
+					if lot.id == trial_region:
+						focus = lot.frame.origin
+						break
 			for site in pcg_plan.valley.sites:
 				if site.id == trial_region:
 					focus = site.origin
@@ -103,8 +110,8 @@ func _ready() -> void:
 			spawn.y = height_at(spawn.x, spawn.z) + 0.85
 			focus = nest * Vector3(0, 0, -15)
 		course.start(camera, true, spawn)
-		if pcg_plan.valley and pcg_plan.valley.mainland:
-			course.colony.mainland_area = pcg_plan.valley.field.RECT
+		if is_chapel_trial():
+			course.player_state.water_learned = true
 		if focus.is_finite():
 			camera.arrive(spawn, focus)
 			if trial_region == -1 and pcg_plan.valley.mainland:
@@ -131,10 +138,7 @@ func _ready() -> void:
 				var city := IslandProps.Kingdom.new()
 				city.name = "Kingdom%d" % site.region_id
 				add_child(city)
-				var center: Vector3 = site.center
-				if site.full_size:
-					center.y += IslandProps.Kingdom.Surface.LIFT
-				city.preview(center, site.seed, _material_library, weather.state, site.full_size, true)
+				city.build_site(site, _material_library, weather.state, true)
 				if site.full_size:
 					course.colony.kingdom = city
 					city.open_depths(course.resources, course.kiln_settings())
@@ -147,16 +151,10 @@ func _ready() -> void:
 		weather.set_day_minute(17 * 60 + 40)
 	if playable:
 		_weather_rig.setup_wet_player(self)
-		var back := CanvasLayer.new()
-		add_child(back)
-		var button := Button.new()
-		button.text = "F7   区域编辑"
-		button.theme = preload("res://scripts/gm_theme.gd").build(15)
-		button.focus_mode = Control.FOCUS_NONE
-		back.add_child(button)
-		button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-		button.position.y = 12
-		button.pressed.connect(switch_pcg.bind(pcg_plan, false))
+		# Test SceneTrees and region trials must never touch the player's slot.
+		if trial_region == -1 and not get_tree().get_script() and DisplayServer.get_name() != "headless" \
+				and OS.get_environment("SLIME_AUTOMATION") != "1":
+			course.enable_journal("user://")
 	else:
 		_poi_editor._refresh()
 		if get_tree().current_scene == self or get_tree().current_scene == get_parent():
@@ -179,6 +177,9 @@ func height_at(x: float, z: float) -> float:
 
 
 func _physics_process(_delta: float) -> void:
+	if playable and is_chapel_trial() and Input.is_action_just_pressed("switch_form"):
+		var player_state = course.player_state
+		player_state.pending_form = "water" if player_state.form_id == "primitive" else "primitive"
 	if not playable or trial_region != -1 or opening.responded or not opening.layer:
 		return
 	var state = course.player_state
@@ -258,7 +259,8 @@ func _start_rig(environment: Dictionary) -> void:
 func _track_weather(environment: Dictionary) -> void:
 	camera.cull_mask &= ~IslandProps.SHORE_MASK
 	_weather_rig.track_camera(camera, float(environment["water"]["level"]))
-	_bind_sun(pcg_plan.valley)
+	if pcg_plan:
+		_bind_sun(pcg_plan.valley)
 	weather = IslandWeather.new()
 	weather.name = "IslandWeather"
 	add_child(weather)
@@ -358,7 +360,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7:
 		get_viewport().set_input_as_handled()
 		if playable:
-			switch_pcg(pcg_plan, false, -1, _editor_view)
+			open_region_editor()
 		else:
 			_poi_editor.start_play()
 		return
@@ -376,9 +378,47 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_restart()
 
+func open_region_editor() -> void:
+	switch_pcg(pcg_plan, false, -1, _editor_view)
+
+
+func is_chapel_trial() -> bool:
+	return trial_region == Mainland.trial_id("chapel")
+
+
+func toggle_chapel_trial() -> void:
+	if is_chapel_trial() and not _chapel_return.is_empty():
+		switch_pcg(_chapel_return.plan, true, _chapel_return.region, _editor_view)
+		return
+	# Custom islands can lack a capital or a valid mainland lot. Validate before
+	# switching, and use the shipped kingdom for those layouts.
+	var plan := IslandProps.PoiRegions.new()
+	if not _prepare_chapel(plan, pcg_plan):
+		var fallback := IslandProps.PoiRegions.new()
+		if not fallback.read_file(IslandProps.PoiRegions.WORLD) or not _prepare_chapel(plan, fallback):
+			push_error("Invalid chapel trial plan")
+			return
+	switch_pcg(plan, true, Mainland.trial_id("chapel"), _editor_view)
+
+
+func _prepare_chapel(plan: IslandProps.PoiRegions, source: IslandProps.PoiRegions) -> bool:
+	if not source.valley:
+		return false
+	var draft := source.draft()
+	draft.valley.mode = "mainland"
+	return plan.parse(draft) and plan.generate(height_at, _environment_settings.water.level)
+
+
 func switch_pcg(plan: IslandProps.PoiRegions, play: bool, trial := -1, view := {}) -> void:
 	if restart_pending:
 		return
+	if playable and course.has_node("SurvivalJournal"):
+		var journal := course.get_node("SurvivalJournal")
+		if journal.choosing:
+			return
+		if not journal.save():
+			course.colony._notify("Autosave failed. Open the journal with F9 to retry.", 6.0)
+			return
 	restart_pending = true
 	_switch_pcg.call_deferred(plan, play, trial, view)
 
@@ -390,6 +430,9 @@ func _switch_pcg(plan: IslandProps.PoiRegions, play: bool, trial: int, view: Dic
 	island.pcg_plan = plan
 	island.playable = play
 	island.trial_region = trial
+	if island.is_chapel_trial():
+		island._chapel_return = _chapel_return if is_chapel_trial() else {
+				"plan": pcg_plan, "region": trial_region}
 	island._editor_view = view
 	get_node("/root/WetnessState").set_wetness(0.0)
 	if get_tree().change_scene_to_node(next) != OK:

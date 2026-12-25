@@ -84,7 +84,7 @@ func _run() -> void:
 	TranslationServer.set_locale("zh_CN")
 	for id in ["pine_resin", "glazed_ring", "native_copper", "river_pearl", "lock_token"]:
 		var item := load("res://data/items/%s.tres" % id)
-		for source: String in [item.label, item.category, item.description]:
+		for source: String in [item.label, item.category.to_upper(), item.description]:
 			_check(tr(source) != source, "translate " + source)
 	TranslationServer.set_locale("en")
 	_check(tr("Pine resin") == "Pine resin", "English item name")
@@ -92,7 +92,8 @@ func _run() -> void:
 	craft = sites[8].get_node("Workshop")
 	await _start(Vector3(0, 0.83, 1.9), Vector3.FORWARD)
 	_check(not cue.visible, "no saw instructions")
-	_check(not island.course.colony._view._help.visible and island.course.colony._hint().is_empty(), "quiet HUD")
+	_check(not island.course.colony.hud.has_node("TopLeft/Controls")
+			and island.course.colony._hint().is_empty(), "quiet HUD")
 	Input.action_press("move_forward")
 	await _wait(235)
 	Input.action_release("move_forward")

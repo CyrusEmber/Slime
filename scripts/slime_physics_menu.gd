@@ -108,6 +108,10 @@ func configure_slime() -> void:
 			slime.set(property, setting)
 
 func _ready() -> void:
+	if _player == null:
+		var ui := preload("res://scripts/gm_theme.gd")
+		_overlay.theme = ui.build(15)
+		ui.panel(_physics_page.get_node("Panel"), 15)
 	get_node("/root/Language").add_switch(_physics_page.get_node("Panel/Content/Header"))
 	get_node("/root/Language").add_switch(_jump_page.get_node("Content/Header"))
 	if _player != null:

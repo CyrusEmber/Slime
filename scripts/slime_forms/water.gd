@@ -27,9 +27,8 @@ func setup(
 	var elemental: bool = profile.id in ["water", "fire"]
 	Sounds.bind_voice(jump, profile.id + "_jump" if elemental else "jump")
 	Sounds.bind_voice(land, profile.id + "_land" if elemental else "squish")
-	if profile.id == "primitive":
-		_jump_audio = preload("res://scripts/audio/primitive_jump_audio.gd").new()
-		_slime.support_sound.connect(_jump_audio.play.bind(self))
+	_jump_audio = preload("res://scripts/audio/primitive_jump_audio.gd").new()
+	_slime.support_sound.connect(_jump_audio.play.bind(self))
 	var body: Dictionary = profile.body
 	_slime.collision_layer = int(body.collision_layer)
 	if not _set_volume(_slime, _radius(profile, volume_ratio)):

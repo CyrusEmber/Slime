@@ -75,6 +75,11 @@ func _on_form_changed(id: String, body: Node3D) -> void:
 		body.connect("contacted", _on_stone_contact)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_update_status()
+
+
 func _update_status() -> void:
 	if _status == null:
 		return
@@ -311,6 +316,9 @@ func _add_view() -> void:
 	add_child(world_env)
 	var hud := CanvasLayer.new()
 	_status = Label.new()
+	var ui := preload("res://scripts/gm_theme.gd")
+	_status.add_theme_stylebox_override("normal", ui.frame(16, 12, true))
+	_status.add_theme_color_override("font_color", ui.TEXT)
 	_status.position = Vector2(18.0, 12.0)
 	hud.add_child(_status)
 	add_child(hud)

@@ -37,12 +37,32 @@ func _run() -> void:
 	var region = island.valley_region
 	print("VALLEY cover=", region.cover.counts, " habitats=", region.cover.habitats)
 	_check(ui.visible and ui._map.visible and region != null, "full atlas on entry")
+	var toggle := ui.find_child("WildlifeToggle", true, false) as CheckButton
+	var ranges: Array = region.wildlife.survey.groups
+	_check(not toggle.button_pressed and not region.wildlife.is_physics_processing(), "static preview")
+	toggle.button_pressed = true
+	_check(ui._animal_list.get_child_count() == ranges.size() and not ranges.is_empty(), "wildlife rows")
+	var language := TranslationServer.get_locale()
+	TranslationServer.set_locale("en")
+	await process_frame
+	_check("Hen" in ui._animal_list.get_child(0).text, "animal names in English")
+	TranslationServer.set_locale("zh_CN")
+	await process_frame
+	_check("花母鸡" in ui._animal_list.get_child(0).text, "animal names in Chinese")
+	ui._animal_list.get_child(0).pressed.emit()
+	_check(ui._map.center == ranges[0].at and not ui._map.visible, "focus habitat")
+	toggle.button_pressed = false
+	_check(not ui._animal_list.visible, "hide wildlife layer")
+	TranslationServer.set_locale(language)
+	ui._view(Plan.BOUNDS.get_center(), ui._map.FIT)
 	var roofs: Array[AABB] = region.weather_cover.duplicate()
 	_check(not region._bridge_cover.is_empty() and roofs.size() > region._bridge_cover.size(),
 			"bridge shelters and villages both cast rain shadows")
 	for roof in roofs:
 		_check(not island.weather.surfaces.exposure.exposed(roof.get_center() - Vector3.UP), "remote roof shadow")
 	_check(region.cover.habitats.size() == Plan.Field.HABITATS.size(), "all habitats dressed")
+	_check(region.places[7].has_node("Trees"), "shared village trees")
+	_grove(island, plan)
 	_check(region.find_children("Waypost_*", "Node3D", false, false).size() == world.routes.posts.size(),
 			"one sign per planned stop")
 	_check(region.find_children("*", "CollisionShape3D", true, false).is_empty(), "inspection has no new rigid bodies")
@@ -52,6 +72,8 @@ func _run() -> void:
 		await process_frame
 		ui._layout()
 		_check(Vector2i(ui.size) == resolution, "editor size %s" % resolution)
+		_check(ui._panel.get_global_rect().end.x <= resolution.x - 18,
+				"editor retains the right margin %s" % resolution)
 		_check(ui._world(ui._pixel(original)).distance_to(original) < 0.001, "atlas projection %s" % resolution)
 		var corner: Vector2 = ui._pixel(Plan.BOUNDS.end)
 		_check(corner.x <= ui._panel.position.x and corner.y <= ui.size.y, "map fits beside controls %s" % resolution)
@@ -137,7 +159,23 @@ func _run() -> void:
 	await scene_changed
 	_check(current_scene.trial_region == 9 and current_scene.course.player_state.checkpoint == point,
 			"restart keeps the trial location")
-	current_scene._unhandled_input(key)
+	var menu := current_scene.course.get_node("SlimePhysics") as CanvasLayer
+	var regions := menu.find_child("RegionEditor", true, false) as Button
+	if not regions:
+		push_error("Missing region editor in GM")
+		quit(1)
+		return
+	_check(not regions.is_visible_in_tree(), "GM entry hidden during play")
+	for button: Button in current_scene.find_children("*", "Button", true, false):
+		_check(button.text != "F7   区域编辑" or button == regions, "no standalone region editor button")
+	var gm_key := InputEventKey.new()
+	gm_key.keycode = KEY_F3
+	gm_key.pressed = true
+	menu._input(gm_key)
+	await process_frame
+	_check(regions.is_visible_in_tree(), "region editor visible in GM")
+	regions.pressed.emit()
+	_check(not regions.is_visible_in_tree() and not paused, "GM closes before returning to editor")
 	await scene_changed
 	var editor = current_scene._poi_editor
 	_check(editor.visible and editor.plan.draft() == game and editor.plan == plan, "return with edits")
@@ -187,6 +225,28 @@ func _run() -> void:
 
 ## Enter through the same F7 control as a player. The lock was the only
 ## site where the road stopped on a downhill bank instead of a flat yard.
+func _grove(island: Node3D, plan: Rules) -> void:
+	var field := plan.valley.field
+	var at := Vector2.ZERO
+	for i in field.heights.size():
+		var point := Plan.Field.ORIGIN + Vector2(i % Plan.Field.SIDE, i / Plan.Field.SIDE) * Plan.Field.PITCH
+		if field.height(point) > field.water_level + 1.0 and not plan.masked(point):
+			at = point
+			break
+	var zone := Rules.region(47, Rect2(at - Vector2.ONE * 3.0, Vector2.ONE * 6.0))
+	plan.regions.append(zone)
+	island.inspection_props.preview_regions(plan)
+	var count := 0
+	for sample in plan.samples:
+		if sample.zone == zone.id:
+			_check(sample.asset != "palm", "dry mainland grove species")
+			if sample.asset in ["oak", "pine"]:
+				count += 1
+	_check(count > 0 and island.has_node("RegionPOI/NaturalPOI/Trees"), "F7 grove renders recipe trees")
+	plan.regions.pop_back()
+	island.inspection_props.preview_regions(plan)
+
+
 func _lock_trial(editor: Control) -> void:
 	if not editor.plan.valley.routes.access.has(12):
 		_check(false, "missing lock trial")

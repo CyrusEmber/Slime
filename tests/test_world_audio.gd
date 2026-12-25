@@ -3,6 +3,32 @@ extends "res://tests/test_phase_three.gd"
 const Sounds := preload("res://data/GameAudio.tres")
 
 
+func _check_motion_layers(audio: Node, at: Vector3) -> void:
+	var exits := []
+	var track := func(node: Node):
+		if node.get_meta(&"cue", "") == "water_exit":
+			exits.append(node)
+	audio.child_entered_tree.connect(track)
+	audio._water_transition(at, Vector3.ZERO, 0.0, true, 0.04)
+	audio._water_transition(at, Vector3.UP * 3, 0.0, false, 0.02)
+	audio._water_transition(at, Vector3.ZERO, 0.0, true, 0.20)
+	audio._water_transition(at, Vector3.UP * 0.1, 0.0, false, 0.02)
+	_check("silent_bobbing", exits.is_empty())
+	audio._water_transition(at, Vector3.ZERO, 0.0, true, 0.20)
+	for i in 4:
+		audio._water_transition(at, Vector3.UP * 3, 0.0, false, 0.02)
+	_check("exit_once", exits.size() == 1 and exits[0].stream == Sounds.water_exit)
+	audio.child_entered_tree.disconnect(track)
+	for material in preload("res://scripts/audio/primitive_jump_audio.gd").BANKS:
+		audio._ground_motion({material = material}, at, 0.85, 0.10)
+		_check("moving_" + material, audio._ground.playing and audio._ground.stream.has_loop()
+				and audio._ground.stream == Sounds.sample("move_" + material))
+	audio._ground_motion({material = &"sand"}, at, 0.85, 0.02)
+	_check("crossfade", audio._trail.playing and audio._ground.playing)
+	audio._ground_motion({}, at, 0.0, 0.2)
+	_check("no_contact", not audio._trail.playing and not audio._ground.playing)
+
+
 func _run() -> void:
 	var entry := preload("res://scenes/play_test.tscn").instantiate()
 	root.add_child(entry)
@@ -34,8 +60,14 @@ func _run() -> void:
 		record.set_recording_active(true)
 
 	Input.action_press("move_forward")
-	await _ticks(58)
+	# A stride can leave the floor briefly even while the body loop fades.
+	var textured := 0
+	for tick in 58:
+		await _ticks(1)
+		if state.body.body_is_grounded() and audio._ground.playing and audio._ground.volume_linear > 0.01:
+			textured += 1
 	_check("crawl", motion.playing and motion.stream == Sounds.crawl and motion.volume_linear > 0.01)
+	_check("crawl_texture", textured >= 30)
 	Input.action_release("move_forward")
 	await _ticks(40)
 	_check("stop", not motion.playing)
@@ -44,10 +76,12 @@ func _run() -> void:
 	Input.action_press("move_forward")
 	await _ticks(70)
 	_check("roll", motion.playing and motion.stream == Sounds.roll and motion.volume_linear > 0.01)
+	_check("roll_texture", audio._ground.playing)
 	Input.action_release("move_forward")
 	state.spawn("primitive", state.checkpoint)
 	await _ticks(30)
 	_check("new_body", not motion.playing and not splash.playing)
+	_check("quiet_surface", not audio._ground.playing and not audio._trail.playing)
 
 	var gel: Node3D = bag.add_item("gel", state.body.body_center() + Vector3.FORWARD * 0.55)
 	await _press(&"cargo_collect")
@@ -108,4 +142,10 @@ func _run() -> void:
 		AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
 		if _passed:
 			_check("record", wav.save_to_wav("res://output/slime-world.wav") == OK)
+	_check_motion_layers(audio, state.body.body_center())
+	state.spawn("primitive", state.checkpoint + Vector3.UP * 14.0)
+	await _ticks(46)
+	_check("fast_air", audio._air.playing and not audio._ground.playing)
+	state.spawn("stone", state.checkpoint)
+	_check("no_air_leak", not audio._air.playing)
 	quit(0 if _passed else 1)

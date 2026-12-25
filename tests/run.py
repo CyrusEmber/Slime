@@ -29,8 +29,12 @@ def run_one(godot: str, name: str, args=()) -> tuple[bool, str, str]:
     stem = name if name.startswith("test_") else f"test_{name}"
     script = f"res://tests/{stem}.gd"
     try:
+        # The full settlement walk exceeds 16,000 physics ticks. Keep the
+        # 60 Hz simulation in sync with the camera without waiting in real time.
+        timing = ["--fixed-fps", "60"] if stem == "test_settlement_routes" else []
         proc = godot_process.run(
-            [godot, "--headless", "--path", str(ROOT), "--script", script, *args], ROOT, TIMEOUT_S)
+            [godot, "--headless", *timing, "--path", str(ROOT), "--script", script, *args],
+            ROOT, TIMEOUT_S)
     except subprocess.TimeoutExpired as error:
         return False, "", "timeout " + (error.output or b"").decode(errors="replace")
     except FileNotFoundError:

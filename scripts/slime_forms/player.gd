@@ -7,7 +7,6 @@ signal transformed(form_id: String, at: Vector3)
 signal rebuilding_body(previous: Node3D)
 signal switch_blocked(form_id: String)
 signal spawned(center: Vector3)
-signal water_blocked(reason: String)
 
 const Profiles := preload("res://scripts/slime_forms/profile.gd")
 const BodyScripts := {
@@ -34,10 +33,18 @@ var _cargo_mass_kg := 0.0
 var evolution: Dictionary = {}
 var water_amount := 0.0
 var gel_time_left := 0.0
-var water_learned := false
+var learned_forms: Array[String] = []
+var water_learned: bool:
+	get:
+		return "water" in learned_forms
+	set(value):
+		if value and "water" not in learned_forms:
+			learned_forms.append("water")
+		elif not value:
+			learned_forms.erase("water")
 var water_pulse := 0.0
 var _bag: Node3D
-var _pending_water: Dictionary = {}
+var station: Node3D
 var _committing := false
 
 
@@ -46,45 +53,46 @@ func enable_evolution(settings: Dictionary, bag: Node3D) -> void:
 	_bag = bag
 
 
-func water_preview() -> Dictionary:
-	var berries: Array = _bag.select_items({"berry": int(evolution.berry_cost)})
-	return {"learned": water_learned, "berries": berries, "body_id": body.get_instance_id()}
+func form_quote(id: String) -> Dictionary:
+	var first := id not in learned_forms and id not in ["primitive", "resonance"]
+	var rules: Dictionary = station.rules
+	var cost := 0 if id == "primitive" else int(rules.rebuild)
+	var item := ""
+	var inputs := []
+	var reason := ""
+	if first:
+		var recipe: Dictionary = rules.recipes[id]
+		cost = int(recipe.volume)
+		item = recipe.item
+		inputs = _bag.select_items({item: 1})
+		if recipe.has("requires") and recipe.requires not in learned_forms:
+			reason = "Learn Armored Stone first"
+		elif inputs.is_empty():
+			reason = "Bring the required material"
+	var after := volume_ratio - cost / 100.0
+	if id == form_id:
+		cost = 0
+		after = volume_ratio
+		reason = "Current form"
+	elif after <= float(_bag.settings.minimum_volume) + 0.0000001:
+		reason = "Not enough gel"
+	return {"id": id, "body": body.get_instance_id(), "first": first, "cost": cost,
+			"after": after, "item": item, "inputs": inputs, "reason": reason}
 
 
-func water_requirement(quote: Dictionary, core: bool) -> String:
-	if quote.learned != water_learned or body.get_instance_id() != quote.body_id:
-		return "Body changed. Inspect again."
-	if form_id == "water":
-		return "Water learned. Refill in the shallows."
-	if not water_learned:
-		if form_id != "primitive":
-			return "Return to Primitive"
-		if gel_time_left <= 0.0:
-			return "Eat chia gel in Primitive"
-		if not core:
-			return "B  Inspect the life core"
-	if quote.berries.size() != int(evolution.berry_cost) or not _bag.owns_items(quote.berries):
-		return tr("Carry %d Sunberry") % int(evolution.berry_cost)
-	for fruit in quote.berries:
-		if fruit.kind != "berry" or _bag.carried.find(fruit) >= _bag.carry_slot_limit():
-			return "Check carried Sunberry"
-	if water_amount < evolution.reserve + evolution.water_cost:
-		return "Refill in shallows"
+## Called during the E physics step. Revalidate the exact body and carried item shown.
+func change_at_station(quote: Dictionary) -> String:
+	if _committing or get_tree().paused or not station or not station.can_confirm() \
+			or not profiles.has(quote.get("id")) or not pending_form.is_empty():
+		return "Return to the form station"
+	var current := form_quote(quote.id)
+	if not current.reason.is_empty():
+		return current.reason
+	if current != quote:
+		return "Body or cargo changed. Check again."
+	if not _change_form(current.id, current.after, current.inputs, current.first):
+		return "Move to open space"
 	return ""
-
-
-func water_cost_text() -> String:
-	return tr("Water %.1f / %.1f required   ·   Spend %.1f water + %d Sunberry") % [water_amount,
-			evolution.reserve + evolution.water_cost, evolution.water_cost, int(evolution.berry_cost)]
-
-
-func queue_water(quote: Dictionary, core: bool) -> bool:
-	if _committing or not _pending_water.is_empty() or not pending_form.is_empty():
-		return false
-	if not water_requirement(quote, core).is_empty():
-		return false
-	_pending_water = quote.duplicate(true)
-	return true
 
 
 func _retain_water(delta: float) -> void:
@@ -134,7 +142,6 @@ func spawn(id: String, center: Vector3) -> void:
 		water_amount = 0.0
 		gel_time_left = 0.0
 		water_pulse = 0.0
-		_pending_water.clear()
 		pending_form = ""
 	_commit(id, center, Vector3.ZERO, volume_ratio)
 	set_physics_process(true)
@@ -142,59 +149,47 @@ func spawn(id: String, center: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not _pending_water.is_empty():
-		var quote := _pending_water
-		_pending_water = {}
-		pending_form = ""
-		if _change_form("water", quote):
-			return
 	if not evolution.is_empty():
 		_retain_water(delta)
 	if not pending_form.is_empty():
 		var target := pending_form
 		pending_form = ""
-		request_form(target)
-	elif not menu_forms and Input.is_action_just_pressed("switch_form"):
+		debug_form(target)
+	elif evolution.is_empty() and not menu_forms and Input.is_action_just_pressed("switch_form"):
 		var ids := profiles.keys()
 		request_form(ids[(ids.find(form_id) + 1) % ids.size()])
 
 
 func request_form(id: String) -> bool:
-	if not _pending_water.is_empty() or get_tree().paused:
-		return false
-	if id == "water" and not evolution.is_empty():
-		return water_learned and _change_form(id, water_preview())
-	return _change_form(id, {})
+	return evolution.is_empty() and _change_form(id, volume_ratio)
 
 
-func _change_form(id: String, quote: Dictionary) -> bool:
-	if _committing or id == form_id or not profiles.has(id):
+## F3 previews never teach a form or spend resources.
+func debug_form(id: String) -> bool:
+	if id == "water" and not evolution.is_empty() and not water_learned:
 		return false
-	if not quote.is_empty():
-		var reason := water_requirement(quote, true)
-		if not reason.is_empty():
-			water_blocked.emit(reason)
-			return false
-	var center := _placement(id, volume_ratio)
-	if not _fits(id, center, volume_ratio):
+	return _change_form(id, volume_ratio)
+
+
+func _change_form(id: String, ratio: float, inputs := [], learn := false) -> bool:
+	if _committing or get_tree().paused or id == form_id or not profiles.has(id):
+		return false
+	var center := _placement(id, ratio)
+	if not _fits(id, center, ratio):
 		switch_blocked.emit(id)
-		if not quote.is_empty():
-			water_blocked.emit("Move to open space")
 		return false
 	_committing = true
 	var velocity: Vector3 = body.body_velocity()
 	gel_time_left = 0.0
-	water_pulse = 0.0
-	if not quote.is_empty():
-		_bag._remove_inputs(quote.berries)
+	water_pulse = 1.0 if id == "water" else 0.0
+	if learn:
+		_bag._remove_inputs(inputs)
 		_cargo_mass_kg = _bag.inventory_summary().mass_kg
-		water_amount -= evolution.water_cost
-		water_learned = true
-		water_pulse = 1.0
-	_commit(id, center, velocity, volume_ratio)
+		learned_forms.append(id)
+	_commit(id, center, velocity, ratio)
 	transformed.emit(id, center)
-	if not quote.is_empty():
-		_bag.inventory_changed.emit(_bag.inventory_summary())
+	if learn:
+		_bag._update_load()
 	_committing = false
 	return true
 

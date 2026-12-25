@@ -2,10 +2,14 @@ extends Node
 ## One set of voices per play course. The body can be replaced during a meal.
 
 const Sounds := preload("res://data/GameAudio.tres")
+const Surfaces := preload("res://scripts/audio/primitive_jump_audio.gd")
 
 var _player: Node3D
 var _bag: Node3D
 var _motion: AudioStreamPlayer3D
+var _ground: AudioStreamPlayer3D
+var _trail: AudioStreamPlayer3D
+var _air: AudioStreamPlayer3D
 var _press: AudioStreamPlayer3D
 var _peel: AudioStreamPlayer3D
 var _patch := 0.0
@@ -27,7 +31,14 @@ var _landscape: Node3D
 var _rigid := false
 var _radius := 0.5
 var _dry_time := 0.0
+var _wet_time := 0.0
 var _music: AudioStreamPlayer
+var _mix := preload("res://scripts/audio/mix_dynamics.gd").new(Sounds.mixer)
+var _depth := 0.0
+
+
+func _exit_tree() -> void:
+	_mix.reset()
 
 
 func start_music() -> void:
@@ -46,9 +57,16 @@ func setup(player: Node3D, bag: Node3D) -> void:
 	impacts.name = "Impacts"
 	add_child(impacts)
 	bag.feedback.hit.connect(impacts.on_hit)
+	bag.feedback.hit.connect(_mix.hit)
+	player.spawned.connect(_mix.reset.unbind(1))
 	# Sample after the body's normal physics step, even after a form switch.
 	process_physics_priority = 10
 	_motion = Sounds.voice(self, "Motion", "crawl")
+	_ground = Sounds.voice(self, "Ground", "move_rock")
+	_trail = Sounds.voice(self, "GroundTrail", "move_rock")
+	_air = Sounds.voice(self, "Air", "air_rush")
+	for voice in [_ground, _trail, _air]:
+		voice.max_distance = 16.0
 	_press = Sounds.voice(self, "Press", "gel_press")
 	_peel = Sounds.voice(self, "Peel", "gel_peel")
 	_swallow = Sounds.voice(self, "Swallow", "swallow")
@@ -77,7 +95,12 @@ func _on_transformed(form: String, at: Vector3) -> void:
 
 
 func _on_form_changed(form: String, body: Node3D) -> void:
+	body.landed.connect(_mix.landed)
 	_dry_time = 0.0
+	_wet_time = 0.0
+	for voice in [_ground, _trail, _air]:
+		voice.stop()
+		voice.volume_linear = 0.0
 	_previous_velocity = Vector3.ZERO
 	_charged = false
 	_charge.stop()
@@ -144,6 +167,8 @@ func _soft_hit(body: Node3D, at: Vector3, velocity: Vector3) -> void:
 		if impacts.already_reported(hit.collider):
 			return
 		var id := "water_hit" if _player.form_id == "water" else "soft_bump"
+		if _player.form_id == "fire":
+			id = "fire_land"
 		_impact(id, hit.collider, hit.position, hit.normal, incoming, hit.shape)
 
 
@@ -152,10 +177,14 @@ func _impact(id: String, collider: Object, at: Vector3, normal: Vector3, incomin
 	if _impact_wait > 0.0 or normal.y >= 0.55 or speed < 1.0:
 		return
 	_impact_wait = 0.18
-	impacts.play_pair(id, impacts.surface_of(collider, at, shape), at, speed / 5.0)
+	var surface := impacts.surface_of(collider, at, shape)
+	impacts.play_pair(id, surface, at, speed / 5.0)
+	var tangent := incoming.slide(normal).length()
+	impacts.scrape(surface, at, smoothstep(0.0, 4.0, tangent - speed))
 
 
 func _water_motion(body: Node3D, at: Vector3, velocity: Vector3, speed: float, wet: bool, delta: float) -> void:
+	_depth = 0.0
 	if not wet and not _swim.playing and not _dive.playing:
 		return
 	var depth := 0.0
@@ -179,6 +208,7 @@ func _water_motion(body: Node3D, at: Vector3, velocity: Vector3, speed: float, w
 				level -= _radius * 0.20
 		# Crossfade as the top of the slime passes through the surface.
 		depth = smoothstep(_radius * 0.85, _radius * 1.35, level - at.y)
+		_depth = depth
 		var travel := maxf(paddle_speed, maxf(speed, absf(velocity.y) * depth))
 		strength = clampf((travel - 0.18) / 2.4, 0.0, 1.0)
 	_swim.global_position = at
@@ -196,13 +226,13 @@ func _water_motion(body: Node3D, at: Vector3, velocity: Vector3, speed: float, w
 	Sounds.fade_loop(_dive, sqrt(strength * depth), delta / 0.22)
 
 
-func _gel_motion(slime: SoftBody3D, at: Vector3, wet: bool, delta: float) -> void:
+func _gel_motion(slime: SoftBody3D, at: Vector3, wet: bool, delta: float) -> float:
 	var sample: Dictionary = slime.motion_sample
 	_patch_wait = maxf(_patch_wait - delta, 0.0)
 	if wet or sample.is_empty() or sample.contact_fraction <= 0.0:
 		_patch = 0.0
 		Sounds.fade_loop(_motion, 0.0, delta / 0.07)
-		return
+		return 0.0
 
 	# Power per kilogram. A loaded or enlarged body has more contact mass.
 	var slip: float = sample.floor_work / (delta * slime.total_mass)
@@ -210,7 +240,8 @@ func _gel_motion(slime: SoftBody3D, at: Vector3, wet: bool, delta: float) -> voi
 	var friction := sqrt(clampf((slip - 0.045) / 6.0, 0.0, 1.0))
 	var pitch := 0.77 + 0.32 * friction + 0.21 * strain
 	_motion.pitch_scale = move_toward(_motion.pitch_scale, Sounds.pitch("crawl") * pitch, delta * 3.0)
-	Sounds.fade_loop(_motion, friction * (0.67 + 0.33 * strain), delta / 0.09)
+	var strength := friction * (0.67 + 0.33 * strain)
+	Sounds.fade_loop(_motion, strength, delta / 0.09)
 
 	# The lagging contact area detects a growing or peeling patch. Ignore a
 	# new landing (handled by the jump sounds) and stationary solver jitter.
@@ -224,6 +255,44 @@ func _gel_motion(slime: SoftBody3D, at: Vector3, wet: bool, delta: float) -> voi
 		voice.play()
 		_patch_wait = 0.14
 	_patch = sample.contact_fraction if _patch == 0.0 else lerpf(_patch, sample.contact_fraction, 1.0 - exp(-delta / 0.075))
+	return strength
+
+
+func _ground_motion(surface: Dictionary, at: Vector3, strength: float, delta: float) -> void:
+	if surface.is_empty():
+		strength = 0.0
+	else:
+		var id := "move_" + String(surface.material) if Surfaces.BANKS.has(surface.material) else "move_rock"
+		if _ground.get_meta(&"cue") != id:
+			# Two reusable voices let a boundary crossing fade in both directions.
+			var old := _ground
+			_ground = _trail
+			_trail = old
+			if _ground.get_meta(&"cue") != id:
+				_ground.stop()
+				Sounds.bind_voice(_ground, id)
+		_ground.global_position = at
+		_ground.pitch_scale = Sounds.pitch(id) * lerpf(0.82, 1.16, strength)
+	Sounds.fade_loop(_ground, strength, delta / 0.10)
+	Sounds.fade_loop(_trail, 0.0, delta / 0.10)
+
+
+func _water_transition(at: Vector3, velocity: Vector3, speed: float, wet: bool, delta: float) -> void:
+	# A change of form resets both timers. Ignore short wave crossings.
+	if wet:
+		var entry_speed := maxf(-velocity.y, speed * 0.45)
+		if _dry_time >= 0.12 and entry_speed > 0.22:
+			_splash.global_position = at
+			_splash.volume_db = Sounds.db("splash") + linear_to_db(clampf(entry_speed / 4.5, 0.32, 1.0))
+			_splash.play()
+		_dry_time = 0.0
+		_wet_time += delta
+	else:
+		var exit_speed := maxf(velocity.y, speed * 0.45)
+		if _wet_time >= 0.12 and exit_speed > 0.55:
+			Sounds.play_at(self, "water_exit", at, clampf(exit_speed / 3.5, 0.30, 1.0))
+		_wet_time = 0.0
+		_dry_time += delta
 
 
 func _physics_process(delta: float) -> void:
@@ -240,27 +309,24 @@ func _physics_process(delta: float) -> void:
 	Sounds.fire_loop(_blaze, at, heat, delta, not fire_form)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	var wet: bool = body.touches_water()
+	var grounded: bool = body.body_is_grounded()
+	var contact := 0.0
 	_motion.global_position = at
 	if _rigid:
-		var moving: bool = body.body_is_grounded() and not wet
+		var moving := grounded and not wet
 		var strength := clampf((speed - 0.12) / 4.5, 0.0, 1.0) if moving else 0.0
 		var rate := Sounds.pitch("roll") * (0.76 + strength * 0.48)
 		_motion.pitch_scale = move_toward(_motion.pitch_scale, rate, delta * 2.0)
-		Sounds.fade_loop(_motion, sqrt(strength), delta / 0.12)
+		contact = sqrt(strength)
+		Sounds.fade_loop(_motion, contact, delta / 0.12)
 	else:
-		_gel_motion(body.get_node("Slime"), at, wet, delta)
+		contact = _gel_motion(body.get_node("Slime"), at, wet, delta)
+	_ground_motion(body.support_surface() if grounded and contact > 0.0 else {}, at, contact, delta)
+	_air.global_position = at
+	var rush := smoothstep(4.5, 11.0, velocity.length()) if not grounded and not wet else 0.0
+	Sounds.fade_loop(_air, rush, delta / 0.09)
 	_water_motion(body, at, velocity, speed, wet, delta)
-
-	# Require sustained separation from the surface before another entry can sound.
-	if wet:
-		var entry_speed := maxf(-velocity.y, speed * 0.45)
-		if _dry_time >= 0.12 and entry_speed > 0.22:
-			_splash.global_position = at
-			_splash.volume_db = Sounds.db("splash") + linear_to_db(clampf(entry_speed / 4.5, 0.32, 1.0))
-			_splash.play()
-		_dry_time = 0.0
-	else:
-		_dry_time += delta
+	_water_transition(at, velocity, speed, wet, delta)
 
 	if _bag.terrain != null:
 		var point := Vector2(at.x, at.z)
@@ -280,3 +346,7 @@ func _physics_process(delta: float) -> void:
 		if _music and weather:
 			_music.observe(delta, at, speed, distance, canopy, weather.state.air.rain,
 					_bag.water.level, _bag.terrain, wet, oil)
+	var movement := maxf(speed, absf(velocity.y) * _depth) if wet else speed
+	var surface: String = "water" if wet else _ground.get_meta(&"cue")
+	_mix.advance(delta, movement, surface, _depth, get_tree().has_group(&"audio_focus_menu"),
+			oil or (_music != null and _music._danger > 0.0))

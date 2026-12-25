@@ -34,7 +34,8 @@ func _run() -> void:
 			and heavy.attenuation_model == AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 			and heavy.attenuation_filter_db < 0.0 and heavy.max_db <= heavy.volume_db + 0.01, "attenuation")
 	feedback.report(&"counter", camera, target, at, Vector3.FORWARD, 1.0)
-	_check(impacts.get_child(5).stream == Sounds.impact_wood, "weapon_material")
+	_check(impacts.get_child(4).stream == Sounds.guard_release
+			and impacts.get_child(5).stream == Sounds.impact_wood, "weapon_material")
 	feedback.report(&"marble", camera, target, at, Vector3.FORWARD, 1.0)
 	_check(impacts.get_child(6).stream == Sounds.water_hit and impacts.get_child(7).stream == Sounds.impact_metal, "water_armour")
 	for voice: AudioStreamPlayer3D in impacts.get_children():
@@ -53,6 +54,18 @@ func _run() -> void:
 	Sounds.tune("soft_bump", Sounds.db("soft_bump") + 2.0, 0.0)
 	_check(is_equal_approx(heavy.max_db, heavy.volume_db), "live_trim")
 	Sounds.reset_cue("soft_bump")
+	for material: StringName in [&"grass", &"dirt", &"sand", &"water", &"gel", &"rock", &"ice"]:
+		impacts.play_pair("", material, at, 0.65)
+		var pool := preload("res://scripts/audio/primitive_jump_audio.gd").BANKS[material][1] as AudioStream
+		_check(impacts.get_child(-1).stream == pool, "surface_" + material)
+	impacts.play_pair("", &"unmarked", at, 1.0)
+	_check(impacts.get_child(-1).stream == Sounds.impact_hard, "hard_fallback")
+	var count := impacts.get_child_count()
+	impacts.scrape(&"wood", at, 0.0)
+	_check(impacts.get_child_count() == count, "no_scrape_head_on")
+	impacts.scrape(&"wood", at, 0.8)
+	var scrape := impacts.get_child(-1) as AudioStreamPlayer3D
+	_check(scrape.playing and scrape.stream == Sounds.move_wood and scrape.global_position == at, "scrape")
 	await _ticks(90)
 	_check(impacts.get_child_count() == 0 and not impacts.already_reported(solid), "release")
 	quit(1 if _failed else 0)

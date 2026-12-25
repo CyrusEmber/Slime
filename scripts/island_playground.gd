@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 ## In-game controls for repeatable water and weather trials on the island.
+const UI := preload("res://scripts/gm_theme.gd")
 const LOG := preload("res://scripts/environment/driftwood.gd")
 const VIEWS := ["Follow", "Water test", "Shoreline", "Underwater"]
 
@@ -49,21 +50,16 @@ func _ready() -> void:
 	_panel = PanelContainer.new()
 	_panel.position = Vector2(16, 16)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var surface := StyleBoxFlat.new()
-	surface.bg_color = Color(0.045, 0.085, 0.105, 0.92)
-	surface.border_color = Color(0.25, 0.42, 0.46, 0.88)
-	surface.set_border_width_all(1)
-	surface.set_corner_radius_all(10)
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		surface.set_content_margin(side, 12)
-	_panel.add_theme_stylebox_override("panel", surface)
+	_panel.add_theme_stylebox_override("panel", UI.frame(16, 14, true))
 	add_child(_panel)
 	var stack := VBoxContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_theme_constant_override("separation", 7)
 	_panel.add_child(stack)
-	stack.add_child(_label("Island playground", 19, Color("f2f5f3")))
-	_status = _label("", 14, Color("d0ece8"))
+	var title := _label("Island playground", 19, UI.TEXT)
+	UI.title(title, 20)
+	stack.add_child(title)
+	_status = _label("", 14, UI.BLUE)
 	stack.add_child(_status)
 	var controls := [
 		"9  West terrace  /  Forms, backpack & kiln",
@@ -71,11 +67,11 @@ func _ready() -> void:
 		"3  End-first log     4  Broadside log",
 		"5  Wake     6  Slime density     7  Camera",
 		"R  Reset island     F1  Hide controls",
-		"WASD  Move   Mouse  Look / poke",
+		"WASD  Move   Mouse  Look",
 	]
 	if _island.cargo != null:
 		controls.append("E  Swallow   Q  Spit where you look   8  Drop trial")
-	_controls = _label("\n".join(controls), 14, Color("f2f5f3"))
+	_controls = _label("\n".join(controls), 14, UI.MUTED)
 	stack.add_child(_controls)
 
 
@@ -135,7 +131,7 @@ func _run_action(key: Key) -> void:
 			if _controls != null:
 				_controls.text = "\n".join([
 					"WASD  Move    Space  Jump    Ctrl  Squeeze / dive",
-					"Z  Toggle anchor crawl    Shift  Roll    Mouse  Poke",
+					"Z  Toggle anchor crawl    Shift  Roll",
 					"F  Form    E  Take    Q  Release    C  Eat",
 					"B  Backpack    G  Kiln    T  Weather",
 					"9  Den    0  Fall test    R  Reset to shore    F1  Hide",

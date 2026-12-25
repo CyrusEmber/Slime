@@ -31,6 +31,7 @@ const RECIPE_SOUNDS := {
 class Pickup extends RigidBody3D:
 	var kind: String
 	var cultivated := false
+	var mill_culture := false
 	var collect_only := false
 	var crush := 0.0
 	var crush_color: Color
@@ -49,6 +50,7 @@ class Pickup extends RigidBody3D:
 	var wet_time := 0.0
 
 var oil_reaction: OilReaction
+var outing: RefCounted
 var _body_frame := -1
 var hydrate: Dictionary = {}
 var eat_target: Pickup
@@ -62,6 +64,7 @@ var loose: Array[Pickup] = []
 var water: Dictionary
 var show_backpack := false
 var in_settlement := false
+var visited := {}
 var processing: RefCounted
 var food_override := ""
 var _damage := FallDamage.new()
@@ -89,6 +92,7 @@ func setup(owner_player: Node3D, water_config: Dictionary, items := {}) -> void:
 	_revive.timeout.connect(Sounds.play_ui.bind(self, "revive"))
 	add_child(_revive)
 	player.form_changed.connect(_switch_body)
+	player.spawned.connect(func(_at: Vector3): feedback.clear_surface())
 	_switch_body(player.form_id, player.body)
 
 
@@ -146,8 +150,8 @@ func take_damage(amount: float) -> void:
 	_damage.record_damage(amount)
 
 
-func receive_attack(amount: float, incoming: Vector3, reflect: Callable) -> void:
-	if not guard or not guard.intercept(amount, incoming, reflect):
+func receive_attack(amount: float, incoming: Vector3, reflect: Callable, point := Vector3.INF) -> void:
+	if not guard or not guard.intercept(amount, incoming, reflect, point):
 		take_damage(amount)
 
 
@@ -169,12 +173,17 @@ func step_oil(delta: float, contact_local := Vector3.INF, sampled_body := RID(),
 func _physics_process(delta: float) -> void:
 	if _damage.needs_respawn(player, settings):
 		respawn(true)
+	var at_station: bool = player.station != null and player.station.menu.visible
 	if Input.is_action_just_pressed("cargo_collect"):
-		collect_nearest()
-	if Input.is_action_just_pressed("cargo_release") and not carried.is_empty():
-		release_last()
-	if Input.is_action_just_pressed("cargo_eat"):
-		eat_resource()
+		if player.station and player.station.interact():
+			at_station = true
+		else:
+			collect_nearest()
+	if not at_station:
+		if Input.is_action_just_pressed("cargo_release") and not carried.is_empty():
+			release_last()
+		if Input.is_action_just_pressed("cargo_eat"):
+			eat_resource()
 	var ready: Array[Pickup] = []
 	for item in loose:
 		if not item.freeze and not is_zero_approx(item.rest_offset):
@@ -302,7 +311,10 @@ func _remove_inputs(items: Array) -> void:
 
 
 func collect_nearest() -> bool:
-	return collect_item(_nearby([]))
+	var item := _nearby([])
+	if collect_item(item):
+		return true
+	return outing != null and outing.pickup(item)
 
 
 func collect_item(item: Pickup) -> bool:
@@ -332,6 +344,25 @@ func _fits(displaced: float, removed: Array) -> bool:
 
 
 func _attach(item: Pickup) -> void:
+	_pack(item)
+	carried.append(item)
+	CargoPhysics.attach(item, player.body, carried.size() - 1, carry_slot_limit())
+	_update_load()
+
+
+func restore_item(row: Dictionary, on_body: bool) -> Pickup:
+	var item := add_item(row.kind, player.body.body_center())
+	item.delivery_pending = row.pending
+	item.mill_culture = row.get("culture", false)
+	loose.erase(item)
+	if on_body:
+		_attach(item)
+	else:
+		_pack(item)
+	return item
+
+
+func _pack(item: Pickup) -> void:
 	item.cultivated = false
 	item.collect_only = false
 	item.wet_time = 0.0
@@ -341,11 +372,8 @@ func _attach(item: Pickup) -> void:
 	item.visible = false
 	# Remove the plot's display offset before storing or dropping this item.
 	item.get_child(1).transform = Transform3D.IDENTITY
-	carried.append(item)
 	item.gel_offset = Vector3.ZERO
 	item.gel_tail = Vector3.ZERO
-	CargoPhysics.attach(item, player.body, carried.size() - 1, carry_slot_limit())
-	_update_load()
 
 
 func transform_cargo(inputs: Array, kind: String, tools := []) -> bool:
@@ -566,6 +594,7 @@ func _nearby(kinds: Array) -> Pickup:
 
 func _switch_body(id: String, body: Node3D) -> void:
 	_body_frame = Engine.get_physics_frames()
+	feedback.bind_body(id, body)
 	if oil_reaction != null and id != "primitive":
 		oil_reaction.leave_primitive()
 	body.connect("landed", _damage.record_landing)

@@ -20,6 +20,8 @@ func _find(id: String) -> Vector3:
 
 
 func _run() -> void:
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(1280, 720)
 	var entry := _start_at_den()
 	await _ticks(45)
 	family = entry.get_node("Islet").course.colony
@@ -39,6 +41,19 @@ func _run() -> void:
 		_check("usage_%d" % i, not sites.menu._usage.text.is_empty())
 		_check("preview_%d" % i, sites.menu._ghost.get_child_count() > 0 and sites.placed.is_empty())
 	await _key(KEY_3)
+	var lang := root.get_node("Language")
+	var original_locale := TranslationServer.get_locale()
+	var energy: Control = entry.get_node("Islet").course.get_node("InventoryHUD")._energy_card
+	for code in ["en", "zh_CN"]:
+		lang.set_language(code, false)
+		await process_frame
+		await process_frame
+		var bounds: Rect2 = sites.menu._panel.get_global_rect()
+		print("Build ", code, " ", bounds, " energy ", energy.get_global_rect(), " viewport ", root.get_visible_rect())
+		_check("build_fit_" + code, root.get_visible_rect().encloses(bounds)
+				and not bounds.intersects(energy.get_global_rect()) and sites.menu.selected == "storage_sac")
+	lang.set_language(original_locale, false)
+	await process_frame
 	sites.menu._cursor = sites.menu._panel.get_global_rect().get_center()
 	_check("panel_blocks_placement", not sites.menu._update_preview())
 	_check("nest_hint", sites.menu._requirements.text.contains(tr(sites.NEST_HINT)))

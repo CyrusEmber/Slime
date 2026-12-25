@@ -1,0 +1,3 @@
+- [x] Share room planning, shell generation and furniture between residential districts.
+- [x] Fit five original homes on Inn Lane and retain the uphill approach.
+- [x] Verify regeneration, contacts, route, camera and paired views.

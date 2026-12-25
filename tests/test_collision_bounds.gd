@@ -93,6 +93,23 @@ func _verify_parts(kit: RefCounted, pose: Transform3D) -> void:
 			var size := placement.basis.get_scale().abs()
 			if size.length() >= 1.0 and size[size.min_axis_index()] >= 0.08:
 				_count(expected, pose * (placement * proxy))
+	if kit is Kingdom.Surface:
+		# Reconstruct the expected solids from the source pieces, before
+		# grouping into physics chunks. Keep multiplicity and winding.
+		if kit._shapes.has("carving"):
+			var post: PackedVector3Array = kit._shapes.carving.get_faces()
+			for placement: Transform3D in kit._groups[kit.TIMBER + "_carving"].poses:
+				_count(expected, pose * (placement * post))
+		for home in kit.houses:
+			_count(expected, pose * (home.pose * home.contacts))
+		for home in kit.buildings.models:
+			_count(expected, pose * (home.pose * home.contacts))
+		for faces: PackedVector3Array in kit.porch_contacts:
+			_count(expected, pose * faces)
+		for site in [kit, kit.buildings]:
+			for item in site.samples:
+				var faces: PackedVector3Array = site.pool.mesh(item.asset, item.seed).get_faces()
+				_count(expected, pose * (item.transform * faces))
 	var city := Kingdom.new()
 	var layer := city._ground
 	layer.transform = pose

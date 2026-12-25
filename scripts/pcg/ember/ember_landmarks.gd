@@ -7,6 +7,7 @@ const RADIUS := 7.5
 
 var weather_cover: Array[AABB] = []
 var sources: Array[Dictionary] = []
+var offerings := PackedVector3Array()
 var diagnostic := ""
 var _batch: Node3D
 var _effects: Effects
@@ -39,7 +40,24 @@ func rebuild(profile: Dictionary, sites: Array[Dictionary], library: RefCounted,
 		next.append(kit.external(site))
 	var batch := Node3D.new()
 	kit.attach(batch)
+	Church.Batch.attach_trees(batch, kit.trees, library, playable)
 	Church.bind(batch, library)
+	var walls := batch.get_node_or_null("outpost_masonry_chapel_block") as MultiMeshInstance3D
+	if walls:
+		var stone := walls.material_override.duplicate() as ShaderMaterial
+		stone.shader = preload("res://assets/shaders/environment/chapel_stone.gdshader")
+		stone.set_shader_parameter("limestone", preload("res://assets/textures/chapel_stone.res"))
+		walls.material_override = stone
+	for point in kit.hearths:
+		var lamp := OmniLight3D.new()
+		lamp.position = point + Vector3.UP * 0.43
+		lamp.light_color = Church.EMBER
+		lamp.light_energy = 2.8
+		lamp.omni_range = 6.5
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 16.0
+		lamp.distance_fade_length = 8.0
+		batch.add_child(lamp)
 	if playable:
 		var body := StaticBody3D.new()
 		batch.add_child(body)
@@ -65,6 +83,10 @@ func rebuild(profile: Dictionary, sites: Array[Dictionary], library: RefCounted,
 		_settlement = host.course.settlement_cover
 		_settlement.append_array(weather_cover)
 	sources = next
+	offerings.clear()
+	for site in sites:
+		if site.kind == "chapel":
+			offerings.append(site.frame * Church.OFFERING)
 	add_child(batch)
 	return true
 

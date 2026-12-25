@@ -3,20 +3,16 @@ extends Node3D
 ## Site origins come from the drain, barrel aisle and breakable cell recipes.
 const Figures = preload("res://scripts/gen/depths_figures.gd")
 const Brain = preload("res://scripts/ai/island_brain.gd")
+const Routine := preload("res://scripts/ai/human_routine.gd")
 const TREE = preload("res://scripts/ai/depths.tres")
 const Sounds = preload("res://data/GameAudio.tres")
+const SILK_DRAG := 40.0
 const TRAITS := {
 	"rat": {"fear": "water", "prey": "primitive", "speed": 1.45, "reach": 0.78},
 	"mud": {"fear": "water", "prey": "stone", "speed": 0.83, "reach": 0.96},
 	"spider": {"fear": "fire", "prey": "water", "speed": 1.65, "reach": 1.12},
 	"guard": {"fear": "stone", "prey": "fire", "speed": 1.28, "reach": 1.15},
 }
-const TASKS := {
-	"drain": "Sluice   ·   Water + Ctrl to slip under the grate",
-	"cellar": "Cellar   ·   Touch the web with Fire",
-	"prison": "Prison   ·   Armor ram with an 8 m run-up",
-}
-const CLEARED := {"drain": "Sluice cleared", "cellar": "Web burned", "prison": "Cell opened"}
 
 var form := ""
 var actors: Array[Dictionary] = []
@@ -34,8 +30,6 @@ var _cooldown := 0.0
 var _burn := 0.0
 var _silk := StandardMaterial3D.new()
 var _crossing := 0.0
-var _notice := ""
-var _timer := 0.0
 
 
 func setup(points: Dictionary, depths: Node3D, bag: Node3D, ram_speed: float) -> void:
@@ -150,8 +144,6 @@ func _finish(site: String) -> void:
 		Sounds.play_at(self, "break_wall", gate.global_position)
 	gate.queue_free()
 	gates.erase(site)
-	_notice = CLEARED[site]
-	_timer = 2.4
 
 
 func _obstacles(delta: float) -> void:
@@ -166,6 +158,13 @@ func _obstacles(delta: float) -> void:
 	if gates.has("cellar"):
 		var p: Vector3 = _center - _sites.cellar
 		var touching := form == "fire" and absf(p.x) < 1.63 and absf(p.z) < 0.68 and p.y >= 0 and p.y < 2.3
+		if touching:
+			# The strands absorb the rebound along the web normal. Leave
+			# sliding along the silk and vertical motion unaffected.
+			var cage := _player.body.get_node("Slime") as SoftBody3D
+			var speed: float = _player.body.body_velocity().z
+			var absorbed := speed * (1.0 - exp(-SILK_DRAG * delta))
+			cage.apply_central_impulse(Vector3.FORWARD * absorbed * cage.total_mass)
 		_burn = move_toward(_burn, 1.0 if touching else 0.0, delta * 2.0)
 		_silk.emission_energy_multiplier = _burn * 3.0
 		if _burn >= 1.0:
@@ -176,7 +175,6 @@ func _physics_process(delta: float) -> void:
 	if _body_frame == Engine.get_physics_frames():
 		return
 	_clock += delta
-	_timer = maxf(0, _timer - delta)
 	_cooldown = maxf(0, _cooldown - delta)
 	_center = _player.body.body_center()
 	_obstacles(delta)
@@ -197,6 +195,10 @@ func _physics_process(delta: float) -> void:
 		var moving: bool = actor.state in ["hunt","flee","return"]
 		actor.model.position.y = absf(stride) * (.055 if moving else .012)
 		actor.model.rotation.x = -0.34 if actor.windup > 0 else 0.0
+		if actor.state == "rest":
+			actor.model.rotation.x = 0.24 + 0.035 * sin(_clock * 1.8)
+		elif actor.state == "meal":
+			actor.model.rotation.x = 0.13 * (1.0 + sin(_clock * 3.5))
 		for i in actor.legs.size():
 			actor.legs[i].rotation.x = stride * .32 * (1 if i%2 else -1) if moving else 0.0
 
@@ -231,7 +233,9 @@ func flee(actor: Dictionary, delta: float) -> void:
 
 func _repel(strength: float, actor: Dictionary, incoming: Vector3) -> void:
 	actor.away = -incoming
-	_bag.feedback.report(&"counter", _player.body.get_node("Slime"), actor.node, _center, -incoming, strength)
+	# Bites use reach rather than a weapon sweep. Approximate the facing surface.
+	var point: Vector3 = _center - incoming * _player.body.body_extent(-incoming)
+	_bag.feedback.report(&"counter", _player.body.get_node("Slime"), actor.node, point, -incoming, strength)
 	actor.recoil = 4.0 * strength
 	actor.state = "recoil"
 	actor.windup = 0.0
@@ -262,20 +266,8 @@ func hunt(actor: Dictionary, delta: float) -> void:
 func return_home(actor: Dictionary, delta: float) -> void:
 	actor.windup = 0.0
 	actor.state = "return" if actor.node.global_position.distance_to(actor.home) > .04 else "idle"
+	if actor.kind == "guard" and actor.state == "idle" and not cleared.has(actor.site):
+		actor.state = Routine.duty(_bag.terrain.weather.hour(), 0, 1)
+		if actor.state == &"patrol":
+			actor.node.rotation.y = sin(_clock * 0.62) * 0.84
 	_move(actor, actor.home, delta * actor.speed)
-
-
-func prompt() -> String:
-	if _timer > 0:
-		return "%s   ·   %d/3" % [tr(_notice), cleared.size()]
-	var nearest := ""
-	var distance := 6.0
-	for id in _sites:
-		var d := _center.distance_to(_sites[id])
-		if absf(_center.y - _sites[id].y) < 2.5 and d < distance:
-			nearest = id
-			distance = d
-	if nearest == "":
-		return ""
-	var title: String = CLEARED[nearest] if cleared.has(nearest) else TASKS[nearest]
-	return "%s   ·   %d/3" % [tr(title), cleared.size()]

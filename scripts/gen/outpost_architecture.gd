@@ -2,6 +2,7 @@ extends RefCounted
 
 ## Local metres. Each façade faces +Z. Repeated pieces share an instanced mesh and a weather response.
 const Batch = preload("res://scripts/environment/mesh_batch.gd")
+const Buildings := preload("res://scripts/pcg/settlement_buildings.gd")
 const TIMBER := "outpost_wood"
 const MASONRY := "outpost_masonry"
 const LAMP := "lamp"
@@ -17,9 +18,12 @@ const BRONZE := Color("b57c42")
 const DARK := Color("201a23")
 const EMBER := Color("ffb761")
 const EAVE := 1.9 / sqrt(2.0)
+const GATE_HOUSE_X := 2.45
 
 var frame := Transform3D.IDENTITY
+var buildings := Buildings.new()
 var weather_cover: Array[AABB] = []
+var curtain: Array[AABB] = []
 var _groups := {}
 var _shapes := {}
 var _random := RandomNumberGenerator.new()
@@ -112,6 +116,7 @@ func _tone(color: Color, variation := 0.12) -> Color:
 
 
 func attach(host: Node3D) -> void:
+	buildings.attach(host)
 	for key: String in _groups:
 		var group: Dictionary = _groups[key]
 		var material := _glow if group.family == LAMP else null
@@ -140,18 +145,56 @@ static func bind(host: Node3D, library: RefCounted, finish_prefix := "", extra_l
 				batch.layers |= extra_layers
 
 
-func _wall(at: Vector3, width: float, height: float, thickness: float, rows: int, stone := STONE) -> void:
+func _wall(at: Vector3, width: float, height: float, thickness: float, rows: int,
+		stone := STONE, facing := "block", opening := Rect2()) -> void:
 	var dy := height / rows
 	var count := maxi(1, roundi(width / (dy * 1.83)))
 	var dx := width / count
-	_put("box", at, Vector3(width - 0.026, height - 0.018, thickness * 0.88), DARK)
+	_wall_piece("box", at, Vector3(width - 0.026, height - 0.018, thickness * 0.88), DARK, opening)
 	for row in rows:
 		var x := -width * 0.5
 		for col in count + row % 2:
 			var w := dx * 0.5 if row % 2 and col in [0, count] else dx
 			var pos := at + Vector3(x + w * 0.5, (row + 0.5) * dy - height * 0.5, 0)
-			_put("block", pos, Vector3(w - 0.009, dy - 0.009, thickness * _random.randf_range(0.97, 1.04)), _tone(stone))
+			var depth := thickness * _random.randf_range(0.97, 1.04)
+			_wall_piece(facing, pos, Vector3(w - 0.009, dy - 0.009, depth), _tone(stone), opening)
 			x += w
+
+
+## Cut the backing, each stone and the solid wall on the same plane.
+## Draw depth and tint once per original stone so the gate keeps its seed.
+func _wall_piece(shape: String, at: Vector3, size: Vector3, color: Color, opening: Rect2) -> void:
+	if not opening.has_area():
+		_put(shape, at, size, color)
+		return
+	for part in _cut_wall(at, size, opening):
+		_put(shape, part.get_center(), part.size, color)
+
+
+func _cut_wall(at: Vector3, size: Vector3, opening: Rect2) -> Array[AABB]:
+	var bounds := AABB(at - size/2, size)
+	var area := Rect2(bounds.position.x, bounds.position.y, size.x, size.y)
+	var cut := area.intersection(opening)
+	if not cut.has_area():
+		return [bounds]
+	var parts: Array[AABB] = []
+	var strips := [
+		Rect2(area.position.x, area.position.y, size.x, cut.position.y - area.position.y),
+		Rect2(area.position.x, cut.end.y, size.x, area.end.y - cut.end.y),
+		Rect2(area.position.x, cut.position.y, cut.position.x - area.position.x, cut.size.y),
+		Rect2(cut.end.x, cut.position.y, area.end.x - cut.end.x, cut.size.y),
+	]
+	for strip: Rect2 in strips:
+		if strip.size.x > 0.001 and strip.size.y > 0.001:
+			parts.append(AABB(Vector3(strip.position.x, strip.position.y, bounds.position.z),
+					Vector3(strip.size.x, strip.size.y, size.z)))
+	return parts
+
+
+func _deck_wall(at: Vector3, size: Vector3, courses: int, opening := Rect2()) -> void:
+	_wall(at, size.x, size.y, size.z, courses, STONE, "block", opening)
+	for part in _cut_wall(at, size, opening):
+		curtain.append(frame * part)
 
 
 func _round_window(at: Vector3, radius: float, lit: bool) -> void:
@@ -168,21 +211,6 @@ func _round_window(at: Vector3, radius: float, lit: bool) -> void:
 		if i % 2 == 0:
 			_beam(p, p + v * radius, 0.027, 0.042, IRON, MASONRY)
 		_beam(p + v * radius * 0.58, p + next * radius * 0.58, 0.025, 0.04, BRONZE, MASONRY)
-
-
-func _window(at: Vector3, lit: bool, tall := false) -> void:
-	var height := 0.84 if tall else 0.63
-	_put("box", at, Vector3(0.49, height + 0.14, 0.067), DARK)
-	_put("box", at + Vector3.BACK * 0.039, Vector3(0.36, height, 0.025),
-			EMBER if lit else SLATE, LAMP if lit else MASONRY)
-	for side: int in [-1, 1]:
-		_put("box", at + Vector3(side * 0.208, 0, 0.058), Vector3(0.055, height + 0.12, 0.085), OAK, TIMBER)
-		_put("box", at + Vector3(0, side * (height * 0.5 + 0.04), 0.058), Vector3(0.54, 0.07, 0.15), EDGE, TIMBER)
-		for row in 3:
-			var y := height * (row / 3.0 - 0.5)
-			_beam(at + Vector3(-0.18 * side, y, 0.062), at + Vector3(0.18 * side, y + height / 3, 0.062),
-					0.018, 0.018, IRON, MASONRY)
-	_put("box", at + Vector3.BACK * 0.077, Vector3(0.03, height, 0.04), BEAM, TIMBER)
 
 
 func _door(canopy: bool) -> void:
@@ -211,100 +239,40 @@ func _door(canopy: bool) -> void:
 			_put("box", Vector3(side * 0.517, 1.409, 0.565), Vector3(0.078, 0.111, 0.107), IRON)
 
 
-func _facade(width: float, h: float, front: bool, door: bool, phase: int) -> void:
-	var tall := h > 3.1
-	var lower := 1.64 if tall else h
-	for side: int in [-1, 1]:
-		var x: float = (width * 0.5 - 0.065) * side
-		_put("box", Vector3(x, h * 0.5, 0.013), Vector3(0.15, h, 0.13), BEAM, TIMBER)
-		_beam(Vector3(x, lower - 0.57, 0.049), Vector3(x - side * 0.43, lower - 0.04, 0.049), 0.1, 0.1, OAK)
-		if not door:
-			_window(Vector3(side * width * 0.213, lower * 0.50, 0.045), (phase + side) % 3 == 0)
-	if door:
-		_door(not tall)
-		if not front:
-			_window(Vector3(0.738, 0.81, 0.048), true)
-			_lantern(Vector3(-0.738, 1.065, 0.286))
-	else:
-		_put("box", Vector3(0, lower * 0.5, 0.05), Vector3(0.12, lower, 0.125), OAK, TIMBER)
-	if tall:
-		_put("block", Vector3(0, lower, 0.067), Vector3(width + 0.18, 0.18, 0.23), BEAM, TIMBER)
-		var upper := (h + lower) * 0.5
-		for side: int in [-1, 1]:
-			_window(Vector3(side * 0.33, upper, 0.062), (phase + side) % 3 != 0, true)
-			_beam(Vector3(side * (width * 0.5 - 0.11), lower, 0.072),
-					Vector3(side * 0.60, h - 0.09, 0.072), 0.118, 0.122, BEAM)
-	_put("box", Vector3(0, h - 0.08, 0.045), Vector3(width + 0.19, 0.17, 0.215), BEAM, TIMBER)
-	for i in 5:
-		_put("box", Vector3((i - 2) * width * 0.205, h - 0.185, 0.095), Vector3(0.106, 0.14, 0.25), OAK, TIMBER)
+func _building(role: String, w: float, d: float, h: float, tint: Color, party := -1) -> Buildings.House:
+	return buildings.build(frame, role, _random.seed, Vector3(w, h, d), tint, party)
 
 
-func _roof(h: float, rise: float, variant: int) -> void:
-	var foot := h - 0.13
-	# Project the eaves, including the overhang beyond the wall collider.
-	weather_cover.append(frame * AABB(Vector3(-EAVE, foot + 0.045, -EAVE),
-			Vector3(2.0 * EAVE, 0, 2.0 * EAVE)))
-	var peak := foot + rise
-	var pitch := atan2(rise, EAVE)
-	var slope := Vector2(EAVE, rise).length()
-	_put("gable", Vector3(0, foot + rise * 0.5, 0), Vector3(EAVE * 2, rise, 2.31), LIME)
-	var base := frame
-	for side: int in [-1, 1]:
-		var tilt := Basis(Vector3.BACK, -side * pitch)
-		var middle := Vector3(EAVE * 0.5 * side, foot + rise * 0.5, 0)
-		_put("box", middle, Vector3(slope + 0.08, 0.132, EAVE * 2), DARK, MASONRY, tilt)
-		# Slate courses overlap uphill. Offset the short end pieces on alternating rows.
-		var rows := ceili(slope / 0.236)
-		var step := slope / rows
-		for row in rows:
-			var z := -EAVE
-			for col in 9 + row % 2:
-				var width := EAVE * 2 / 9.0
-				if row % 2 and col in [0, 9]:
-					width *= 0.5
-				var offset := Vector3(side * (slope * 0.5 - (row + 0.5) * step), 0.091, z + width * 0.5)
-				_put("box", middle + tilt * offset, Vector3(step + 0.022, 0.05, width - 0.006),
-						_tone(SLATE, 0.17), MASONRY, Basis(Vector3.BACK, -side * (pitch - 0.115)))
-				z += width
-		_put("box", Vector3(side * EAVE, foot, 0), Vector3(0.12, 0.145, EAVE * 2 + 0.14), EDGE, TIMBER)
-		frame = base * Transform3D(Basis(Vector3.UP, PI if side < 0 else 0), Vector3(0, h, side * 1.16))
-		for edge: int in [-1, 1]:
-			_beam(Vector3(edge * (EAVE + 0.05), -0.18, 0.18), Vector3(0, rise - 0.08, 0.18), 0.19, 0.15, BEAM)
-			_beam(Vector3(edge * (EAVE + 0.05), -0.12, 0.265), Vector3(0, rise, 0.265), 0.055, 0.052, EDGE)
-			_beam(Vector3(edge * 0.64, 0, 0.065), Vector3(0, rise * 0.56, 0.065), 0.098, 0.092, BEAM)
-		_put("box", Vector3(0, rise * 0.39, 0.062), Vector3(0.12, rise * 0.78, 0.116), BEAM, TIMBER)
-		_put("box", Vector3(0, rise - 0.086, 0.208), Vector3(0.09, 0.546, 0.1), BEAM, TIMBER)
-		_put("cap", Vector3(0, rise + 0.19, 0.208), Vector3(0.141, 0.12, 0.141), BRONZE)
-		_window(Vector3(0, 0.51, 0.122), variant % 3 == 0)
-		frame = base
-	_put("box", Vector3(0, peak + 0.073, 0), Vector3(0.17, 0.14, 2.93), IRON)
-	if variant % 3 != 1:
-		var stack := Vector3(-0.57 if variant % 2 else 0.57, peak - 0.52, -0.52)
-		_wall(stack, 0.34, 1.65, 0.38, 9)
-		for j in 8:
-			_put("box", stack + Vector3.UP * ((j - 3.5) * 0.183), Vector3(0.348, 0.013, 0.393), BEAM)
-		_put("block", stack + Vector3.UP * 0.83, Vector3(0.46, 0.14, 0.48), ASH)
-		_put("shaft", stack + Vector3.UP * 1.01, Vector3(0.235, 0.27, 0.235), BEAM)
+func _pitch(model: Buildings.House, rise: float, wall: Color, cover: Color, crosswise := false) -> void:
+	var w := model.room.depth if crosswise else model.room.width
+	var d := model.room.width if crosswise else model.room.depth
+	var h := model.room.height
+	var turn := Basis(Vector3.UP, PI/2) if crosswise else Basis.IDENTITY
+	model.pitched(w, d, h, rise, wall, cover, turn)
+	var span := Vector3(w + 0.58, 0, d + 0.64)
+	weather_cover.append(frame * Transform3D(turn, Vector3.UP * (h + 0.11)) * AABB(-span/2, span))
 
 
 func house(at: Vector3, height: float, variant: int, tower := false) -> void:
-	var tint := _tone(LIME, 0.10)
-	var house_frame := Transform3D(Basis.IDENTITY, at)
-	frame = house_frame
-	_put("box", Vector3.UP * height * 0.5, Vector3(1.92, height, 2.3), tint)
-	for face in 4:
-		var front := face % 2 == 0
-		var rot := Basis(Vector3.UP, face * PI * 0.5)
-		frame = house_frame * Transform3D(rot, rot.z * (1.15 if front else 0.96))
-		var width := 1.92 if front else 2.3
-		_wall(Vector3(0, 0.19, 0), width, 0.38, 0.14, 2)
-		var entrance := (1 if at.x < 0 else 3) if absf(at.x) > 5 else 0
-		_facade(width, height, front, face == entrance, face + variant)
-	frame = house_frame
+	# Doors on the outer rows face the street. The gate pair must turn away
+	# from the palisade. Keep the original footprint and north-south ridge.
+	var across := absf(at.x) > 5
+	var yaw := -signf(at.x) * PI/2 if across else (PI if at.z > -2 and at.x else 0.0)
+	frame = Transform3D(Basis(Vector3.UP, yaw), at)
+	var size := Vector3(2.3, height, 1.92) if across else Vector3(1.92, height, 2.3)
+	var model := buildings.build(frame, "bell" if tower else "deck",
+			hash([_random.seed, variant]), size, _tone(LIME, 0.1))
 	if tower:
 		_belfry(height)
 	else:
-		_roof(height, 1.77 + 0.235 * (variant % 4), variant)
+		var rise := 1.77 + 0.235 * (variant % 4)
+		model.pitched(1.92, 2.3, height, rise, LIME, SLATE, frame.basis.inverse())
+		if variant % 3 != 1:
+			var stack := Vector3(-0.57 if variant % 2 else 0.57, height + rise - 0.52, -0.52)
+			model.add("chimney", frame.basis.inverse() * stack, Vector3(0.72, 1, 0.72))
+		weather_cover.append(frame * model.porch_cover)
+		var span := Vector3(2.5, 0.0, 2.94)
+		weather_cover.append(AABB(at + Vector3.UP * height - span/2, span))
 	frame = Transform3D.IDENTITY
 
 
@@ -328,9 +296,11 @@ func _pinnacle(at: Vector3, height: float) -> void:
 	_put("cap", at + Vector3.UP * (height + 0.14), Vector3(0.094, 0.096, 0.094), BRONZE)
 
 
-func _belfry(h: float) -> void:
+func _belfry(h: float, back_against_gable := false) -> void:
 	var base := frame
-	_wall(Vector3.UP * (h + 0.73), 1.98, 1.56, 2.27, 7)
+	var drum := buildings.shell(base, "belfry")
+	drum.render = STONE
+	drum.light = "rose_light"
 	var slab := Vector3(2.31, 0.19, 2.53)
 	for y in [h, h + 1.51, h + 3.86]:
 		_put("block", Vector3.UP * y, slab, ASH)
@@ -339,7 +309,10 @@ func _belfry(h: float) -> void:
 		var rot := Basis(Vector3.UP, i * PI * 0.5)
 		frame = base * Transform3D(rot, rot.z * 1.065)
 		var wall_face := 2.27 / 2.0 if i % 2 == 0 else 1.98 / 2.0
-		_round_window(Vector3(0, h + 0.72, wall_face - 1.065 + 0.042), 0.45, true)
+		var half := 0.99 if i % 2 == 0 else 1.135
+		drum.frame = Transform3D(rot, rot.z * wall_face)
+		var lights := [] if back_against_gable and i == 2 else [0.0]
+		drum._strip(-half, half, h, h + 1.51, lights, h + 0.72, Vector2.ONE * 1.03)
 		_arch(Vector3(0, h + 2.4, 0), 0.767, 0.19, 0.2, ASH)
 		_put("block", Vector3(0.92, h + 2.68, 0.065), Vector3(0.36, 2.48, 0.36), STONE)
 		for side: int in [-1, 1]:
@@ -417,14 +390,15 @@ func gate() -> void:
 			_put("block", Vector3(side * (start + width / 2), y + 0.107, 0),
 					Vector3(width, 0.214, 0.694), _tone(STONE))
 	_put("block", Vector3(0, 3.87, 0), Vector3(2.90, 0.29, 0.65), STONE)
-	_put("gable", Vector3(0, 4.627, 0), Vector3(2.86, 1.43, 0.65), STONE)
+	var crest := buildings.shell(frame.translated_local(Vector3.BACK * 0.325), "gate_rose")
+	crest.add("panel", Vector3(0, 4.063, -0.325), Vector3(0.66, 0.302, 0.65), STONE)
+	crest.rose_head(1.43, 3.912, 1.43, 4.544, 0.66, STONE, 0.65)
 	var eave := Vector3(1.59, 3.84, 0.555)
 	weather_cover.append(frame * AABB(Vector3(-eave.x, eave.y, -eave.z), Vector3(2.0 * eave.x, 0, 2.0 * eave.z)))
 	for side: int in [-1, 1]:
 		_beam(Vector3(eave.x * side, eave.y, 0), Vector3(0, 5.41, 0), 0.18, 2.0 * eave.z, SLATE, MASONRY)
 		_beam(Vector3(1.53 * side, 3.77, 0.477), Vector3(0, 5.29, 0.477), 0.075, 0.09, ASH, MASONRY)
 	_pinnacle(Vector3(0, 5.435, 0), 0.55)
-	_round_window(Vector3(0, 4.65, 0.415), 0.238, false)
 	_arch(Vector3(0, 2.30, 0), 0.937, 0.189, 0.97, STONE, 12)
 	_arch(Vector3(0, 2.30, 0.46), 1.081, 0.128, 0.19, IRON, 12)
 	_arch(Vector3(0, 2.30, 0.48), 1.201, 0.166, 0.21, ASH, 12)
@@ -485,16 +459,18 @@ func deck(center: Vector3, size: Vector3, city: bool) -> void:
 		frame.origin = Vector3(side * (half + 1.87) * 0.5, 0, 0)
 		_palisade(half - 1.87, 1.61, true)
 		if city:
-			_wall(Vector3(0, 1.29, -0.155), half - 1.87, 2.58, 0.318, 10)
+			var opening := Buildings.House.GATE_LIGHT.grow(Buildings.House.GATE_TRIM)
+			opening.position.x += side * GATE_HOUSE_X - frame.origin.x
+			_deck_wall(Vector3(0, 1.29, -0.155), Vector3(half - 1.87, 2.58, 0.318), 10, opening)
 		frame = Transform3D(Basis(Vector3.UP, side * PI / 2), Vector3(side * (half - 0.094), 0, back / 2))
 		_palisade(-back, 1.16, false)
 		if city:
-			_wall(Vector3(0, 1.4, 0), -back, 2.8, 0.33, 11)
+			_deck_wall(Vector3(0, 1.4, 0), Vector3(-back, 2.8, 0.33), 11)
 		frame = Transform3D.IDENTITY
 	frame.origin.z = back + 0.1
 	_palisade(size.x, 1.16, false)
 	if city:
-		_wall(Vector3(0, 1.4, 0), size.x, 2.8, 0.33, 11)
+		_deck_wall(Vector3(0, 1.4, 0), Vector3(size.x, 2.8, 0.33), 11)
 	frame = Transform3D.IDENTITY
 
 

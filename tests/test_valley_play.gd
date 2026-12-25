@@ -82,8 +82,17 @@ func _run() -> void:
 ## passage can put a pickup behind a wall even when its origin is in range.
 func _supplies() -> void:
 	var bag: Node3D = _island.course.resources
-	var expected := ["grain", "flour", "mill_amber", "mushroom", "oil_fruit", "clay", "fired_shell",
+	var expected := ["grain", "flour", "mill_amber", "oatcake", "mycelium", "mushroom", "oil_fruit", "clay", "fired_shell",
 			"stone", "mushroom", "grain", "clay", "fired_shell", "stone"]
+	var family = _island.course.colony
+	var wild: Dictionary = _island.valley_region.cover.harvest
+	_check("near" in wild.values() and "chia" in wild.values(), "renewable fruit and seeds")
+	for source: String in wild.values():
+		var habitat: Dictionary = family.catalog.habitats[source]
+		var outputs: Dictionary = family.catalog.harvests[habitat.harvest_id].outputs
+		for kind: String in outputs:
+			for i in int(outputs[kind]):
+				expected.append(kind)
 	var picked := 0
 	for item in bag.loose.duplicate():
 		var p: Vector3 = item.global_position
@@ -224,6 +233,7 @@ func _cover_contacts(region: Node3D) -> void:
 		var bounds := Plan.cell_bounds(key)
 		var masks: Array[Dictionary] = region.cover._masks(_island.pcg_plan, bounds)
 		var poses: Dictionary = region.cover.placements(_world, key, bounds.position, masks, {})
+		_tree_contacts(host, poses, bounds.position)
 		var batch: MultiMesh
 		var species: String
 		var index := 0
@@ -253,6 +263,56 @@ func _cover_contacts(region: Node3D) -> void:
 	_check(shapes.size() == region.cover.Flora.STONES.size() and solids == batches and solids > 0,
 			"one exact collider per tree or rock")
 	print("VALLEY cover_bodies=", solids, " rock_variants=", shapes.size())
+
+
+func _tree_contacts(host: Node3D, poses: Dictionary, corner: Vector2) -> void:
+	var recipes = _island._material_library.get_meta(&"mainland_trees")
+	var expected := {}
+	var contacts := {}
+	for id in ["oak", "pine"]:
+		for pose: Transform3D in poses[id]:
+			var at := corner + Vector2(pose.origin.x, pose.origin.z)
+			for part: Dictionary in recipes.get_parts(id, hash(at)):
+				if not expected.has(part.mesh):
+					expected[part.mesh] = []
+				expected[part.mesh].append(pose)
+				if part.lod_role == "trunk":
+					contacts[pose.origin] = [pose, part.levels.back()]
+	var trees := host.get_node_or_null("Trees")
+	if trees:
+		for node in trees.get_children():
+			if node is MultiMeshInstance3D:
+				var batch: MultiMesh = node.multimesh
+				var group: Array = expected.get(batch.mesh, [])
+				_check(group.size() == batch.instance_count, "shared recipe batch")
+				if RenderingServer.get_rendering_device():
+					for i in group.size():
+						_check(batch.get_instance_transform(i).is_equal_approx(group[i]), "tree pose")
+				expected.erase(batch.mesh)
+			elif node is StaticBody3D:
+				var origin: Vector3 = node.position
+				_check(contacts.has(origin), "one body per trunk")
+				if not contacts.has(origin):
+					continue
+				var pose: Transform3D = contacts[origin][0]
+				var proxy: ArrayMesh = contacts[origin][1]
+				if proxy.has_meta(&"trunk_capsule"):
+					_check(node.get_child_count() == 1, "single mature oak contact")
+					for collider: CollisionShape3D in node.get_children():
+						var center: Vector3 = proxy.get_meta(&"trunk_center")
+						_check(pose.translated_local(center).is_equal_approx(node.transform * collider.transform),
+								"mature oak capsule pose")
+						_check(collider.shape == proxy.get_meta(&"trunk_capsule"), "shared oak capsule")
+					contacts.erase(origin)
+					continue
+				var count := 0
+				for collider: CollisionShape3D in node.get_children():
+					_check(pose.is_equal_approx(node.transform * collider.transform), "wood pose")
+					_check(collider.shape in proxy.get_meta(&"wood_contacts"), "shared wood proxy")
+					count += collider.shape.get_faces().size()
+				_check(count == proxy.get_faces().size(), "all wood triangles retained")
+				contacts.erase(origin)
+	_check(expected.is_empty() and contacts.is_empty(), "all tree parts and trunk contacts present")
 
 
 ## Match all stationary load-bearing pieces to the physical triangles in
@@ -285,7 +345,7 @@ func _structures(region: Node3D) -> void:
 				faces += triangles.size() / 3
 				bodies += 1
 			elif node is MultiMeshInstance3D and node.get_meta("surface") != "lamp" \
-					and not node.name.ends_with("_step"):
+					and not node.name.ends_with("_step") and node.name != "outpost_masonry_ironwork":
 				var batch: MultiMesh = node.multimesh
 				var animated: Dictionary = moving.get(batch, {})
 				var shape := batch.mesh.get_faces()

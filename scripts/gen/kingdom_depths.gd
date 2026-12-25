@@ -8,6 +8,11 @@ const DARK_WATER := Color("215054")
 const JADE := Color("61efcd")
 const INLAY := "inlay"
 const FLOOR_Y := 0.83
+const VAULT_SCALE := 0.56
+const DAIS_STEPS := 4
+const DAIS_RISE := 0.33
+const DAIS_COURSE := 0.38
+const DAIS_TOP := 0.18 + (DAIS_STEPS - 1) * DAIS_RISE + DAIS_COURSE / 2
 var lamps: Array[Vector3] = []
 var pickups: Array[Dictionary] = []
 var encounters := {}
@@ -255,8 +260,8 @@ func _prison() -> void:
 func _sanctuary() -> void:
 	_lot(10.64, -2.92, FLOOR_Y)
 	pickups.append({"kind": "oil_fruit", "at": frame * Vector3(0, 1.86, 2.4)})
-	for i in 4:
-		_round(Vector3.UP * (0.18 + i * 0.33), 10.1 - i * 1.31, 0.38, SHALE if i % 2 else BASALT)
+	for i in DAIS_STEPS:
+		_round(Vector3.UP * (0.18 + i * DAIS_RISE), 10.1 - i * 1.31, DAIS_COURSE, SHALE if i % 2 else BASALT)
 	var base := frame
 	for i in 12:
 		var turn := Basis(Vector3.UP, (i + 0.5) * TAU / 12)

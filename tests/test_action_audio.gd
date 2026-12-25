@@ -21,6 +21,7 @@ func _run() -> void:
 	var menu := course.get_node("SlimePhysics/Overlay")
 	menu.find_child("AudioPanel", true, false).pressed.emit()
 	var editor := menu.get_node("AudioEditor") as Control
+	_check("gm_mix", not has_group(&"audio_focus_menu") and audio.get_node("Music").bus == &"Music")
 	_check("menu_audio", _heard.count("ui_open") == 1 and _heard.has("ui_select"))
 	var recording := "--record" in OS.get_cmdline_user_args()
 	if recording:
@@ -36,9 +37,17 @@ func _run() -> void:
 	_check("clay", bag.collect_item(clay) and not bag.collect_item(clay) and _heard.count("pick_clay") == 1)
 	_check("fruit", bag.collect_item(fruit) and _heard.count("pick_fruit") == 1)
 	await _key(KEY_B)
+	var ambience := AudioServer.get_bus_index(&"Ambience")
+	var motion := AudioServer.get_bus_index(&"Motion")
+	await _ticks(ceili(0.55 * Engine.physics_ticks_per_second))
+	_check("inventory_mix", is_equal_approx(AudioServer.get_bus_volume_db(ambience), -3.0)
+			and is_equal_approx(AudioServer.get_bus_volume_db(motion), -6.0))
 	hud._move_item(hud._slots[0], hud._slots[1])
 	hud._move_item(hud._slots[1], hud._slots[2])
 	await _key(KEY_B)
+	await _ticks(ceili(0.55 * Engine.physics_ticks_per_second))
+	_check("close_mix", is_zero_approx(AudioServer.get_bus_volume_db(ambience))
+			and is_zero_approx(AudioServer.get_bus_volume_db(motion)))
 	for id in ["pack_move", "pack_swap", "pack_open", "pack_close", "pick_fruit"]:
 		_check("sort_" + id, _heard.count(id) == 1)
 	_check("release", bag.release_last() and _heard.count("spit") == 1)

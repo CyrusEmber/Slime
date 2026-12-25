@@ -74,15 +74,15 @@ func _forms(state: Node3D, audio: Node) -> void:
 	var point: Vector3 = state.checkpoint + Vector3.UP * 0.4
 	state.spawn("primitive", point)
 	state.rebuild_body()
-	_check("no_false_shift", not state.request_form("primitive") and not state.request_form("water")
+	_check("no_false_shift", not state.debug_form("primitive") and not state.debug_form("water")
 			and not _heard.has("shift_primitive") and not _heard.has("shift_water"))
-	_check("fire", state.request_form("fire") and _heard.count("shift_fire") == 1)
+	_check("fire", state.debug_form("fire") and _heard.count("shift_fire") == 1)
 	await _ticks(35)
 	_check("burn", blaze.playing and _heard.count("shift_fire") == 1)
-	_check("stone", state.request_form("stone") and _heard.count("shift_stone") == 1)
+	_check("stone", state.debug_form("stone") and _heard.count("shift_stone") == 1)
 	await _ticks(34)
 	_check("cooled", not blaze.playing)
-	_check("gel", state.request_form("primitive") and _heard.count("shift_primitive") == 1)
+	_check("gel", state.debug_form("primitive") and _heard.count("shift_primitive") == 1)
 	await _ticks(30)
 
 
@@ -151,12 +151,9 @@ func _other_forms(course: Node3D, state: Node3D) -> void:
 	state.unlock_variant("resonance", "stone")
 	state.water_learned = true
 	state.water_amount = state.evolution.capacity
-	for i in int(state.evolution.berry_cost):
-		var berry: Node = course.resources.add_item("berry", state.body.body_center())
-		course.resources.collect_item(berry)
 	_heard.clear()
 	for form in ["water", "stone", "resonance", "rock", "primitive"]:
-		_check("change_" + form, state.request_form(form) and _heard.count("shift_" + form) == 1)
+		_check("change_" + form, state.debug_form(form) and _heard.count("shift_" + form) == 1)
 		await _ticks(3)
 	state.spawn("stone", Vector3(0, -12, 0))
 	await _ticks(38)

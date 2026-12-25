@@ -53,9 +53,7 @@ func _run() -> void:
 func _learn_water() -> void:
 	if DisplayServer.get_name() == "headless":
 		root.size = Vector2i(1280, 720)
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := _start_at_den()
 	await _ticks(35)
 	route = entry.get_node("Islet").course
 	state = route.player_state
@@ -99,24 +97,21 @@ func _learn_water() -> void:
 		await _go(where.x, where.z)
 		await _press(&"cargo_collect")
 		_check("retry_gel", _count("gel") == 1 and state.form_id == "primitive")
-	await _press(&"cargo_eat")
-	_check("digested", state.gel_time_left > 0 and _count("berry") == 1)
-	await _go(8.9, 1.35)
-	await _ticks(180)
-	_check("filled", state.water_amount == state.evolution.capacity)
-	var start := Engine.get_physics_frames()
 	await _go(4.0, 1.35)
-	await _go(0, 1.25)
-	print("walk_s=", float(Engine.get_physics_frames() - start) / Engine.physics_ticks_per_second,
-			" remaining=", state.water_amount, " gel_s=", state.gel_time_left)
+	await _go(0, 3.8)
+	await _go(-1.88, 3.78)
 	await _shot("return")
-	await _key(KEY_B)
-	var hud := route.get_node("InventoryHUD")
-	await _click_control(hud._grid.get_child(4))
+	await _press(&"cargo_collect")
+	var menu = state.station.menu
+	_check("station_open", menu.visible)
+	await _click_control(menu._tabs.water)
 	await _shot("preview_water")
-	await _click_control(hud._confirm)
+	await _press(&"cargo_collect")
 	await _ticks(30)
-	_check("assimilated", state.water_learned and state.form_id == "water" and bag.carried.is_empty())
+	_check("assimilated", state.water_learned and state.form_id == "water" and _count("berry") == 1)
+	await _press(&"cargo_eat")
+	await _ticks(25)
+	_check("restore_volume", is_equal_approx(state.volume_ratio, 1.0) and bag.carried.is_empty())
 
 
 func _click_control(control: Control, drop: Control = null) -> void:

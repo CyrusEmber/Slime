@@ -97,8 +97,11 @@ func _run() -> void:
 	_check(mill.grinding == 0 and cue.visible and cue.text == "Q", "bare key for voluntary feed")
 	await _press("cargo_release")
 	_check(mill.grinding > 0 and not cue.visible, "quiet while grinding")
+	var cakes := bag.loose.filter(func(item): return item.kind == "oatcake")
+	_check(cakes.size() == 1 and cakes[0] == mill.get_parent().get_node("Croft").supplies.oatcake,
+			"household stock separate from grinder")
 	await _wait(160)
-	_check(bag.loose.filter(func(item): return item.kind == "oatcake").size() == 1, "single cake")
+	_check(bag.loose.filter(func(item): return item.kind == "oatcake" and item not in cakes).size() == 1, "single cake")
 	await _press("cargo_collect")
 	_check(bag.select_items({"oatcake": 1}).size() == 1, "collect cake")
 	var before: float = state.volume_ratio

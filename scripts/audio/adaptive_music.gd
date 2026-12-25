@@ -31,6 +31,7 @@ var _fade := 1.0
 
 
 func begin(spawn: Vector3) -> void:
+	bus = &"Music"
 	score = JSON.parse_string(FileAccess.get_file_as_string("res://assets/music/wanderer.json"))
 	ensemble.stream_count = score.tracks.size()
 	for i in ensemble.stream_count:

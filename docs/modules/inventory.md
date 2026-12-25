@@ -23,6 +23,16 @@ owner_files:
   - scripts/slime_forms/forage_view.gd
   - scripts/slime_forms/survival_catalog.gd
   - scripts/slime_forms/survival_crops.gd
+  - scripts/slime_forms/survival_journal.gd
+  - scripts/slime_forms/survival_snapshot.gd
+  - scripts/slime_forms/survival_slot.gd
+  - scripts/slime_forms/start_menu.gd
+  - scripts/slime_forms/menu_island.gd
+  - scripts/slime_forms/ember_coast.gd
+  - scripts/slime_forms/ember_family.gd
+  - scripts/slime_forms/ember_type.gd
+  - scripts/slime_forms/survival_world.gd
+  - scripts/slime_forms/saved_weather.gd
   - scripts/slime_forms/body_processing.gd
   - scripts/slime_forms/homestead.gd
   - scripts/slime_forms/garden_view.gd
@@ -60,17 +70,38 @@ physics because the cargo is inside the body.
 
 The survival course enables eight fixed positions in `resources.space_bag` before building the HUD. B shows these silver slots next to the player grid. Each item stays in exactly one bag. `exchange_space_item` checks incoming capacity after accounting for the outgoing item, then updates the load once. Only `carried` feeds player physics, recipes and death drops. Run `./verify.ps1 space_bag form_inventory phase_two_inventory survival_transactions`.
 
-F5 in the editor opened by `run-slime.bat` starts at the west terrace den in `play_test`. In survival the teleport and test drop shortcuts are disabled.
+F5 in the editor opened by `run-slime.bat` starts `play_test`. In survival the teleport and test drop shortcuts are disabled.
 
-Before the first crossing, take a Sunberry on the left. Look for chia near the lake on the right. Q releases a carried seed. Three uninterrupted simulation seconds in water turn a loose seed into one edible chia gel. Picking it up early resets soaking. C eats the displayed gel even at full volume. Carrying or building with it leaves digestion inactive. During the 24-second meal, refill in the lake and inspect the fixed core with B. X still controls splitting. See [Water learning](forms.md) for costs.
+### Survival journal
+
+The playable title and window display **Slime** in both languages. The internal project identifier stays unchanged to preserve `user://`. A separate viewport runs a fixed nursery island with the gameplay terrain, Crest sea and Ember sunset renderer. The sun stays at dusk while the wind, clouds and waves advance. The island has no player or storage. Its juveniles use the same household limit, companion materials, behaviour tree, social invitations and play decisions as survival. Their actions are independent of save progress.
+
+While choosing a slot, the survival island stays paused. Entry frees the title viewport and restores the gameplay sun and cloud shadows. Run `./verify.ps1 living_title nursery island_lighting survival_journal` to observe the nursery and check the handoff.
+
+The start menu pauses the island. Continue loads the most recently saved valid slot. Select save opens any available slot. New game creates a checkpoint in the chosen slot and requires confirmation before replacing existing data. Exiting the menu leaves all slots untouched. Language, game volume and camera sensitivity are shared across slots.
+
+F9 pauses survival and opens the journal. Save now writes the active slot, as do the 60-second active play timer, normal window close and return to the menu or region editor. The nine goals can be met in any order. Taking a delivered berry does not undo that milestone. Completing every goal leaves the island playable.
+
+The three files are `user://survival.save`, `user://survival_2.save` and `user://survival_3.save`. Each holds a versioned JSON checkpoint with an integrity digest. Save validates a temporary file before rotating the prior valid copy to `.bak`. Slot 1 can read the original journal, using file modification time for sorting and fresh defaults for missing world state.
+
+Continue rebuilds both bags and their slot order, player location and view, den and placed facilities, supplies, crops, kiln, residents, traveling cargo, learned forms, mill culture and resonance progress. The world record includes time and weather, wild resources, drops, harvested plots, site visits, production and guard progress. Destruction, ongoing body processing and transient effects reset. No offline growth is simulated.
+
+Region trials, scripted replays and headless checks skip the live slot. Run `./verify.ps1 survival_journal` for an isolated round trip, corruption recovery, language switching and replacement.
+
+Before the first crossing, take a Sunberry on the left. Look for chia near the lake on the right. Q releases a carried seed. Three uninterrupted simulation seconds in water turn a loose seed into one edible chia gel. Picking it up early resets soaking. C eats the displayed gel even at full volume. Carrying or building with it leaves digestion inactive. For first Water evolution, carry one uneaten gel to the home station and press E. X still controls splitting. See [Water learning](forms.md) for costs.
 
 1. Cross the narrow gap as Water with W and Ctrl. E gathers clay on the left and sunberries on the right. C digests one nearby or carried berry. Return with S and Ctrl. The left lane beyond the breakable wall also has berries.
 2. Near the kiln press G to fire clay and E to take the shell. Use V at the nest to install it, then V to leave one carried berry. The resident feeds itself.
-3. At 120 volume press X at the den to raise the limit to 180. X previews a split, X confirms and N postpones. The leader can raise three residents. All stay at home. Each receives 35 volume and must leave at least 75 for the parent.
+3. At 120 volume press X at the den to raise the limit to 180. X previews a split, X confirms and N postpones. The leader can raise three residents. Each receives 35 volume and must leave at least 75 for the parent.
+4. I cycles [adult companions](../design/main-loop.md#第一次分裂与同伴分工) at the original den. E prioritizes nearby loot and passes ordinary overflow to a nearby companion. With no pickup in reach, E retrieves the last item subject to normal capacity. All ordinary adults have one slot. The space bag remains separate.
 
 Guidance ends after the first birth. Press X for subsequent births. Children take turns at the bowl. The one that just ate yields to hungry siblings for ten seconds. A meal already in the pool is eaten in small bites. Once all residents reach their growth limit, the bowl shows “Fully grown” and V leaves carried berries untouched.
 
-On the survival terrace, turn left from spawn and look past the nest. The bush grows one berry every 30 seconds after harvest. A nearby rabbit alternates late and early starts. Approach before it finishes eating to scare it back into its burrow. A grown resident automatically brings a berry to the empty leaf. E collects it through normal bag checks, then C can eat it. A full bag leaves the reserve untouched.
+Snapshots store the traveling adult's birth index and up to one item. Verify with `./verify.ps1 companion_outing survival_journal`.
+
+On the survival terrace, turn left from spawn and look past the nest. The bush grows one berry every 30 seconds after harvest. A nearby rabbit alternates late and early starts. It can also eat ordinary loose berries settled near the burrow. A pursuing fox can interrupt its bite without consuming the fruit. Approach before it finishes eating to scare it back into its burrow. Without a sac, the oldest adult brings one berry to the empty leaf. E collects it through normal bag checks, then C can eat it. A full bag leaves the reserve untouched.
+
+Home workers prefer the original sac and dish, otherwise the closest placed sac or dish within six metres of the den. Storage limits apply. A delivery keeps the same pickup in its source until arrival. Taking it or filling the dish cancels service. Only berries from the sac supply the empty bowl or nutrient pool while juveniles remain. The player’s bags are never used. Verify with `./verify.ps1 home_berry_care homestead`.
 
 Tune rabbit movement under `data/phase_three.json#foraging`. The two original patches refill every 12 seconds up to six loose berries including releases and death drops. Exclude the contested fruit, transport, leaf and fruit still on independently regrowing plants. Pod delivery follows the harvest through storage, milling and mixing. Entering the den or successfully depositing the harvest in the bowl or pool grants credit once.
 
@@ -86,7 +117,7 @@ Each actor owns one `oil_reaction.gd` instance configured from `catalog.oil_reac
 
 ### Settlement discovery
 
-The six valley sites, including the harbour pier, share one world-space key in play. Preview creates no key. Inside the site, hide the controls card and routine colony tutorial. Preserve explicit confirmations, notifications and vital status. Outside the site, resume the existing HUD. Use the current keyboard binding with no instruction, progress message, solution, item name or reward text. The mechanics below are implementation notes.
+The six valley sites, including the harbour pier, share one world-space key in play. Preview creates no key. Survival play omits automatic objectives, control lists and instructional banners everywhere, including trials. Keep player-requested confirmations, action errors, save failures and vital status. A valley interaction shows only the current keyboard binding with no instruction, progress message, solution, item name or reward text. The mechanics below are implementation notes.
 
 The nearest reachable pickup takes priority only if it fits. Use the same range, sight line and capacity checks as collection. For a kiln or mill, preview the last cargo item’s actual release path and velocity and check the receiver. Show the jump key only on the seam and the back key only while hooked at the pier facing the crane. Contact and stepping interactions need no key. The workshop animations convey progress. Keep ingredient descriptions free of instructions.
 
@@ -118,7 +149,7 @@ Use E to take one ripe item. Wheat grows by the ramp, chia near the return route
 | Carry a chia seed for three simulation seconds | Gel, including during travel |
 | Turn or tumble with pulp and flour, or gel and mycelium | Mash (40 points) or substrate |
 
-Processing uses relative cargo motion. While rolling on the ground, grinding combines surface roll with sliding between the stone and its ingredients. Only the strongest pair counts per step, capped by horizontal travel and weighted by proximity. Each mixing batch measures turns during continuous travel, capped at one revolution per second. Slowing to 0.45 m/s or less resets its heading. No processing action is required. Processing and digestion continue in all menus. A different form suspends work. Losing a selected ingredient or tool cancels its batch.
+Processing uses relative cargo motion. While rolling on the ground, grinding combines surface roll with sliding between the stone and its ingredients. Only the strongest pair counts per step, capped by horizontal travel and weighted by proximity. Each mixing batch measures turns during continuous travel, capped at one revolution per second. Slowing to 0.45 m/s or less resets its heading. No processing action is required. Processing and digestion continue in the bag and build menus and pause in the survival journal. A different form suspends work. Losing a selected ingredient or tool cancels its batch.
 
 - V installs a fired shell. V deposits one whole berry or one pulp batch in an empty shell, even before lining the nest.
 - H at the den spends one gel to line the nest. The following improvements are independent.
@@ -128,13 +159,13 @@ Processing uses relative cargo motion. While rolling on the ground, grinding com
 
 ### Free placement
 
-M opens Build while simulation continues. Build, inventory and F3 menus are mutually exclusive. They reserve the pointer for UI without stopping movement, fire damage or AI. Click a row or press 1–8 to select a campfire, gel nest, storage sac, mushroom bed, feeding bowl, nutrient pool, bounce pad or nap mat.
+M opens Build while simulation continues. Build, inventory, the form station and F3 menus are mutually exclusive. They reserve the pointer for UI without stopping movement, fire damage or AI. Click a row or press 1–8 to select a campfire, gel nest, storage sac, mushroom bed, feeding bowl, nutrient pool, bounce pad or nap mat.
 
 The panel shows the selected facility's use and updates the carried / required count from the backpack. A missing gel nest is shown even when the cursor is over the panel or the ground is blocked. The pool upgrades a placed bowl. Both nursery items cost one gel each and must be within 6 m of the original den. Children use them on their own. Run `./verify.ps1 nursery` for a three-child replay.
 
 Point at dry, flat ground within 6 m of the player. Green means available. Red displays the blocking reason. Click or press Enter to place repeatedly. M, Esc or right click closes Build. Payment occurs only on successful placement.
 
-Each placed nest allows splitting and unlocks menu upgrades. Point the pool preview at a placed bowl to upgrade it in place and retain its food. The original den still uses its existing shortcuts. L operates a nearby fire, H and Y store and retrieve from a nearby sac, V deposits food and E collects mature mushrooms. Each placed facility has its own state for the current run. The family dinner still uses the original campsite. Run `./verify.ps1 build_menu homestead survival_transactions`.
+Each placed nest allows splitting and unlocks menu upgrades. Point the pool preview at a placed bowl to upgrade it in place and retain its food. The original den still uses its existing shortcuts. L operates a nearby fire, H and Y store and retrieve from a nearby sac, V deposits food and E collects mature mushrooms. Each placed facility keeps its own state across saves. The family dinner still uses the original campsite. Run `./verify.ps1 build_menu homestead survival_transactions`.
 
 ### Catalog ownership
 

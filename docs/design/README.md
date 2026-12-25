@@ -8,6 +8,8 @@
 
 **美术方向**　[风格化半写实](art-direction.md)。史莱姆保留柔软轮廓和表情，自然环境白天明亮、夜晚清冷，人类聚落在日光下也显得阴暗。
 
+**战斗特效**　[原始史莱姆的受力与回弹（讨论稿）](visual-effects.md)用身体凹陷、高光移动和胶滴去向区分扑击、格挡、弹反与受击。
+
 **音效方向**　[史莱姆的身体与接触表面](sound-effects.md)讲怎样从起跳、落地和撞击听出形态、材质与力度，以及怎样选用实录、生成音效和程序合成。
 
 **配乐方向**　[从独奏到合奏](bgm.md)贯穿八个成长阶段。创作时查[叙事与动机](music/story.md)、[原声规划与编曲](music/score.md)、[音乐技法](music/techniques.md)和[乐器音色](music/instruments.md)。
@@ -28,6 +30,7 @@
 | 怎样从一柄剑和几个动作看出骑士走过的岁月？ | [Hero1 · 灰烬朝圣者与双手大剑（讨论稿）](world/hero1.md) |
 | 怎样设计角色、选择做法、复用制作成果？ | [角色制作卡](character-production.md) · [方法备查](character-methods.md) · [自动化生产线](character-pipeline.md) |
 | 怎样让动作读得清、有重量，动捕交付前检查什么？ | [角色动画制作指南](animation.md) |
+| 怎样让动物自然转身、起步、停下和结伴？ | [生物制作指南](creature-production.md) |
 | 怎样观察同伴采果与兔子争食？ | [B + G 岛屿试玩](phase4/bg.md) |
 | 同伴和木寨居民每一步如何选择动作？ | [LimboAI 行为树设计](phase4/behavior-trees.md) |
 | 这款游戏最值得保留什么，首发做到哪里？ | [产品愿景与设计原则](vision.md) |

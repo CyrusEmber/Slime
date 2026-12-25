@@ -3,6 +3,7 @@ extends Control
 signal moved(source: Control, target: Control)
 
 ## All drawing coordinates are relative to a 100-unit square.
+const UI := preload("res://scripts/gm_theme.gd")
 const CARGO := preload("res://assets/models/pickups/cargo.res")
 
 var is_core := false
@@ -18,9 +19,9 @@ var _icon: Texture2D
 
 func _ready() -> void:
 	_panel.bg_color = background
-	_panel.border_color = Color("c8f3ff66")
+	_panel.border_color = UI.GOLD if is_core else UI.RIM
 	_panel.set_border_width_all(1)
-	_panel.set_corner_radius_all(13)
+	_panel.set_corner_radius_all(7)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_entered.connect(_highlight.bind(true))
 	mouse_exited.connect(_highlight.bind(false))
@@ -35,7 +36,8 @@ func set_locked(locked: bool) -> void:
 func _highlight(active: bool) -> void:
 	if is_core:
 		return
-	_panel.border_color = Color("b8efff") if active else Color("c8f3ff66")
+	_panel.border_color = UI.GOLD if active else Color("a7c5e591") if kind.is_empty() else UI.RIM
+	_panel.set_border_width_all(2 if active else 1)
 	_panel.bg_color = background.lightened(0.16) if active else background
 	if _locked:
 		_panel.bg_color = background.darkened(0.65)
@@ -91,7 +93,14 @@ func _notification(what: int) -> void:
 func _draw() -> void:
 	draw_set_transform(size * 0.5, 0.0, size / 100.0)
 	draw_style_box(_panel, Rect2(-50, -50, 100, 100))
+	draw_rect(Rect2(-48, -48, 96, 96), Color("07132864"))
+	if _locked:
+		draw_line(Vector2(-11, 11), Vector2(11, -11), UI.MUTED, 1.5, true)
+	elif kind.is_empty() and not is_core:
+		draw_circle(Vector2.ZERO, 2, Color("f8e2b64d"), true, -1, true)
 	if is_core:
+		for angle in [-0.35, PI - 0.35]:
+			draw_arc(Vector2.ZERO, 35, angle, angle + PI * 0.78, 40, UI.GOLD, 1.4, true)
 		for i in 12:
 			draw_circle(Vector2.ZERO, 36 - i, Color("ffc24b0a"))
 		_orb(Color("ffbf3e"))

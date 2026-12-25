@@ -8,7 +8,12 @@ const ValleyMap = preload("res://scripts/pcg/valley_map.gd")
 const Palette = preload("res://scripts/gm_theme.gd")
 const COLORS := {"fixed": Palette.MINT, "chance": Color("ffd48c"), "weighted": Palette.BLUE,
 		"gradient": Color("c7eb8b"), "exclude": Color("ffa190")}
-const WIDTH := 315
+const WIDTH := 360
+const ANIMAL_NAMES := {
+	"red_fox": "Red fox", "hedgehog": "Hedgehog", "rabbit": "Wild rabbit",
+	"fawn": "Spotted fawn", "red_squirrel": "Red squirrel", "hen": "Hen",
+	"tortoise": "Tortoise", "raccoon": "Raccoon",
+}
 
 var plan: Rules
 var selected := -1
@@ -35,11 +40,15 @@ var _map := ValleyMap.new()
 var _panning := false
 var _span_label: Label
 var _zones: OptionButton
+var _show_animals := false
+var _animal_list: VBoxContainer
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
 		queue_redraw()
+		if _show_animals and is_instance_valid(_animal_list) and _animal_list.is_inside_tree():
+			_animal_rows()
 		if is_instance_valid(_zones) and _zones.is_inside_tree() and selected >= 0:
 			for i in plan.regions.size():
 				_zones.set_item_text(i, _zone_name(plan.regions[i]))
@@ -59,7 +68,7 @@ func setup(island: Node3D) -> void:
 	resized.connect(_layout)
 	theme = Palette.build(15)
 	add_child(_map)
-	_panel.add_theme_stylebox_override("panel", Palette.box(Palette.PANEL, 15, 15, 14, Palette.LINE))
+	_panel.add_theme_stylebox_override("panel", Palette.frame(15, 15))
 	add_child(_panel)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -68,7 +77,7 @@ func setup(island: Node3D) -> void:
 	_fields.add_theme_constant_override("separation", 9)
 	scroll.add_child(_fields)
 	add_child(_status)
-	_status.add_theme_stylebox_override("normal", Palette.box(Palette.PANEL, 14, 9, 10))
+	_status.add_theme_stylebox_override("normal", Palette.frame(14, 9, true))
 	_status.add_theme_color_override("font_color", Palette.TEXT)
 	# Keep the standard review cameras clean for off-screen capture tools.
 	if get_tree().current_scene in [island, island.get_parent()]:
@@ -84,7 +93,7 @@ func _working_view() -> Dictionary:
 	if not plan.valley:
 		return {}
 	return {"selected": selected, "center": _map.center, "span": _map.span,
-			"terrain_seed": plan.valley.terrain_seed}
+			"terrain_seed": plan.valley.terrain_seed, "animals": _show_animals}
 
 
 func start_play() -> void:
@@ -143,6 +152,7 @@ func _apply_terrain(text: String) -> void:
 
 
 func restore_view(view: Dictionary) -> void:
+	_show_animals = view.get("animals", false)
 	_select(view.selected)
 	_view(view.center, view.span)
 	if view.terrain_seed != plan.valley.terrain_seed:
@@ -429,6 +439,8 @@ func _row() -> HBoxContainer:
 func _label(parent: Node, text: String, color := Palette.MUTED) -> Label:
 	var label := Label.new()
 	label.text = text
+	if parent == _fields:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 	return label
@@ -486,18 +498,42 @@ func _apply_slider(zone: Dictionary) -> void:
 	# Preserve keyboard focus and the mouse grab. A drag may emit its first value before drag_started.
 	_island.inspection_props.preview_regions(plan)
 	_map.refresh(_island, plan.valley)
+	_animal_rows()
 	_describe(zone)
 	queue_redraw()
 
 
+func _animal_rows() -> void:
+	if not is_instance_valid(_animal_list):
+		return
+	for child in _animal_list.get_children():
+		_animal_list.remove_child(child)
+		child.queue_free()
+	_animal_list.visible = _show_animals and plan.valley != null
+	if not _animal_list.visible:
+		return
+	var groups: Array = _island.valley_region.wildlife.survey.groups
+	for i in groups.size():
+		var group: Dictionary = groups[i]
+		var names := PackedStringArray()
+		for id: String in group.homes:
+			names.append(tr(ANIMAL_NAMES[id]))
+		var button := _button(_animal_list, "", _view.bind(group.at, 22.0))
+		button.text = "%02d    %s" % [i + 1, "  ·  ".join(names)]
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.add_theme_color_override("font_color", COLORS.chance)
+		button.tooltip_text = tr("Range centre   X %.1f   Z %.1f") % [group.at.x, group.at.y]
+
+
 func _controls() -> void:
 	_dragging_slider = false
+	_animal_list = null
 	for child in _fields.get_children():
 		_fields.remove_child(child)
 		child.queue_free()
 	var row := _row()
 	var title := _label(row, "区域编辑", Palette.TEXT)
-	Palette.heading(title, 21)
+	Palette.title(title, 21)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	_button(row, "P  返回", toggle)
 	_button(_fields, "F7   开始试玩", start_play)
@@ -514,11 +550,24 @@ func _controls() -> void:
 			var edit := plan.regions[selected]
 			_button(row, "定位选区", _view.bind(Rules.center_of(edit), clampf(maxf(edit.rx, edit.rz) * 2.8, 32, 146)))
 		_label(_fields, "大陆王国" if plan.valley.mainland else "河谷王国    512 × 512 米    ·    64 米网格", Palette.MINT)
+		var animals := CheckButton.new()
+		animals.name = "WildlifeToggle"
+		animals.text = "Wildlife ranges"
+		animals.button_pressed = _show_animals
+		_fields.add_child(animals)
+		_animal_list = VBoxContainer.new()
+		_fields.add_child(_animal_list)
+		_animal_rows()
+		animals.toggled.connect(func(enabled: bool):
+			_show_animals = enabled
+			_animal_rows()
+			queue_redraw())
 		_button(_fields, "切换到河谷" if plan.valley.mainland else "生成大陆", _toggle_mainland)
 		_terrain_controls()
 	row = _row()
 	var title_seed := "区域种子" if plan.valley else "种子"
-	_label(row, "%s   %d" % [title_seed, plan.world_seed], Palette.BLUE).size_flags_horizontal = SIZE_EXPAND_FILL
+	_label(row, title_seed, Palette.BLUE)
+	_label(row, str(plan.world_seed), Palette.BLUE).size_flags_horizontal = SIZE_EXPAND_FILL
 	_button(row, "换种子", func():
 		plan.world_seed = (plan.world_seed + 1) % (Rules.MAX_DRAFT_INT + 1)
 		_refresh())
@@ -686,5 +735,7 @@ func _draw() -> void:
 		var edge: Color = entry.color if entry.index == selected else Palette.LINE
 		draw_style_box(Palette.box(Palette.INK, 0, 0, 6, edge), entry.box)
 		draw_string(font, entry.box.position + Vector2(9, 18), entry.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, entry.color)
+	if plan.valley and _show_animals:
+		_map.draw_ranges(self, _pixel, _island.valley_region.wildlife.survey.groups, _tags)
 	if _start.is_finite() and absf(_end.x - _start.x) > 1 and absf(_end.y - _start.y) > 1:
 		_ring((_start + _end) * 0.5, (_end - _start).abs() * 0.5, Palette.TEXT, true)

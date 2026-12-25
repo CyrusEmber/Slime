@@ -1,16 +1,16 @@
 extends Node3D
 
-## Each child owns its activity. Only an invitation to stack shares a clock.
+## Residents keep their own activity clocks between shared games.
 enum Game { FREE, GATHER, TOWER }
-enum Activity { WANDER, BALL, NAP, BOUNCE, CUDDLE, LEAP, RIDE, DOWN, STACK, DAZED }
+enum Activity { WANDER, BALL, NAP, BOUNCE, CUDDLE, LEAP, RIDE, DOWN, STACK, DAZED, SOCIAL }
 
 const HeadPlay := preload("res://scripts/slime_forms/head_play.gd")
 const Companion := preload("res://scripts/slime_forms/companion.gd")
 const FLIGHT := 0.72
 const INTERVAL := 1.05
 const HOLD := 2.1
-const COLD_C := 8.0
 const FIRE_RANGE := 6.0
+const PLAY_OFFSET := Vector3(-1.65, 0, 0.84)
 const Mood := Companion.Mood
 
 
@@ -34,6 +34,7 @@ class Intent:
 
 
 var group: Array[Companion] = []
+var social := preload("res://scripts/slime_forms/home_social.gd").new()
 var game := Game.FREE
 var elapsed := 0.0
 var toy: MeshInstance3D
@@ -56,16 +57,19 @@ var _ball_ready := false
 var _visit_pause := 0.0
 
 
-func prepare(family: Node3D, delta: float) -> void:
+func prepare(family: Node3D, delta: float, temperature: float) -> void:
 	_den = family._den
-	_center = _den + Vector3(-1.65, 0, 0.84)
-	_pad = family.garden.sites.nearest(["spring_pad"], _den, 6.0)
-	_mat = family.garden.sites.nearest(["nap_mat"], _den, 6.0)
-	_body = family.player.body
-	_mass_per_volume = family.player.profiles.primitive.body.mass_kg
-	_leader = _body.body_center()
-	var distance := _leader.distance_to(_den)
-	_safe = distance <= 2.65 and family.player.form_id != "fire" and not family.resources.oil_reaction.burning
+	_center = _den + PLAY_OFFSET
+	if family.garden:
+		_pad = family.garden.sites.nearest(["spring_pad"], _den, 6.0)
+		_mat = family.garden.sites.nearest(["nap_mat"], _den, 6.0)
+	# An unattended nursery has no visitor to greet, ride or follow.
+	_body = family.player.body if family.player else null
+	if _body:
+		_mass_per_volume = family.player.profiles.primitive.body.mass_kg
+	_leader = _body.body_center() if _body else _den
+	var distance := _leader.distance_to(_den) if _body else INF
+	_safe = _body != null and distance <= 2.65 and family.player.form_id != "fire" and not family.resources.oil_reaction.burning
 	_visit_pause = maxf(0.0, _visit_pause - delta)
 	var returned := _away_time >= 0.12 and distance < 2.5
 	if distance > 6.0:
@@ -74,14 +78,10 @@ func prepare(family: Node3D, delta: float) -> void:
 	elif distance < 2.5:
 		_greeting = _greeting or returned
 		_away_time = 0.0
-	var island: Node3D = family.resources.terrain
-	var temperature := 20.0
-	if island and island.get("weather") != null:
-		temperature = island.weather.state.air.get("temperature", 20.0)
 	var previous := group
 	group = []
 	for child: Companion in family.residents:
-		if child == family.diner or (child == family.home and child.adult):
+		if not family.in_nursery(child):
 			child.fire = null
 			continue
 		_check_cold(child, family, temperature, delta)
@@ -114,10 +114,13 @@ func prepare(family: Node3D, delta: float) -> void:
 		var intent := minds[child]
 		intent.time += delta
 		intent.affection = minf(1.0, intent.affection + delta * (0.08 if child.eager else 0.055))
-		if (intent.activity == Activity.NAP and intent.settled > 0.0) or (intent.ride and intent.ride.asleep):
+		if (intent.activity == Activity.NAP and intent.settled > 0.0) or (intent.ride and intent.ride.asleep) \
+				or (intent.activity == Activity.SOCIAL and child.mood == Mood.ASLEEP):
 			intent.energy = minf(1.0, intent.energy + delta * 0.3)
 		else:
 			intent.energy = maxf(0.0, intent.energy - delta * (0.045 if child.eager else 0.07))
+	if returned and _safe and social.kind != social.Kind.NONE:
+		social.release(self)
 	if _greeting and _safe and visitor == null:
 		var nearest: Companion
 		for child in group:
@@ -132,6 +135,7 @@ func prepare(family: Node3D, delta: float) -> void:
 	if is_instance_valid(toy) and not _busy(Activity.BALL):
 		toy.position = toy.position.move_toward(_center + Vector3(-0.95, toy.scale.y, 0.85), delta * 2.0)
 	_coordinate_stack(delta)
+	social.prepare(self, family, returned, delta)
 
 
 func _feet_of(child: Companion) -> Vector3:
@@ -240,7 +244,7 @@ func _check_cold(child: Companion, family: Node3D, temperature: float, delta: fl
 		child.chill = 0.0
 		return
 	child.warm_timer = maxf(0.0, child.warm_timer - delta)
-	if temperature > COLD_C or child.warm_timer > 0.0:
+	if child.thermal.ai.current != &"seek_warmth" or child.warm_timer > 0.0:
 		child.fire = null
 		child.chill = maxf(0.0, child.chill - delta * 1.5)
 		return
@@ -250,7 +254,7 @@ func _check_cold(child: Companion, family: Node3D, temperature: float, delta: fl
 		return
 	child.fire = null
 	child.chill = minf(1.0, child.chill + delta * clampf((12.0 - temperature) / 12.0, 0.35, 1.5) / delay)
-	if child.chill < 1.0:
+	if child.chill < 1.0 or not family.campfire:
 		return
 	var closest := INF
 	var fires: Array[Node3D] = [family.campfire]
@@ -272,7 +276,7 @@ func _warm(child: Companion, delta: float) -> void:
 	var feet := child.position - Vector3.UP * child._body.scale.y
 	var offset := feet - center
 	offset.y = 0.0
-	var step := feet.move_toward(seat, delta * 2.2)
+	var step := child.ground_step(feet, seat, 2.2, delta)
 	var flat := step - center
 	flat.y = 0.0
 	var clearance: float = child._radius + fire.FLAME_RADIUS + 0.17
@@ -365,6 +369,9 @@ func play(child: Companion, delta: float) -> void:
 	if not minds.has(child):
 		return
 	var mind := minds[child]
+	if mind.activity == Activity.SOCIAL:
+		social.play(self, child, delta)
+		return
 	if child == visitor:
 		_visit(child, mind, delta)
 		return
@@ -393,7 +400,7 @@ func play(child: Companion, delta: float) -> void:
 		_mat_nap(child, mind, delta)
 		return
 	var speed := 2.55 if child.eager else 2.1
-	mind.feet = mind.feet.move_toward(mind.goal, speed * delta)
+	mind.feet = child.ground_step(mind.feet, mind.goal, speed, delta)
 	var wave := absf(sin(child._time * (8.3 if child.eager else 6.8)))
 	var lift := minf(distance * 2.0, 1.0)
 	var stretch := 0.84 + 0.035 * sin(child._time * 4.0) + (wave - 0.5) * lift * 0.29
@@ -416,6 +423,8 @@ func play(child: Companion, delta: float) -> void:
 		if group.size() > 1 and not child.eager:
 			direction = group[(group.find(child) + 1) % group.size()].position - feet
 	child.pose(feet, stretch, direction, delta, emotion)
+	if mind.activity == Activity.WANDER and distance < 0.12 and emotion == Mood.CURIOUS:
+		child.greet_visitor(delta)
 	if emotion == Mood.CHILLY:
 		child._body.position.x = 0.012 * sin(child._time * 39.0)
 	if mind.activity == Activity.STACK:
@@ -426,7 +435,7 @@ func play(child: Companion, delta: float) -> void:
 
 
 func _mat_nap(child: Companion, mind: Intent, delta: float) -> void:
-	mind.feet = mind.feet.move_toward(mind.goal, 2.1 * delta)
+	mind.feet = child.ground_step(mind.feet, mind.goal, 2.1, delta)
 	var face := get_viewport().get_camera_3d().global_position - mind.feet
 	var wake := mind.settled - mind.duration
 	if wake < 0.0:
@@ -478,7 +487,7 @@ func _visit(child: Companion, mind: Intent, delta: float) -> void:
 			var spot := _leader + side * edge
 			spot.y = _den.y
 			var distance := mind.feet.distance_to(spot)
-			mind.feet = mind.feet.move_toward(spot, 2.65 * delta)
+			mind.feet = child.ground_step(mind.feet, spot, 2.65, delta)
 			face = _leader - child.position
 			if distance < 0.12:
 				mind.settled += delta

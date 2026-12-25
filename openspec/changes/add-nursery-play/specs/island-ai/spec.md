@@ -18,6 +18,14 @@ The companion tree SHALL keep all offspring at home and prioritize growing resid
 - **WHEN** the first juvenile reaches the growth limit at the bowl
 - **THEN** it consumes one meal and can first gather on the next eligible step while younger playmates remain home
 
+#### Scenario: Maturity before evaluation
+- **WHEN** any resident grows to the limit
+- **THEN** it is immediately adult, later volume loss preserves adulthood, and querying the next diner never changes any resident
+
+#### Scenario: Nursery eligibility
+- **WHEN** the nursery and tree evaluate residents on home duty
+- **THEN** both exclude the active diner and the grown first resident and keep younger siblings eligible for nursery activities even after maturity
+
 #### Scenario: Contested harvest
 - **WHEN** the player or rabbit takes the target before the adult arrives
 - **THEN** the adult turns back on its next decision without duplicating the fruit

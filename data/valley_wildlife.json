@@ -1,0 +1,10 @@
+[
+  {"id":"farm", "near":"mill", "land":["meadow"], "pair":["hen","rabbit"]},
+  {"id":"timber", "near":"timber", "land":["woods","meadow"], "pair":["red_squirrel","fawn"]},
+  {"id":"arrival", "near":"landing", "land":["meadow","woods","shore"], "pair":["rabbit","hedgehog"]},
+  {"id":"kilns", "near":"pottery", "land":["meadow","woods"], "pair":["hen","raccoon"]},
+  {"id":"bank", "land":["shore","reedbed","marsh"], "pair":["tortoise","raccoon"]},
+  {"id":"grove", "land":["woods"], "pair":["red_fox","red_squirrel"]},
+  {"id":"glade", "land":["meadow"], "pair":["fawn","rabbit"]},
+  {"id":"ridge", "land":["upland","woods","meadow"], "prefer_high":true, "pair":["red_fox","hedgehog"]}
+]

@@ -9,13 +9,16 @@ const FORMS := {
 	"primitive": "Primitive", "water": "Water form", "stone": "Armor", "rock": "Rock", "fire": "Fire", "resonance": "Resonance",
 }
 
+var _performance := Label.new()
+var _sample_start_usec := 0
+var _cpu_ms := 0.0
+var _gpu_ms := 0.0
+var _frames := 0
 var _menu: CanvasLayer
 var _player: Node3D
 var _course: Node3D
 var _island: Node3D
 var _forms := HBoxContainer.new()
-var _water_hint := Label.new()
-var _water_quote: Dictionary = {}
 var _tools := HBoxContainer.new()
 var _restart: Button
 var _water_title := Label.new()
@@ -65,7 +68,14 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	content.get_node("Header/TestPreset").hide()
 	content.get_node("Header/Defaults").text = "Defaults"
 	menu.get_node("%ShowPhysics").text = "Slime GM"
-	menu.get_node("Overlay").visibility_changed.connect(_sync_help)
+	_performance.name = "Performance"
+	_performance.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_performance.add_theme_color_override("font_color", GMTheme.MUTED)
+	_performance.add_theme_stylebox_override("normal", GMTheme.box(GMTheme.INK, 10, 5, 4))
+	_performance.text = tr("FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms").replace("\n", "    ·    ")
+	_performance.visible = DisplayServer.get_name() != "headless"
+	content.add_child(_performance)
+	_performance.visibility_changed.connect(_sync_diagnostics)
 	_insert(content, _forms, 1)
 	for id: String in FORMS:
 		_button(_forms, id, FORMS[id], _select.bind(id))
@@ -82,10 +92,18 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	forces.player = player
 	forces.hide()
 	menu.add_child(forces)
+	menu.move_child(forces, menu.get_node("Overlay").get_index())
 	var toggle := _button(_tools, "Forces", "Forces", func(): forces.visible = not forces.visible)
 	toggle.toggle_mode = true
 	toggle.tooltip_text = "显示软体受力、抓地上限和最近 5 秒曲线。关闭 F3 后仍显示。"
 	_button(_tools, "VSync", "VSync", _toggle_vsync).tooltip_text = "切换垂直同步，本次运行生效。"
+	if _island.has_method("open_region_editor"):
+		_button(_tools, "RegionEditor", "F7   区域编辑", _open_region_editor)
+	if _island.has_method("toggle_chapel_trial"):
+		if _island.is_chapel_trial():
+			_button(_tools, "ChapelTrial", "Leave chapel", _chapel_trial)
+		else:
+			_button(_tools, "ChapelTrial", "Chapel trial", _chapel_trial)
 	_restart = _button(_tools, "Restart", "Restart", _confirm_restart)
 	_restart.add_theme_color_override("font_color", Color("ffad9d"))
 	_insert(content, HSeparator.new(), 3)
@@ -108,8 +126,6 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_button(bar, "ResetPressure", "Reset", _reset_pressure).size_flags_horizontal = Control.SIZE_SHRINK_END
 	for property in menu._body_fields:
 		menu._body_fields[property].value_changed.connect(_preview.bind(property))
-	_insert(content, _water_hint, 7)
-	_water_hint.hide()
 	var graphics := preload("res://scripts/render/game_graphics.gd").new()
 	_insert(content, graphics, 3)
 	graphics.setup(_island.get_node("WeatherRig"))
@@ -161,21 +177,55 @@ func _add_day_controls(content: VBoxContainer) -> void:
 	row.add_child(_day_speed)
 
 
-func _sync_help() -> void:
-	if is_instance_valid(_course.colony) and is_instance_valid(_course.colony.hud):
-		_course.colony.hud.get_node("TopLeft/Controls").visible = not _menu.get_node("Overlay").visible
+func _sync_diagnostics() -> void:
+	if not is_inside_tree():
+		return
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), _performance.is_visible_in_tree())
+	_sample_start_usec = 0
+	_frames = 0
+	_cpu_ms = 0.0
+	_gpu_ms = 0.0
+
+
+func _sample_performance() -> void:
+	var now := Time.get_ticks_usec()
+	if _sample_start_usec == 0:
+		_sample_start_usec = now
+		return
+	var viewport := get_viewport().get_viewport_rid()
+	_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+	_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+	_frames += 1
+	var elapsed_usec := now - _sample_start_usec
+	if elapsed_usec < 250_000:
+		return
+	var frame_ms := elapsed_usec / 1000.0 / _frames
+	var values: String = tr(
+		"FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms"
+	) % [
+		roundi(1000.0 / frame_ms), frame_ms,
+		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		_cpu_ms / _frames,
+		"%.2f" % (_gpu_ms / _frames) if _gpu_ms > 0.0 else "--",
+	]
+	_performance.text = values.replace("\n", "    ·    ")
+	_sample_start_usec = now
+	_cpu_ms = 0.0
+	_gpu_ms = 0.0
+	_frames = 0
 
 
 func _fit() -> void:
 	var size := get_viewport().get_visible_rect().size
 	var overlay := _menu.get_node("Overlay") as Control
 	# Rasterize text at its final size. Scaling the overlay blurs glyphs and fine borders.
-	var px := clampi(roundi(minf(size.y / 90.0, size.x / 160.0)) + 8, 14, 26)
+	var px := clampi(roundi(minf(size.y / 90.0, size.x / 160.0)) + 7, 14, 26)
 	overlay.theme = GMTheme.build(px)
+	_performance.add_theme_font_size_override("font_size", maxi(13, px - 2))
 	GMTheme.panel(overlay.get_node("Center/Panel"), px)
 	# Leave room for the water physics fields at 720p.
 	if size.y < 800:
-		overlay.get_node("Center/Panel/Content").add_theme_constant_override("separation", 7)
+		overlay.get_node("Center/Panel/Content").add_theme_constant_override("separation", 4)
 	_day_label.custom_minimum_size.x = px * 7
 	_day_pause.custom_minimum_size.x = px * 6
 	GMTheme.panel(_menu.get_node("%JumpPage"), px)
@@ -248,27 +298,16 @@ func refresh() -> void:
 	_menu.get_node("%ShowJump").visible = water
 	_menu.get_node("%Defaults").visible = water
 	_menu._status.hide()
-	_refresh_water()
+	if not _player.evolution.is_empty() and not _player.water_learned:
+		_forms.get_node("water").disabled = true
+		_forms.get_node("water").text = "Water (locked)"
 
 
 func _process(_delta: float) -> void:
 	if _menu.get_node("Overlay").visible:
 		_sync_weather()
-		_refresh_water()
-
-
-func _refresh_water() -> void:
-	if _player.evolution.is_empty() or _player.form_id == "water":
-		_water_hint.hide()
-		return
-	_water_quote = _player.water_preview()
-	var reason: String = _player.water_requirement(_water_quote, false)
-	var button := _forms.get_node("water") as Button
-	button.disabled = not reason.is_empty()
-	button.text = "Water" if _player.water_learned else "Water (locked)"
-	button.tooltip_text = reason
-	_water_hint.text = _player.water_cost_text() + "\n" + (tr(reason) if not reason.is_empty() else "")
-	_water_hint.show()
+		if _performance.is_visible_in_tree():
+			_sample_performance()
 
 
 func _change_burn(value: float) -> void:
@@ -278,10 +317,7 @@ func _change_burn(value: float) -> void:
 
 
 func _select(id: String) -> void:
-	if id == "water" and not _player.evolution.is_empty():
-		if _player.water_learned and not _water_quote.is_empty():
-			_player.queue_water(_water_quote, false)
-	elif _player.profiles.has(id):
+	if _player.profiles.has(id):
 		_player.pending_form = id
 
 
@@ -343,7 +379,7 @@ func _build_editor(sea: Node) -> void:
 		_editor.queue_free()
 	_editor = preload("res://scripts/crest_panel.gd").new()
 	_editor.setup_crest(sea.crest_preview)
-	_editor.add_theme_stylebox_override("panel", GMTheme.box(GMTheme.PANEL, 8, 6))
+	_editor.add_theme_stylebox_override("panel", GMTheme.frame(4, 4))
 	_editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_editor_page.add_child(_editor)
@@ -353,22 +389,21 @@ func _build_ocean(page: ScrollContainer) -> void:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", GMTheme.box(GMTheme.PANEL, 8, 8))
+	panel.add_theme_stylebox_override("panel", GMTheme.frame(4, 4))
 	page.add_child(panel)
 	var margin := MarginContainer.new()
 	for edge in ["top", "bottom", "left", "right"]:
-		margin.add_theme_constant_override("margin_" + edge, 18)
+		margin.add_theme_constant_override("margin_" + edge, 14)
 	panel.add_child(margin)
 	_ocean = VBoxContainer.new()
 	_water_options = OptionButton.new()
 	_places = OptionButton.new()
 	_water_status = Label.new()
 	margin.add_child(_ocean)
-	_ocean.custom_minimum_size.x = 414
 	_ocean.add_theme_constant_override("separation", 12)
 	var title := Label.new()
 	title.text = "Travel"
-	GMTheme.heading(title, 23)
+	GMTheme.title(title, 22)
 	_ocean.add_child(title)
 	for id in _regions.destinations:
 		_places.add_item(id.trim_prefix("Examples_"))
@@ -382,7 +417,7 @@ func _build_ocean(page: ScrollContainer) -> void:
 	_ocean.add_child(HSeparator.new())
 	var caption := Label.new()
 	caption.text = "Global water preset"
-	GMTheme.heading(caption, 23)
+	GMTheme.title(caption, 22)
 	_ocean.add_child(caption)
 	for id in _regions.presets:
 		_water_options.add_item(id.trim_prefix("Examples_"))
@@ -393,12 +428,13 @@ func _build_ocean(page: ScrollContainer) -> void:
 	_island_shadows.button_pressed = _regions.sea.island_shadows
 	_ocean.add_child(_island_shadows)
 	_button(_ocean, "ApplyWater", "Apply to ocean", _apply_water).theme_type_variation = "Primary"
+	_water_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ocean.add_child(_water_status)
 	_water_status.add_theme_color_override("font_color", GMTheme.MINT)
 	_ocean.add_child(HSeparator.new())
 	var foam := Label.new()
 	foam.text = "Shallow water"
-	GMTheme.heading(foam, 23)
+	GMTheme.title(foam, 22)
 	_ocean.add_child(foam)
 	_foam_slider("ShallowShoreFoam", "Shoreline foam", "shallow_shore_share", 100.0,
 			"Share of Crest > Foam > Shore strength retained in shallow water.")
@@ -407,7 +443,7 @@ func _build_ocean(page: ScrollContainer) -> void:
 	_water_status.text = "Active   ·   Island"
 	var note := Label.new()
 	note.text = "Travel keeps your water settings.\nBeach and River run with every preset."
-	note.modulate = Color("b5ccd5")
+	note.add_theme_color_override("font_color", GMTheme.MUTED)
 	_ocean.add_child(note)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -440,6 +476,16 @@ func _resume_game() -> void:
 	if _menu.get_node("Overlay").visible:
 		_menu._close()
 	get_window().grab_focus()
+
+
+func _open_region_editor() -> void:
+	_resume_game()
+	_island.open_region_editor()
+
+
+func _chapel_trial() -> void:
+	_resume_game()
+	_island.toggle_chapel_trial()
 
 
 func _travel() -> void:

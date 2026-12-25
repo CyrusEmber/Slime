@@ -5,56 +5,47 @@
 
 [sub_resource type="BlackboardPlan" id="Plan"]
 
-[sub_resource type="BTCondition" id="Incapacitated"]
-custom_name = "Incapacitated"
-script = ExtResource("1_condition")
-check = "Incapacitated"
-
 [sub_resource type="BTAction" id="Recover"]
 custom_name = "Recover"
 script = ExtResource("2_action")
 action = "Recover"
-
-[sub_resource type="BTSequence" id="IfIncapacitated"]
-custom_name = "Incapacitated → Recover"
-children = [SubResource("Incapacitated"), SubResource("Recover")]
-
-[sub_resource type="BTCondition" id="SeesPlayer"]
-custom_name = "SeesPlayer"
-script = ExtResource("1_condition")
-check = "SeesPlayer"
+score = 100.0
 
 [sub_resource type="BTAction" id="Alert"]
 custom_name = "Alert"
 script = ExtResource("2_action")
 action = "Alert"
-
-[sub_resource type="BTSequence" id="IfSeesPlayer"]
-custom_name = "SeesPlayer → Alert"
-children = [SubResource("SeesPlayer"), SubResource("Alert")]
-
-[sub_resource type="BTCondition" id="OffPatrol"]
-custom_name = "OffPatrol"
-script = ExtResource("1_condition")
-check = "OffPatrol"
+score = 70.0
 
 [sub_resource type="BTAction" id="Return"]
 custom_name = "Return"
 script = ExtResource("2_action")
 action = "Return"
+score = 40.0
 
-[sub_resource type="BTSequence" id="IfOffPatrol"]
-custom_name = "OffPatrol → Return"
-children = [SubResource("OffPatrol"), SubResource("Return")]
+[sub_resource type="BTAction" id="Break"]
+custom_name = "Break"
+script = ExtResource("2_action")
+action = "Break"
+score = 30.0
+
+[sub_resource type="BTAction" id="Watch"]
+custom_name = "Watch"
+script = ExtResource("2_action")
+action = "Watch"
+score = 25.0
 
 [sub_resource type="BTAction" id="Patrol"]
 custom_name = "Patrol"
 script = ExtResource("2_action")
 action = "Patrol"
+score = 10.0
 
-[sub_resource type="BTDynamicSelector" id="Priority"]
-children = [SubResource("IfIncapacitated"), SubResource("IfSeesPlayer"), SubResource("IfOffPatrol"), SubResource("Patrol")]
+[sub_resource type="BTComposite" id="Utility"]
+custom_name = "Highest score"
+script = ExtResource("1_condition")
+children = [SubResource("Recover"), SubResource("Alert"), SubResource("Return"), SubResource("Break"), SubResource("Watch"), SubResource("Patrol")]
 
 [resource]
 blackboard_plan = SubResource("Plan")
-root_task = SubResource("Priority")
+root_task = SubResource("Utility")

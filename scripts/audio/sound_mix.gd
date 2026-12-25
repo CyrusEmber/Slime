@@ -3,6 +3,10 @@ extends Resource
 const SAVE_PATH := "user://slime_audio.json"
 const GROUPS := {
 	"Combat": ["战斗", {
+		"guard_brace": "Brace",
+		"guard_block": "Guard impact",
+		"guard_release": "Counter release",
+		"pounce": "Pounce launch",
 		"whip": "水鞭挥击", "marble": "水弹发射", "water_hit": "水花命中",
 		"arrow": "弓箭离弦",
 	}],
@@ -19,6 +23,17 @@ const GROUPS := {
 		"break_wall": "撞碎石墙",
 	}],
 	"Body": ["移动", {
+		"air_rush": "Air rush",
+		"move_grass": "Grass friction",
+		"move_dirt": "Dirt friction",
+		"move_sand": "Sand friction",
+		"move_rock": "Rock friction",
+		"move_wood": "Wood friction",
+		"move_metal": "Metal friction",
+		"move_water": "Water friction",
+		"move_soft": "Soft friction",
+		"move_gel": "Gel friction",
+		"move_ice": "Ice friction",
 		"crawl": "蠕动摩擦", "gel_press": "凝胶贴地", "gel_peel": "凝胶剥离",
 		"roll": "滚石", "jump": "凝胶起跳",
 		"squish": "凝胶落地", "water_jump": "水形态起跳", "water_land": "水形态落地",
@@ -50,6 +65,7 @@ const GROUPS := {
 		"blend": "混合食糊", "substrate": "拌制培养基",
 	}],
 	"Water": ["水域", {
+		"water_exit": "Leaving water",
 		"swim": "水面划动", "dive": "水下移动",
 		"splash": "入水", "surf": "海浪",
 	}],
@@ -68,6 +84,13 @@ const GROUPS := {
 		"bow_draw": "守卫拉弓",
 	}],
 	"Impact": ["碰撞", {
+		"impact_grass": "Grass contact",
+		"impact_dirt": "Dirt contact",
+		"impact_sand": "Sand contact",
+		"impact_rock": "Rock contact",
+		"impact_water": "Water contact",
+		"impact_gel": "Gel contact",
+		"impact_ice": "Ice contact",
 		"impact_soft": "软组织受击", "impact_wood": "木材受击",
 		"impact_metal": "金属受击", "impact_hard": "硬质表面受击",
 		"soft_bump": "凝胶碰撞",
@@ -94,10 +117,35 @@ const GROUPS := {
 	}],
 }
 const LOOPS := [
+	"air_rush", "move_grass", "move_dirt", "move_sand", "move_rock", "move_wood",
+	"move_metal", "move_water", "move_soft", "move_gel", "move_ice",
 	"crawl", "roll", "surf", "campfire", "rain", "wind", "snow", "swim", "dive",
 	"charge", "blaze", "brush_fire", "canopy",
 ]
 const DEFAULT_DB := {
+	"guard_brace": -9.0,
+	"guard_block": -5.0,
+	"guard_release": -5.0,
+	"pounce": -7.0,
+	"water_exit": -7.0,
+	"air_rush": -18.0,
+	"move_grass": -18.0,
+	"impact_grass": -4.0,
+	"move_dirt": -18.0,
+	"impact_dirt": -4.0,
+	"move_sand": -18.0,
+	"impact_sand": -4.0,
+	"move_rock": -18.0,
+	"impact_rock": -4.0,
+	"move_wood": -18.0,
+	"move_metal": -22.0,
+	"move_water": -18.0,
+	"impact_water": -4.0,
+	"move_soft": -18.0,
+	"move_gel": -18.0,
+	"impact_gel": -4.0,
+	"move_ice": -18.0,
+	"impact_ice": -4.0,
 	"impact_soft": -4.0, "impact_wood": -4.0, "impact_metal": -5.0, "impact_hard": -4.0,
 	"gel_press": -13.0, "gel_peel": -16.0,
 	"shift_primitive": -4.0, "shift_water": -4.0, "shift_fire": -5.0, "shift_stone": -4.0,
@@ -123,6 +171,7 @@ const DEFAULT_DB := {
 	"build": -2.0, "kiln": -3.0, "ceramic": -4.0, "break_wall": 0.0,
 }
 
+var mixer := preload("res://scripts/audio/bus_mixer.gd").new()
 var _edits := {}
 var _files := {}
 var _loaded := false
@@ -158,7 +207,26 @@ func filename(id: String) -> String:
 	return _edits.get(id, {}).get("path", "")
 
 
+func bus_for(id: String) -> StringName:
+	if id in GROUPS.Weather[1] or id in ["campfire", "brush_fire", "surf"]:
+		return &"Ambience"
+	if id in GROUPS.Interface[1] or (id in GROUPS.Pack[1] and id != "spit"):
+		return &"UI"
+	if id in GROUPS.Life[1] or id == "companion_hurt":
+		return &"Creature"
+	if id in GROUPS.Body[1] or id in GROUPS.Water[1]:
+		return &"Motion" if id in LOOPS or id in ["gel_press", "gel_peel"] else &"Action"
+	if id in GROUPS.Forms[1] or (id in GROUPS.Charge[1] and id != "bow_draw"):
+		return &"Action"
+	if id in GROUPS.Combat[1] or id in GROUPS.Damage[1] or id in GROUPS.Death[1] \
+			or id in ["bow_draw", "blaze"] or (id in GROUPS.Impact[1] and id != "tree_fall"):
+		return &"Combat"
+	return &"Interaction"
+
+
 func bind_voice(sound: Node, id: String) -> void:
+	if sound.bus in mixer.BUSES:
+		sound.bus = bus_for(id)
 	if not sound.is_in_group(&"game_audio"):
 		sound.add_to_group(&"game_audio")
 	sound.set_meta(&"cue", id)
@@ -275,6 +343,8 @@ func save_mix(path := SAVE_PATH) -> Error:
 
 
 func load_mix(path := SAVE_PATH) -> void:
+	if path == SAVE_PATH:
+		mixer.restore()
 	if _loaded or not FileAccess.file_exists(path):
 		return
 	_loaded = true

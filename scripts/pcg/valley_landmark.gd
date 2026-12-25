@@ -6,6 +6,7 @@ var passage := PackedVector3Array()
 func landmark(site: Dictionary, field: Field, physics: bool) -> void:
 	_random.seed = site.seed
 	playable = physics
+	populate_people = true
 	match site.kind:
 		"mine":
 			_mine(site, field)
@@ -92,13 +93,10 @@ func _mine(site: Dictionary, field: Field) -> void:
 ## Winding house. The rear legs take the pull of the cable, while the
 ## front stays open above the ore doors. The adit uses its original grade.
 func _winding_house() -> void:
-	_box(Vector3(0, 1.32, 0), Vector3(5.35, 2.76, 3.46), SLATE)
-	_box(Vector3(0, 0.26, 0), Vector3(5.58, 0.61, 3.63), STONE)
+	_building("winder", 5.35, 3.46, 2.72, SLATE)
 	_box(Vector3(0, 2.76, 0), Vector3(5.92, 0.28, 3.94), LEAD)
 	_cover(5.92, 3.94, 2.8)
-	_loading_doors(1.76, 2.32, 2.12)
 	for side: int in [-1, 1]:
-		_vent(Vector3(side * 1.93, 1.63, 1.77), 0.87, 0.16, 0.85, EDGE)
 		for end: int in [-1, 1]:
 			var low := Vector3(side * 2.34, 2.88, end * 1.56)
 			var high := Vector3(side * 1.24, 8.08, end * 0.84)
@@ -121,19 +119,8 @@ func _winding_house() -> void:
 	_lantern(Vector3(1.46, 2.22, 2.03))
 
 
-func _loading_doors(z: float, w: float, h: float) -> void:
-	_box(Vector3(0, h * 0.5, z), Vector3(w + 0.21, h + 0.13, 0.17), DARK)
-	for i in 10:
-		_wood(Vector3((i - 4.5) * w / 10, h * 0.5, z + 0.09), Vector3(w * 0.094, h, 0.12), _tone(EDGE))
-	for side: int in [-1, 1]:
-		_rod(Vector3(0, 0.13, z + 0.19), Vector3(side * w * 0.48, h - 0.15, z + 0.19), 0.13, BEAM)
-		for y in [0.25, h - 0.25]:
-			_box(Vector3(side * w * 0.38, y, z + 0.24), Vector3(w * 0.24, 0.095, 0.066), IRON)
-	_wood(Vector3(0, h, z + 0.17), Vector3(w + 0.55, 0.26, 0.29))
-
-
 func _forge() -> void:
-	_bay_posts(4.92, 3.42, 2.86)
+	_building("forge", 4.92, 3.42, 2.86, OAK)
 	_cover(5.64, 4.15, 2.99)
 	for i in 8:
 		_box(Vector3(0, 3.42 - 0.135 * i, (i - 3.5) * 0.54), Vector3(5.64, 0.14, 0.64),
@@ -185,9 +172,10 @@ func _port(site: Dictionary, field: Field) -> void:
 	weather_cover.append(frame * AABB(Vector3(-1.36, 1.98, -0.84), Vector3(2.72, 0, 1.68)))
 	_lot(-8.02, 3.48, 0, -6)
 	_cart()
-	_lot(-9.27, -1.73, 0, 4)
+	# Keep the paired loading bays open. Barrels line the joint pier.
+	_lot(-6.69, -1.48, 0, 3.6)
 	for i in 3:
-		_barrel(Vector3(i * 0.93, 0, 0))
+		_barrel(Vector3(0, 0, i * 0.89))
 	_lot(9.76, -1.91, 0, -4)
 	_crate(Vector3.ZERO)
 	_crate(Vector3(-0.91, 0, 0))
@@ -244,20 +232,16 @@ func _warehouse() -> void:
 	for side: int in [-1, 1]:
 		frame = base.translated_local(Vector3(side * 1.92, 0, 0))
 		var h := 4.08 if side < 0 else 3.48
-		_box(Vector3.UP * h * 0.5, Vector3(3.79, h, 4.62), PARCHMENT if side < 0 else LIME)
-		_box(Vector3.UP * 0.27, Vector3(3.83, 0.64, 4.71), STONE)
-		_gable(3.18, 4.09, h, 2.13, COOL, ASH)
+		var model := _building("wharf", 3.79, 4.62, h, PARCHMENT if side < 0 else LIME, 1 if side < 0 else 3)
+		model.pitched(3.18, 4.09, h, 2.13, ASH, COOL)
+		_cover(3.79, 4.73, h + 0.11)
 		for end: int in [-1, 1]:
 			for i in 4:
 				var w := 3.90 - i * 1.04
 				var y := h + i * 0.63
 				_box(Vector3(0, y + 0.31, end * 2.31), Vector3(w, 0.66, 0.29), ASH)
 				_box(Vector3(0, y + 0.64, end * 2.31), Vector3(w + 0.08, 0.14, 0.41), LEAD)
-			_wood(Vector3(0, 2.12, end * 2.34), Vector3(3.81, 0.16, 0.23), COOL)
-			_wood(Vector3(end * 1.84, h * 0.5, 2.31), Vector3(0.18, h, 0.18), EDGE)
-		_loading_doors(2.34, 2.25, 1.97)
-		for j in 3:
-			_window(Vector3((j - 1) * 1.12, 2.79, 2.35), j != 1)
+			_wood(Vector3(0, 2.24, end * 2.34), Vector3(3.81, 0.12, 0.23), COOL)
 		_vent(Vector3(0, h + 0.42, 2.5), 0.73, 0.16, 0.82, COOL)
 		_wood(Vector3(0, h + 1.16, 2.83), Vector3(0.21, 0.24, 1.73), BEAM)
 		_rod(Vector3(0, h + 0.62, 2.55), Vector3(0, h + 1.09, 3.31), 0.12)
@@ -267,7 +251,7 @@ func _warehouse() -> void:
 
 
 func _sail_loft() -> void:
-	_bay_posts(5.84, 4.15, 3.24)
+	_building("sail_loft", 5.84, 4.15, 3.24, OAK)
 	_cover(6.47, 4.86, 3.37)
 	# Taut cloth panels span the rafters of the open waterfront store.
 	for i in 12:
@@ -336,10 +320,8 @@ func _pile(site: Dictionary, field: Field, p: Vector3) -> void:
 
 
 func _beacon() -> void:
-	_round(Vector3.UP * 0.32, 4.26, 0.74, STONE)
-	_round(Vector3.UP * 3.57, 4.01, 6.14, LIME, "cap")
-	_round(Vector3.UP * 3.81, 3.27, 0.89, WINE, "cap")
-	_door_at_front(1.97)
+	_building("beacon", 4.01, 4.01, 6.52, LIME)
+	_cover(3.47, 3.47, 6.52)
 	_round(Vector3.UP * 6.56, 3.43, 0.35, LEAD)
 	_round(Vector3.UP * 7.49, 1.96, 1.59, DARK)
 	_put("shaft", Vector3.UP * 7.56, Vector3(2.13, 1.26, 2.13), EMBER, LAMP)

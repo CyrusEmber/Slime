@@ -31,13 +31,23 @@ func _trip() -> bool:
 		return false
 	if not await _run_straight(Vector2(-3.56, -4.63), 480):
 		return false
+	var cage := course.player.get_node("Slime") as SoftBody3D
+	var empty_mass := cage.total_mass
 	await _press("cargo_collect")
-	if course.resources.inventory_summary().counts.get("clay", 0) != 1:
+	var cargo: Dictionary = course.resources.inventory_summary()
+	if cargo.counts.get("clay", 0) != 1 or cargo.mass_kg <= 0.0:
+		return false
+	var loaded_mass: float = empty_mass + cargo.mass_kg
+	if not is_equal_approx(cage.total_mass, loaded_mass):
+		push_error("Clay did not load the player body")
 		return false
 	for goal in [Vector2(-3.56, -17.46), Vector2(0, -17.46)]:
 		if not await _walk(goal, 820):
 			return false
 	if not await _run_straight(Vector2(0, 3.93), 820) or _position().y < 0:
+		return false
+	if course.resources.inventory_summary().ids != cargo.ids or not is_equal_approx(cage.total_mass, loaded_mass):
+		push_error("Lost clay or its mass on the market ramp")
 		return false
 	# Wait by the shell outlet, clear of the heat at the mouth of the kiln.
 	for goal in [Vector2(3.7, 3.85), Vector2(6.6, 2.2), Vector2(8.56, 2.1), Vector2(8.56, 1.22)]:
@@ -72,7 +82,7 @@ func _walk(goal: Vector2, ticks: int) -> bool:
 		if delta.length() < 0.16:
 			for action in ["move_forward", "move_back", "move_left", "move_right"]:
 				Input.action_release(action)
-			print("Reached ", p)
+			print("Reached ", p, " in ", i + 1, "/", ticks, " ticks")
 			return true
 		var d := delta.normalized()
 		for pair in [["move_right", d.x], ["move_left", -d.x], ["move_forward", -d.y], ["move_back", d.y]]:

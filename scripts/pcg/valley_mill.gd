@@ -11,6 +11,8 @@ const GRIND := 2.4
 
 var roller: Node3D
 var miller: Node3D
+var _mill_motion: Kit.Motion
+var _worker: Node3D
 var runner: Node3D
 var bag: Resources
 var travel := 0.0
@@ -50,9 +52,15 @@ func setup(library: RefCounted, inventory: Resources) -> void:
 	miller.position = STONE + Vector3(1.0, -0.65, 0.85)
 	add_child(miller)
 	var porter := Kit.new()
+	porter.playable = bag != null
 	porter._lot(0, 0)
 	porter._figure(Vector3.ZERO, 0, Kit.PINE, Kit.Pose.PORTER)
 	porter.finish(miller, library)
+	if bag:
+		_mill_motion = porter.motion
+		var village := get_parent().get_node_or_null("DailyLife")
+		preload("res://scripts/ai/settlement_life.gd").install(miller, bag, porter.motion.workers, village)
+		_worker = miller.get_node("DailyLife").workers[0]
 	runner = Node3D.new()
 	runner.position = STONE + Vector3.UP * 0.26
 	add_child(runner)
@@ -81,11 +89,15 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(bag.player.body):
 		return
 	var pos := to_local(bag.player.body.body_center())
+	_mill_motion.advance(delta, 0.0)
 	var near := pos.distance_squared_to(STONE) < 16.0
-	if near or grinding > 0 or not is_zero_approx(miller.rotation.y):
+	# Turn the worker, keeping the seat, report position and patrol in a fixed frame.
+	if near or grinding > 0:
 		var focus := STONE if grinding > 0 else pos
-		var yaw := (focus - miller.position).signed_angle_to(Vector3.BACK, Vector3.DOWN)
-		miller.rotation.y = rotate_toward(miller.rotation.y, yaw if near or grinding > 0 else 0.0, delta * 3)
+		var direction := focus - miller.position
+		_worker.facing = atan2(direction.x, direction.z)
+	else:
+		_worker.facing = 0.0
 	if grinding > 0:
 		runner.rotate_y(delta * 5)
 		grinding = maxf(0, grinding - delta)

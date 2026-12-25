@@ -473,6 +473,12 @@ func _apply_day(profile: Dictionary, hour: float) -> void:
 	sky_material.set_shader_parameter("night", night)
 
 
+func resume_cloud_shadows() -> void:
+	# A simultaneous scene change can remove the sun before the menu finishes exiting.
+	if is_instance_valid(_sun) and _sun.is_inside_tree():
+		_publish_clouds()
+
+
 func _publish_clouds() -> void:
 	var strength := _cloud_strength if _sun.shadow_enabled else 0.0
 	RenderingServer.global_shader_parameter_set(&"island_sun", sun_direction())

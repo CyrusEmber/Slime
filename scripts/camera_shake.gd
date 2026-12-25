@@ -25,6 +25,9 @@ func on_hit(kind: StringName, _source: Node3D, _target: Node3D, _point: Vector3,
 			strength = sqrt(maxf(magnitude, 0.0) / 3.5)
 		&"counter":
 			strength = magnitude
+		&"arrow_counter":
+			# Keep the returning arrow easy to track during its uninterrupted flight.
+			strength = 0.5 * magnitude
 		&"whip", &"marble":
 			strength = 0.14 * magnitude
 		_:

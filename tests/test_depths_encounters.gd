@@ -70,11 +70,23 @@ func _travel(id: String, target: Vector3, offset: float, duration: int) -> void:
 	if id == "water":
 		Input.action_press("crawl")
 	var fled := false
+	var first_burn := -1
+	var cleared_at := -1
 	for i in duration:
 		await physics_frame
+		if id == "fire" and cleared_at < 0:
+			if first_burn < 0 and _rooms._burn > 0.0:
+				first_burn = i
+			if _rooms.cleared.has("cellar"):
+				cleared_at = i
 		for actor in _rooms.actors:
 			if actor.fear == id and actor.state == "flee":
 				fled = true
 	Input.action_release(action)
 	Input.action_release("crawl")
+	if id == "fire":
+		var burn_ticks := cleared_at - first_burn + 1
+		print("Web contact tick=", first_burn, " clear tick=", cleared_at)
+		_check(first_burn >= 0 and cleared_at >= first_burn
+				and burn_ticks >= ceili(0.5 * Engine.physics_ticks_per_second), "Half-second web burn")
 	_check(fled, "No retreat from " + id)

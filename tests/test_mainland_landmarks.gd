@@ -28,6 +28,8 @@ func _run() -> void:
 	_check(layer != null and layer.get_script().resource_path == Rules.Valley.Mainland.PROVIDER, "real v1 layer")
 	if layer:
 		_check(world.mainland.churches.size() == 2 and layer.sources.size() == 3, "both churches plus city")
+		_check_roofs(plan)
+		_check_guide_language()
 		await _response(world, layer)
 		for site in land.lots:
 			if site.kind != "cave":
@@ -37,6 +39,57 @@ func _run() -> void:
 		await process_frame
 	print("PASS_MAINLAND_LANDMARKS=", passed)
 	quit(0 if passed else 1)
+
+
+func _check_guide_language() -> void:
+	var guide: Node = island.valley_region.get_node_or_null("ForkGuide")
+	_check(guide != null, "fork guide built in play")
+	if not guide:
+		return
+	var labels := guide.find_children("*", "Label3D", false, false)
+	var shoal := "--shoal" in OS.get_cmdline_user_args()
+	var english := ["Mill", "Kilns"] if shoal else ["Capital", "Cathedral", "Harbour", "Spring"]
+	var chinese := ["磨坊", "窑场"] if shoal else ["王城", "大教堂", "港口", "泉眼"]
+	var language := root.get_node("Language")
+	var original := TranslationServer.get_locale()
+	for locale in ["zh_CN", "en", "zh_CN"]:
+		language.set_language(locale, false)
+		var names := labels.map(func(label): return label.text)
+		_check(names == (english if locale == "en" else chinese), "live fork destinations " + locale + str(names))
+	language.set_language(original, false)
+
+
+## A visible flag alone is not a readable skyline. Probe below each tip
+## against the actual tree variants, including the distant stand on seed 76.
+func _check_roofs(plan: Rules) -> void:
+	var land := plan.valley.mainland
+	var lip: Vector2 = land.cave.door
+	var eye := Vector3(lip.x, land.cave.frame.origin.y + 0.6, lip.y)
+	var tower: Vector3 = land.profile.skyline[0]
+	var goal := Vector2(tower.x, tower.z)
+	var cover = island.valley_region.cover
+	var trees = island._material_library.get_meta(&"mainland_trees")
+	var tested := 0
+	for key: Vector2i in island.valley_region.cells:
+		var bounds := Rules.Valley.cell_bounds(key)
+		var point := Geometry2D.get_closest_point_to_segment(bounds.get_center(), lip, goal)
+		if not bounds.grow(24).has_point(point) or not bounds.intersects(Rules.Valley.Field.RECT):
+			continue
+		var poses: Dictionary = cover.placements(plan.valley, key, bounds.position, cover._masks(plan, bounds), {})
+		for species in ["oak", "pine"]:
+			for pose: Transform3D in poses[species]:
+				pose.origin += Vector3(bounds.position.x, 0, bounds.position.y)
+				var at := Vector2(pose.origin.x, pose.origin.z)
+				var local := pose.affine_inverse()
+				for part: Dictionary in trees.get_parts(species, hash(at)):
+					if part.lod_role != "crown":
+						continue
+					tested += 1
+					var box: AABB = part.mesh.get_aabb()
+					for tip: Vector3 in land.profile.skyline:
+						var roof := tip - Vector3.UP * 6.0
+						_check(box.intersects_segment(local * eye, local * roof) == null, "roof hidden by tree at %s" % at)
+	_check(tested > 0, "wooded cells beside the capital approach")
 
 
 func _response(world: RefCounted, layer: Node3D) -> void:

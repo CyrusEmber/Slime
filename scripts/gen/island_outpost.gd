@@ -14,10 +14,14 @@ const DECK_CENTER := Vector3(0, -0.18, 0.8 - DECK_SIZE.z * 0.5)
 const HALF_WIDTH := DECK_SIZE.x * 0.5
 const BACK := 0.8 - DECK_SIZE.z
 const CELL := 0.25
+const LANDING_DEPTH := 1.55
 const RUN_SPEED := 2.65
 const CLUB_REACH := 1.45
 const Contact := preload("res://scripts/gen/outpost_contact.gd")
 const Brain := preload("res://scripts/ai/island_brain.gd")
+const Selector := preload("res://scripts/ai/utility_selector.gd")
+const Routine := preload("res://scripts/ai/human_routine.gd")
+const Encounter := preload("res://scripts/ai/encounter.gd")
 const RESIDENT_TREE := preload("res://scripts/ai/resident.tres")
 
 class Resident extends "res://scripts/slime_forms/impact_target.gd":
@@ -27,6 +31,8 @@ class Resident extends "res://scripts/slime_forms/impact_target.gd":
 	var health: float = MAX_HEALTH
 	var rest := 0.0
 	var brain: BTPlayer
+	var ai: Selector
+	var encounter := Encounter.new()
 
 	func water_hit(amount: int, _direction: Vector3) -> void:
 		impact_hit(amount, _direction)
@@ -61,6 +67,9 @@ var _body_frame := -1
 var _center: Vector3
 var _inside := false
 var _grid := AStarGrid2D.new()
+# The croft and open-settlement guards share _person but use their own navigation.
+var _patrol_grid: AStarGrid2D
+var _doorways: Array[Dictionary] = []
 
 
 static func footprint(origin: Vector3, gate_z: float) -> Rect2:
@@ -74,7 +83,7 @@ func setup(player: Node3D, settings: Dictionary, resources: Node3D, site: Dictio
 	_resources = resources
 	_settings = settings
 	global_position = site.gate
-	_build_camp(site.get("kind") == "city")
+	_build_camp(site.get("kind") == "city", site.get("seed", 0))
 	Sounds.hearth(self, _flame.position)
 	_arrow = Node3D.new()
 	_arrow.name = "FlyingArrow"
@@ -93,10 +102,10 @@ func setup(player: Node3D, settings: Dictionary, resources: Node3D, site: Dictio
 
 
 ## The preview and playable island share one architectural recipe, with physics only in play.
-func preview(gate: Vector3, city: bool, library: RefCounted) -> void:
+func preview(gate: Vector3, city: bool, library: RefCounted, detail := 0) -> void:
 	set_physics_process(false)
 	position = gate
-	_build_camp(city)
+	_build_camp(city, detail)
 	bind_weather(library)
 
 
@@ -120,21 +129,29 @@ func _solid(at: Vector3, size: Vector3, surface: StringName = &"rock") -> void:
 	body.add_child(collision)
 
 
-func _build_camp(city := false) -> void:
+func _build_camp(city := false, detail := 0) -> Architecture:
 	var edge := floori((HALF_WIDTH - 0.6) / CELL)
 	var rear := ceili((BACK + 0.6) / CELL)
-	_grid.region = Rect2i(-edge, rear, 2 * edge + 1, -rear - 1)
-	_grid.cell_size = Vector2.ONE * CELL
-	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	_grid.update()
+	_patrol_grid = AStarGrid2D.new()
+	for grid: AStarGrid2D in [_grid, _patrol_grid]:
+		grid.region = Rect2i(-edge, rear, 2 * edge + 1, -rear - 1)
+		grid.cell_size = Vector2.ONE * CELL
+		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		grid.update()
 	var kit := Architecture.new()
+	kit._random.seed = detail
 	kit.deck(DECK_CENTER, DECK_SIZE, city)
 	kit.gate()
 	_solid(DECK_CENTER, DECK_SIZE, &"wood")
 	_solid(Vector3(0, -0.12, 1.05), Vector3(2.3, 0.22, 1.3), &"wood")
-	_solid(Vector3(0, 0.58, BACK + 0.1), Vector3(DECK_SIZE.x, 1.16, 0.2))
+	if city:
+		for wall in kit.curtain:
+			_solid(wall.get_center(), wall.size)
+	else:
+		_solid(Vector3(0, 0.58, BACK + 0.1), Vector3(DECK_SIZE.x, 1.16, 0.2))
 	for side: float in [-1.0, 1.0]:
-		_solid(Vector3(side * (HALF_WIDTH - 0.09), 0.58, BACK / 2), Vector3(0.18, 1.16, -BACK))
+		if not city:
+			_solid(Vector3(side * (HALF_WIDTH - 0.09), 0.58, BACK / 2), Vector3(0.18, 1.16, -BACK))
 		for z in range(-13, 1, 2):
 			for x in [3.7, HALF_WIDTH - 0.3]:
 				_solid(Vector3(side * x, -1.15, z), Vector3(0.28, 2.2, 0.28), &"wood")
@@ -146,36 +163,83 @@ func _build_camp(city := false) -> void:
 			_house(kit, Vector3(side * 6.45, 0, -3.4 - row * 3.9), h, row + (3 if side > 0 else 0))
 		_house(kit, Vector3(side * 2.45, 0, -11.2), 3.6 if side < 0 else 2.25, 6, side < 0 and not city)
 		if city:
-			_house(kit, Vector3(side * 2.45, 0, -1.55), 4.2, 7)
+			_house(kit, Vector3(side * Architecture.GATE_HOUSE_X, 0, -1.55), 4.2, 7)
 			_house(kit, Vector3(side * 2.45, 0, -7.7), 4.85, 8)
 	if city:
 		_house(kit, Vector3(0, 0, -9.5), 6.5, 9, true)
 	var hearth := Vector3(0, 0, -2.9)
-	_block(hearth, Vector2(0.72, 0.72))
+	_mark_cells(hearth, Vector2(0.72, 0.72))
 	_solid(hearth + Vector3.UP * 0.1, Vector3(0.72, 0.2, 0.72))
 	_flame = kit.hearth(self, hearth)
 	kit.attach(self)
+	if _player:
+		for home in kit.buildings.models:
+			if home.door.x > 0 and home.room:
+				var threshold := home.pose.translated_local(Vector3.BACK * home.entry)
+				_doorways.append({"pose": threshold, "half": home.door.x / 2, "depth": home.room.depth})
+				# Leave a cell of margin for grid rounding. Narrow alleys must remain connected.
+				var depth := LANDING_DEPTH + CELL
+				var span := (threshold.basis * Vector3(home.door.x, 0, depth)).abs()
+				_mark_cells(threshold * (Vector3.BACK * (depth / 2)), Vector2(span.x, span.z), true)
+		var rooms := StaticBody3D.new()
+		rooms.name = "BuildingCollision"
+		add_child(rooms)
+		for faces in kit.buildings.solid_chunks():
+			var shape := ConcavePolygonShape3D.new()
+			shape.backface_collision = true
+			shape.set_faces(faces)
+			var collider := CollisionShape3D.new()
+			collider.shape = shape
+			rooms.add_child(collider)
 	for local in kit.weather_cover:
 		weather_cover.append(global_transform * local)
+	return kit
 
 
-func _block(at: Vector3, size: Vector2) -> void:
+func _mark_cells(at: Vector3, size: Vector2, landing := false) -> void:
 	var center := Vector2(at.x, at.z)
 	var bounds := Rect2(center - size / 2, size).grow(0.38)
 	for x in range(floori(bounds.position.x / CELL), ceili(bounds.end.x / CELL) + 1):
 		for z in range(floori(bounds.position.y / CELL), ceili(bounds.end.y / CELL) + 1):
 			var cell := Vector2i(x, z)
 			if _grid.is_in_boundsv(cell) and bounds.has_point(_grid.get_point_position(cell)):
-				_grid.set_point_solid(cell)
+				if landing:
+					_patrol_grid.set_point_weight_scale(cell, 2.0)
+				else:
+					_grid.set_point_solid(cell)
+					_patrol_grid.set_point_solid(cell)
 
 
 func _house(kit: Architecture, house: Vector3, h: float, variant: int, tower := false) -> void:
-	_block(house, Vector2(1.92, 2.3))
-	_solid(house + Vector3.UP * h * 0.5, Vector3(1.92, h, 2.3))
+	_mark_cells(house, Vector2(1.92, 2.3))
+	# Patrols skirt the plot. Only the cut shell and furniture block the player.
 	kit.house(house, h, variant, tower)
 
 
+## The walled layout occupies some of the open village's patrol stops.
+## Prefer a nearby free stop off the landing, keeping the exterior gate loop intact.
+func _patrol_stop(wanted: Vector3) -> Vector3:
+	var cell := _cell(wanted)
+	if wanted.z >= 0 or (not _grid.is_point_solid(cell) and _patrol_grid.get_point_weight_scale(cell) == 1):
+		return wanted
+	var best := INF
+	var stop := wanted
+	for row in range(_grid.region.position.y, _grid.region.end.y):
+		for col in range(_grid.region.position.x, _grid.region.end.x):
+			var id := Vector2i(col, row)
+			if _grid.is_point_solid(id) or _patrol_grid.get_point_weight_scale(id) > 1:
+				continue
+			var p := _grid.get_point_position(id)
+			var distance := p.distance_squared_to(Vector2(wanted.x, wanted.z))
+			if distance < best:
+				best = distance
+				stop = Vector3(p.x, 0, p.y)
+	return stop
+
+
 func _person(model: PackedScene, path: Array) -> void:
+	if _patrol_grid:
+		path = path.map(_patrol_stop)
 	var body := Resident.new()
 	body.collision_layer = 0
 	body.collision_mask = 0
@@ -217,9 +281,10 @@ func _person(model: PackedScene, path: Array) -> void:
 	sign.modulate = LIGHT
 	sign.text = "!"
 	sign.hide()
+	body.encounter.attach(body, Encounter.Kind.HUMAN, 1.22)
 	body.brain = Brain.attach(body, RESIDENT_TREE, self)
 	var person := {"body": body, "anim": player, "bow": model == BOW, "path": path, "index": 1, "sign": sign,
-			"contact": contact, "shown_health": 0,
+			"contact": contact, "shown_health": 0, "shift": people.size(), "duty": &"patrol",
 			"state": "patrol", "wait": people.size() * 0.8, "route": [], "laps": 0}
 	body.brain.blackboard.set_var(&"person", person)
 	people.append(person)
@@ -233,19 +298,37 @@ func _physics_process(delta: float) -> void:
 	_center = _player.body.body_center()
 	var local := to_local(_center)
 	_inside = absf(local.x) < HALF_WIDTH - 0.18 and local.z < 0.0 and local.z > BACK + 0.2 and local.y > 0.0
+	if _inside:
+		_resources.visited["outpost/%.3f/%.3f" % [global_position.x, global_position.z]] = true
+	_update_people(delta)
+
+
+func _update_people(delta: float) -> void:
 	_cooldown = maxf(0, _cooldown - delta)
+	var hour := 9.0
+	if _resources.terrain and _resources.terrain.weather:
+		hour = _resources.terrain.weather.hour()
 	for person in people:
+		person.duty = Routine.duty(hour, person.shift, people.size())
 		var body: Resident = person.body
 		if not body.can_process():
 			continue
-		body.collision_layer = 512 if body.rest <= 0 and _inside and body.position.z < 0 else 0
+		body.collision_layer = 512 if body.rest <= 0 and _inside and _on_duty(body) else 0
 		var before := body.global_position
+		body.encounter.visible = body.rest <= 0.0
+		body.encounter.sense(delta, body.encounter.visible and can_watch(person))
 		body.brain.update(delta)
 		body.walk_velocity = (body.global_position - before) / delta
+	if _inside and _resources.outing != null and _resources.outing.adult != null:
+		_resources.outing.assist(people, _center)
 	if _flight_left > 0.0:
 		_advance_arrow(delta)
 	if not _caster.is_empty() and _caster.body.can_process():
 		_attack(delta)
+
+
+func _on_duty(body: Resident) -> bool:
+	return body.position.z < 0
 
 
 func _attack(delta: float) -> void:
@@ -256,7 +339,7 @@ func _attack(delta: float) -> void:
 	var anim: AnimationPlayer = _caster.anim
 	var time := anim.current_animation_position
 	var contact: Contact = _caster.contact
-	_face(_caster, _aim - _caster.body.global_position, delta)
+	_face(_caster, to_local(_aim) - _caster.body.position, delta)
 	if _resources.guard:
 		_resources.guard.face_threat(_caster.body.global_position)
 	if _caster.bow:
@@ -273,10 +356,12 @@ func _attack(delta: float) -> void:
 		_flight_left = 1.5
 		Sounds.play_at(self, "arrow", start)
 	elif time >= Contact.SWING_START:
-		if contact.swing_hits(_player.body.body_rid()):
+		var point := contact.swing_contact(_player.body.body_rid())
+		if point.is_finite():
 			var attacker: Resident = _caster.body
 			var incoming := attacker.global_position.direction_to(_center).slide(Vector3.UP).normalized()
-			_resources.receive_attack(_settings.contact_damage, incoming, _repel.bind(attacker, incoming, anim))
+			_resources.receive_attack(_settings.contact_damage, incoming,
+					_repel.bind(attacker, incoming, anim, point), point)
 		elif time < Contact.SWING_END:
 			return
 	else:
@@ -285,14 +370,14 @@ func _attack(delta: float) -> void:
 	_caster = {}
 
 
-func _repel(strength: float, attacker: Resident, incoming: Vector3, anim: AnimationPlayer) -> void:
+func _repel(strength: float, attacker: Resident, incoming: Vector3, anim: AnimationPlayer, point: Vector3) -> void:
 	if is_instance_valid(attacker) and attacker.rest <= 0.0:
 		# Pull the weapon back from the actual contact pose during knockback.
 		var strike := anim.current_animation_position
 		anim.play(&"ClubAttack", 0.0, -1.45, true)
 		anim.seek(strike, true)
 		attacker.exchange_impulse(_player.body.get_node("Slime").total_mass, 7.0 * strength, incoming)
-		_resources.feedback.report(&"counter", _player.body.get_node("Slime"), attacker, _center, -incoming, strength)
+		_resources.feedback.report(&"counter", _player.body.get_node("Slime"), attacker, point, -incoming, strength)
 
 
 func _return_arrow(strength: float, at: Vector3, incoming: Vector3) -> void:
@@ -329,7 +414,8 @@ func _advance_arrow(delta: float) -> void:
 			target.impact_hit(1.0, _flight.normalized())
 		_reflected = false
 	elif _inside and hit.get("rid") == _player.body.body_rid():
-		_resources.receive_attack(_settings.contact_damage, _flight, _return_arrow.bind(hit.position, _flight))
+		_resources.receive_attack(_settings.contact_damage, _flight,
+				_return_arrow.bind(hit.position, _flight), hit.position)
 
 
 func recover(person: Dictionary, delta: float) -> void:
@@ -353,10 +439,31 @@ func sees_player(person: Dictionary) -> bool:
 	var body: Resident = person.body
 	var eye := body.global_position + Vector3.UP * 1.22
 	var radius := float(_settings.leave_m if person.state == "alert" else _settings.notice_m)
-	if not _inside or body.position.z >= 0 or eye.distance_squared_to(_center) > radius * radius:
+	if not _inside or not _on_duty(body) or eye.distance_squared_to(_center) > radius * radius:
 		return false
 	var query := PhysicsRayQueryParameters3D.create(eye, _center, 1)
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+## The grid routes patrols around the footprint. A direct chase into a
+## blocked cell would stop a solid guard in the only way out. Approach the
+## nearer jamb while the player is in a room or on its landing.
+func _door_approach(guard: Vector3, goal: Vector3, pursuing: bool) -> Vector3:
+	for door in _doorways:
+		var pose: Transform3D = door.pose
+		var local := pose.inverse() * goal
+		var half: float = door.half
+		if absf(local.x) > half or local.z < -door.depth or local.z > LANDING_DEPTH:
+			continue
+		var from := pose.inverse() * guard
+		if not pursuing and (absf(from.x) >= half + 0.29 or from.z > 2.1 or from.z < 0):
+			continue
+		var side := 1 if from.x >= 0 else -1
+		for direction in [side, -side]:
+			var foot := pose * Vector3(direction * (half + 0.39), 0, 0.73)
+			if not _grid.is_point_solid(_cell(foot)):
+				return foot
+	return Vector3.INF
 
 
 func alert(person: Dictionary, delta: float) -> void:
@@ -372,10 +479,19 @@ func alert(person: Dictionary, delta: float) -> void:
 	var reach := float(_settings.notice_m) if person.bow else CLUB_REACH
 	if _caster == person:
 		return
-	if distance > reach:
-		_move(person, to_local(_center), RUN_SPEED, delta)
+	var target := to_local(_center)
+	var flank := _door_approach(person.body.position, target, distance > reach)
+	if flank.is_finite() and person.body.position.distance_to(flank) > 0.04:
+		_move(person, flank, RUN_SPEED, delta)
 		return
-	_face(person, offset, delta)
+	if distance > reach:
+		if flank.is_finite():
+			person.anim.stop()
+			_face(person, global_basis.inverse() * offset, delta)
+		else:
+			_move(person, target, RUN_SPEED, delta)
+		return
+	_face(person, global_basis.inverse() * offset, delta)
 	var anim: AnimationPlayer = person.anim
 	if _caster.is_empty() and _cooldown <= 0:
 		_caster = person
@@ -399,6 +515,27 @@ func rejoin(person: Dictionary, delta: float) -> void:
 		person.anim.stop()
 		person.wait = _settings.calm_s if _inside else 0.0
 	walk_route(person, delta)
+
+
+func can_pause(person: Dictionary) -> bool:
+	return not _inside and person.state == "patrol" and _caster != person
+
+
+func take_break(person: Dictionary) -> void:
+	person.anim.stop()
+	person.sign.text = tr("Meal break") if person.duty == &"meal" else tr("Zzz")
+	person.sign.show()
+
+
+func can_watch(person: Dictionary) -> bool:
+	return not _inside and person.state == "patrol" and (person.wait > 0.0 or not _on_duty(person.body))
+
+
+func watch(person: Dictionary, delta: float) -> void:
+	# Keep the route clock and stride. Only turn to look while passing.
+	var direction: Vector3 = to_local(person.body.encounter.target.global_position) - person.body.position
+	walk_route(person, delta)
+	_face(person, direction, delta)
 
 
 func walk_route(person: Dictionary, delta: float) -> void:
@@ -438,7 +575,8 @@ func _move(person: Dictionary, goal: Vector3, speed: float, delta: float) -> voi
 	var target := _cell(goal)
 	if not person.has("target") or target != person.target:
 		person.target = target
-		person.route = _grid.get_id_path(_cell(body.position), target, true)
+		var grid := _patrol_grid if _patrol_grid and person.state != "alert" else _grid
+		person.route = grid.get_id_path(_cell(body.position), target, true)
 		if not person.route.is_empty():
 			person.route.pop_front()
 	var waypoint := goal

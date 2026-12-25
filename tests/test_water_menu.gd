@@ -53,8 +53,24 @@ func _run() -> void:
 	await process_frame
 	var live := is_equal_approx(original.get_node("Slime").configured_pressure(), target)
 	var panel := menu.get_node("Overlay/Center/Panel") as Control
+	var performance: Label = panel.get_node("Content/Performance")
+	performance.show()
+	await process_frame
+	await process_frame
 	var layout_ok: bool = menu.get_node("Overlay").scale == Vector2.ONE
 	layout_ok = layout_ok and root.get_visible_rect().encloses(panel.get_global_rect())
+	var lang := root.get_node("Language")
+	var original_locale := TranslationServer.get_locale()
+	for code in ["en", "zh_CN"]:
+		lang.set_language(code, false)
+		for frame in 4:
+			await process_frame
+		layout_ok = layout_ok and root.get_visible_rect().encloses(panel.get_global_rect())
+		layout_ok = layout_ok and is_equal_approx(pressure.value, target) and panel.is_visible_in_tree()
+	lang.set_language(original_locale, false)
+	layout_ok = layout_ok and panel.get_global_rect().encloses(performance.get_global_rect())
+	if DisplayServer.get_name() == "headless":
+		performance.hide()
 	live = live and not FileAccess.file_exists(path)
 	print("PASS_live_pressure=", live)
 	if "--capture" in OS.get_cmdline_user_args():

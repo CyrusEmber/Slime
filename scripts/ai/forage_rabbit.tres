@@ -1,0 +1,39 @@
+[gd_resource type="BehaviorTree" format=3]
+
+[ext_resource type="Script" path="res://scripts/ai/meadow_branch.gd" id="1_branch"]
+[ext_resource type="Script" path="res://scripts/ai/meadow_action.gd" id="2_action"]
+
+[sub_resource type="BlackboardPlan" id="Plan"]
+
+[sub_resource type="BTAction" id="flee"]
+custom_name = "flee"
+script = ExtResource("2_action")
+action = &"flee"
+score = 100.0
+
+[sub_resource type="BTAction" id="eat"]
+custom_name = "eat"
+script = ExtResource("2_action")
+action = &"eat"
+score = 70.0
+
+[sub_resource type="BTAction" id="search_food"]
+custom_name = "search_food"
+script = ExtResource("2_action")
+action = &"search_food"
+score = 40.0
+
+[sub_resource type="BTAction" id="rest"]
+custom_name = "rest"
+script = ExtResource("2_action")
+action = &"rest"
+score = 10.0
+
+[sub_resource type="BTComposite" id="Utility"]
+custom_name = "Highest score"
+script = ExtResource("1_branch")
+children = [SubResource("flee"), SubResource("eat"), SubResource("search_food"), SubResource("rest")]
+
+[resource]
+blackboard_plan = SubResource("Plan")
+root_task = SubResource("Utility")

@@ -15,15 +15,26 @@ owner_files:
   - scripts/pcg/valley_region.gd
   - scripts/pcg/valley_ground.gd
   - scripts/pcg/valley_cover.gd
+  - scripts/pcg/wildlife_plan.gd
+  - scripts/pcg/valley_wildlife.gd
+  - data/valley_wildlife.json
+  - tests/test_wildlife_plan.gd
+  - tests/test_wildlife.gd
   - scripts/pcg/valley_flora.gd
   - scripts/pcg/valley_kit.gd
   - scripts/pcg/valley_craft.gd
   - scripts/pcg/valley_key.gd
   - scripts/pcg/valley_mill.gd
+  - scripts/pcg/mill_croft.gd
+  - scripts/pcg/croft_resident.gd
+  - scripts/pcg/mill_baker.gd
+  - tests/test_mill_neighbors.gd
+  - scripts/pcg/croft_guard.gd
   - scripts/pcg/valley_crossing.gd
   - scripts/pcg/valley_village.gd
   - scripts/pcg/valley_landmark.gd
   - scripts/pcg/valley_waypost.gd
+  - scripts/pcg/waypost_mesh.gd
   - scripts/pcg/valley_map.gd
   - assets/shaders/environment/valley_ground.gdshader
   - assets/shaders/environment/valley_cover.gdshader
@@ -37,6 +48,26 @@ owner_files:
   - scripts/gen/kingdom_parts.gd
   - scripts/gen/kingdom_motion.gd
   - scripts/gen/kingdom_surface.gd
+  - scripts/pcg/settlement_buildings.gd
+  - scripts/pcg/settlement_house.gd
+  - scripts/pcg/settlement_room.gd
+  - scripts/pcg/ember/house.gd
+  - scripts/pcg/ember/house_mesh.gd
+  - scripts/pcg/ember/commoners_block.gd
+  - scripts/pcg/ember/commoners_plan.gd
+  - scripts/pcg/ember/capital_plan.gd
+  - scripts/pcg/ember/capital_rings.gd
+  - scripts/pcg/ember/grand_cathedral.gd
+  - assets/models/make_houses.py
+  - assets/models/house_parts.json
+  - tests/settlement_fixture.gd
+  - tests/settlement_glazing.gd
+  - tests/settlement_framing.gd
+  - tests/test_house_parts.gd
+  - tests/test_house_glass.gd
+  - tests/test_settlement_routes.gd
+  - tests/test_settlement_world.gd
+  - tests/test_kingdom_ember_block.gd
   - scripts/pcg/ember/ember_landmarks.gd
   - scripts/pcg/ember/church.gd
   - scripts/pcg/ember/ember_effects.gd
@@ -78,9 +109,13 @@ The Phase 3 course builds a 256 m² stilt village beyond the berry terrace. Eigh
 
 ### Village architecture
 
-The village and walled town share [the Godot architectural generator](../../scripts/gen/outpost_architecture.gd). The village keeps eight lots. One rear house carries a belfry, while the walled town puts it on the keep. The generator batches the gables, slate courses, timber framing, masonry and lights by mesh and material. The [creek village](../../ref/environment/creek-sunset/09-gothic-village.png) is the visual reference. No Blender or GLB building import is required.
+The village and walled town share the [site generator](../../scripts/gen/outpost_architecture.gd) and [Blender building kit](../design/world/procedural-models.md). The village keeps eight lots, including the rear belfry. The walled template has thirteen, including the keep. Build a room and its furniture from each lot's seed. Use the kit's cut openings, clear glass and stone or timber framing under the local roof. The [creek village](../../ref/environment/creek-sunset/09-gothic-village.png) remains the visual reference.
 
-Keep the gate passage, lot colliders and patrol grid in `island_outpost.gd` aligned with the visible shell. The architectural generator supplies the eaves, arch roof and belfry slab for the [shelter map](materials.md#3-invariants). Both entries include the deck and apron, even in previews with no colliders. The plank finish stands 4 mm above the terrace to prevent competing depths. The walking surface stays at the original deck height.
+In `island_outpost.gd`, keep lot footprints solid for navigation. Use the door frames to select patrol stops away from landings. Weight landings only for patrols and returns so the narrow streets in the walled variant stay connected. Gatehouse windows cut through the stone courses, backing and perimeter collision. The player collides with the generated walls, panes and individual furnishings. Guards approach the jamb when pursuing a target inside, leaving the centre of the doorway free. The architectural generator projects the seven-board rain hood at the drip rail underside and supplies the eaves, arch roof and belfry slab for the [shelter map](materials.md#3-invariants). Both entries include the deck and apron, even in previews with no colliders. The plank finish stands 4 mm above the terrace to prevent competing depths. The walking surface stays at the original deck height.
+
+The eight courtyard porches also provide landing rectangles in the site's local frame. During break selection [settlement life](../../scripts/ai/settlement_life.gd) checks the worker capsule against those rectangles. The watch segment stays clear too. The night route past the bread seller is part of the [installed world test](../../tests/test_settlement_world.gd).
+
+Run `--walk --morning` to include the locked kitchen at work time. With `--walk --site=water` the installed actor crawls into the kitchen and through the courtyard drain, turns with or without cargo and recovers outside. In a low passage the follow camera fits the deformed Water body to the opening. On exit its pitch follows the spreading surface. The [framing check](../../tests/settlement_framing.gd) projects the live surface on every installed route and tests the four Water silhouette extremes for occlusion. Use `--angles` with the Water route to repeat both passages at ten additional starting yaws. The kitchen garden respects the pantry aperture even for leaves without colliders. Both ends of the courtyard drain reserve a recovery area before the stall chooses its barrel position.
 
 In F6 press F7, select the village and use 近看. Check the open gateway from the south and the doorways facing the courtyard. Run `./verify.ps1 poi_regions outpost guard_contact weather_surfaces` for both templates, patrols, weapon contacts and shelter.
 
@@ -101,7 +136,7 @@ From the [default start](scenes.md#entries-and-presets), cross the southern brid
 
 ### POI regions in F5 and F6
 
-Press F7 in either scene to end the run and open the island plan. P toggles the panel in inspection. Keys 1–4 select review views. Drag a bounding box to draw an ellipse on the water plane. Click a region or pick its number to edit overlapping areas. Use 重画范围 to replace its ellipse, 近看 for a close view, and P to go back. N rerolls the selected region. 换种子 changes the regional seed without moving the terrain or background scatter. Locking pins the region's seed and prevents editing until unlocked. Exclusions and physical clearance still apply.
+During play, open **F3 → F7 Regions** or press F7 directly to end the run and open the island plan. P toggles the panel in inspection. Keys 1–4 select review views. Drag a bounding box to draw an ellipse on the water plane. Click a region or pick its number to edit overlapping areas. Use 重画范围 to replace its ellipse, 近看 for a close view, and P to go back. N rerolls the selected region. 换种子 changes the regional seed without moving the terrain or background scatter. Locking pins the region's seed and prevents editing until unlocked. Exclusions and physical clearance still apply.
 
 Both entries load [the river valley kingdom](../../data/kingdom_world.json). 保存草稿 writes `user://poi_regions.json` and 载入草稿 restores it explicitly. 恢复示例 restores the world layout. R in inspection discards unsaved edits.
 
@@ -114,6 +149,14 @@ Press F7 or click 开始试玩 to start survival with the current region rolls, 
 Run `./verify.ps1 poi_regions island_playground outpost` to check seed isolation, masks, preview controls and the two entry paths.
 
 ### River valley
+
+[Village](../../scripts/pcg/valley_village.gd) and [landmark](../../scripts/pcg/valley_landmark.gd) lots use [shared building and room recipes](../../scripts/pcg/settlement_buildings.gd). Preserve the croft's thatch and pantry, crossed logs in the timber settlement, blind party walls and roof studios at the pottery, the mine headframe and the port's stepped gables. Keep the mill's depressed channel open beneath the granary. The kitchen counter supports supplies at 0.79 m and the low side opening admits Water while the front door is locked. Check the normal schedule separately with `mill_croft`.
+
+Enable **动物分布 / Wildlife ranges** in the F7 editor. Gold numbers identify home ranges. Hover over a row for its centre in world XZ, or click it to zoom to the pair. The markers stay at home while animals roam in play. The toggle is a session preference.
+
+The [wildlife survey](../../scripts/pcg/wildlife_plan.gd) runs after settlement, road, crop and cover placement. Each [pair](../../data/valley_wildlife.json) uses its own terrain-seeded stream. Survey points exclude wet ground, steep grades, roads, reserved lots, all-content exclusion zones, solid vegetation and crops. Ranges need two viable points and 26 m separation from earlier centres. Missing sites or unsuitable ground can omit a range. On the mainland the arrival pair uses the cave approach. Preview builds static poses and play advances groups within 64 m of the player. Run `./verify.ps1 wildlife_plan wildlife valley_editor valley_play` to check seeds, local encounters, UI and gameplay.
+
+Natural oak and pine, F7 groves and site trees use the [shared mainland tree recipes](procedural-props.md#mainland-trees). A grove on dry mainland chooses pine in upland habitat and a seeded oak/pine mix elsewhere. Island groves keep palms. Natural cover selects variants by world XZ after route and plot exclusions, independently of the other vegetation streams. The grove kind keeps the draft ID `grove` in both languages.
 
 Use 全图 to see the 512 × 512 m plan. Scroll to zoom at the pointer and hold the middle mouse button to pan. 王城 returns to the northern island. 定位选区 moves the editor to the selected zone and 近看 frames the actual generated site. Use 在此试玩 on a connected site to start at its road entrance. A normal F7 start faces the gate from the sign at the fork outside the capital. Turn around and cross the drawbridge to reach the mainland causeway.
 
@@ -139,15 +182,35 @@ The valley and mainland share six secular site generators. In F7 select regions 
 
 Each site has two loose supplies. Use E beside them, including on top of the timber crate. At the flooded lock, enter the covered channel in water form, hold Ctrl to dive, then release it under the roof to reach the stone. The site trial starts at the dry roadside.
 
+In play, look for ripe sunberries and chia beside the first junction outside the mainland cave or near the valley landing. Follow the lanes for grain on open ground and mushrooms with mycelium in woodland. E gathers one item. Each wild plant regrows after its last item leaves the plant, independently of the island berry quota. The editor reserves the spots and play adds the harvest.
+
+At the first mainland junction, the sign faces the cave. Read up as straight ahead. Each arrow follows the road about 6 m out of the junction. Destinations that share a departure appear together, and a return route does not repeat a name. The planner tries the right verge first, then the left, and skips the sign if neither side has a clear site.
+
+[WaypostMesh](../../scripts/pcg/waypost_mesh.gd) builds the mainland fork sign and the distance signs on mainland roads, in the legacy valley and on the island approach to the capital. At the fork, each departure cuts one bevelled arm and additional names hang below it. The compass inlay compensates for the arm’s tilt. The fork fits its 2.4 m shoulder reservation.
+
+Each distance sign has two double-sided arms. The upper arm follows the road tangent toward the next destination and the lower arm points back toward the start. Both faces show the same distances. The mainland and legacy valley keep their surveyed sites, distances and 2.84 m reservations. On the island, the generator projects the existing post onto the approach road and measures along it to the south bridge and the gate, including the final ramp to the arch.
+
+Switching languages keeps the inscription anchors and board lengths. Each post uses three meshes and only the carved body supplies collision.
+
+The cave approach and the first stretch toward the capital exclude trees and rocks while allowing grass, flowers and crops on dry verges. Roads, building footprints and exclusion zones still apply. Run `./verify.ps1 mainland mainland_play valley_play survival_transactions chia_gel` for seed replay, roadside pickup, regrowth, site stock and the island quota.
+
 Run `./verify.ps1 valley_settlements` to compare preview and play geometry, roof coverage, passages and supplies on terrain seeds 2485 and 76.
 
 Run `./verify.ps1 valley_plan valley_geography valley_editor valley_play valley_travel poi_regions` for deterministic generation, water connectivity, road clearance, ground contact, bridge traversal and editing. For a long traversal, run the project Godot console with `--headless --path . --fixed-fps 60 --script res://tests/test_valley_travel.gd -- --tour` through the scratch helper. It keeps the same body and camera from the sign to the lake pavilion and follows all eight roads of the default seed. Use `-- --tour --shoal` to repeat the walk with terrain seed 76.
 
 For a longer survey, use `--headless --path . --script res://tests/test_valley_geography.gd -- --sweep` through the same helper. This runs the geography checks for seeds 1 through 512 and reports site, road and bridge counts per seed. Use `-- --spread` for 512 samples across the full seed range. The short run includes both endpoints, four to six bridges, both harbour regressions and edit replay.
 
+The inner mill croft shares its frame with the village generator. In play the household and the [bread seller](../../scripts/pcg/mill_baker.gd) follow the island clock. The live seller replaces the shop figure at its generated counter. The shop lane runs past the well to the porch. Keep the guard grid aligned with this lane. Noise starts an investigation and sustained sight starts eviction. The porch guard uses the outpost tree and weapon contacts after a local call. Carry the marked mycelium to a nest for faster cultivated fungi. Verify with `./verify.ps1 mill_neighbors mill_croft mill_foraging valley_play guard_contact homestead`.
+
 Run `test_valley_play.gd` with the hidden GPU capture workflow to also verify uploaded tree and rock poses, structural triangles, Crest depth and current in both lakes and the main channel, dry land at the mill and snow exposure while submerged. Pass `-- --shoal` to cover the extended quay. The headless run has no live water textures.
 
 For real frame times, run `python -B tools/capture.py --resolution 3840x2160 --script res://tools/profile_valley.gd` through the scratch helper, with a scratch log and no fixed frame rate. The benchmark reads the current F3 quality settings, alternates the six-region control and the valley in both orders, and prints frame times at the gate, misty bank and all six mainland sites. Run with no other GPU tests active. A valid run ends with `PASS_VALLEY_PROFILE=true` and 20 samples.
+
+### Chapel trial
+
+In play, open **F3 → Chapel trial**. The [GM button](../../scripts/slime_gm.gd) uses the usual save check and starts a separate mainland trial without a survival journal. The current layout is used if it supports the mainland, otherwise the trial uses the shipped kingdom. Walk to the front of the altar and press E to take the mill amber from the gold plate. Press F to switch to Water, line up on the blue gutter and hold Ctrl while moving through the right wall. Follow the gutter back to the door. F switches back in open space. **F3 → Leave chapel** reloads the original world plan. Choose the saved game as usual. Trial loot and Water do not transfer.
+
+The [chapel recipe](../../scripts/pcg/ember/church.gd) places the 8 × 12 m nave on a 13 × 16 m reserved lot. The lot seed controls eaves, roof rise, window width and bay spacing. The 40 cm slot has a 1.4 m throat for the Water controller's side probes. The shallow gutter is a visual route marker. The [Blender bake](../../tools/bake_chapel_stone.py) produces a seamless pigment and roughness tile. The [packer](../../tools/pack_chapel_stone.gd) saves it with mipmaps for the chapel masonry shader. Run `./verify.ps1 chapel kingdom_ember mainland mainland_play language -Spec play-ember-chapel` to check the circuit and integration.
 
 ### Kingdom city inspection
 
@@ -157,17 +220,19 @@ The [kingdom](../../scripts/gen/kingdom.gd) in region 06 uses full scale and a 7
 
 [Surface](../../scripts/gen/kingdom_surface.gd) builds 5 rural sites, 7 sites in the lower town and 5 on the royal terrace. The mill and camp paths meet the track to the gate. Inside the walls, the main street bends around the fountain and branches into the inn and cart lanes. The [generator](../../scripts/gen/kingdom_parts.gd) lays stones along the curves and keeps grass clear of junctions. The stalls flank an open forecourt. The inn patrons share a table and the pen holds three ewes and two lambs.
 
+The five Inn Lane homes and eight western courtyard homes share joinery and furniture with the shops, manor, bell tower, mill, great hall and two wings. Preserve the cross aisle between wings and the stair landings. Chapel and abbey windows use real openings, including the rose above the parapet. The [manufacturing guide](../design/world/procedural-models.md) covers source export, transparent panes, UV and collision tests. [Lot tests](../../tests/test_settlement_routes.gd) include both deck layouts. The [installed route test](../../tests/test_settlement_world.gd) compares both scene entries and walks the new lots in play. [Courtyard tests](../../tests/test_kingdom_ember_block.gd) cover the original thirteen, the two northern approaches and the Water drain.
+
 [Surface motion](../../scripts/gen/kingdom_motion.gd) updates selected instances in the existing mesh batches. Wind speed drives the mill. The porter walks between the hay cart and the gate. Other residents gesture, raise mugs or strike the anvil. The sheep graze and the cat watches the lane. Each city runs its own animation clock, paused in cutaway view. Preview motion does not advance the island weather or alter regional draws.
 
 The kingdom surface emits short-range light at generated lanterns and hearths. Lantern intensity follows `island_dusk` on the current Sky. The fires keep their local light during the day. These lights inherit surface visibility and fade over 14–22 m at full scale. The [render rig](render-rig.md) selects nearby fixtures for shadowing over a shorter 4–12 m fade. The independent [visibility experiment](../../openspec/changes/probe-kingdom-lighting/measurements.md) compares clustered lights and static ray sampling.
 
 In full-size play, the city and [depths](../../scripts/gen/kingdom_depths.gd) share one physics world. The city deck stands 4.25 m above its site so the vault floor clears the island and sea. The south bridge follows the terrain at its far end. The torchlit passage between the west ramp and east stairs descends to a landing above the canal. Turn left or right at the bottom, then follow the canal back toward the market. Both canal bridges lead to the stock rooms, prison and sanctuary. The PCG editor keeps its separate cutaway view.
 
-From the south gate, turn left before the fountain and climb the west ramp. Follow the terrace west to the abbey. Walk up the central aisle, turn right beside the altar and double back down the side passage to the sanctuary crystal. The opening starts inside the nave. The terrace, deck and paving share its footprint. Run `./verify.ps1 abbey` to walk from spawn to the crystal and back outside the abbey with one player body.
+From the south gate, turn left before the fountain and climb the west ramp. The generator reserves the ramp width when fitting the rotated bread stall and stops palace paving at the terrace edge. Follow the terrace west to the abbey. Walk up the central aisle, turn right beside the altar and double back down the side passage to the sanctuary crystal. The opening starts inside the nave. The terrace, deck and paving share its footprint. Run `./verify.ps1 abbey` to check ramp clearance and walk from spawn to the crystal and back outside the abbey with one player body.
 
 Press E to collect clay by a bridge. Bring it up the ramp and follow Cart Lane east of the fountain to the smithy. G fires the clay and E takes the shell. The smithy uses the kiln recipe and the generated forge position. The cellar supplies grain, the prison has mushrooms and the sanctuary has oil fruit. Run `./verify.ps1 kingdom_depths` for the uninterrupted walk, collection, return and firing sequence. Physics uses the generator's original transforms because headless MultiMesh reads cannot reconstruct the buildings.
 
-The generated canal, cask aisle and prison cell supply the three encounter positions. After learning Water, hold Ctrl and crawl across the sluice. Touch the cellar web with Fire for half a second. Take an 8 m run-up in Armor to ram the cell door at the normal wall-breaking speed. Each cleared obstacle stays open for the life of the scene. See [enemy reactions](island-ai.md) and run `./verify.ps1 depths_encounters`.
+The generated canal, cask aisle and prison cell supply the three encounter positions. After learning Water, hold Ctrl and crawl across the sluice. Touch the cellar web with Fire for half a second. While touching Fire, the strands damp motion perpendicular to the web. Burn progress decays when contact breaks. Take an 8 m run-up in Armor to ram the cell door at the normal wall-breaking speed. Each cleared obstacle stays open for the life of the scene. See [enemy reactions](island-ai.md) and run `./verify.ps1 depths_encounters`.
 
 ### Collision bounds
 

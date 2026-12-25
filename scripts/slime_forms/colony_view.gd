@@ -1,14 +1,9 @@
 extends Node3D
 
+const UI := preload("res://scripts/gm_theme.gd")
+
 var hud := CanvasLayer.new()
-var _summary := Label.new()
 var _hint := Label.new()
-var _help := Label.new()
-var _performance := Label.new()
-var _sample_start_usec := 0
-var _cpu_ms := 0.0
-var _gpu_ms := 0.0
-var _frames := 0
 var _nest := Node3D.new()
 var _bowl := Node3D.new()
 var _meal: MeshInstance3D
@@ -43,76 +38,24 @@ func setup(at: Vector3, bag: Node3D) -> void:
 	_sign = _marker(_nest, Vector3.UP * 0.68, "", 8.0)
 	hud.layer = 1
 	add_child(hud)
-	var stack := VBoxContainer.new()
-	stack.name = "TopLeft"
-	stack.position = Vector2(20, 18)
-	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_theme_constant_override("separation", 8)
-	hud.add_child(stack)
-	if DisplayServer.get_name() != "headless":
-		_performance.name = "Performance"
-		_add_card(stack, _performance, 14)
-		_performance.custom_minimum_size.x = 320
-		_performance.text = "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms"
-		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	else:
-		_performance.free()
-		set_process(false)
-	_add_card(stack, _summary, 16)
-	_help.name = "Controls"
-	_add_card(stack, _help, 14)
-	_help.text = "WASD  Move     Space  Jump\nE  Take     Q  Drop     C  Eat     G  Kiln\nX  Core     V  Bowl     B  Bag\nTab  Forms   ·   Water + Ctrl  Squeeze\nPrimitive   ·   RMB  Tap / hold to pounce\nMMB  Hold to guard, release on hit\nWater   ·   LMB  Whip     RMB  Marble"
-	_card(_hint, Control.PRESET_CENTER_TOP, Vector2(0, 108), 17)
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud.add_child(_hint)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.position.y = 74
+	get_viewport().size_changed.connect(_fit_hud)
+	_fit_hud()
 
 
-func _process(_delta: float) -> void:
-	var now := Time.get_ticks_usec()
-	if _sample_start_usec == 0:
-		_sample_start_usec = now
-		return
-	var viewport := get_viewport().get_viewport_rid()
-	_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(viewport)
-	_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(viewport)
-	_frames += 1
-	var elapsed_usec := now - _sample_start_usec
-	if elapsed_usec < 250_000:
-		return
-	var frame_ms := elapsed_usec / 1000.0 / _frames
-	_performance.text = tr(
-		"FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms"
-	) % [
-		roundi(1000.0 / frame_ms), frame_ms,
-		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-		_cpu_ms / _frames,
-		"%.2f" % (_gpu_ms / _frames) if _gpu_ms > 0.0 else "--",
-	]
-	_sample_start_usec = now
-	_cpu_ms = 0.0
-	_gpu_ms = 0.0
-	_frames = 0
-
-
-func _card(label: Label, anchor: Control.LayoutPreset, offset: Vector2, size_px: int) -> void:
-	_add_card(hud, label, size_px)
-	label.set_anchors_and_offsets_preset(anchor)
-	label.position += offset
-	if anchor == Control.PRESET_CENTER_TOP:
-		label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-
-
-func _add_card(parent: Node, label: Label, size_px: int) -> void:
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color("172f39ed")
-	bg.set_corner_radius_all(12)
-	bg.set_content_margin_all(13)
-	bg.border_color = Color("4c707d")
-	bg.set_border_width_all(1)
-	label.add_theme_stylebox_override("normal", bg)
-	label.add_theme_font_size_override("font_size", size_px)
-	label.add_theme_color_override("font_color", Color("eef8fa"))
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(label)
+func _fit_hud() -> void:
+	var size := get_viewport().get_visible_rect().size
+	var factor := clampf(minf(size.x / 1920.0, size.y / 1080.0), 0.93, 1.8)
+	var px := roundi(17 * factor)
+	_hint.add_theme_font_size_override("font_size", px)
+	_hint.add_theme_stylebox_override("normal", UI.frame(px, roundi(px * 0.58), true))
+	_hint.add_theme_constant_override("line_spacing", roundi(3 * factor))
+	_hint.reset_size()
 
 
 func show_meal(pool: bool, nutrition: int, food: Mesh) -> void:
@@ -120,7 +63,7 @@ func show_meal(pool: bool, nutrition: int, food: Mesh) -> void:
 	if _meal.visible:
 		_meal.mesh = food
 	if pool and _sign.text != "Fully grown":
-		_sign.text = "Pool   ·   V  Pour"
+		_sign.text = ""
 
 
 func _marker(host: Node3D, at: Vector3, text: String, reach: float) -> Label3D:
@@ -216,23 +159,17 @@ func _label_clear(residents: Array) -> bool:
 	return true
 
 
-func refresh(hint: String, preview: bool, mature: bool, home: int, capacity: int,
-		ready_bowl: bool, full: bool, grown: bool, counts: Dictionary) -> void:
-	_summary.text = tr("Core %s    ·    Home %d/%d\nSunberry  %d     Clay  %d     Shell  %d") % [
-			"II" if mature else "I", home, capacity,
-			counts.get("berry", 0), counts.get("clay", 0), counts.get("fired_shell", 0)]
+func refresh(hint: String, preview: bool, ready_bowl: bool, full: bool, grown: bool) -> void:
 	_hint.visible = not hint.is_empty()
 	if _hint.text != hint:
 		_hint.text = hint
 		_hint.reset_size()
 		_hint.offset_left = -_hint.size.x * 0.5
 		_hint.offset_right = _hint.get_minimum_size().x * 0.5
-		_hint.add_theme_color_override("font_color", Color("ffcf97") if preview else Color("eef8fa"))
+		_hint.add_theme_color_override("font_color", UI.GOLD if preview else UI.TEXT)
 	_bowl.visible = ready_bowl
 	_meal.visible = full
 	if grown:
 		_sign.text = "Fully grown"
-	elif ready_bowl:
-		_sign.text = "Bowl   ·   Full" if full else "Bowl   ·   V  Feed"
 	else:
-		_sign.text = "Nest   ·   V  Place shell"
+		_sign.text = "Bowl   ·   Full" if ready_bowl and full else ""

@@ -79,7 +79,7 @@ func _ready() -> void:
 	_button(top, "P  区域编辑", back.emit)
 	var title := Label.new()
 	title.text = "王国城市"
-	Palette.heading(title, 18)
+	Palette.title(title, 18)
 	top.add_child(title)
 	var hint := Label.new()
 	hint.text = "拖动旋转   ·   滚轮缩放   ·   ← → 切换地点"
@@ -101,7 +101,7 @@ func _ready() -> void:
 
 func _bar(alignment: LayoutPreset, shift: Vector2) -> HBoxContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Palette.box(Palette.PANEL, 11, 9, 12, Palette.LINE))
+	panel.add_theme_stylebox_override("panel", Palette.frame(11, 9, true))
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(alignment)
 	if alignment == PRESET_CENTER_BOTTOM:

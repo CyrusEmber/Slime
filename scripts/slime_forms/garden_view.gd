@@ -127,6 +127,7 @@ func update_home(installed: Dictionary, storage: Array, points: int, limit: int,
 			_sac.add_child(part)
 			_contents.append(part)
 		_contents[i].mesh = storage[i].get_child(1).mesh
+		_contents[i].visible = not storage[i].visible
 
 
 func _shape(host: Node3D, at: Vector3, radii: Vector3, tint: Color) -> MeshInstance3D:

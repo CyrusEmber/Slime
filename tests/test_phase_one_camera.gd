@@ -64,7 +64,40 @@ func _run() -> void:
 	await _run_for(0.7)
 	_check("rapid_switch_uses_latest_profile", is_equal_approx(camera.fov, 61.0)
 		and is_equal_approx(camera.smooth, 4.0))
+	await _landing(stone)
 	quit(0 if _passed else 1)
+
+
+func _landing(body: FormTarget) -> void:
+	var camera := FollowCamera.new()
+	camera.follow_form(body, WATER_CAMERA)
+	root.add_child(camera)
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(3, 0.32, 0.12)
+	collider.shape = box
+	wall.add_child(collider)
+	wall.position = body.center + Vector3(0, 0.22, 0.82)
+	root.add_child(wall)
+	await _run_for(0.2)
+	# This rail is below the elevated aim ray, but across the player's centre.
+	var sight := PhysicsRayQueryParameters3D.create(camera.global_position, body.center, 1)
+	_check("rail_sightline", root.world_3d.direct_space_state.intersect_ray(sight).is_empty())
+	box.size = Vector3(3, 4, 0.12)
+	wall.position = body.center + Vector3.BACK * 0.7
+	await _run_for(0.2)
+	_check("landing_framing", camera.is_position_in_frustum(body.center)
+			and camera.global_position.distance_to(body.center) > 1.1
+			and camera.global_position.z < wall.position.z - 0.06)
+	var start := camera.global_position
+	wall.free()
+	await physics_frame
+	_check("wall_release", camera.global_position.distance_to(start) < 0.3)
+	await _run_for(0.6)
+	_check("restored_orbit", camera.global_position.distance_to(
+			body.center + camera.offset + Vector3.RIGHT * camera.shoulder_offset) < TOLERANCE)
+	camera.free()
 
 
 func _run_for(seconds: float) -> void:

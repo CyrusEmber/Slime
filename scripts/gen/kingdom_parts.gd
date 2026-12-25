@@ -2,7 +2,7 @@ extends "res://scripts/gen/outpost_architecture.gd"
 
 ## All pieces are expressed in the local frame of the current lot (+Z is the front).
 ## Share the village's mesh families, lighting, stone cuts and weather shader.
-enum Pose { SELL, SHOP, PORTER, SMITH, HERD, DRINK, COURIER }
+enum Pose { SELL, SHOP, PORTER, SMITH, HERD, DRINK, COURIER, HOUSEHOLDER }
 
 const Motion = preload("res://scripts/gen/kingdom_motion.gd")
 const Action = Motion.Action
@@ -17,7 +17,10 @@ const PINE := Color("38462e")
 const WATER := Color("36716c")
 const COBBLE := Color("89796a")
 
+var trees: Array[Dictionary] = []
 var motion := Motion.new()
+var playable := false
+var populate_people := false
 var paving: Array[Transform3D] = []
 var _moving: Motion.Joint
 
@@ -229,12 +232,11 @@ func _frontage(width: float, depth: float) -> void:
 
 
 func _cypress(x: float, z: float, h: float) -> void:
-	var p := Vector3(x, 0, z)
-	_wood(p + Vector3.UP * h * 0.24, Vector3(0.16, h * 0.52, 0.16), OAK)
-	for i in 3:
-		var d := h * (0.33 - i * 0.055)
-		_rock(p + Vector3.UP * h * (0.39 + i * 0.175), Vector3(d, h * 0.64, d),
-				_tone(PINE.lerp(MOSS, 0.26 * i)))
+	var pose := frame * Transform3D(Basis.from_scale(Vector3.ONE * (h / 4.5)), Vector3(x, 0, z))
+	trees.append({"asset": "cypress", "seed": hash(pose.origin), "transform": pose})
+	# Preserve the lot stream after the three old crown tints and rotations.
+	for i in 9:
+		_random.randf()
 
 
 func _crate(at: Vector3, w := 0.87) -> void:
@@ -304,22 +306,13 @@ func _shade_tree(x: float, z: float, size: float, ground: float) -> void:
 	frame.basis = frame.basis.scaled_local(Vector3.ONE * size)
 	_round(Vector3.UP * 0.121, 1.32, 0.242, COBBLE)
 	_round(Vector3.UP * 0.247, 1.17, 0.043, PINE)
-	var fork := Vector3(0.21, 1.63, -0.1)
-	_taper(Vector3.ZERO, fork, 0.485, OAK)
-	_taper(fork, Vector3(-0.13, 3.33, 0.24), 0.31, OAK)
+	var pose := frame.scaled_local(Vector3.ONE * 0.84)
+	trees.append({"asset": "oak", "seed": hash(pose.origin), "transform": pose})
 	for i in 7:
-		var turn := Basis(Vector3.UP, i * 2.4)
-		var crown := turn.z * (0.47 + (i % 3) * 0.22) + Vector3.UP * (4.044 - 0.293 * (i % 3))
-		var elbow := fork.lerp(crown, 0.59) + turn.z * 0.335
-		_taper(fork, elbow, 0.198, OAK)
-		_taper(elbow, crown, 0.129, OAK)
-		_rock(crown, Vector3(1.61, 1.151, 1.54), PINE)
-		for j in 3:
-			var tip := crown + turn * Vector3((j - 1) * 0.465, 0.421 - 0.179 * j, 0.298)
-			var leaves := MOSS.lerp(PINE, j * 0.23)
-			_rock(tip, Vector3(1.05 + j * 0.07, 0.857, 1.18), leaves)
-			_rock(tip + turn * Vector3(0.168, 0.178, 0.421), Vector3(0.69, 0.405, 0.57), leaves)
-		_tuft(turn.z * 0.49 + Vector3.UP * 0.25)
+		# Keep the planter tufts and subsequent lot details on their original stream.
+		for j in 14:
+			_random.randf()
+		_tuft(Basis(Vector3.UP, i * 2.4).z * 0.49 + Vector3.UP * 0.25)
 
 
 func _blooms(at: Vector3, width: float, tint: Color) -> void:
@@ -487,7 +480,7 @@ func _cart(hay := false) -> void:
 
 # Arm pivots carry the hand, sleeve and prop together. The walker also has
 # separate boots and shins so the load can rise while a foot stays planted.
-func _figure(at: Vector3, angle: float, cloth: Color, pose: Pose, size := 1.0) -> void:
+func _figure(at: Vector3, angle: float, cloth: Color, pose: Pose, size := 1.0, walking := false) -> void:
 	var base := frame
 	frame *= Transform3D(Basis(Vector3.UP, deg_to_rad(angle)).scaled_local(Vector3.ONE * size), at)
 	var apron := pose in [Pose.SELL, Pose.SMITH]
@@ -496,7 +489,10 @@ func _figure(at: Vector3, angle: float, cloth: Color, pose: Pose, size := 1.0) -
 	var skin := Color("c79567")
 	var phase := fposmod(frame.origin.x * 1.51 + frame.origin.z * 0.17, 5.38)
 	var body: Motion.Joint
-	if pose == Pose.COURIER:
+	var live := (playable or populate_people) and not walking and pose != Pose.HOUSEHOLDER
+	if live:
+		motion.begin_worker(frame, Pose.keys()[pose])
+	if live or walking or pose in [Pose.COURIER, Pose.HOUSEHOLDER]:
 		body = motion.pivot(Action.WALK, frame, Vector3.ZERO)
 	for side: int in [-1, 1]:
 		var foot := Vector3(side * Motion.STANCE, 0.084, 0.0 if body else side * 0.073)
@@ -508,7 +504,7 @@ func _figure(at: Vector3, angle: float, cloth: Color, pose: Pose, size := 1.0) -
 		_round(foot + Vector3.UP * 0.21, 0.164, 0.42, OAK, "cap")
 		_round(foot + Vector3.UP * 0.307, 0.183, 0.093, BEAM)
 	if pose == Pose.PORTER:
-		body = motion.pivot(Action.LOAD, frame, Vector3.UP * 0.54, phase)
+		body = motion.pivot(Action.LOAD, frame, Vector3.UP * 0.54, phase, body)
 	_moving = body
 	_put("cap", Vector3(0, 0.543, 0), Vector3(0.58, 0.58, 0.481), cloth)
 	_put("cap", Vector3(0, 0.969, 0), Vector3(0.5, 0.445, 0.376), cloth, MASONRY, Basis(Vector3.BACK, PI))
@@ -544,7 +540,7 @@ func _figure(at: Vector3, angle: float, cloth: Color, pose: Pose, size := 1.0) -
 	var right_arm := body
 	match pose:
 		Pose.SELL:
-			left_arm = motion.pivot(Action.OFFER, frame, left_shoulder, phase)
+			left_arm = motion.pivot(Action.OFFER, frame, left_shoulder, phase, body)
 			_moving = left_arm
 			left = Vector3(0.237, 1.023, 0.412)
 			_round(left + Vector3.UP * 0.064, 0.141, 0.056, GOLD)
@@ -555,21 +551,25 @@ func _figure(at: Vector3, angle: float, cloth: Color, pose: Pose, size := 1.0) -
 		Pose.SMITH:
 			left = Vector3(0.19, 1.117, 0.399)
 			_rod(left, Vector3(-0.221, 1.163, 0.517), 0.051, IRON)
-			right_arm = motion.pivot(Action.STRIKE, frame, right_shoulder)
+			right_arm = motion.pivot(Action.STRIKE, frame, right_shoulder, 0.0, body)
 			_moving = right_arm
 			var hammer_height := 0.34
 			right = Vector3(-0.221, 1.2805 / size + hammer_height * 0.5, 0.368)
 			_rod(right - Vector3.BACK * 0.132, right + Vector3.BACK * 0.45, 0.069)
 			_put("block", right + Vector3.BACK * 0.403, Vector3(0.166, hammer_height, 0.188), IRON)
 		Pose.DRINK:
-			right_arm = motion.pivot(Action.SIP, frame, right_shoulder, phase)
+			right_arm = motion.pivot(Action.SIP, frame, right_shoulder, phase, body)
 			_moving = right_arm
 			right = Vector3(-0.17, 1.187, 0.308)
 			_mug(right, 0.75)
-		Pose.HERD:
+		Pose.HERD, Pose.HOUSEHOLDER:
 			_rod(right * Vector3(1, 0, 1), right + Vector3.UP * 0.818, 0.061)
+			if pose == Pose.HOUSEHOLDER:
+				left_arm = motion.pivot(Action.OFFER, frame, left_shoulder, phase, body)
+				_rod(right, right - Vector3.UP * 0.64, 0.061)
+				_round(right - Vector3.UP * 0.74, 0.23, 0.28, GOLD, "cap")
 		Pose.SHOP:
-			right_arm = motion.pivot(Action.OFFER, frame, right_shoulder, phase)
+			right_arm = motion.pivot(Action.OFFER, frame, right_shoulder, phase, body)
 			left = Vector3(0.39, 0.656, 0.078)
 			_round(left + Vector3.DOWN * 0.239, 0.393, 0.236, EDGE)
 			_round(left + Vector3.DOWN * 0.134, 0.424, 0.059, OAK)
@@ -584,6 +584,7 @@ func _figure(at: Vector3, angle: float, cloth: Color, pose: Pose, size := 1.0) -
 		_taper(shoulder, elbow, 0.194, cloth)
 		_taper(elbow, hand, 0.145, PARCHMENT if apron else scarf)
 		_rock(hand, Vector3(0.13, 0.15, 0.134), skin)
+	motion.worker = null
 	_moving = null
 	frame = base
 

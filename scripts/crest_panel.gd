@@ -54,10 +54,13 @@ func _select_page(index: int) -> void:
 
 func _build_controls() -> void:
 	var top := _row()
-	_text(top, "Crest 5.10", 94).modulate = Color("8cd9ec")
+	_box.add_theme_constant_override("separation", 5)
+	UI.title(_text(top, "Crest 5.10", 114), 17)
+	_box.add_child(HSeparator.new())
 	var pages := OptionButton.new()
 	for title in PAGES:
 		pages.add_item(title)
+	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pages.select(_page)
 	pages.item_selected.connect(_select_page)
 	top.add_child(pages)
@@ -91,7 +94,7 @@ func _build_controls() -> void:
 		_select_page(0)
 	)
 	_box.add_child(selector)
-	_box.add_theme_constant_override("separation", 2)
+	_box.add_theme_constant_override("separation", 4)
 	var values := _preview.tuning
 	var spectrum: Dictionary = values.spectrum
 	var source := _row()
@@ -111,7 +114,7 @@ func _build_controls() -> void:
 	_control("Multiplier", spectrum, "_Multiplier", 0, 10, 0.01)
 	_control("Chop", spectrum, "_Chop", 0, 2, 0.01)
 	_control("Gravity scale", spectrum, "_GravityScale", 0, 25, 0.01)
-	_text(_row(), "Wavelength (m)                         Power (log10)", 400).modulate = Color("8cd9ec")
+	_text(_row(), "Wavelength (m)                         Power (log10)", 400).add_theme_color_override("font_color", UI.GOLD)
 	for i in 14:
 		var row := _row()
 		var enabled := CheckBox.new()
@@ -131,7 +134,7 @@ func _build_controls() -> void:
 			bar.editable = on and not spectrum._Model
 			_preview.apply_tuning()
 		)
-	_text(_row(), "Live edits last until the scene restarts.", 380).modulate = Color("a6bdca")
+	_text(_row(), "Live edits last until the scene restarts.", 380).modulate = UI.MUTED
 
 
 func _add_area(layer: String) -> void:
@@ -263,7 +266,7 @@ func _presets() -> void:
 		_preview.set_inputs([])
 		status.text = "Renderer defaults restored."
 	)
-	_text(_row(), "Active simulation layers", 420)
+	_text(_row(), "Active simulation layers", 420).add_theme_color_override("font_color", UI.GOLD)
 	for layer in _preview.enabled_layers:
 		_text(_row(), layer, 320)
 
@@ -344,7 +347,8 @@ func _range_control(row: Control, initial: float, low: float, high: float, step:
 	row.add_child(bar)
 	var label := _text(row, str(bar.value), 70)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.add_theme_color_override("font_color", Color("edf5ff"))
+	label.add_theme_color_override("font_color", UI.TEXT)
+	label.add_theme_stylebox_override("normal", UI.box(UI.INK, 8, 2, 4))
 	bar.value_changed.connect(func(value: float): label.text = str(value))
 	return bar
 
@@ -363,7 +367,7 @@ func _color_control(title: String, key: String) -> void:
 	var picker := ColorPickerButton.new()
 	picker.name = key
 	picker.color = _preview.tuning.fields[key]
-	picker.custom_minimum_size.x = 220
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(picker)
 	picker.color_changed.connect(func(color: Color):
 		_preview.tuning.fields[key] = color

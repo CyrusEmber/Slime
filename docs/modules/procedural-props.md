@@ -1,8 +1,37 @@
 ---
 owner_files:
+  - data/furniture.json
+  - assets/models/make_furniture.py
+  - assets/models/furniture_parts.json
+  - scripts/environment/furniture_parts.gd
+  - scripts/environment/furniture.gd
+  - tests/test_furniture.gd
   - data/props.json
   - data/beach_props.json
+  - data/mainland_trees.json
   - assets/models/make_beach.py
+  - assets/models/make_oak.py
+  - assets/models/oak_parts.json
+  - production/models/oak/model.blend
+  - assets/models/make_field_oak.py
+  - assets/models/field_oak_parts.json
+  - assets/textures/field_oak.png
+  - assets/textures/field_oak.png.import
+  - production/models/field_oak/model.blend
+  - assets/models/field_oak_sprays.json
+  - production/models/field_oak_sprays/model.blend
+  - assets/textures/oak_sprays.png
+  - assets/textures/oak_sprays.png.import
+  - assets/textures/oak_leaf_detail.png
+  - assets/textures/oak_leaf_detail.png.import
+  - assets/models/make_oak_lobes.py
+  - assets/models/oak_lobes.json
+  - assets/models/oak_lobes_NOTICES.txt
+  - production/models/oak_lobes/model.blend
+  - assets/textures/oak_lobes.png
+  - assets/textures/oak_lobes.png.import
+  - assets/textures/oak_lobes_detail.png
+  - assets/textures/oak_lobes_detail.png.import
   - assets/models/make_harvest.py
   - assets/models/make_harvest_lods.py
   - assets/models/export_demo_high.py
@@ -41,6 +70,7 @@ owner_files:
   - assets/shaders/environment/beach_bark.gdshader
   - assets/shaders/environment/beach_foliage.gdshader
   - scripts/environment/beach_parts.gd
+  - scripts/environment/oak_parts.gd
   - scripts/environment/beach_patch.gd
   - scripts/environment/island_props.gd
   - scripts/environment/island_understory.gd
@@ -66,6 +96,57 @@ Build reusable grass, stone, shell and palm variants and group prop placements i
 - `scripts/environment/mesh_batch.gd` groups placements with `asset`, `seed`, `transform` and optional `tint`, `custom_data` and `lod_group`. The caller attaches batches by region. Dry tufts from the meadow and strandline share batches after sampling. Submerged tufts stay separate. For seabed rocks, `lod_group = "shelf"` lets large shelves and small debris select different levels while sharing variant meshes.
 - The [PCG beach patch](../design/world/pcg.md) replaces the inspection palm and scatters two outcrops and a shoreline boulder around the existing palm anchor. The local height gradient sets the bank direction. Sedge grows around each outcrop’s transformed mesh bounds. Rebuilding bakes a 256×256 local contact mask from the placements for the sand shader. The inspection patch is visual only. The [survival demo](islet-environment.md#island-playground) uses the same recipes with static collision for trunks and rocks. Shore trials keep their original palm and collider.
 - Compare the [recipe views](../design/world/procedural-models.md#先试一次) with the [asset sheet](../../ref/environment/island-beach/02-beach-props.png). Keys 1–4 and recipe reload apply only to the non-playable preview.
+
+### Furniture
+
+The isolated courtyard loads [furniture.json](../../data/furniture.json) into its own
+`PropRecipes` pool. A furniture-only table never loads beach templates.
+`FurnitureParts` builds one indexed body per variant. The recipe supplies its
+bounding dimensions in metres, type and material. Use 2–8 base boards and
+0.05–0.14 m top thickness for tables, workbenches and counters. The second
+variant adds one board. A 0.63 m table leg uses the turned template. Other
+heights use straight stock. The bowl matches its Blender dimensions.
+
+`Furniture.place` accepts a centre and rigid basis. The local origin is on
+the floor, front along −X. Use the selected mesh bounds for reservations,
+its local XZ support rectangle and upper Y for attachments, and
+`Furniture.contacts` for static triangle contact. Keep the same asset ID,
+seed and transform through placement, collision and `MeshBatch`. Furniture
+uses a private material library with metric UV grain and vertex alpha for
+grain strength. Other users of the weather shader retain projected grain.
+
+See [manufacturing checks](../design/world/procedural-models.md#家具制作与验收)
+for Blender export, UV inspection, collision probes and room trials.
+
+### Mainland trees
+
+The [tree table](../../data/mainland_trees.json) uses the same `PropRecipes` validation and variant seeds as the island. `MeshBatch.attach_trees` shares the resulting meshes across terrain cells, PCG groves and settlement lots for the lifetime of a material library. The tree recipe bends the exported Blender bark and root parts around a common spine. The leaf blade retains its UVs and vertex colors. Oak forks carry overlapping fans, pine whorls have hanging side sprays and cypress sprays grow upright.
+
+Edit height, radius, horizontal span, lean, branch or whorl count and value in the table. Keep the trunk and crown on the same placement. The mature oak uses one upright capsule at the base of the trunk. All other variants share a coarse wood mesh partitioned by triangle center into 2.5 m vertical sections. Both entry points render the full tree mesh.
+
+| Species | Variants | Wood triangles | Crown triangles | Total per tree |
+| --- | ---: | ---: | ---: | ---: |
+| Oak (indices 0 and 2) | 2 | 11,796 | 15,444 | 27,240 |
+| Mature oak (index 1) | 1 | 5,224 | 4,704 | 9,928 |
+| Pine | 3 | 7,422 | 9,828 | 17,250 |
+| Cypress | 2 | 7,422 | 11,076 | 18,498 |
+
+The optional zero-based `adult_variant` selects the [mature oak builder](../../scripts/environment/oak_parts.gd) for one oak variant. The [design sheet](../../ref/environment/creek-sunset/field-oak-design.png) shows the open-grown form and the bare scaffold. To regenerate the [seven Blender templates](../../production/models/field_oak_sprays/model.blend), [JSON](../../assets/models/field_oak_sprays.json) and both leaf atlases, run `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assets/models/make_field_oak.py -- <fresh-draft-path.blend>` from the repository root.
+
+Godot transports bark rings along the tapering trunk and limbs. The first fork starts at 30% of recipe height. Up to nine limbs carry five side branches each, with an extra rising fork on the four lowest limbs at the current seed. Each secondary branch carries two twigs with six candidate sprays each. Keep the combined visual mesh at or below 10,000 triangles. The three slots for each part share its mesh. The trunk stores a shared capsule and local offset. Apply the placement scale to both in play. Preview, roots, limbs and foliage add no bodies.
+
+The oak entry selects the crown with `adult_crown`. Both versions use the same wood, capsule and PCG placement. Both plan all spray candidates before estimating cover and sky exposure.
+
+- `sprays` (also used when omitted) restores the previous crown. A tip is exposed if no other twig has a spray center within 0.275 times the recipe span. Replace each exposed eight-triangle fan with two diverging four-triangle arms rolled in opposite directions at one socket. The current seed produces 545 wide sprays and 43 forks.
+- `lobes` adds one noisy closed volume per secondary branch. Each twig retains three directions with low cover. The inner fan carries a cupped leaf along its midrib. The two outer fans split into pairs of diverging arms. The current seed yields 49 volumes × 20 triangles, 98 leaves × 14, 98 fans × 8 and 392 arms × 4 for 4,704 crown triangles.
+
+To rebuild the two extra templates and textures, run `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assets/models/make_oak_lobes.py -- <fresh-draft-path.blend>`. See [algorithm credits and licenses](../../assets/models/oak_lobes_NOTICES.txt). UV2.y selects the volume (4) or individual leaf (5) in [color](../../assets/textures/oak_lobes.png) and [detail](../../assets/textures/oak_lobes_detail.png). The upper 768 rows wrap the volume. The lower chart contains the leaf. The core stays fixed at the branch and the shader thins its grazing edges. Individual leaves inherit the fan's wind weight at the stalk.
+
+`SPRAY_ARCH` and `SPRAY_FOLD` control the extra midrib arch and the wide fan's edge fold as fractions of spray length. `PARENT_PUFFINESS` blends smoothed normals towards the direction from the twig base to the vertex. Generate tangents after this step. The detail map gives individual leaves their own pitch, roll and midrib curvature.
+
+Wood UV0 wraps the circumference and follows the sleeve length. Wood UV2 stores the oak marker 2 and section length. Spray UV0 stays local for wind. Spray UV2.x is 2 plus sky exposure and UV2.y selects one of four tiles. The wide fans occupy the top two thirds of both textures and narrow arms the bottom third. Import [color and cutout](../../assets/textures/oak_sprays.png) as sRGB and [detail](../../assets/textures/oak_leaf_detail.png) as linear RGBA with mipmaps. Preserve all four data channels. RG holds tangent normal XY, B holds visibility under overlapping leaves and A holds transmission. The shader combines visibility with canopy exposure and shades back faces using the inverted perturbation. The standalone GLB bakes atlas selection and exposure and embeds normal and occlusion maps. Wind, weather and leaf transmission run in Godot.
+
+Run `./verify.ps1 procedural_props valley_editor valley_settlements valley_play` to check seeded meshes, grove placement, preview/play site transforms and rigid contacts.
 
 ### Survival demo source meshes
 

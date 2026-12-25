@@ -5,6 +5,7 @@ const Sounds := preload("res://data/GameAudio.tres")
 ## Track real, individually collectible pickups. A display socket never grants a second copy.
 var plots: Array[Dictionary] = []
 var quotas: Array[Dictionary] = []
+var mill_culture := false
 var _catalog: Dictionary
 var _bag: Node3D
 var _view: Node3D
@@ -67,16 +68,20 @@ func add_habitat(source: Dictionary, origin: Vector3) -> void:
 				for i in int(outputs.berry):
 					var spot := at + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / outputs.berry) * 0.22
 					spots.append(spot)
-					var t: float = float(i) / (outputs.berry - 1) if outputs.berry > 1 else 0.5
-					var socket: MeshInstance3D = bush.items[roundi(t * (bush.items.size() - 1))]
-					sockets[spot] = socket.to_global(socket.mesh.get_aabb().get_center())
+					sockets[spot] = _berry_socket(bush, i, outputs.berry)
 			"individual":
 				plant_plot(source, at, true)
 	if not spots.is_empty():
 		quotas.append({"spots": spots, "sockets": sockets, "period": source.regrow_seconds, "wait": 0.0})
 
 
-func plant_plot(source: Dictionary, at: Vector3, ripe: bool) -> Dictionary:
+static func _berry_socket(bush: Node3D, index: int, count: int) -> Vector3:
+	var t := float(index) / (count - 1) if count > 1 else 0.5
+	var socket: MeshInstance3D = bush.items[roundi(t * (bush.items.size() - 1))]
+	return socket.to_global(socket.mesh.get_aabb().get_center())
+
+
+func plant_plot(source: Dictionary, at: Vector3, ripe: bool, saved := {}) -> Dictionary:
 	var plant: Dictionary = _catalog.plants[source.plant_id]
 	var harvest: Dictionary = _catalog.harvests[source.harvest_id]
 	var primary: String = harvest.primary_item_id
@@ -98,7 +103,10 @@ func plant_plot(source: Dictionary, at: Vector3, ripe: bool) -> Dictionary:
 		"visual": _view.patch(plant, at, title),
 	}
 	plots.append(plot)
-	if plot.cultivated and not ripe:
+	if not saved.is_empty():
+		plot.wait = saved.wait
+		plot.duration = saved.duration
+	elif plot.cultivated and not ripe:
 		Sounds.play_at(_bag, "plant_bed", at)
 	_show_harvest(plot)
 	_update(plot, 0.0)
@@ -117,7 +125,11 @@ func step(delta: float) -> void:
 		if group.wait <= 0.0:
 			_refill_group(group)
 	for plot in plots:
-		_update(plot, delta)
+		_update(plot, delta * growth_rate(plot))
+
+
+func growth_rate(plot: Dictionary) -> float:
+	return 2.0 if mill_culture and plot.cultivated else 1.0
 
 
 func _update(plot: Dictionary, delta: float) -> void:
@@ -151,6 +163,8 @@ func _update(plot: Dictionary, delta: float) -> void:
 		pickup.cultivated = plot.cultivated
 		if plot.visual.has_node("Heads"):
 			_view.seat_pickup(pickup, plot.at)
+		elif plot.visual.has_node("Bush"):
+			pickup.get_child(1).global_position = _berry_socket(plot.visual.get_node("Bush"), i, plot.kinds.size())
 		plot.items.append(pickup)
 	_show_harvest(plot)
 

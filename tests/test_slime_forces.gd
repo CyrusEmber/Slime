@@ -24,8 +24,14 @@ func _run() -> void:
 		form.setup(Profiles.load_form("water"), pitch.y * 0.55, Vector3.ZERO, 1.0, {})
 		player.body = form
 		root.add_child(form)
-		await _ticks(90)
+		await _ticks(60)
+		var settled := form.body_center()
+		await _ticks(30)
 		var start := form.body_center()
+		if degree == 30:
+			_check(absf((start - settled).dot(pitch.z)) < 0.05, "slope_hold_before_input")
+		elif degree == 25:
+			_check((start - settled).dot(pitch.z) > 0.1, "frictionless_slide_before_input")
 		Input.action_press("move_forward")
 		var samples := 0
 		var valid := true

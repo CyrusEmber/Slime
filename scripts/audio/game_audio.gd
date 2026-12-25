@@ -6,6 +6,10 @@ extends "res://scripts/audio/sound_mix.gd"
 @export var marble: AudioStream
 @export var water_hit: AudioStream
 @export var arrow: AudioStream
+@export var guard_brace: AudioStream
+@export var guard_block: AudioStream
+@export var guard_release: AudioStream
+@export var pounce: AudioStream
 
 @export_group("生物")
 @export var flee: AudioStream
@@ -89,6 +93,13 @@ const Resonance := preload("res://scripts/audio/impact_resonance.gd")
 @export var impact_wood: AudioStream = Resonance.render(&"wood")
 @export var impact_metal: AudioStream = Resonance.render(&"metal")
 @export var impact_hard: AudioStream = Resonance.render(&"hard")
+@export var impact_grass: AudioStream
+@export var impact_dirt: AudioStream
+@export var impact_sand: AudioStream
+@export var impact_rock: AudioStream
+@export var impact_water: AudioStream
+@export var impact_gel: AudioStream
+@export var impact_ice: AudioStream
 @export var soft_bump: AudioStream
 @export var stone_hit: AudioStream
 @export var ice_hit: AudioStream
@@ -115,6 +126,17 @@ const Resonance := preload("res://scripts/audio/impact_resonance.gd")
 @export var crawl: AudioStream
 @export var gel_press: AudioStream
 @export var gel_peel: AudioStream
+@export var air_rush: AudioStream
+@export var move_grass: AudioStream
+@export var move_dirt: AudioStream
+@export var move_sand: AudioStream
+@export var move_rock: AudioStream
+@export var move_wood: AudioStream
+@export var move_metal: AudioStream
+@export var move_water: AudioStream
+@export var move_soft: AudioStream
+@export var move_gel: AudioStream
+@export var move_ice: AudioStream
 @export_range(-60, 6, 0.5, "suffix:dB") var crawl_db := -14.0
 @export var roll: AudioStream
 @export_range(-60, 6, 0.5, "suffix:dB") var roll_db := -11.0
@@ -127,6 +149,7 @@ const Resonance := preload("res://scripts/audio/impact_resonance.gd")
 
 @export_group("水与营地")
 @export var splash: AudioStream
+@export var water_exit: AudioStream
 @export_range(-60, 6, 0.5, "suffix:dB") var splash_db := -1.0
 @export var surf: AudioStream
 @export_custom(PROPERTY_HINT_NONE, "suffix:m") var surf_range := Vector2(3, 9)

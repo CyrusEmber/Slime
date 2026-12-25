@@ -99,6 +99,14 @@ func _streets(kit: Kingdom.Surface) -> void:
 		var junction: Vector2 = points[-1] if points == kit.APPROACH else points[0]
 		_check(high.get_closest_point(junction).distance_to(junction) < 0.06, "connected street")
 	var approach := Kingdom.Surface.lane(kit.APPROACH)
+	var carving: Dictionary = kit._groups["outpost_wood_carving"]
+	_check(carving.poses.size() == 1, "one carved sign on the approach")
+	var sign_pose: Transform3D = carving.poses[0]
+	var station := approach.get_closest_offset(kit.WAYPOST)
+	var toward_gate := approach.sample_baked_with_rotation(station).x
+	_check(sign_pose.basis.x.normalized().is_equal_approx(Vector3(toward_gate.x, 0, toward_gate.y)),
+			"upper arrow follows the road toward the gate")
+	_check(kit.solid_chunks().has(sign_pose * carving.mesh.get_faces()), "carved sign supplies collision")
 	for junction: Vector2 in [kit.CAMP_PATH[0], kit.MILL_PATH[0]]:
 		_check(approach.get_closest_point(junction).distance_to(junction) < 0.06, "connected country path")
 	# This POI has no colliders. Probe both sides of the lane in the actual
@@ -210,6 +218,21 @@ func _inn_zoom(tour: Tour, viewport: SubViewport, camera: Camera3D) -> void:
 		_check(is_equal_approx(camera.fov, initial), "reset inn lens")
 
 
+func _gate_labels(city: Kingdom) -> void:
+	var labels := city.get_node("Surface").find_children("*", "Label3D", false, false)
+	_check(labels.size() == 4, "both gate sign arms have two faces")
+	if labels.size() != 4:
+		return
+	var language := root.get_node("Language")
+	var original := TranslationServer.get_locale()
+	for locale in ["zh_CN", "en"]:
+		language.set_language(locale, false)
+		for side in 2:
+			_check(labels[side].text == tr("%s  %d m") % [tr("南桥"), 7], "south bridge distance")
+			_check(labels[2 + side].text == tr("%s  %d m") % [tr("城门"), 4], "gate distance")
+	language.set_language(original, false)
+
+
 func _tour() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1280, 720)
@@ -228,6 +251,7 @@ func _tour() -> void:
 	editor._select(0)
 	var city := scene.get_node("RegionPOI/Kingdom1") as Kingdom
 	_check(city.get_child_count() == 1 and city.get_node("Surface").get_child_count() > 0, "lazy section")
+	_gate_labels(city)
 	_check(not city._lamps.is_empty(), "generated lanterns")
 	scene.weather.set_review_hour(0.0)
 	city._update_lamps()

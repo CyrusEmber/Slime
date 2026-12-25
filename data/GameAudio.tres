@@ -1,6 +1,29 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://scripts/audio/game_audio.gd" id="bank"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/guard_brace.res" id="guard_brace"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/guard_block.res" id="guard_block"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/guard_release.res" id="guard_release"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/pounce.res" id="pounce"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/water_exit.res" id="water_exit"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/air_rush.res" id="air_rush"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/move_grass.res" id="move_grass"]
+[ext_resource type="AudioStream" path="res://assets/audio/primitive/grass_land.res" id="impact_grass"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/move_dirt.res" id="move_dirt"]
+[ext_resource type="AudioStream" path="res://assets/audio/primitive/dirt_land.res" id="impact_dirt"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/move_sand.res" id="move_sand"]
+[ext_resource type="AudioStream" path="res://assets/audio/primitive/sand_land.res" id="impact_sand"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/move_rock.res" id="move_rock"]
+[ext_resource type="AudioStream" path="res://assets/audio/primitive/rock_land.res" id="impact_rock"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/move_wood.res" id="move_wood"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/move_metal.res" id="move_metal"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/move_water.res" id="move_water"]
+[ext_resource type="AudioStream" path="res://assets/audio/primitive/water_land.res" id="impact_water"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/move_soft.res" id="move_soft"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/move_gel.res" id="move_gel"]
+[ext_resource type="AudioStream" path="res://assets/audio/primitive/gel_land.res" id="impact_gel"]
+[ext_resource type="AudioStream" path="res://assets/audio/contact/move_ice.res" id="move_ice"]
+[ext_resource type="AudioStream" path="res://assets/audio/primitive/ice_land.res" id="impact_ice"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui_open.wav" id="ui_open"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui_close.wav" id="ui_close"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui_select.wav" id="ui_select"]
@@ -93,6 +116,29 @@
 
 [resource]
 script = ExtResource("bank")
+guard_brace = ExtResource("guard_brace")
+guard_block = ExtResource("guard_block")
+guard_release = ExtResource("guard_release")
+pounce = ExtResource("pounce")
+water_exit = ExtResource("water_exit")
+air_rush = ExtResource("air_rush")
+move_grass = ExtResource("move_grass")
+impact_grass = ExtResource("impact_grass")
+move_dirt = ExtResource("move_dirt")
+impact_dirt = ExtResource("impact_dirt")
+move_sand = ExtResource("move_sand")
+impact_sand = ExtResource("impact_sand")
+move_rock = ExtResource("move_rock")
+impact_rock = ExtResource("impact_rock")
+move_wood = ExtResource("move_wood")
+move_metal = ExtResource("move_metal")
+move_water = ExtResource("move_water")
+impact_water = ExtResource("impact_water")
+move_soft = ExtResource("move_soft")
+move_gel = ExtResource("move_gel")
+impact_gel = ExtResource("impact_gel")
+move_ice = ExtResource("move_ice")
+impact_ice = ExtResource("impact_ice")
 ui_open = ExtResource("ui_open")
 ui_close = ExtResource("ui_close")
 ui_select = ExtResource("ui_select")

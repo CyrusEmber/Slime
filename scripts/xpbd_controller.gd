@@ -20,7 +20,7 @@ const GROUND_YIELD_LIMIT := 0.11
 const GROUND_YIELD_TIME := 0.28
 const WALK_YIELD := 0.08
 const GROUND_RELEASE_RATE := 0.45
-const REST_POSE_TIME := 0.30
+const REST_POSE_TIME := 0.40
 const REST_RECOVERY_TIME := 0.45
 const REST_HEIGHTS := [1.0, 0.97, 0.90, 0.80, 0.75]
 const STAIR_STRIDE_SCALE := 0.5
@@ -56,6 +56,7 @@ var motion_sample: Dictionary = {}
 var _last_step := -1
 var _side := Vector3.RIGHT
 var _belly_up := Vector3.UP
+var _run_ramp_normal := Vector3.ZERO
 var _rest_blend := 0.0
 var _width := 1.0
 var _height := 1.0
@@ -320,6 +321,11 @@ func _control(vel: Vector3, delta: float) -> void:
 	if can_turn and not squeeze:
 		_turn_belly(dir, delta, stepping and not on_stairs and _stride > 0.0)
 	var running := stepping and Input.is_action_pressed("roll")
+	# Keep the same ramp through the airborne part of a running stroke.
+	if not running:
+		_run_ramp_normal = Vector3.ZERO
+	elif _on_ground:
+		_run_ramp_normal = _ground_hit.normal if _ground_hit.collider.is_in_group("grip_ramps") else Vector3.ZERO
 	_effort = move_toward(_effort, float(running), 3.0 * delta)
 	var compression := 0.0
 	var belly_start := 0.0
@@ -391,12 +397,19 @@ func _control(vel: Vector3, delta: float) -> void:
 		_stride = minf(1.0, _stride + delta * 8.5)
 		var reach := sin(_phase)
 		_shear = -lerpf(0.36, 0.53, _effort) * _stride * reach * _stride_load
+		# Shorten the uphill walking stroke. A full forward reach pushes a
+		# loaded contact patch downhill before the first backward sweep.
+		if not running and not on_stairs:
+			var uphill := maxf(0.0, -dir.dot(_belly_up))
+			_shear *= maxf(0.5, 1.0 - 2.0 * uphill * uphill)
 		compression = lerpf(0.016, 0.078, _effort) * _stride * (1.0 - cos(_phase + TAU / 3.0))
 		compression += 0.10 * (1.0 - _stride)
 		# A loaded forward reach pushes the body backwards. Shorten the belly
 		# as the contact patch grows from 2% to 5% of the surface particles.
 		var load_fraction := smoothstep(0.02, 0.05, sample.contact_fraction)
 		compression += 0.10 * load_fraction * maxf(0.0, reach)
+		# Reduce lift in proportion to the uphill grade so the belly regains traction sooner.
+		compression *= 1.0 + minf(0.0, dir.dot(_run_ramp_normal))
 		# Shorter strokes keep the belly loaded against the slope while traction brakes.
 		if on_stairs:
 			_shear *= STAIR_STRIDE_SCALE
@@ -446,11 +459,12 @@ func _control(vel: Vector3, delta: float) -> void:
 	var load := _rider_load if Engine.get_physics_frames() - _rider_tick <= 1 else 0.0
 	var yield_height := minf(0.10, load * 0.12)
 	_rider_squash = move_toward(_rider_squash, yield_height, delta * 0.72)
-	# Charge from the current standing shape without feeding the jump squash back into it.
-	if running or (jumping and _push_time >= 0.0):
+	# Keep the standing compression through the low pounce stroke. Unfolding it
+	# during push-off adds vertical drive and loses forward speed to floor friction.
+	if running or (jumping and _push_time >= 0.0 and _push_direction.is_zero_approx()):
 		_ground_yield = move_toward(_ground_yield, 0.0, delta * GROUND_RELEASE_RATE)
-	elif not (jumping and _push_time < 0.0):
-		var supported: bool = sample.supported and not (confined or wet or jumping or on_stairs or bracing)
+	elif not jumping:
+		var supported: bool = sample.supported and not (confined or wet or on_stairs or bracing)
 		_update_ground_yield(supported, moving, delta)
 	var compression_scale := (1.0 - _rider_squash) * (1.0 - _ground_yield)
 	cage.set_drive(_side, _width / sqrt(compression_scale), _height * compression_scale,
@@ -467,11 +481,10 @@ func _update_ground_yield(supported: bool, moving: bool, delta: float) -> void:
 	var target := 0.0
 	if supported and _rest_diameter > 0.0:
 		if moving:
-			# The belly stroke already shortens the body. Keep it out of the
-			# standing feedback loop and give firmer gel its full stride in turns.
-			target = WALK_YIELD
-			if get_meta(&"surface_material", &"gel") != &"water":
-				target *= 1.0 - _corner_load
+			# Water spreads through a stride. Firmer gel needs its full reach
+			# on approach as well as in the turn, before corner load builds.
+			if get_meta(&"surface_material", &"gel") == &"water":
+				target = WALK_YIELD
 		else:
 			# Follow part of the measured compression. Widening both horizontal
 			# axes in set_drive preserves the target volume.

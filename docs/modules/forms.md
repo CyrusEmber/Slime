@@ -2,6 +2,9 @@
 owner_files:
   - scripts/gen/phase_one.gd
   - scripts/slime_forms/player.gd
+  - scripts/slime_forms/form_station.gd
+  - scripts/slime_forms/form_station_menu.gd
+  - scripts/slime_forms/form_preview.gd
   - scripts/slime_forms/space_slime.gd
   - assets/shaders/space_slime.gdshader
   - assets/shaders/slime_water.gdshaderinc
@@ -21,6 +24,7 @@ owner_files:
   - scripts/slime_forms/impact_target.gd
   - scripts/slime_forms/primitive_guard.gd
   - scripts/slime_forms/hit_feedback.gd
+  - scripts/slime_forms/impact_burst.gd
   - scripts/slime_forms/water_attack_view.gd
   - scripts/slime_forms/practice_cap.gd
   - scripts/slime_forms/resonance.gd
@@ -46,18 +50,30 @@ the course overrides it. Environment labels are descriptive only.
 
 Island survival starts at the den in **Primitive**, a neutral translucent soft body.
 Primitive, Water and Fire create a fresh [XPBD player](slime.md) on each form change or resize. Rigid forms keep their rigid controllers. The soft mesh and the cage are scaled together before registration.
-Water starts locked. Eat chia gel in Primitive and refill in the lake to the
-right. Press B and click the fixed life core. Confirm with at least 50 water
-and one carried Sunberry. The next physics tick checks placement and spends
-20 water and the berry. Closing the bag postpones the decision.
+The original den starts with a form station. Move close and press E, point to a form
+or Leave, then press E again. Walking away closes the panel. The backpack core is
+read-only. F3 remains a developer preview and grants no permanent learning.
 
-Hold Ctrl while moving through the gap as Water. Primitive can compress
-slightly during digestion. Water enables diving, whip, marble and wet
-processing. Refill in water even with an empty bag. After switching away,
-F3 shows the same reconstruction cost. No second meal is needed. Respawn
-clears water and digestion and preserves learning. Water tuning controls
-only edit Water. Tune storage and costs in `data/phase_three.json#water_evolution`.
-Run `./verify.ps1 chia_gel water_evolution`. In Water, aim the whip or marble
+| First form | Carried item | Volume |
+|---|---|---|
+| Water | Chia gel | 10 |
+| Armored Stone | Stone | 10 |
+| Solid Rock | Fired shell, after learning Armored Stone | 20 |
+| Fire | Oil fruit | 20 |
+
+Each recipe consumes one item and enters that form immediately. Use the same machine
+to rebuild for 5 volume without materials. Primitive is free. The final volume must
+exceed the death threshold. The physics step rechecks the body, material and placement
+before spending. The player keeps learned forms through respawn and journal restore.
+The resonance quest still grants its own form. Its rebuild uses the same station.
+
+Hold Ctrl while moving through the gap as Water. Digestion of chia gel separately
+provides temporary water retention and partial squeeze in Primitive. Water enables
+diving, whip, marble and wet processing. Refill in water even with an empty bag.
+Tune costs and station reach in `data/phase_three.json#form_station` and retention in
+`water_evolution`. Run `./verify.ps1 form_station chia_gel water_evolution survival_journal`.
+
+In Water, aim the whip or marble
 at a home companion with exposed oil or flames. The first unobstructed hit
 rinses the film and stops the burn before the next damage tick. A dry companion
 lets shots pass through. Check both attacks with `./verify.ps1 water_combat`.
@@ -143,11 +159,15 @@ A zero `data/slime_forms/rock.json#control.jump_speed_mps` disables takeoff.
 
 ## Primitive guard
 
+Primitive [impact feedback](../design/visual-effects.md) tracks the newest confirmed contact on a fixed patch of XPBD surface vertices. Its mean radius relative to the resting radius estimates compression. Radial speed drives a second spray on outward rebound. Guard blocks never spray. Pounce stretch uses actual reverse velocity along the hit normal. Loaded mass and resting radius scale the 0.40 s skin response by 0.76–1.24. Damage resizes rebind the patch with fresh velocity history. Spawn and form changes clear it. Detached drops move independently in world space for up to 0.36 s after release. These visual responses never feed back into the solver, damage, or hit stop.
+
+Pounces retain the charge fraction at takeoff. From tap to full charge, the skin and spray durations scale continuously from 59% to 100% and the first spray grows from 5 to 15 beads. Normal collision energy limits the squeeze and spray size on glancing hits. The hit signal still carries physical damage.
+
 While guarding, Primitive turns its face toward the winding-up attacker without redirecting movement. The lower half braces over 0.20 s. Actual contact drives a brief whole-body compression and recovery. A reflected club reverses from its sampled contact pose. Check the facing, surface height and weapon motion with `./verify.ps1 primitive_guard`.
 
 Hold the middle mouse button in Primitive to lower the body and reduce enemy attack damage by 60%. Guarding cancels jump preparation and blocks new jumps and pounces. After 0.12 s of charge, release up to 0.10 s before or 0.08 s after actual contact to negate one hit. Counter strength reaches its maximum at 0.45 s. Early release outside the window leaves the body exposed. Holding through the window commits reduced damage once. The compressed soft surface still determines club and arrow contact.
 
-A successful release pushes the player away, repels a melee attacker or reverses the arrow along its incoming path. A returned arrow stops at the first wall or active resident and deals one point on contact. Falls, fire and oil use their usual damage paths. Menus, split preview, respawn and leaving Primitive cancel the guard. Damage resizing preserves a held guard. Check with `./verify.ps1 primitive_guard guard_contact pounce`.
+A successful release pushes the player away, repels a melee attacker or reverses the arrow along its incoming path. Arrow counters use half the camera kick of a melee counter at equal charge, directed along the return flight without hit stop. A returned arrow stops at the first wall or active resident and deals one point on contact. Falls, fire and oil use their usual damage paths. Menus, split preview, respawn and leaving Primitive cancel the guard. Damage resizing preserves a held guard. Check with `./verify.ps1 primitive_guard guard_contact pounce camera_shake`.
 
 ## Island water attacks
 
@@ -155,8 +175,8 @@ Primitive shares the island RMB binding. Tap for a short pounce or hold and rele
 
 Standing residents and upright caps block Primitive even while walking. Each attack area carries a solid at 90% scale on a separate collision layer. The solid switches off when the target falls and returns on recovery. Pounce damage uses relative closing speed along the contact normal. Both bodies exchange an impulse with restitution 0.65 using the loaded player mass and a 5 kg resident or 4 kg cap. The ground supports the target vertically. Its horizontal velocity decays at 4 m/s² and stops at world obstacles. Residents resume navigation after sliding. Caps return to their anchor after at least one second. A miss retains the original jump trajectory.
 
-On the survival course, water attacks also affect residents inside the gate. Stagger one and use J near the campfire to learn resonance. At the den J consumes one clay and unlocks Resonance in the F3 GM panel. J beside the sealed pod collects one sunberry in that form. If all clay was used, learning the plans or attempting to craft without clay restores one at the shore. Clay in the storage sac still counts. A pod berry carries delivery credit into pulp and mash, cleared once when brought home. Run `./verify.ps1 phase_three_loop outpost` for the route and boundary checks.
+On the survival course, water attacks also affect residents inside the gate. Stagger one and use J near the campfire to learn resonance. At the den J consumes one clay and unlocks Resonance at the home station. J beside the sealed pod collects one sunberry in that form. If all clay was used, learning the plans or attempting to craft without clay restores one at the shore. Clay in the storage sac still counts. A pod berry carries delivery credit into pulp and mash, cleared once when brought home. Run `./verify.ps1 phase_three_loop outpost` for the route and boundary checks.
 
-Press F5 and face the spotted practice caps to the left of the gap. While in water form, turn the camera horizontally and click LMB to sweep or RMB to send a water marble. Only this course disables the water body's poke input. Menus and split previews block new attacks while play continues.
+Press F5 and face the spotted practice caps to the left of the gap. While in water form, turn the camera horizontally and click LMB to sweep or RMB to send a water marble. Menus and split previews block new attacks while play continues.
 
-`water_combat.gd` samples the attack path against the world and practice caps. The whip starts a quarter of the way from the center to the deformed underside. It counts each cap once per swing. The aim ring and marbles share a sight line 6 cm above the center. Marbles travel independently until contact or range expiry. `water_attack_view.gd` draws the water effects and projected aim ring. Tune the row and timing under `data/phase_three.json#water_combat`. Run `./verify.ps1 water_combat phase_three island_cycle poke`.
+`water_combat.gd` samples the attack path against the world and practice caps. The whip starts a quarter of the way from the center to the deformed underside. It counts each cap once per swing. The aim ring and marbles share a sight line 6 cm above the center. Marbles travel independently until contact or range expiry. `water_attack_view.gd` draws the water effects and projected aim ring. Tune the row and timing under `data/phase_three.json#water_combat`. Run `./verify.ps1 water_combat phase_three island_cycle`.

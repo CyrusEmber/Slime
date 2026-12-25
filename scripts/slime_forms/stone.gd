@@ -32,6 +32,7 @@ var _rock: RockSurface.Surface
 var _rebound_min_speed: float
 var _jump_sound: AudioStreamPlayer3D
 var _land_sound: AudioStreamPlayer3D
+var _jump_audio := preload("res://scripts/audio/primitive_jump_audio.gd").new()
 
 
 static func occupancy_shape(profile: Dictionary, volume_ratio: float) -> Shape3D:
@@ -57,6 +58,7 @@ func _physics_process(delta: float) -> void:
 	if jump_pressed and not _underwater and float(_control.jump_speed_mps) > 0.0:
 		apply_central_impulse(Vector3.UP * float(_control.jump_speed_mps) * _dry_mass)
 		_jump_sound.play()
+		_jump_audio.play(_jump_sound, true, _support_point, support_surface(), 1.0, self)
 		_support_normal = Vector3.ZERO
 		return
 	_roll(delta, _underwater)
@@ -272,4 +274,5 @@ func _emit_landing(speed: float) -> void:
 		if speed > 1.0:
 			_land_sound.volume_db = _land_sound.get_meta(&"mix_db") + linear_to_db(clampf(speed / 6.0, 0.25, 1.0))
 			_land_sound.play()
+			_jump_audio.play(_land_sound, false, _support_point, support_surface(), minf(speed / 6.0, 1.0), self)
 		landed.emit(speed)

@@ -9,11 +9,8 @@ var _camp: Node3D
 var _player: Node3D
 var _bag: Node3D
 var _hearth: Vector3
-var _hint := Label.new()
 var _fruit: Node3D
 var _cooldown := 0.0
-var _message := ""
-var _timer := 0.0
 
 
 func setup(colony: Node3D, camp: Node3D, origin: Vector3) -> void:
@@ -54,20 +51,6 @@ func setup(colony: Node3D, camp: Node3D, origin: Vector3) -> void:
 	pod.add_child(fruit)
 	_fruit = fruit
 	_player.form_changed.connect(_decorate)
-	_colony.hud.add_child(_hint)
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.position.y -= 105
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color("172f39ed")
-	panel.set_corner_radius_all(10)
-	panel.set_content_margin_all(10)
-	_hint.add_theme_stylebox_override("normal", panel)
-	_hint.add_theme_font_size_override("font_size", 20)
-	_hint.add_theme_constant_override("outline_size", 6)
-	_hint.add_theme_color_override("font_color", Color("ffdc9d"))
 
 
 func _glow(tint: Color) -> StandardMaterial3D:
@@ -96,48 +79,25 @@ func _decorate(id: String, body: Node3D) -> void:
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_fruit.visible = _cooldown == 0
-	_timer = maxf(0.0, _timer - delta)
-	_hint.visible = not _colony.preview
 	if _colony.preview:
 		return
-	var use := Input.is_action_just_pressed("use_resonance")
-	var center: Vector3 = _player.body.body_center()
-	var prompt := ""
-	if _colony.at_den():
+	var home: bool = _colony.at_den()
+	if home:
 		_deliver()
-	var local := _camp.to_local(center)
-	if not has_plans and absf(local.x) < _camp.HALF_WIDTH and local.z > _camp.BACK and local.z < 0:
-		if not _camp.plans_available:
-			prompt = "Outpost   ·   Stagger a resident to uncover the plans"
-		elif center.distance_to(_hearth) > 1.85:
-			prompt = "Resonance plans   ·   At the campfire"
-		else:
-			prompt = "J   Take resonance plans"
-			if use:
-				has_plans = true
-				_replace_spent_clay()
-				_note("Plans learned   ·   Craft at the den with 1 clay")
-	elif has_plans and not unlocked:
-		prompt = "Resonance   ·   1 clay at the den"
-		if _colony.at_den():
-			prompt = "J   Craft resonance form   ·   1 clay"
-			if use:
-				_craft()
-	elif center.distance_to(pod.global_position) < 1.7:
-		if not unlocked:
-			prompt = "Sealed fruit   ·   Resonance needed"
-		elif _player.form_id != "resonance":
-			prompt = "F3   Select Resonance"
-		elif _cooldown > 0:
-			prompt = tr("Regrowing   ·   %d s") % ceili(_cooldown)
-		else:
-			prompt = "J   Resonate and harvest"
-			if use:
-				_harvest_pod()
-	elif unlocked:
-		prompt = "Resonance" if _player.form_id == "resonance" else "F3   GM Menu   ·   Resonance unlocked"
-	_hint.text = _message if _timer > 0 else prompt
-	_hint.visible = not _hint.text.is_empty()
+	if not Input.is_action_just_pressed("use_resonance"):
+		return
+	var center: Vector3 = _player.body.body_center()
+	if not has_plans:
+		var local := _camp.to_local(center)
+		if absf(local.x) < _camp.HALF_WIDTH and local.z > _camp.BACK and local.z < 0 \
+				and _camp.plans_available and center.distance_to(_hearth) <= 1.85:
+			has_plans = true
+			_replace_spent_clay()
+	elif not unlocked:
+		if home:
+			_craft()
+	elif _player.form_id == "resonance" and _cooldown <= 0 and center.distance_to(pod.global_position) < 1.7:
+		_harvest_pod()
 
 
 func _deliver(deposit: RigidBody3D = null) -> bool:
@@ -150,7 +110,6 @@ func _deliver(deposit: RigidBody3D = null) -> bool:
 			arrived = true
 	if arrived:
 		delivered = true
-		_note("Harvest home   ·   Sunberry delivered")
 	return arrived
 
 
@@ -168,11 +127,10 @@ func _replace_spent_clay() -> void:
 func _craft() -> void:
 	if not _bag.consume_carried("clay", 1):
 		_replace_spent_clay()
-		_note("Need 1 clay   ·   Check the lake shore")
+		_colony._notify("Lake clay needed")
 		return
 	_player.unlock_variant("resonance", "stone")
 	unlocked = true
-	_note("Resonance unlocked   ·   F3 to change form")
 
 
 func _harvest_pod() -> void:
@@ -180,13 +138,7 @@ func _harvest_pod() -> void:
 	if not _bag.collect_item(berry):
 		_bag.loose.erase(berry)
 		berry.queue_free()
-		_note("Make room in your bag")
+		_colony._notify("Backpack full")
 		return
 	berry.delivery_pending = true
 	_cooldown = _colony.settings.resonance.regrow_s
-	_note("Sunberry collected")
-
-
-func _note(message: String) -> void:
-	_message = message
-	_timer = 2.5

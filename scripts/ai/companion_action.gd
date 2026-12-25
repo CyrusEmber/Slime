@@ -1,16 +1,22 @@
 @tool
 extends BTAction
 
-@export_enum("Escape", "Reunite", "Eat", "Roam", "Deliver", "Visit", "Gather", "ReturnHome") var action: String
+@export_enum("Travel", "HomeWork", "Escape", "Reunite", "Eat", "Roam", "Deliver", "Visit", "Gather", "ReturnHome") var action: String
+@export var score := 10.0
 
 
 func _tick(delta: float) -> Status:
 	var family: Node = blackboard.get_var(&"system")
-	if agent != family.home and action not in ["Eat", "Roam"]:
-		return FAILURE
+	if action == "Escape":
+		family.evade(agent, delta)
+		return SUCCESS
+	if action == "Travel":
+		family.outing.step(delta)
+		return SUCCESS
+	if action == "HomeWork":
+		family.care.step(agent, delta)
+		return SUCCESS
 	match action:
-		"Escape":
-			family.escape_heat(delta)
 		"Reunite":
 			family.reunite(delta)
 		"Deliver":

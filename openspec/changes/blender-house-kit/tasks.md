@@ -1,0 +1,3 @@
+- [x] Author Blender source, reproducible export and material charts.
+- [x] Fit both residential districts, apertures, detail levels and contacts.
+- [x] Verify all thirteen homes, update manufacturing checks and review evidence.

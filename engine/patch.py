@@ -183,12 +183,23 @@ def apply(reverse):
     # Only the walking stroke has an uphill shear axis. Keep the original
     # no-slip clamp and material friction, including frictionless surfaces.
     friction = b"v.mVelocity -= v_tangential * min(cs.mFriction * projected_distance / (v_tangential_length * dt), 1.0f);"
-    grip = b"""{
+    grip_prefix = b"""{
                             const bool uphill = mSlimePlayer.shear_direction.GetY() > 0.0f &&
                                     contact_normal.GetY() > 0.55f && contact_normal.GetY() < 1.0f;
-                            const float friction = cs.mFriction * (uphill ? mSlimePlayer.uphill_grip : 1.0f);
+                            const float friction = cs.mFriction * (uphill ? mSlimePlayer.uphill_grip : 1.0f);"""
+    previous_grip = grip_prefix + b"""
                             v.mVelocity -= v_tangential * min(friction * projected_distance / (v_tangential_length * dt), 1.0f);
                         }"""
+    # On a driven incline the compliant target is reconstructed every substep.
+    # Preserve the no-slip displacement as well as the final tangential velocity.
+    grip = grip_prefix + b"""
+                            const Vec3 removed = v_tangential * min(friction * projected_distance / (v_tangential_length * dt), 1.0f);
+                            v.mVelocity -= removed;
+                            if (!mSlimePlayer.targets.empty() && (uphill || mSlimePlayer.rest_height < 1.0f)
+                                    && contact_normal.GetY() > 0.55f && contact_normal.GetY() < 1.0f)
+                                v.mPosition -= removed * dt;
+                        }"""
+    sources[solver] = sources[solver].replace(previous_grip, grip)
     if sources[solver].count(friction) + sources[solver].count(grip) != 1:
         raise ValueError("Check upstream static friction response")
     sources[solver] = sources[solver].replace(grip, friction) if reverse else sources[solver].replace(friction, grip)

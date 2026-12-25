@@ -66,6 +66,8 @@ func _receive_family(field: HeatField, delta: float) -> void:
 		var child: Node3D = _family.residents[i]
 		if is_instance_valid(child):
 			field.sample(child, child._body.global_position, child._radius)
+			child.thermal.sense(field.flame_offset(child, child._body.global_position,
+					child._radius + child.thermal.fire_margin))
 			_family.step_companion_heat(child, delta, field.point, field.power)
 			view.draw_home(child)
 		else:

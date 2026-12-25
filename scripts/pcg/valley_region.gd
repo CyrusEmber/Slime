@@ -11,6 +11,8 @@ const ValleyKey := preload("res://scripts/pcg/valley_key.gd")
 const Craft := preload("res://scripts/pcg/valley_craft.gd")
 const Landmark := preload("res://scripts/pcg/valley_landmark.gd")
 const Cover := preload("res://scripts/pcg/valley_cover.gd")
+const Wildlife := preload("res://scripts/pcg/valley_wildlife.gd")
+const Life := preload("res://scripts/ai/settlement_life.gd")
 
 var world: Plan
 var cells := {}
@@ -18,6 +20,7 @@ var places := {}
 var weather_cover: Array[AABB] = []
 var passages := {}
 var cover := Cover.new()
+var wildlife: Wildlife
 var _ground := Ground.new()
 var _revision := -1
 var _motion := {}
@@ -40,6 +43,9 @@ func sync(plan: RefCounted, playable: bool) -> void:
 		_lamps.clear()
 		_route_nodes.clear()
 		world = plan.valley
+		wildlife = Wildlife.new()
+		wildlife.name = "Wildlife"
+		add_child(wildlife)
 		_revision = -1
 		for z in Plan.COUNT:
 			for x in Plan.COUNT:
@@ -50,7 +56,8 @@ func sync(plan: RefCounted, playable: bool) -> void:
 				cell.position = Vector3(at.x, 0, at.y)
 				add_child(cell)
 				cells[key] = cell
-	if _revision != world.revision:
+	var rebuild := _revision != world.revision
+	if rebuild:
 		_revision = world.revision
 		dirty = _ground.build(world.field, cells, playable, island._material_library.get_material("valley_ground"))
 		if not playable and island.has_node("Water/Sea"):
@@ -73,9 +80,15 @@ func sync(plan: RefCounted, playable: bool) -> void:
 		for index in world.routes.posts.size():
 			var post := world.routes.posts[index]
 			var signpost := Waypost.new()
-			signpost.signpost(post, playable, world.stream("sign/%s" % post.at).randi())
+			var detail := world.stream("sign/%s" % post.at).randi()
+			signpost.milepost(post, playable, detail)
 			_roadside(signpost, "Waypost_%d" % index, Vector3(post.at.x, world.field.height(post.at), post.at.y))
 		if world.mainland:
+			var guide := world.routes.fork_guide
+			if not guide.is_empty():
+				var board := Waypost.new()
+				board.guide(guide, playable, world.stream("fork_guide").randi())
+				_roadside(board, "ForkGuide", Vector3(guide.at.x, world.field.height(guide.at), guide.at.y))
 			var nest := preload("res://scripts/pcg/mainland/nest.gd").new()
 			var site := world.mainland.cave
 			nest.carve(site, world.field, playable)
@@ -86,6 +99,12 @@ func sync(plan: RefCounted, playable: bool) -> void:
 					# the bank before a returning player can collect them.
 					var pickup = island.course.resources.add_item(item.kind, site.frame.origin + item.at)
 					pickup.freeze = true
+				var landmarks: Node3D = island.opening.layer
+				if is_instance_valid(landmarks) and "offerings" in landmarks:
+					for point in landmarks.offerings:
+						var amber = island.course.resources.add_item("mill_amber", point)
+						amber.freeze = true
+						amber.position.y += amber.radius
 	weather_cover.assign(_bridge_cover)
 	# Play registers these roofs on the course. F7 instead watches the
 	# region's remote cover list, which is rebuilt on each preview edit.
@@ -94,6 +113,13 @@ func sync(plan: RefCounted, playable: bool) -> void:
 		if is_instance_valid(layer) and "weather_cover" in layer:
 			weather_cover.append_array(layer.weather_cover)
 	cover.sync(plan, cells, island._material_library, playable, dirty)
+	wildlife.sync(island, plan, cells, cover.harvest, playable)
+	if playable and rebuild:
+		var colony = island.course.colony
+		for at: Vector2 in cover.harvest:
+			var source: Dictionary = colony.catalog.habitats[cover.harvest[at]]
+			var point := Vector3(at.x, world.field.height(at), at.y)
+			colony.garden.crops.plant_plot(source, point, true)
 	var live := {}
 	for site in world.sites:
 		live[site.id] = site
@@ -124,6 +150,12 @@ func sync(plan: RefCounted, playable: bool) -> void:
 				mill.name = "Threshing"
 				host.add_child(mill)
 				mill.setup(island._material_library, island.course.resources if playable else null)
+				if playable:
+					var croft := preload("res://scripts/pcg/mill_croft.gd").new()
+					croft.name = "Croft"
+					croft.transform = (kit as Village).croft_frame
+					host.add_child(croft)
+					croft.setup(island)
 			elif kit.work_frame != Transform3D.IDENTITY:
 				var craft := Craft.new()
 				craft.name = "Workshop"
@@ -161,6 +193,8 @@ func _attach(kit: Kit, label: String, at: Vector3) -> Node3D:
 	host.position = at
 	add_child(host)
 	kit.finish(host, get_parent()._material_library)
+	if kit.playable:
+		Life.install(host, get_parent().course.resources, kit.motion.workers)
 	if not kit.motion.joints.is_empty():
 		_motion[host] = kit.motion
 	for point in kit.lanterns:

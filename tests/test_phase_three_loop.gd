@@ -59,11 +59,9 @@ func _run() -> void:
 	await _ticks(40)
 	await _shot("resonance")
 	state.water_amount = state.evolution.capacity
-	for i in int(state.evolution.berry_cost):
-		_check("rebuild_cost", bag.collect_item(bag.add_item("berry", state.body.body_center())))
 	await _press(&"use_resonance")
 	await _press(&"use_resonance")
-	_check("one_berry", bag.inventory_summary().counts.get("berry", 0) == 1 + int(state.evolution.berry_cost))
+	_check("one_berry", bag.inventory_summary().counts.get("berry", 0) == 1)
 	await _gm_action("water")
 	await _ticks(35)
 	_check("keep_berry", state.form_id == "water" and bag.carried.size() == 1)
