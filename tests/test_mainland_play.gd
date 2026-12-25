@@ -3,6 +3,7 @@ extends SceneTree
 const Entry := preload("res://scenes/play_test.tscn")
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 const Provider := preload("res://tests/mainland_provider.gd")
+const DRAIN_Z := preload("res://scripts/pcg/valley_field.gd").NEST_DRAIN_Z
 
 var island: Node3D
 var body: Node3D
@@ -51,6 +52,11 @@ func _run() -> void:
 	for tick in 16:
 		await physics_frame
 	_check(not island.opening.responded and _local().z > 5, "sheltered start")
+	var view: Camera3D = island.camera
+	var screen_y := view.unproject_position(body.body_center()).y / view.get_viewport().get_visible_rect().size.y
+	print("OPENING player_y=", screen_y, " fov=", view.fov)
+	_check(screen_y > 0.68 and screen_y < 0.86, "vessel below the stair opening")
+	var follow_fov: float = view._opening_fov
 	print("CAVE ", frame, " start=", _local(), " camera=", frame.affine_inverse() * island.camera.global_position)
 	var backwards := "--backwards" in OS.get_cmdline_user_args()
 	if backwards:
@@ -107,8 +113,10 @@ func _run() -> void:
 			for tick in 30:
 				await physics_frame
 		_check(island.opening.responded, "outgoing follow view")
+		_check(is_equal_approx(view.fov, follow_fov), "normal field of view outside")
 		var bush := await _harvest_verge()
 		_check(await _walk(Vector2(0, 7)), "return to nest")
+		_check(is_equal_approx(view.fov, follow_fov), "no opening zoom on return")
 		if not bush.is_empty():
 			for tick in ceili(bush.wait * Engine.physics_ticks_per_second) + 2:
 				await physics_frame
@@ -157,13 +165,24 @@ func _harvest_verge() -> Dictionary:
 
 
 func _loop() -> void:
+	# From inside the vessel, push into the intact back before leaving
+	# through the fracture. The camera should stay behind the glass.
+	var back: Vector3 = island.camera.movement_basis().inverse() * frame.basis.z
+	var action := "move_back" if back.z > 0 else "move_forward"
+	Input.action_press(action)
+	for tick in 90:
+		await physics_frame
+	Input.action_release(action)
+	_check(_local().z > 7.35 and _local().z < 8.25, "intact glass stops the slime")
+	_check(await _walk(Vector2(0, 5)), "leave through broken glass")
 	for goal in [Vector2(4.45, 5), Vector2(4.45, -3), Vector2(0, -3), Vector2(0, 5)]:
 		if not await _walk(goal):
 			return
-	# Push against the slit before eating gel or acquiring Water.
-	if not await _walk(Vector2(4.6, 5)):
+	# Push against the locked drain before eating gel or acquiring Water.
+	if not await _walk(Vector2(4.6, DRAIN_Z)):
 		return
 	var direction: Vector3 = island.camera.movement_basis().inverse() * frame.basis.x
+	Input.action_press("crawl")
 	for pair in [["move_right", direction.x], ["move_left", -direction.x]]:
 		if pair[1] > 0.01:
 			Input.action_press(pair[0], pair[1])
@@ -171,7 +190,8 @@ func _loop() -> void:
 		await physics_frame
 	Input.action_release("move_right")
 	Input.action_release("move_left")
-	_check(_local().x > 4.8 and _local().x < 6.3, "primitive cannot pass the fissure")
+	Input.action_release("crawl")
+	_check(_local().x > 4.8 and _local().x < 6.3, "primitive cannot pass the gate")
 
 
 func _water_revisit() -> void:
@@ -190,18 +210,18 @@ func _water_revisit() -> void:
 		await physics_frame
 	print("WATER at=", _local(), " amount=", state.water_amount, " digestion=", state.gel_time_left)
 	_check(state.water_amount >= 50.0 and not state.request_form("water"), "no evolution at the shore")
-	# Exercise the fissure with an already learned body. Station acquisition is covered at the den.
+	# Exercise the drain with an already learned body. Station acquisition is covered at the den.
 	state.water_learned = true
 	_check(state.debug_form("water"), "prepare water for return trip")
 	for i in 8:
 		await physics_frame
 	body = state.body
 	_check(state.form_id == "water", "water revisit")
-	if not await _walk(Vector2(4.6, 5)):
+	if not await _walk(Vector2(4.6, DRAIN_Z)):
 		return
 	Input.action_press("crawl")
-	if await _walk(Vector2(8.2, 5)):
-		_check(await _walk(Vector2(4, 5)), "leave fissure")
+	if await _walk(Vector2(8.2, DRAIN_Z)):
+		_check(await _walk(Vector2(4, DRAIN_Z)), "return through the drain")
 	Input.action_release("crawl")
 	print("REVISIT ", _local(), " form=", state.form_id)
 

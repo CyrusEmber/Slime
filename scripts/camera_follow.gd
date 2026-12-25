@@ -23,6 +23,7 @@ const CLEARANCE_RETURN_SPEED := 12.0
 const ORBIT_SENSITIVITY := 0.008
 const MAX_ELEVATION := PI * 4.0 / 9.0
 const MIN_ELEVATION := -MAX_ELEVATION
+const OPENING_FOV := 43.5
 
 var collision_exceptions: Array[RID] = []
 var interior_weight := 0.0
@@ -44,6 +45,35 @@ var _orbit_yaw := 0.0
 var _orbit_pitch := 0.0
 var _profile_transition: Tween
 
+var _opening_origin := Vector3.INF
+var _opening_angles := Vector2.ZERO
+var _opening_fov := 0.0
+var _opening_weight := 0.0
+
+
+func frame_opening(point: Vector3) -> void:
+	_opening_origin = point
+	_opening_angles = Vector2(_orbit_yaw, _orbit_pitch)
+	_opening_fov = fov
+	_opening_weight = 1.0
+	fov = OPENING_FOV
+
+
+func _end_opening() -> void:
+	if _opening_weight > 0.0:
+		fov = _opening_fov
+		_opening_weight = 0.0
+
+
+func _update_opening(center: Vector3, delta: float) -> void:
+	var travel := Vector2(center.x - _opening_origin.x, center.z - _opening_origin.z).length()
+	var turn := Vector2(angle_difference(_opening_angles.x, _orbit_yaw), _orbit_pitch - _opening_angles.y)
+	var release := maxf(smoothstep(0.08, 4.0, travel), smoothstep(0.01, 0.55, turn.length()))
+	# A glance back at the vessel must not replay the opening zoom.
+	_opening_weight = move_toward(_opening_weight, minf(_opening_weight, 1.0 - release), delta * 2.0)
+	fov = lerpf(_opening_fov, OPENING_FOV, _opening_weight)
+
+
 func _init() -> void:
 	var sphere := SphereShape3D.new()
 	sphere.radius = COLLISION_MARGIN
@@ -60,6 +90,7 @@ func _ready() -> void:
 	_capture_mouse.call_deferred()
 
 func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
+	_end_opening()
 	shake.clear()
 	_clearance = INF
 	_previous_center = Vector3.INF
@@ -72,6 +103,7 @@ func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
 
 ## Align station shortcuts with the forward approach to the trials.
 func reset_orbit() -> void:
+	_end_opening()
 	shake.clear()
 	_clearance = INF
 	_previous_center = Vector3.INF
@@ -95,6 +127,7 @@ func arrive(point: Vector3, focus: Vector3) -> void:
 
 ## Keep the orbit and follow spring when swapping forms.
 func follow_form(body: Node3D, camera_profile: Dictionary) -> void:
+	_end_opening()
 	var first_target := not _form_target and not is_instance_valid(_target)
 	_target = body
 	_form_target = true
@@ -186,12 +219,15 @@ func _physics_process(delta: float) -> void:
 	else:
 		_follow_center = _follow_center.lerp(c, 1.0 - decay)
 	var elevation := _base_elevation() + _orbit_pitch
+	if _opening_weight > 0.0:
+		_update_opening(c, delta)
+		elevation += deg_to_rad(11.5) * _opening_weight
 	if _form_target:
 		elevation = clampf(elevation, MIN_ELEVATION, MAX_ELEVATION)
 	var basis := movement_basis()
 	var shoulder := basis.x * shoulder_offset
 	var orbit := (basis.z * cos(elevation) + Vector3.UP * sin(elevation)) * offset.length()
-	var focus_height := look_height
+	var focus_height := look_height + 0.94 * _opening_weight
 	if interior_weight > 0.0:
 		# Frame the tabletop above the player as the camera crosses a doorway.
 		orbit = orbit.limit_length(lerpf(orbit.length(), 2.05, interior_weight))
@@ -216,6 +252,9 @@ func _physics_process(delta: float) -> void:
 	global_position = _clear_camera_position(c, desired, delta)
 	_previous_center = c
 	var look_center := _follow_center if _form_target else c
+	# During the initial drop, spring lag can push the vessel below the frame.
+	if _opening_weight > 0.0:
+		look_center.y -= maxf(0.0, look_center.y - c.y - 0.08) * _opening_weight
 	# An unchanged shoulder/height offset can exceed the whole frustum at a wall.
 	var distance := global_position.distance_to(c)
 	var framing := smoothstep(CLOSE_DISTANCE, 3.5, distance)

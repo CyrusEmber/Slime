@@ -116,6 +116,7 @@ func _ready() -> void:
 			camera.arrive(spawn, focus)
 			if trial_region == -1 and pcg_plan.valley.mainland:
 				camera._orbit_pitch = deg_to_rad(OPENING_PITCH) - camera._base_elevation()
+				camera.frame_opening(spawn)
 		course.player_state.form_changed.connect(_bind_slime_ssr)
 		_bind_slime_ssr(course.player_state.form_id, course.player_state.body)
 		course.get_node("CourseAudio").start_music()
@@ -145,6 +146,9 @@ func _ready() -> void:
 					course.colony.kingdom_bounds = site.bounds
 				course.settlement_cover.append_array(city.weather_cover)
 		sync_valley()
+		if playable:
+			for glass: StaticBody3D in get_tree().get_nodes_in_group(&"camera_pass"):
+				camera.collision_exceptions.append(glass.get_rid())
 	weather.setup(self, _weather_rig, _render_settings)
 	if playable and trial_region == -1 and pcg_plan.valley and pcg_plan.valley.mainland:
 		# The initial crawl takes about 20 seconds at 1 game minute per second.

@@ -6,6 +6,7 @@ const Cover := preload("res://scripts/pcg/valley_cover.gd")
 const Waypost := preload("res://scripts/pcg/valley_waypost.gd")
 const Routes := Rules.Valley.Routes
 const Field := Rules.Valley.Field
+const Laboratory := preload("res://scripts/pcg/mainland/nest.gd")
 var passed := true
 var previous_lip := Vector2.INF
 
@@ -18,6 +19,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _initialize() -> void:
 	_check_guide_clearance()
+	_check_kit()
 	for terrain in [2485, 76, 2026]:
 		_survey(terrain)
 	print("PASS_MAINLAND=", passed)
@@ -93,6 +95,7 @@ func _survey(terrain: int) -> void:
 			and copy.valley.routes.fork_guide == world.routes.fork_guide \
 			and copy.valley.routes.roads == world.routes.roads and copy.valley.field.heights == world.field.heights \
 			and copy.valley.field.beds == world.field.beds, "replay with reversed input order")
+	_check_laboratory(world, copy.valley)
 	var old: Vector3 = land.churches[0].frame.origin
 	var index := plan.add(Rect2(Vector2(old.x, old.z) - Vector2.ONE * 4, Vector2.ONE * 8))
 	plan.regions[index].mode = "exclude"
@@ -111,6 +114,96 @@ func _survey(terrain: int) -> void:
 		impossible.profile.corona_radius = 10000.0
 		var site := impossible._choose(world, plan, "cave", impossible.CAVE_HALF, Vector3(0, 0, -15), Vector3(-48, 0, -25))
 		_check(site.is_empty() and impossible.rejected.cave.has("sightline"), "reject impossible view")
+
+
+func _check_kit() -> void:
+	var kit := Laboratory.KIT
+	var modules := {}
+	for item in kit.get_item_list():
+		var id := kit.get_item_name(item)
+		var mesh := kit.get_item_mesh(item)
+		_check(not modules.has(id) and mesh.get_surface_count() == 1, "unique lab mesh " + id)
+		modules[id] = mesh
+		var arrays := mesh.surface_get_arrays(0)
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		for channel in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR]:
+			_check(arrays[channel] != null and arrays[channel].size() == count, "lab finish channels " + id)
+		_check(mesh.get_aabb().has_volume(), "closed lab part " + id)
+	for id in Laboratory.GLASS:
+		_check(modules.has(id), "transparent module " + id)
+	if modules.has("crest"):
+		_check(modules.crest.get_aabb().size.z > 0.05, "cast wall emblem has relief")
+
+
+func _check_laboratory(world: RefCounted, replay: RefCounted) -> void:
+	var preview := Laboratory.new()
+	var play := Laboratory.new()
+	preview.carve(world.mainland.cave, world.field, false)
+	play.carve(replay.mainland.cave, replay.field, true)
+	_check(preview._fixed.is_empty() and not play._fixed.is_empty(), "only play installs chamber contacts")
+	_check(not preview._camera_pass.has(&"culture_bell") and play._camera_pass.has(&"culture_bell"),
+			"glass contacts only in play")
+	var bell_faces: PackedVector3Array = play._camera_pass[&"culture_bell"]
+	_check(not bell_faces.is_empty() and bell_faces.size() <= 3 * 180, "low-poly glass contacts")
+	_check_lab_budget(play)
+	_check(preview.pickups == play.pickups, "replay the harvest")
+	_check(preview.modules.keys() == play.modules.keys(), "same Blender modules in both entries")
+	for id in ["trestle", "balance", "padlock", "rim", "crest", "voussoir2", "step3",
+			"culture_tray", "rear_seal", "culture_bell", "rolled_lip", "socket", "assay_head",
+			"retort_cage", "retort_glass", "vent"]:
+		_check(play.modules.has(id), "required lab module " + id)
+	_check(play.modules.socket.poses.size() == 2, "paired instrument sockets")
+	_check(play.modules.culture_bell.poses == play.modules.rolled_lip.poses
+			and play.modules.culture_bell.mesh.get_aabb().size.y > 1.0, "full height culture glass and lip")
+	var glass_tris := 0
+	for id in ["culture_bell", "rolled_lip"]:
+		glass_tris += play.modules[id].mesh.get_faces().size() / 3
+	_check(glass_tris <= 3650, "baked glass triangle budget")
+	_check(play.modules.retort_cage.poses == play.modules.retort_glass.poses, "ampoule seated in broken cage")
+	for id in preview.modules:
+		var visual: Dictionary = preview.modules[id]
+		var installed: Dictionary = play.modules.get(id, {})
+		_check(visual.mesh == installed.get("mesh") and visual.poses == installed.get("poses")
+				and visual.tints == installed.get("tints"), "lab module replay " + id)
+		for pose: Transform3D in visual.poses:
+			_check(pose.is_finite() and pose.basis.determinant() > 0.0, "valid module transform " + id)
+	_check(preview._groups.keys() == play._groups.keys(), "same chamber batches in both entries")
+	for key in preview._groups:
+		var batch: Dictionary = preview._groups[key]
+		var other: Dictionary = play._groups.get(key, {})
+		_check(batch.poses == other.get("poses") and batch.tints == other.get("tints"), "lab replay " + key)
+	var gate: Vector3 = world.mainland.cave.frame * Vector3(Laboratory.GATE_X, 0, Laboratory.DRAIN_Z)
+	_check(world.field.height(Vector2(gate.x, gate.z)) < world.field.water_level, "wet bed under the locked gate")
+	for local: Vector2 in [Vector2(-6, Field.INLET_Z), Vector2(Field.INLET_X, Field.CROSSING_Z),
+			Vector2(0, Field.CROSSING_Z), Vector2(Field.OUTLET_X, Field.CROSSING_Z)]:
+		var point: Vector3 = world.mainland.cave.frame * Vector3(local.x, 0, local.y)
+		_check(world.field.height(Vector2(point.x, point.z)) < world.field.water_level, "wet channel %s" % local)
+	var crest: Vector3 = world.mainland.cave.frame * Vector3(0, 0, -Field.NEST_RUN)
+	_check(absf(world.field.height(Vector2(crest.x, crest.z)) - world.field.water_level
+			- 0.26 - Field.NEST_RISE) < Field.PITCH * 0.4, "stair crest follows the graded terrain")
+
+
+func _check_lab_budget(play: Laboratory) -> void:
+	var placed := 0
+	var fixed := 0
+	for faces: PackedVector3Array in play._fixed.values():
+		fixed += faces.size() / 3
+	for id: String in play.modules:
+		var batch: Dictionary = play.modules[id]
+		var triangles: int = batch.mesh.get_faces().size() / 3
+		placed += triangles * batch.poses.size()
+		var key := "stone" if id.begins_with("stone") else id
+		if Laboratory.CONTACTS.has(key):
+			var proxy: PackedVector3Array = batch.get("contacts", PackedVector3Array())
+			_check(proxy.size() == Laboratory.CONTACTS[key].size() * 36, "contact boxes " + id)
+			for i in range(0, proxy.size(), 3):
+				var normal := (proxy[i+1] - proxy[i]).cross(proxy[i+2] - proxy[i])
+				_check(normal.is_finite() and normal.length_squared() > 0.0, "valid contact " + id)
+		elif batch.has("contacts"):
+			_check(id == "backing" or id.begins_with("voussoir") or id.begins_with("crag"),
+					"review full mesh collision " + id)
+	print("LAB placed_triangles=", placed, " fixed_triangles=", fixed)
+	_check(placed <= 285000 and fixed <= 7500, "assembled laboratory budget")
 
 
 func _check_guide_clearance() -> void:

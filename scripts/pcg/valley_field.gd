@@ -252,8 +252,27 @@ func cut_adit(center: Vector2, y: float) -> void:
 			_graded.append(i)
 
 
-## The height map carries the walkable floor and wet channel. The separate
-## rock shell spans it, so both sides of the roof have physical surfaces.
+const NEST_DRAIN_Z := 2.0
+const NEST_RISE := 2.86
+const NEST_RUN := 8.55
+const INLET_Z := 2.82
+const CROSSING_Z := 5.54
+const INLET_X := -3.8
+const OUTLET_X := 3.2
+
+
+static func drain_distance(p: Vector2) -> float:
+	var left := Vector2(clampf(p.x, -7.5, INLET_X), INLET_Z)
+	var right := Vector2(clampf(p.x, OUTLET_X, 7.5), NEST_DRAIN_Z)
+	var feed := Vector2(INLET_X, clampf(p.y, INLET_Z, CROSSING_Z))
+	var tail := Vector2(OUTLET_X, clampf(p.y, NEST_DRAIN_Z, CROSSING_Z))
+	var cross := Vector2(clampf(p.x, INLET_X, OUTLET_X), CROSSING_Z)
+	return minf(p.distance_to(cross), minf(minf(p.distance_to(left), p.distance_to(right)),
+			minf(p.distance_to(feed), p.distance_to(tail))))
+
+
+## A continuous stair grade rises to the crest. Rejoin
+## the original terrain at the lip, including low sites near the shore.
 func cut_nest(frame: Transform3D) -> void:
 	var center := Vector2(frame.origin.x, frame.origin.z)
 	var inverse := frame.affine_inverse()
@@ -264,9 +283,15 @@ func cut_nest(frame: Transform3D) -> void:
 			if absf(p.x) > 12 or absf(p.z) > 15:
 				continue
 			var i := nearest(at)
-			var floor_y := lerpf(water_level + 0.26, frame.origin.y, smoothstep(5, 15, -p.z))
-			var channel := Vector2(p.x + 3.8, p.z - clampf(p.z, -4, 6)).length()
-			heights[i] = lerpf(water_level - 0.24, floor_y, smoothstep(0.6, 2.6, channel))
+			var floor_y := water_level + 0.26 + NEST_RISE * clampf(-p.z / NEST_RUN, 0, 1)
+			floor_y = lerpf(floor_y, frame.origin.y, clampf((-p.z - NEST_RUN) / (15 - NEST_RUN), 0, 1))
+			var drain := drain_distance(Vector2(p.x, p.z))
+			var t := smoothstep(INLET_X, OUTLET_X, p.x)
+			var bed := lerpf(-0.24, -0.10, t)
+			# Stone coping controls the visible width. Keep a gradual bank
+			# below it so the soft body can climb out along either side.
+			var bank := lerpf(2.45, 1.92, t)
+			heights[i] = lerpf(water_level + bed, floor_y, smoothstep(0.38, bank, drain))
 			beds[i].x = heights[i]
 			_graded.append(i)
 

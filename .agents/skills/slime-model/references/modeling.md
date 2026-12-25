@@ -7,6 +7,12 @@
 
 For Hero1 armor, see the [Hero1 modeling guide](../../../../ref/models/hero1/artwork/Hero1-建模方案.md).
 
+## Runtime geometry and collision
+
+- Measure evaluated triangles per changed component before and after optimization. For procedural arcs use `assets/models/mesh_budget.py` with a radial tolerance in metres. Preserve break edges, openings, material boundaries and attachment points. Run `check_triangles(counts, budgets)` on evaluated counts before writing the runtime export. Each budget is a pair of baseline and maximum triangles. For other pipelines use their corresponding export checks.
+- Classify player contact and camera obstruction separately. For accessible enclosures use a low-detail proxy that follows intact walls while leaving intended routes open. Check both blocked and open directions in play, including the camera and return path. Count proxy triangles separately.
+- Compare the same views at gameplay distance and close range for silhouette, glass highlights, seams and clearance. Round-trip the saved source and check the baked asset. Report measured changes separately from any frame-time measurements.
+
 ## Only for requested screenshots
 
 Reuse matching shots. Otherwise capture the actual starting state including pending edits before changing geometry, then the candidate. Use fresh `screenshots/review/<YYYYMMDD-HHMMSS-subject-change>/v1` and `v2` folders with matching PNG names. Preserve older rounds.

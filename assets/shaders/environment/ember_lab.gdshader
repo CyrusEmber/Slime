@@ -1,0 +1,111 @@
+shader_type spatial;
+
+// Stone is sampled in metres. Blender's second UV identifies the finish,
+// independently of the colour variation supplied by the placement batch.
+uniform sampler2D limestone : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform mat4 room_inverse;
+uniform vec2 flight;
+uniform bool lime_render = false;
+varying vec3 room;
+varying vec3 plane;
+varying vec3 axis;
+varying float finish;
+
+// Low-frequency variation spans joints. Keep the fine pores mipmapped.
+float mineral(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 v = cell.xyxy + vec4(0.,0.,1.,1.);
+	vec4 h = fract(v.xzxz * 0.1031 + v.yyww * 0.11369);
+	h *= h + 33.33;
+	h = fract(h * (h + h));
+	return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+}
+
+void vertex() {
+	room = (room_inverse * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	axis = abs(normalize(mat3(room_inverse) * MODEL_NORMAL_MATRIX * NORMAL));
+	plane = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	finish = UV2.x;
+}
+
+void fragment() {
+	vec3 n = normalize(axis);
+	vec2 p = n.y > max(n.x,n.z) ? room.xz : (n.x > n.z ? room.zy : room.xy);
+	vec2 grain = texture(limestone, p * 0.91).rg;
+	float grit = texture(limestone, p * 4.3 + vec2(0.13)).r;
+	float stain = texture(limestone, p * 0.24).r;
+	float pore = texture(limestone, p * 12.0).r;
+	float moss = smoothstep(0.43,0.68,stain + 0.34 * (grain.r - 0.5));
+	float grade = clamp(-room.z / flight.x,0.0,1.0) * flight.y;
+	float height = max(0.0,room.y-grade);
+	float damp = 1.0 - smoothstep(0.0,0.55,height);
+	float wear = clamp(0.95 + 1.28*(grain.r-0.5) + 0.54*(grit-0.5) + 0.7*(stain-0.5),0.26,1.46);
+	vec3 base = COLOR.rgb;
+	float gloss = 0.0;
+	float metal = 0.0;
+	float bump = 0.0026;
+	float erosion = 0.0;
+	if (finish < 0.5) {
+		float decay = smoothstep(0.52,0.66,0.42*grain.r+0.34*stain+0.24*grit+0.05*damp);
+		base *= wear * mix(vec3(1.0),vec3(0.40,0.52,0.21), moss * damp * 0.74);
+		base *= (1.0 - 0.61*decay) * clamp(0.36 + 1.22*pore,0.45,1.36);
+		gloss = 0.47 * damp * smoothstep(0.39,0.65,grain.r);
+		// Wet mortar, streaks beneath the vault and a chipped layer of lime.
+		// Use the same scale on cut stones, the backing and the vault soffit.
+		vec2 q = p + vec2(grain.r, stain) * 0.14;
+		float cloud = mineral(q * 1.6) * 0.50 + mineral(q * 4.7) * 0.30
+				+ mineral(q * 13.5) * 0.20;
+		float fleck = clamp((grain.r - 0.5) * 2.7 + (grit - 0.5) * 1.2,-0.45,0.45);
+		float streak = mineral(q * vec2(7.0,0.95) + 12.6);
+		float seep = max(damp, smoothstep(1.6,3.8,height) * (0.4 + 0.6 * streak));
+		float patina = cloud + 0.20 * fleck + 0.18 * seep + 0.08 * streak;
+		float deposit = smoothstep(0.57,0.94,patina);
+		float pits = smoothstep(0.66,0.78,patina + 0.19 * (pore - 0.5));
+		base *= clamp(0.90 + 0.82 * fleck + 0.43 * (cloud - 0.5),0.42,1.32);
+		base *= mix(vec3(1.0),vec3(0.48,0.46,0.39),deposit);
+		base *= mix(vec3(1.0),vec3(0.46,0.55,0.30),seep * pits);
+		gloss += seep * deposit * 0.18;
+		erosion = 0.005 * cloud - 0.003 * pits;
+		bump = 0.007;
+		if (lime_render) {
+			float split = mineral(p * 0.86 + 2.1) + 0.14 * cloud + 0.05 * fleck;
+			float width = max(0.002, fwidth(split) * 0.55);
+			float crack = 1.0 - smoothstep(0.001,width + 0.001,abs(split - 0.56));
+			crack *= smoothstep(0.27,0.58,cloud) * min(1.0,0.009 / width);
+			base *= 1.0 - 0.87 * crack;
+			erosion -= 0.005 * crack;
+		}
+	} else if (finish < 1.5) {
+		vec2 wood = abs(plane.z) > abs(plane.y) && n.y > 0.75 ? plane.xz : UV;
+		float rings = texture(limestone,wood*vec2(0.54,7.5)).r;
+		base *= clamp(wear * (rings*1.6+0.12),0.23,1.42);
+		grit = rings;
+		bump = 0.0014;
+	} else if (finish < 3.5) {
+		float rust = smoothstep(0.54,0.72,grain.r * 0.55 + grit * 0.45);
+		base = mix(base * wear,vec3(0.148,0.062,0.022),rust * 0.74);
+		metal = (1.0-rust) * (finish > 2.5 ? 0.57 : 0.70);
+		gloss = (finish > 2.5 ? 0.54 : 0.34) * (1.0-rust);
+		bump = 0.00066;
+	} else {
+		base *= mix(1.0,wear,0.52);
+		bump = 0.0006;
+	}
+	// Derive relief from screen-space height gradients without UV tangent seams.
+	vec3 dx = dFdx(VERTEX);
+	vec3 dy = dFdy(VERTEX);
+	vec3 u = cross(dy,NORMAL);
+	vec3 v = cross(NORMAL,dx);
+	float det = dot(dx,u);
+	float relief = erosion + bump * (grain.r+grit*0.56+pore*0.21);
+	vec3 grad = (dFdx(relief)*u + dFdy(relief)*v) * sign(det);
+	NORMAL = normalize(max(abs(det),1e-8)*NORMAL - grad);
+	float cavity = mix(0.68,1.0,smoothstep(0.0,0.32,height));
+	cavity *= 1.0 - smoothstep(2.5,4.5,height)*0.65;
+	ALBEDO = base * cavity;
+	ROUGHNESS = clamp(0.92 - gloss + (grain.g-0.75)*0.19,0.24,1.0);
+	METALLIC = metal;
+	AO = 0.32 + 0.26 * clamp(wear,0.0,1.0);
+}

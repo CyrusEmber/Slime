@@ -10,6 +10,7 @@ const PLANK := 0.18
 var pickups: Array[Dictionary] = []
 var work_frame := Transform3D.IDENTITY
 var _fixed := {}
+var _camera_pass := {}
 var _walkways: Array[CollisionShape3D] = []
 
 
@@ -48,13 +49,16 @@ func finish(host: Node3D, library: RefCounted) -> void:
 	var chunks := _fixed.values()
 	if playable:
 		chunks.append_array(buildings.solid_chunks())
-	for faces: PackedVector3Array in chunks:
+	var fixed_count := chunks.size()
+	chunks.append_array(_camera_pass.values())
+	for i in chunks.size():
+		var faces: PackedVector3Array = chunks[i]
 		var shape := ConcavePolygonShape3D.new()
 		shape.backface_collision = true
 		shape.set_faces(faces)
 		var collider := CollisionShape3D.new()
 		collider.shape = shape
-		_solid(host, collider, false)
+		_solid(host, collider, false, i >= fixed_count)
 	for deck in _walkways:
 		_solid(host, deck, true)
 
@@ -76,8 +80,10 @@ func _bind_buildings(host: Node3D, library: RefCounted, mask: int) -> void:
 					mesh.set_surface_override_material(i, finishes[mat])
 
 
-static func _solid(host: Node3D, collider: CollisionShape3D, deck: bool) -> void:
+static func _solid(host: Node3D, collider: CollisionShape3D, deck: bool, camera_pass := false) -> void:
 	var body := StaticBody3D.new()
+	if camera_pass:
+		body.add_to_group(&"camera_pass")
 	if deck:
 		body.add_to_group("grip_ramps")
 		body.set_meta(&"surface_material", &"wood")
