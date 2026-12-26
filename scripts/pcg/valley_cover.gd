@@ -191,7 +191,8 @@ func placements(world: Plan, key: Vector2i, corner: Vector2, masks: Array[Dictio
 					var parts := trees.get_parts(species, hash(at))
 					var crown: Mesh = parts.back().mesh
 					var pose := Transform3D(basis, Vector3(at.x, height, at.y))
-					if world.mainland.obscures_capital(pose, crown.get_aabb()):
+					var placement: AABB = crown.get_meta(&"placement_bounds", crown.get_aabb())
+					if world.mainland.obscures_capital(pose, placement):
 						continue
 				groups[species].append(Transform3D(basis, place))
 				kinds[habitat] = kinds.get(habitat, 0) + 1

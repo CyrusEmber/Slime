@@ -36,7 +36,7 @@
     }
   },
   "beach_frond": {
-    "shader": "res://assets/shaders/environment/beach_foliage.gdshader",
+    "shader": "res://assets/shaders/environment/tree_foliage.gdshader",
     "uniforms": { "roughness_dry": 0.85, "roughness_wet": 0.54, "albedo_scale_dry": 1.0, "albedo_scale_wet": 0.86 },
     "response": {
       "drying_rate": 0.145, "snow_retention": 0.74, "snow_slope": 67, "wind_response": 0.82, "wind_stiffness": 0.3,

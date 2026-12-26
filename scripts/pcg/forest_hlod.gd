@@ -122,7 +122,7 @@ func setup(local: Node3D, samples: Array[Dictionary], library: RefCounted, town 
 		var parts := recipes.get_parts(sample.asset, sample.seed)
 		var crown: ArrayMesh = parts.back().mesh
 		var pose: Transform3D = sample.transform
-		var bounds := crown.get_aabb()
+		var bounds: AABB = crown.get_meta(&"placement_bounds", crown.get_aabb())
 		_poses.append(pose)
 		_centers.append(pose * bounds.get_center())
 		_heights.append(bounds.size.y * pose.basis.y.length())
@@ -132,6 +132,7 @@ func setup(local: Node3D, samples: Array[Dictionary], library: RefCounted, town 
 			var distant := recipes.get_parts(sample.asset, sample.seed if broad else 0)
 			var trunk := _trunk_proxy(distant.front().levels.back())
 			var source: ArrayMesh = distant.back().levels.back()
+			source = source.get_meta(&"volume_source", source)
 			var meshes := []
 			for level in 3:
 				meshes.append([parts.front().levels[level], parts.back().levels[level]])

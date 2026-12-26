@@ -90,6 +90,23 @@ func configure(entries: Variant, library: MaterialLibrary) -> bool:
 	return true
 
 
+## Bake once for the forest. Keep the source recipe available to offline
+## template checks and the original coarse mesh for distant silhouettes.
+func prepare_canopies() -> bool:
+	for id: String in _variants:
+		var variants := _variants[id]
+		for i in variants.size():
+			var crown: Dictionary = variants[i].back()
+			var cards := preload("res://scripts/environment/tree_cards.gd").new()
+			var levels := cards.build(crown.mesh, id, variant_seed(id, 0, i))
+			if levels.is_empty():
+				return false
+			levels.back().set_meta(&"volume_source", crown.levels.back())
+			crown.levels = levels
+			crown.mesh = levels.front()
+	return true
+
+
 func has_recipe(id: String) -> bool:
 	return _variants.has(id)
 

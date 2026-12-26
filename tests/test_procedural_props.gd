@@ -48,6 +48,9 @@ func _check_trees(library: MaterialLibrary) -> bool:
 	if not recipes.load_config(library, MeshBatch.TREES) or not rebuilt.load_config(library, MeshBatch.TREES):
 		return false
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MeshBatch.TREES))
+	var forest := MeshBatch.tree_recipes(library)
+	if not forest or forest != MeshBatch.tree_recipes(library):
+		return false
 	if not _field_oak_study(table.oak):
 		return false
 	var alternate := PropRecipes.new()
@@ -64,6 +67,9 @@ func _check_trees(library: MaterialLibrary) -> bool:
 			return false
 		for i in variants:
 			var parts := recipes.get_parts(id, i)
+			if not _forest_cards(parts, forest.get_parts(id, i), id):
+				push_error("Invalid forest canopy %s %d" % [id, i])
+				return false
 			if parts.size() != 2 or parts[0].lod_role != "trunk" or parts[1].lod_role != "crown":
 				return false
 			if not parts[0].mesh.get_meta("part_ranges").has_all(["bark", "root"]):
@@ -94,6 +100,35 @@ func _check_trees(library: MaterialLibrary) -> bool:
 					return false
 		print("TREE ", id, " variants=", variants)
 	return true
+
+
+func _forest_cards(source: Array, runtime: Array, species: String) -> bool:
+	if source[0].mesh.get_faces() != runtime[0].mesh.get_faces():
+		return false
+	var levels: Array = runtime[1].levels
+	var expected: int = {"oak": 1668, "pine": 960, "cypress": 540}[species]
+	var reference: PackedFloat32Array
+	for level in 3:
+		var mesh: ArrayMesh = levels[level]
+		if mesh.get_meta(&"placement_bounds") != source[1].mesh.get_aabb() or mesh.get_faces().size() != expected * 6:
+			return false
+		var data := mesh.surface_get_arrays(0)
+		var centers: PackedFloat32Array = data[Mesh.ARRAY_CUSTOM0]
+		var tags: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+		if centers.size() != expected * 16:
+			return false
+		if level == 0:
+			reference = centers
+		for i in expected:
+			var first := i * 16
+			var parent := first << (level * 2)
+			for k in 3:
+				if centers[first + k] != reference[parent + k]:
+					return false
+			if centers[first + 3] <= 0 or tags[i * 4].x != 4 or (tags[i * 4].y < 2) != (species == "oak"):
+				return false
+		expected = ceili(expected / 4.0)
+	return levels.back().get_meta(&"volume_source").get_faces() == source[1].levels.back().get_faces()
 
 
 func _field_oak_study(row: Dictionary) -> bool:

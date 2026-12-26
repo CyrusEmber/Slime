@@ -150,8 +150,15 @@ func _run() -> void:
 	var tilt := trunk.transforms[index].basis.y.normalized().y
 	_check("tree_tipping", tilt > 0.5 and tilt < 1.0 and tree.collider.disabled)
 	camera.set_physics_process(false)
+	# At sunset the trunk is behind this camera but its long shadow
+	# still crosses the view. Then turn away from both tree and shadow.
 	camera.look_at_from_position(palm + Vector3(0, 2, 4), palm)
 	camera.rotate_y(PI)
+	await process_frame
+	await process_frame
+	_check("fall_shadow_visible", _visible(tree) and trunk.shadow_entry[index] > 0.0)
+	var toward_sun := -Vector3(trunk.shadow_direction.x, 0, trunk.shadow_direction.z).normalized()
+	camera.look_at_from_position(palm + toward_sun * 4.0 + Vector3.UP * 2.0, palm + toward_sun * 8.0)
 	# PropLod repacks the visible slots in _process, which can run after several physics ticks.
 	await process_frame
 	await process_frame

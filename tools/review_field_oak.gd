@@ -3,6 +3,12 @@ extends SceneTree
 ## Review one existing PCG pose at LOD0. Pass an empty output folder after --
 ## and optionally "baseline" for the unmodified recipe, or "mtree" followed
 ## by an absolute path to the JSON exported by tools/mtree_oak.py.
+## Use "mtree3" with the same --raised export for the layered crown.
+## Append A (toon), B (toon + card center), C (tiers), D (card shadows)
+## or a combination such as ACD after the export path.
+## CXF adds camera-facing cards to CX.
+## BCDF follows riverfjs/stylized-tree. BCDFH restores the local exposure.
+## X swaps in the five-tier proxy on V3.1. CX does the reverse.
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -10,13 +16,22 @@ func _initialize() -> void:
 		push_error("Supply an empty output directory for the oak review.")
 		quit(1)
 		return
-	if args.size() > 1 and args[1] == "mtree" and (args.size() != 3 or not FileAccess.file_exists(args[2])):
+	var mtree := args.size() > 1 and args[1] in ["mtree", "mtree3"]
+	var trial := args[3] if args.size() == 4 else ""
+	if mtree and (args.size() < 3 or args.size() > 4 or not FileAccess.file_exists(args[2])):
 		quit(1)
 		return
-	run.call_deferred(args[0], args.has("baseline"), args[2] if args.has("mtree") else "")
+	if trial != "" and (args[1] != "mtree3" or trial not in ["A", "B", "C", "D", "AC", "AD", "BC", "BD", "CD", "ACD", "BCD", "X", "CX", "CXF", "BCDF", "BCDFH"]):
+		quit(1)
+		return
+	run.call_deferred(args[0], args.has("baseline"), args[2] if mtree else "", args.has("mtree3"), trial)
 
 
-func run(directory: String, baseline: bool, mtree_path: String) -> void:
+func run(directory: String, baseline: bool, mtree_path: String, layered: bool, trial: String) -> void:
+	var crown = preload("res://tools/mtree_crown.gd").new() if layered else null
+	if crown != null:
+		crown.trial = trial
+	var keep_visible: Callable
 	var out = FileAccess.open(directory.path_join("mesh.txt"), FileAccess.WRITE)
 	if not out:
 		quit(1)
@@ -70,12 +85,19 @@ func run(directory: String, baseline: bool, mtree_path: String) -> void:
 		var row = JSON.parse_string(FileAccess.get_file_as_string("res://data/mainland_trees.json")).oak
 		var seed_value = recipes.variant_seed("oak", int(row.seed), variant)
 		var pair = oak.specimen(row.shape, seed_value) if mtree_path.is_empty() else oak.from_mtree(
-				mtree_path, row.shape, seed_value)
+				mtree_path, row.shape, seed_value, crown)
 		if pair.size() != 2:
 			quit(7)
 			return
 		host._parts[idx] = host._parts[idx].duplicate()
 		host._parts[idx][0] = pair
+		# When the whole zone reaches LOD0, ForestHLOD normally switches
+		# to prebuilt local meshes. Those still contain the recipe tree.
+		keep_visible = func():
+			if is_instance_valid(host) and host._levels[idx] == 0:
+				host._local.hide()
+				host.show()
+		RenderingServer.frame_pre_draw.connect(keep_visible)
 	for mesh in host._parts[idx][0]:
 		out.store_line(str(mesh.get_aabb(), " triangles ", mesh.get_faces().size() / 3))
 	out.flush()
@@ -91,8 +113,16 @@ func run(directory: String, baseline: bool, mtree_path: String) -> void:
 		cam.look_at(shots[kind][1])
 		for n in 14:
 			await process_frame
+			if crown != null and host._levels[idx] == 0:
+				var batch = host._batches[host._key(idx, 0, 1)]
+				if batch.multimesh.visible_instance_count != 1:
+					quit(8)
+					return
+				crown.bind(batch)
+				out.store_line(str("shadow triangles ", crown.shadow.get_faces().size() / 3))
+				crown = null
 		await RenderingServer.frame_post_draw
-		if host._levels[idx] != 0 or root.get_texture().get_image().save_png(path + kind + ".png") != OK:
+		if not _visible_tree(host, idx, baseline) or root.get_texture().get_image().save_png(path + kind + ".png") != OK:
 			quit(4)
 			return
 	for i in 36:
@@ -101,9 +131,24 @@ func run(directory: String, baseline: bool, mtree_path: String) -> void:
 		cam.look_at(target)
 		await process_frame
 		await RenderingServer.frame_post_draw
-		if host._levels[idx] != 0 or root.get_texture().get_image().save_png(path + "%03d.png" % i) != OK:
+		if not _visible_tree(host, idx, baseline) or root.get_texture().get_image().save_png(path + "%03d.png" % i) != OK:
 			quit(5)
 			return
+	if keep_visible.is_valid():
+		RenderingServer.frame_pre_draw.disconnect(keep_visible)
 	out.store_line("DONE")
 	out.close()
 	quit()
+
+
+func _visible_tree(host, idx: int, baseline: bool) -> bool:
+	if host._levels[idx] != 0:
+		return false
+	if baseline:
+		return true
+	for part in 2:
+		var key = host._key(idx, 0, part)
+		if not host._batches[key].is_visible_in_tree() or not host._owners[key].has(idx):
+			push_error("Missing review mesh at LOD0")
+			return false
+	return not host._local.visible

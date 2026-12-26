@@ -2,7 +2,7 @@ extends "res://scripts/environment/field_oak_study.gd"
 
 ## Review only. MTree supplies the stem, branches, UVs and shoot locations.
 ## Reuse the field oak's roots, leaf geometry, atlas and weather response.
-func from_mtree(path: String, shape: Dictionary, seed_value: int) -> Array[ArrayMesh]:
+func from_mtree(path: String, shape: Dictionary, seed_value: int, crown = null) -> Array[ArrayMesh]:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary or not data.has_all(["vertices", "normals", "faces", "uv", "tips", "axes"]):
 		return []
@@ -40,6 +40,13 @@ func from_mtree(path: String, shape: Dictionary, seed_value: int) -> Array[Array
 		st.add_vertex(p)
 	_part_ranges["bark"] = [Vector2i(_vertex_count, indices.size())]
 	var wood := _weather_bark(_commit(true)[0])
+	if crown != null:
+		if "C" in crown.trial or "X" in crown.trial:
+			crown.arms = preload("res://tools/mtree_tiers.gd").supports(points, indices)
+		var leaves: ArrayMesh = crown.build(tips, axes, seed_value)
+		if leaves == null:
+			return []
+		return [wood, leaves]
 	_begin(1)
 	var sprays: Array[Spray] = []
 	for i in tips.size():

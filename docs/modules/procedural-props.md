@@ -120,6 +120,10 @@ for Blender export, UV inspection, collision probes and room trials.
 
 ### Mainland trees
 
+The shared runtime pool converts the source crowns below into [canopy cards](../../scripts/environment/tree_cards.gd) once per variant. Oak groups stack [five ellipsoid layers](../../scripts/environment/canopy_tiers.gd) and reject buried samples. Pine and cypress follow their original whorls and upright sprays. The three local levels retain every first, fourth and sixteenth card respectively. At full detail oak has 1,668 cards, pine 960 and cypress 540. Each card has two triangles. The table below counts the source meshes before conversion.
+
+UV2.x = 4 marks cards and UV2.y selects a spray or needle tile. CUSTOM0 stores the local center and width. [Tree foliage](../../assets/shaders/environment/tree_foliage.gdshader) uses the same geometry for camera-facing leaves and light-facing shadows with slope bias, following [riverfjs/stylized-tree](https://github.com/riverfjs/stylized-tree/tree/2f5241611d8ac9c47ea049581821300dcd576c54) and Dylearn. The shared three-step lighting also applies to palm fronds. Grass uses its own shader variant. Keep placement bounds and the distant silhouette source independent of the rendered card extents.
+
 The [tree table](../../data/mainland_trees.json) uses the same `PropRecipes` validation and variant seeds as the island. `MeshBatch.attach_trees` shares the resulting meshes across terrain cells, PCG groves and settlement lots for the lifetime of a material library. The tree recipe bends the exported Blender bark and root parts around a common spine. The leaf blade retains its UVs and vertex colors. Oak forks carry overlapping fans, pine whorls have hanging side sprays and cypress sprays grow upright.
 
 Edit height, radius, horizontal span, lean, branch or whorl count and value in the table. Keep the trunk and crown on the same placement. The mature oak uses one upright capsule at the base of the trunk. All other variants share a coarse wood mesh partitioned by triangle center into 2.5 m vertical sections. Both entry points render the full tree mesh.
