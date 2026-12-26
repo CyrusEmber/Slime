@@ -77,6 +77,7 @@ owner_files:
   - scripts/environment/prop_lod.gd
   - tests/test_beach_props.gd
   - scripts/environment/prop_recipes.gd
+  - scripts/environment/tree_cards.gd
   - scripts/environment/mesh_batch.gd
   - tests/test_procedural_props.gd
   - tools/probe_props.gd
@@ -120,7 +121,9 @@ for Blender export, UV inspection, collision probes and room trials.
 
 ### Mainland trees
 
-The shared runtime pool converts the source crowns below into [canopy cards](../../scripts/environment/tree_cards.gd) once per variant. Oak groups stack [five ellipsoid layers](../../scripts/environment/canopy_tiers.gd) and reject buried samples. Pine and cypress follow their original whorls and upright sprays. The three local levels retain every first, fourth and sixteenth card respectively. At full detail oak has 1,668 cards, pine 960 and cypress 540. Each card has two triangles. The table below counts the source meshes before conversion.
+The runtime pool bakes [canopy cards](../../scripts/environment/tree_cards.gd) once per variant. During deformation, the generator measures source extrema and records pine whorls or spray centers. It emits only the coarse source mesh needed for distant volumes. The mature oak already shares a single mesh. Offline template checks still build all source levels.
+
+Oak groups stack [five ellipsoid layers](../../scripts/environment/canopy_tiers.gd) and reject buried samples. Cypress sprays grow upright. The three local levels keep every first, fourth and sixteenth card. Pine allocates the sparsest subset first, alternating opposite spokes across whorls before filling finer levels. The two leader slots in the sparsest set leave 58 branches available. Higher whorl counts retain all tiers even when there are more branches than slots.
 
 UV2.x = 4 marks cards and UV2.y selects a spray or needle tile. CUSTOM0 stores the local center and width. [Tree foliage](../../assets/shaders/environment/tree_foliage.gdshader) uses the same geometry for camera-facing leaves and light-facing shadows with slope bias, following [riverfjs/stylized-tree](https://github.com/riverfjs/stylized-tree/tree/2f5241611d8ac9c47ea049581821300dcd576c54) and Dylearn. The shared three-step lighting also applies to palm fronds. Grass uses its own shader variant. Keep placement bounds and the distant silhouette source independent of the rendered card extents.
 
@@ -130,10 +133,16 @@ Edit height, radius, horizontal span, lean, branch or whorl count and value in t
 
 | Species | Variants | Wood triangles | Crown triangles | Total per tree |
 | --- | ---: | ---: | ---: | ---: |
-| Oak (indices 0 and 2) | 2 | 11,796 | 15,444 | 27,240 |
+| Oak (indices 0 and 2) | 2 | 11,796 | 2,268 | 14,064 |
 | Mature oak (index 1) | 1 | 5,224 | 4,704 | 9,928 |
-| Pine | 3 | 7,422 | 9,828 | 17,250 |
+| Pine | 3 | 7,422 | 2,124 | 9,546 |
 | Cypress | 2 | 7,422 | 11,076 | 18,498 |
+
+The table counts the full offline source at level zero. Runtime crown triangles across the three local levels are 3,336 / 834 / 210 for oak, 1,920 / 480 / 120 for pine and 1,080 / 270 / 68 for cypress. Forest selection retains the shared distant prototypes. Fungi use the original `placement_bounds` projected at the final tree pose. Building clearance still considers rendered extents. Contact shapes come from wood.
+
+In `shape`, `card_scale` controls visual coverage for all three species. Pine exposes `needle_aspect` (width relative to length), `droop` (quadratic drop), `spray_spread` (lateral spread relative to branch length) and `taper` (upper crown size reduction). These do not change the branch seed or card count. UV2.y uses 6/7 for cypress and 8/9 for pine, sharing the two needle atlas tiles.
+
+Run `./tools/review-vegetation.ps1 pine 20261226-185200-example 1` before editing, then repeat with version 2. Use a fresh timestamp for each round. Choose oak, pine or cypress. The wrapper uses the hidden desktop, the project engine, Python and FFmpeg (or imageio-ffmpeg). It writes 4K stills and a four-second distance sweep to the temporary board. Check the printed scene target matches between runs. Run `./verify.ps1 procedural_props forest_selection valley_play` for source parity, whorl coverage, selection and final ecological footprints.
 
 The optional zero-based `adult_variant` selects the [mature oak builder](../../scripts/environment/oak_parts.gd) for one oak variant. The [design sheet](../../ref/environment/creek-sunset/field-oak-design.png) shows the open-grown form and the bare scaffold. To regenerate the [seven Blender templates](../../production/models/field_oak_sprays/model.blend), [JSON](../../assets/models/field_oak_sprays.json) and both leaf atlases, run `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assets/models/make_field_oak.py -- <fresh-draft-path.blend>` from the repository root.
 

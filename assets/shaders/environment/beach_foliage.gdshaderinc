@@ -3,6 +3,7 @@
 #include "res://assets/shaders/environment/plant_surface.gdshaderinc"
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
 uniform sampler2D pine_needles : filter_linear_mipmap, repeat_disable;
+uniform float pine_aspect = 0.57;
 uniform sampler2D oak_sprays : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D oak_leaf_detail : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D oak_lobes : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -39,6 +40,9 @@ void vertex() {
 		card_view = (MODELVIEW_MATRIX * vec4(center, 1.0)).xyz;
 		float width = card_width * length(MODEL_MATRIX[0].xyz);
 		vec2 offset = UV - 0.5;
+		// Pine cards reuse needle tiles 6/7 as 8/9 with a flatter, outward fan.
+		bool pine = UV2.y > 7.5;
+		if (pine) { offset.y *= pine_aspect; }
 		vec3 shift = vec3(0.0);
 		if (IN_SHADOW_PASS) {
 			// Reuse the same quad in the light plane, with a capped slope bias.
@@ -50,11 +54,17 @@ void vertex() {
 		} else {
 			float seed = fract(dot(center, vec3(5.37, 3.11, 7.19)));
 			float rest = (seed - 0.5) * 1.6;
+			if (pine) {
+				vec3 radial = vec3(center.x, 0.0, center.z);
+				float lateral = (MODELVIEW_NORMAL_MATRIX * radial).x;
+				float tilt = mix(0.25, 1.92, smoothstep(0.05, 0.56, length(radial)));
+				rest = clamp(lateral * 3.0, -1.0, 1.0) * tilt + rest * 0.45;
+			}
 			vec2 world = (MODEL_MATRIX * vec4(center, 1.0)).xz;
 			float air = clamp(length(moving_air(world)) / 4.0, 0.0, 1.0);
 			float swing = air * radians(7.0) * sin((weather_wind.w + seed) * TAU * 0.3);
 			vec2 axis = vec2(sin(rest + swing), cos(rest + swing));
-			offset = axis * UV.x + vec2(-axis.y, axis.x) * (UV.y - 0.5) - vec2(sin(rest), cos(rest)) * 0.5;
+			offset = axis * UV.x + vec2(-axis.y, axis.x) * offset.y - vec2(sin(rest), cos(rest)) * 0.5;
 		}
 		// Tree placements use a uniform scale. Rotate back without a per-vertex inverse.
 		VERTEX = center + transpose(mat3(MODELVIEW_MATRIX)) * (vec3(offset, 0.0) + shift)

@@ -2,6 +2,7 @@ extends RefCounted
 
 ## Build each recipe variant once from Blender's indexed parts, in Godot metres.
 const ShoreRock = preload("res://scripts/environment/shore_rock.gd")
+const Cards = preload("res://scripts/environment/tree_cards.gd")
 const SOURCE := "res://assets/models/beach_parts.json"
 const TYPES := {
 	"tree": ["oak", "pine", "cypress"],
@@ -40,6 +41,14 @@ static func invalid_field(kind: String, shape: Variant) -> String:
 	limits["value"] = [0.2, 1.5]
 	if shape.has("saturation"):
 		limits["saturation"] = [0.0, 1.0]
+	if kind == "tree" and shape.has("card_scale"):
+		limits["card_scale"] = [0.5, 1.5]
+	if shape.type == "pine":
+		var controls := {"droop": [0.0, 0.4], "spray_spread": [0.18, 0.5],
+				"taper": [0.0, 1.0], "needle_aspect": [0.25, 1.0]}
+		for key in controls:
+			if shape.has(key):
+				limits[key] = controls[key]
 	if kind == "grass":
 		if shape.has("blooms"):
 			limits["blooms"] = [0, 4]
@@ -207,6 +216,10 @@ func _commit(tangents := false) -> Array[ArrayMesh]:
 
 
 func build(entry: Dictionary, seed_value: int, index: int) -> Dictionary:
+	return build_variant(entry, seed_value, index, false)
+
+
+func build_variant(entry: Dictionary, seed_value: int, index: int, forest: bool) -> Dictionary:
 	_rng.seed = seed_value
 	_saturation = entry.shape.get("saturation", 1.0)
 	if entry.kind == "stone":
@@ -214,7 +227,7 @@ func build(entry: Dictionary, seed_value: int, index: int) -> Dictionary:
 	_begin(1 if entry.kind == "shell" else 3)
 	match entry.kind:
 		"tree":
-			return _tree(entry.shape)
+			return _tree(entry.shape, forest)
 		"deadwood":
 			_deadwood(entry.shape)
 			return {"body": _commit(true)}
@@ -237,7 +250,7 @@ func build(entry: Dictionary, seed_value: int, index: int) -> Dictionary:
 
 
 func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grain := -1.0,
-		adjust_normal := Callable()) -> void:
+		adjust_normal := Callable(), samples: Cards.Samples = null) -> void:
 	# The plume reuses the blade template but has its own range, above the leaves.
 	var template: Dictionary = _parts["blade" if id == "reed_plume" else id]
 	var points: PackedVector3Array = template.vertices
@@ -284,11 +297,14 @@ func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grai
 	# Share the deformation and smooth normals across LODs. Recompute the wrap
 	# per emitted triangle so coarser bark rings still cross the short UV arc.
 	# LOD0 emits one vertex per index. Keep each blade, root and frond identifiable.
-	if not _part_ranges.has(id):
-		_part_ranges[id] = []
-	_part_ranges[id].append(Vector2i(_vertex_count, indices.size()))
-	_vertex_count += indices.size()
-	for level in _surfaces.size():
+	if samples:
+		samples.blade(vertices, indices)
+	else:
+		if not _part_ranges.has(id):
+			_part_ranges[id] = []
+		_part_ranges[id].append(Vector2i(_vertex_count, indices.size()))
+		_vertex_count += indices.size()
+	for level in range(2 if samples else 0, _surfaces.size()):
 		var selected: PackedInt32Array = indices if level == 0 else template.lods[level - 1]
 		if level > 0 and id == "fibres":
 			var count: int = _parts.fibres.strand_count
@@ -321,7 +337,7 @@ func _emit(surface: SurfaceTool, indices: PackedInt32Array, vertices: PackedVect
 
 ## Keep the fork positions for both the wood and the foliage pass. All
 ## dimensions are local to the recipe, before PCG applies its placement.
-func _tree(s: Dictionary) -> Dictionary:
+func _tree(s: Dictionary, forest: bool) -> Dictionary:
 	var oak: bool = s.type == "oak"
 	var height := float(s.height) * _rng.randf_range(0.96, 1.04)
 	var span := float(s.span) * _rng.randf_range(0.91, 1.08)
@@ -362,13 +378,19 @@ func _tree(s: Dictionary) -> Dictionary:
 	var light := float(s.value) * _rng.randf_range(0.89, 1.12)
 	if oak or s.type == "pine":
 		var generator := preload("res://scripts/environment/woodland_crown.gd").new()
-		return {"trunk": trunk, "crown": generator.build(s, forks, spine, span, height, light, _rng)}
+		return {"trunk": trunk, "crown": generator.build(s, forks, spine, span, height, light, _rng, forest)}
 	_begin(3)
-	_cypress(s, spine, span, height, light)
+	var samples := Cards.Samples.new() if forest else null
+	_cypress(s, spine, span, height, light, samples)
+	if samples:
+		var coarse := _surfaces[2].commit()
+		samples.attach(coarse)
+		return {"trunk": trunk, "crown": [coarse] as Array[ArrayMesh]}
 	return {"trunk": trunk, "crown": _commit()}
 
 
-func _cypress(s: Dictionary, spine: Callable, span: float, height: float, light: float) -> void:
+func _cypress(s: Dictionary, spine: Callable, span: float, height: float, light: float,
+		samples: Cards.Samples) -> void:
 	for tier in int(s.branches):
 		var f: float = float(tier) / (s.branches - 1)
 		var reach := span * (1.0 - 0.9 * pow(f, 2.2))
@@ -390,7 +412,7 @@ func _cypress(s: Dictionary, spine: Callable, span: float, height: float, light:
 				var tint := func(p: Vector3) -> Color:
 					return Color("293523").srgb_to_linear().lerp(Color("748044").srgb_to_linear(),
 							0.13 + f * 0.43 + p.x * 0.41) * value
-				_add("blade", spray, tint, 0.72)
+				_add("blade", spray, tint, 0.72, -1.0, Callable(), samples)
 
 
 func _palm(s: Dictionary) -> Dictionary:

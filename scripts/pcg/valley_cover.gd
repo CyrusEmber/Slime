@@ -221,6 +221,8 @@ func _cell(world: Plan, host: Node3D, key: Vector2i, corner: Vector2, masks: Arr
 	var totals := {}
 	var obstacles := PackedVector3Array()
 	var trees: Array[Dictionary] = []
+	var crowns: Array[Rect2] = []
+	var recipes := Batch.tree_recipes(_library)
 	var detail := {}
 	for id: String in groups:
 		var poses: Array[Transform3D] = groups[id]
@@ -236,6 +238,12 @@ func _cell(world: Plan, host: Node3D, key: Vector2i, corner: Vector2, masks: Arr
 			for pose in poses:
 				var at := corner + Vector2(pose.origin.x, pose.origin.z)
 				trees.append({"asset": id, "seed": hash(at), "transform": pose})
+				var mesh: Mesh = recipes.get_parts(id, hash(at)).back().mesh
+				# Fungi follow the final pose and the seeded source footprint, never card size.
+				var footprint: AABB = mesh.get_meta(&"placement_bounds")
+				var box := pose * footprint
+				crowns.append(Rect2(corner + Vector2(box.position.x, box.position.z),
+						Vector2(box.size.x, box.size.z)))
 			continue
 		var recipe: Dictionary = _recipes[id]
 		if scheduler and recipe.grass and not recipe.solid:
@@ -261,6 +269,7 @@ func _cell(world: Plan, host: Node3D, key: Vector2i, corner: Vector2, masks: Arr
 		host.add_child(forest)
 	host.set_meta("counts", totals)
 	host.set_meta("wildlife_obstacles", obstacles)
+	host.set_meta("crowns", crowns)
 	host.set_meta("habitats", kinds)
 	if scheduler:
 		scheduler.queue_detail(Plan.cell_bounds(key).get_center(),
@@ -296,7 +305,11 @@ func _attach_mesh(host: Node3D, id: String, poses: Array[Transform3D], physics: 
 	if recipe.grass:
 		data.resize(poses.size())
 		data.fill(Color(0, 0, 1, 0))
-	var mesh := Batch.build(recipe.mesh, _grass if recipe.grass else _material, poses, PackedColorArray(), data)
+	var material := _grass if recipe.grass else _material
+	if id == "hedge" and RenderingServer.get_rendering_device() and _library.has_material("valley_shrub"):
+		# The shoreline pass only registers this variant on a rendering device.
+		material = _library.get_material("valley_shrub")
+	var mesh := Batch.build(recipe.mesh, material, poses, PackedColorArray(), data)
 	mesh.name = id.capitalize()
 	mesh.layers |= preload("res://scripts/environment/island_props.gd").SHORE_MASK
 	mesh.extra_cull_margin = 0.25

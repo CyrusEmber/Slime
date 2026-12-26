@@ -51,6 +51,9 @@ func _check_trees(library: MaterialLibrary) -> bool:
 	var forest := MeshBatch.tree_recipes(library)
 	if not forest or forest != MeshBatch.tree_recipes(library):
 		return false
+	if not _pine_coverage(table.pine, library, forest):
+		push_error("Pine whorl sampling or ecological bounds changed")
+		return false
 	if not _field_oak_study(table.oak):
 		return false
 	var alternate := PropRecipes.new()
@@ -67,7 +70,7 @@ func _check_trees(library: MaterialLibrary) -> bool:
 			return false
 		for i in variants:
 			var parts := recipes.get_parts(id, i)
-			if not _forest_cards(parts, forest.get_parts(id, i), id):
+			if not _forest_cards(parts, forest.get_parts(id, i), id, i, table[id].shape):
 				push_error("Invalid forest canopy %s %d" % [id, i])
 				return false
 			if parts.size() != 2 or parts[0].lod_role != "trunk" or parts[1].lod_role != "crown":
@@ -102,10 +105,60 @@ func _check_trees(library: MaterialLibrary) -> bool:
 	return true
 
 
-func _forest_cards(source: Array, runtime: Array, species: String) -> bool:
+func _pine_coverage(row: Dictionary, library: MaterialLibrary, forest: PropRecipes) -> bool:
+	const Cards := preload("res://scripts/environment/tree_cards.gd")
+	var builder := PropRecipes.BeachParts.new()
+	if not builder.load_parts():
+		return false
+	var entry: Dictionary = row.duplicate(true)
+	var seed_value := PropRecipes.variant_seed("pine", int(row.seed), 0)
+	for tiers in range(4, 15):
+		entry.shape.branches = tiers
+		var meshes := builder.build_variant(entry, seed_value, 0, true)
+		if meshes.crown.size() != 1:
+			return false
+		var source: ArrayMesh = meshes.crown.front()
+		var rings: Array[PackedVector3Array] = source.get_meta(&"pine_whorls")
+		var order := Cards.pine_order(rings)
+		var arms := 0
+		for ring in rings:
+			arms += ring.size() / 2
+		for stride: int in [1, 4, 16]:
+			var seen := {}
+			var layers := {}
+			var slots := 0
+			for i in range(0, order.size(), stride):
+				if i % Cards.LEADER_INTERVAL != 0:
+					seen[order[i]] = true
+					layers[order[i].x] = true
+					slots += 1
+			if layers.size() != tiers or seen.size() != mini(arms, slots):
+				return false
+	entry.shape.branches = row.shape.branches
+	entry.shape.card_scale = 0.6
+	entry.shape.spray_spread = 0.35
+	var alternate := PropRecipes.new()
+	entry.variant_count = 1
+	if not alternate.configure({"pine": entry}, library, true):
+		return false
+	var a: Mesh = forest.get_parts("pine", 0).back().mesh
+	var b: Mesh = alternate.get_parts("pine", 0).back().mesh
+	if a.get_aabb() == b.get_aabb() or a.get_meta(&"placement_bounds") != b.get_meta(&"placement_bounds"):
+		return false
+	for control in ["card_scale", "spray_spread", "needle_aspect", "droop", "taper"]:
+		var invalid: Dictionary = entry.shape.duplicate()
+		invalid[control] = -1
+		if builder.invalid_field("tree", invalid) != control:
+			return false
+	return true
+
+
+func _forest_cards(source: Array, runtime: Array, species: String, variant: int, shape: Dictionary) -> bool:
 	if source[0].mesh.get_faces() != runtime[0].mesh.get_faces():
 		return false
 	var levels: Array = runtime[1].levels
+	var builder := preload("res://scripts/environment/tree_cards.gd").new()
+	var baked := builder.build(source[1].mesh, species, PropRecipes.variant_seed(species, 0, variant), shape)
 	var expected: int = {"oak": 1668, "pine": 960, "cypress": 540}[species]
 	var reference: PackedFloat32Array
 	for level in 3:
@@ -113,6 +166,9 @@ func _forest_cards(source: Array, runtime: Array, species: String) -> bool:
 		if mesh.get_meta(&"placement_bounds") != source[1].mesh.get_aabb() or mesh.get_faces().size() != expected * 6:
 			return false
 		var data := mesh.surface_get_arrays(0)
+		if data != baked[level].surface_get_arrays(0):
+			push_error("Runtime cards differ from full source at level %d" % level)
+			return false
 		var centers: PackedFloat32Array = data[Mesh.ARRAY_CUSTOM0]
 		var tags: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
 		if centers.size() != expected * 16:
@@ -127,6 +183,13 @@ func _forest_cards(source: Array, runtime: Array, species: String) -> bool:
 					return false
 			if centers[first + 3] <= 0 or tags[i * 4].x != 4 or (tags[i * 4].y < 2) != (species == "oak"):
 				return false
+			if (tags[i * 4].y >= 8.0) != (species == "pine"):
+				return false
+			if species == "pine" and level == 0:
+				var bounds: AABB = mesh.get_meta(&"placement_bounds")
+				if centers[first + 1] > bounds.end.y - bounds.size.y * 0.1:
+					if Vector2(centers[first], centers[first + 2]).length() > 0.6:
+						return false
 		expected = ceili(expected / 4.0)
 	return levels.back().get_meta(&"volume_source").get_faces() == source[1].levels.back().get_faces()
 

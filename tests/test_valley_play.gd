@@ -256,6 +256,8 @@ func _cover_contacts(region: Node3D) -> void:
 		var species: String
 		var index := 0
 		for node in host.get_children():
+			if node.name == "Hedge":
+				_check(node.material_override != null, "hedge has a material with or without a shoreline pass")
 			if node is MultiMeshInstance3D:
 				batch = node.multimesh
 				species = node.name.to_lower()
@@ -288,6 +290,7 @@ func _cover_contacts(region: Node3D) -> void:
 
 func _tree_contacts(host: Node3D, poses: Dictionary, corner: Vector2) -> void:
 	var recipes = _island._material_library.get_meta(&"mainland_trees")
+	var footprints: Array = host.get_meta("crowns")
 	var expected := {}
 	var contacts := {}
 	var samples: Array[Dictionary] = []
@@ -301,6 +304,12 @@ func _tree_contacts(host: Node3D, poses: Dictionary, corner: Vector2) -> void:
 				expected[part.mesh].append(pose)
 				if part.lod_role == "trunk":
 					contacts[pose.origin] = [pose, part.levels.back()]
+				else:
+					var source: AABB = part.mesh.get_meta(&"placement_bounds")
+					var box := pose * source
+					var footprint := Rect2(corner + Vector2(box.position.x, box.position.z),
+							Vector2(box.size.x, box.size.z))
+					_check(footprint in footprints, "fungi use the relocated source footprint")
 	var trees := host.get_node_or_null("Trees")
 	if trees:
 		_forest_detail(trees, samples)

@@ -2,19 +2,27 @@ extends RefCounted
 
 ## One seeded branch skeleton feeds all three local levels. Branches here
 ## are visual only. The trunk recipe owns physics, roots and contact zones.
+const Cards := preload("res://scripts/environment/tree_cards.gd")
+const BLADE_INDICES := [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]
+
 var _rng: RandomNumberGenerator
 var _surfaces: Array[SurfaceTool] = []
 var _ranges := {"blade": [], "twig": []}
 var _offset := 0
 var _light: float
 var _pine: bool
+var _samples: Cards.Samples
+# Each whorl stores alternating branch roots and tips in angular order.
+var _whorls_data: Array[PackedVector3Array] = []
 
 
 func build(s: Dictionary, forks: PackedVector3Array, spine: Callable, span: float,
-		height: float, light: float, rng: RandomNumberGenerator) -> Array[ArrayMesh]:
+		height: float, light: float, rng: RandomNumberGenerator, forest := false) -> Array[ArrayMesh]:
 	_rng = rng
 	_light = light
 	_pine = s.type == "pine"
+	if forest:
+		_samples = Cards.Samples.new()
 	for level in 3:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -25,9 +33,15 @@ func build(s: Dictionary, forks: PackedVector3Array, spine: Callable, span: floa
 		for joint in forks:
 			_fork(joint, span, height)
 	var meshes: Array[ArrayMesh] = []
-	for st in _surfaces:
-		meshes.append(st.commit())
-	meshes[0].set_meta(&"part_ranges", _ranges)
+	if _samples:
+		meshes.append(_surfaces[2].commit())
+		_samples.attach(meshes[0])
+	else:
+		for st in _surfaces:
+			meshes.append(st.commit())
+		meshes[0].set_meta(&"part_ranges", _ranges)
+	if _pine:
+		meshes[0].set_meta(&"pine_whorls", _whorls_data)
 	meshes[0].set_meta(&"woodland_sprays", true)
 	return meshes
 
@@ -57,6 +71,8 @@ func _fork(joint: Vector3, span: float, height: float) -> void:
 
 func _whorls(spine: Callable, span: float, height: float, tiers: int) -> void:
 	for tier in tiers:
+		var branches := PackedVector3Array()
+		_whorls_data.append(branches)
 		var f := float(tier) / (tiers - 1)
 		var count := 9 - int(f * 4)
 		for i in count:
@@ -66,6 +82,8 @@ func _whorls(spine: Callable, span: float, height: float, tiers: int) -> void:
 			var reach := span * (1.0 - 0.86 * f) * _rng.randf_range(0.72, 1.16)
 			var bend := start + axis * reach * 0.55 + Vector3.UP * height * (0.062 * f - 0.037)
 			var tip := bend + axis * reach * 0.36 + Vector3.UP * (0.08 + f * 0.23)
+			branches.append(start)
+			branches.append(tip)
 			_twig(start, bend, 0.043 * (1.0 - 0.62 * f))
 			_twig(bend, tip, 0.022 * (1.0 - 0.62 * f))
 			for j in 3:
@@ -83,6 +101,12 @@ func _twig(a: Vector3, b: Vector3, radius: float) -> void:
 	var axis := (b - a).normalized()
 	var right := axis.cross(Vector3.UP).normalized()
 	var bark := Color("684935").srgb_to_linear()
+	if _samples:
+		for i in 3:
+			var radial := right.rotated(axis, TAU * i / 3) * radius
+			_samples.include(a + radial)
+			_samples.include(b + radial * 0.42)
+		return
 	_ranges.twig.append(Vector2i(_offset, 18))
 	_offset += 18
 	for i in 3:
@@ -102,9 +126,22 @@ func _card(base: Vector3, ray: Vector3, width: float, sky: float, last: int) -> 
 	var tint := Color("38462e").lerp(Color("96a452"), 0.19 + sky * 0.43).srgb_to_linear() if _pine else Color.WHITE
 	tint *= _light * _rng.randf_range(0.76, 1.07)
 	tint.a = 1
-	_ranges.blade.append(Vector2i(_offset, 12))
-	_offset += 12
-	for level in last + 1:
+	if _samples:
+		var corners := PackedVector3Array()
+		for u: float in [0.0, 0.5, 1.0]:
+			var arch := normal * (u * (1.0 - u) * width * 0.68)
+			var p := base + ray * u
+			corners.append(p + (arch - side * width))
+			corners.append(p + (arch + side * width))
+		if _pine:
+			for p in corners:
+				_samples.include(p)
+		else:
+			_samples.blade(corners, PackedInt32Array(BLADE_INDICES))
+	else:
+		_ranges.blade.append(Vector2i(_offset, 12))
+		_offset += 12
+	for level in range(2 if _samples else 0, last + 1):
 		var segments := 2 if level == 0 else 1
 		var scale: float = [1.0, 1.13, 1.32][level]
 		for segment in segments:

@@ -4,18 +4,20 @@
     "adult_crown": "lobes",
     "materials": {"trunk": "beach_bark", "crown": "beach_frond"},
     "shape": {"type": "oak", "height": 5.55, "radius": 0.31, "span": 2.62,
-              "lean": 0.39, "branches": 9, "value": 1.0}
+              "lean": 0.39, "branches": 9, "value": 1.0, "card_scale": 1.0}
   },
   "pine": {
     "kind": "tree", "seed": 2171, "variant_count": 3,
     "materials": {"trunk": "beach_bark", "crown": "beach_frond"},
     "shape": {"type": "pine", "height": 7.36, "radius": 0.24, "span": 1.94,
-              "lean": 0.19, "branches": 8, "value": 0.86}
+              "lean": 0.19, "branches": 8, "value": 0.86,
+              "card_scale": 1.0, "needle_aspect": 0.57, "droop": 0.16,
+              "spray_spread": 0.26, "taper": 0.60}
   },
   "cypress": {
     "kind": "tree", "seed": 3559, "variant_count": 2,
     "materials": {"trunk": "beach_bark", "crown": "beach_frond"},
     "shape": {"type": "cypress", "height": 4.5, "radius": 0.12, "span": 0.74,
-              "lean": 0.09, "branches": 9, "value": 0.93}
+              "lean": 0.09, "branches": 9, "value": 0.93, "card_scale": 0.82}
   }
 }

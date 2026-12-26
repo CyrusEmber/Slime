@@ -28,16 +28,18 @@ static func variant_seed(id: String, seed_number: int, index: int) -> int:
 	return ("%s|%d|%d" % [id, seed_number, index]).hash()
 
 
-func load_config(library: MaterialLibrary, path := CONFIG_PATH) -> bool:
-	return configure(JSON.parse_string(FileAccess.get_file_as_string(path)), library)
+func load_config(library: MaterialLibrary, path := CONFIG_PATH, forest := false) -> bool:
+	return configure(JSON.parse_string(FileAccess.get_file_as_string(path)), library, forest)
 
 
-func configure(entries: Variant, library: MaterialLibrary) -> bool:
+func configure(entries: Variant, library: MaterialLibrary, forest := false) -> bool:
 	if not entries is Dictionary:
 		return _invalid("<table>", "expected an object")
 	for id: String in entries:
 		if not _validate(id, entries[id], library):
 			return false
+		if forest and (entries[id].kind != "tree" or entries[id].shape.type != id):
+			return _invalid(id, "expected a matching forest species")
 		if entries[id].has("adult_variant") and _oak == null:
 			var oak := OakParts.new()
 			if not oak.load_parts():
@@ -60,25 +62,34 @@ func configure(entries: Variant, library: MaterialLibrary) -> bool:
 		var recipe_variants: Array[Array] = []
 		if entry.kind == "tree" and entry.shape.type == "pine":
 			var foliage := library.get_material(entry.materials.crown)
+			if forest:
+				foliage.set_shader_parameter(&"pine_aspect", entry.shape.get("needle_aspect", 0.57))
 			if not foliage.has_meta(&"needle_atlas"):
 				var atlas := preload("res://scripts/environment/woodland_crown.gd").needle_atlas()
 				foliage.set_shader_parameter(&"pine_needles", atlas)
 				foliage.set_meta(&"needle_atlas", atlas)
+		elif entry.kind == "tree" and entry.shape.type == "oak":
+			var foliage := library.get_material(entry.materials.crown)
+			foliage.set_shader_parameter(&"oak_sprays", OakParts.SPRAYS)
+			foliage.set_shader_parameter(&"oak_leaf_detail", OakParts.LEAF_DETAIL)
+			foliage.set_shader_parameter(&"oak_lobes", OakParts.LOBES)
+			foliage.set_shader_parameter(&"oak_lobes_detail", OakParts.LOBES_DETAIL)
 		for index in int(entry["variant_count"]):
 			var seed_value := variant_seed(id, int(entry["seed"]), index)
 			var meshes: Dictionary
 			if entry.kind == "furniture":
 				meshes = _furniture.build(entry, seed_value, index)
-			elif entry.kind == "tree" and entry.shape.type == "oak":
-				var foliage := library.get_material(entry.materials.crown)
-				foliage.set_shader_parameter(&"oak_sprays", OakParts.SPRAYS)
-				foliage.set_shader_parameter(&"oak_leaf_detail", OakParts.LEAF_DETAIL)
-				foliage.set_shader_parameter(&"oak_lobes", OakParts.LOBES)
-				foliage.set_shader_parameter(&"oak_lobes_detail", OakParts.LOBES_DETAIL)
-				var builder: RefCounted = _oak if entry.get("adult_variant", -1) == index else _beach
-				meshes = builder.build(entry, seed_value, index)
+			elif entry.get("adult_variant", -1) == index:
+				meshes = _oak.build(entry, seed_value, index)
 			else:
-				meshes = _beach.build(entry, seed_value, index)
+				meshes = _beach.build_variant(entry, seed_value, index, forest)
+			if forest:
+				var cards := preload("res://scripts/environment/tree_cards.gd").new()
+				var levels := cards.build(meshes.crown.front(), id, variant_seed(id, 0, index), entry.shape)
+				if levels.is_empty():
+					return false
+				levels.back().set_meta(&"volume_source", meshes.crown.back())
+				meshes.crown = levels
 			var parts: Array[Dictionary] = []
 			for part: String in PARTS_BY_KIND[entry["kind"]]:
 				parts.append({"mesh": meshes[part][0], "levels": meshes[part],
@@ -87,23 +98,6 @@ func configure(entries: Variant, library: MaterialLibrary) -> bool:
 			recipe_variants.append(parts)
 		variants[id] = recipe_variants
 	_variants = variants
-	return true
-
-
-## Bake once for the forest. Keep the source recipe available to offline
-## template checks and the original coarse mesh for distant silhouettes.
-func prepare_canopies() -> bool:
-	for id: String in _variants:
-		var variants := _variants[id]
-		for i in variants.size():
-			var crown: Dictionary = variants[i].back()
-			var cards := preload("res://scripts/environment/tree_cards.gd").new()
-			var levels := cards.build(crown.mesh, id, variant_seed(id, 0, i))
-			if levels.is_empty():
-				return false
-			levels.back().set_meta(&"volume_source", crown.levels.back())
-			crown.levels = levels
-			crown.mesh = levels.front()
 	return true
 
 

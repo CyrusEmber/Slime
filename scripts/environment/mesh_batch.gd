@@ -10,7 +10,7 @@ static func tree_recipes(library: MaterialLibrary) -> PropRecipes:
 	if library.has_meta(&"mainland_trees"):
 		return library.get_meta(&"mainland_trees")
 	var recipes := PropRecipes.new()
-	if not recipes.load_config(library, TREES) or not recipes.prepare_canopies():
+	if not recipes.load_config(library, TREES, true):
 		return null
 	library.set_meta(&"mainland_trees", recipes)
 	return recipes
