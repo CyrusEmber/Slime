@@ -1,3 +1,5 @@
+# Visual review
+
 ## Non-model visual comparisons
 
 - For PCG, LOD, slime forms, gameplay tuning and other non-model visual changes, capture **both screenshots and a short video before editing and again afterward**.

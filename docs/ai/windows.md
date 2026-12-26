@@ -1,4 +1,4 @@
-## Running Slime on Windows
+# Running Slime on Windows
 
 Install the local commit guard once per clone with `python -B tools/install_resource_guard.py`. Repeat after changing the checker or Python installation. The hook checks the Git index, including forced additions and partial commits, and leaves LFS hooks intact. Use `./tools/verify-index.ps1` before committing shared changes for a clean staged checkout with Quick tests. It uses the local engine toolchain and Blender. GitHub runs the resource check on pushes and pull requests. Required status checks are configured separately on the server.
 

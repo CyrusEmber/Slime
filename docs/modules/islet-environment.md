@@ -133,18 +133,6 @@ owner_files:
 
 The Phase 3 course builds a 256 m² stilt village beyond the berry terrace. Eight houses and five patrols share the gate origin from `data/phase_three.json#outpost`. The apron stays 0.8 m deep. The deck footprint excludes scenery before batching and collision generation. Guards share an attack cooldown. The animation speed aligns `windup_s` with bow release (frame 14) or the midpoint of the club swing (frame 13 of the 9–17 window at 24 fps). An arrow or swinging club must contact the player inside the yard to deal damage. Leaving the yard cancels the encounter. Run `./verify.ps1 outpost guard_contact phase_three_loop survival_transactions` to check pursuit, damage, patrol recovery, progression and scenery clearance.
 
-### Village architecture
-
-The village and walled town share the [site generator](../../scripts/gen/outpost_architecture.gd) and [Blender building kit](../design/world/procedural-models.md). The village keeps eight lots, including the rear belfry. The walled template has thirteen, including the keep. Build a room and its furniture from each lot's seed. Use the kit's cut openings, clear glass and stone or timber framing under the local roof. The [creek village](../../ref/environment/creek-sunset/09-gothic-village.png) remains the visual reference.
-
-In `island_outpost.gd`, keep lot footprints solid for navigation. Use the door frames to select patrol stops away from landings. Weight landings only for patrols and returns so the narrow streets in the walled variant stay connected. Gatehouse windows cut through the stone courses, backing and perimeter collision. The player collides with the generated walls, panes and individual furnishings. Guards approach the jamb when pursuing a target inside, leaving the centre of the doorway free. The architectural generator projects the seven-board rain hood at the drip rail underside and supplies the eaves, arch roof and belfry slab for the [shelter map](materials.md#3-invariants). Both entries include the deck and apron, even in previews with no colliders. The plank finish stands 4 mm above the terrace to prevent competing depths. The walking surface stays at the original deck height.
-
-The eight courtyard porches also provide landing rectangles in the site's local frame. During break selection [settlement life](../../scripts/ai/settlement_life.gd) checks the worker capsule against those rectangles. The watch segment stays clear too. The night route past the bread seller is part of the [installed world test](../../tests/test_settlement_world.gd).
-
-Run `--walk --morning` to include the locked kitchen at work time. With `--walk --site=water` the installed actor crawls into the kitchen and through the courtyard drain, turns with or without cargo and recovers outside. In a low passage the follow camera fits the deformed Water body to the opening. On exit its pitch follows the spreading surface. The [framing check](../../tests/settlement_framing.gd) projects the live surface on every installed route and tests the four Water silhouette extremes for occlusion. Use `--angles` with the Water route to repeat both passages at ten additional starting yaws. The kitchen garden respects the pantry aperture even for leaves without colliders. Both ends of the courtyard drain reserve a recovery area before the stall chooses its barrel position.
-
-In F6 press F7, select the village and use 近看. Check the open gateway from the south and the doorways facing the courtyard. Run `./verify.ps1 poi_regions outpost guard_contact weather_surfaces` for both templates, patrols, weapon contacts and shelter.
-
 ## 1. One-line role
 
 Builds the island world: terrain height + colour bands, water, grass clumps, flowers, rocks, reef, palms, shore wall.
@@ -182,6 +170,8 @@ Run `./verify.ps1 poi_regions island_playground outpost` to check seed isolation
 
 [Village](../../scripts/pcg/valley_village.gd) and [landmark](../../scripts/pcg/valley_landmark.gd) lots use [shared building and room recipes](../../scripts/pcg/settlement_buildings.gd). Preserve the croft's thatch and pantry, crossed logs in the timber settlement, blind party walls and roof studios at the pottery, the mine headframe and the port's stepped gables. Keep the mill's depressed channel open beneath the granary. The kitchen counter supports supplies at 0.79 m and the low side opening admits Water while the front door is locked. Check the normal schedule separately with `mill_croft`.
 
+#### Wildlife and visibility
+
 Enable **动物分布 / Wildlife ranges** in the F7 editor. Gold numbers identify home ranges. Hover over a row for its centre in world XZ, or click it to zoom to the pair. The markers stay at home while animals roam in play. The toggle is a session preference.
 
 The [wildlife survey](../../scripts/pcg/wildlife_plan.gd) runs after settlement, road, crop and cover placement. Each [pair](../../data/valley_wildlife.json) uses its own terrain-seeded stream. Survey points exclude wet ground, steep grades, roads, reserved lots, all-content exclusion zones, solid vegetation and crops. Ranges need two viable points and 26 m separation from earlier centres. Missing sites or unsuitable ground can omit a range. On the mainland the arrival pair uses the cave approach. Preview builds static poses and play advances groups within 64 m of the player. Run `./verify.ps1 wildlife_plan wildlife valley_editor valley_play` to check seeds, local encounters, UI and gameplay.
@@ -190,6 +180,8 @@ Playable [terrain and building occluders](../../scripts/pcg/world_occlusion.gd) 
 
 Natural oak and pine, F7 groves and site trees use the [shared mainland tree recipes](procedural-props.md#mainland-trees). A grove on dry mainland chooses pine in upland habitat and a seeded oak/pine mix elsewhere. Island groves keep palms. Natural cover selects variants by world XZ after route and plot exclusions, independently of the other vegetation streams. The grove kind keeps the draft ID `grove` in both languages.
 
+#### Mainland survey and entrances
+
 Use 全图 to see the 512 × 512 m plan. Scroll to zoom at the pointer and hold the middle mouse button to pan. 王城 returns to the northern island. 定位选区 moves the editor to the selected zone and 近看 frames the actual generated site. Use 在此试玩 on a connected site to start at its road entrance. A normal F7 start faces the gate from the sign at the fork outside the capital. Turn around and cross the drawbridge to reach the mainland causeway.
 
 R in play keeps the current trial entrance. F7 returns to the unsaved map with its selected region, map centre and zoom intact, even after restarting the run. The editor keeps this view only for the session. It does not add camera data to a saved draft.
@@ -197,6 +189,8 @@ R in play keeps the current trial entrance. F7 returns to the unsaved map with i
 The authored ellipses 07–12 request a mill village, timber village, pottery village, mine, port and flooded lock. Follow the double-sided signs for distances along the lanes. The Spring route leads to a covered pier on the northern lake. The eastern tributary passes through the lake at the ruins. Dive with Water and Ctrl under the lock, or take the raised ledge. The mine follows a descending cut west of its yard. Industry goods use the existing item catalog.
 
 The port survey checks the full foundation and the water beneath the quay and barge at terrain resolution. On difficult shores it searches the same ellipse more closely, preferring the standard 23.82 m reach. It can add up to four spans to clear a shoal. The deck, piles, moorings, hull, collision and atlas share the resulting length. The full pier footprint respects exclusion masks. Unsuitable sites stay blocked.
+
+#### Seeds, terrain and routes
 
 The [plan](../../scripts/pcg/valley_plan.gd) assigns world XZ positions to 64 m cells on the half-open rectangle from (−448, −96) to (64, 416). The island retains its existing mesh and solvers. A tidal mainland south of the island uses one elevation sample every 0.5 m. Each 32 m mesh shares the same border values, normals and triangle diagonal as adjacent meshes and Jolt height maps. The water bed uses those vertices with local current and shelter data. Static vegetation uses spatial batches and independent collision shapes. Roads and sites reserve space before vegetation.
 
@@ -210,6 +204,8 @@ The route planner finds the largest connected dry network on a 2 m survey grid, 
 
 F7 keeps separate snapshots of elevation, path coverage, wear and paving. Rerouting across a flat tile still refreshes its mesh and affected vegetation. To check this from the editor, switch zone 12 to probability mode and alternate between 100% and 0%. Zoom in on the eastern bank to see the path move. Returning to 100% restores the original routes. A regional detail reroll leaves the ground intact.
 
+#### Sites and supplies
+
 The valley and mainland share six secular site generators. In F7 select regions 07–12 and use 近看 to inspect the buildings. The mill has two round granaries and thatched farmhouses. The timber village has steep log lodges and a raised vent over its saw hall. The potters dry their wares on terraces beside the bottle kilns. Look for the mine's winding wheels, the harbour's stepped warehouse fronts and the broken aqueduct above the old lock.
 
 Each site has two loose supplies. Use E beside them, including on top of the timber crate. At the flooded lock, enter the covered channel in water form, hold Ctrl to dive, then release it under the roof to reach the stone. The site trial starts at the dry roadside.
@@ -217,6 +213,8 @@ Each site has two loose supplies. Use E beside them, including on top of the tim
 In play, the mainland ground uses 0.5, 1 and 2 metre grids. Every tile keeps its full border and collision height map. Mainland trees select by projected crown height with nominal cuts at 180, 85, 42 and 18 pixels and a 9% margin. Cells batch matching meshes. At 18–42 px a solid core carries sparse cutout oak sprays or tapered pine fans in the same mesh. Below 18 px only solid clusters remain. Both share foliage pigment, weather and mirror clipping. Trunk contacts stay on the original nodes. Hedges thin by whole clumps. Distant settlement houses drop small fittings while retaining structural pieces and contacts.
 
 In play, look for ripe sunberries and chia beside the first junction outside the mainland cave or near the valley landing. Follow the lanes for grain on open ground and mushrooms with mycelium in woodland. E gathers one item. Each wild plant regrows after its last item leaves the plant, independently of the island berry quota. The editor reserves the spots and play adds the harvest.
+
+#### Wayfinding and signs
 
 At the first mainland junction, the sign faces the cave. Read up as straight ahead. Each arrow follows the road about 6 m out of the junction. Destinations that share a departure appear together, and a return route does not repeat a name. The planner tries the right verge first, then the left, and skips the sign if neither side has a clear site.
 
@@ -227,6 +225,8 @@ Each distance sign has two double-sided arms. The upper arm follows the road tan
 Switching languages keeps the inscription anchors and board lengths. Each post uses three meshes and only the carved body supplies collision.
 
 The cave approach and the first stretch toward the capital exclude trees and rocks while allowing grass, flowers and crops on dry verges. Roads, building footprints and exclusion zones still apply. Run `./verify.ps1 mainland mainland_play valley_play survival_transactions chia_gel` for seed replay, roadside pickup, regrowth, site stock and the island quota.
+
+#### Valley checks
 
 Run `./verify.ps1 valley_settlements` to compare preview and play geometry, roof coverage, passages and supplies on terrain seeds 2485 and 76.
 
@@ -239,6 +239,18 @@ The inner mill croft shares its frame with the village generator. In play the ho
 Run `test_valley_play.gd` with the hidden GPU capture workflow to also verify uploaded tree and rock poses, structural triangles, Crest depth and current in both lakes and the main channel, dry land at the mill and snow exposure while submerged. Pass `-- --shoal` to cover the extended quay. The headless run has no live water textures.
 
 For real frame times, run `python -B tools/capture.py --resolution 3840x2160 --script res://tools/profile_valley.gd` through the scratch helper, with a scratch log and no fixed frame rate. The benchmark reads the current F3 quality settings, alternates the six-region control and the valley in both orders, and prints frame times at the gate, misty bank and all six mainland sites. Run with no other GPU tests active. A valid run ends with `PASS_VALLEY_PROFILE=true` and 20 samples.
+
+### Village architecture
+
+The village and walled town share the [site generator](../../scripts/gen/outpost_architecture.gd) and [Blender building kit](../design/world/procedural-models.md). The village keeps eight lots, including the rear belfry. The walled template has thirteen, including the keep. Build a room and its furniture from each lot's seed. Use the kit's cut openings, clear glass and stone or timber framing under the local roof. The [creek village](../../ref/environment/creek-sunset/09-gothic-village.png) remains the visual reference.
+
+In `island_outpost.gd`, keep lot footprints solid for navigation. Use the door frames to select patrol stops away from landings. Weight landings only for patrols and returns so the narrow streets in the walled variant stay connected. Gatehouse windows cut through the stone courses, backing and perimeter collision. The player collides with the generated walls, panes and individual furnishings. Guards approach the jamb when pursuing a target inside, leaving the centre of the doorway free. The architectural generator projects the seven-board rain hood at the drip rail underside and supplies the eaves, arch roof and belfry slab for the [shelter map](materials.md#3-invariants). Both entries include the deck and apron, even in previews with no colliders. The plank finish stands 4 mm above the terrace to prevent competing depths. The walking surface stays at the original deck height.
+
+The eight courtyard porches also provide landing rectangles in the site's local frame. During break selection [settlement life](../../scripts/ai/settlement_life.gd) checks the worker capsule against those rectangles. The watch segment stays clear too. The night route past the bread seller is part of the [installed world test](../../tests/test_settlement_world.gd).
+
+Run `--walk --morning` to include the locked kitchen at work time. With `--walk --site=water` the installed actor crawls into the kitchen and through the courtyard drain, turns with or without cargo and recovers outside. In a low passage the follow camera fits the deformed Water body to the opening. On exit its pitch follows the spreading surface. The [framing check](../../tests/settlement_framing.gd) projects the live surface on every installed route and tests the four Water silhouette extremes for occlusion. Use `--angles` with the Water route to repeat both passages at ten additional starting yaws. The kitchen garden respects the pantry aperture even for leaves without colliders. Both ends of the courtyard drain reserve a recovery area before the stall chooses its barrel position.
+
+In F6 press F7, select the village and use 近看. Check the open gateway from the south and the doorways facing the courtyard. Run `./verify.ps1 poi_regions outpost guard_contact weather_surfaces` for both templates, patrols, weapon contacts and shelter.
 
 ### Chapel trial
 

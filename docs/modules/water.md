@@ -65,6 +65,8 @@ The [island generator](islet-environment.md) binds water to the camera and playe
 | Package fidelity | [Ocean regions](#ocean-regions) and [data provider](#crest-data-provider). Imported samples are for comparison. |
 | Physics fixtures | Headless tests use a flat surface for buoyancy and entry motion. A rendering device is required for the Crest simulation and water queries. |
 
+For island rendering, see [optical ordering](#optical-ordering), [underwater rendering](#island-underwater-rendering) and [contact waves](#island-contact-waves). Compare timings with the [water performance history](../performance/water/README.md).
+
 ## Water settings
 
 See [water performance history](../performance/water/README.md) for solver, viewport and GPU stage benchmarks. Keep routine measurements in the ignored runs directory and promote selected reference runs to baselines.

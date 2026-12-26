@@ -15,6 +15,7 @@ owner_files:
   - tools/check_kingdom_ray.gd
   - tests/test_game_graphics.gd
   - scripts/render/precipitation.gd
+  - assets/shaders/environment/roof_runoff.gdshader
   - scripts/render/weather_atmosphere.gd
   - assets/shaders/environment/weather_mist.gdshader
   - assets/shaders/environment/weather_bolt.gdshader
@@ -68,11 +69,16 @@ The [vegetation fire shader](islet-environment.md#vegetation-contact) samples th
 
 ## 3. Invariants
 
+### Lighting and quality settings
+
 - One shadow-casting directional key. Nearby kingdom fixtures use a separate positional shadow budget per viewport. Off and Low reserve zero local shadows, Balanced reserves two and High four. Active lights receive an 18% selection bonus to reduce switching.
 - F5 defaults to native 3D resolution, 4× MSAA and Balanced shadows. F3 applies changes immediately and saves them in `user://slime_graphics.cfg`. **3D** scales each axis to 100%, 75%, two thirds (shown as 67%) or 50% of the viewport. The window and HUD keep their resolution. **MSAA** offers Off, 2× and 4×.
 - **Shadows** controls both the local budget and the sun. Balanced uses two cascades, medium filtering and a 30 m range. Low keeps the first cascade at 8.1 m, uses low filtering and ends at 18 m. High restores the original four cascades, high filtering and 30 m range. Off disables sunlight shadows. F6 and fixed captures retain the original High settings and 4× MSAA.
 - F3 defaults to **SSIL**. **+ SDFGI** retains contact lighting and adds two cascades of dynamic indirect lighting with occlusion. The night grade lifts dark silhouettes only while SDFGI is enabled. The option is persisted separately from shadow quality. Static surfaces contribute to the distance field. Moving occluders may leave stale lighting.
 - F3's experimental **RT Off / RT 阴影 / RT 反射 / RT 两项** selector uses the original saved setting with bit 0 for shadows and bit 1 for reflections. It defaults to off. Unsupported devices keep the control disabled.
+
+### Reflections and wet surfaces
+
 - F3's **胶体反射** defaults to off and keeps the existing `SlimeSSR` preference independently of hardware RT. Primitive and water forms combine the current screen with a local ReflectionProbe. The probe captures opaque scenery on layers 1 and 19 up to 24 m away and applies to the visible player skin on layer 18 only. The skin returns to its original layers on disable. Deformed normals sample the environment every frame. Capture refreshes after 0.36 m of movement, a quarter island hour, a weather change or one second, with at least 16 rendered updates between requests. Reflections of moving objects can lag.
 - F3's `WetSSR` stores 0 for **SSR 关**, 1 for **场景+胶体** (default), 2 for **场景 SSR** and 3 for **场景+胶体+探针**. Active modes enable Forward+ scene-wide SSR with 48 steps and depth tolerance 0.32. Visible opaque scenery can contribute wherever the material is smooth enough. Off-screen or occluded surfaces and transparent objects can be missing.
 - Active modes use `scripts/render/wet_player.gd` after transparency near wet kingdom paving. The main-view mask draws the generated paving and visible cage skin. The composite checks depth, upward normals, roughness and wetness. It reuses Forward+'s `rb_ssr/ssr` and `mip_level` textures, choosing a sharper mip on smooth paving. Two half-resolution history textures store only scene radiance and paving depth. Reprojection rejects camera cuts, depth mismatches and missing hits. Without the native buffers, the scene enhancement is skipped.
@@ -84,6 +90,9 @@ The [vegetation fire shader](islet-environment.md#vegetation-contact) samples th
 - In a full-size playable kingdom the Vulkan ray pipeline caches 256×256 first-hit distances per fixed lantern and hearth. The city uses layer 19 for the replacement local-light contribution. Its masonry and timber batches still sample the weather library. Moving joints receive light without entering the static shadow occluder set. Switching back restores the native materials, layers and light masks.
 - RT reflections use the main camera's resolved depth and normal/roughness buffers to trace one bounce for glossy surfaces near the knight and upward-facing surfaces around the kingdom. Static architecture, rigid moving town pieces and kiln geometry supply simplified hit colours. The resolve preserves existing lighting on misses. The output excludes a complete material evaluation, deformable meshes and dedicated water reflections. See the [experiment](../../openspec/changes/try-hybrid-reflections/design.md).
 - Check the F3 toggle and atlas with `python tools/capture.py --fixed-fps 60 --script res://tools/check_kingdom_ray.gd` on a supported Vulkan device. The tool saves settings to a temporary profile. The ReSTIR motion probe runs independently.
+
+### Ambient occlusion, daylight and sky
+
 - The environment uses 0.32 m SSAO for local contacts and 1.6 m SSIL for nearby reflected colour. Direct light and the material AO channel have zero SSAO influence.
 - Daylight spans 04:00–20:00 including twilight. The sun stays below the horizon overnight. At midnight the disc and ring are hidden, direct sunlight and screen-space solar scattering are zero, and diffuse skylight and local lamps remain available. There is no moon.
 - Exposure and white point follow the recorded hour. Dawn is cooler than sunset. Noon exposure is 69% of the preset. At clear noon the eclipse scales the noon key by 0.65 and fill by 0.85 after the 1.06 midday multiplier. The sky darkens more overhead than near the horizon. Cloud cover weakens the eclipse dimming, which fades to zero at 06:00 and 18:00.
@@ -93,6 +102,9 @@ The [vegetation fire shader](islet-environment.md#vegetation-contact) samples th
 - The clear sky supplies the background, reflections and indirect sky light. Its colour blends into the overcast profile before the lightning pulse. Filmic and Softlight precede the grade. The grade cools shadows at constant luminance and lifts backlit midtones below the interface. The lift fades with the stronger of cloud cover and fog. The low mist fades in over 2.5–10 m independently of depth fog.
 - Depth fog provides distance falloff. The low mist follows world wind over banks and water. The airborne pass shares the near waterline test and the mirrored view. A submerged view sees transmitted air only through the surface.
 - The sunset grade uses one fullscreen post pass. Apply material-specific effects in their respective shaders.
+
+### Wind and precipitation
+
 - The wind heading points **toward** the destination in world XZ. Zero degrees is +X, 90° is +Z. The controls show km/h. Simulation uses m/s and integrates the drift once per weather step. A passing gust reaches roots at different times. The grass responds faster than the crown. Underwater batches opt out.
 - The generated knight drives the existing cloth solver in GPU play. The kiln and campfire tilt the flame meshes and release smoke from the flue or flame. Their heat volumes, spark contacts and collision remain in place. Test both directions with `python tools/capture.py --fixed-fps 60 --script res://tests/test_weather_wind.gd`.
 - Review captures freeze weather phases and the impact history. Crest controls water simulation independently. Precipitation is depth-tested in world space and shares the roof map with materials. The grade retains the inspection readings for rain and phase.

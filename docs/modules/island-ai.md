@@ -56,11 +56,15 @@ owner_files:
 
 # Island behavior trees
 
+## Actor visibility and encounters
+
 Visual residency belongs to [WorldLoad](../design/world/loading.md). Keep each actor's target area, encounter state and transforms alive independently of its meshes. The pilgrim's worker always references the same anchor. AI decisions and hit queries must continue to work while its visual is absent.
 
 [Actor LOD](../../scripts/ai/actor_lod.gd) preserves normal updates within 24 m of either player or camera and during urgent actions. At 60 physics ticks/s, distant routine choices and poses target 15/30 Hz through 64 m and 5/10 Hz beyond. Offscreen distant actors can skip cosmetic poses and recheck decisions at 1 Hz. Keep contact, clocks, movement, danger and wake conditions in gameplay code. A visibility notifier never determines an actor's sight. GM decision timing includes action execution on selection ticks only. Run `./verify.ps1 actor_lod water_menu`. See [measurements](../../openspec/changes/share-ai-lod/measurements.md).
 
 [Encounters](../../scripts/ai/encounter.gd) sample nearby visible actors of other kinds in the same physics world. Keep social attention separate from animal danger. Reuse the species' existing alert and safe distances for humans and burning companions. A visit must never consume a pickup, renew the guard alarm or redirect a worker. See [cross-species interactions](../design/phase4/creature-ai.md#跨物种相遇). Run `./verify.ps1 wildlife_encounters meadow_animals wildlife outpost mill_croft companion_outing slime_interactions`.
+
+## Wildlife movement and foraging
 
 All eight species use the same manual utility composite as the companions and guards. Roaming animals share [one tree](../../scripts/ai/meadow.tres), including wild rabbits. The [contested rabbit](../../scripts/ai/forage_rabbit.tres) runs its own tree on the existing pose node. The [meadow branch](../../scripts/ai/meadow_branch.gd) binds each runtime leaf to the owner’s callbacks in tree order. Set the base score on the leaf. The species recipe names the actual reaction and rest actions. A distance bonus raises danger by up to 20 points. See the [creature production guide](../design/creature-production.md) for turning, starting, stopping and short companionship. Run `./verify.ps1 meadow_motion meadow_animals wildlife foraging meadow_hunt`.
 
@@ -74,15 +78,23 @@ Rabbit decisions live in [Foraging](../../scripts/slime_forms/foraging.gd). Add 
 
 Ordinary movement uses `travel()` to advance preparation, active travel and settling once per step. Meadow actors use `steer()` with the resulting pace. AI slimes use `Companion.ground_step()` and the same `stride()` budget along a checked segment. Keep turning and deformation in the slime pose. On outings, check the proposed step against obstacles and ground before applying it once. Cancel unused motion when a ride, jump, handoff or blocked route takes over. Run `./verify.ps1 ground_motion meadow_motion companion_outing home_berry_care slime_interactions`.
 
+## Kingdom depths
+
 In the playable kingdom depths, [the dungeon tree](../../scripts/ai/depths.tres) checks fear before pursuit and falls back to returning home. Each blackboard binds `system` to the encounter controller and `actor` to one inhabitant. The controller checks sight and elevation, cancels windup on a body change and stops aggression at cleared sites.
 
 Rats and mud fear Water and hunt Primitive and Armor respectively. Spiders fear Fire and hunt Water. Guards fear Armor and hunt Fire. Against preferred prey the chase runs at 1.45× speed, windup falls from 0.48 to 0.24 seconds and a hit removes 0.08 volume instead of 0.04. All six share a 1.4 second damage cooldown. Verify with `./verify.ps1 depths_encounters`.
 
+## Behavior tree resources
+
 Edit the shared [companion](../../scripts/ai/companion.tres) and [resident](../../scripts/ai/resident.tres) trees in LimboAI. The [utility composite](../../scripts/ai/utility_branch.gd) registers the runtime leaves on each actor’s own meadow selector. Give each action a unique name, a score and a read-only eligibility check. The highest finite positive score wins. Child order breaks ties. Inspect `ai.current` for the last action or call `ai.evaluate()` for a read-only preview. See the [decision tables](../design/phase4/behavior-trees.md).
+
+## Settlement routines and housing
 
 [Settlement life](../../scripts/ai/settlement_life.gd) binds playable figures to independent selectors and their generated workstations. The [shared clock](../../scripts/ai/human_routine.gd) schedules work, meals and rest. A conversation needs two available neighbors within earshot. Noise interrupts it. A call must reach a local guard before the guard investigates the incident. Guard breaks yield to recovery, alert and return. Run `./verify.ps1 settlement_life outpost guard_contact depths_encounters`.
 
 The mill householder and seller register their own actions on separate utility selectors. The croft coordinates the afternoon greeting. Each person can interrupt it. A noise prompts investigation. An attack or a nearby unobstructed cry prompts a report at the porch. The guard walks to the reported location, even if the player is gone. The porch guard uses the resident tree. Only executing alert renews the guard’s alarm after sight is confirmed. Verify with `./verify.ps1 mill_neighbors mill_croft outpost guard_contact`.
+
+## Companions and home care
 
 Each companion owns a [thermal response](../../scripts/ai/thermal_response.gd) with the same selector as meadow creatures. The late heat pass records a nearby sustained flame separately from damage. A cautious slime senses a 0.15 m gap. Bold slimes respond at contact. The selector ranks escape above cold and normal behavior. The tree moves the actor once. Juveniles still seek safe seats at 8 °C or colder.
 
@@ -101,6 +113,8 @@ Home priority is escape, brief reunion, feeding, assigned work, warming or nurse
 The first lit visit is clean warming. Later visits prefer leftovers. At the plot, only frozen oil fruit still in `resources.loose` can enter `dinner_cargo`. Delivery returns the same pickups to `resources.loose` and tracks them in `leftovers`. A blocked trip releases each unit once and shares the berry retry delay. The first presentation needs a nearby parent with a clear sight line. Timeout leaves dinner available. Recheck ownership before eating one unit. Hold at dinner through film onset and the intervention interval before approaching warmth. Dousing cancels the visit while digestion continues. Visits use the catalog cooldown across toggles. Verify with `./verify.ps1 campfire_dinner foraging phase_three`.
 
 Preserve the form-switch guard. Update pickups, fruit, home companions in birth order and rabbits in order. Fruit and rabbits still advance without adults. Update residents after the shared cooldown, then advance any detached arrow and resolve the active attack. Only a hit on the current player body RID deals damage.
+
+## Runtime and verification
 
 The project includes the Windows and Linux x86-64 editor and release libraries, icons and licenses from [LimboAI v1.8.1](https://github.com/limbonaut/limboai/releases/tag/v1.8.1). The official GDExtension 4.6 archive has SHA-256 `0910411f8dbc0da8920f6c8bbbb6397c347cd9f2f193942468a702dfb11d5f0e`. Other targets need their matching libraries. Do not import demo scenes.
 

@@ -88,6 +88,8 @@ Continue rebuilds both bags and their slot order, player location and view, den 
 
 Region trials, scripted replays and headless checks skip the live slot. Run `./verify.ps1 survival_journal` for an isolated round trip, corruption recovery, language switching and replacement.
 
+### First crossing and first birth
+
 Before the first crossing, take a Sunberry on the left. Look for chia near the lake on the right. Q releases a carried seed. Three uninterrupted simulation seconds in water turn a loose seed into one edible chia gel. Picking it up early resets soaking. C eats the displayed gel even at full volume. Carrying or building with it leaves digestion inactive. For first Water evolution, carry one uneaten gel to the home station and press E. X still controls splitting. See [Water learning](forms.md) for costs.
 
 1. Cross the narrow gap as Water with W and Ctrl. E gathers clay on the left and sunberries on the right. C digests one nearby or carried berry. Return with S and Ctrl. The left lane beyond the breakable wall also has berries.
@@ -98,6 +100,8 @@ Before the first crossing, take a Sunberry on the left. Look for chia near the l
 Guidance ends after the first birth. Press X for subsequent births. Children take turns at the bowl. The one that just ate yields to hungry siblings for ten seconds. A meal already in the pool is eaten in small bites. Once all residents reach their growth limit, the bowl shows “Fully grown” and V leaves carried berries untouched.
 
 Snapshots store the traveling adult's birth index and up to one item. Verify with `./verify.ps1 companion_outing survival_journal`.
+
+### Home workers and foraging
 
 On the survival terrace, turn left from spawn and look past the nest. The bush grows one berry every 30 seconds after harvest. A nearby rabbit alternates late and early starts. It can also eat ordinary loose berries settled near the burrow. A pursuing fox can interrupt its bite without consuming the fruit. Approach before it finishes eating to scare it back into its burrow. Without a sac, the oldest adult brings one berry to the empty leaf. E collects it through normal bag checks, then C can eat it. A full bag leaves the reserve untouched.
 

@@ -48,6 +48,8 @@ and motion settings. Each load builds a separate dictionary with the row's
 base mass and relative density. The growth item supplies the food ID unless
 the course overrides it. Environment labels are descriptive only.
 
+## Learning forms in island survival
+
 Island survival starts at the den in **Primitive**, a neutral translucent soft body.
 Primitive, Water and Fire create a fresh [XPBD player](slime.md) on each form change or resize. Rigid forms keep their rigid controllers. The soft mesh and the cage are scaled together before registration.
 The original den starts with a form station. Move close and press E, point to a form
@@ -84,6 +86,8 @@ Fire shares water's movement preset. Ice still uses the solid rock preset and
 is only loaded by tests. Phase 1 keeps its three-form rotation.
 Run `./verify.ps1 form_data form_inventory` for definitions, preset isolation,
 inventory limits and [loaded density](../design/slime/volume.md#形态总表与负重).
+
+## Rendering and preview
 
 ### Fire preview
 
@@ -129,6 +133,8 @@ Use `python tools/capture.py --fixed-fps 60 --script res://tools/probe_fire.gd -
 on the hidden desktop for gameplay and 10%, 40%, 70% and 100% close-ups.
 Set `SLIME_RECORD_FIRE=1` to capture 48 motion frames at 20 fps.
 
+### Baking the fire texture
+
 To regenerate the texture, run the following from the project root with
 Blender 5.3.1 and an unused cache directory under `screenshots/fire_bake`.
 The packer reads frames 25–80 and blends the final eight frames into the
@@ -139,6 +145,8 @@ Keep the file's import mode set to Keep File for direct byte loading.
 blender --background --factory-startup --threads 8 --python-exit-code 1 --python tools/bake_fire.py -- mantle_a 96 80
 python tools/pack_fire.py
 ```
+
+## Phase 1 course and stone forms
 
 The Phase 1 tests instantiate the course directly. Press F to cycle
 through water, armored stone, and solid rock. In water form, hold Ctrl to

@@ -68,6 +68,8 @@ Use ordered rows in `data/presets/`. Declare a resource before its references an
 
 ## Hero1 on the island and in the clothing preview
 
+### Rig and export
+
 The [editable animation rig](../../production/models/hero1/parts/rig/README.md) is a separate candidate under Hero1 → 人形骨架与绑定. The island and the existing run and walk previews still use their own assembly paths. The rig GLB carries the skinned body and weapon sockets. The Blender file also contains the controls and the independent Vespers prop.
 
 Use the same scratch directory and GPU setup as the cloth probe below. Run `python tools/capture.py --fixed-fps 60 --resolution 1280x720 --script res://tools/probe_hero1_rig.gd` to check that the submitted GLB has a single skeleton, every mesh is skinned and the three garments retain skinning when bound to the GPU cloth solver. The check also measures hem travel under wind.
@@ -78,6 +80,8 @@ The exporter batches compatible rigid parts and uses meshoptimizer to reorder op
 
 Only batches made entirely of closed, outward-wound opaque rigid pieces use backface culling. Keep open or mixed surfaces, named attack overlays, cloth, the visor and necklace double-sided. Keep the motion and finish tables in sync with the Godot loaders. The assembly and sword cast shadows with their visible meshes. The optional position-only mesh in `scripts/hero1_shadow.gd` (experiment 2.3) is disabled because it increased memory use without consistent GPU savings. The `hero1_sunset` regression checks both casters and rejects auxiliary shadow meshes. See Hero1 → 游戏内 → 骑士近景 for the combined 2.1, 2.2 and 2.4 result. The four individual experiments remain available for comparison.
 
+### Runtime assembly
+
 On startup and restart, `addons/hero1_export/files.gd` verifies the game GLB against its manifest and the adopted `part.json`. A missing or stale derivative can fall back to the checked local intermediate with a warning. The export plugin packs the selected GLB, its part profile and any runtime manifest under `res://assets/models/hero1/`. Local board history is optional. Check the shipped vertex streams with `./verify.ps1 -Quick` and check spawn, restart and grips with `./verify.ps1 island_playground hero1_sunset`.
 
 Before editor play or export, the Hero1 plugin checks the offline fit. Missing or outdated inputs trigger a headless build through `tools/prebuild_hero1.gd`. The ignored `production/.local/hero1/prebuilt/` directory holds native mesh data, local joint transforms, fitted wool, material overrides, skinned chain strands and the resting sword grip. Export includes the native resource and its manifest alongside the source fallback. No extra scene is needed.
@@ -87,6 +91,8 @@ In scheduled survival play `WestTerrace/Hero1` is the persistent anchor. [WorldL
 `scripts/hero1.gd` uses the assembled resting pose and applies island weather to the armor. The running preview drives the same joint groups from its gait. Both draw four tapered gold arcs behind the hood, shade the cheek plates and apply the unlit hollow to surface 0 of `Visor/Helm_Coif`. Keep the inner steel on surface 2 of `Visor/Helm_Visor` intact. The standalone clothing probe still uses the combined fitting visor with its coif on surface 3.
 
 The texture-free preview omits procedural roughness. For those finishes the shared assembly loader uses the V11 Principled values before weather is applied. Keep explicit roughness from later exports. The warm island fill uses render layer 11 on the armor and excludes the head, cloth, sword and sky. On the visor only the outer gold gets its polished finish back.
+
+### Vespers and ember effects
 
 `scripts/hero1_vespers.gd` fits both hands to the island sword at 0.893 and 0.969 m from its tip along local +Y. The walk preview shares the finger pivots and arm fit but keeps its one-handed shoulder carry. The island preserves the sword's steel and emissive crack materials. Both `Vespers/Ash` and the Sunset burst `ShedAsh` alternate dark grey flakes and dark red embers in world space. Keep both counts even for a 1:1 split. Embers pulse independently. `BladeMist` follows the blade in local space and stays out of the burst. Only the point leaves a fine gold arc. Check both wrists, the guard silhouette and the legibility of the cracks from the front and side after a sword or gauntlet revision.
 
@@ -99,6 +105,8 @@ Run `./verify.ps1 hero1_embers` without the model GLBs to check the particle spl
 For split Vespers models, `sword.set_reconstruction(value)` clamps progress to 0–1. The silver mesh stays visible. The independent ash mesh uses a local mask from the slanted fracture to the tip. `GatheringAsh` follows the front during reconstruction. Mist and drifting embers fade in behind the moving front. After the blade reaches full length its enamel and embers cool over 1.65 seconds. Sunset can raise both to full brightness during cooling. Both swing previews grow the sword before the cut and retract it during recovery. The empowered pass adds heat inside the same mask. The earlier one-piece asset keeps its original behavior.
 
 In a debug build, press `O` near the kiln to preview 残阳 or `Shift + O` for the same low sweep with ordinary lighting. The island calls `hero.swing_vespers(empowered)` once and ignores overlapping requests until recovery. The pose runs before necklace simulation. The empowered pass lights the pendant, guard and fissures together, records the last 0.48 seconds of the edge path and sheds ash in world space. This is a visual preview with no hit or heat transfer. Run `./verify.ps1 hero1_sunset island_playground` for grip alignment, pose parity, cleanup, repeat casts and restart.
+
+### Cloth, fittings and materials
 
 `scripts/hero1_wool.gdshader` uses a Caban nap on the hood and a quieter herringbone weave on the scarf. The scans come from [Poly Haven Caban](https://polyhaven.com/a/caban) and [Poly Wool Herringbone](https://polyhaven.com/a/poly_wool_herringbone), photographed by colormass and processed by Rico Cilliers, CC0. Read diffuse as sRGB, OpenGL normals and AO/roughness as linear data. The shader uses the [Charlie distribution with Neubelt visibility](https://google.github.io/filament/main/filament.html#materialsystem/clothmodel) for the brushed fibres. Keep the dark lining separate from the exposed nap. Compare the variants under Hero1 → 游戏内 → 盔甲与兜帽. V1 and V2 are the matched pair.
 
@@ -115,6 +123,8 @@ The necklace binds one `hero1_ember.gdshader` material per wearer to both `H1 ·
 Both views generate cylindrical wool coordinates on the assembled hood and mantle in memory. `scripts/hero1_cloth.gd` rolls the lining behind the cheek guards, opens the hem at the jaw and turns it in at the collar. It rebuilds normals and tangents. The green vertex channel shades the lining and collar tucks. UV2 stores the opening distance and fold depth in millimetres for the hood, and the original fold height and front wrap weight for the collar. Check the front and 45-degree views under Hero1 → 游戏内 → 盔甲与兜帽 after changing the unwrap or visor.
 
 When the assembled mantle ends behind the gorget, `front_wrap()` uses just the forward triangles of the V3 fitting in `assets/models/hero1/cloth.glb`. They share the assembled mantle’s motion and wool shader. Keep its nape, lining and the current hood. The extra panel is skipped when the assembly has its own full front.
+
+### Capture and review
 
 Record the full-body view with `python tools/capture.py --fixed-fps 60 --resolution 1280x720 --script res://tools/probe_hero1_run.gd`. Use `--script res://tools/probe_hero1_necklace.gd -- --stride` for the front view. Both require a GPU. Encode all 450 frames at 60 fps from `run/run_%03d.png` and `run_%03d.png` respectively. Keep the verified H.264 clips as `run_0.mp4` and `run_front.mp4` in `production/.local/hero1/run/<center.glb SHA-256>/` using the digest printed by each capture. The board hides earlier clips when the mesh changes.
 

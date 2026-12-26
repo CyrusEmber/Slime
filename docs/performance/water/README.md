@@ -1,5 +1,7 @@
 # Water performance history
 
+For comparable runs, start with the [original measurements](#2026-12-21--original-measurements) and [saved runs](#2026-12-21--saved-runs).
+
 ## 2026-12-22 · Distant grid synchronization and open-water drift
 
 Run `python tools/capture.py --fixed-fps 60 --script res://tools/check_water_schedule.gd -- fresh_label --local` and repeat with a fresh label and `--deep` in place of `--local`. The [island check](baselines/20261222-schedule-grid.json) held the display grid on 12 of 24 moving frames. In the matched capture `screenshots/review/20261222-230415-water-grid`, the sampling parameters changed on 72 of 72 held distant frames before the fix and zero afterward. All ten screenshot pairs passed. The capture demonstrates the state mismatch without establishing a visible jump. At 2560 × 1440 the hidden shallow control and scheduled runs averaged 2.282 and 1.624 ms of water compute. Viewport means were 4.573 and 4.644 ms. This comparison measures scheduling with full versus local buoyancy.
@@ -205,7 +207,7 @@ The exact zero-velocity shortcut alone reduced the beach median to 1.208 ms. Reu
 
 ## Repeat measurements
 
-## 2026-12-21 · Isolated water rendering
+### 2026-12-21 · Isolated water rendering
 
 The isolated renderer hides non-water island geometry and measures the water viewport at 2560 × 1440. This separates water shader cost from the full scene. The profile toggles are diagnostic and keep no feature disabled in the game. Each row below uses three alternating runs with 120 measured frames per run.
 

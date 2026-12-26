@@ -2,6 +2,7 @@
 owner_files:
   - scripts/audio/game_audio.gd
   - scripts/audio/course_audio.gd
+  - scripts/audio/shore_audio.gd
   - scripts/audio/impact_audio.gd
   - scripts/audio/primitive_jump_audio.gd
   - scripts/audio/impact_resonance.gd
@@ -13,6 +14,7 @@ owner_files:
   - scripts/audio/mixer_panel.gd
   - data/GameAudio.tres
   - scripts/slime_controller.gd
+  - scripts/physics_layers.gd
   - scripts/xpbd_controller.gd
   - scripts/slime_force_debug.gd
   - scripts/render/occlusion_debug.gd
@@ -67,6 +69,8 @@ The downhill component projects the applied gravity force onto the support plane
 
 ## 3. Invariants
 
+### Ground movement and slopes
+
 - The `SoftBody3D` node position stays at `(0,0,0)` for the entire simulation. Follow `body_center()` (vertex average), never the node transform.
 - On open ground the playable XPBD body drives only its lower half through a cycle of fore-aft shear and compression. The upper half follows through elastic coupling. WASD steers the stroke. Holding Shift (the `roll` action) increases its amplitude. Floor friction supplies propulsion and braking. On inclined static supports during uphill strides, the combined friction coefficient scales with the commanded belly stroke. Increasing shear moves the belly target backward (1.50×), decreasing shear recovers forward (1.00×), and unchanged shear keeps 1.25×. The impulse remains capped at the amount needed to stop slip. Level ground, release and downhill strides keep the material coefficient. This gait uses no pins or target-speed drive. Small hops emerge from contact.
 - During continuous open-ground strides the belly follows the input vector with a 0.06 s time constant. Its length scales shear so a reversal unloads along the same line and a tight turn shortens the stroke. Face yaw turns independently. Friction changes the direction of travel. Run `./verify.ps1 phase_one_water` to check lateral drift and shear during a running reversal.
@@ -79,17 +83,29 @@ The downhill component projects the applied gravity force onto the support plane
 - Playable kingdom stairs use a continuous collision slope with a horizontal landing. Supported strides retain the walking rhythm at half the usual belly shear and compression. Traction targets up to 1.5 m/s along the surface. Releasing movement brakes downhill drift and damps the remaining outward bounce. The visible treads do not provide individual horizontal supports. Run `./verify.ps1 kingdom_stairs` for belly motion and stops on all three flights.
 - On open ground the belly frame follows the support normal with a 0.05 s time constant and holds through short stride hops. The ground-facing hemisphere compresses along this normal, expands in the tangent plane and shears along the projected heading. Grip still uses the raw hit. Stairs, jumps, confined motion and water retain the upright frame. On ordinary slopes the solver only applies local contact friction. The rest pose has no additional downhill brake. Run `tools/probe_slime_slopes.gd` headlessly at 60 Hz to measure signed distance over 300 ticks, peak rollback and drift over 120 ticks after release. Test with `./verify.ps1 slime_forces kingdom_stairs abbey kingdom_depths phase_one_water`.
 - On release, a stationary slope pose blends in over 0.40 s and unfolds over 0.45 s on movement. Target normal height interpolates through 100%, 97%, 90%, 80% and 75% at 0°, 10°, 20°, 30° and 40°, capped there. Tangential expansion preserves target volume. Static support forces can orient the pose when steep contacts miss the ground rays. This fallback does not grant jump support. Check settled geometry, force balance and movement recovery with `./verify.ps1 slime_forces`.
+
+### Jump and pounce
+
 - Space loads the XPBD belly against the floor. At default full charge the target retains 65% of standing height with more compression below the face. Release extends the cage to 112% in 0.10 s and relaxes it over 0.15 s. A tap starts from the unloaded shape. Holding a direction sweeps the belly backward during extension. Contact supplies lift and horizontal traction without a central jump impulse. A press during a hop waits up to 0.8 s for support and a settled stroke. Floating clears pending jumps so Space cannot interrupt swimming. A brief contact gap during charging pauses the load for up to 0.10 s. The first jump landing uses at least 0.5 restitution.
 - A tap targets 118% of resting height to push off without a preload. F3 adjusts charge time, the compression curve and support checks. Contact and deformation determine takeoff speed.
 - Primitive's RMB pounce reuses the supported jump stroke at 55% preload and half extension. A tap and a charged pounce both hold the existing ground compression through the stroke so the standing shape does not add a second vertical extension. Release adds a single horizontal ground impulse scaled by unloaded mass. WASD at release overrides camera forward. No midair thrust. Space retains the normal stroke. See [island attacks](forms.md#island-water-attacks) and run `./verify.ps1 pounce phase_one_water`.
+
+### Swimming and diving
+
 - While afloat, WASD drives the submerged belly at 0.98 Hz. A backward sweep takes 11.5% of the cycle, followed by a slow forward reach. Each submerged point catches water according to its velocity relative to the current. The downward reaction and buoyancy produce the bob. Releasing input stops thrust immediately and lets the stroke relax while the body coasts. The [swimming replay](../../tools/probe_slime_swim.gd) checks the controller in the island lake.
 - Wading with ground contact, squeezing and confined passages retain velocity-target impulses. The shore fixture also uses impulses scaled by unloaded mass, so cargo changes acceleration. Diving adds a downward force.
 - On the forward reach, the belly shortens as the contact patch grows. The strongest push waits for solver support after a hop. Run `./verify.ps1 phase_one_water` to check floor seams, charged launch, walking, Shift transitions on a 3° incline, upper-body lean, reversal and the zero-friction control.
 - The graphical island uses Crest's FloatingObject simple model for lift and drag. The controller distributes the resulting force evenly over the soft body and handles player dive input separately.
 - In the dive area, hold Ctrl once the water form touches the waterline. During a dive the controller caps lift at gravity before applying drag and the configured downward input. Release Ctrl to restore normal lift. Check bottom contact, the upward view and resurfacing with `python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- dive_check --dive`.
 - Island support and wake queries use [separate widths](water.md#island-contact-waves).
+
+### Air control and landing
+
 - No free acceleration in mid-air; gravity and solver own vertical motion.
 - Landing absorption is a controller impulse, not solver damping; squash depth on ordinary landings is unaffected.
+
+### Body geometry, pressure and contact
+
 - `get_point_transform(i)` returns **world** space. `body_center()` averages it and falls back to `global_position` only when the mesh has no points.
 - The playable [GPU skin](../../scripts/slime_forms/gel_skin.gd) binds the 729 render vertices of `assets/models/slime_soft.obj` to 642 boundary particles. UV copies share their position and one-ring normal. The independent 1,280-triangle skin reads the completed step in world space. Inventory and support queries use the physical boundary. The shore and test-room presets keep the original ball.
 - Playable soft forms have 642 boundary particles, 283 interior particles and 3,478 tetrahedra. [FEM XPBD](../../engine/native/fem.inc) uses a volume-preserving active rest shape, followed by damped shape recovery and contact. The 1,920 welded hinges remain available for fold diagnostics. `./verify.ps1 slot_crease` measures local dents during sustained forward input at the slot without Ctrl, even when every triangle still faces outward.
