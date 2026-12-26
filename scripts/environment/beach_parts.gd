@@ -4,8 +4,16 @@ extends RefCounted
 const ShoreRock = preload("res://scripts/environment/shore_rock.gd")
 const Cards = preload("res://scripts/environment/tree_cards.gd")
 const SOURCE := "res://assets/models/beach_parts.json"
+# Bark UV2.x selects the painted grain. Root dimensions are relative to stem radius.
+const TIMBER := {
+	"oak": {"tag": 4, "dark": "604638", "light": "ab8666", "width": 1.17, "flare": 0.62, "roots": Vector3(1.12, 3.5, 3.7)},
+	"pine": {"tag": 5, "dark": "502f28", "light": "9c5c3b", "width": 0.91, "flare": 0.33, "roots": Vector3(0.89, 2.3, 2.5)},
+	"shore_pine": {"tag": 6, "dark": "625043", "light": "b69976", "width": 1.04, "flare": 0.52, "roots": Vector3(1.24, 2.8, 3.1)},
+	"willow": {"tag": 7, "dark": "655648", "light": "bda68a", "width": 0.98, "flare": 0.42, "roots": Vector3(1.09, 2.4, 2.7)},
+	"cypress": {"tag": 8, "dark": "412e26", "light": "795040", "width": 0.86, "flare": 0.23, "roots": Vector3(0.72, 2.0, 2.1)},
+}
 const TYPES := {
-	"tree": ["oak", "pine", "cypress"],
+	"tree": ["oak", "pine", "cypress", "willow", "shore_pine"],
 	"stone": ["rock", "ledge", "split", "worn"], "grass": ["fan", "meadow", "reed"],
 	"palm": ["palm"], "shell": ["shell"], "deadwood": ["log"],
 }
@@ -43,7 +51,7 @@ static func invalid_field(kind: String, shape: Variant) -> String:
 		limits["saturation"] = [0.0, 1.0]
 	if kind == "tree" and shape.has("card_scale"):
 		limits["card_scale"] = [0.5, 1.5]
-	if shape.type == "pine":
+	if shape.type in ["pine", "shore_pine"]:
 		var controls := {"droop": [0.0, 0.4], "spray_spread": [0.18, 0.5],
 				"taper": [0.0, 1.0], "needle_aspect": [0.25, 1.0]}
 		for key in controls:
@@ -338,26 +346,65 @@ func _emit(surface: SurfaceTool, indices: PackedInt32Array, vertices: PackedVect
 ## Keep the fork positions for both the wood and the foliage pass. All
 ## dimensions are local to the recipe, before PCG applies its placement.
 func _tree(s: Dictionary, forest: bool) -> Dictionary:
-	var oak: bool = s.type == "oak"
+	var oak: bool = s.type in ["oak", "willow"]
 	var height := float(s.height) * _rng.randf_range(0.96, 1.04)
 	var span := float(s.span) * _rng.randf_range(0.91, 1.08)
 	var radius := float(s.radius)
 	var bend := float(s.lean) * _rng.randf_range(-1.0, 1.0)
+	var style: Dictionary = TIMBER[s.type]
+	var dark := Color(style.dark).srgb_to_linear()
+	var light_bark := Color(style.light).srgb_to_linear()
 	var spine := func(t: float) -> Vector3:
+		if s.type == "willow":
+			var lean := float(s.lean) * (1.9 * t + 0.38 * sin(t * TAU))
+			return Vector3(lean, t * height, bend * sin(t * PI))
+		if s.type == "shore_pine":
+			var sweep := smoothstep(0.04, 0.81, t) * float(s.lean) * 1.68
+			return Vector3(sweep + 0.22 * sin(t * TAU), t * height, bend * t * 0.38)
 		return Vector3(t * bend, t * height, sin(t * TAU) * float(s.lean) * 0.35)
 	var stem := func(p: Vector3) -> Vector3:
 		var t := p.y * (0.83 if oak else 0.96)
-		var width := radius * (1.0 - smoothstep(0.18, 1.0, p.y) * 0.89)
-		return spine.call(t) + Vector3(p.x * width, minf(p.y, 0.0) * 4.0, p.z * width)
+		var foot := 1.0 - smoothstep(0.0, 0.23, p.y)
+		var angle := atan2(p.z, p.x)
+		var radial := Vector2(p.x, p.z)
+		var width := radius * float(style.width) * (1.0 - smoothstep(0.14, 1.0, p.y) * 0.89)
+		var flare := float(style.flare) * foot * foot * (1.0 + 0.26 * cos(5.0 * angle))
+		var relief := 0.13 if s.type == "pine" else 0.045
+		var flute := 0.056 * sin(7.0 * angle + p.y * (12.0 if s.type == "willow" else 2.5))
+		radial = radial.normalized() * width * (1.0 + flare + flute + relief * (_bark_ridge(p) - 0.5))
+		var center: Vector3 = spine.call(t)
+		if s.type == "shore_pine":
+			center.x -= 0.11 * sin(PI * clampf(t / 0.29, 0.0, 1.0))
+		return center + Vector3(radial.x, minf(p.y, 0.0) * 4.0, radial.y)
 	var bark := func(p: Vector3) -> Color:
-		return Color("493328").srgb_to_linear().lerp(Color("936847").srgb_to_linear(), _bark_ridge(p))
+		var grain := sin(7.0 * atan2(p.z, p.x) + 3.4 * p.y)
+		var tone := dark.lerp(light_bark, 0.42 + 0.22 * grain + 0.25 * _bark_ridge(p))
+		return tone * lerpf(0.71, 1.0, smoothstep(0.0, 0.13, p.y))
 	var wood := func(p: Vector3) -> Color:
-		return Color("684935").srgb_to_linear() * (0.87 + 0.28 * p.y + 0.12 * sin(p.z * 39))
+		return dark.lerp(light_bark, 0.31 + 0.3 * p.y + 0.09 * sin(p.z * 39))
+	for surface in _surfaces:
+		surface.set_uv2(Vector2(style.tag, height))
 	_add("bark", stem, bark, 0.64, 0.72)
+	for surface in _surfaces:
+		surface.set_uv2(Vector2(style.tag, radius * 3.0))
 	for i in 5:
 		var turn := Basis(Vector3.UP, i * TAU / 5 + _rng.randf_range(-0.32, 0.32))
-		var size := Vector3(_rng.randf_range(2.7, 4.1), 2.6, 2.1) * radius
-		_add("root", func(p: Vector3) -> Vector3: return turn * (p * size), wood, 0.78, 0.52)
+		var size: Vector3 = style.roots * radius
+		size.x *= _rng.randf_range(2.7, 4.1)
+		if s.type == "shore_pine":
+			size.x *= 1.0 - 0.24 * turn.x.x
+		var root := func(p: Vector3) -> Vector3:
+			var point := p * size
+			# Follow the bent stem at the collar, then settle into the ground.
+			var collar := 1.0 - smoothstep(0.0, 0.68, p.x)
+			point.y += radius * (0.32 * collar - 0.08 - 0.48 * p.x * p.x)
+			point.z *= 1.0 + 0.42 * collar
+			point.z += sin(p.x * PI) * radius * (0.39 if s.type == "willow" else 0.18)
+			var axis: Vector3 = spine.call(maxf(point.y, 0.0) / height)
+			return turn * point + Vector3(axis.x, 0, axis.z) * collar
+		var root_paint := func(p: Vector3) -> Color:
+			return wood.call(p) * lerpf(0.97, 0.68, smoothstep(0.25, 0.76, p.x))
+		_add("root", root, root_paint, 0.78, 0.52)
 	var forks := PackedVector3Array()
 	if oak:
 		for i in int(s.branches):
@@ -366,6 +413,9 @@ func _tree(s: Dictionary, forest: bool) -> Dictionary:
 			var reach := span * (0.61 - 0.56 * tier * tier) * _rng.randf_range(0.78, 1.1)
 			var base: Vector3 = spine.call(0.29 + 0.38 * tier)
 			var joint: Vector3 = spine.call(0.56 + 0.3 * tier + _rng.randf_range(-0.05, 0.05))
+			if s.type == "willow":
+				reach = span * (0.73 - 0.58 * tier * tier) * (1.0 + turn.x.x * 0.14)
+				joint = spine.call(0.63 + 0.19 * tier + _rng.randf_range(-0.04, 0.04))
 			joint += turn.x * reach
 			var limb := func(p: Vector3) -> Vector3:
 				var arc := sin(p.x * PI)
@@ -376,7 +426,7 @@ func _tree(s: Dictionary, forest: bool) -> Dictionary:
 			forks.append(joint)
 	var trunk := _commit(true)
 	var light := float(s.value) * _rng.randf_range(0.89, 1.12)
-	if oak or s.type == "pine":
+	if oak or s.type in ["pine", "shore_pine"]:
 		var generator := preload("res://scripts/environment/woodland_crown.gd").new()
 		return {"trunk": trunk, "crown": generator.build(s, forks, spine, span, height, light, _rng, forest)}
 	_begin(3)

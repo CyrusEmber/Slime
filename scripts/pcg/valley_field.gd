@@ -443,7 +443,15 @@ static func nearest(at: Vector2) -> int:
 func height(at: Vector2, ungraded := false) -> float:
 	if not RECT.has_point(at):
 		return water_level + DEEP
-	var samples := natural if ungraded else heights
+	return _triangle_sample(at, natural if ungraded else heights)
+
+
+## Match the road colour interpolated across the same two terrain triangles.
+func road_weight(at: Vector2) -> float:
+	return _triangle_sample(at, track) if RECT.has_point(at) else 0.0
+
+
+func _triangle_sample(at: Vector2, samples: PackedFloat32Array) -> float:
 	var p := (at - ORIGIN) / PITCH
 	var i := int(p.y) * SIDE + int(p.x)
 	var f := p - p.floor()

@@ -189,7 +189,10 @@ func connect_lots(world: RefCounted) -> bool:
 			routes.reservations.append(site.solid)
 			canopy_clearance.append(site.bounds.grow(2.0))
 		else:
-			routes.reservations.append(site.bounds.grow(2.0))
+			var yard: Rect2 = site.bounds.grow(2.0)
+			routes.reservations.append(yard)
+			# The paved approach already has a track mask. Protect the walls and steps.
+			routes.meadow_masks[yard] = {"meadow": site.solid.grow(1.0)}
 	# Keep tall cover out of the first stretch of the viewing corridor.
 	var lip: Vector2 = cave.door
 	var tower: Vector3 = profile.skyline[0]

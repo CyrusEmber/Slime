@@ -205,6 +205,22 @@ anti_aliasing/quality/msaa_3d=2
 
 [shader_globals]
 
+grass_contact={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+grass_trail_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+grass_trail_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+grass_trail_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 gel_lens_center={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

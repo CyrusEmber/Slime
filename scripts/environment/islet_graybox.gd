@@ -351,6 +351,12 @@ func _build_crest(level: float, scheduler: Node = null) -> void:
 		host.mainland_ground = _material_library.get_material("valley_ground")
 		for id in ["valley_ground", "valley_cover", "beach_sedge"]:
 			host.shore_materials.append(_material_library.get_material(id))
+		host.shore_materials.append(_material_library.add_variant("valley_meadow", "beach_sedge",
+				preload("res://assets/shaders/environment/meadow.gdshader")))
+		var shrub := _material_library.add_variant("valley_shrub", "valley_cover",
+				preload("res://assets/shaders/environment/valley_shrub.gdshader"))
+		shrub.set_shader_parameter(&"leaf_ribs", preload("res://assets/textures/shrub_leaf_ribs.res"))
+		host.shore_materials.append(shrub)
 		for family in ["outpost_wood", "outpost_masonry"]:
 			var finish := _material_library.add_variant("valley_" + family, family,
 					preload("res://assets/shaders/environment/valley_structure.gdshader"))

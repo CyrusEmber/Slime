@@ -22,6 +22,7 @@ var jetty := Vector2.INF
 var posts: Array[Dictionary] = []
 var fork_guide := {}
 var reservations: Array[Rect2] = []
+var meadow_masks: Dictionary[Rect2, Dictionary] = {}
 var _grid := AStar2D.new()
 var _land: Field
 var _used := {}
@@ -358,6 +359,13 @@ func _furnish(sites: Array[Dictionary], towns: Array, exclusions: Array, gate: V
 		if site.has("pier"):
 			lots.append(site.pier)
 			reservations.append(site.pier)
+			# Only the head of the pier needs the full barge clearance.
+			var length := Field.pier_length(site.extra)
+			meadow_masks[site.pier] = {
+				"meadow": site.pier.grow_individual(0, 2.2 - length, 0, 0),
+				"deck": PackedVector2Array([site.at, site.at + Vector2.DOWN * length]),
+				"half_width": 2.2,
+			}
 	for zone: Dictionary in exclusions:
 		if zone.kind == "all":
 			var half := Vector2(zone.rx, zone.rz)
@@ -397,7 +405,10 @@ func _furnish(sites: Array[Dictionary], towns: Array, exclusions: Array, gate: V
 					break
 			if not best.is_empty():
 				posts.append(best)
-				reservations.append(Rect2(best.at - Vector2.ONE * 1.42, Vector2.ONE * 2.84))
+				var base := Rect2(best.at, Vector2.ZERO)
+				var pad := base.grow(1.42)
+				reservations.append(pad)
+				meadow_masks[pad] = {"meadow": base.grow(0.52)}
 	# Only the cave guide names the sacred lots. The ordinary two-ended
 	# distance posts have already been placed outside their approaches.
 	var cave := {}
@@ -496,6 +507,11 @@ func _spring_pier(lots: Array[Rect2]) -> void:
 		jetty = end
 		_land.mark_road(spring, end, 1.25)
 		reservations.append(rect)
+		meadow_masks[rect] = {
+			"meadow": Rect2(jetty, Vector2.ZERO).grow(3.51),
+			"deck": PackedVector2Array([spring, jetty]),
+			"half_width": 1.88,
+		}
 		lots.append(rect)
 		return
 

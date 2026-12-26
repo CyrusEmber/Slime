@@ -35,6 +35,38 @@ vec3 oak_grain(vec2 uv, float metres, vec3 fibre) {
 			mix(1.0, relief * (0.67 + 0.58 * fibre.b), strength));
 }
 
+// TIMBER tags 4..8. Keep the grooves periodic across the cylindrical seam.
+float trunk_paint(vec2 uv, float species, float metres, float grain_value) {
+	bool oak = species < 4.5;
+	bool pine = species > 4.5 && species < 5.5;
+	bool shore = species > 5.5 && species < 6.5;
+	bool willow = species > 6.5 && species < 7.5;
+	float h = -uv.y * metres / 1.65;
+	float angle = uv.x * TAU;
+	float grooves = oak ? 13.0 : (pine ? 18.0 : (shore ? 15.0 : (willow ? 23.0 : 31.0)));
+	float bend = 0.21 * sin(angle * 5.0 + h * 3.3) + 0.32 * (grain_value - 0.5);
+	float phase = uv.x * grooves + bend + (willow ? 1.35 * h : 0.0);
+	float fade = 1.0 - smoothstep(0.13, 0.49, fwidth(phase));
+	float edge = abs(fract(phase + 0.5) - 0.5);
+	float split = 1.0 - smoothstep(0.02, 0.13, edge);
+	float brush = 0.5 + 0.5 * sin(phase * TAU);
+	float depth = smoothstep(-0.8, 0.6, sin(angle * 11.0 + h * 6.0) + grain_value - 0.5);
+	float paint = 0.94 + 0.22 * brush - split * (0.17 + 0.28 * depth);
+	if (oak || pine) {
+		// Stagger the cross cuts so they never form rings around the stem.
+		float strip = mod(floor(phase), grooves);
+		float stagger = fract(strip * 0.618);
+		float row = h * (oak ? 3.2 + 0.96 * stagger : 2.8) + stagger + bend * 0.35;
+		if (oak) { row += 0.17 * (grain_value - 0.5) + 0.13 * sin(h * 4.0 + angle * 3.0); }
+		float chip = abs(fract(row + 0.5) - 0.5);
+		float broken = smoothstep(0.25, 0.82, depth) * smoothstep(0.02, 0.18, edge);
+		paint -= (oak ? 0.22 : 0.28) * broken * (1.0 - smoothstep(0.012, 0.086, chip));
+	} else if (shore) {
+		paint += 0.17 * depth;
+	}
+	return mix(1.0, paint, fade);
+}
+
 void vertex() {
 	oak_local = VERTEX;
 	condition = INSTANCE_CUSTOM.y;
@@ -55,7 +87,9 @@ void fragment() {
 	}
 	vec3 fibre = texture(grain, UV).rgb;
 	float tone = mix(1.0, fibre.b * 1.53, COLOR.a);
-	if (UV2.x > 2.5) {
+	if (UV2.x > 3.5) {
+		tone *= trunk_paint(UV, UV2.x, UV2.y, fibre.b);
+	} else if (UV2.x > 2.5) {
 		vec2 tuft = oak_local.xy + oak_local.z * vec2(0.71, -0.73);
 		float nap = texture(grain, tuft * 1.19).b;
 		float fleck = texture(grain, tuft.yx * 1.42 + nap * 0.04).b;

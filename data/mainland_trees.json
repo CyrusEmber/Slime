@@ -14,6 +14,19 @@
               "card_scale": 1.0, "needle_aspect": 0.57, "droop": 0.16,
               "spray_spread": 0.26, "taper": 0.60}
   },
+  "willow": {
+    "kind": "tree", "seed": 5903, "variant_count": 3,
+    "materials": {"trunk": "beach_bark", "crown": "beach_frond"},
+    "shape": {"type": "willow", "height": 5.15, "radius": 0.26, "span": 2.48,
+              "lean": 0.53, "branches": 10, "value": 1.0, "card_scale": 1.0}
+  },
+  "shore_pine": {
+    "kind": "tree", "seed": 7393, "variant_count": 3,
+    "materials": {"trunk": "beach_bark", "crown": "beach_frond"},
+    "shape": {"type": "shore_pine", "height": 5.85, "radius": 0.26, "span": 2.08,
+              "lean": 0.90, "branches": 7, "value": 0.88, "card_scale": 1.03,
+              "droop": 0.09, "spray_spread": 0.30, "taper": 0.54}
+  },
   "cypress": {
     "kind": "tree", "seed": 3559, "variant_count": 2,
     "materials": {"trunk": "beach_bark", "crown": "beach_frond"},

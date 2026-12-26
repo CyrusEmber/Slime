@@ -14,13 +14,14 @@ var _pine: bool
 var _samples: Cards.Samples
 # Each whorl stores alternating branch roots and tips in angular order.
 var _whorls_data: Array[PackedVector3Array] = []
+var _curtains := PackedVector3Array()
 
 
 func build(s: Dictionary, forks: PackedVector3Array, spine: Callable, span: float,
 		height: float, light: float, rng: RandomNumberGenerator, forest := false) -> Array[ArrayMesh]:
 	_rng = rng
 	_light = light
-	_pine = s.type == "pine"
+	_pine = s.type in ["pine", "shore_pine"]
 	if forest:
 		_samples = Cards.Samples.new()
 	for level in 3:
@@ -28,7 +29,9 @@ func build(s: Dictionary, forks: PackedVector3Array, spine: Callable, span: floa
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_surfaces.append(st)
 	if _pine:
-		_whorls(spine, span, height, int(s.branches))
+		_whorls(spine, span, height, int(s.branches), s.type == "shore_pine")
+	elif s.type == "willow":
+		_willow(forks, span)
 	else:
 		for joint in forks:
 			_fork(joint, span, height)
@@ -42,6 +45,8 @@ func build(s: Dictionary, forks: PackedVector3Array, spine: Callable, span: floa
 		meshes[0].set_meta(&"part_ranges", _ranges)
 	if _pine:
 		meshes[0].set_meta(&"pine_whorls", _whorls_data)
+	if not _curtains.is_empty():
+		meshes[0].set_meta(&"willow_arcs", _curtains)
 	meshes[0].set_meta(&"woodland_sprays", true)
 	return meshes
 
@@ -69,7 +74,26 @@ func _fork(joint: Vector3, span: float, height: float) -> void:
 						2 if k == 1 else (1 if k == j * 2 else 0))
 
 
-func _whorls(spine: Callable, span: float, height: float, tiers: int) -> void:
+## Keep the same descending sprays for the local cards and the distant crown.
+func _willow(forks: PackedVector3Array, span: float) -> void:
+	for i in forks.size():
+		var joint := forks[i]
+		var outward := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4)
+		for j in 11:
+			var dir := outward.rotated(Vector3.UP, (j - 5) * 0.27 + _rng.randf_range(-0.1, 0.1))
+			var arm := dir * span * _rng.randf_range(0.29, 0.58)
+			var crest := joint + arm + Vector3.UP * _rng.randf_range(0.12, 0.57)
+			var drop := _rng.randf_range(0.60, 0.82) * crest.y
+			# Short inner sprays and long tassels share the same silhouette at distance.
+			drop *= [1.0, 0.42, 0.68][(i + j) % 3]
+			var end := crest + dir * 0.24 - Vector3.UP * drop
+			_curtains.append_array(PackedVector3Array([joint, crest, end]))
+			_twig(joint, crest, 0.026)
+			_card(joint, crest - joint, 0.27, 0.88, 2)
+			_card(crest, end - crest, 0.18, 0.54, 2)
+
+
+func _whorls(spine: Callable, span: float, height: float, tiers: int, swept: bool) -> void:
 	for tier in tiers:
 		var branches := PackedVector3Array()
 		_whorls_data.append(branches)
@@ -80,6 +104,9 @@ func _whorls(spine: Callable, span: float, height: float, tiers: int) -> void:
 			var axis := Vector3.RIGHT.rotated(Vector3.UP, angle)
 			var start: Vector3 = spine.call(0.29 + f * 0.64 + _rng.randf_range(-0.027, 0.027))
 			var reach := span * (1.0 - 0.86 * f) * _rng.randf_range(0.72, 1.16)
+			if swept:
+				reach *= 0.88 + axis.x * 0.48
+				axis = (axis + Vector3.RIGHT * (0.48 + f * 0.28)).normalized()
 			var bend := start + axis * reach * 0.55 + Vector3.UP * height * (0.062 * f - 0.037)
 			var tip := bend + axis * reach * 0.36 + Vector3.UP * (0.08 + f * 0.23)
 			branches.append(start)
@@ -166,6 +193,36 @@ func _vertex(st: SurfaceTool, p: Vector3, normal: Vector3, axis: Vector3,
 
 ## RG tangent tilt, B ambient visibility, A coverage. Grow two sprays from
 ## the left edge of each tile. Transparent gutters isolate their mip chains.
+## Two pendulous sprays. X runs from the stem to its tip, red stores brush shading.
+static func willow_atlas() -> Image:
+	var image := Image.create_empty(512, 128, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.8, 0.8, 0.8, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5903
+	for tile in 2:
+		var side := 1.0 if tile == 0 else -1.0
+		var root := Vector2(256 * tile + 4, 64)
+		var stem := Vector2(188, 9 * side)
+		_stroke(image, root, stem, Color(0.45, 0.45, 0.45))
+		for i in 19:
+			var t := clampf((i + rng.randf_range(-0.41, 0.41)) / 18.0, 0.0, 1.0)
+			var start := root + stem * t
+			var sign_y := side if i % 2 else -side
+			var length := rng.randf_range(38, 80) * (1.0 - 0.34 * t)
+			var spread := sign_y * rng.randf_range(13, 43) * (1.0 - t * 0.70)
+			var curve := rng.randf_range(-0.06, 0.33)
+			var tone := rng.randf_range(0.65, 0.94)
+			for x in ceili(length):
+				var u := float(x) / length
+				var y := spread * (u + curve * sin(PI * u))
+				var half := roundi(5.0 * sin(PI * pow(u, 0.82)) * (1.0 - t * 0.24))
+				for k in range(-half, half + 1):
+					var value := tone + (0.08 if k >= 0 else -0.09) + 0.06 * u
+					image.set_pixel(int(start.x) + x, roundi(start.y + y) + k, Color(value, value, value))
+	image.generate_mipmaps()
+	return image
+
+
 static func needle_atlas() -> Texture2D:
 	var image := Image.create_empty(512, 256, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0.5, 0.5, 0.76, 0))

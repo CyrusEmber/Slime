@@ -137,7 +137,7 @@ func setup(local: Node3D, samples: Array[Dictionary], library: RefCounted, town 
 			for level in 3:
 				meshes.append([parts.front().levels[level], parts.back().levels[level]])
 			for small in [false, true]:
-				meshes.append([trunk, Volume.build(source, sample.asset == "pine", small)])
+				meshes.append([trunk, Volume.build(source, sample.asset in ["pine", "shore_pine"], small)])
 			variants[crown] = meshes
 		_parts.append(variants[crown])
 	for slots: PackedInt32Array in _slots:

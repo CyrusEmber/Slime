@@ -1303,6 +1303,18 @@ msgstr "阴影层"
 msgid "Shadows"
 msgstr "阴影"
 
+msgid "Grass  Low"
+msgstr "草地  低"
+
+msgid "Grass  Medium"
+msgstr "草地  中"
+
+msgid "Grass  High"
+msgstr "草地  高"
+
+msgid "Low grows grass in patches. Medium covers the meadow evenly. High keeps full density and moving grass shadows when shadows are enabled."
+msgstr "低档草地成片分布，草丛之间留有空地。中档均匀覆盖。高档保留完整密度，开启阴影时草叶会随风投影。"
+
 msgid "Shadows  Balanced"
 msgstr "阴影  均衡"
 

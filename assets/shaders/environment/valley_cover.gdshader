@@ -43,17 +43,16 @@ void fragment() {
 	float leaf = step(0.001, UV.x);
 	vec2 history = surface_history(world_pos, up, world_pos.xz);
 	float wet = max(history.x, 1.0 - smoothstep(0.0, 0.18, world_pos.y));
-	vec3 col = COLOR.rgb * (0.86 + 0.19 * fleck + 0.09 * grain) * (1.0 - wet_darkening * wet);
+	// MSAA can extrapolate vertex colours beyond the triangle on narrow leaf edges.
+	vec3 col = max(COLOR.rgb, vec3(0.0)) * (0.86 + 0.19 * fleck + 0.09 * grain) * (1.0 - wet_darkening * wet);
 	float transmission = 0.0;
 	if (leaf > 0.0) {
 		float cluster = foliage(rest * 3.7);
 		float gaps = smoothstep(0.34, 0.71, mix(cluster, fleck, 0.49) + 0.24 * (grain - 0.5));
 		float crown = smoothstep(-0.72, 0.92, up + (cluster - 0.5) * 0.87);
 		col *= (0.82 + 0.36 * gaps) * (0.88 + 0.32 * crown);
-		float back = max(dot(mat3(INV_VIEW_MATRIX) * (-VIEW), island_sun), 0.0);
 		float rim = 1.0 - max(dot(NORMAL, VIEW), 0.0);
-		float sun = smoothstep(0.0, 0.21, island_sun.y) * pow(back, 4.0);
-		transmission = sun * (0.25 + 0.75 * gaps) * (0.11 + 0.24 * crown + 0.25 * rim);
+		transmission = (0.25 + 0.75 * gaps) * (0.11 + 0.24 * crown + 0.25 * rim);
 	} else if (UV.y < 0.5) {
 		float bark = value_noise(rest.xz * 13.0 + rest.y * vec2(0.61, 0.42), ISLET_HASH_SCALE);
 		col *= 0.67 + 0.52 * bark + 0.15 * smoothstep(0.0, 1.25, rest.y);
@@ -68,7 +67,8 @@ void fragment() {
 	ALBEDO = snowy_color(col, history.y) * cloud_transmission(world_pos);
 	ROUGHNESS = mix(mix(roughness_dry, roughness_wet, wet), 0.9, history.y);
 	SPECULAR = mix(0.25, 0.48, wet);
-	EMISSION = gel_focus(world_pos, up, ALBEDO) + 0.055 * leaf * ALBEDO;
-	EMISSION += sqrt(ALBEDO) * vec3(0.57, 0.43, 0.19) * transmission * (1.0 - max(wet, history.y));
+	// Forward+ applies the leaf pigment and each light's colour and attenuation.
+	BACKLIGHT = vec3(transmission * (1.0 - max(wet, history.y)));
+	EMISSION = gel_focus(world_pos, up, ALBEDO);
 	rain_film(world_pos, world_pos, 1.0, history, 1.0, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
 }

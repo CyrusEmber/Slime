@@ -42,7 +42,7 @@ class Samples:
 
 
 func build(source: ArrayMesh, species: String, seed_value: int, shape: Dictionary = {}) -> Array[ArrayMesh]:
-	_species = species
+	_species = "pine" if species == "shore_pine" else species
 	_card_scale = shape.get("card_scale", 0.82 if species == "cypress" else 1.0)
 	_bounds = source.get_meta(&"placement_bounds", source.get_aabb())
 	_rng.seed = seed_value
@@ -51,7 +51,9 @@ func build(source: ArrayMesh, species: String, seed_value: int, shape: Dictionar
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 		_surfaces.append(st)
-	if species == "pine":
+	if species == "willow":
+		_willow(source.get_meta(&"willow_arcs"))
+	elif _species == "pine":
 		_pine(source.get_meta(&"pine_whorls"), shape)
 	else:
 		var tips: PackedVector3Array = source.get_meta(&"spray_tips", PackedVector3Array())
@@ -149,6 +151,27 @@ func _pine(whorls: Array[PackedVector3Array], shape: Dictionary) -> void:
 		_card(mid, center, Vector3(0.32, 0.23, 0.32), normal, factor)
 
 
+func _willow(arcs: PackedVector3Array) -> void:
+	for i in range(0, arcs.size(), 3):
+		var joint := arcs[i]
+		var crest := arcs[i + 1]
+		var end := arcs[i + 2]
+		var axis := ((crest - joint) * Vector3(1, 0, 1)).normalized()
+		var side := axis.cross(Vector3.UP)
+		# Interleave samples from the top and fringe at the two coarser levels.
+		for j in 17:
+			var t := float((j * 7) % 17) / 16.0
+			var fall := maxf(0.0, (t - 0.31) / 0.69)
+			var center := joint.lerp(crest, t / 0.31)
+			if fall > 0.0:
+				center = crest.lerp(end, fall) + axis * sin(fall * PI) * 0.18
+			var width := lerpf(0.22, 0.025, sqrt(fall))
+			var mid := center + side * _rng.randf_range(-width, width)
+			mid += axis * _rng.randf_range(-width, width)
+			var normal := (axis + Vector3.UP * (1.1 - t) + side * _rng.randf_range(-0.6, 0.6)).normalized()
+			_card(mid, center, Vector3(0.24, 0.44, 0.24), normal, 1.57 - 0.66 * t, fall)
+
+
 func _cypress(tips: PackedVector3Array) -> void:
 	var size := Vector3(0.19, 0.38, 0.19)
 	for i in COUNTS[_species]:
@@ -159,14 +182,17 @@ func _cypress(tips: PackedVector3Array) -> void:
 		_card(center + offset * size, center, size, normal)
 
 
-func _card(mid: Vector3, center: Vector3, size: Vector3, normal: Vector3, factor := 1.0) -> void:
+func _card(mid: Vector3, center: Vector3, size: Vector3, normal: Vector3, factor := 1.0, fall := 0.0) -> void:
 	var high := smoothstep(_bounds.position.y, _bounds.end.y, center.y)
 	var light := lerpf(0.60, 1.0, high) * _rng.randf_range(0.93, 1.07)
-	var pigment: Color = PIGMENT[_species].srgb_to_linear() * light
+	var base: Color = Color("a1be5c") if _species == "willow" else PIGMENT[_species]
+	var pigment: Color = base.srgb_to_linear() * light
 	var width := _rng.randf_range(0.46, 0.67) * factor * _card_scale
 	var tile := _rng.randi_range(0, 1) + (0 if _species == "oak" else 6)
 	if _species == "pine":
 		tile += 2
+	elif _species == "willow":
+		tile -= 4
 	var along := ((mid - center) * Vector3(1, 0, 1)).normalized() + normal * 0.36 + Vector3.DOWN * 0.24
 	along = along.normalized()
 	var across := along.cross(Vector3.UP).normalized().rotated(along, _rng.randf_range(-1.3, 1.3))
@@ -185,7 +211,7 @@ func _card(mid: Vector3, center: Vector3, size: Vector3, normal: Vector3, factor
 			var delta := along * (uv.x - 0.5) + across * (uv.y - 0.5)
 			var facing := (local + delta * width / (size * size)).normalized().y
 			var tint := pigment * lerpf(0.34, 1.0, smoothstep(-0.8, 0.85, facing))
-			tint.a = 1.0
+			tint.a = fall if _species == "willow" else 1.0
 			st.set_color(tint)
 			st.set_uv(uv)
 			st.add_vertex(mid + delta * scale)

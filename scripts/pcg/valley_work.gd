@@ -23,9 +23,7 @@ func _prepare(plan: RefCounted, pool: RefCounted) -> void:
 	ground.prepare(plan.valley.field)
 	times["worker.ground"] = Time.get_ticks_usec() - tick
 	tick = Time.get_ticks_usec()
-	# Mainland canopy exclusion depends on the final crown meshes.
-	if not plan.valley.mainland:
-		cover.prepare(plan)
+	cover.prepare(plan)
 	times["worker.cover"] = Time.get_ticks_usec() - tick
 	if not pool:
 		return

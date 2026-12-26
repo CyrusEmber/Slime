@@ -1,8 +1,12 @@
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
 #include "res://assets/shaders/environment/rain_film.gdshaderinc"
 #include "res://assets/shaders/environment/plant_surface.gdshaderinc"
+#ifndef TREE_FOLIAGE
+#include "res://assets/shaders/environment/grass_contact.gdshaderinc"
+#endif
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
 uniform sampler2D pine_needles : filter_linear_mipmap, repeat_disable;
+uniform sampler2D willow_sprays : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float pine_aspect = 0.57;
 uniform sampler2D oak_sprays : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D oak_leaf_detail : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -29,19 +33,36 @@ varying vec2 leaf_anchor;
 #include "res://assets/shaders/environment/canopy_light.gdshaderinc"
 varying flat vec3 card_view;
 varying flat float card_width;
+
+// Evaluate the same local point on the card and the pedicel, even in
+// shadow passes. Only the short distance above the socket adds flex.
+vec3 thicket_sway(mat4 model, vec3 p) {
+	float weight = 0.04 * smoothstep(0.0, 0.92, p.y);
+	return wind_offset(model, p, weight, wind_response, wind_stiffness);
+}
 #endif
 
 void vertex() {
 #ifdef TREE_FOLIAGE
-	// UV2.x = 4 is exclusive to canopy cards. Unbound CUSTOM0.w can be 1.
+	// UV2.x = 4 for canopy cards, 5 for thicket socket cards.
 	card_width = UV2.x > 3.5 ? CUSTOM0.w : 0.0;
 	if (card_width > 0.0) {
 		vec3 center = CUSTOM0.xyz;
+		bool socket_card = UV2.x > 4.5 && INSTANCE_CUSTOM.x >= 0.0;
+		if (socket_card) { center += thicket_sway(MODEL_MATRIX, center); }
 		card_view = (MODELVIEW_MATRIX * vec4(center, 1.0)).xyz;
 		float width = card_width * length(MODEL_MATRIX[0].xyz);
 		vec2 offset = UV - 0.5;
 		// Pine cards reuse needle tiles 6/7 as 8/9 with a flatter, outward fan.
 		bool pine = UV2.y > 7.5;
+		bool willow = UV2.y > 1.5 && UV2.y < 3.5 && UV2.x < 4.5;
+		if (willow) {
+			offset.y *= 0.48;
+			vec3 anchor = MODEL_MATRIX[3].xyz;
+			vec3 sway = wind_displacement(anchor.xz, center.y, COLOR.a, 0.85, 0.26);
+			card_view += mat3(VIEW_MATRIX) * sway;
+			center += transpose(mat3(MODEL_MATRIX)) * sway / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
+		}
 		if (pine) { offset.y *= pine_aspect; }
 		vec3 shift = vec3(0.0);
 		if (IN_SHADOW_PASS) {
@@ -52,8 +73,9 @@ void vertex() {
 				shift = -toward * min(1.0, 0.30 * sqrt(max(0.0, 1.0 - c*c)) / c);
 			}
 		} else {
-			float seed = fract(dot(center, vec3(5.37, 3.11, 7.19)));
+			float seed = fract(dot(CUSTOM0.xyz, vec3(5.37, 3.11, 7.19)));
 			float rest = (seed - 0.5) * 1.6;
+			if (willow) { rest = PI + rest * mix(1.35, 0.13, smoothstep(0.0, 0.28, COLOR.a)); }
 			if (pine) {
 				vec3 radial = vec3(center.x, 0.0, center.z);
 				float lateral = (MODELVIEW_NORMAL_MATRIX * radial).x;
@@ -63,13 +85,20 @@ void vertex() {
 			vec2 world = (MODEL_MATRIX * vec4(center, 1.0)).xz;
 			float air = clamp(length(moving_air(world)) / 4.0, 0.0, 1.0);
 			float swing = air * radians(7.0) * sin((weather_wind.w + seed) * TAU * 0.3);
+			if (willow) { swing *= 0.12 + COLOR.a * 0.64; }
 			vec2 axis = vec2(sin(rest + swing), cos(rest + swing));
-			offset = axis * UV.x + vec2(-axis.y, axis.x) * offset.y - vec2(sin(rest), cos(rest)) * 0.5;
+			vec2 pivot = socket_card ? axis : vec2(sin(rest), cos(rest));
+			offset = axis * UV.x + vec2(-axis.y, axis.x) * offset.y - pivot * 0.5;
 		}
 		// Tree placements use a uniform scale. Rotate back without a per-vertex inverse.
 		VERTEX = center + transpose(mat3(MODELVIEW_MATRIX)) * (vec3(offset, 0.0) + shift)
 				* card_width / length(MODEL_MATRIX[0].xyz);
 	} else {
+	bool blossom = UV2.x < -0.5;
+	// A single bit selects the alternate position for this whole blossom.
+	if (blossom && INSTANCE_CUSTOM.x >= 0.0 && (int(INSTANCE_CUSTOM.x) & int(CUSTOM0.w)) != 0) {
+		VERTEX += CUSTOM0.xyz;
+	}
 #endif
 	blade_height = VERTEX.y;
 	leaf_anchor = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
@@ -85,6 +114,17 @@ void vertex() {
 		// Only grass leaves stubble. The crown has burnt away by touchdown.
 		VERTEX *= vec3(1.0, 0.24, 1.0) * is_grass;
 	}
+#ifdef TREE_FOLIAGE
+	// Collapse optional blossoms before wind in both camera and shadow passes.
+	if (blossom) {
+		instance_scale = 1.0;
+		if (INSTANCE_CUSTOM.x < 0.0) {
+			VERTEX = vec3(0.0);
+		} else {
+			VERTEX += thicket_sway(MODEL_MATRIX, VERTEX);
+		}
+	} else
+#endif
 	if (!distant_crown && weather_submerged < 0.5 && condition < 2.5) {
 		if (UV2.x > 1.5) {
 			// Pin the base of each spray to the moving twig.
@@ -96,6 +136,14 @@ void vertex() {
 		} else {
 			VERTEX += wind_offset(MODEL_MATRIX, VERTEX, foliage_weight(VERTEX.y, length(VERTEX.xz), is_grass),
 					wind_response, wind_stiffness);
+#ifndef TREE_FOLIAGE
+			if (is_grass > 0.5) {
+				mat3 basis = mat3(MODEL_MATRIX);
+				vec3 world_blade = basis * VERTEX;
+				vec3 bent = bend_grass(MODEL_MATRIX[3].xyz, world_blade);
+				VERTEX += inverse(basis) * (bent - world_blade);
+			}
+#endif
 		}
 	}
 #ifdef TREE_FOLIAGE
@@ -106,15 +154,20 @@ void vertex() {
 void fragment() {
 #ifdef TREE_FOLIAGE
 	if (card_width > 0.0) {
-		vec2 atlas = vec2((UV.x + mod(UV2.y, 2.0)) * 0.5, UV.y);
-		float mask = UV2.y > 5.5 ? texture(pine_needles, atlas).a :
-				texture(oak_sprays, atlas * vec2(1.0, 2.0/3.0)).a;
+		// Interpolation can put tile 6 just below 6. Modulo would select the transparent atlas edge.
+		float tile = round(UV2.y);
+		vec2 atlas = vec2((UV.x + mod(tile, 2.0)) * 0.5, UV.y);
+		bool willow = tile >= 2.0 && tile <= 3.0 && UV2.x < 4.5;
+		vec4 spray = willow ? texture(willow_sprays, atlas, -0.4) :
+				(tile >= 6.0 ? texture(pine_needles, atlas) : texture(oak_sprays, atlas * vec2(1.0, 2.0/3.0)));
+		float mask = spray.a;
 		vec3 pos = (INV_VIEW_MATRIX * vec4(card_view, 1.0)).xyz;
-		if (mask < 0.50 || outside_shore_mirror(CAMERA_VISIBLE_LAYERS, pos.y)) { discard; }
+		if (mask < (willow ? 0.34 : 0.50) || outside_shore_mirror(CAMERA_VISIBLE_LAYERS, pos.y)) { discard; }
 		if (!FRONT_FACING) { NORMAL = -NORMAL; }
 		LIGHT_VERTEX = card_view;
 		vec2 wet = surface_history(pos, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y), pos.xz);
 		vec3 tint = COLOR.rgb * mix(albedo_scale_dry, albedo_scale_wet, wet.x);
+		if (willow) { tint *= 0.46 + spray.r * 0.78; }
 		ALBEDO = snowy_color(tint, wet.y) * cloud_transmission(pos);
 		ROUGHNESS = mix(roughness_dry, roughness_wet, wet.x);
 		SPECULAR = 0.0;
@@ -131,6 +184,13 @@ void fragment() {
 	float blade = step(0.0, UV.x);
 	float pattern = 0.94 + midrib * 0.37 + edge * 0.24 + veins * 0.045;
 	vec3 base = COLOR.rgb * instance_scale * mix(1.35, pattern, blade);
+#ifndef TREE_FOLIAGE
+	// Meadow blades share the tuft's upward normals on both sides.
+	if (UV.y < -0.5) {
+		if (!FRONT_FACING) { NORMAL = -NORMAL; }
+		base = COLOR.rgb * instance_scale;
+	}
+#endif
 	float transmission = 0.0;
 	if (UV2.x > 1.5 && UV2.y < 7.5) {
 		vec4 spray;
@@ -215,8 +275,6 @@ void fragment() {
 		ROUGHNESS = mix(0.42, 0.22, max(root, glaze));
 		ALBEDO *= 1.0 - 0.16 * glaze;
 		SPECULAR = 0.66;
-		float bead = smoothstep(0.75, 0.98, sin(43.0 * blade_height + UV.y * 2.0));
-		EMISSION = vec3(0.11, 0.21, 0.24) * (0.21 + edge + bead * 1.4) * root * blade * is_grass;
 	}
 	// Leave the basal colour and glints readable, including after a short shower.
 	if (condition < 1.5) {

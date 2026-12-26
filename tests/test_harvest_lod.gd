@@ -68,7 +68,29 @@ func _check_surfaces(mesh: ArrayMesh, slots: Array) -> void:
 		_check(present.has(slot), "Lost Blender surface " + str(slot))
 
 
+func _check_oil_plant() -> void:
+	var oil := Plant.new()
+	if not oil.setup("plant_oil_fruit"):
+		_check(false, "Missing oil plant")
+		oil.free()
+		return
+	var budgets := [12000, 5000, 1800, 450]
+	var high = load(Plant.HIGH % "plant_oil_fruit")
+	var previous := 1000000
+	for level in 4:
+		oil.select_level(level)
+		var faces := _triangles(oil.base.mesh)
+		_check(faces > 0 and faces < previous and faces <= budgets[level], "Oil plant LOD budget")
+		_check(oil.base.mesh.get_aabb().end.y > 2.0, "Oil canopy must stay above grass")
+		if level == 0:
+			_check_surfaces(oil.base.mesh, [0, 2, 6])
+			_check(faces == _triangles(high.bases[0]), "Oil plant near mesh matches the bake")
+		previous = faces
+	oil.free()
+
+
 func _run() -> void:
+	_check_oil_plant()
 	var args := OS.get_cmdline_user_args()
 	var view := SubViewport.new()
 	view.size = Vector2i(1600, 400)

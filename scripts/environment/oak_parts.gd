@@ -87,7 +87,7 @@ func build(entry: Dictionary, seed_value: int, _index: int) -> Dictionary:
 		Vector3(-0.35 * lean, 0.65 * _height, -0.39 * lean),
 		Vector3(-0.24 * lean, 0.76 * _height, 0.08 * lean),
 		Vector3(0.22 * lean, 0.88 * _height, 0.23 * lean)])
-	_sweep("bark", spine, [1.65, 1.43, 0.98, 0.91, 0.8, 0.63, 0.46, 0.28, 0.045], 0.31)
+	_sweep("bark", spine, [1.75, 1.57, 1.08, 0.96, 0.8, 0.63, 0.46, 0.28, 0.045], 0.31)
 	_roots(spine)
 	var count := mini(int(s.branches), 9)
 	for i in count:
@@ -148,8 +148,8 @@ func _sweep(id: String, path: PackedVector3Array, widths: Array, twist: float) -
 			var theta := atan2(p.z, p.x)
 			flute += 0.07 * cos(6 * theta + p.y * 5) * (1.0 - smoothstep(0.0, 0.45, p.y))
 		return frames[p.y] * Vector3(p.x * flute, 0, p.z * flute)
-	var shadow := Color("70462f").srgb_to_linear()
-	var ridge := Color("cf915f").srgb_to_linear()
+	var shadow := Color(TIMBER.oak.dark).srgb_to_linear()
+	var ridge := Color(TIMBER.oak.light).srgb_to_linear()
 	var moss := SHADE.lerp(MOSS, 0.41).srgb_to_linear()
 	var paint := func(p: Vector3) -> Color:
 		var groove := smoothstep(0.885, 1.053, Vector2(p.x, p.z).length())
@@ -161,19 +161,19 @@ func _sweep(id: String, path: PackedVector3Array, widths: Array, twist: float) -
 	var length := 0.0
 	for i in last:
 		length += path[i].distance_to(path[i + 1])
-	_surfaces[0].set_uv2(Vector2(2.0, length))
+	_surfaces[0].set_uv2(Vector2(TIMBER.oak.tag if id in ["bark", "root"] else 2.0, length))
 	_add(id, deform, paint, 0.76, 0.57 if id in ["bark", "limb", "root"] else 0.14)
 
 
 func _roots(spine: PackedVector3Array) -> void:
 	for i in 6:
 		var turn := Basis(Vector3.UP, i * TAU / 6.0 + _rng.randf_range(-0.21, 0.21))
-		var run := turn.x * _radius * _rng.randf_range(2.35, 3.15)
+		var run := turn.x * _radius * _rng.randf_range(2.65, 3.65)
 		var bend := turn.z * _rng.randf_range(-0.095, 0.095)
 		var heel := _along(spine, 0.19) + run * 0.19
 		var path := PackedVector3Array([heel, run * 0.49 + Vector3.UP * 0.13,
 				run * 0.74 + bend, run + bend * 0.6 - Vector3.UP * 0.14])
-		_sweep("root", path, [0.46, 0.44, 0.31, 0.08], 0.25)
+		_sweep("root", path, [0.53, 0.48, 0.30, 0.08], 0.25)
 
 
 func _bough(start: Vector3, angle: float, reach: float, rise: float, tier: float) -> void:

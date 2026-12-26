@@ -40,12 +40,18 @@ owner_files:
   - scripts/environment/woodland_crown.gd
   - tests/test_world_occlusion.gd
   - scripts/pcg/valley_cover.gd
+  - scripts/pcg/mainland/ecology.gd
+  - scripts/pcg/meadow_clearance.gd
   - scripts/pcg/wildlife_plan.gd
   - scripts/pcg/valley_wildlife.gd
   - data/valley_wildlife.json
   - tests/test_wildlife_plan.gd
   - tests/test_wildlife.gd
   - scripts/pcg/valley_flora.gd
+  - scripts/pcg/valley_shrub.gd
+  - scripts/pcg/wildflower.gd
+  - scripts/pcg/shrub_leaf_cluster.gd
+  - scripts/pcg/shrub_leaf_detail.gd
   - scripts/pcg/valley_kit.gd
   - scripts/pcg/valley_craft.gd
   - scripts/pcg/valley_key.gd
@@ -168,6 +174,8 @@ Run `./verify.ps1 poi_regions island_playground outpost` to check seed isolation
 
 ### River valley
 
+On the mainland, [ecology](../../scripts/pcg/mainland/ecology.gd) samples the open coast, nearby low banks, higher slopes and woodland density. Meadow fills the gaps. The [cover pass](../../scripts/pcg/valley_cover.gd) uses these influences before checking clearance. Keep the original stream draws so road plots stay in place. Up to two existing dry plots can grow oil fruit, one near the coast and one at a slope transition. The opening 12 m stays exempt from redistribution. See the [route trial](../design/world/island-ecology.md).
+
 [Village](../../scripts/pcg/valley_village.gd) and [landmark](../../scripts/pcg/valley_landmark.gd) lots use [shared building and room recipes](../../scripts/pcg/settlement_buildings.gd). Preserve the croft's thatch and pantry, crossed logs in the timber settlement, blind party walls and roof studios at the pottery, the mine headframe and the port's stepped gables. Keep the mill's depressed channel open beneath the granary. The kitchen counter supports supplies at 0.79 m and the low side opening admits Water while the front door is locked. Check the normal schedule separately with `mill_croft`.
 
 #### Wildlife and visibility
@@ -212,7 +220,11 @@ Each site has two loose supplies. Use E beside them, including on top of the tim
 
 In play, the mainland ground uses 0.5, 1 and 2 metre grids. Every tile keeps its full border and collision height map. Mainland trees select by projected crown height with nominal cuts at 180, 85, 42 and 18 pixels and a 9% margin. Cells batch matching meshes. At 18–42 px a solid core carries sparse cutout oak sprays or tapered pine fans in the same mesh. Below 18 px only solid clusters remain. Both share foliage pigment, weather and mirror clipping. Trunk contacts stay on the original nodes. Hedges thin by whole clumps. Distant settlement houses drop small fittings while retaining structural pieces and contacts.
 
-In play, look for ripe sunberries and chia beside the first junction outside the mainland cave or near the valley landing. Follow the lanes for grain on open ground and mushrooms with mycelium in woodland. E gathers one item. Each wild plant regrows after its last item leaves the plant, independently of the island berry quota. The editor reserves the spots and play adds the harvest.
+In play, look for ripe sunberries and chia beside the first junction outside the mainland cave or near the valley landing. Look for berries on open ground, chia along wet margins and mushrooms with mycelium in woodland. Mushrooms require woodland habitat and a final tree crown footprint. Plot masks keep the meadow clear. Other woodland slots grow berries. The footprint approximates shade independently of time of day. Wild plants root directly in terrain with a small grass clearance. Their visible yields follow local ground heights while their pickup anchors stay fixed. Grain comes from human settlements. Wild plots never grow wheat. E gathers one item. Each wild plant regrows after its last item leaves the plant, independently of the island berry quota. The editor reserves the spots and play adds the harvest.
+
+Mainland grass uses a shared 0.8 m grid. Zero alpha excludes blades, otherwise growth is `2 - alpha`. Shade, bank height, altitude and grade reduce height and density. Between 12 and 22 m the terrain takes over the grass pattern as blades shrink.
+
+Short grass tapers along workyards and road shoulders using the terrain’s interpolated road weight. Church walls and steps keep a 1 m margin. Signposts and piers clear their bases and decks. Trees and shrubs still respect the full reservations.
 
 #### Wayfinding and signs
 

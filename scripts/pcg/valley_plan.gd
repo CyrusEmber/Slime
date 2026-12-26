@@ -18,6 +18,8 @@ const Mainland := preload("res://scripts/pcg/mainland/plan.gd")
 
 var mainland: Mainland
 var terrain_seed: int
+var _richness := FastNoiseLite.new()
+var meadow_patches := FastNoiseLite.new()
 var field: Field
 var sites: Array[Dictionary] = []
 var routes: Routes
@@ -27,6 +29,15 @@ var _inputs: Array = []
 
 func _init(value: int) -> void:
 	terrain_seed = value
+	_richness.seed = value
+	_richness.frequency = 0.016
+	_richness.fractal_octaves = 2
+	meadow_patches.seed = stream("meadow").randi()
+	meadow_patches.frequency = 0.25
+
+
+func richness(at: Vector2) -> float:
+	return smoothstep(-0.45, 0.45, _richness.get_noise_2d(at.x, at.y))
 
 
 func settings() -> Dictionary:
@@ -216,11 +227,15 @@ func reserved(at: Vector2, low_cover := false) -> bool:
 		for area in mainland.canopy_clearance:
 			if area.has_point(at):
 				return true
+	if routes and routes.reserved(at):
+		return true
+	return field.track[Field.nearest(at)] > 0.01 or site_reserved(at)
+
+
+func site_reserved(at: Vector2) -> bool:
 	for site in sites:
 		if site.bounds.grow(1.0).has_point(at):
 			return true
 		if site.has("pier") and site.pier.has_point(at):
 			return true
-	if routes and routes.reserved(at):
-		return true
-	return field.track[Field.nearest(at)] > 0.01
+	return false

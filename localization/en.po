@@ -1303,6 +1303,18 @@ msgstr "ShadowLod"
 msgid "Shadows"
 msgstr "Shadows"
 
+msgid "Grass  Low"
+msgstr "Grass  Low"
+
+msgid "Grass  Medium"
+msgstr "Grass  Medium"
+
+msgid "Grass  High"
+msgstr "Grass  High"
+
+msgid "Low grows grass in patches. Medium covers the meadow evenly. High keeps full density and moving grass shadows when shadows are enabled."
+msgstr "Low grows grass in patches. Medium covers the meadow evenly. High keeps full density and moving grass shadows when shadows are enabled."
+
 msgid "Shadows  Balanced"
 msgstr "Shadows  Balanced"
 

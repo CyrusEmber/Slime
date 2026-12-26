@@ -13,7 +13,38 @@ uniform vec2 swash_center = vec2(0.0);
 uniform float swash_width = 0.0;
 uniform float roughness_dry = 0.93;
 uniform float roughness_wet = 0.24;
+#ifndef MEADOW_ROOT_PERIOD
+#define MEADOW_ROOT_PERIOD 16.0
+#endif
+uniform sampler2D root_shadow : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray cover_grid : filter_nearest, repeat_disable;
+uniform sampler2D rock_distance : filter_linear, repeat_disable, hint_default_white;
+uniform vec4 rock_bounds = vec4(0.0);
+// 2 m tile, stored as data: palette RGB + AO, then signed normal XZ + roughness + litter mask.
+uniform sampler2DArray litter : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float root_shade : hint_range(0.0, 1.0) = 1.0;
+uniform float soil_amount : hint_range(0.0, 1.0) = 1.0;
+uniform float litter_amount : hint_range(0.0, 1.0) = 1.0;
+uniform float litter_relief : hint_range(0.0, 1.0) = 0.72;
 varying vec3 world_pos;
+
+// Filter blade coverage across tile seams, including thinning on banks and slopes.
+float covered(ivec2 cell, int width, int side) {
+	cell = clamp(cell, ivec2(0), ivec2(width * side - 1));
+	ivec2 tile = cell / width;
+	float sample_a = texelFetch(cover_grid, ivec3(cell % width, tile.y * side + tile.x), 0).a;
+	return step(0.5, sample_a) * (2.0 - sample_a);
+}
+
+float meadow_cover(vec2 uv) {
+	ivec3 size = textureSize(cover_grid, 0);
+	int side = int(sqrt(float(size.z)));
+	vec2 grid = uv * float(size.x * side) - 0.5;
+	ivec2 i = ivec2(floor(grid));
+	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(grid));
+	return mix(mix(covered(i, size.x, side), covered(i + ivec2(1, 0), size.x, side), f.x),
+			mix(covered(i + ivec2(0, 1), size.x, side), covered(i + ivec2(1), size.x, side), f.x), f.y);
+}
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -41,8 +72,10 @@ void fragment() {
 	float y = height + 0.12 * (clumps - 0.5) + 0.19 * (field - 0.5);
 	// The four channels encode the path, canopy, fresh water and lane distance.
 	float shade = smoothstep(0.24, 0.96, COLOR.g + (field - 0.5) * 0.25);
-	vec3 meadow = mix(vec3(0.60, 0.65, 0.35), vec3(0.28, 0.40, 0.21), shade);
-	meadow *= 0.80 + 0.32 * tuft + 0.15 * (field - 0.5);
+	// Group the grass into broad washes. Keep fine marks local to each patch.
+	float wash = smoothstep(0.24, 0.78, field + 0.20 * (clumps - 0.5));
+	vec3 meadow = mix(vec3(0.40, 0.58, 0.27), vec3(0.24, 0.37, 0.15), shade + (1.0 - shade) * 0.38 * (1.0 - wash));
+	meadow *= 0.90 + 0.055 * wash + 0.11 * tuft;
 	vec3 strand = mix(vec3(0.85, 0.70, 0.51), vec3(0.59, 0.55, 0.36), COLOR.b);
 	vec3 bed = mix(vec3(0.32, 0.44, 0.46), vec3(0.54, 0.60, 0.56), smoothstep(-2.0, -0.43, y));
 	vec3 base = mix(bed, strand, smoothstep(-0.49, 0.08, y));
@@ -83,6 +116,43 @@ void fragment() {
 		relief = mix(relief, bevel * (0.005 + 0.003 * variation), paving * path);
 	}
 	base = mix(base, earth, path * smoothstep(0.03, 0.39, height));
+	vec2 litter_slope = vec2(0.0);
+	float dry_roughness = roughness_dry - 0.19 * paving * path;
+	float camera_distance = distance(world_pos, CAMERA_POSITION_WORLD);
+	float near_field = 1.0 - smoothstep(8.0, 19.0, camera_distance);
+	float far_field = smoothstep(12.0, 22.0, camera_distance) * (1.0 - smoothstep(50.0, 90.0, camera_distance));
+	// Capture derivatives before branching. Keep the shore, paths and cliffs clear.
+	vec2 dx = dFdx(p), dz = dFdy(p);
+	if (rock_bounds.z > 0.0 && near_field + far_field > 0.0) {
+		vec2 uv = (p - rock_bounds.xy) / rock_bounds.z;
+		float cover = meadow_cover(uv) * (1.0 - max(path, scree))
+				* smoothstep(0.30, 0.80, height);
+		// Take over the grass silhouette with patches of light and shade on the terrain.
+		float distant = far_field * cover;
+		base = mix(base, meadow * (0.79 + 0.23 * wash + 0.14 * tuft), distant);
+		relief += distant * (0.011 * clumps + 0.008 * tuft);
+		if (near_field > 0.0) {
+			cover *= near_field;
+			float gap = textureLod(rock_distance, uv, 0.0).r * rock_bounds.w;
+			float edge = 1.0 - smoothstep(0.04, 0.48, gap + (clumps - 0.5) * 0.22 + (grain - 0.5) * 0.16);
+			float contact = textureGrad(root_shadow, p / MEADOW_ROOT_PERIOD, dx / MEADOW_ROOT_PERIOD, dz / MEADOW_ROOT_PERIOD).r;
+			vec4 pigment = textureGrad(litter, vec3(p * 0.5, 0.0), dx * 0.5, dz * 0.5);
+			vec4 material = textureGrad(litter, vec3(p * 0.5, 1.0), dx * 0.5, dz * 0.5);
+			float debris = cover * litter_amount;
+			float soil = edge * soil_amount * cover * (0.88 - 0.44 * material.a);
+			base = mix(base, vec3(0.34, 0.315, 0.20) * (0.85 + 0.25 * tuft), soil);
+			base = mix(base, pigment.rgb * (1.0 - 0.29 * shade), debris * material.a * 0.82);
+			base *= mix(1.0, pigment.a, debris * 0.52);
+			// Separate the individual footprint from the softer surrounding tuft.
+			float density = textureLod(root_shadow, p / MEADOW_ROOT_PERIOD, 2.0).r;
+			float nearby = smoothstep(0.22, 0.56, density);
+			float roots = smoothstep(0.02, 0.17, gap);
+			float footprint = 0.32 * contact + (0.065 + 0.15 * nearby) * (1.0 - smoothstep(0.012, 0.045, pixel));
+			base *= 1.0 - cover * root_shade * (0.045 + roots * footprint);
+			litter_slope = (material.rg * 2.0 - 1.0) * litter_relief * cover;
+			dry_roughness = mix(dry_roughness, material.b, debris);
+		}
+	}
 
 	vec2 surface = surface_history(world_pos, up, world_pos.xz);
 	float wet = max(1.0 - smoothstep(0.02, 0.22, height), surface.x);
@@ -102,11 +172,13 @@ void fragment() {
 	float det = dot(dFdx(VERTEX), u);
 	vec3 slope = (dFdx(relief) * u + dFdy(relief) * v) * sign(det) / max(abs(det), 1e-8);
 	slope *= inversesqrt(1.0 + 16.0 * dot(slope, slope));
+	vec3 tilt = mat3(VIEW_MATRIX) * vec3(litter_slope.x, 0.0, litter_slope.y);
+	slope -= tilt - NORMAL * dot(NORMAL, tilt);
 	float detail = smoothstep(0.14, 0.58, height) * (1.0 - smoothstep(0.025, 0.12, pixel));
 	NORMAL = normalize(NORMAL - slope * detail * (1.0 - surface.y) * (1.0 - 0.58 * wet));
 	vec3 albedo = pow(base, vec3(2.2)) * (0.93 + 0.14 * grain) * (1.0 - 0.32 * wet);
 	ALBEDO = snowy_color(albedo, surface.y) * cloud_transmission(world_pos);
-	ROUGHNESS = mix(mix(roughness_dry - 0.19 * paving * path, roughness_wet, wet), 0.89, surface.y);
+	ROUGHNESS = mix(mix(dry_roughness, roughness_wet, wet), 0.89, surface.y);
 	SPECULAR = mix(0.22, 0.55, wet * (1.0 - surface.y));
 	EMISSION = gel_focus(world_pos, up, ALBEDO);
 	rain_film(world_pos, world_pos, 1.0, surface, mix(0.54, 1.0, path), relief * 16.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);

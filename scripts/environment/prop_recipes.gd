@@ -60,14 +60,21 @@ func configure(entries: Variant, library: MaterialLibrary, forest := false) -> b
 	for id: String in entries:
 		var entry: Dictionary = entries[id]
 		var recipe_variants: Array[Array] = []
-		if entry.kind == "tree" and entry.shape.type == "pine":
+		if entry.kind == "tree" and entry.shape.type in ["pine", "shore_pine"]:
 			var foliage := library.get_material(entry.materials.crown)
-			if forest:
+			if forest and entry.shape.type == "pine":
 				foliage.set_shader_parameter(&"pine_aspect", entry.shape.get("needle_aspect", 0.57))
 			if not foliage.has_meta(&"needle_atlas"):
 				var atlas := preload("res://scripts/environment/woodland_crown.gd").needle_atlas()
 				foliage.set_shader_parameter(&"pine_needles", atlas)
 				foliage.set_meta(&"needle_atlas", atlas)
+		elif entry.kind == "tree" and entry.shape.type == "willow":
+			var foliage := library.get_material(entry.materials.crown)
+			if not foliage.has_meta(&"willow_atlas"):
+				var image := preload("res://scripts/environment/woodland_crown.gd").willow_atlas()
+				var atlas := ImageTexture.create_from_image(image)
+				foliage.set_shader_parameter(&"willow_sprays", atlas)
+				foliage.set_meta(&"willow_atlas", atlas)
 		elif entry.kind == "tree" and entry.shape.type == "oak":
 			var foliage := library.get_material(entry.materials.crown)
 			foliage.set_shader_parameter(&"oak_sprays", OakParts.SPRAYS)

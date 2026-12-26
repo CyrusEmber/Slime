@@ -44,6 +44,18 @@ func _run() -> void:
 			and sun.shadow_enabled and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 			and sun.directional_shadow_max_distance == 30.0 and not FileAccess.file_exists(path))
 	var scale := row.get_node("RenderScale") as OptionButton
+	var grass := row.get_node("GrassQuality") as OptionButton
+	_check("grass_default", grass.selected == Rig.Grass.HIGH)
+	_choose(grass, Rig.Grass.LOW)
+	_check("grass_low", rig.grass_quality == Rig.Grass.LOW)
+	_choose(grass, Rig.Grass.MEDIUM)
+	_check("grass_medium", rig.grass_quality == Rig.Grass.MEDIUM)
+	var previous_locale := TranslationServer.get_locale()
+	for locale in ["zh_CN", "en"]:
+		TranslationServer.set_locale(locale)
+		_check("grass_language_" + locale, grass.selected == Rig.Grass.MEDIUM
+				and grass.tr(grass.get_item_text(1)) == ("草地  中" if locale == "zh_CN" else "Grass  Medium"))
+	TranslationServer.set_locale(previous_locale)
 	var shadows := row.get_node("Shadows") as OptionButton
 	var denoise := row.get_node("SunDenoise") as OptionButton
 	_check("sun_default_off", denoise.selected == 0)
@@ -132,12 +144,14 @@ func _run() -> void:
 	_check("gel_saved_on", saved.get_value("graphics", "SlimeSSR") == 1)
 	_check("sun_saved_on", saved.get_value("graphics", "SunDenoise") == 1)
 	_check("wet_scene_saved", saved.get_value("graphics", "WetSSR") == 2)
+	_check("grass_saved", saved.get_value("graphics", "GrassQuality") == 1)
 	saved.set_value("graphics", "RayShadows", 1)
 	_check("save_request", saved.save(path) == OK)
 	row = Graphics.new()
 	view.add_child(row)
 	row.profile_path = path
 	row.setup(rig)
+	_check("grass_restore", row.get_node("GrassQuality").selected == 1 and rig.grass_quality == 1)
 	_check("rt_restore_support", row.get_node("RayShadows").selected == int(not row.get_node("RayShadows").disabled))
 	slime_ssr = row.get_node("SlimeSSR")
 	_check("gel_restored", slime_ssr.selected == 1)
