@@ -33,6 +33,10 @@ var _play_view: Viewport
 var _previous_occlusion := false
 
 
+func _apply_grass_quality(quality: int) -> void:
+	cover.set_grass_quality(quality)
+
+
 func _exit_tree() -> void:
 	_sync_occlusion(false)
 
@@ -145,6 +149,11 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 			weather_cover.append_array(layer.weather_cover)
 	var cover_start := Time.get_ticks_usec()
 	await cover.sync(plan, cells, island._material_library, playable, dirty, scheduler)
+	var rig := island.get_node_or_null("WeatherRig")
+	if rig and rig.has_signal(&"grass_quality_changed"):
+		if not rig.is_connected(&"grass_quality_changed", _apply_grass_quality):
+			rig.connect(&"grass_quality_changed", _apply_grass_quality)
+		_apply_grass_quality(rig.grass_quality)
 	LoadTimes.mark("valley.cover_with_yields", cover_start)
 	wildlife.sync(island, plan, cells, cover.harvest, playable)
 	if playable and rebuild:

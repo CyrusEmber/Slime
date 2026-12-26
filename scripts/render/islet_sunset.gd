@@ -1,6 +1,9 @@
 extends Node3D
 
+signal grass_quality_changed(quality: int)
+
 enum Shadows { OFF, LOW, BALANCED, HIGH }
+enum Grass { LOW, MEDIUM, HIGH }
 
 const LOCAL_LIMITS := [0, 0, 2, 4]
 const GEL_LAYER := 1 << 17
@@ -18,6 +21,11 @@ var _street_ripples: StreetRipples
 var _wet_player: WetPlayer
 var _wet_player_requested := false
 var _shadow_limit := 4
+var grass_quality := Grass.HIGH:
+	set(value):
+		if grass_quality != value:
+			grass_quality = value
+			grass_quality_changed.emit(value)
 var _reflect_requested := false
 var _reflections: ReflectionScene
 var _night := 0.0

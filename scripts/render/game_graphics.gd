@@ -12,6 +12,7 @@ var _rig: Rig
 var _scale := OptionButton.new()
 var _msaa := OptionButton.new()
 var _shadows := OptionButton.new()
+var _grass := OptionButton.new()
 var _sun_denoise := OptionButton.new()
 var _sun_history: RefCounted
 var _indirect := OptionButton.new()
@@ -56,6 +57,10 @@ func setup(rig: Rig) -> void:
 	_wet_ssr.add_item("场景+胶体")
 	_wet_ssr.add_item("场景 SSR")
 	_wet_ssr.add_item("场景+胶体+探针")
+	_option(_grass, "GrassQuality", "Low grows grass in patches. Medium covers the meadow evenly. High keeps full density and moving grass shadows when shadows are enabled.")
+	_grass.add_item("Grass  Low")
+	_grass.add_item("Grass  Medium")
+	_grass.add_item("Grass  High")
 	if not preload("res://scripts/render/lamp_visibility.gd").supported():
 		_ray.disabled = true
 		_ray.tooltip_text = "当前设备或图形后端不支持硬件光追管线。"
@@ -78,6 +83,7 @@ func setup(rig: Rig) -> void:
 		_restore(config, _ray, 0)
 	_restore(config, _slime_ssr, 0)
 	_restore(config, _wet_ssr, 1)
+	_restore(config, _grass, Rig.Grass.HIGH)
 
 
 func _option(button: OptionButton, id: String, hint: String) -> void:
@@ -126,6 +132,8 @@ func _apply(button: OptionButton) -> void:
 		_rig.set_wet_surface_ssr(button.selected != 0, button.selected in [1, 3], button.selected == 3)
 	elif button == _shadows:
 		_rig.set_shadows(button.selected as Rig.Shadows)
+	elif button == _grass:
+		_rig.grass_quality = button.selected as Rig.Grass
 	if button == _shadows or button == _sun_denoise:
 		_sun_denoise.disabled = _sun_history == null or _shadows.selected == Rig.Shadows.OFF
 		if _sun_history:
@@ -137,7 +145,7 @@ func _change(_index: int, button: OptionButton) -> void:
 	_apply(button)
 	Sounds.play_ui(self, "ui_select")
 	var config := ConfigFile.new()
-	for option: OptionButton in [_scale, _msaa, _shadows, _sun_denoise, _indirect, _ray, _slime_ssr, _wet_ssr]:
+	for option: OptionButton in [_scale, _msaa, _shadows, _sun_denoise, _indirect, _ray, _slime_ssr, _wet_ssr, _grass]:
 		config.set_value("graphics", option.name, option.selected)
 	if config.save(profile_path) != OK:
 		push_warning("Could not save graphics settings. Changes apply to this session only.")

@@ -25,6 +25,31 @@ static func recipes() -> Dictionary:
 	return result
 
 
+## GodotGrass 3785bec8 grass_high.obj, with Godot's UV orientation.
+## Copyright (c) 2024 Ethan Truong. See assets/shaders/environment/GodotGrass.LICENSE.txt.
+static func meadow_floor(shadow_only := false) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.BACK)
+	var widths := [0.05, 0.0475, 0.0425, 0.034167, 0.023333]
+	# Retain the last bend near the tip where wind curvature is strongest.
+	# Filtered shadows need only the planted base and wind-driven tip.
+	var rows := [0] if shadow_only else [0, 2, 4]
+	for ring in rows.size():
+		var row: int = rows[ring]
+		for side in 2:
+			st.set_uv(Vector2(side, 1.0 - row * 0.2))
+			st.add_vertex(Vector3((side * 2 - 1) * widths[row], row * 0.15, 0))
+		if ring > 0:
+			for index in [0, 3, 1, 0, 2, 3]:
+				st.add_index((ring - 1) * 2 + index)
+	st.set_uv(Vector2.ZERO)
+	st.add_vertex(Vector3.UP * 0.75)
+	for index in [0, 2, 1]:
+		st.add_index((rows.size() - 1) * 2 + index)
+	return st.commit()
+
+
 ## Four segments with paired pinnae. Keep the entire arch at reduced LOD.
 static func _fern() -> ArrayMesh:
 	var st := SurfaceTool.new()
