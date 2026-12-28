@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="twist"]
+script = ExtResource("variant")
+id = &"twist"
+resource_name = "twist"
+
+[sub_resource type="Resource" id="crook"]
+script = ExtResource("variant")
+id = &"crook"
+resource_name = "crook"
+
+[sub_resource type="Resource" id="low"]
+script = ExtResource("variant")
+id = &"low"
+resource_name = "low"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Chestnut"
+id = "chestnut"
+kind = "tree"
+name_key = "Chestnut"
+traits = {"radius":0.8,"height":8.4,"supports":["stem","limbs"]}
+layer = ""
+variants = [SubResource("twist"), SubResource("crook"), SubResource("low")]

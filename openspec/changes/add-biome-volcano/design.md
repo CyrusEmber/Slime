@@ -4,7 +4,7 @@ Read the cool route between vents and intercept drifting sparks with a water sho
 
 ## Goals / Non-Goals
 
-Make 熔岩火山 recognizable at slime height. Keep three tree entries, three animal species and one monster species. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
+Make 熔岩火山 recognizable at slime height. The named species are initial content. Roster sizes are open. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
 
 ## Decisions
 
@@ -40,7 +40,7 @@ Large ears, grasping feet and folding membranes. Hang, unfold, launch, circle, s
 
 When an impact or flame disturbs a roost, bats leave along a clear cave passage and settle only on supported ceilings after danger passes.
 
-#### Spark spirit (火星精) · sole monster
+#### Spark spirit (火星精) · monster
 
 Floating ember core and short trailing sparks. Bob, orbit heat, gather, dive, rebound, fall dark and rekindle. Fire-form visitors attract the group.
 

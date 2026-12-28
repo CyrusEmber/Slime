@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="crystal"]
+script = ExtResource("variant")
+id = &"crystal"
+resource_name = "crystal"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Crystal jellyfish"
+id = "crystal_jellyfish"
+kind = "monster"
+name_key = "Crystal jellyfish"
+traits = {"radius":3,"height":2.9,"anchor":"core","actions":["pulse","drift","charge","discharge","retract"]}
+layer = "deep"
+variants = [SubResource("crystal")]

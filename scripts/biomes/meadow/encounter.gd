@@ -1,5 +1,7 @@
 extends Node3D
 
+const WorldObject := preload("res://scripts/world/world_object.gd")
+
 const Actor := preload("res://scripts/biomes/meadow/actor.gd")
 const Mushroom := preload("res://scripts/biomes/meadow/bounce_mushroom.gd")
 const Motion := Actor.Motion
@@ -41,18 +43,21 @@ var _to_young := true
 var _forage_scan := 0.0
 
 
-func setup(site: Dictionary, wild: RefCounted, shared: Dictionary, bag: Node) -> void:
+func setup(site: Dictionary, wild: RefCounted, shared: Dictionary, bag: Node,
+		definitions := Survey.BIOME) -> void:
 	name = site.id
 	_bag = bag
 	_ground = wild.ground
 	_trunks = site.trees
-	add_child(cap)
+	WorldObject.mount(self, cap, site.cap)
 	cap.transform = site.cap.transform
 	cap.setup(shared.mushroom, bag != null)
 	for key in site.homes:
 		var actor := Actor.new()
-		add_child(actor)
-		actor.setup(site.homes[key], wild.recipes, _walkable, shared)
+		WorldObject.mount(self, actor, site.homes[key])
+		var home: Dictionary = site.homes[key]
+		var definition := definitions.member(home.definition_id) if home.has("definition_id") else null
+		actor.setup(home, wild.recipes, _walkable, shared, definition)
 		actors[key] = actor
 	if actors.has("rabbit"):
 		burrow = actors.rabbit.home

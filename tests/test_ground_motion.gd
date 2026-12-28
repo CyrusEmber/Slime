@@ -39,7 +39,7 @@ func _straight_route(rate: int) -> bool:
 
 
 func _meadow() -> void:
-	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/meadow_animals.json"))
+	var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	var dt := 1.0 / 60.0
 	for species in ["fawn", "red_squirrel", "hen", "hedgehog", "raccoon", "tortoise"]:
 		var animal := Animal.new()

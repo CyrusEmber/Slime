@@ -20,18 +20,18 @@ The generator SHALL select dry, gently rolling sites outside the coast, wet bank
 - **THEN** their meadow home identifiers, tree transforms and omission reasons agree and no neighboring range claims the same home
 
 ### Requirement: Green meadow tree set
-The biome SHALL provide exactly three representative tree entries (White oak, Apple, Silver birch), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
+The biome SHALL provide the following representative trees (White oak, Apple, Silver birch), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
 
 #### Scenario: Tree contact
 - **WHEN** a player strikes a loaded apple branch twice
 - **THEN** only the attached ripe fruit falls and the branch remains visibly empty until regrowth
 
 ### Requirement: Green meadow species boundary
-The regional roster SHALL register exactly three animal species (Rabbit, Red fox, Sika deer) and exactly one monster species (Bounce mushroom). It SHALL exclude bosses and extra monster variants registered as species.
+The regional roster SHALL register the named animals (Rabbit, Red fox, Sika deer) and the named monster (Bounce mushroom). Additional species are allowed. It SHALL exclude bosses and extra monster variants registered as species.
 
 #### Scenario: Roster inspection
 - **WHEN** the regional manifest is loaded with existing wildlife and player forms
-- **THEN** its three animal keys and sole monster key remain unique, age and coat variants share their parent key and unrelated actors remain available
+- **THEN** all animal and monster keys remain unique, age and coat variants share their parent key and unrelated actors remain available
 
 ### Requirement: Rabbit behavior
 The rabbit SHALL use the following model and motion cues with independent pose state. Reuse the long-eared forager. Sniff, swivel ears, rear, nibble, turn, bound, dive and peek. Familiar feeding may shorten observation without changing flight thresholds. Separate small visitor tunnels from the protected refuge.

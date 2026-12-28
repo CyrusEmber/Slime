@@ -16,7 +16,7 @@ func _check(id: String, passed: bool) -> void:
 
 func _run() -> void:
 	var state := State.new()
-	state.configure(JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json")), "sunset", 0.0)
+	state.configure(preload("res://data/environment/render.tres").to_row(), "sunset", 0.0)
 	_check("default_mean", is_equal_approx(state.wind().x * 3.6, 10.0) and is_zero_approx(state.wind().y))
 	state.adjust({"wind_speed": 8.0, "gust": 0.7})
 	var upwind := state.local_wind(Vector3.ZERO)

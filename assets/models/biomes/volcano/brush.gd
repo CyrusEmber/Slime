@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## Flat-shaded pigment rings in local metres, +Z forward. One mesh per pivot.

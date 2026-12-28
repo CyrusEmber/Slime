@@ -1,3 +1,4 @@
+@tool
 extends RigidBody3D
 
 ## The same physics body and item identity survive every transfer.

@@ -283,8 +283,8 @@ def capture(folder, baseline, shots):
             "source_sha256": source_hash(),
             "reference_sha256": digest(REFERENCE) if REFERENCE.is_file() else None,
             "dirty": bool(git("status", "--porcelain")), "shots": shots or ["all"],
-            "data_hash": "environment=" + digest(ROOT / "data/environment.json")[:8]
-                         + " render=" + digest(ROOT / "data/render.json")[:8]}
+            "data_hash": "environment=" + digest(ROOT / "data/environment/environment.tres")[:8]
+                         + " render=" + digest(ROOT / "data/environment/render.tres")[:8]}
     folder.mkdir(exist_ok=False)
     try:
         run([sys.executable, ROOT / "tools/capture.py", "--script", "res://tools/shoot.gd", "--", folder.name, *shots], "shoot")

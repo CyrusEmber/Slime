@@ -2,6 +2,7 @@ class_name SlimeFormData
 extends Resource
 
 const Item := preload("res://scripts/slime_forms/item_data.gd")
+const Preset := preload("res://scripts/slime_forms/form_preset.gd")
 
 @export var id: String
 @export var display_name: String
@@ -10,7 +11,7 @@ const Item := preload("res://scripts/slime_forms/item_data.gd")
 
 @export_group("Body")
 @export_enum("soft", "rigid") var body_type: String
-@export_file("*.json") var preset_path: String
+@export var preset: Preset
 @export var base_mass_kg := 1.0
 @export var base_relative_density := 1.0
 
@@ -22,11 +23,10 @@ const Item := preload("res://scripts/slime_forms/item_data.gd")
 
 
 func to_row() -> Dictionary:
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(preset_path)) != OK or not json.data is Dictionary:
-		push_error("Invalid slime form preset: " + preset_path)
+	if not preset:
+		push_error("Missing slime form preset for " + id)
 		return {}
-	var row: Dictionary = json.data
+	var row := preset.to_row()
 	row.id = id
 	row.body_type = body_type
 	row.display_name = display_name

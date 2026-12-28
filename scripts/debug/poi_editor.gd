@@ -11,7 +11,7 @@ const COLORS := {"fixed": Palette.MINT, "chance": Color("ffd48c"), "weighted": P
 const WIDTH := 360
 const ANIMAL_NAMES := {
 	"red_fox": "Red fox", "hedgehog": "Hedgehog", "rabbit": "Wild rabbit",
-	"fawn": "Spotted fawn", "red_squirrel": "Red squirrel", "hen": "Hen",
+	"sika_deer": "Spotted fawn", "red_squirrel": "Red squirrel", "hen": "Hen",
 	"tortoise": "Tortoise", "raccoon": "Raccoon",
 }
 

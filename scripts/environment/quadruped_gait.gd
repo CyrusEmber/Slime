@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## All anchors use the actor's parent space, like the PCG height sampler.
@@ -98,7 +99,7 @@ func advance(delta: float, previous: Vector3, at: Vector3, facing: float, turn: 
 			_pivoting = pivot
 			_groups = DIAGONALS if pivot else GROUPS.get(pattern, DIAGONALS)
 			_group = 1 if turn > 0.0 else 0
-	if Leg.Queries.gait and Leg.Queries.simulation and delta > 0.0:
+	if not Engine.is_editor_hint() and Leg.Queries.gait and Leg.Queries.simulation and delta > 0.0:
 		return Leg.Queries.gait.gait_step(self, delta, previous, at, facing, turn, body, ground,
 				bound, curl, fore, hop_phase)
 	var travel := (at - previous) * FLAT

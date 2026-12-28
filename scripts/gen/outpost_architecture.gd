@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## Local metres. Each façade faces +Z. Repeated pieces share an instanced mesh and a weather response.

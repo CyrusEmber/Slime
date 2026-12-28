@@ -22,7 +22,7 @@ func _check(id: String, passed: bool) -> void:
 
 
 func _run() -> void:
-	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Library.CONFIG_PATH))
+	var table: Dictionary = preload(Library.CONFIG_PATH).to_row()
 	var library := Library.new()
 	var accepted := false
 	for invalid in [{"snow_slope": 91}, {"drying_rate": 0}, {"wind_response": "1"},

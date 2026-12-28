@@ -32,10 +32,25 @@ func _run() -> void:
 
 func _roster() -> void:
 	var data := Survey.new().roster
-	_check(data.trees.size() == 3 and data.trees.has_all(["apple", "white_oak", "silver_birch"]), "trees")
-	_check(data.animals.size() == 3 and data.animals.has_all(["rabbit", "red_fox", "sika_deer"])
+	_check(data.trees.has_all(["apple", "white_oak", "silver_birch"]), "trees")
+	_check(data.animals.has_all(["rabbit", "red_fox", "sika_deer"])
 			and data.animals.sika_deer == ["fawn", "adult"], "one slot per species")
-	_check(data.monsters.keys() == ["bounce_mushroom"], "sole monster")
+	_check(data.monsters.has("bounce_mushroom"), "meadow monster")
+	var catalog := preload("res://data/world/catalog.tres")
+	var deer := catalog.get_species(&"sika_deer")
+	_check(catalog.get_species(&"fawn") == null, "age is not a species")
+	var recipes := catalog.meadow_recipes()
+	var young: Dictionary = deer.resolve_recipe(&"fawn")
+	var adult: Dictionary = deer.resolve_recipe(&"adult")
+	_check(young.model == adult.model and young.model.meshes.has("neck"), "shared deer model")
+	_check(young.animation == deer and young.quadruped.lift == deer.lift, "blueprint motion")
+	_check(young.shape.height == 1.32 and young.radius == 0.57, "young inherits recipe")
+	_check(adult.shape.height == 1.82 and adult.radius == 0.75, "adult overrides")
+	_check(young.model_id == "fawn" and adult.model_id == young.model_id, "stable model seed")
+	adult.shape.height = 0.0
+	_check(young.shape.height == recipes.sika_deer.shape.height and young.shape.height == 1.32,
+			"independent shapes")
+	_check(deer.resolve_recipe(&"missing").is_empty(), "reject unknown age")
 	for species in data.trees:
 		var silhouettes := []
 		_check(data.trees[species].size() == 3, "variant count")
@@ -125,6 +140,8 @@ func _field(value: int) -> void:
 				_check(not preview.reject(point).is_empty(), "no foreign home on bank, coast, upland or forest")
 	_check(owners.has(Survey.Field.Habitat.WOODS) and owners.has(Survey.Field.Habitat.MEADOW), "cross a real forest edge")
 	_check(not preview.sites.is_empty() and not preview.omitted.is_empty(), "positive and negative sites")
+	if value == 2485:
+		_blueprints(plan.valley, wild, preview)
 	var occupied := {}
 	for site in preview.sites:
 		_check(site.cap.radius > 2 and site.cap.clearance >= 6, "landing and headroom")
@@ -152,6 +169,47 @@ func _field(value: int) -> void:
 		fixture.free()
 		wild._block(at + Vector2.RIGHT, 1.0)
 		_check(preview.reject(at) == "landing", "rock blocks landing")
+
+
+func _blueprints(valley: Survey.Plan, wild: Survey.Wildlife, original: Survey) -> void:
+	var generated := Survey.new()
+	generated.definitions = Survey.BIOME.duplicate()
+	generated.definitions.animals = Survey.BIOME.animals.duplicate()
+	generated.definitions.trees = Survey.BIOME.trees.duplicate()
+	var deer := generated.definitions.member(&"sika_deer").duplicate()
+	deer.body_id = deer.id
+	deer.id = &"test_deer"
+	deer.stride = 0.92
+	generated.definitions.animals.append(deer)
+	var oak := generated.definitions.member(&"white_oak").duplicate()
+	oak.body_id = oak.id
+	oak.id = &"test_oak"
+	generated.definitions.trees.append(oak)
+	generated.build(valley, wild, {})
+	_check(generated.sites.size() == original.sites.size(), "same site count")
+	var found := {}
+	for i in generated.sites.size():
+		var site := generated.sites[i]
+		var encounter := Meadow.Encounter.new()
+		encounter.setup(site, wild, {"mushroom": Meadow.Models.mushroom()}, null, generated.definitions)
+		for key in site.homes:
+			var home: Dictionary = site.homes[key]
+			if home.has("definition_id"):
+				var actor: Node = encounter.actors[key]
+				var binding: Meadow.WorldObject = Meadow.WorldObject.lookup(actor)
+				_check(binding.query(encounter).definition == deer.id and actor.recipe.stride == 0.92,
+						"generated deer consumes copied blueprint")
+				found[deer.id] = true
+				home.erase("definition_id")
+		for tree in site.trees:
+			if tree.has("definition_id"):
+				_check(Meadow.WorldObject.describe(tree).definition == oak.id, "generated oak")
+				found[oak.id] = true
+				tree.erase("definition_id")
+		_check(site == original.sites[i], "blueprints retain every original placement")
+		encounter.free()
+	_check(found.size() == 2, "new IDs generated: " + str(found.keys()))
+	_check(not Survey.BIOME.member(deer.id), "isolated roster")
 
 
 func _world() -> void:

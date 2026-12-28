@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Black scorpion"
+id = "black_scorpion"
+kind = "animal"
+name_key = "Black scorpion"
+traits = {"zone":"burn","radius":0.65,"height":0.8,"anchor":"feet","stride":0.29,"actions":["walk","threaten","clamp","sting","burrow"]}
+layer = "ground"

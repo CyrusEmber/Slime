@@ -4,7 +4,7 @@ Find a springboard near grazing deer while a fox stalks a rabbit. Use the same t
 
 ## Goals / Non-Goals
 
-Make 青翠草甸 recognizable at slime height. Keep three tree entries, three animal species and one monster species. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
+Make 青翠草甸 recognizable at slime height. The named species are initial content. Roster sizes are open. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
 
 ## Decisions
 
@@ -40,7 +40,7 @@ Retain the spotted fawn. Add an antlered adult with mobile ears. Graze, drink, f
 
 When a light rider clings to the adult and jumps clear, it travels with the deer until release and the next stride no longer drags it.
 
-#### Bounce mushroom (蹦蹦菇) · sole monster
+#### Bounce mushroom (蹦蹦菇) · monster
 
 Broad spotted cap and two springy feet. Breathe, hop, compress under load, launch, wobble upright and hide. Repeated stomps warn with a wobble before a stronger return.
 

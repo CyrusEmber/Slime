@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Rock lizard"
+id = "rock_lizard"
+kind = "animal"
+name_key = "Rock lizard"
+traits = {"zone":"shelf","radius":0.55,"height":0.4,"anchor":"feet","stride":0.36,"actions":["bask","taste","scurry","scale","slip"]}
+layer = "ground"

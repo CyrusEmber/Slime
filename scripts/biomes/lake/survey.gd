@@ -3,14 +3,14 @@ extends RefCounted
 ## Adapter for the unmodified ValleyField. Only this file needs access to the
 ## generator's basin function. A shared sampler can supply the same transects.
 const Field := preload("res://scripts/pcg/valley_field.gd")
-const ROSTER := "res://data/biomes/lake/roster.json"
+const BIOME := preload("res://data/biomes/lake/biome.tres")
 const STEPS := 72
 const OFFSETS := {
 	"lakeside_birch": -2.5, "pond_cypress": 1.0, "lake_shore_pine": -1.5,
 	"swan": 4.0, "pond_turtle": 4.5, "koi": 8.5, "crystal_jellyfish": null,
 }
 
-var roster: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROSTER))
+var roster: Dictionary = BIOME.roster(true)
 var entries := {}
 var _obstacles := {}
 var _rock_at: Callable
@@ -224,6 +224,7 @@ func resolve(rows: Array) -> Dictionary:
 			item.home += "/" + str(index)
 			item.variant = entries[item.species].variants[index]
 		result.records.append(item)
+	BIOME.assign_definitions(result.records, BIOME.placement_options())
 	return result
 
 

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="orange_white"]
+script = ExtResource("variant")
+id = &"orange_white"
+resource_name = "orange_white"
+
+[sub_resource type="Resource" id="red_white"]
+script = ExtResource("variant")
+id = &"red_white"
+resource_name = "red_white"
+
+[sub_resource type="Resource" id="gold"]
+script = ExtResource("variant")
+id = &"gold"
+resource_name = "gold"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Koi"
+id = "koi"
+kind = "animal"
+name_key = "Koi"
+traits = {"radius":2.1,"height":1.4,"anchor":"food","actions":["school","feed","dart","breach"]}
+layer = "school"
+variants = [SubResource("orange_white"), SubResource("red_white"), SubResource("gold")]

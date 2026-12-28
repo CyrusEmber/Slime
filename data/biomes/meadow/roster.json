@@ -7,7 +7,7 @@
   "animals": {
     "rabbit": ["rabbit"],
     "red_fox": ["red_fox"],
-    "sika_deer": ["fawn", "adult"]
+    "sika_deer": {"variants_from_catalog": true}
   },
   "monsters": {"bounce_mushroom": ["spotted"]}
 }

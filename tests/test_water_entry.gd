@@ -17,8 +17,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var cfg: Dictionary = JSON.parse_string(
-			FileAccess.get_file_as_string("res://data/environment.json"))
+	var cfg: Dictionary = preload("res://data/environment/environment.tres").to_row()
 	_water = cfg["water"]
 	_log_settings = cfg["driftwood"]
 	_host = Node3D.new()

@@ -3031,6 +3031,9 @@ msgstr "Hedgehog"
 msgid "Wild rabbit"
 msgstr "Wild rabbit"
 
+msgid "Sika deer"
+msgstr "Sika deer"
+
 msgid "Spotted fawn"
 msgstr "Spotted fawn"
 

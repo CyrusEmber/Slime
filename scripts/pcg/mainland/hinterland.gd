@@ -18,12 +18,16 @@ var _samples := PackedFloat32Array()
 
 func generate(rng: RandomNumberGenerator, field: Field) -> void:
 	_sea = field.water_level
-	center = Vector3(NECK + rng.randi_range(-176, 176), _sea + rng.randf_range(24, 48),
-			rng.randi_range(1940, 2240))
+	var config := preload("res://data/world/mainland.tres")
+	var jitter := config.center_x_jitter_m
+	var elevation := config.elevation_range_m
+	var z_range := config.center_z_range_m
+	center = Vector3(NECK + rng.randi_range(-jitter, jitter), _sea + rng.randf_range(elevation.x, elevation.y),
+			rng.randi_range(z_range.x, z_range.y))
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.randi()
-	noise.frequency = 0.003
-	noise.fractal_octaves = 3
+	noise.frequency = config.relief_frequency
+	noise.fractal_octaves = config.relief_octaves
 	_samples.resize(WIDTH * DEPTH)
 	for row in DEPTH:
 		var z := START + row * PITCH
@@ -35,7 +39,7 @@ func generate(rng: RandomNumberGenerator, field: Field) -> void:
 			var ridge := noise.get_noise_2dv(at)
 			var coast := minf(46 + spread * (730 + 80 * ridge) - absf(x - axis), END - z - 96)
 			var distance := at.distance_to(Vector2(center.x, center.z))
-			var inland := lerpf(2.0, center.y - _sea + ridge * 34, spread)
+			var inland := lerpf(2.0, center.y - _sea + ridge * config.relief_m, spread)
 			var ground := lerpf(Field.DEEP, inland, smoothstep(-38, 32, coast))
 			_samples[row * WIDTH + col] = _sea + lerpf(center.y - _sea - 0.12, ground,
 					smoothstep(625, 760, distance))

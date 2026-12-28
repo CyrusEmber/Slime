@@ -35,7 +35,7 @@ var partial_squeeze := false
 @export_range(0.0, 2.0, 0.05) var landing_absorb_time := 0.3
 
 @export var water_enabled := true
-## Relative to water. Zero uses the default from environment.json.
+## Relative to water. Zero uses the default from environment.tres.
 @export_range(0.0, 3.0, 0.01, "or_greater") var relative_density := 0.0
 
 var surface_grounding := true

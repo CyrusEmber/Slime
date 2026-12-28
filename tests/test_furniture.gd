@@ -25,7 +25,7 @@ func _run() -> void:
 	if not pool.load_config() or not repeat.load_config():
 		quit(1)
 		return
-	var entries: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Pool.CONFIG))
+	var entries: Dictionary = preload(Pool.CONFIG).to_row()
 	_recipe_changes(entries)
 	var args := OS.get_cmdline_user_args()
 	var variants := 0

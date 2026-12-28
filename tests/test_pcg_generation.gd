@@ -99,7 +99,7 @@ func _run() -> void:
 	var lab := PCG.instantiate()
 	var game := PLAY.instantiate()
 	var island := game.get_node("Islet")
-	var environment: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/environment.json"))
+	var environment: Dictionary = preload("res://data/environment/environment.tres").to_row()
 	for host in [lab, island]:
 		host._island_scale = 2.0
 		host._stretch = Vector2(environment.west.stretch[0], environment.west.stretch[1])
@@ -129,8 +129,11 @@ func _run() -> void:
 	_check(warm.valley == live and warm.draft() == live.mainland.accepted and warm.samples == samples
 			and live.field.beds == bed and live.field.track == road, "rollback leaves live terrain intact")
 	warm.reroll(warm.regions[6])
-	_check(lab.generate_plan(warm, 0) and warm.valley.field != live.field
-			and warm.valley.field.cache_hit and live.field.beds == bed, "edit reuses isolated relief")
+	var previous_field := live.field
+	var isolated := func(next):
+		return next.field != previous_field and next.field.cache_hit and previous_field.beds == bed
+	_check(lab.generate_plan(warm, 0, isolated) and warm.valley.field == previous_field
+			and warm.valley.field.cache_hit, "edit reuses isolated relief")
 	var edited := _survey(lab, warm.draft(), args[1], true)
 	_check(edited.valley.field.beds == warm.valley.field.beds and edited.samples == warm.samples
 			and edited.valley.field.track == warm.valley.field.track, "edited grades match clean reconstruction")

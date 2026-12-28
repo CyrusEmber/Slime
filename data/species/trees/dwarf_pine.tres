@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="crook"]
+script = ExtResource("variant")
+id = &"crook"
+resource_name = "crook"
+
+[sub_resource type="Resource" id="bow"]
+script = ExtResource("variant")
+id = &"bow"
+resource_name = "bow"
+
+[sub_resource type="Resource" id="split"]
+script = ExtResource("variant")
+id = &"split"
+resource_name = "split"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Dwarf pine"
+id = "dwarf_pine"
+kind = "tree"
+name_key = "Dwarf pine"
+traits = {"band":"windward","radius":2.4,"height":2.8,"contact":"lee"}
+layer = ""
+variants = [SubResource("crook"), SubResource("bow"), SubResource("split")]

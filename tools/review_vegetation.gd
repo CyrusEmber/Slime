@@ -19,7 +19,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var species := _args[0]
-	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Batch.TREES))
+	var table: Dictionary = preload(Batch.TREES).to_row()
 	var library := Batch.MaterialLibrary.new()
 	if not table.has(species) or not library.load_config() or not Batch.tree_recipes(library):
 		quit(1)

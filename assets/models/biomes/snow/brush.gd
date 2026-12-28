@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## Tapered rings shared by the alpine draft builders. Local +Z is the nose.

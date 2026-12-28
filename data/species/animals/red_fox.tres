@@ -1,0 +1,47 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/hunt.gd" id="hunt_type"]
+[ext_resource type="Script" path="res://scripts/config/gait.gd" id="gait_type"]
+[ext_resource type="Script" path="res://scripts/world/animal_def.gd" id="script"]
+[ext_resource type="Resource" path="res://assets/models/demo_high/red_fox.res" id="model"]
+
+[sub_resource type="Resource" id="gait_0"]
+script = ExtResource("gait_type")
+toe = 0.028
+ankle = 0.094
+front_bend = 0.09
+rear_bend = -0.14
+
+[sub_resource type="Resource" id="hunt_0"]
+script = ExtResource("hunt_type")
+sight_m = 4.5
+speed_mps = 3.6
+max_s = 2.8
+retry_s = 38
+fed_s = 65
+hide_s = 2.5
+repopulate_s = 12
+stalk_s = 0.44
+search_s = 1.35
+
+[resource]
+script = ExtResource("script")
+model = ExtResource("model")
+layer = &"ground"
+resource_name = "Red fox"
+id = "red_fox"
+name_key = "Red fox"
+height_m = 0.92
+radius_m = 0.48
+scale_jitter = 0.055
+gait_settings = SubResource("gait_0")
+seed = 737
+variant_count = 3
+speed = 0.82
+stride = 1.05
+rest = "sniff"
+hunt_settings = SubResource("hunt_0")
+alert_m = 2.5
+safe_m = 3.6
+reaction = "flee"
+habitat = Vector2(0.5,0.54)

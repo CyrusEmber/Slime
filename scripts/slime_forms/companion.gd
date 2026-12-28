@@ -52,8 +52,7 @@ var _greeting_hop := 0.0
 
 
 func setup(center: Vector3, initial: float, index: int, grown: float) -> void:
-	lod.identity = hash(["companion", index])
-	add_child(lod)
+	lod.attach(self, ["companion", index])
 	encounter.attach(self, Encounter.Kind.SLIME, 0.0)
 	add_to_group(&"surface_walkers")
 	_newborn = initial

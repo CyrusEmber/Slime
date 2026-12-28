@@ -1,0 +1,194 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/wildlife_rule.gd" id="wildlife_rule_type"]
+[ext_resource type="Script" path="res://scripts/config/region.gd" id="region_type"]
+[ext_resource type="Script" path="res://scripts/world/world_def.gd" id="script"]
+
+[sub_resource type="Resource" id="region_0"]
+script = ExtResource("region_type")
+id = 1
+x = -14
+z = -10.45
+rx = 13.6
+rz = 11.9
+mode = "fixed"
+kind = "village"
+
+[sub_resource type="Resource" id="region_1"]
+script = ExtResource("region_type")
+id = 2
+x = -38
+z = 8
+rx = 7
+rz = 5.5
+mode = "gradient"
+kind = "grove"
+edge = 12
+
+[sub_resource type="Resource" id="region_2"]
+script = ExtResource("region_type")
+id = 3
+x = -55
+z = 10
+rx = 7.5
+rz = 6
+mode = "weighted"
+kind = "rocks"
+other = "grove"
+chance = 85
+weight = 65
+
+[sub_resource type="Resource" id="region_3"]
+script = ExtResource("region_type")
+id = 4
+x = -47.5
+z = 3
+rx = 5
+rz = 3
+mode = "chance"
+kind = "flowers"
+chance = 60
+
+[sub_resource type="Resource" id="region_4"]
+script = ExtResource("region_type")
+id = 5
+x = -42.5
+z = 5
+rx = 3.5
+rz = 4
+mode = "exclude"
+kind = "all"
+
+[sub_resource type="Resource" id="region_5"]
+script = ExtResource("region_type")
+id = 6
+x = -48
+z = -25
+rx = 78
+rz = 38
+mode = "fixed"
+kind = "kingdom"
+full_size = true
+courtyard = true
+
+[sub_resource type="Resource" id="region_6"]
+script = ExtResource("region_type")
+id = 7
+x = -155
+z = 186
+rx = 43
+rz = 37
+mode = "fixed"
+kind = "mill"
+
+[sub_resource type="Resource" id="region_7"]
+script = ExtResource("region_type")
+id = 8
+x = -304
+z = 224
+rx = 32
+rz = 33
+mode = "fixed"
+kind = "timber"
+
+[sub_resource type="Resource" id="region_8"]
+script = ExtResource("region_type")
+id = 9
+x = -148
+z = 292
+rx = 32
+rz = 30
+mode = "fixed"
+kind = "pottery"
+
+[sub_resource type="Resource" id="region_9"]
+script = ExtResource("region_type")
+id = 10
+x = -320
+z = 278
+rx = 45
+rz = 44
+mode = "fixed"
+kind = "mine"
+
+[sub_resource type="Resource" id="region_10"]
+script = ExtResource("region_type")
+id = 11
+x = -278
+z = 356
+rx = 46
+rz = 52
+mode = "fixed"
+kind = "harbour"
+
+[sub_resource type="Resource" id="region_11"]
+script = ExtResource("region_type")
+id = 12
+x = -174
+z = 241
+rx = 29
+rz = 25
+mode = "fixed"
+kind = "ruins"
+
+[sub_resource type="Resource" id="wildlife_rule_0"]
+script = ExtResource("wildlife_rule_type")
+id = "farm"
+near = "mill"
+land = ["meadow"]
+pair = ["hen", "rabbit"]
+
+[sub_resource type="Resource" id="wildlife_rule_1"]
+script = ExtResource("wildlife_rule_type")
+id = "timber"
+near = "timber"
+land = ["woods", "meadow"]
+pair = ["red_squirrel", "sika_deer"]
+
+[sub_resource type="Resource" id="wildlife_rule_2"]
+script = ExtResource("wildlife_rule_type")
+id = "arrival"
+near = "landing"
+land = ["meadow", "woods", "shore"]
+pair = ["rabbit", "hedgehog"]
+
+[sub_resource type="Resource" id="wildlife_rule_3"]
+script = ExtResource("wildlife_rule_type")
+id = "kilns"
+near = "pottery"
+land = ["meadow", "woods"]
+pair = ["hen", "raccoon"]
+
+[sub_resource type="Resource" id="wildlife_rule_4"]
+script = ExtResource("wildlife_rule_type")
+id = "bank"
+land = ["shore", "reedbed", "marsh"]
+pair = ["tortoise", "raccoon"]
+
+[sub_resource type="Resource" id="wildlife_rule_5"]
+script = ExtResource("wildlife_rule_type")
+id = "grove"
+land = ["woods"]
+pair = ["red_fox", "red_squirrel"]
+
+[sub_resource type="Resource" id="wildlife_rule_6"]
+script = ExtResource("wildlife_rule_type")
+id = "glade"
+land = ["meadow"]
+pair = ["sika_deer", "rabbit"]
+
+[sub_resource type="Resource" id="wildlife_rule_7"]
+script = ExtResource("wildlife_rule_type")
+id = "ridge"
+land = ["upland", "woods", "meadow"]
+prefer_high = true
+pair = ["red_fox", "hedgehog"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Mainland"
+seed = 2485
+terrain_seed = 2485
+regions_settings = [SubResource("region_0"), SubResource("region_1"), SubResource("region_2"), SubResource("region_3"), SubResource("region_4"), SubResource("region_5"), SubResource("region_6"), SubResource("region_7"), SubResource("region_8"), SubResource("region_9"), SubResource("region_10"), SubResource("region_11")]
+wildlife_settings = [SubResource("wildlife_rule_0"), SubResource("wildlife_rule_1"), SubResource("wildlife_rule_2"), SubResource("wildlife_rule_3"), SubResource("wildlife_rule_4"), SubResource("wildlife_rule_5"), SubResource("wildlife_rule_6"), SubResource("wildlife_rule_7")]
+pairs = {"meadow":[["rabbit","hedgehog"],["sika_deer","rabbit"]],"woods":[["red_squirrel","raccoon"],["red_squirrel","sika_deer"],["red_fox","hedgehog"]],"upland":[["hedgehog","rabbit"]],"shore":[["tortoise","raccoon"]],"reedbed":[["tortoise","raccoon"]],"marsh":[["tortoise","raccoon"]]}

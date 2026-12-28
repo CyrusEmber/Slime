@@ -16,7 +16,7 @@ func _run() -> void:
 	if not library.load_config() or not recipes.load_config(library) or not rebuilt.load_config(library):
 		_case_done(1)
 		return
-	var entries: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PropRecipes.CONFIG_PATH))
+	var entries: Dictionary = preload(PropRecipes.CONFIG_PATH).to_row()
 	entries["tuft"]["blades"] = 12.5
 	var ok := not recipes.configure(entries, library)
 	entries["tuft"]["blades"] = 65
@@ -47,7 +47,7 @@ func _check_trees(library: MaterialLibrary) -> bool:
 	var rebuilt := PropRecipes.new()
 	if not recipes.load_config(library, MeshBatch.TREES) or not rebuilt.load_config(library, MeshBatch.TREES):
 		return false
-	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MeshBatch.TREES))
+	var table: Dictionary = preload(MeshBatch.TREES).to_row()
 	var forest := MeshBatch.tree_recipes(library)
 	if not forest or forest != MeshBatch.tree_recipes(library):
 		return false
@@ -646,7 +646,7 @@ func _check_inland(library: MaterialLibrary, wood: Dictionary) -> bool:
 	var island := preload("res://scripts/environment/islet_graybox.gd").new()
 	var props := preload("res://scripts/environment/island_props.gd").new()
 	props._host = island
-	var env: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/environment.json"))
+	var env: Dictionary = preload("res://data/environment/environment.tres").to_row()
 	island._island_scale = 2.0
 	island._stretch = Vector2(env.west.stretch[0], env.west.stretch[1])
 	var den: Array = env.west.den_origin

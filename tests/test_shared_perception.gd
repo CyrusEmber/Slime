@@ -117,7 +117,7 @@ func _check_pairs() -> void:
 func _signals() -> void:
 	var host := Node3D.new()
 	root.add_child(host)
-	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/meadow_animals.json"))
+	var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	var group := {}
 	for species: String in recipes:
 		if species == "red_fox":
@@ -182,7 +182,7 @@ func _timings() -> void:
 ## Compare live movement and selected leaves, including interruptions in
 ## between routine slots. The target still moves when its leaf is reused.
 func _actions() -> void:
-	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/meadow_animals.json"))
+	var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	var locations: Dictionary[String, Vector3] = {}
 	var view := preload("res://scripts/activity/schedule.gd").View.new()
 	view.eye = Vector3.INF
@@ -231,7 +231,7 @@ func _actions() -> void:
 
 
 func _action_cost() -> void:
-	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/meadow_animals.json"))
+	var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	var locations: Dictionary[String, Vector3] = {}
 	var actors: Array[Animal] = []
 	var view := preload("res://scripts/activity/schedule.gd").View.new()

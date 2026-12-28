@@ -38,7 +38,7 @@ func _run() -> void:
 	var probe := Probe.new()
 	view.add_child(probe)
 	camera.configure_play()
-	var water: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/slime_forms/water.json"))
+	var water: Dictionary = preload("res://data/slime_forms/water.tres").to_row()
 	camera.follow_form(probe, water.camera)
 	view.add_child(camera)
 	camera.set_physics_process(false)

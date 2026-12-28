@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="spire"]
+script = ExtResource("variant")
+id = &"spire"
+resource_name = "spire"
+
+[sub_resource type="Resource" id="tiered"]
+script = ExtResource("variant")
+id = &"tiered"
+resource_name = "tiered"
+
+[sub_resource type="Resource" id="column"]
+script = ExtResource("variant")
+id = &"column"
+resource_name = "column"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Dawn redwood"
+id = "dawn_redwood"
+kind = "tree"
+name_key = "Dawn redwood"
+traits = {"pivot":"trunk","radius":1.8,"clearance":10.5}
+layer = ""
+variants = [SubResource("spire"), SubResource("tiered"), SubResource("column")]

@@ -51,14 +51,14 @@ owner_files:
   - scripts/slime_forms/homestead.gd
   - scripts/slime_forms/garden_view.gd
   - scripts/gen/slime_kiln.gd
-  - data/slime_resources.json
-  - data/phase_two.json
-  - data/phase_three.json
-  - data/tables/plants.json
-  - data/tables/harvests.json
-  - data/tables/habitats.json
-  - data/tables/recipes.json
-  - data/tables/structures.json
+  - data/gameplay/carry.tres
+  - data/gameplay/den.tres
+  - data/gameplay/growth.tres
+  - data/tables/plants.tres
+  - data/tables/harvests.tres
+  - data/tables/habitats.tres
+  - data/tables/recipes.tres
+  - data/tables/structures.tres
   - data/visuals/models.json
 ---
 
@@ -74,7 +74,7 @@ The native pickup pass processes the selected indices in order after input. It r
 
 Live plots use [CropPlot](../../scripts/slime_forms/crop_plot.gd). Reading `wait` computes remaining work from the game clock. Setting it replaces the event in the [deadline queue](../../scripts/activity/deadlines.gd). Save only work and duration, then rebuild deadlines when loading. An empty bed reference is null. Visual sampling shares a read-only gameplay snapshot with pickup lighting. Run `./verify.ps1 activity_services background_simulation survival_journal companion_outing phase_two_inventory campfire_dinner`.
 
-`data/slime_resources.json#carry_slots` allows eight items from Phase 2. Phase 1 retains its five-item limit from `data/phase_one.json#carry_slots`. All courses still check `data/slime_resources.json#capacity_ratio`. Cargo physics includes every item. The gel shader draws up to eight individual items or one backpack. Fall damage retries a blocked resize. Death drops the load. In survival, reaching zero volume revives the player at the checkpoint with 20 volume and the current cap.
+`data/gameplay/carry.tres#carry_slots` allows eight items from Phase 2. Phase 1 retains its five-item limit from `data/world/training_course.tres#carry_slots`. All courses still check `data/gameplay/carry.tres#capacity_ratio`. Cargo physics includes every item. The gel shader draws up to eight individual items or one backpack. Fall damage retries a blocked resize. Death drops the load. In survival, reaching zero volume revives the player at the checkpoint with 20 volume and the current cap.
 
 In Phase 2 and survival, Tab opens the transparent 3×3 grid. Hover over an item for its details and direct recipe outputs. Drag between outer slots to move or swap. The life core stays fixed. Tab or Esc cancels a drag and closes the inventory. The grid packs in pickup order until the first manual move. The HUD then tracks positions using `summary.ids` until the bag empties. New pickups fill the first gap. The original pickup order still governs processing, release and storage. E uses the kiln. Energy is current and maximum volume multiplied by 100. Run `./verify.ps1 phase_one_resources phase_two_inventory phase_two_kiln`.
 
@@ -127,7 +127,7 @@ On the survival terrace, turn left from spawn and look past the nest. The bush g
 
 Home workers prefer the original sac and dish, otherwise the closest placed sac or dish within six metres of the den. Storage limits apply. A delivery keeps the same pickup in its source until arrival. Taking it or filling the dish cancels service. Only berries from the sac supply the empty bowl or nutrient pool while juveniles remain. The player’s bags are never used. Verify with `./verify.ps1 home_berry_care homestead`.
 
-Tune rabbit movement under `data/phase_three.json#foraging`. The two original patches refill every 12 seconds up to six loose berries including releases and death drops. Exclude the contested fruit, transport, leaf and fruit still on independently regrowing plants. Pod delivery follows the harvest through storage, milling and mixing. Entering the den or successfully depositing the harvest in the bowl or pool grants credit once.
+Tune rabbit movement under `data/gameplay/companions.tres#foraging`. The two original patches refill every 12 seconds up to six loose berries including releases and death drops. Exclude the contested fruit, transport, leaf and fruit still on independently regrowing plants. Pod delivery follows the harvest through storage, milling and mixing. Entering the den or successfully depositing the harvest in the bowl or pool grants credit once.
 
 ### Oil fruit
 
@@ -208,7 +208,7 @@ On island startup `item_table.gd` recursively collects the item resources. `surv
 
 Intact pickups share native mesh LOD indices generated at first use. Close views retain the full mesh, and the atlas tile and physical bounds stay fixed. The four plant bindings use the [original high-poly meshes](procedural-props.md#survival-demo-source-meshes) up close and the three reduced harvest levels at distance. The shared bushes hide decorative fruit and use their sockets to display the actual quota berries. Picking a mushroom removes the visible cluster. Picking mycelium first leaves the cluster available. Harvest markers keep their interaction positions while the visible piles sit on the soil. Low piles and stored items receive light without casting shadows. Each pile occupies one slot.
 
-Inside the water body, small soft-edged patches of color follow the simulated items. The five-cell atlas contributes pigment only. Stone has three visible cube faces. Grinding brings the berries together and the resulting pulp inherits their mean display offset. The maximum displayed radius is 0.078 m and the trail is limited to 0.8 displayed radii. Set `cargo_sway` in `data/slime_resources.json` before starting play. Zero holds the settled arrangement, 1 follows the full filtered motion and 0.55 is the default. This setting does not change mass, collisions or recipe progress.
+Inside the water body, small soft-edged patches of color follow the simulated items. The five-cell atlas contributes pigment only. Stone has three visible cube faces. Grinding brings the berries together and the resulting pulp inherits their mean display offset. The maximum displayed radius is 0.078 m and the trail is limited to 0.8 displayed radii. Set `cargo_sway` in `data/gameplay/carry.tres` before starting play. Zero holds the settled arrangement, 1 follows the full filtered motion and 0.55 is the default. This setting does not change mass, collisions or recipe progress.
 
 Rebuild from the existing `production/models/pickups/model.blend` with `blender --factory-startup -b --python-exit-code 1 -P assets/models/export_pickups.py`, then use the Godot console with `--headless --path . --script res://tools/bake_pickups.gd`. The intermediate binary and atlas are under `screenshots/harvest/pickups/`. Ship the resulting six `.res` files together. After changing a source mesh, check the triangle counts, pivot and contact before updating the expected values in `test_survival_transactions.gd`.
 
@@ -216,7 +216,7 @@ For matched survival views run the Godot console with `--path . --fixed-fps 60 -
 
 A habitat can override the plant harvest or interval. Anchors use island course coordinates. Each output count is individually collectible. Harvests with multiple outputs must name one of them in `primary_item_id` for the plant display. Single outputs supply their own ID by default.
 
-Recipe priorities are unique, highest first. Inputs and retained tools use item IDs and positive integer counts. Their combined count and each facility's total cost must fit `data/slime_resources.json#carry_slots`. Outputs preserve the nutrition of consumed inputs. Colony capacity changes still emit `capacity_changed`.
+Recipe priorities are unique, highest first. Inputs and retained tools use item IDs and positive integer counts. Their combined count and each facility's total cost must fit `data/gameplay/carry.tres#carry_slots`. Outputs preserve the nutrition of consumed inputs. Colony capacity changes still emit `capacity_changed`.
 
 Run `./verify.ps1 survival_catalog survival_transactions homestead foraging phase_three phase_three_loop phase_two_inventory phase_one_resources`. Use the console executable with `--path . --fixed-fps 60 --script res://tests/test_homestead.gd -- --capture --round=<fresh_label>` for a matched replay. Tests isolate mechanics using controlled starts. Player acceptance requires independent play.
 

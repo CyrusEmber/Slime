@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Brown bear"
+id = "brown_bear"
+kind = "animal"
+name_key = "Brown bear"
+traits = {"radius":0.74,"height":2.45,"stride":1.58,"actions":["walk","sit","sniff","scratch","warn","swipe","dash","sleep"]}
+layer = ""

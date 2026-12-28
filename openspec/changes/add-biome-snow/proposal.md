@@ -6,7 +6,7 @@ Read a climb from ibex tracks and use a growing snowball for the descent. The fr
 
 - Survey alpine sites for frozen peaks in the existing preview and play entries.
 - Provide Spruce, Fir, Dwarf mountain pine and the related structural contacts.
-- Author or extend Arctic fox, Ibex, Snow wolf. Reserve the sole monster slot for Snowball spirit.
+- Author or extend Arctic fox, Ibex, Snow wolf. Include the monster Snowball spirit.
 - Preserve unrelated inhabitants, existing player forms and settlements. Exclude bosses and additional monster species.
 
 ## Capabilities

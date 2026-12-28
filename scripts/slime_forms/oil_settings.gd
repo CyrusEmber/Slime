@@ -1,5 +1,12 @@
 extends Resource
 
+@export_group("油果反应")
+@export var item_id := "oil_fruit"
+@export var habitat_id := "oil_fruit"
+@export var presentation_s := 3.0
+@export var visit_cooldown_s := 30.0
+@export var intervention_s := 3.0
+
 @export_group("Oil film")
 @export_range(0.01, 1.0) var carried_film := 0.42
 @export_range(0.01, 1.0) var meal_film := 1.0

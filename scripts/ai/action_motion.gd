@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## The winning behavior advances its own clock. The owner checks the proposed
@@ -64,6 +65,15 @@ func travel(id: StringName, moving: bool, preparation: float, delta: float) -> f
 	if phase == Phase.PREPARE:
 		return smoothstep(0.0, 1.0, progress())
 	return 1.0 if phase == Phase.ACTIVE else 0.0
+
+
+func resident_drive(intent: StringName, moving: bool, delta: float) -> float:
+	return travel(intent, moving, 0.0 if intent == &"report" else 0.14, delta)
+
+
+func resident_stride(intent: StringName, distance: float, drive: float, alignment: float, delta: float) -> float:
+	var pace := 2.5 if intent == &"report" else 1.38
+	return stride(distance, pace * drive * maxf(0, alignment), 8.0, delta)
 
 
 ## Distance budget for both curved steering and actors with native steering.

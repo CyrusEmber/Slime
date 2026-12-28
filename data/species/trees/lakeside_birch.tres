@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="lean"]
+script = ExtResource("variant")
+id = &"lean"
+resource_name = "lean"
+
+[sub_resource type="Resource" id="fork"]
+script = ExtResource("variant")
+id = &"fork"
+resource_name = "fork"
+
+[sub_resource type="Resource" id="grove"]
+script = ExtResource("variant")
+id = &"grove"
+resource_name = "grove"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Lakeside birch"
+id = "lakeside_birch"
+kind = "tree"
+name_key = "Lakeside birch"
+traits = {"radius":1.7,"height":7.2,"anchor":"roots"}
+layer = "dry"
+variants = [SubResource("lean"), SubResource("fork"), SubResource("grove")]

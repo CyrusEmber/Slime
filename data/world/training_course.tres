@@ -1,0 +1,85 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/training_course.gd" id="1"]
+
+[ext_resource type="Script" path="res://scripts/config/course_pickup.gd" id="entry"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("entry")
+kind = "water"
+origin = Vector3(-1.15, 0.17, 14.0)
+columns = 5
+rows = 5
+spacing = 0.35
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("entry")
+kind = "water"
+origin = Vector3(-0.6, 0.15, -3.5)
+columns = 4
+rows = 1
+spacing = 0.4
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("entry")
+kind = "stone"
+origin = Vector3(-0.6, -4.96, -7.0)
+columns = 4
+rows = 2
+spacing = 0.4
+
+[sub_resource type="Resource" id="item_3"]
+script = ExtResource("entry")
+kind = "water"
+origin = Vector3(-0.6, 0.03, -10.0)
+columns = 4
+rows = 2
+spacing = 0.4
+
+[resource]
+script = ExtResource("1")
+spawn = Vector3(0.0, 0.53, 2.0)
+floor__center = Vector3(0.0, -0.25, 0.0)
+floor__size = Vector3(12.0, 0.5, 24.0)
+carry_slots = 5
+forms = ["water", "stone", "rock"]
+switch__support_clearance_m = 0.025
+route__spawn = Vector3(0.0, 0.53, 15.0)
+route__floor__center = Vector3(0.0, -0.25, 7.5)
+route__floor__size = Vector3(6.0, 0.5, 27.0)
+route__side_x = 3.15
+route__side_bottom = -5.1
+route__side_top = 2.5
+route__side_length = 55.0
+route__side_center_z = -5.5
+route__end_stops_z = Vector2(21.0, -32.5)
+route__wall__center = Vector3(0.0, 1.0, 6.0)
+route__wall__size = Vector3(2.0, 2.0, 0.5)
+route__wall__ram_speed_mps = 4.0
+route__wall__drops = [Vector3(-0.5, 0.22, 5.5), Vector3(-0.17, 0.22, 5.45), Vector3(0.17, 0.22, 5.45), Vector3(0.5, 0.22, 5.5)]
+route__exit__center = Vector3(0.0, -0.45, -30.25)
+route__exit__size = Vector3(6.0, 0.5, 4.5)
+route__lake__level = -0.2
+route__lake__depth = 5.0
+route__lake__entry_z = -6.0
+route__lake__flat_end_z = -16.0
+route__lake__ramp_end_z = -28.0
+route__lake__width = 6.0
+route__lake__buoyancy_gain = 1.0
+route__lake__flat_water_drag = 0.75
+route__lake__bottom_objective_clearance_m = 0.65
+route__lake__surface_objective_depth_m = 0.7
+route__colors__floor = Color(0.3764705882352941, 0.4, 0.34901960784313724, 1)
+route__colors__wall = Color(0.5098039215686274, 0.42745098039215684, 0.34901960784313724, 1)
+route__colors__brittle = Color(0.6392156862745098, 0.5450980392156862, 0.4392156862745098, 1)
+route__colors__water = Color(0.21568627450980393, 0.3803921568627451, 0.4588235294117647, 1)
+route__colors__exit = Color(0.7098039215686275, 0.6666666666666666, 0.5137254901960784, 1)
+route__checkpoints = [Vector3(0.0, 0.54, -4.45)]
+route__resources = [SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3")]
+slot__entrance_z = 0.0
+slot__length = 3.0
+slot__width = 0.4
+slot__wall_height = 2.0
+slot__wall_thickness = 0.6
+slot__lead_length = 0.7
+slot__approach_width = 1.1

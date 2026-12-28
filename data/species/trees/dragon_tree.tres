@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="fork"]
+script = ExtResource("variant")
+id = &"fork"
+resource_name = "fork"
+
+[sub_resource type="Resource" id="fan"]
+script = ExtResource("variant")
+id = &"fan"
+resource_name = "fan"
+
+[sub_resource type="Resource" id="tiered"]
+script = ExtResource("variant")
+id = &"tiered"
+resource_name = "tiered"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Dragon tree"
+id = "dragon_tree"
+kind = "tree"
+name_key = "Dragon tree"
+traits = {"zone":"shelf","radius":2.35,"height":4.5,"anchor":"root","yield":"resin"}
+layer = "ground"
+variants = [SubResource("fork"), SubResource("fan"), SubResource("tiered")]

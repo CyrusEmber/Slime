@@ -18,7 +18,6 @@ const Campfire := preload("res://scripts/slime_forms/campfire.gd")
 const FirstFire := preload("res://scripts/slime_forms/first_fire.gd")
 const Garden := preload("res://scripts/slime_forms/homestead.gd")
 const Station := preload("res://scripts/slime_forms/form_station.gd")
-const CONFIG := "res://data/phase_three.json"
 
 var settings: Dictionary
 var player: Node3D

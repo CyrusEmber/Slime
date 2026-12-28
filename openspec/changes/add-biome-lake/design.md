@@ -4,7 +4,7 @@ Follow a turtle across calm water and read a pulse warning below the surface. Us
 
 ## Goals / Non-Goals
 
-Make 温带湖泊 recognizable at slime height. Keep three tree entries, three animal species and one monster species. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
+Make 温带湖泊 recognizable at slime height. The named species are initial content. Roster sizes are open. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
 
 ## Decisions
 
@@ -40,7 +40,7 @@ Use a flatter shell, striped head and webbed feet distinct from the land tortois
 
 When a light rider boards and then exceeds carrying capacity, the turtle supports the light load, then submerges and releases the rider without pinning it underwater.
 
-#### Crystal jellyfish (水晶水母) · sole monster
+#### Crystal jellyfish (水晶水母) · monster
 
 Faceted bell, luminous core and trailing flexible tentacles. Pulse, drift vertically, gather light, discharge and retract. Use local light for orientation.
 

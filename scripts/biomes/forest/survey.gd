@@ -4,11 +4,11 @@ extends RefCounted
 const Wildlife := preload("res://scripts/pcg/wildlife_plan.gd")
 const Field := Wildlife.Field
 const Ecology := preload("res://scripts/pcg/mainland/ecology.gd")
-const ROSTER := "res://data/biomes/forest/roster.json"
+const BIOME := preload("res://data/biomes/forest/biome.tres")
 const STEP := 5
 const DIRECTIONS := [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]
 
-var roster: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROSTER))
+var roster: Dictionary = BIOME.roster(true)
 
 
 func recipe(id: String) -> Dictionary:
@@ -147,6 +147,7 @@ func survey(sites: Array, blocked := Callable()) -> Dictionary:
 			accepted.append(row)
 		else:
 			omitted.append(row)
+	BIOME.assign_definitions(accepted, BIOME.placement_options())
 	return {"accepted": accepted, "omitted": omitted}
 
 

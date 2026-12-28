@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/biome_def.gd" id="script"]
+[ext_resource type="Resource" path="res://data/species/trees/spruce.tres" id="spruce"]
+[ext_resource type="Resource" path="res://data/species/trees/fir.tres" id="fir"]
+[ext_resource type="Resource" path="res://data/species/trees/dwarf_pine.tres" id="dwarf_pine"]
+[ext_resource type="Resource" path="res://data/species/animals/arctic_fox.tres" id="arctic_fox"]
+[ext_resource type="Resource" path="res://data/species/animals/ibex.tres" id="ibex"]
+[ext_resource type="Resource" path="res://data/species/animals/snow_wolf.tres" id="snow_wolf"]
+[ext_resource type="Resource" path="res://data/species/monsters/snowball_spirit.tres" id="snowball_spirit"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Snow"
+id = "snow"
+trees = [ExtResource("spruce"), ExtResource("fir"), ExtResource("dwarf_pine")]
+animals = [ExtResource("arctic_fox"), ExtResource("ibex"), ExtResource("snow_wolf")]
+monsters = [ExtResource("snowball_spirit")]

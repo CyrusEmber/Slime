@@ -1,0 +1,39 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/gait.gd" id="gait_type"]
+[ext_resource type="Script" path="res://scripts/world/animal_def.gd" id="script"]
+[ext_resource type="Resource" path="res://assets/models/demo_high/rabbit.res" id="model"]
+
+[sub_resource type="Resource" id="gait_0"]
+script = ExtResource("gait_type")
+pattern = "hop"
+toe = 0.028
+front_toe = 0.063
+rear_out = 0.017
+ankle = 0.107
+front_ankle = 0.085
+front_bend = 0.08
+rear_bend = -0.15
+lift = 0.2
+
+[resource]
+script = ExtResource("script")
+model = ExtResource("model")
+layer = &"ground"
+resource_name = "Rabbit"
+id = "rabbit"
+name_key = "Rabbit"
+height_m = 0.9
+radius_m = 0.31
+scale_jitter = 0.025
+gait_settings = SubResource("gait_0")
+seed = 373
+variant_count = 3
+speed = 0.93
+stride = 0.63
+rest = "nibble"
+predator = "red_fox"
+alert_m = 2.35
+safe_m = 3.4
+reaction = "flee"
+has_habitat = false

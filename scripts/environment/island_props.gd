@@ -42,8 +42,8 @@ func build(host: Node3D, environment: Dictionary, library: MaterialLibrary, layo
 	_library = library
 	_seed = int(environment.beach_seed)
 	_level = float(environment.water.level)
-	var entries: Variant = JSON.parse_string(FileAccess.get_file_as_string(PropRecipes.CONFIG_PATH))
-	var beach: Variant = JSON.parse_string(FileAccess.get_file_as_string(BeachPatch.CONFIG))
+	var entries: Variant = preload(PropRecipes.CONFIG_PATH).to_row()
+	var beach: Variant = preload(BeachPatch.CONFIG).to_row()
 	if not entries is Dictionary or not beach is Dictionary:
 		push_error("Expected island and beach prop recipe tables")
 		return false

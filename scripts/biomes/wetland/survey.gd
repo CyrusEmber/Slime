@@ -1,9 +1,9 @@
 extends RefCounted
 
 const Banks := preload("res://scripts/biomes/wetland/banks.gd")
-const ROSTER := "res://data/biomes/wetland/roster.json"
+const BIOME := preload("res://data/biomes/wetland/biome.tres")
 const SPECIES := ["frog", "mallard", "beaver", "mud_creature"]
-var roster: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROSTER))
+var roster: Dictionary = BIOME.roster(true)
 
 
 func build(plan: RefCounted, excluded := Callable()) -> Dictionary:
@@ -76,6 +76,7 @@ func rank(terrain_seed: int, samples: Array, occupied := []) -> Dictionary:
 			var y := float(site.water) if kind == "lilies" else float(site.patch_y)
 			result.cover.append({"kind": kind, "at": Vector3(site.patch.x, y, site.patch.y)})
 			occupied.append([[site.patch], 0.48])
+	BIOME.assign_definitions(result.trees + result.homes, BIOME.placement_options())
 	return result
 
 

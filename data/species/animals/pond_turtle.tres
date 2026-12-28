@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="striped"]
+script = ExtResource("variant")
+id = &"striped"
+resource_name = "striped"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Pond turtle"
+id = "pond_turtle"
+kind = "animal"
+name_key = "Pond turtle"
+traits = {"radius":1.2,"height":1.8,"anchor":"shell","actions":["bask","crawl","retract","slide","paddle","dive","surface"]}
+layer = "amphibious"
+variants = [SubResource("striped")]

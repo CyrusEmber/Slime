@@ -1,5 +1,7 @@
 extends Node3D
 
+const WorldObject := preload("res://scripts/world/world_object.gd")
+
 ## The integrator supplies world-space samplers and steps only the play owner.
 const Survey := preload("res://scripts/biomes/snow/survey.gd")
 const Conifer := preload("res://assets/models/biomes/snow/conifer.gd")
@@ -25,13 +27,23 @@ func populate(terrain_seed: int, routes: Dictionary, samples: Array, ground: Cal
 			var tree := Conifer.new(id, item.variant, _meshes)
 			tree.transform = item.transform
 			trees.append(tree)
-			add_child(tree)
+			WorldObject.mount(self, tree, item)
 		else:
-			var actor := Actor.new(id, planner.roster[item.kind][id], _meshes)
+			var recipe := Survey.BIOME.actor_recipe(item, planner.roster[item.kind][id])
+			var actor := Actor.new(id, recipe, _meshes)
 			actor.transform = item.transform
 			actor.ground = ground
 			actor.query = query
 			actor.trail = trail
+			if id == "snow_wolf":
+				var gait := actor.model.gait
+				var providers := [{&"ground": ground.is_valid(), &"motion": id,
+						&"skeleton": gait != null and gait.legs.size() == 4, &"foot_solver": gait != null}]
+				var error := WorldObject.capability_error(id, providers, true)
+				if not error.is_empty():
+					push_error(error)
+					actor.free()
+					continue
 			if id == "snowball_spirit":
 				actor.lane = routes.chute
 			if id == "snow_wolf":
@@ -39,7 +51,7 @@ func populate(terrain_seed: int, routes: Dictionary, samples: Array, ground: Cal
 				pack.append(actor)
 			if not actors.has(id):
 				actors[id] = actor
-			add_child(actor)
+			WorldObject.mount(self, actor, item)
 	if actors.has("ibex"):
 		_lay_tracks(routes.ascent)
 	return result

@@ -512,7 +512,7 @@ def build():
     recipes = json.loads((ROOT/"data/meadow_animals.json").read_text())
     result = {}
     builders = {"red_fox": fox, "hedgehog": hedgehog, "rabbit": rabbit,
-                "fawn": fawn, "red_squirrel": squirrel, "hen": hen,
+                "sika_deer": fawn, "red_squirrel": squirrel, "hen": hen,
                 "tortoise": tortoise, "raccoon": raccoon}
     assert builders.keys() == recipes.keys()
     for index, (species, builder) in enumerate(builders.items()):

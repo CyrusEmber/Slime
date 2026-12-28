@@ -54,14 +54,15 @@ func build(plan: RefCounted, level: float, cache_folder := "") -> void:
 	var seeds := Vector3i(rock.randi(), rock.randi(), rock.randi())
 	# Keep the procedural coastline available even on a relief cache hit.
 	_coast_uplift.seed = seeds.x
-	_coast_uplift.frequency = 0.013
+	var config := preload("res://data/world/mainland.tres")
+	_coast_uplift.frequency = config.coast_frequency
 	_coast_uplift.fractal_octaves = 4
 	_coast_detail.seed = seeds.z
-	_coast_detail.frequency = 0.049
+	_coast_detail.frequency = config.detail_frequency
 	_coast_detail.fractal_octaves = 3
 	_channels(plan.stream("drainage"))
 	# All weather routes inherit the base direction. Ignore temporary gusts and GM overrides.
-	var climate: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	var climate: Dictionary = preload("res://data/environment/render.tres").to_row()
 	_prevailing = Vector2.from_angle(deg_to_rad(climate.conditions.sunset.heading))
 	track.resize(SIDE * SIDE)
 	wear.resize(SIDE * SIDE)
@@ -198,7 +199,7 @@ func _sample_strip(index: int, strips: Array[Strip], seeds: Vector3i, shore: Pac
 	var uplift := _coast_uplift
 	var ridge := FastNoiseLite.new()
 	ridge.seed = seeds.y
-	ridge.frequency = 0.016
+	ridge.frequency = preload("res://data/world/mainland.tres").ridge_frequency
 	ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	ridge.fractal_octaves = 4
 	var detail := _coast_detail

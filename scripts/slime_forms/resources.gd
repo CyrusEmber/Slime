@@ -16,7 +16,7 @@ const ItemTable := preload("res://scripts/slime_forms/item_table.gd")
 const FallDamage := preload("res://scripts/slime_forms/fall_damage.gd")
 const RigidWater := preload("res://scripts/environment/rigid_water_body.gd")
 const OilReaction := preload("res://scripts/slime_forms/oil_reaction.gd")
-const SettingsPath := "res://data/slime_resources.json"
+const SettingsPath := "res://data/gameplay/carry.tres"
 const Sounds := preload("res://data/GameAudio.tres")
 const PICK_SOUNDS := {
 	"berry": "pick_fruit", "oil_fruit": "pick_fruit",
@@ -33,6 +33,7 @@ const RECIPE_SOUNDS := {
 
 class Pickup extends RigidBody3D:
 	const CELL_SIZE := 4.0
+	var object_key: String
 	var _index: Spatial
 	var handle := 0
 
@@ -91,6 +92,7 @@ var settings: Dictionary
 var carried: Array[Pickup] = []
 var space_bag: Array[Pickup] = []
 var loose: Array[Pickup] = []
+var _spawn_sequence := 0
 var environment := preload("res://scripts/activity/environment.gd").new()
 const Activity := preload("res://scripts/activity/runtime.gd")
 var _activity: Activity
@@ -140,7 +142,7 @@ func setup(owner_player: Node3D, water_config: Dictionary, items := {}) -> void:
 	player = owner_player
 	water = water_config
 	_pickup_light.water_level = water.get("level", -INF)
-	settings = JSON.parse_string(FileAccess.get_file_as_string(SettingsPath))
+	settings = preload(SettingsPath).to_row()
 	settings.types = ItemTable.course_items() if items.is_empty() else items
 	if items.has("oil_fruit"):
 		oil_reaction = OilReaction.new(get_parent().catalog.oil_reaction)
@@ -167,7 +169,7 @@ func pickup_mesh(kind: String) -> Mesh:
 	return _meshes[kind]
 
 
-func add_item(kind: String, at: Vector3) -> Pickup:
+func add_item(kind: String, at: Vector3, restored_key := "") -> Pickup:
 	var spec: Dictionary = settings.types[kind]
 	var item := Pickup.new()
 	item.kind = kind
@@ -200,6 +202,10 @@ func add_item(kind: String, at: Vector3) -> Pickup:
 	item.add_child(visual)
 	preload("res://scripts/environment/survival_finish.gd").mark(item, "pickup_body")
 	item.tree_entered.connect(item.track.bind(_pickup_index))
+	_spawn_sequence += 1
+	item.object_key = restored_key if restored_key else "%s/%s/%d" % [kind, at, _spawn_sequence]
+	preload("res://scripts/world/world_object.gd").bind(self, item, kind,
+			item.object_key, {&"pickup": collect_item.bind(item)})
 	add_child(item)
 	if not water.is_empty():
 		item.water_motion = RigidWater.new()
@@ -624,7 +630,7 @@ func _attach(item: Pickup, restoring := false) -> void:
 
 
 func restore_item(row: Dictionary, on_body: bool) -> Pickup:
-	var item := add_item(row.kind, player.body.body_center())
+	var item := add_item(row.kind, player.body.body_center(), row.get("object_key", ""))
 	item.delivery_pending = row.pending
 	item.mill_culture = row.get("culture", false)
 	loose.erase(item)

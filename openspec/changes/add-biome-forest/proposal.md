@@ -6,7 +6,7 @@ Read movement under a dense canopy and steer a charging boar into a fruiting tre
 
 - Survey temperate sites for ancient forest in the existing preview and play entries.
 - Provide Ancient oak, Beech, Chestnut and the related structural contacts.
-- Author or extend Red squirrel, Wild boar, Brown bear. Reserve the sole monster slot for Root sprite.
+- Author or extend Red squirrel, Wild boar, Brown bear. Include the monster Root sprite.
 - Preserve unrelated inhabitants, existing player forms and settlements. Exclude bosses and additional monster species.
 
 ## Capabilities

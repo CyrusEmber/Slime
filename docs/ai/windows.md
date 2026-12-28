@@ -15,6 +15,10 @@ Double-click `run-slime.bat` to open the custom editor. See [scene entries](../m
 | Regenerate both scenes | `python tools/generate_entries.py` |
 | Visual comparison | `python tools/round.py <label> <baseline> [shots…]` |
 
+The full headless suite takes about 66 minutes on the measured machine. See
+[verification cost](verification-cost.md) for the measured times, the
+conditions they were taken under and what a faster subset does not cover.
+
 For live Godot inspection, use Godot MCP when connected. If needed, run `./tools/start-slime-mcp.ps1` before opening the chat.
 
 The commit guard selects performance checks from staged changes and reuses matching local passes. Merges into main or master and version-tag pushes run all eight checks before proceeding. The pre-push wrapper forwards refs to Git LFS. See [per-machine baselines](../performance/performance-budget.md#提交检查与单向收紧) for setup and release checks.

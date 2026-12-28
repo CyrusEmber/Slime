@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## One simulation per individual. Targets are read-only snapshots. Only the
@@ -78,6 +79,14 @@ func interrupt() -> void:
 
 func resume() -> void:
 	enabled = true
+
+
+## A display-only instance samples the requested clip without emitting events.
+func present(motion: String, seconds: float) -> void:
+	action = motion
+	elapsed = fmod(seconds, 1.6)
+	clock = seconds
+	phase = seconds * TAU
 
 
 func step(dt: float, targets: Array, visible: Callable, food := Vector3.INF) -> void:

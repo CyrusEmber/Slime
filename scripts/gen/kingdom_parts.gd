@@ -1,3 +1,4 @@
+@tool
 extends "res://scripts/gen/outpost_architecture.gd"
 
 ## All pieces are expressed in the local frame of the current lot (+Z is the front).

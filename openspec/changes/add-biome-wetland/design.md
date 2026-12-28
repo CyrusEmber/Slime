@@ -4,7 +4,7 @@ Use body mass against a frog tongue and wash off mud in flowing water. Use the s
 
 ## Goals / Non-Goals
 
-Make 河流湿地 recognizable at slime height. Keep three tree entries, three animal species and one monster species. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
+Make 河流湿地 recognizable at slime height. The named species are initial content. Roster sizes are open. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
 
 ## Decisions
 
@@ -40,7 +40,7 @@ Large incisors, carrying paws and flat tail. Gnaw, drag, paddle, slap and lay st
 
 When the player removes a targeted stick then supplies another, the beaver retargets and advances the pile only when it deposits one real stick.
 
-#### Mud creature (泥巴怪) · sole monster
+#### Mud creature (泥巴怪) · monster
 
 Asymmetric mud arms with twigs and leaves. Flatten, surface, lumber, lob, smother and reform. Ice arrests movement and heat cracks the crust.
 

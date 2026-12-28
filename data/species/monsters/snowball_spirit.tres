@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Snowball spirit"
+id = "snowball_spirit"
+kind = "monster"
+name_key = "Snowball spirit"
+traits = {"radius":1.4,"height":3.2,"actions":["shiver","hop","curl","roll","collect","break","regroup"]}
+layer = ""

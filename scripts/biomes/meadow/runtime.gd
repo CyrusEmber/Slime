@@ -1,5 +1,7 @@
 extends Node3D
 
+const WorldObject := preload("res://scripts/world/world_object.gd")
+
 ## Integrator entry. Mount under the valley after Wildlife.sync(), then call sync().
 ## Preview never advances actions. Keep the same owner while crossing habitats.
 const Survey := preload("res://scripts/biomes/meadow/survey.gd")
@@ -38,14 +40,14 @@ func sync(island: Node, region: Node, playable: bool, prepared: Survey = null) -
 		_remove(site.id)
 		var habitat := Encounter.new()
 		add_child(habitat)
-		habitat.setup(site, region.wildlife.survey, _shared, bag)
+		habitat.setup(site, region.wildlife.survey, _shared, bag, survey.definitions)
 		groups[site.id] = habitat
 		for record in site.trees:
 			if not _shared.has(record.variant):
 				var index: int = survey.roster.trees[record.species].find(record.variant)
 				_shared[record.variant] = Trees.new().build(record.species, index)
 			var tree := MeadowTree.new()
-			add_child(tree)
+			WorldObject.mount(self, tree, record, -1, {&"strike": tree.strike.bind(drop)} if playable else {})
 			tree.setup(record, _shared[record.variant], playable)
 			trees[record.id] = tree
 	for key in _last:
@@ -116,4 +118,4 @@ func _impact(body: Node, center: Vector3, velocity: Vector3) -> void:
 			body.body_collision_mask(), [body.body_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.get("collider") is MeadowTree and hit.collider.get_parent() == self:
-		hit.collider.strike(_previous.length(), drop)
+		WorldObject.lookup(hit.collider).invoke(self, &"strike", [_previous.length()])

@@ -22,6 +22,19 @@ class Batch:
 	var transforms: Array[Transform3D]
 	var tints: PackedColorArray
 	var custom: PackedColorArray
+	var role: StringName
+	var _original: Dictionary
+
+	## Query original placements, independent of masked MultiMesh slot order.
+	func describe(index: int) -> Dictionary:
+		if not is_instance_valid(node) or index < 0 or index >= transforms.size():
+			return {}
+		var pose := transforms[index]
+		if node.is_inside_tree():
+			pose = node.global_transform * pose
+		var original: Vector3 = _original.get(index, transforms[index].origin)
+		return preload("res://scripts/world/world_object.gd").describe({
+			"asset": role, "transform": pose, "key": [role, original]})
 
 	func set_custom(index: int, value: Color) -> void:
 		custom[index] = value
@@ -109,6 +122,7 @@ func reset_preview(first_overlay: int, masked: Callable) -> void:
 func track(node: MultiMeshInstance3D, group: Dictionary) -> Batch:
 	var batch := Batch.new()
 	batch.node = node
+	batch.role = group.get("lod_role", "")
 	batch.multi = node.multimesh
 	batch.levels = group.levels
 	batch.transforms = group.transforms
@@ -137,6 +151,7 @@ func track(node: MultiMeshInstance3D, group: Dictionary) -> Batch:
 
 func move_instance(batch: Batch, index: int, pose: Transform3D) -> void:
 	# Interactive palms always use the original mesh. MultiMesh updates its bounds.
+	batch._original.get_or_add(index, batch.transforms[index].origin)
 	batch.transforms[index] = pose
 	batch.multi.set_instance_transform(index, pose)
 

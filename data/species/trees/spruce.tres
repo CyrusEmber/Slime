@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="skirt"]
+script = ExtResource("variant")
+id = &"skirt"
+resource_name = "skirt"
+
+[sub_resource type="Resource" id="spire"]
+script = ExtResource("variant")
+id = &"spire"
+resource_name = "spire"
+
+[sub_resource type="Resource" id="lean"]
+script = ExtResource("variant")
+id = &"lean"
+resource_name = "lean"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Spruce"
+id = "spruce"
+kind = "tree"
+name_key = "Spruce"
+traits = {"band":"edge","radius":2.4,"height":7.6,"contact":"shed"}
+layer = ""
+variants = [SubResource("skirt"), SubResource("spire"), SubResource("lean")]

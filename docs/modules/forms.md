@@ -17,6 +17,10 @@ owner_files:
   - assets/shaders/slime_water.gdshaderinc
   - scripts/slime_forms/profile.gd
   - scripts/slime_forms/form_data.gd
+  - scripts/slime_forms/form_preset.gd
+  - data/slime_forms/water.tres
+  - data/slime_forms/stone.tres
+  - data/slime_forms/rock.tres
   - scripts/slime_forms/form_table.gd
   - data/SlimeFormTable.tres
   - scripts/slime_forms/water.gd
@@ -39,7 +43,7 @@ owner_files:
   - scripts/slime_forms/stone_armor.gd
   - scripts/slime_forms/stone_core.gd
   - scripts/slime_forms/rock_surface.gd
-  - data/phase_one.json
+  - data/world/training_course.tres
 ---
 
 # Forms and courses
@@ -79,7 +83,7 @@ The resonance quest still grants its own form. Its rebuild uses the same station
 Hold Ctrl while moving through the gap as Water. Digestion of chia gel separately
 provides temporary water retention and partial squeeze in Primitive. Water enables
 diving, whip, marble and wet processing. Refill in water even with an empty bag.
-Tune costs and station reach in `data/phase_three.json#form_station` and retention in
+Tune costs and station reach in `data/gameplay/den.tres#form_station` and retention in
 `water_evolution`. Run `./verify.ps1 form_station chia_gel water_evolution survival_journal`.
 
 In Water, aim the whip or marble
@@ -165,16 +169,15 @@ For this plane, `route.lake.flat_water_drag` sets the soft body's water
 resistance and enables the same buoyancy calculation in graphical and headless runs.
 The island keeps its Crest sampler.
 Form settings live under `data/slime_forms/`. Geometry and
-encounters read `data/phase_one.json`, and item loads and health values read
-`data/slime_resources.json`. Run `python tests/run.py phase_one_water phase_one_stone
+encounters read `data/world/training_course.tres`, and item loads and health values read
+`data/gameplay/carry.tres`. Run `python tests/run.py phase_one_water phase_one_stone
 phase_one_camera phase_one_mobility phase_one_slot phase_one_lake phase_one_route
 phase_one_resources phase_one_stone_core phase_one_stone_visual phase_one_rock` for focused
 coverage. The stone form generates armor plates and an inset gel core from
-`stone.json`'s `visual` section. The rigid body's strongest contact drives
+`stone.tres`'s `visual` section. The rigid body's strongest contact drives
 gel-only recoil, and a volume rebuild carries forward the animation.
-Solid rock instantiates `data/slime_forms/rock.json#visual.solid.model` and reads
-`data/slime_forms/rock.json#visual.solid.material` for rock tint and roughness.
-A zero `data/slime_forms/rock.json#control.jump_speed_mps` disables takeoff.
+Solid rock uses `data/slime_forms/rock.tres` for the solid model, material and control parameters.
+A zero `control.jump_speed_mps` disables takeoff.
 
 ## Primitive guard
 
@@ -198,4 +201,4 @@ On the survival course, water attacks also affect residents inside the gate. Sta
 
 Press F5 and face the spotted practice caps to the left of the gap. While in water form, turn the camera horizontally and click LMB to sweep or RMB to send a water marble. Menus and split previews block new attacks while play continues.
 
-`water_combat.gd` samples the attack path against the world and practice caps. The whip starts a quarter of the way from the center to the deformed underside. It counts each cap once per swing. The aim ring and marbles share a sight line 6 cm above the center. Marbles travel independently until contact or range expiry. `water_attack_view.gd` draws the water effects and projected aim ring. Tune the row and timing under `data/phase_three.json#water_combat`. Run `./verify.ps1 water_combat phase_three island_cycle`.
+`water_combat.gd` samples the attack path against the world and practice caps. The whip starts a quarter of the way from the center to the deformed underside. It counts each cap once per swing. The aim ring and marbles share a sight line 6 cm above the center. Marbles travel independently until contact or range expiry. `water_attack_view.gd` draws the water effects and projected aim ring. Tune the row and timing under `data/gameplay/combat.tres#water_combat`. Run `./verify.ps1 water_combat phase_three island_cycle`.

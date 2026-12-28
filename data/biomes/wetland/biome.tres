@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/biome_environment.gd" id="biome_environment_type"]
+[ext_resource type="Script" path="res://scripts/world/biome_def.gd" id="script"]
+[ext_resource type="Resource" path="res://data/species/trees/weeping_willow.tres" id="weeping_willow"]
+[ext_resource type="Resource" path="res://data/species/trees/dawn_redwood.tres" id="dawn_redwood"]
+[ext_resource type="Resource" path="res://data/species/trees/alder.tres" id="alder"]
+[ext_resource type="Resource" path="res://data/species/animals/frog.tres" id="frog"]
+[ext_resource type="Resource" path="res://data/species/animals/mallard.tres" id="mallard"]
+[ext_resource type="Resource" path="res://data/species/animals/beaver.tres" id="beaver"]
+[ext_resource type="Resource" path="res://data/species/monsters/mud_creature.tres" id="mud_creature"]
+
+[sub_resource type="Resource" id="biome_environment_0"]
+script = ExtResource("biome_environment_type")
+biome = "wetland"
+cover = ["reeds", "cattails", "lilies", "bar", "log"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Wetland"
+id = "wetland"
+environment_settings = SubResource("biome_environment_0")
+trees = [ExtResource("weeping_willow"), ExtResource("dawn_redwood"), ExtResource("alder")]
+animals = [ExtResource("frog"), ExtResource("mallard"), ExtResource("beaver")]
+monsters = [ExtResource("mud_creature")]

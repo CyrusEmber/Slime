@@ -300,8 +300,8 @@ func _check_geometry(entries: Dictionary) -> void:
 
 func _run() -> void:
 	_check_export()
-	var entries: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BeachPatch.CONFIG))
-	var island: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PropRecipes.CONFIG_PATH))
+	var entries: Dictionary = preload(BeachPatch.CONFIG).to_row()
+	var island: Dictionary = preload(PropRecipes.CONFIG_PATH).to_row()
 	island.merge(entries)
 	if not _library.load_config() or not _recipes.configure(island, _library):
 		_case_done(1)

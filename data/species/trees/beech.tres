@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="column"]
+script = ExtResource("variant")
+id = &"column"
+resource_name = "column"
+
+[sub_resource type="Resource" id="swept"]
+script = ExtResource("variant")
+id = &"swept"
+resource_name = "swept"
+
+[sub_resource type="Resource" id="double"]
+script = ExtResource("variant")
+id = &"double"
+resource_name = "double"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Beech"
+id = "beech"
+kind = "tree"
+name_key = "Beech"
+traits = {"radius":0.65,"height":9.5,"supports":["stem","limbs"]}
+layer = ""
+variants = [SubResource("column"), SubResource("swept"), SubResource("double")]

@@ -1,0 +1,38 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/gait.gd" id="gait_type"]
+[ext_resource type="Script" path="res://scripts/world/animal_def.gd" id="script"]
+[ext_resource type="Resource" path="res://assets/models/demo_high/red_squirrel.res" id="model"]
+
+[sub_resource type="Resource" id="gait_0"]
+script = ExtResource("gait_type")
+pattern = "bound"
+toe = 0.024
+ankle = 0.068
+front_bend = 0.08
+rear_bend = -0.13
+lift = 0.23
+pivot_rate = 5.8
+
+[resource]
+script = ExtResource("script")
+model = ExtResource("model")
+layer = &"ground"
+resource_name = "Red squirrel"
+id = "red_squirrel"
+name_key = "Red squirrel"
+height_m = 0.64
+radius_m = 0.29
+scale_jitter = 0.05
+gait_settings = SubResource("gait_0")
+seed = 354
+variant_count = 3
+speed = 1.1
+stride = 0.61
+rest = "watch"
+predator = "red_fox"
+alert_m = 1.95
+safe_m = 2.85
+reaction = "flee"
+habitat = Vector2(-0.25,-0.75)
+forest_actions = ["carry","climb","look_down","leap","dig","cache","eat"]

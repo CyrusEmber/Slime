@@ -6,7 +6,7 @@ Follow a turtle across calm water and read a pulse warning below the surface. Th
 
 - Survey temperate sites for temperate lake in the existing preview and play entries.
 - Provide Lakeside birch, Pond cypress, Shore pine and the related structural contacts.
-- Author or extend Swan, Koi, Pond turtle. Reserve the sole monster slot for Crystal jellyfish.
+- Author or extend Swan, Koi, Pond turtle. Include the monster Crystal jellyfish.
 - Preserve unrelated inhabitants, existing player forms and settlements. Exclude bosses and additional monster species.
 
 ## Capabilities

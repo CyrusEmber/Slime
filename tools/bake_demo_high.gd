@@ -36,7 +36,7 @@ func _rocks() -> bool:
 				var row := face * (GRID + 1) + roundi(y * float(GRID) / Rock.GRID)
 				part.moss_samples.append(row * (GRID + 1) + roundi(x * float(GRID) / Rock.GRID))
 	for path in [Recipes.CONFIG_PATH, BeachPatch.CONFIG]:
-		var entries: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var entries: Dictionary = load(path).to_row()
 		for id: String in entries:
 			var entry: Dictionary = entries[id]
 			if entry.kind != "stone":

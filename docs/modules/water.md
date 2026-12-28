@@ -76,7 +76,7 @@ For island rendering, see [optical ordering](#optical-ordering), [underwater ren
 
 See [water performance history](../performance/water/README.md) for solver, viewport and GPU stage benchmarks. Keep routine measurements in the ignored runs directory and promote selected reference runs to baselines.
 
-The island uses Crest for both playable and review scenes. The water level and physics fixture settings live in `data/environment.json`. The Island profile and surface textures live in `data/island_water/`. Historical captures remain in `screenshots/islet/`.
+The island uses Crest for both playable and review scenes. The water level and physics fixture settings live in `data/environment/environment.tres`. The Island profile and surface textures live in `data/island_water/`. Historical captures remain in `screenshots/islet/`.
 
 Survival registers all sample destinations at entry. A district loads within 144 m of the landing or camera, or on explicit travel, helm or preset selection. The shared simulation reserves map capacity at startup and appends late depth probes on the render thread. Direct fixture loads keep all districts available for tests.
 

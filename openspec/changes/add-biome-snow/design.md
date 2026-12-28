@@ -4,7 +4,7 @@ Read a climb from ibex tracks and use a growing snowball for the descent. The sh
 
 ## Goals / Non-Goals
 
-Make 极寒雪山 recognizable at slime height. Keep three tree entries, three animal species and one monster species. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
+Make 极寒雪山 recognizable at slime height. The named species are initial content. Roster sizes are open. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
 
 ## Decisions
 
@@ -40,7 +40,7 @@ High shoulders, neck ruff and long legs. Scent tracks, stalk, growl, howl, flank
 
 When a pack tracks a visitor until open flame interrupts the approach, wolves abandon their committed approach and disengage without striking from the previous target position.
 
-#### Snowball spirit (雪球精) · sole monster
+#### Snowball spirit (雪球精) · monster
 
 Soft round coat with tucked feet and black eyes. Shiver, hop, curl, roll, collect loose snow, break apart and regroup.
 

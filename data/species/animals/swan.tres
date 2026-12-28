@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="adult"]
+script = ExtResource("variant")
+id = &"adult"
+resource_name = "adult"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Swan"
+id = "swan"
+kind = "animal"
+name_key = "Swan"
+traits = {"radius":2.4,"height":2.6,"anchor":"nest","actions":["glide","preen","dabble","warn","peck","flight"]}
+layer = "surface"
+variants = [SubResource("adult")]

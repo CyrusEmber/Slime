@@ -1,3 +1,4 @@
+@tool
 extends CharacterBody3D
 
 ## The world supplies live targets and terrain once per physics tick. No deferred hits.

@@ -7,7 +7,7 @@ const SHAPES := {
 	"plants": ["bush", "stalk", "flower", "cluster"],
 	"structures": ["lining", "pool", "sac", "bed"],
 }
-const SHARED := "res://data/slime_resources.json"
+const SHARED := "res://data/gameplay/carry.tres"
 const ItemTable := preload("res://scripts/slime_forms/item_table.gd")
 const Harvest := preload("res://scripts/environment/harvest_lod.gd")
 
@@ -23,25 +23,31 @@ static func read_tables() -> Dictionary:
 		if name == "items":
 			tables.items = ItemTable.read_rows()
 			continue
-		var folder := "visuals" if name == "models" else "tables"
-		var path := "res://data/%s/%s.json" % [folder, name]
-		var json := JSON.new()
-		if not FileAccess.file_exists(path):
-			tables[name] = path
-		elif json.parse(FileAccess.get_file_as_string(path)) != OK:
-			tables[name] = "line %d %s" % [json.get_error_line(), json.get_error_message()]
-		else:
-			tables[name] = json.data
-	tables.settings = JSON.parse_string(FileAccess.get_file_as_string("res://data/phase_three.json"))
-	if tables.settings is Dictionary and tables.settings.get("oil_reaction") is Dictionary:
-		preload("res://data/oil_settings.tres").apply_to(tables.settings.oil_reaction)
+		if name == "models":
+			var path := "res://data/visuals/models.json"
+			var json := JSON.new()
+			if json.parse(FileAccess.get_file_as_string(path)) != OK:
+				tables[name] = "line %d %s" % [json.get_error_line(), json.get_error_message()]
+			else:
+				tables[name] = json.data
+			continue
+		var table := load("res://data/tables/%s.tres" % name)
+		tables[name] = table.to_row().entries if table else []
+	tables.settings = preload("res://data/gameplay/growth.tres").to_row()
+	tables.settings.merge(preload("res://data/gameplay/companions.tres").to_row())
+	tables.settings.merge(preload("res://data/gameplay/combat.tres").to_row())
+	var den := preload("res://data/gameplay/den.tres").to_row()
+	for key in ["den_reach_m", "bowl_offset", "bowl_reach_m", "form_station"]:
+		tables.settings[key] = den[key]
+	tables.settings.oil_reaction = {}
+	preload("res://data/oil_settings.tres").apply_to(tables.settings.oil_reaction)
 	return tables
 
 
 func build(tables: Dictionary) -> bool:
 	error = ""
 	_rows = {}
-	var shared: Variant = JSON.parse_string(FileAccess.get_file_as_string(SHARED))
+	var shared: Variant = preload(SHARED).to_row()
 	if not shared is Dictionary:
 		return _bad("slime_resources", "-", "settings", SHARED)
 	if not _count(shared.get("carry_slots")):

@@ -1,0 +1,53 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/plants.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/plants_entry.gd" id="2"]
+
+[sub_resource type="Resource" id="berry_bush"]
+script = ExtResource("2")
+resource_name = "berry_bush"
+id = "berry_bush"
+model_id = "plant_berry_bush"
+harvest_id = "berry_cluster"
+growth_seconds = 12
+regrow_seconds = 12
+
+[sub_resource type="Resource" id="wheat"]
+script = ExtResource("2")
+resource_name = "wheat"
+id = "wheat"
+model_id = "plant_wheat"
+harvest_id = "grain"
+growth_seconds = 18
+regrow_seconds = 18
+
+[sub_resource type="Resource" id="chia"]
+script = ExtResource("2")
+resource_name = "chia"
+id = "chia"
+model_id = "plant_chia"
+harvest_id = "chia_seed"
+growth_seconds = 18
+regrow_seconds = 18
+
+[sub_resource type="Resource" id="oil_fruit"]
+script = ExtResource("2")
+resource_name = "oil_fruit"
+id = "oil_fruit"
+model_id = "plant_oil_fruit"
+harvest_id = "oil_pair"
+growth_seconds = 18
+regrow_seconds = 18
+
+[sub_resource type="Resource" id="fungi"]
+script = ExtResource("2")
+resource_name = "fungi"
+id = "fungi"
+model_id = "plant_fungi"
+harvest_id = "wild_fungi"
+growth_seconds = 35
+regrow_seconds = 18
+
+[resource]
+script = ExtResource("1")
+entries = [SubResource("berry_bush"), SubResource("wheat"), SubResource("chia"), SubResource("oil_fruit"), SubResource("fungi")]

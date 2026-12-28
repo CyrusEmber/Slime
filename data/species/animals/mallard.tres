@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="adult"]
+script = ExtResource("variant")
+id = &"adult"
+resource_name = "adult"
+
+[sub_resource type="Resource" id="duckling"]
+script = ExtResource("variant")
+id = &"duckling"
+resource_name = "duckling"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Mallard"
+id = "mallard"
+kind = "animal"
+name_key = "Mallard"
+traits = {"pivot":"neck","radius":0.43,"clearance":1.2,"stride":0.38,"actions":["waddle","paddle","dabble","peck","flap","skim","lead"]}
+layer = ""
+variants = [SubResource("adult"), SubResource("duckling")]

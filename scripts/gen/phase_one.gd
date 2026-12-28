@@ -5,8 +5,8 @@ const Sounds := preload("res://data/GameAudio.tres")
 
 const Player := preload("res://scripts/slime_forms/player.gd")
 const Resources := preload("res://scripts/slime_forms/resources.gd")
-const CourseData := "res://data/phase_one.json"
-const DenData := "res://data/phase_two.json"
+const CourseData := "res://data/world/training_course.tres"
+const DenData := "res://data/gameplay/den.tres"
 const FloorColor := Color(0.35, 0.38, 0.32)
 const WallColor := Color(0.46, 0.42, 0.38)
 
@@ -33,9 +33,9 @@ var _exited_slot := false
 
 
 func _ready() -> void:
-	config = JSON.parse_string(FileAccess.get_file_as_string(CourseData))
+	config = preload(CourseData).to_row()
 	if phase_two and not slot_fixture:
-		_den = JSON.parse_string(FileAccess.get_file_as_string(DenData))
+		_den = preload(DenData).to_row()
 	var route: Dictionary = config.route
 	var floor_config: Dictionary = config.floor if slot_fixture else route.floor
 	add_box("Floor", _vector(floor_config.center), _vector(floor_config.size), FloorColor)

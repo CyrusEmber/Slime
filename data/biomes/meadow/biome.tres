@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/biome_def.gd" id="script"]
+[ext_resource type="Resource" path="res://data/species/trees/white_oak.tres" id="white_oak"]
+[ext_resource type="Resource" path="res://data/species/trees/apple.tres" id="apple"]
+[ext_resource type="Resource" path="res://data/species/trees/silver_birch.tres" id="silver_birch"]
+[ext_resource type="Resource" path="res://data/species/animals/rabbit.tres" id="rabbit"]
+[ext_resource type="Resource" path="res://data/species/animals/red_fox.tres" id="red_fox"]
+[ext_resource type="Resource" path="res://data/species/animals/sika_deer.tres" id="sika_deer"]
+[ext_resource type="Resource" path="res://data/species/monsters/bounce_mushroom.tres" id="bounce_mushroom"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Meadow"
+id = "meadow"
+trees = [ExtResource("white_oak"), ExtResource("apple"), ExtResource("silver_birch")]
+animals = [ExtResource("rabbit"), ExtResource("red_fox"), ExtResource("sika_deer")]
+monsters = [ExtResource("bounce_mushroom")]

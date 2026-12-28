@@ -6,7 +6,7 @@ Find a springboard near grazing deer while a fox stalks a rabbit. The green mead
 
 - Survey temperate sites for green meadow in the existing preview and play entries.
 - Provide White oak, Apple, Silver birch and the related structural contacts.
-- Author or extend Rabbit, Red fox, Sika deer. Reserve the sole monster slot for Bounce mushroom.
+- Author or extend Rabbit, Red fox, Sika deer. Include the monster Bounce mushroom.
 - Preserve unrelated inhabitants, existing player forms and settlements. Exclude bosses and additional monster species.
 
 ## Capabilities

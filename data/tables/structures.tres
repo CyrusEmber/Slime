@@ -1,0 +1,49 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/structures.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/structures_entry.gd" id="2"]
+
+[sub_resource type="Resource" id="gel_nest"]
+script = ExtResource("2")
+resource_name = "gel_nest"
+id = "gel_nest"
+behavior = "lining"
+costs = {"gel": 1}
+prerequisites = []
+model_id = "home_gel_nest"
+
+[sub_resource type="Resource" id="storage_sac"]
+script = ExtResource("2")
+resource_name = "storage_sac"
+id = "storage_sac"
+behavior = "storage"
+costs = {"gel": 1}
+prerequisites = ["gel_nest"]
+capacity = 3
+model_id = "home_storage_sac"
+
+[sub_resource type="Resource" id="nutrient_pool"]
+script = ExtResource("2")
+resource_name = "nutrient_pool"
+id = "nutrient_pool"
+behavior = "pool"
+costs = {"gel": 1}
+prerequisites = ["gel_nest", "bowl"]
+capacity = 60
+model_id = "home_nutrient_pool"
+
+[sub_resource type="Resource" id="mycelium_bed"]
+script = ExtResource("2")
+resource_name = "mycelium_bed"
+id = "mycelium_bed"
+behavior = "bed"
+costs = {"substrate": 1}
+prerequisites = ["gel_nest"]
+plant_id = "fungi"
+harvest_id = "cultivated"
+regrow_seconds = 35
+model_id = "home_mycelium_bed"
+
+[resource]
+script = ExtResource("1")
+entries = [SubResource("gel_nest"), SubResource("storage_sac"), SubResource("nutrient_pool"), SubResource("mycelium_bed")]

@@ -3,23 +3,13 @@ extends RefCounted
 ## Each mixed pair owns a small home range. The atlas and runtime use the same survey.
 const Plan := preload("res://scripts/pcg/valley_plan.gd")
 const Field := Plan.Field
-const TABLE := "res://data/valley_wildlife.json"
-const RECIPES := "res://data/meadow_animals.json"
+const CONFIG := preload("res://data/world/mainland.tres")
 const RANGE := 4.5
 const BUFFER := 0.32
 const PATCH := 32
 const BIN_M := 5.0
-const WILD_PAIRS := {
-	"meadow": [["rabbit", "hedgehog"], ["fawn", "rabbit"]],
-	"woods": [["red_squirrel", "raccoon"], ["red_squirrel", "fawn"], ["red_fox", "hedgehog"]],
-	"upland": [["hedgehog", "rabbit"]],
-	"shore": [["tortoise", "raccoon"]],
-	"reedbed": [["tortoise", "raccoon"]],
-	"marsh": [["tortoise", "raccoon"]],
-}
-
 var groups: Array[Dictionary] = []
-var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RECIPES))
+var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 var _plan: RefCounted
 var _field: Field
 var _blocked := {}
@@ -54,7 +44,7 @@ func build(plan: RefCounted, cells: Dictionary, plots: Dictionary) -> void:
 		if sample.asset in ["oak", "pine", "boulder", "fault", "palm"]:
 			var pose: Transform3D = sample.transform
 			_block(Vector2(pose.origin.x, pose.origin.z), pose.basis.get_scale().x)
-	for rule: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(TABLE)):
+	for rule: Dictionary in CONFIG.wildlife:
 		_survey(plan.valley, rule)
 	for z in range(0, Field.WIDTH, PATCH):
 		for x in range(0, Field.WIDTH, PATCH):
@@ -73,7 +63,7 @@ func _patch(world: Plan, key: Vector2i) -> void:
 				continue
 			var habitat := _field.habitat(at)
 			var land := String(Field.HABITATS[habitat])
-			var pairs: Array = WILD_PAIRS[land]
+			var pairs: Array = CONFIG.pairs[land]
 			var pair: Array = pairs[rng.randi_range(0, pairs.size() - 1)]
 			var homes := _homes(at, pair, PackedInt32Array([habitat]), rng, 13.0)
 			if homes.is_empty():

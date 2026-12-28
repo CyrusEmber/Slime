@@ -1,0 +1,37 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/gait.gd" id="gait_type"]
+[ext_resource type="Script" path="res://scripts/world/animal_def.gd" id="script"]
+[ext_resource type="Resource" path="res://assets/models/demo_high/raccoon.res" id="model"]
+
+[sub_resource type="Resource" id="gait_0"]
+script = ExtResource("gait_type")
+pattern = "amble"
+toe = 0.017
+ankle = 0.086
+front_bend = -0.1
+rear_bend = -0.12
+lift = 0.18
+pivot_rate = 5.2
+
+[resource]
+script = ExtResource("script")
+model = ExtResource("model")
+layer = &"ground"
+resource_name = "Raccoon"
+id = "raccoon"
+name_key = "Raccoon"
+height_m = 0.73
+radius_m = 0.45
+scale_jitter = 0.05
+gait_settings = SubResource("gait_0")
+seed = 822
+variant_count = 3
+speed = 0.78
+stride = 0.86
+rest = "groom"
+predator = "red_fox"
+alert_m = 2.25
+safe_m = 3.35
+reaction = "flee"
+habitat = Vector2(1.77,-0.89)

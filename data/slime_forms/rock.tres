@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/rock_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+resource_name = "rock profile"
+body__collision_layer = 4
+body__radius_m = 0.46
+body__friction = 0.9
+body__bounce = 0.02
+body__linear_damp = 0.04
+body__angular_damp = 0.06
+body__water_drag = 0.75
+control__speed_mps = 5
+control__acceleration_mps2 = 2.9
+control__braking_mps2 = 1.8
+control__steering_mps2 = 2.2
+control__jump_speed_mps = 0
+control__underwater_speed_ratio = 0.5
+control__underwater_acceleration_mps2 = 8
+camera__distance_m = 5.5
+camera__pitch_deg = 29
+camera__fov_deg = 64
+camera__follow_rate = 5.5
+camera__transition_s = 0.24
+visual__solid__model = "res://assets/models/rock_slime.glb"
+visual__solid__material__tint = Color(1.0, 1.0, 1.0, 1)
+visual__solid__material__roughness = 0.67

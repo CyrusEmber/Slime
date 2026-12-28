@@ -33,7 +33,7 @@ func _capture() -> void:
 	root.add_child(viewport)
 	var scene := ISLET.instantiate()
 	var requested_weather := OS.get_environment("SLIME_WEATHER")
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	var settings: Dictionary = preload("res://data/environment/render.tres").to_row()
 	if not requested_weather.is_empty() and WeatherState.resolve(settings, requested_weather).is_empty():
 		push_error("Unknown SLIME_WEATHER preset '%s'." % requested_weather)
 		quit(1)

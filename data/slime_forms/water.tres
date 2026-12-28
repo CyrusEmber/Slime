@@ -1,0 +1,40 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/water_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+resource_name = "water profile"
+body__collision_layer = 4
+body__radius_m = 0.5
+body__simulation_precision = 5
+body__linear_stiffness = 0.5
+body__pressure = 7.5
+body__damping = 0.05
+body__drag = 0
+body__water_drag = 2.2
+body__buoyancy_gain = 1
+body__landing_restitution = 0.15
+body__landing_absorb_s = 0.3
+control__target_speed_mps = 2.2
+control__accel_mps2 = 30
+control__brake_mps2 = 20
+control__turn_accel_mps2 = 30
+control__squeeze_enabled = true
+control__squeeze_speed_mps = 0.85
+control__squeeze_ground_accel_mps2 = 10
+control__squeeze_blend_rate = 2
+control__dive_accel_mps2 = 5
+control__jump_charge_s = 0.65
+control__jump_charge_exponent = 2
+control__ground_margin_m = 0.03
+control__jump_support_margin_m = 0.06
+control__jump_max_rising_speed_mps = 0.8
+camera__distance_m = 4.56
+camera__pitch_deg = 28.8
+camera__fov_deg = 70
+camera__follow_rate = 8
+camera__transition_s = 0.2
+material__shader = "res://assets/shaders/slime_jelly.gdshader"
+material__color = Color(0.3215686274509804, 0.6392156862745098, 0.9803921568627451, 1)
+material__roughness = 0.18

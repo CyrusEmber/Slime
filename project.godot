@@ -40,7 +40,7 @@ project/assembly_name="SlimeGame"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/godot_gpu_cloth/plugin.cfg", "res://addons/godot_mcp/plugin.cfg", "res://addons/hero1_export/plugin.cfg")
+enabled=PackedStringArray("res://addons/godot_gpu_cloth/plugin.cfg", "res://addons/godot_mcp/plugin.cfg", "res://addons/hero1_export/plugin.cfg", "res://addons/species_board/plugin.cfg")
 
 [input]
 

@@ -20,18 +20,18 @@ The generator SHALL select only surveyed inland lake basins on the shared temper
 - **THEN** their lake home identifiers, tree transforms and omission reasons agree and no neighboring range claims the same home
 
 ### Requirement: Temperate lake tree set
-The biome SHALL provide exactly three representative tree entries (Lakeside birch, Pond cypress, Shore pine), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
+The biome SHALL provide the following representative trees (Lakeside birch, Pond cypress, Shore pine), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
 
 #### Scenario: Tree contact
 - **WHEN** a turtle swims past cypress knees to a perch
 - **THEN** submerged wood matches the visible roots and leaves a continuous route to the surface
 
 ### Requirement: Temperate lake species boundary
-The regional roster SHALL register exactly three animal species (Swan, Koi, Pond turtle) and exactly one monster species (Crystal jellyfish). It SHALL exclude bosses and extra monster variants registered as species.
+The regional roster SHALL register the named animals (Swan, Koi, Pond turtle) and the named monster (Crystal jellyfish). Additional species are allowed. It SHALL exclude bosses and extra monster variants registered as species.
 
 #### Scenario: Roster inspection
 - **WHEN** the regional manifest is loaded with existing wildlife and player forms
-- **THEN** its three animal keys and sole monster key remain unique, age and coat variants share their parent key and unrelated actors remain available
+- **THEN** all animal and monster keys remain unique, age and coat variants share their parent key and unrelated actors remain available
 
 ### Requirement: Swan behavior
 The swan SHALL use the following model and motion cues with independent pose state. Long curved neck, folded wings and broad webbed feet. Glide in pairs, preen, dabble, raise wings, peck and run into flight.

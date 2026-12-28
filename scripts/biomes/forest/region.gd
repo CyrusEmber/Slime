@@ -1,5 +1,7 @@
 extends Node3D
 
+const WorldObject := preload("res://scripts/world/world_object.gd")
+
 ## One generated owner per loaded region. The integrator arbitrates rows before mounting.
 const Survey := preload("res://scripts/biomes/forest/survey.gd")
 const ForestTree := preload("res://assets/models/biomes/forest/tree.gd")
@@ -31,11 +33,12 @@ func mount(rows: Array, meshes: Dictionary, ground: Callable, sense := Callable(
 			instance = tree
 		else:
 			var actor := Actor.new()
-			actor.build(row.species, survey.recipe(row.species), row.key.hash(), meshes, ground)
+			var recipe := Survey.BIOME.actor_recipe(row, survey.recipe(row.species))
+			actor.build(row.species, recipe, row.key.hash(), meshes, ground)
 			actor.contact.connect(_contact.bind(actor))
 			actors.append(actor)
 			instance = actor
-		add_child(instance)
+		WorldObject.mount(self, instance, row)
 		instance.global_transform = row.transform
 		instances[row.key] = instance
 

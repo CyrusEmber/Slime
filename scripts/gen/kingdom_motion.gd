@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## Rigid pivots inside the existing surface MultiMeshes. Keep only the moving
@@ -48,6 +49,11 @@ class Worker:
 	var priority := Pool.Priority.ASLEEP
 	var requested := 0
 	var next_gesture := 0.0
+
+	func commit_travel(intent: StringName, distance: float) -> void:
+		activity = intent
+		moving = distance > 0.00001
+		feet = 2.0 * STEP_TIME + fposmod(feet + distance * STEP_TIME / STRIDE, 2.0 * STEP_TIME)
 
 
 class Parts:

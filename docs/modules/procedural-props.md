@@ -1,14 +1,14 @@
 ---
 owner_files:
-  - data/furniture.json
+  - data/props/furniture.tres
   - assets/models/make_furniture.py
   - assets/models/furniture_parts.json
   - scripts/environment/furniture_parts.gd
   - scripts/environment/furniture.gd
   - tests/test_furniture.gd
-  - data/props.json
-  - data/beach_props.json
-  - data/mainland_trees.json
+  - data/props/props.tres
+  - data/props/beach_props.tres
+  - data/props/mainland_trees.tres
   - assets/models/make_beach.py
   - assets/models/make_oak.py
   - assets/models/oak_parts.json
@@ -98,14 +98,14 @@ Build reusable grass, stone, shell and palm variants and group prop placements i
 ## 2. Entry and interface
 
 - Follow the [procedural modeling guide](../design/world/procedural-models.md) for a recipe walkthrough, Blender rebuild and Godot import.
-- `scripts/environment/island_props.gd` combines `data/props.json` and `data/beach_props.json` for the PCG island. `scripts/environment/prop_recipes.gd` requires an explicit `shape` for every recipe. `get_parts` returns the cached meshes and material ids selected by the placement seed.
+- `scripts/environment/island_props.gd` combines `data/props/props.tres` and `data/props/beach_props.tres` for the PCG island. `scripts/environment/prop_recipes.gd` requires an explicit `shape` for every recipe. `get_parts` returns the cached meshes and material ids selected by the placement seed.
 - `scripts/environment/mesh_batch.gd` groups placements with `asset`, `seed`, `transform` and optional `tint`, `custom_data` and `lod_group`. The caller attaches batches by region. Dry tufts from the meadow and strandline share batches after sampling. Submerged tufts stay separate. For seabed rocks, `lod_group = "shelf"` lets large shelves and small debris select different levels while sharing variant meshes.
 - The [PCG beach patch](../design/world/pcg.md) replaces the inspection palm and scatters two outcrops and a shoreline boulder around the existing palm anchor. The local height gradient sets the bank direction. Sedge grows around each outcrop’s transformed mesh bounds. Rebuilding bakes a 256×256 local contact mask from the placements for the sand shader. The inspection patch is visual only. The [survival demo](islet-environment.md#island-playground) uses the same recipes with static collision for trunks and rocks. Shore trials keep their original palm and collider.
 - Compare the [recipe views](../design/world/procedural-models.md#先试一次) with the [asset sheet](../../ref/environment/island-beach/02-beach-props.png). Keys 1–4 and recipe reload apply only to the non-playable preview.
 
 ### Furniture
 
-The isolated courtyard loads [furniture.json](../../data/furniture.json) into its own
+The isolated courtyard loads [furniture.tres](../../data/props/furniture.tres) into its own
 `PropRecipes` pool. A furniture-only table never loads beach templates.
 `FurnitureParts` builds one indexed body per variant. The recipe supplies its
 bounding dimensions in metres, type and material. Use 2–8 base boards and
@@ -128,7 +128,7 @@ for Blender export, UV inspection, collision probes and room trials.
 
 Mainland cover substitutes `willow` for wet-bank oaks and `shore_pine` for exposed coastal pines before clearance checks. The willow leans toward the lowest nearby bank. Its canopy cards use UV2.y 2/3 for the two procedural `willow_sprays` tiles and vertex alpha for sway along each hanging strand. The coastal pine grows toward local +X, oriented inland by the ocean margin gradient. Use a river bend and a side view of the coast to check silhouettes.
 
-Edit `shape` in [mainland_trees.json](../../data/mainland_trees.json). Use `height`, `radius`, `span`, `lean` and `branches` for structure, `value` for brightness and `card_scale` for foliage coverage.
+Edit `shape` in [mainland_trees.tres](../../data/props/mainland_trees.tres). Use `height`, `radius`, `span`, `lean` and `branches` for structure, `value` for brightness and `card_scale` for foliage coverage.
 
 `BeachParts.TIMBER` controls bark colours, stem flare and root proportions. The shared bark shader reads UV2.x 4–8 for oak, pine, shore pine, willow and cypress, with the section length in UV2.y. The mature oak uses its own swept roots.
 
@@ -272,7 +272,7 @@ The wall and seabed share `stone`. Land and reef placements reuse the beach rock
 | `reed` | The fan blade controls set leaf form. Variant zero adds a stalk with a feathered panicle. |
 | `meadow`, `fan` | Meadow spreads the roots and bends individual blades. Fan arches leaves from a common base. Both use `height`, leaf `width` and outward `arch` in metres. Recipe-level `blades` sets leaf count. Optional `droop` (0–1) lowers the tips. `blooms` (0–4) adds daisies to variant zero. `bloom_size` (0.05–0.30) sets nominal flower radius as a fraction of tuft height. |
 
-Change `data/environment.json#beach_seed` for a new layout. To rebuild the eight templates, run Blender with `--background --factory-startup --python assets/models/make_beach.py`. Save manual edits first. The script generates an editable source blend, runtime JSON and two linear textures. The red and green channels encode tangent-space normal X and Y. Blue stores cavity or fibre brightness. The rock master has 196,608 triangles. Each runtime block shares its six UV charts at 2,352, 1,200 and 588 triangles, plus moss sprigs in the first two levels. The rock atlas stores intact stone above chipped stone in Godot texture coordinates. The per-vertex `chips` array stores the cut depth and `UV2.x` carries the recipe's blend weight. The game reads the JSON and both textures. The `fibres` mesh packs equal-size strips in a deterministic order, so selecting a prefix changes density without rerolling the crown. The `leaf` channel stores length, width and a brightness multiplier per vertex. A zero multiplier identifies the central stem. Keep the chart grid and winding in sync with `shore_rock.gd`.
+Change `data/environment/environment.tres#beach_seed` for a new layout. To rebuild the eight templates, run Blender with `--background --factory-startup --python assets/models/make_beach.py`. Save manual edits first. The script generates an editable source blend, runtime JSON and two linear textures. The red and green channels encode tangent-space normal X and Y. Blue stores cavity or fibre brightness. The rock master has 196,608 triangles. Each runtime block shares its six UV charts at 2,352, 1,200 and 588 triangles, plus moss sprigs in the first two levels. The rock atlas stores intact stone above chipped stone in Godot texture coordinates. The per-vertex `chips` array stores the cut depth and `UV2.x` carries the recipe's blend weight. The game reads the JSON and both textures. The `fibres` mesh packs equal-size strips in a deterministic order, so selecting a prefix changes density without rerolling the crown. The `leaf` channel stores length, width and a brightness multiplier per vertex. A zero multiplier identifies the central stem. Keep the chart grid and winding in sync with `shore_rock.gd`.
 
 ## 5. How to verify
 

@@ -128,7 +128,7 @@ func _replace_spent_clay() -> void:
 	for item in _bag.loose + _colony.garden.storage:
 		if item.kind == "clay":
 			return
-	var den: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/phase_two.json"))
+	var den: Dictionary = preload("res://data/gameplay/den.tres").to_row()
 	var point: Array = den.clay[0]
 	_bag.add_item("clay", get_parent().origin + Vector3(point[0], point[1], point[2]))
 

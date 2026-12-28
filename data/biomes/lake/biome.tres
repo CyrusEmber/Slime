@@ -1,0 +1,27 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/biome_environment.gd" id="biome_environment_type"]
+[ext_resource type="Script" path="res://scripts/world/biome_def.gd" id="script"]
+[ext_resource type="Resource" path="res://data/species/trees/lakeside_birch.tres" id="lakeside_birch"]
+[ext_resource type="Resource" path="res://data/species/trees/pond_cypress.tres" id="pond_cypress"]
+[ext_resource type="Resource" path="res://data/species/trees/lake_shore_pine.tres" id="lake_shore_pine"]
+[ext_resource type="Resource" path="res://data/species/animals/swan.tres" id="swan"]
+[ext_resource type="Resource" path="res://data/species/animals/koi.tres" id="koi"]
+[ext_resource type="Resource" path="res://data/species/animals/pond_turtle.tres" id="pond_turtle"]
+[ext_resource type="Resource" path="res://data/species/monsters/crystal_jellyfish.tres" id="crystal_jellyfish"]
+
+[sub_resource type="Resource" id="biome_environment_0"]
+script = ExtResource("biome_environment_type")
+biome = "lake"
+tree_source = "res://assets/models/biomes/lake/trees.gd"
+creature_source = "res://assets/models/biomes/lake/creatures.gd"
+motion = "res://scripts/biomes/lake/actor.gd"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Lake"
+id = "lake"
+environment_settings = SubResource("biome_environment_0")
+trees = [ExtResource("lakeside_birch"), ExtResource("pond_cypress"), ExtResource("lake_shore_pine")]
+animals = [ExtResource("swan"), ExtResource("koi"), ExtResource("pond_turtle")]
+monsters = [ExtResource("crystal_jellyfish")]

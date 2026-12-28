@@ -145,3 +145,4 @@ Run `./verify.ps1 presets island_playground` to check property types, preset gra
 ### Rebuilding Hero1 locally
 
 Use `python tools/hero1_runtime.py --part assembly` or `--part vespers` after installing Blender and building the engine. The tool checks the adopted source, intermediate and runtime digests. An unadopted unit retains its packaged GLB. For a separate clean checkout set `SLIME_ENGINE_BUILD` to a trusted existing engine build directory containing the matching meshoptimizer source.
+

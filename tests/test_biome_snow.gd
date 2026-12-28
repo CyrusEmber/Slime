@@ -76,7 +76,7 @@ func _survey() -> void:
 	_check(roster.trees.keys() == ["spruce", "fir", "dwarf_pine"], "tree keys")
 	_check(roster.animals.keys() == ["arctic_fox", "ibex", "snow_wolf"] and
 			roster.monsters.keys() == ["snowball_spirit"], "species slots")
-	var existing: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Region.Survey.Wildlife.RECIPES))
+	var existing: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	for id in roster.animals.keys() + roster.monsters.keys():
 		_check(not existing.has(id), "existing wildlife collision")
 	for value in [2485, 76]:

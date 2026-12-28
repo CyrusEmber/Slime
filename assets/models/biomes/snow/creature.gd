@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 const Brush := preload("res://assets/models/biomes/snow/brush.gd")

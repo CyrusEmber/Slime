@@ -13,8 +13,8 @@ var _render_settings: Dictionary
 
 
 func build(camera: Camera3D) -> void:
-	var env: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/environment.json"))
-	_render_settings = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	var env: Dictionary = preload("res://data/environment/environment.tres").to_row()
+	_render_settings = preload("res://data/environment/render.tres").to_row()
 	air.configure(_render_settings, "sunset", 0.0)
 	add_child(rig)
 	rig.configure(Rig.weather_profile(_render_settings, "sunset"), true, env.water.rain.streak_speed)

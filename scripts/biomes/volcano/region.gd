@@ -1,5 +1,7 @@
 extends Node3D
 
+const WorldObject := preload("res://scripts/world/world_object.gd")
+
 ## A generated owner. Preview and play consume identical records, only play ticks.
 signal contact(home: String, action: String, target: String, point: Vector3)
 signal attachment(home: String, target: String, active: bool)
@@ -35,13 +37,13 @@ func generate(world: Dictionary, play: bool, landscape: FuelContact = null) -> v
 		if _roster.trees.has(site.species):
 			trees[site.key] = model
 			model.transform = site.transform
-			add_child(model)
+			WorldObject.mount(self, model, site)
 		else:
 			var recipe: Dictionary = _roster.animals.get(site.species, _roster.monsters.get(site.species))
 			var actor := Actor.new()
 			actors[site.key] = actor
-			actor.setup(site, model, recipe)
-			add_child(actor)
+			actor.setup(site, model, Survey.BIOME.actor_recipe(site, recipe))
+			WorldObject.mount(self, actor, site)
 	_active = play
 
 

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Snow wolf"
+id = "snow_wolf"
+kind = "animal"
+name_key = "Snow wolf"
+traits = {"radius":1.8,"height":1.9,"stride":1.25,"hip":0.62,"actions":["scent","stalk","growl","howl","flank","pounce","retreat"]}
+layer = ""

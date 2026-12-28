@@ -26,7 +26,11 @@ func _initialize() -> void:
 			model.meshes[part] = mesh
 			model.pivots[part] = Bake._vectors(raw.pivot)[0]
 			triangles += mesh.surface_get_array_index_len(0) / 3
-		var path := "res://assets/models/demo_high/%s.res" % species
+		var model_id: String = recipes[species].get("model_id", species)
+		if not model_id.is_valid_ascii_identifier():
+			quit(1)
+			return
+		var path := "res://assets/models/demo_high/%s.res" % model_id
 		var fore := "wing" if species == "hen" else "front"
 		if not model.meshes.has_all(["body", "head", fore + "_l", fore + "_r", "back_l", "back_r"]) \
 				or ResourceSaver.save(model, path, ResourceSaver.FLAG_COMPRESS) != OK:

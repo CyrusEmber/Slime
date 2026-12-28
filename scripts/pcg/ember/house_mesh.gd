@@ -177,4 +177,5 @@ func attach(parent: Node3D, materials: RefCounted, glass: Material) -> void:
 	node.name = "House_" + id
 	node.mesh = mesh
 	node.transform = pose
-	parent.add_child(node)
+	preload("res://scripts/world/world_object.gd").mount(parent, node,
+			{"id": id, "species": "building", "transform": pose})

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="spire"]
+script = ExtResource("variant")
+id = &"spire"
+resource_name = "spire"
+
+[sub_resource type="Resource" id="split"]
+script = ExtResource("variant")
+id = &"split"
+resource_name = "split"
+
+[sub_resource type="Resource" id="fan"]
+script = ExtResource("variant")
+id = &"fan"
+resource_name = "fan"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Pond cypress"
+id = "pond_cypress"
+kind = "tree"
+name_key = "Pond cypress"
+traits = {"radius":1.65,"height":6.8,"anchor":"knees"}
+layer = "shelf"
+variants = [SubResource("spire"), SubResource("split"), SubResource("fan")]

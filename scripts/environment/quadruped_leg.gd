@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 const Queries := preload("res://scripts/activity/physics_batch.gd")
@@ -76,7 +77,7 @@ func _bind(source: ArrayMesh) -> ArrayMesh:
 
 
 func solve(hip: Vector3, contact: Vector3, twist: float, release: float) -> void:
-	if Queries.simulation:
+	if not Engine.is_editor_hint() and Queries.simulation:
 		Queries.simulation.animal_leg(rig, hip, contact, twist, release, _ankle, sole, _knee, _bend)
 		return
 	var paw := Basis(Vector3.UP, twist)

@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## Use the same authored birch and wood rings as the meadow. Only the

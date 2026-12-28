@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 const Brush := preload("res://assets/models/biomes/forest/brush.gd")
@@ -19,8 +20,8 @@ func build(id: String, stride: float, placement: int, cache: Dictionary) -> void
 	if id == "red_squirrel":
 		squirrel = Squirrel.new()
 		add_child(squirrel)
-		var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/meadow_animals.json"))
-		squirrel.assemble(id, recipes[id], placement)
+		var definition := preload("res://data/species/animals/red_squirrel.tres")
+		squirrel.assemble(id, definition.resolve_recipe(), placement)
 		return
 	var sprite := id == "root_sprite"
 	var bear := id == "brown_bear"

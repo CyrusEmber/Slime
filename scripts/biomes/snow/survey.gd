@@ -1,13 +1,13 @@
 extends RefCounted
 
-const ROSTER := "res://data/biomes/snow/roster.json"
+const BIOME := preload("res://data/biomes/snow/biome.tres")
 const Wildlife := preload("res://scripts/pcg/wildlife_plan.gd")
 const HABITATS := {
 	"forest_edge": "spruce", "sheltered_bench": "fir", "rock_line": "dwarf_pine",
 	"snow_bowl": "arctic_fox", "ledge": "ibex", "pack_range": "snow_wolf",
 	"roll_start": "snowball_spirit",
 }
-var roster: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROSTER))
+var roster: Dictionary = BIOME.roster(true)
 
 
 func _site_error(s: Dictionary) -> String:
@@ -147,4 +147,5 @@ func build(terrain_seed: int, routes: Dictionary, samples: Array) -> Dictionary:
 			accepted.append(item)
 		else:
 			omitted[item.key] = reason
+	BIOME.assign_definitions(accepted, BIOME.placement_options())
 	return {"records": accepted, "omitted": omitted, "walk": walk, "roll": roll}

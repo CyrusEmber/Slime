@@ -1,6 +1,6 @@
 extends RefCounted
 
-const CONFIG_PATH := "res://data/materials.json"
+const CONFIG_PATH := "res://data/environment/materials.tres"
 const WETNESS_ENDPOINTS := [
 	["roughness_dry", "roughness_wet"],
 	["albedo_scale_dry", "albedo_scale_wet"],
@@ -21,7 +21,7 @@ var responses := {}
 
 
 func load_config(path := CONFIG_PATH, material_ids: Array[String] = []) -> bool:
-	return configure(JSON.parse_string(FileAccess.get_file_as_string(path)), material_ids)
+	return configure(load(path).to_row(), material_ids)
 
 
 func configure(entries: Variant, material_ids: Array[String] = []) -> bool:

@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 const Brush := preload("res://assets/models/biomes/meadow/brush.gd")
@@ -22,6 +23,9 @@ var _stem: MeshInstance3D
 var _cap: MeshInstance3D
 var _feet: Array[MeshInstance3D] = []
 var _solid: AnimatableBody3D
+var body_lift := 0.0
+var body_tilt := 0.0
+var refresh_visuals := true
 
 
 func setup(meshes: Dictionary, playable: bool) -> void:
@@ -54,8 +58,7 @@ func interrupt() -> void:
 	warning = false
 	depth = 0.0
 	action = "breathe"
-	if _cap:
-		_pose(0.0, 0.0)
+	_commit_body(0.0, 0.0)
 
 
 ## Resolve at most one impulse against the same body. Sample the incoming
@@ -110,26 +113,54 @@ func sample(id: int, bottom: float, radial: float, velocity: float, mass: float,
 		tilt = 0.14 * sin((_cool - 1.85) * 32) * (_cool - 1.85) * 2.0
 	elif radial > 2.2 and idle < 0.44:
 		action = "hop"
-		lift = 0.23 * sin(PI * idle / 0.44)
+		lift = _hop(idle)
 	elif radial > 2.2 and idle > 5.4:
 		action = "hide"
-		depth = 0.29 * sin(PI * (idle - 5.4) / 1.6)
+		depth = _hide(idle - 5.4)
 	else:
 		action = "breathe"
-		lift = 0.015 * sin(_clock * 3.0)
-	if _cap:
-		_pose(lift, tilt)
+		lift = _breath(_clock)
+	_commit_body(lift, tilt)
 	return launch
 
 
-func _pose(lift: float, tilt: float) -> void:
-	_cap.position.y = HEIGHT - 0.24 + lift - depth
+func _commit_body(lift: float, tilt: float) -> void:
+	body_lift = lift
+	body_tilt = tilt
+	if _solid:
+		_solid.position.y = HEIGHT - 0.155 + lift - depth
+	if refresh_visuals:
+		refresh_pose()
+
+
+func refresh_pose() -> void:
+	if _cap:
+		_pose(body_lift, body_tilt, depth)
+
+
+static func _hop(seconds: float) -> float:
+	return 0.23 * sin(PI * seconds / 0.44)
+
+
+static func _hide(seconds: float) -> float:
+	return 0.29 * sin(PI * seconds / 1.6)
+
+
+static func _breath(seconds: float) -> float:
+	return 0.015 * sin(seconds * 3.0)
+
+
+func present(motion: String, seconds: float) -> void:
+	var lift := _hop(fmod(seconds, 0.44)) if motion == "hop" else _breath(seconds)
+	_pose(lift, 0.0, _hide(fmod(seconds, 1.6)) if motion == "hide" else 0.0)
+
+
+func _pose(lift: float, tilt: float, compression: float) -> void:
+	_cap.position.y = HEIGHT - 0.24 + lift - compression
 	_cap.rotation.z = tilt
-	_cap.scale = Vector3(1 + depth * 0.38, 1, 1 + depth * 0.38)
-	_stem.scale.y = 1.0 - depth / 0.61
+	_cap.scale = Vector3(1 + compression * 0.38, 1, 1 + compression * 0.38)
+	_stem.scale.y = 1.0 - compression / 0.61
 	_stem.position.y = lift
 	for foot in _feet:
 		foot.position.y = maxf(0.0, lift * 0.82)
 		foot.rotation.x = -lift * 1.4
-	if _solid:
-		_solid.position.y = HEIGHT - 0.155 + lift - depth

@@ -82,6 +82,10 @@ func _run() -> void:
 	var save := Snapshot.new(route)
 	var data: Dictionary = JSON.parse_string(JSON.stringify(save.capture()))
 	_check("checkpoint", save.valid(data) and data.traveler == 0 and data.travel_cargo.size() == 1)
+	var saved_key: String = trip.cargo[0].object_key
+	var legacy := data.duplicate(true)
+	legacy.travel_cargo[0].erase("object_key")
+	_check("legacy_cargo", save.valid(legacy))
 	var broken := data.duplicate(true)
 	broken.traveler = 2
 	_check("reject_juvenile", not save.valid(broken))
@@ -143,6 +147,7 @@ func _run() -> void:
 	await _ticks(10)
 	trip = fresh.colony.outing
 	_check("restore", trip.adult == fresh.colony.home and trip.cargo.size() == 1
+			and trip.cargo[0].object_key == saved_key and not saved_key.is_empty()
 			and trip.cargo[0].kind == "berry" and trip.cargo[0].visible
 			and trip.cargo[0] not in fresh.resources.loose)
 	_case_done(0 if _passed else 1)

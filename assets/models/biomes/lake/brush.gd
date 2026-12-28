@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## Flat-shaded rings with per-face pigment. Cache one baked mesh per pivot,

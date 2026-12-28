@@ -20,18 +20,18 @@ The generator SHALL require a dedicated cold alpine profile with persistent snow
 - **THEN** their snow home identifiers, tree transforms and omission reasons agree and no neighboring range claims the same home
 
 ### Requirement: Frozen peaks tree set
-The biome SHALL provide exactly three representative tree entries (Spruce, Fir, Dwarf mountain pine), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
+The biome SHALL provide the following representative trees (Spruce, Fir, Dwarf mountain pine), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
 
 #### Scenario: Tree contact
 - **WHEN** a loaded spruce is hit twice without fresh snowfall
 - **THEN** the branch visibly unloads once and remains bare until replenished
 
 ### Requirement: Frozen peaks species boundary
-The regional roster SHALL register exactly three animal species (Arctic fox, Ibex, Snow wolf) and exactly one monster species (Snowball spirit). It SHALL exclude bosses and extra monster variants registered as species.
+The regional roster SHALL register the named animals (Arctic fox, Ibex, Snow wolf) and the named monster (Snowball spirit). Additional species are allowed. It SHALL exclude bosses and extra monster variants registered as species.
 
 #### Scenario: Roster inspection
 - **WHEN** the regional manifest is loaded with existing wildlife and player forms
-- **THEN** its three animal keys and sole monster key remain unique, age and coat variants share their parent key and unrelated actors remain available
+- **THEN** all animal and monster keys remain unique, age and coat variants share their parent key and unrelated actors remain available
 
 ### Requirement: Arctic fox behavior
 The arctic fox SHALL use the following model and motion cues with independent pose state. Adapt fox gait to short ears, thick coat and broad tail. Listen, trot, leap, dive nose-first into snow, shake and curl up.

@@ -1,0 +1,58 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/habitats.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/habitats_entry.gd" id="2"]
+
+[sub_resource type="Resource" id="patches"]
+script = ExtResource("2")
+resource_name = "patches"
+id = "patches"
+plant_id = "berry_bush"
+anchors = [Vector3(0.96, 0.16, -4.85), Vector3(-3.35, 0.16, -3.65)]
+renewal = "shared_quota"
+
+[sub_resource type="Resource" id="near"]
+script = ExtResource("2")
+resource_name = "near"
+id = "near"
+plant_id = "berry_bush"
+anchors = [Vector3(-4.65, 0, 4.45)]
+renewal = "contested"
+harvest_id = "single_fruit"
+regrow_seconds = 30
+
+[sub_resource type="Resource" id="wheat"]
+script = ExtResource("2")
+resource_name = "wheat"
+id = "wheat"
+plant_id = "wheat"
+anchors = [Vector3(-7.15, 0, 1.85)]
+renewal = "individual"
+
+[sub_resource type="Resource" id="chia"]
+script = ExtResource("2")
+resource_name = "chia"
+id = "chia"
+plant_id = "chia"
+anchors = [Vector3(2.25, 0, 0.1)]
+renewal = "individual"
+
+[sub_resource type="Resource" id="oil_fruit"]
+script = ExtResource("2")
+resource_name = "oil_fruit"
+id = "oil_fruit"
+plant_id = "oil_fruit"
+anchors = [Vector3(2.25, 0, 4.85)]
+renewal = "individual"
+
+[sub_resource type="Resource" id="fungi"]
+script = ExtResource("2")
+resource_name = "fungi"
+id = "fungi"
+plant_id = "fungi"
+anchors = [Vector3(2.25, 0, -2.7)]
+renewal = "individual"
+
+[resource]
+script = ExtResource("1")
+entries = [SubResource("patches"), SubResource("near"), SubResource("wheat"), SubResource("chia"), SubResource("oil_fruit"), SubResource("fungi")]

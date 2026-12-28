@@ -649,7 +649,7 @@ func _mesh_roundtrip(samples: PackedFloat32Array) -> bool:
 	const Batch := preload("res://scripts/environment/mesh_batch.gd")
 	var land := preload("res://scripts/pcg/mainland/hinterland.gd").new()
 	land._samples = samples.duplicate()
-	var entries: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Batch.PropRecipes.CONFIG_PATH))
+	var entries: Dictionary = preload(Batch.PropRecipes.CONFIG_PATH).to_row()
 	var beach := {}
 	var terrain := {}
 	var surface: HeightMapShape3D

@@ -1,5 +1,7 @@
 extends Node3D
 
+const WorldObject := preload("res://scripts/world/world_object.gd")
+
 ## Mount under a world-space generated owner. Preview mounts the same records
 ## without advancing actors. The play integrator supplies live contacts.
 const Schedule := preload("res://scripts/activity/schedule.gd")
@@ -24,7 +26,7 @@ func mount(records: Dictionary, height: Callable, clear: Callable, play: bool) -
 		var tree := Trees.new()
 		tree.transform = record.transform
 		tree.grow(record.species, roster.trees[record.species].variants.find(record.variant))
-		add_child(tree)
+		WorldObject.mount(self, tree, record)
 		tree.set_process(play)
 	for patch in records.cover:
 		var cover := Trees.cover(patch.kind)
@@ -32,9 +34,9 @@ func mount(records: Dictionary, height: Callable, clear: Callable, play: bool) -
 		add_child(cover)
 	for home in records.homes:
 		var encounter := Encounter.new()
-		add_child(encounter)
+		WorldObject.mount(self, encounter, home)
 		var recipe: Dictionary = roster.animals.get(home.species, roster.monsters.get(home.species))
-		encounter.setup(home, recipe, height, clear)
+		encounter.setup(home, Survey.BIOME.actor_recipe(home, recipe), height, clear)
 		if play:
 			encounters[home.id] = encounter
 

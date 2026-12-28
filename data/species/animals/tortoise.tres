@@ -1,0 +1,40 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/gait.gd" id="gait_type"]
+[ext_resource type="Script" path="res://scripts/world/animal_def.gd" id="script"]
+[ext_resource type="Resource" path="res://assets/models/demo_high/tortoise.res" id="model"]
+
+[sub_resource type="Resource" id="gait_0"]
+script = ExtResource("gait_type")
+pattern = "crawl"
+toe = -0.045
+front_toe = 0.045
+rear_out = 0.082
+front_out = 0.082
+ankle = 0.062
+front_bend = 0.12
+rear_bend = -0.12
+lift = 0.15
+pivot_rate = 3.2
+
+[resource]
+script = ExtResource("script")
+model = ExtResource("model")
+layer = &"ground"
+resource_name = "Tortoise"
+id = "tortoise"
+name_key = "Tortoise"
+height_m = 0.39
+radius_m = 0.4
+scale_jitter = 0.04
+gait_settings = SubResource("gait_0")
+seed = 536
+variant_count = 3
+speed = 0.21
+stride = 0.34
+rest = "browse"
+predator = "red_fox"
+alert_m = 1.35
+safe_m = 2.05
+reaction = "withdraw"
+habitat = Vector2(-1.08,0.43)

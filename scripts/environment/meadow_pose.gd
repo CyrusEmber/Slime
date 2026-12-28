@@ -1,6 +1,8 @@
+@tool
 extends Node3D
 
 const Model := preload("res://scripts/environment/meadow_model.gd")
+const DeerDef := preload("res://scripts/world/deer_def.gd")
 const Recipes := preload("res://scripts/environment/prop_recipes.gd")
 const Motion := preload("res://scripts/ai/action_motion.gd")
 const Quadruped := preload("res://scripts/environment/quadruped_gait.gd")
@@ -9,6 +11,7 @@ const FEET := ["front_l", "back_r", "front_r", "back_l"]
 var parts: Dictionary[String, MeshInstance3D] = {}
 var locomotion: Quadruped
 var _model: Model
+var _deer: DeerDef
 var _stride: float
 var _paw_reach: float
 var _head_size: float
@@ -36,10 +39,13 @@ var _settle := 0.0
 
 func assemble(species: String, recipe: Dictionary, placement_seed: int) -> void:
 	_species = species
-	_model = load("res://assets/models/demo_high/%s.res" % species)
+	# Keep the original baked asset and coat variation across species renames.
+	var model_id: String = recipe.get("model_id", species)
+	_model = recipe.model if recipe.has("model") else load("res://assets/models/demo_high/%s.res" % model_id)
+	_deer = recipe.get("animation")
 	var index := posmod(placement_seed, int(recipe.variant_count))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = Recipes.variant_seed(species, int(recipe.seed), index)
+	rng.seed = Recipes.variant_seed(model_id, int(recipe.seed), index)
 	var top := 0.0
 	for id: String in _model.meshes:
 		var piece := MeshInstance3D.new()
@@ -82,7 +88,7 @@ func assemble(species: String, recipe: Dictionary, placement_seed: int) -> void:
 
 func surface_contacts(field: Node) -> void:
 	var shape: int = field.Shape.PAW
-	if _species == "fawn":
+	if _species == "sika_deer":
 		shape = field.Shape.HOOF
 	elif _species == "hen":
 		shape = field.Shape.TALON
@@ -280,14 +286,15 @@ func advance(delta: float, _distance: float, action: StringName) -> void:
 	else:
 		parts.tail.rotation.y = 0.21 * sin(_time * 2.3)
 		parts.tail.rotation.x = 0.08 + 0.06 * sin(_time * 3.1)
-	if _species == "fawn":
-		_rest = move_toward(_rest, float(action == &"graze"), delta * (6.0 if action == &"flee" else 1.9))
+	if _species == "sika_deer":
+		var rate := _deer.raise_speed if action == &"flee" else _deer.lower_speed
+		_rest = move_toward(_rest, float(action == &"graze"), delta * rate)
 		parts.neck.position.y = _model.pivots.neck.y + bob
-		parts.neck.rotation.x = _rest * (1.94 + 0.034 * sin(5.2 * _time))
+		parts.neck.rotation.x = _rest * (_deer.neck_angle + 0.034 * sin(5.2 * _time))
 		head.position = _model.pivots.head - _model.pivots.neck
-		head.rotation.x -= 0.98 * _rest
+		head.rotation.x -= _deer.head_angle * _rest
 		_flag = move_toward(_flag, float(action == &"flee"), delta * 5.0)
-		parts.tail.rotation.x += 0.78 * _flag
+		parts.tail.rotation.x += _deer.tail_angle * _flag
 	elif _species == "red_squirrel":
 		_attention = move_toward(_attention, float(action == &"watch"), delta * 4.0)
 		var hips := Vector3(0, 0.23, -0.14)

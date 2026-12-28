@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/biome_environment.gd" id="biome_environment_type"]
+[ext_resource type="Script" path="res://scripts/world/biome_def.gd" id="script"]
+[ext_resource type="Resource" path="res://data/species/trees/volcanic_black_pine.tres" id="volcanic_black_pine"]
+[ext_resource type="Resource" path="res://data/species/trees/dragon_tree.tres" id="dragon_tree"]
+[ext_resource type="Resource" path="res://data/species/trees/charred_snag.tres" id="charred_snag"]
+[ext_resource type="Resource" path="res://data/species/animals/rock_lizard.tres" id="rock_lizard"]
+[ext_resource type="Resource" path="res://data/species/animals/black_scorpion.tres" id="black_scorpion"]
+[ext_resource type="Resource" path="res://data/species/animals/cave_bat.tres" id="cave_bat"]
+[ext_resource type="Resource" path="res://data/species/monsters/spark_spirit.tres" id="spark_spirit"]
+
+[sub_resource type="Resource" id="biome_environment_0"]
+script = ExtResource("biome_environment_type")
+biome = "volcano"
+source = "res://assets/models/biomes/volcano/builder.gd"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Volcano"
+id = "volcano"
+environment_settings = SubResource("biome_environment_0")
+trees = [ExtResource("volcanic_black_pine"), ExtResource("dragon_tree"), ExtResource("charred_snag")]
+animals = [ExtResource("rock_lizard"), ExtResource("black_scorpion"), ExtResource("cave_bat")]
+monsters = [ExtResource("spark_spirit")]

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="swept"]
+script = ExtResource("variant")
+id = &"swept"
+resource_name = "swept"
+
+[sub_resource type="Resource" id="crook"]
+script = ExtResource("variant")
+id = &"crook"
+resource_name = "crook"
+
+[sub_resource type="Resource" id="tiered"]
+script = ExtResource("variant")
+id = &"tiered"
+resource_name = "tiered"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Lake shore pine"
+id = "lake_shore_pine"
+kind = "tree"
+name_key = "Lake shore pine"
+traits = {"radius":2.6,"height":5.1,"anchor":"launch"}
+layer = "ledge"
+variants = [SubResource("swept"), SubResource("crook"), SubResource("tiered")]

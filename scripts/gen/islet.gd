@@ -358,11 +358,10 @@ func sync_valley(plan: IslandProps.PoiRegions = pcg_plan) -> void:
 
 
 func _load_settings() -> void:
-	_render_settings = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	_render_settings = preload("res://data/environment/render.tres").to_row()
 	if weather_seed_override != null:
 		_render_settings.weather_seed = weather_seed_override
-	_environment_settings = JSON.parse_string(
-			FileAccess.get_file_as_string("res://data/environment.json"))
+	_environment_settings = preload("res://data/environment/environment.tres").to_row()
 	camera_settings = _render_settings["camera"]
 	if weather_preset.is_empty():
 		weather_preset = str(_render_settings.get("weather", "sunset"))

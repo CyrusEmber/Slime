@@ -20,18 +20,18 @@ The generator SHALL require a dedicated volcanic profile from the shared field w
 - **THEN** their volcano home identifiers, tree transforms and omission reasons agree and no neighboring range claims the same home
 
 ### Requirement: Lava volcano tree set
-The biome SHALL provide exactly three representative tree entries (Volcanic black pine, Dragon tree, Charred snag), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
+The biome SHALL provide the following representative trees (Volcanic black pine, Dragon tree, Charred snag), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
 
 #### Scenario: Tree contact
 - **WHEN** an eligible snag breaks at the burn boundary
 - **THEN** charcoal detaches once and a cold fragment cannot ignite nearby fuel
 
 ### Requirement: Lava volcano species boundary
-The regional roster SHALL register exactly three animal species (Rock lizard, Black scorpion, Cave bat) and exactly one monster species (Spark spirit). It SHALL exclude bosses and extra monster variants registered as species.
+The regional roster SHALL register the named animals (Rock lizard, Black scorpion, Cave bat) and the named monster (Spark spirit). Additional species are allowed. It SHALL exclude bosses and extra monster variants registered as species.
 
 #### Scenario: Roster inspection
 - **WHEN** the regional manifest is loaded with existing wildlife and player forms
-- **THEN** its three animal keys and sole monster key remain unique, age and coat variants share their parent key and unrelated actors remain available
+- **THEN** all animal and monster keys remain unique, age and coat variants share their parent key and unrelated actors remain available
 
 ### Requirement: Rock lizard behavior
 The rock lizard SHALL use the following model and motion cues with independent pose state. Flat grey body, orange ridge and tapering tail. Bask, taste air, scurry, scale a rock and slip into a crack.

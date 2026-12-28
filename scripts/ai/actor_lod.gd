@@ -40,6 +40,15 @@ var _pose_hz := 0
 var _routine_hz := 0
 
 
+## _ready reads the scheduling identity immediately when the actor is in the tree.
+func attach(actor: Node3D, identity_parts: Array) -> void:
+	identity = hash(identity_parts)
+	const WorldObject := preload("res://scripts/world/world_object.gd")
+	if not WorldObject.lookup(actor):
+		WorldObject.bind(actor, actor, StringName(identity_parts[0]), identity_parts)
+	actor.add_child(self)
+
+
 func _ready() -> void:
 	add_to_group(GROUP)
 	_phase = Schedule.phase(identity if identity else hash(get_parent().name))

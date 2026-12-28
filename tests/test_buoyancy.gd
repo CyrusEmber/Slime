@@ -15,7 +15,7 @@ func _initialize() -> void:
 	print("=== TEST: buoyancy ===")
 	if OS.has_environment("SLIME_DOUBLE_TICKS"):
 		Engine.physics_ticks_per_second = Engine.physics_ticks_per_second * 2
-	var environment: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/environment.json"))
+	var environment: Dictionary = preload("res://data/environment/environment.tres").to_row()
 	_level = float(environment["water"]["level"])
 	_slime = Island.create_player_slime()
 	_slime.position = Vector3(0.0, _level + 1.2, 0.0)
@@ -39,7 +39,7 @@ func _physics_process(_delta: float) -> bool:
 	_prev = c
 	if _elapsed < SETTLE_TIME:
 		return false
-	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/environment.json"))["water"]
+	var cfg: Dictionary = preload("res://data/environment/environment.tres").to_row()["water"]
 	var expected := float(cfg["density"])
 	var fraction := _submerged_fraction(_slime)
 	var rel_err := absf(fraction - expected) / expected

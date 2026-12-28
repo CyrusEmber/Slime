@@ -27,7 +27,7 @@ func _run() -> void:
 	var lab: Node3D = load("res://scenes/pcg_test.tscn").instantiate()
 	var game: Node = load("res://scenes/play_test.tscn").instantiate()
 	var play := game.get_node("Islet")
-	var env: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/environment.json"))
+	var env: Dictionary = preload("res://data/environment/environment.tres").to_row()
 	for host in [lab, play]:
 		host._island_scale = 2.0
 		host._stretch = Vector2(env.west.stretch[0], env.west.stretch[1])

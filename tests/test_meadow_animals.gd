@@ -163,18 +163,18 @@ func _run() -> void:
 	var route: Node3D = entry.get_node("Islet").course
 	var field: Node3D = route.colony.foraging
 	await _check_meadow_brains(field)
-	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(field.ANIMALS))
+	var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	_model("red_fox", recipes.red_fox, 24322)
 	_model("hedgehog", recipes.hedgehog, 35144)
 	_model("rabbit", recipes.rabbit, 22424, 9)
-	_model("fawn", recipes.fawn, 55688, 8)
+	_model("sika_deer", recipes.sika_deer, 55688, 8)
 	_model("red_squirrel", recipes.red_squirrel, 27160)
 	_model("hen", recipes.hen, 20796)
 	_model("tortoise", recipes.tortoise, 27800)
 	_model("raccoon", recipes.raccoon, 34008)
 	var fox: Node3D = field.animals.red_fox
 	var hedgehog: Node3D = field.animals.hedgehog
-	var fawn: Node3D = field.animals.fawn
+	var fawn: Node3D = field.animals.sika_deer
 	var squirrel: Node3D = field.animals.red_squirrel
 	_check("new_animals", fawn.visible and squirrel.visible and fawn.ai != squirrel.ai)
 	_check("spawn", fox.visible and hedgehog.visible and fox.ai != hedgehog.ai)
@@ -186,7 +186,7 @@ func _run() -> void:
 	# A low obstacle outside the chest probe still intersects the neck's grazing arc.
 	var feet: Vector3 = fawn.position
 	var reach: float = fawn.pose.grazing_reach()
-	_check("grazing_space", reach > recipes.fawn.radius and fawn._clear(feet))
+	_check("grazing_space", reach > recipes.sika_deer.radius and fawn._clear(feet))
 	var wall := route.add_box("GrazingClearance", feet + fawn.basis.z * (reach - 0.12)
 			+ Vector3.UP * 0.11, Vector3(0.12, 0.22, 0.12), Color.WHITE) as StaticBody3D
 	await _ticks(2)

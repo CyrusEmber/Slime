@@ -1,0 +1,37 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/gait.gd" id="gait_type"]
+[ext_resource type="Script" path="res://scripts/world/animal_def.gd" id="script"]
+[ext_resource type="Resource" path="res://assets/models/demo_high/hedgehog.res" id="model"]
+
+[sub_resource type="Resource" id="gait_0"]
+script = ExtResource("gait_type")
+pattern = "scurry"
+toe = 0.02
+ankle = 0.059
+front_bend = 0.08
+rear_bend = -0.1
+lift = 0.13
+pivot_rate = 4.7
+
+[resource]
+script = ExtResource("script")
+model = ExtResource("model")
+layer = &"ground"
+resource_name = "Hedgehog"
+id = "hedgehog"
+name_key = "Hedgehog"
+height_m = 0.48
+radius_m = 0.32
+scale_jitter = 0.06
+gait_settings = SubResource("gait_0")
+seed = 421
+variant_count = 3
+speed = 0.37
+stride = 0.46
+rest = "sniff"
+predator = "red_fox"
+alert_m = 1.55
+safe_m = 2.25
+reaction = "tuck"
+habitat = Vector2(0.5,-0.54)

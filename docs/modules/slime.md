@@ -67,7 +67,7 @@ Soft-body character: movement impulse, jump, landing absorption, follow camera.
 - During outdoor mouse turns with a centred camera, sample the higher sweep up to 12 physics ticks ahead along the orbit. Shorten the arm before a post so retraction leaves the requested heading free. The current sightline always limits the radius. Shoulder views, close quarters, crawling and interior framing retain their own motion constraints. Run `./verify.ps1 bridge_camera` for full turns on the starting drawbridge and causeway with input every tick and every other tick.
 - At short range the aim eases toward the actual body centre. At a wall, try a higher view, then a level or lateral view under a low ceiling. Sweep the previous sightline before turning around a jamb. If the arc is blocked, retract or slide one step along a clear direction. An immediate correction remains possible when there is no safe step. Movement uses the requested orbit heading throughout. Run `./verify.ps1 phase_one_camera camera camera_shake mill_croft` and the courtyard fixture with `-- --routes` and `-- --unloaded`.
 - Close turns use a combined yaw and pitch budget of 3.5 rad/s. Limit the orbit direction separately from radial retraction and check the intermediate sightline again. At a post, try holding position or taking a quarter step before sliding the full distance. Smooth the aim only while the projected centre has 0.46 m of room on each side. Framing and collision avoidance take priority over the turn budget. The two inner north visits check both angular and linear steps at 60 Hz.
-- `scripts/gen/islet.gd::create_player_slime()` — creates the blue slime for the shore fixture and physics probes. Gameplay uses `scripts/slime_forms/water.gd` with `data/slime_forms/water.json#body.pressure`.
+- `scripts/gen/islet.gd::create_player_slime()` — creates the blue slime for the shore fixture and physics probes. Gameplay uses `scripts/slime_forms/water.gd` with the pressure in `data/slime_forms/water.tres`.
 
 ### Force display
 
@@ -144,7 +144,7 @@ The downhill component projects the applied gravity force onto the support plane
 | Island ground reach | 0.65 m | Shorter → false airborne on deform |
 | `ground_friction` | 0.3 | Lower → skating; higher → box stuck |
 
-Water interaction (`data/environment.json` → `water`):
+Water interaction (`data/environment/environment.tres` → `water`):
 
 | Key | Current value | Role |
 |---|---|---|

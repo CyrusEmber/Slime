@@ -48,8 +48,7 @@ var sleeping_pose := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(-1.82,
 
 
 func setup(library: RefCounted, seller := false, scheduler: Node = null) -> void:
-	lod.identity = hash(["croft", seller, position])
-	add_child(lod)
+	lod.attach(self, ["croft", seller, position])
 	collision_layer = PhysicsLayers.TARGET
 	collision_mask = PhysicsLayers.NONE
 	monitoring = false

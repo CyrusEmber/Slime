@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="arch"]
+script = ExtResource("variant")
+id = &"arch"
+resource_name = "arch"
+
+[sub_resource type="Resource" id="fork"]
+script = ExtResource("variant")
+id = &"fork"
+resource_name = "fork"
+
+[sub_resource type="Resource" id="sweep"]
+script = ExtResource("variant")
+id = &"sweep"
+resource_name = "sweep"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Weeping willow"
+id = "weeping_willow"
+kind = "tree"
+name_key = "Weeping willow"
+traits = {"pivot":"bough","radius":2.7,"clearance":6.5}
+layer = ""
+variants = [SubResource("arch"), SubResource("fork"), SubResource("sweep")]

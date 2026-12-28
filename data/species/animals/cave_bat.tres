@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Cave bat"
+id = "cave_bat"
+kind = "animal"
+name_key = "Cave bat"
+traits = {"zone":"cave","radius":1.35,"height":2.4,"anchor":"claws","actions":["hang","unfold","launch","circle","skim","reattach"]}
+layer = "ceiling"

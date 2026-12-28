@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="bolt"]
+script = ExtResource("variant")
+id = &"bolt"
+resource_name = "bolt"
+
+[sub_resource type="Resource" id="split"]
+script = ExtResource("variant")
+id = &"split"
+resource_name = "split"
+
+[sub_resource type="Resource" id="hook"]
+script = ExtResource("variant")
+id = &"hook"
+resource_name = "hook"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Charred snag"
+id = "charred_snag"
+kind = "tree"
+name_key = "Charred snag"
+traits = {"zone":"burn","radius":1.75,"height":4.4,"anchor":"root","yield":"charcoal"}
+layer = "ground"
+variants = [SubResource("bolt"), SubResource("split"), SubResource("hook")]

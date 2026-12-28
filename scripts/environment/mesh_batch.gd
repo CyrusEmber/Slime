@@ -2,7 +2,7 @@ extends RefCounted
 
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
 const PropRecipes = preload("res://scripts/environment/prop_recipes.gd")
-const TREES := "res://data/mainland_trees.json"
+const TREES := "res://data/props/mainland_trees.tres"
 
 
 ## Slots address ordered placements inside each mesh/material group. On a hit

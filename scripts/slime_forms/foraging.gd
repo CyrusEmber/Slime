@@ -14,7 +14,6 @@ const Branch := preload("res://scripts/ai/meadow_branch.gd")
 const RABBIT_TREE := preload("res://scripts/ai/forage_rabbit.tres")
 const MeadowAnimal := preload("res://scripts/ai/meadow_animal.gd")
 const ActorLOD := preload("res://scripts/ai/actor_lod.gd")
-const ANIMALS := "res://data/meadow_animals.json"
 
 var fruit: RigidBody3D
 var cargo: RigidBody3D
@@ -59,11 +58,10 @@ func setup(bag: Node3D, config: Dictionary, origin: Vector3, den: Vector3) -> vo
 	leaf = den + _point(config.leaf_offset)
 	rabbit = burrow
 	add_child(_view)
-	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS))
+	var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	_view.setup(burrow, leaf, recipes.rabbit)
 	rabbit_encounter.attach(_view._rabbit, Encounter.Kind.ANIMAL, 0.32)
-	rabbit_lod.identity = hash(["rabbit", burrow])
-	_view._rabbit.add_child(rabbit_lod)
+	rabbit_lod.attach(_view._rabbit, ["rabbit", burrow])
 	rabbit_brain = Brain.attach(_view._rabbit, RABBIT_TREE, self)
 	_rabbit_spec = recipes.rabbit
 	_hunt = recipes[_rabbit_spec.predator].hunt

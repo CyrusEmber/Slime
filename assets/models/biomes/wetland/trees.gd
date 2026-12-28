@@ -1,3 +1,4 @@
+@tool
 extends StaticBody3D
 
 const Parts := preload("res://assets/models/biomes/wetland/parts.gd")

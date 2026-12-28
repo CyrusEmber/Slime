@@ -4,7 +4,7 @@ extends RefCounted
 const Recipes = preload("res://scripts/environment/prop_recipes.gd")
 const Library = preload("res://scripts/materials/material_library.gd")
 const Batch = preload("res://scripts/environment/mesh_batch.gd")
-const CONFIG := "res://data/furniture.json"
+const CONFIG := "res://data/props/furniture.tres"
 
 var recipes := Recipes.new()
 var materials := Library.new()

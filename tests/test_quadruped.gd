@@ -2,7 +2,7 @@ extends "res://tests/batch_case.gd"
 
 const Animal := preload("res://scripts/ai/meadow_animal.gd")
 const FEET := ["front_l", "back_r", "front_r", "back_l"]
-var _recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/meadow_animals.json"))
+var _recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 var _ok := true
 
 
@@ -22,7 +22,7 @@ func _run() -> void:
 		_check("native_gait_available", OS.get_environment("SLIME_REQUIRE_ACTIVITY_STEPS") != "1")
 	if Animal.Queries.simulation:
 		_compare_leg_solvers()
-	for species in ["fawn", "red_fox"]:
+	for species in ["sika_deer", "red_fox"]:
 		for hz in [30, 60, 120]:
 			_trace(species, hz, Vector3.LEFT)
 			_trace(species, hz, Vector3.RIGHT)
@@ -105,7 +105,7 @@ func _soles(actor: Animal) -> Array[Vector3]:
 	var points: Array[Vector3] = []
 	for id in FEET:
 		var part := actor.pose.parts[id]
-		var contact := Vector3(0, part.mesh.get_aabb().position.y, 0.025 if actor.name == &"fawn" else 0.028)
+		var contact := Vector3(0, part.mesh.get_aabb().position.y, 0.025 if actor.name == &"sika_deer" else 0.028)
 		var rig: Skeleton3D = part.get_node("Rig")
 		contact = rig.get_bone_pose(2) * contact
 		points.append(part.to_global(contact))
@@ -139,7 +139,7 @@ func _trace(species: String, hz: int, side: Vector3) -> void:
 	var attached := true
 	for frame in hz * 3:
 		var turning := frame < hz * 0.65
-		var visitor := side * (3.6 if species == "fawn" else 3.0)
+		var visitor := side * (3.6 if species == "sika_deer" else 3.0)
 		actor.sense(visitor if turning else Vector3.INF, locations)
 		actor.step(1.0 / hz, RID(), locations)
 		var after := _soles(actor)

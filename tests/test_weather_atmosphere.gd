@@ -15,7 +15,7 @@ func _check(id: String, passed: bool) -> void:
 
 
 func _run() -> void:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	var settings: Dictionary = preload("res://data/environment/render.tres").to_row()
 	var state := State.new()
 	state.configure(settings, "storm", 0.0)
 	state.thunder.connect(func(at: Vector3): sounds.append([state.time, at]))

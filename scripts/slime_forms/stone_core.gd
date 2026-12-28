@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 const CORE_RANGES := {

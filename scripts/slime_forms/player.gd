@@ -332,6 +332,7 @@ func _commit(id: String, center: Vector3, velocity: Vector3, ratio: float,
 	body = next
 	form_id = id
 	volume_ratio = ratio
+	preload("res://scripts/world/world_object.gd").bind(self, body, id, &"player")
 	add_child(body)
 	if id == "fire":
 		body.get_node("Flames").intensity = burn_intensity

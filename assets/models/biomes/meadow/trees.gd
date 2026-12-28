@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 const Brush := preload("res://assets/models/biomes/meadow/brush.gd")

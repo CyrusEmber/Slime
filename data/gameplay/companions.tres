@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/companions.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+foraging__burrow = Vector3(-7.55, 0.0, 4.7)
+foraging__leaf_offset = Vector3(-1.35, 0.0, 0.65)
+foraging__home_mps = 0.76
+foraging__rabbit_mps = 1.85
+foraging__late_start_s = 3.5
+foraging__bite_s = 0.95
+foraging__scare_m = 1.85
+follow_distance_m = 1.12
+resonance__pod = Vector3(-3.3, 0.0, 2.55)
+resonance__regrow_s = 18.0

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/combat.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+outpost__notice_m = 3.2
+outpost__leave_m = 4.4
+outpost__calm_s = 2.0
+outpost__windup_s = 0.85
+outpost__recovery_s = 1.5
+outpost__arrow_mps = 7.5
+outpost__contact_damage = 0.1
+water_combat__practice_row_z = 0.45
+water_combat__practice_spacing_m = 1.55
+water_combat__whip_reach_m = 2.15
+water_combat__whip_arc_deg = 120.0
+water_combat__whip_duration_s = 0.4
+water_combat__marble_speed_mps = 10.0
+water_combat__marble_range_m = 9.0
+water_combat__marble_recovery_s = 0.48

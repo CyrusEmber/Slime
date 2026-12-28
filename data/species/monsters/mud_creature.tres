@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="adult"]
+script = ExtResource("variant")
+id = &"adult"
+resource_name = "adult"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Mud creature"
+id = "mud_creature"
+kind = "monster"
+name_key = "Mud creature"
+traits = {"pivot":"arm","radius":0.7,"clearance":2.2,"stride":0.84,"actions":["flatten","surface","lumber","lob","smother","reform","freeze","crack"]}
+layer = ""
+variants = [SubResource("adult")]

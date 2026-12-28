@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Root sprite"
+id = "root_sprite"
+kind = "monster"
+name_key = "Root sprite"
+traits = {"radius":0.43,"height":1.4,"stride":0.58,"actions":["rooted","blink","uproot","waddle","reach","bind","settle","flee"]}
+layer = ""

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="upright"]
+script = ExtResource("variant")
+id = &"upright"
+resource_name = "upright"
+
+[sub_resource type="Resource" id="twin"]
+script = ExtResource("variant")
+id = &"twin"
+resource_name = "twin"
+
+[sub_resource type="Resource" id="arching"]
+script = ExtResource("variant")
+id = &"arching"
+resource_name = "arching"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Silver birch"
+id = "silver_birch"
+kind = "tree"
+name_key = "Silver birch"
+traits = {"radius": 1.55, "clearance": 7.0}
+layer = ""
+variants = [SubResource("upright"), SubResource("twin"), SubResource("arching")]

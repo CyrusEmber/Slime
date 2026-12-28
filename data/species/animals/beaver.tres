@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="adult"]
+script = ExtResource("variant")
+id = &"adult"
+resource_name = "adult"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Beaver"
+id = "beaver"
+kind = "animal"
+name_key = "Beaver"
+traits = {"pivot":"paws","radius":0.5,"clearance":0.9,"stride":0.46,"actions":["gnaw","drag","paddle","slap","lay"]}
+layer = ""
+variants = [SubResource("adult")]

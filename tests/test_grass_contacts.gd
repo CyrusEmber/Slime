@@ -28,10 +28,10 @@ func _sample(point: Vector3, lifted := false) -> Color:
 func _run() -> void:
 	root.add_child(_field)
 	_field.set_process(false)
-	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/meadow_animals.json"))
+	var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	var fawn := Animal.new()
 	root.add_child(fawn)
-	fawn.settle("fawn", recipes, Vector3.ZERO, 5.0, func(_p, _r): return 0.0)
+	fawn.settle("sika_deer", recipes, Vector3.ZERO, 5.0, func(_p, _r): return 0.0)
 	var legs := fawn.pose.locomotion.legs
 	var foot := legs[0].rig.to_global(legs[0].sole)
 	var back := legs[1].rig.to_global(legs[1].sole)

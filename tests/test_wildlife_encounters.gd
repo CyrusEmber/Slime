@@ -6,7 +6,7 @@ const STEP := 1.0 / 60.0
 
 
 func _run() -> void:
-	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/meadow_animals.json"))
+	var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	for species: String in recipes:
 		_check_species(species, recipes)
 	await _check_sight()

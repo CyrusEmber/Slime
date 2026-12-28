@@ -52,7 +52,7 @@ func _run() -> void:
 	_camera.environment = env
 	_view.add_child(_probe)
 	_camera.configure_play()
-	var water: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/slime_forms/water.json"))
+	var water: Dictionary = preload("res://data/slime_forms/water.tres").to_row()
 	_camera.follow_form(_probe, water.camera)
 	_view.add_child(_camera)
 	var route: Array = _region.plan.route

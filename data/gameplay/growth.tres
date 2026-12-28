@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/growth.gd" id="root"]
+[ext_resource type="Script" path="res://scripts/config/water_evolution_config.gd" id="water"]
+
+[sub_resource type="Resource" id="Water"]
+script = ExtResource("water")
+capacity = 100
+absorb_per_s = 40
+loss_per_s = 13
+gel_loss_per_s = 2
+water_loss_per_s = 0.25
+digestion_s = 24
+
+[resource]
+script = ExtResource("root")
+player_body_volume_scale = 0.5
+soft_stiffness_change_per_volume = 0.85
+player_start_volume = 0.8
+player_revive_volume = 0.2
+initial_limit = 1.2
+mature_limit = 1.8
+home_limit = 3
+child_volume = 0.35
+parent_reserve = 0.65
+water_evolution = SubResource("Water")

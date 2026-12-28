@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Ibex"
+id = "ibex"
+kind = "animal"
+name_key = "Ibex"
+traits = {"radius":1.7,"height":2.2,"stride":1.1,"hip":0.56,"actions":["test","leap","scrape","back_up","butt","spar"]}
+layer = ""

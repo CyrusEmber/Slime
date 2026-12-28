@@ -1,0 +1,58 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/harvests.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/harvests_entry.gd" id="2"]
+
+[sub_resource type="Resource" id="berry_cluster"]
+script = ExtResource("2")
+resource_name = "berry_cluster"
+id = "berry_cluster"
+collection = "single"
+outputs = {"berry": 3}
+
+[sub_resource type="Resource" id="single_fruit"]
+script = ExtResource("2")
+resource_name = "single_fruit"
+id = "single_fruit"
+collection = "single"
+outputs = {"berry": 1}
+
+[sub_resource type="Resource" id="grain"]
+script = ExtResource("2")
+resource_name = "grain"
+id = "grain"
+collection = "single"
+outputs = {"grain": 1}
+
+[sub_resource type="Resource" id="chia_seed"]
+script = ExtResource("2")
+resource_name = "chia_seed"
+id = "chia_seed"
+collection = "single"
+outputs = {"chia_seed": 1}
+
+[sub_resource type="Resource" id="wild_fungi"]
+script = ExtResource("2")
+resource_name = "wild_fungi"
+id = "wild_fungi"
+collection = "single"
+primary_item_id = "mushroom"
+outputs = {"mushroom": 1, "mycelium": 1}
+
+[sub_resource type="Resource" id="oil_pair"]
+script = ExtResource("2")
+resource_name = "oil_pair"
+id = "oil_pair"
+collection = "single"
+outputs = {"oil_fruit": 2}
+
+[sub_resource type="Resource" id="cultivated"]
+script = ExtResource("2")
+resource_name = "cultivated"
+id = "cultivated"
+collection = "single"
+outputs = {"mushroom": 1}
+
+[resource]
+script = ExtResource("1")
+entries = [SubResource("berry_cluster"), SubResource("single_fruit"), SubResource("grain"), SubResource("chia_seed"), SubResource("wild_fungi"), SubResource("oil_pair"), SubResource("cultivated")]

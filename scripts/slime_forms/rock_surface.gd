@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 const STONE_BODY := &"StoneBody"

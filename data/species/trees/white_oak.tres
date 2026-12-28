@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="low_fork"]
+script = ExtResource("variant")
+id = &"low_fork"
+resource_name = "low_fork"
+
+[sub_resource type="Resource" id="spreading"]
+script = ExtResource("variant")
+id = &"spreading"
+resource_name = "spreading"
+
+[sub_resource type="Resource" id="windward"]
+script = ExtResource("variant")
+id = &"windward"
+resource_name = "windward"
+
+[resource]
+script = ExtResource("script")
+resource_name = "White oak"
+id = "white_oak"
+kind = "tree"
+name_key = "White oak"
+traits = {"radius": 3.25, "clearance": 7.0}
+layer = ""
+variants = [SubResource("low_fork"), SubResource("spreading"), SubResource("windward")]

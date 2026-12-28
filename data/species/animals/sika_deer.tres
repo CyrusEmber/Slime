@@ -1,0 +1,40 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/deer_def.gd" id="1"]
+[ext_resource type="Resource" path="res://assets/models/demo_high/fawn.res" id="3"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="2"]
+
+[sub_resource type="Resource" id="Young"]
+resource_name = "幼鹿"
+script = ExtResource("2")
+id = &"fawn"
+
+[sub_resource type="Resource" id="Adult"]
+resource_name = "成年鹿"
+script = ExtResource("2")
+id = &"adult"
+height_m = 1.82
+radius_m = 0.75
+
+[resource]
+resource_name = "梅花鹿"
+script = ExtResource("1")
+id = &"sika_deer"
+kind = "animal"
+name_key = "Sika deer"
+model = ExtResource("3")
+height_m = 1.32
+radius_m = 0.57
+scale_jitter = 0.05
+speed = 0.91
+stride = 1.29
+toe = 0.025
+ankle = 0.081
+front_bend = 0.08
+rear_bend = -0.11
+habitat = Vector2(0.8, -1.95)
+predator = "red_fox"
+alert_m = 3.1
+safe_m = 4.2
+layer = &"ground"
+variants = Array[ExtResource("2")]([SubResource("Young"), SubResource("Adult")])

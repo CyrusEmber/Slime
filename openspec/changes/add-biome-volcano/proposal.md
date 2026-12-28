@@ -6,7 +6,7 @@ Read the cool route between vents and intercept drifting sparks with a water sho
 
 - Survey volcanic sites for lava volcano in the existing preview and play entries.
 - Provide Volcanic black pine, Dragon tree, Charred snag and the related structural contacts.
-- Author or extend Rock lizard, Black scorpion, Cave bat. Reserve the sole monster slot for Spark spirit.
+- Author or extend Rock lizard, Black scorpion, Cave bat. Include the monster Spark spirit.
 - Preserve unrelated inhabitants, existing player forms and settlements. Exclude bosses and additional monster species.
 
 ## Capabilities

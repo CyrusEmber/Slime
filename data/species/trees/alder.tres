@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="fan"]
+script = ExtResource("variant")
+id = &"fan"
+resource_name = "fan"
+
+[sub_resource type="Resource" id="grove"]
+script = ExtResource("variant")
+id = &"grove"
+resource_name = "grove"
+
+[sub_resource type="Resource" id="lean"]
+script = ExtResource("variant")
+id = &"lean"
+resource_name = "lean"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Alder"
+id = "alder"
+kind = "tree"
+name_key = "Alder"
+traits = {"pivot":"root","radius":2.2,"clearance":5.5}
+layer = ""
+variants = [SubResource("fan"), SubResource("grove"), SubResource("lean")]

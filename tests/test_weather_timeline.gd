@@ -141,7 +141,7 @@ func _check_day_controls(menu: Node, weather: Node) -> void:
 
 
 func _run() -> void:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	var settings: Dictionary = preload("res://data/environment/render.tres").to_row()
 	_check_routes(settings)
 	_check_long_weather(settings)
 	var state := State.new()

@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## Draft meshes share unit profiles. Every joint and collision shape stays local.

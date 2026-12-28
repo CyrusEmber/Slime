@@ -23,18 +23,18 @@ The wetland SHALL share the mainland field with meadow, forest and lake and pres
 - **THEN** climate, carried state and actor identity persist
 
 ### Requirement: River wetland tree set
-The biome SHALL provide exactly three representative tree entries (Weeping willow, Dawn redwood, Alder), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
+The biome SHALL provide the following representative trees (Weeping willow, Dawn redwood, Alder), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
 
 #### Scenario: Tree contact
 - **WHEN** a visitor passes through willow foliage and lands on a main branch
 - **THEN** the curtain yields and the structural bough supports the visitor above the channel
 
 ### Requirement: River wetland species boundary
-The regional roster SHALL register exactly three animal species (Frog, Mallard, Beaver) and exactly one monster species (Mud creature). It SHALL exclude bosses and extra monster variants registered as species.
+The regional roster SHALL register the named animals (Frog, Mallard, Beaver) and the named monster (Mud creature). Additional species are allowed. It SHALL exclude bosses and extra monster variants registered as species.
 
 #### Scenario: Roster inspection
 - **WHEN** the regional manifest is loaded with existing wildlife and player forms
-- **THEN** its three animal keys and sole monster key remain unique, age and coat variants share their parent key and unrelated actors remain available
+- **THEN** all animal and monster keys remain unique, age and coat variants share their parent key and unrelated actors remain available
 
 ### Requirement: Frog behavior
 The frog SHALL use the following model and motion cues with independent pose state. Bulging eyes, vocal sac, folded hind legs and extensible tongue. Call, blink, crouch, leap, latch, swim and dive away from heat.

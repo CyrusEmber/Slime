@@ -1,3 +1,4 @@
+@tool
 extends Resource
 
 ## Local vertices rotate about these Blender pivots. Instances own only their poses.

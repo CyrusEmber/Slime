@@ -1,6 +1,6 @@
 ---
 owner_files:
-  - data/materials.json
+  - data/environment/materials.tres
   - tools/bake_lab_stone.gd
   - assets/shaders/environment/ember_lab.gdshader
   - project.godot
@@ -36,7 +36,7 @@ Own scene-local shader material instances and the world wetness read by responsi
 
 ## 2. Entry and interface
 
-- `scripts/materials/material_library.gd` loads `data/materials.json` and resolves a shared ShaderMaterial by id.
+- `scripts/materials/material_library.gd` loads `data/environment/materials.tres` and resolves a shared ShaderMaterial by id.
 - Play and PCG inspection load the shared sand, stone, bark, frond, sedge, shell and outpost materials. The isolated shore fixture also uses `islet_grass`. The island generator binds the linear relief atlas to `beach_stone` and a repeating grain map to `beach_bark`. The bark shader reads grain strength from vertex alpha. Fronds and sedge share the folded leaf shader with separate wetness settings. The detailed PCG beach supplies the sand shader with a local contact mask and its world bounds. The full-library test validates every entry.
 - `scripts/materials/wetness_state.gd` publishes `world_wetness`, declared in `project.godot`. The islet applies its optional setting at scene entry.
 
@@ -67,7 +67,7 @@ Own scene-local shader material instances and the world wetness read by responsi
 
 | Key | Units | Affected output |
 |---|---|---|
-| Optional `weather.wetness` in `data/environment.json` | 0–1 | Scene-start surface wetness |
+| Optional `weather.wetness` in `data/environment/environment.tres` | 0–1 | Scene-start surface wetness |
 | `roughness_dry`, `roughness_wet` | 0–1 | Prop roughness |
 | `albedo_scale_dry`, `albedo_scale_wet` | 0–1 | Prop albedo luminance |
 | `sand_darkening` | 0–1 | Exposed sand ROI luma |

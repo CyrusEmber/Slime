@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="fork"]
+script = ExtResource("variant")
+id = &"fork"
+resource_name = "fork"
+
+[sub_resource type="Resource" id="lean"]
+script = ExtResource("variant")
+id = &"lean"
+resource_name = "lean"
+
+[sub_resource type="Resource" id="broad"]
+script = ExtResource("variant")
+id = &"broad"
+resource_name = "broad"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Ancient oak"
+id = "ancient_oak"
+kind = "tree"
+name_key = "Ancient oak"
+traits = {"radius":2.3,"height":10.5,"supports":["arch","fork","limbs"]}
+layer = ""
+variants = [SubResource("fork"), SubResource("lean"), SubResource("broad")]

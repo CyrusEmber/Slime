@@ -1,0 +1,68 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipes.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/recipes_entry.gd" id="2"]
+
+[sub_resource type="Resource" id="mill_berries"]
+script = ExtResource("2")
+resource_name = "mill_berries"
+id = "mill_berries"
+process = "grind"
+inputs = {"berry": 3}
+tools = {"stone": 1}
+medium = "water"
+required_work = 1.35
+priority = 40
+output = "pulp"
+
+[sub_resource type="Resource" id="mill_grain"]
+script = ExtResource("2")
+resource_name = "mill_grain"
+id = "mill_grain"
+process = "grind"
+inputs = {"grain": 1}
+tools = {"stone": 1}
+medium = "water"
+required_work = 1.75
+priority = 30
+output = "flour"
+
+[sub_resource type="Resource" id="hydrate"]
+script = ExtResource("2")
+resource_name = "hydrate"
+id = "hydrate"
+process = "soak"
+inputs = {"chia_seed": 1}
+tools = {}
+medium = "water"
+required_work = 3
+priority = 10
+output = "gel"
+
+[sub_resource type="Resource" id="blend_food"]
+script = ExtResource("2")
+resource_name = "blend_food"
+id = "blend_food"
+process = "mix"
+inputs = {"pulp": 1, "flour": 1}
+tools = {}
+medium = "water"
+required_work = 0.6
+priority = 50
+output = "mash"
+
+[sub_resource type="Resource" id="blend_substrate"]
+script = ExtResource("2")
+resource_name = "blend_substrate"
+id = "blend_substrate"
+process = "mix"
+inputs = {"gel": 1, "mycelium": 1}
+tools = {}
+medium = "water"
+required_work = 0.6
+priority = 20
+output = "substrate"
+
+[resource]
+script = ExtResource("1")
+entries = [SubResource("mill_berries"), SubResource("mill_grain"), SubResource("hydrate"), SubResource("blend_food"), SubResource("blend_substrate")]

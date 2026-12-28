@@ -30,7 +30,7 @@ func _items(items: Array) -> Array:
 	var rows := []
 	for item in items:
 		rows.append({"kind": item.kind, "pending": item.delivery_pending,
-				"culture": item.mill_culture} if item else null)
+				"culture": item.mill_culture, "object_key": item.object_key} if item else null)
 	return rows
 
 
@@ -113,6 +113,7 @@ func _valid_items(items: Variant, limit: int, gaps := false) -> bool:
 		if gaps and item == null:
 			continue
 		if not item is Dictionary or not item.get("pending") is bool or not item.get("culture", false) is bool \
+				or not item.get("object_key", "") is String \
 				or not bag.settings.types.has(item.get("kind")):
 			return false
 	return true

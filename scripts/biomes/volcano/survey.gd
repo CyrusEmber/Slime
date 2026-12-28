@@ -1,10 +1,10 @@
 extends RefCounted
 
-const ROSTER := "res://data/biomes/volcano/roster.json"
+const BIOME := preload("res://data/biomes/volcano/biome.tres")
 const DIRECTIONS := [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]
 const LIMIT := 0.21
 const BUFFER := 0.32
-var roster: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROSTER))
+var roster: Dictionary = BIOME.roster(true)
 
 
 func survey(world: Dictionary) -> Dictionary:
@@ -42,6 +42,7 @@ func survey(world: Dictionary) -> Dictionary:
 	for group in ["trees", "animals", "monsters"]:
 		for id: String in roster[group]:
 			_place(result, cells, world.terrain_seed, id, roster[group][id], escapes)
+	BIOME.assign_definitions(result.sites, BIOME.placement_options())
 	return result
 
 

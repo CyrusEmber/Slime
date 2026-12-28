@@ -1,5 +1,7 @@
 extends Node3D
 
+const WorldObject := preload("res://scripts/world/world_object.gd")
+
 ## Integration point for the generated valley owner. Pass null for preview.
 const Schedule := preload("res://scripts/activity/schedule.gd")
 const Survey := preload("res://scripts/biomes/lake/survey.gd")
@@ -52,7 +54,7 @@ func build(result: Dictionary, player: Node = null, resources: Node = null) -> v
 		if site.tree:
 			var variant: int = survey.entries[site.species].variants.find(site.variant)
 			var tree := _trees.build(site, variant, play)
-			add_child(tree)
+			WorldObject.mount(self, tree, site)
 			for stem in tree.get_children():
 				_crowns.append(stem.get_node("Crown"))
 			continue
@@ -63,7 +65,7 @@ func build(result: Dictionary, player: Node = null, resources: Node = null) -> v
 		for member in GROUP[site.species]:
 			var actor := Actor.new(site, member)
 			var rig := _models.build(actor)
-			add_child(rig)
+			WorldObject.mount(self, rig, site, member)
 			actors.append(actor)
 			rigs.append(rig)
 			if play and site.species == "pond_turtle":

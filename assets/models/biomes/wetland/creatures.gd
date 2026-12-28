@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 const P := preload("res://assets/models/biomes/wetland/parts.gd")

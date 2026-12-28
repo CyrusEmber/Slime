@@ -21,6 +21,7 @@ var lod := ActorLOD.new()
 var _player_center := Vector3.INF
 var _pose_travel := 0.0
 var _pose_turn := 0.0
+var _accumulate_turns := false
 var ai: Selector
 var encounter := Encounter.new()
 var hunt: Callable
@@ -95,6 +96,7 @@ func _init_species(species: String, recipes: Dictionary, placement: int) -> void
 	name = species
 	var recipe: Dictionary = recipes[species]
 	_recipe = recipe
+	_accumulate_turns = recipe.get("accumulate_turns", false)
 	_predator_id = recipe.get("predator", "")
 	_alert_range = recipe.alert_m
 	_safe_range = recipe.safe_m
@@ -123,8 +125,7 @@ func _init_species(species: String, recipes: Dictionary, placement: int) -> void
 		_probe_height = clearance.radius
 	_query.collision_mask = PhysicsLayers.WORLD
 	encounter.attach(self, Encounter.Kind.ANIMAL, 0.32)
-	lod.identity = hash([species, placement])
-	add_child(lod)
+	lod.attach(self, [species, placement])
 	brain = Brain.attach(self, TREE, self)
 
 
@@ -394,8 +395,7 @@ func step(delta: float, body: RID, locations: Dictionary[String, Vector3], view:
 		_pose_travel = 0.0
 		_pose_turn = 0.0
 		return
-	_pose_travel += ((position - previous) * FLAT).length()
-	_pose_turn += angle_difference(facing, rotation.y)
+	_record_motion(previous, facing)
 	if not lod.pose_due:
 		return
 	delta = lod.pose_delta
@@ -411,6 +411,15 @@ func step(delta: float, body: RID, locations: Dictionary[String, Vector3], view:
 	var turn := _pose_turn
 	_pose_turn = 0.0
 	pose.finish_step(delta, previous, position, turn, _aim, rotation.y, braking, _ground)
+
+
+func _record_motion(previous: Vector3, facing: float) -> void:
+	_pose_travel += ((position - previous) * FLAT).length()
+	var turn := angle_difference(facing, rotation.y)
+	if _accumulate_turns and turn != 0.0:
+		_pose_turn = signf(turn) * (absf(_pose_turn) + absf(turn))
+	else:
+		_pose_turn += turn
 
 
 func _alert() -> bool:

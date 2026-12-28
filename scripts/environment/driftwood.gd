@@ -1,7 +1,7 @@
 extends RigidBody3D
 
 ## Low-poly log built from a cylinder with reusable water forces.
-## Spawned from environment.json driftwood_xz, gated behind playable.
+## Spawned from environment.tres driftwood_xz, gated behind playable.
 
 const RigidWaterBody := preload("res://scripts/environment/rigid_water_body.gd")
 const IsletAssets = preload("res://scripts/environment/islet_assets.gd")

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Wild boar"
+id = "wild_boar"
+kind = "animal"
+name_key = "Wild boar"
+traits = {"radius":0.58,"height":1.15,"stride":1.15,"actions":["root","paw","lower","charge","skid","stagger"]}
+layer = ""

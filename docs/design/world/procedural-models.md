@@ -1,6 +1,6 @@
 # 程序化模型制作指南
 
-以 PCG 沙滩的棕榈、岩石和草为例。**Blender 制作可复用的部件，Godot 按配方生成有限数量的变体，地图选择变体并摆放。** 日常调参使用[全岛配方](../../../data/props.json)和[沙滩配方](../../../data/beach_props.json)。前者提供通用棕榈、草、石块和贝壳，后者提供迎风棕榈、开花草丛和三种岩石。
+以 PCG 沙滩的棕榈、岩石和草为例。**Blender 制作可复用的部件，Godot 按配方生成有限数量的变体，地图选择变体并摆放。** 日常调参使用[全岛配方](../../../data/props/props.tres)和[沙滩配方](../../../data/props/beach_props.tres)。前者提供通用棕榈、草、石块和贝壳，后者提供迎风棕榈、开花草丛和三种岩石。
 
 主岛橡树、松树与林下植被的造型目标、开源生成器对比和样树评审见[主岛植被美术设计（样树试验）](vegetation.md)。
 
@@ -135,11 +135,11 @@ if ($LASTEXITCODE) { throw "住宅棋盘图生成失败" }
 
 ## 家具制作与验收
 
-[主城预设](../../../data/kingdom_world.json)在全尺寸王国区域启用 `courtyard`。[庭院生成器](../../../scripts/pcg/ember/commoners_block.gd)用区域细节种子生成八户住宅，东侧街道通过西门连接旅店巷。预览和游玩共用这套布局。旧草稿未设置该字段时保留原城墙和占地。
+[主城预设](../../../data/world/mainland.tres)在全尺寸王国区域启用 `courtyard`。[庭院生成器](../../../scripts/pcg/ember/commoners_block.gd)用区域细节种子生成八户住宅，东侧街道通过西门连接旅店巷。预览和游玩共用这套布局。旧草稿未设置该字段时保留原城墙和占地。
 
 全尺寸主城的旅店巷另有五户，独立于西门庭院开关。[主城地表生成器](../../../scripts/gen/kingdom_surface.gd)按地块生成宽度、进深、檐高和朝向。两片住宅共用墙板、门洞、木构、屋顶和家具库。给新户型定尺寸时，扣除两端墙厚，先预留 1.38 米宽的通道，再按可用墙长选家具。后屋要核对城塔和斜城墙占地，前两户之间保留通向高屋的巷道。
 
-[配方表](../../../data/furniture.json)定义类别、尺寸、种子、变体数和材质。[造型生成器](../../../scripts/environment/furniture_parts.gd)负责板材、倒角、车木、拼接和支撑面。[家具接口](../../../scripts/environment/furniture.gd)提供摆放、合批和静态碰撞。[房间规划](../../../scripts/pcg/ember/commoners_plan.gd)按用途、墙面位置、楼层和剩余空间组合家具。保持分工，避免在房间脚本中重建网格或复制尺寸表。
+[配方表](../../../data/props/furniture.tres)定义类别、尺寸、种子、变体数和材质。[造型生成器](../../../scripts/environment/furniture_parts.gd)负责板材、倒角、车木、拼接和支撑面。[家具接口](../../../scripts/environment/furniture.gd)提供摆放、合批和静态碰撞。[房间规划](../../../scripts/pcg/ember/commoners_plan.gd)按用途、墙面位置、楼层和剩余空间组合家具。保持分工，避免在房间脚本中重建网格或复制尺寸表。
 
 1. **定尺寸和方向。** 以米为单位，原点在底面中心，局部 −X 朝使用者，+Y 向上，Z 沿墙。配方的 `size` 是成品外包尺寸，包含拉手、盖板和床柱。改变造型时在部件层调整尺寸，实例只旋转和平移。不要把成品非均匀缩放后继续使用原 UV 密度。
 2. **制作构件。** 直板由 Godot 按截面挤出。车木腿和陶碗由 [Blender 脚本](../../../assets/models/make_furniture.py)旋转剖面生成。修改剖面后在仓库根目录运行下列命令，草稿路径另选新文件。脚本会重建 `assets/models/furniture_parts.json`。导出时将 Blender 的 XYZ 转成 Godot 的 XZ−Y，生成网格时反转三角形绕序。保留径向接缝和端盖分岛。
@@ -197,8 +197,8 @@ if ($LASTEXITCODE) { throw "家具 UV 检查失败" }
 
 | 想改什么 | 从哪里改 | 何时需要 Blender |
 |---|---|---|
-| 改树弯曲程度、岩层数、草叶疏密 | [全岛](../../../data/props.json)或[沙滩](../../../data/beach_props.json)配方的 `shape` | 现有参数可以直接重载 |
-| 改散布种子、棕榈锚点 | [environment.json](../../../data/environment.json) 的 `beach_seed`、`palm_xz` | 只改布局时无需重建模板 |
+| 改树弯曲程度、岩层数、草叶疏密 | [全岛](../../../data/props/props.tres)或[沙滩](../../../data/props/beach_props.tres)配方的 `shape` | 现有参数可以直接重载 |
+| 改散布种子、棕榈锚点 | [environment.json](../../../data/environment/environment.tres) 的 `beach_seed`、`palm_xz` | 只改布局时无需重建模板 |
 | 增加一种变形，例如沿高度扭转树干 | [beach_parts.gd](../../../scripts/environment/beach_parts.gd) 或 [shore_rock.gd](../../../scripts/environment/shore_rock.gd) | 能从已有顶点计算就沿用现有模板 |
 | 改叶鞘结构、草叶截面、岩石切面或烘焙细节 | [make_beach.py](../../../assets/models/make_beach.py) 和 [shore_sculpt.py](../../../assets/models/shore_sculpt.py) | 改完生成脚本后重建并重新导入 |
 

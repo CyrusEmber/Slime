@@ -1,3 +1,4 @@
+@tool
 extends "res://assets/models/biomes/lake/brush.gd"
 
 const Actor := preload("res://scripts/biomes/lake/actor.gd")

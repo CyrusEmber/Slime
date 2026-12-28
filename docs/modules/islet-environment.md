@@ -49,6 +49,17 @@ owner_files:
   - scripts/gen/poi_regions.gd
   - scripts/debug/poi_editor.gd
   - scripts/pcg/valley_plan.gd
+  - scripts/world/world_catalog.gd
+  - scripts/world/world_object.gd
+  - scripts/world/species_def.gd
+  - scripts/world/animal_def.gd
+  - scripts/world/deer_def.gd
+  - scripts/world/roster_species.gd
+  - scripts/world/biome_def.gd
+  - scripts/world/world_def.gd
+  - scripts/world/species_variant_def.gd
+  - data/world/catalog.tres
+  - data/species/animals/sika_deer.tres
   - scripts/pcg/mainland/plan.gd
   - scripts/pcg/mainland/hinterland.gd
   - scripts/pcg/mainland/nest.gd
@@ -82,7 +93,8 @@ owner_files:
   - scripts/pcg/tree_spacing.gd
   - scripts/pcg/wildlife_plan.gd
   - scripts/pcg/valley_wildlife.gd
-  - data/valley_wildlife.json
+  - tests/test_world_catalog.gd
+  - tests/test_world_object.gd
   - tests/test_wildlife_plan.gd
   - tests/test_wildlife.gd
   - scripts/pcg/valley_flora.gd
@@ -108,7 +120,7 @@ owner_files:
   - assets/shaders/environment/valley_ground.gdshader
   - assets/shaders/environment/valley_cover.gdshader
   - assets/shaders/environment/valley_map.gdshader
-  - data/kingdom_world.json
+  - data/world/mainland.tres
   - tests/poi_regions.json
   - scripts/gen/island_course.gd
   - scripts/gen/island_outpost.gd
@@ -170,12 +182,12 @@ owner_files:
   - assets/shaders/environment/shore_rock.gdshader
   - assets/shaders/environment/islet_grass.gdshader
   - assets/shaders/environment/islet_sand.gdshader
-  - data/environment.json
+  - data/environment/environment.tres
 ---
 
 # Islet environment (terrain, water, vegetation, props)
 
-The Phase 3 course builds a 256 m² stilt village beyond the berry terrace. Eight houses and five patrols share the gate origin from `data/phase_three.json#outpost`. The apron stays 0.8 m deep. The deck footprint excludes scenery before batching and collision generation. Guards share an attack cooldown. The animation speed aligns `windup_s` with bow release (frame 14) or the midpoint of the club swing (frame 13 of the 9–17 window at 24 fps). An arrow or swinging club must contact the player inside the yard to deal damage. Leaving the yard cancels the encounter. Run `./verify.ps1 outpost guard_contact phase_three_loop survival_transactions` to check pursuit, damage, patrol recovery, progression and scenery clearance.
+The Phase 3 course builds a 256 m² stilt village beyond the berry terrace. Eight houses and five patrols share the gate origin from `data/gameplay/combat.tres#outpost`. The apron stays 0.8 m deep. The deck footprint excludes scenery before batching and collision generation. Guards share an attack cooldown. The animation speed aligns `windup_s` with bow release (frame 14) or the midpoint of the club swing (frame 13 of the 9–17 window at 24 fps). An arrow or swinging club must contact the player inside the yard to deal damage. Leaving the yard cancels the encounter. Run `./verify.ps1 outpost guard_contact phase_three_loop survival_transactions` to check pursuit, damage, patrol recovery, progression and scenery clearance.
 
 ## 1. One-line role
 
@@ -190,7 +202,7 @@ field and is captured before reef stamping. Full-size capital recipes use the
 same input keys as slot loading. Village recipes are consumed once per scene.
 Regular play, slot loading and uncached checks do not supply this cache.
 
-- Orchestrator: `scripts/gen/islet.gd` — loads `data/environment.json` + `data/render.json`, builds the environment, then applies rendering settings.
+- Orchestrator: `scripts/gen/islet.gd` — loads `data/environment/environment.tres` + `data/environment/render.tres`, builds the environment, then applies rendering settings.
 - [Survival entry](../design/world/loading.md) waits for slot selection. The scheduler overlaps valley preparation with course setup and batches main-thread submissions in landing order. Distant verge sampling and grass batches wait for approach. Static landmark batches publish on approach or camera visibility. Colliders, animated parts and interactive nodes remain live. Direct editor and automated scene loads retain eager construction.
 - The full-size playable capital caches building geometry, local room dimensions and openings, local placements, furniture, tree instances, occlusion, collision inputs and joint recipes before partitioning. Bump `capital_recipe.gd` revision when generation rules or the stored layout change. Rebuild malformed house records before attaching rooms. Keep open shells unregistered. The separate `capital-trees` cache keys final root positions and skipped sites by the same inputs, the mainland tree configuration and `PLANTING_REVISION`. Bump that revision for tree mesh or clearance rule changes. Validate both districts before replaying tree and planter moves. The separate district batch and box/shaft caches use `kingdom_cache.gd` revision for partition or collision changes. Recreate the carved sign from seed and bind fresh runtime materials, residents and joints in original instance order.
 - After survey, `valley_work.gd` prepares terrain arrays and site recipes alongside capital generation. Standard valleys also prepare canopy and understory placements. Mainland canopy checks depend on final crown meshes. Distant buildings and furniture become meshes on approach or visibility. The main thread creates deck colliders from value records. Keep gameplay and weather data available before presentation.
@@ -207,7 +219,7 @@ From the [default start](scenes.md#entries-and-presets), cross the southern brid
 
 During play, open **F3 → F7 Regions** or press F7 directly to end the run and open the island plan. P toggles the panel in inspection. Keys 1–4 select review views. Drag a bounding box to draw an ellipse on the water plane. Click a region or pick its number to edit overlapping areas. Use 重画范围 to replace its ellipse, 近看 for a close view, and P to go back. N rerolls the selected region. 换种子 changes the regional seed without moving the terrain or background scatter. Locking pins the region's seed and prevents editing until unlocked. Exclusions and physical clearance still apply.
 
-Both entries load [the river valley kingdom](../../data/kingdom_world.json). 保存草稿 writes `user://poi_regions.json` and 载入草稿 restores it explicitly. 恢复示例 restores the world layout. R in inspection discards unsaved edits.
+Both entries load [the mainland layout](../../data/world/mainland.tres). 保存草稿 writes `user://poi_regions.json` and 载入草稿 restores it explicitly. 恢复示例 restores the world layout. R in inspection discards unsaved edits.
 
 Press F7 or click 开始试玩 to start survival with the current region rolls, including unsaved changes. Restart keeps that layout. F7 ends the run and returns to the editor. Play reserves the starting terrace for traversal and uses the generated villages and towns for guards and collision. The first such settlement hosts the resonance quest. Maps without one omit that quest. The kingdom uses structural blocks and tower shafts for collision.
 
@@ -219,11 +231,15 @@ Run `./verify.ps1 poi_regions island_playground outpost` to check seed isolation
 
 ### River valley
 
+WorldObject binds an existing node to its local owner and placement key. Keep the binding for delayed requests and check it against the original owner. Freeing the node or releasing its binding invalidates those requests. PropLod.Batch.describe reads an original placement on demand. Checkpoints preserve pickup object_key when available. Older checkpoints receive a key on restore.
+
+The species board can step meadow animals, biome encounters and the smith in isolation. Register a copied definition in the world catalog and the same biome list as its base. Give it a unique ID and set body_id to the original ID. Keep the same kind, variant order and habitat envelope. The six surveys choose a compatible definition by stable placement key after ranking. The species field keeps the body and habitat key. The optional definition_id identifies the selected blueprint. No extra placement or RNG draw is needed. Run `./verify.ps1 world_catalog world_object species_board biome_meadow`.
+
 On the mainland, [ecology](../../scripts/pcg/mainland/ecology.gd) samples the open coast, nearby low banks, higher slopes and woodland density. Meadow fills the gaps. The [cover pass](../../scripts/pcg/valley_cover.gd) uses these influences before checking clearance. Keep the original stream draws so road plots stay in place. Up to two existing dry plots can grow oil fruit, one near the coast and one at a slope transition. The opening 12 m stays exempt from redistribution. See the [route trial](../design/world/island-ecology.md).
 
 [Meadow batches](../../scripts/pcg/valley_cover.gd) use the occupied rectangle of the CPU terrain grid. Include complete 0.8 m cells through the outermost nonzero alpha sample. Both colour and shadow batches retain the tile origin, height allowance and wind margin. The shared blade transforms, terrain layer, density and contact period stay unchanged. [Valley play](../../tests/test_valley_play.gd) checks a dense tile, a masked half and a single remaining row.
 
-[ValleyField](../../scripts/pcg/valley_field.gd) measures approximate metres from sub-cell crossings of the generated ocean boundary on its 0.5 m grid. The prevailing wind follows the base heading in `data/render.json` (0° toward +X for the shipped weather routes). Upwind shelter, facing and mountain relief blend sandy aprons into rock benches and cliffs. Both profiles cross sea level and join the underwater shelf. The southern tidal outlet retains its channel and port profile. The final descent to the map floor stays off the inner shelf.
+[ValleyField](../../scripts/pcg/valley_field.gd) measures approximate metres from sub-cell crossings of the generated ocean boundary on its 0.5 m grid. The prevailing wind follows the base heading in `data/environment/render.tres` (0° toward +X for the shipped weather routes). Upwind shelter, facing and mountain relief blend sandy aprons into rock benches and cliffs. Both profiles cross sea level and join the underwater shelf. The southern tidal outlet retains its channel and port profile. The final descent to the map floor stays off the inner shelf.
 
 The relief cache includes the prevailing direction. Bump its revision when changing the profiles. Terrain, contacts and water share the height samples. Runtime weather never rebuilds the field. Run `./verify.ps1 mainland valley_geography` for cross-shore surveys, access and port clearance.
 
@@ -233,7 +249,7 @@ The relief cache includes the prevailing direction. Bump its revision when chang
 
 Enable **动物分布 / Wildlife ranges** in the F7 editor. Gold numbers identify home ranges. Hover over a row for its centre in world XZ, or click it to zoom to the pair. The markers stay at home while animals roam in play. The toggle is a session preference.
 
-The [wildlife survey](../../scripts/pcg/wildlife_plan.gd) runs after settlement, road, crop and cover placement. Each [pair](../../data/valley_wildlife.json) uses its own terrain-seeded stream. Survey points exclude wet ground, steep grades, roads, reserved lots, all-content exclusion zones, solid vegetation and crops. Named ranges need two viable points and 26 m separation from earlier centres. Each 32 m patch then surveys up to three additional habitat pairs with 13 m separation. A shared seeded noise field varies local pair counts and roadside plant spacing. Missing sites or unsuitable ground can omit a range. On the mainland the arrival pair uses the cave approach. Preview builds static poses and play advances groups within 64 m of the player. Run `./verify.ps1 wildlife_plan wildlife valley_editor valley_play` to check seeds, local encounters, UI and gameplay.
+The [wildlife survey](../../scripts/pcg/wildlife_plan.gd) runs after settlement, road, crop and cover placement. Each [pair](../../data/world/mainland.tres) uses its own terrain-seeded stream. Survey points exclude wet ground, steep grades, roads, reserved lots, all-content exclusion zones, solid vegetation and crops. Named ranges need two viable points and 26 m separation from earlier centres. Each 32 m patch then surveys up to three additional habitat pairs with 13 m separation. A shared seeded noise field varies local pair counts and roadside plant spacing. Missing sites or unsuitable ground can omit a range. On the mainland the arrival pair uses the cave approach. Preview builds static poses and play advances groups within 64 m of the player. Run `./verify.ps1 wildlife_plan wildlife valley_editor valley_play` to check seeds, local encounters, UI and gameplay.
 
 Playable [terrain and building occluders](../../scripts/pcg/world_occlusion.gd) belong to their generated owners. Play enables native occlusion on its viewport by default. Launch with `-- --no-world-occlusion` to disable it. Preview keeps the previous setting and leaving play restores it. Use `./verify.ps1 world_occlusion valley_play` and the hidden GPU runner with `--fixed-fps 60 --script res://tools/profile_ai_lod.gd -- --world-occlusion` for comparisons. Keep the independent collision proxy experiment separate. Relief above 2 m on an 8 m block splits it to 4 m. Relief above 4 m on a 4 m block splits it to 2 m. Each leaf stays below all overlapping ground samples. The playable [architecture upload](../../scripts/gen/kingdom_parts.gd) partitions groups of at least 320 pieces whose horizontal centers span more than 24 m. Members wider than 12 m use a separate batch. Keep the recipe layout unchanged and rebind joints to the packed slots. Leave paving receivers, step and light batches intact. [Forest HLOD](../../scripts/pcg/forest_hlod.gd) splits 64 m cells with at least 48 trees into 32 m quadrants at levels 0–2. Quadrants with at least 20 trees split again at levels 0–1 into 16 m cells. Distant valley proxies share the parent. Playable settlement layers use 16 m groups at all levels through `ForestHLOD.attach_town`. See the [integration and CPU profile](../../openspec/changes/world-occlusion/forest-motion.md). Rebuild bounds from active transforms on membership changes. Keep trunk contacts, original full detail batches, layer bits and wind margins intact.
 
@@ -438,9 +454,9 @@ Hold W and Ctrl as water through the gap. Take clay with E, reverse through the 
 
 The main island doubles the original 7.3 by 5.5 m base radii before applying the western extension. The den stays fixed. The central lake shares the terrain mesh, collision and water bed. Its radii are 3.65 and 2.75 m and its central depth is 1.35 m at sea level. Use F3 > Water > Overview > Lake > Go to reach the bank. The isolated shore trials keep their original scale and terrain.
 
-The west stretch, terrace origin and drop height live in `data/environment.json#west`. Run `./verify.ps1 island_cycle island_playground` for both sets of controls.
+The west stretch, terrace origin and drop height live in `data/environment/environment.tres#west`. Run `./verify.ps1 island_cycle island_playground` for both sets of controls.
 
-The station location, drop heights and density choices are in `data/environment.json#playground`. Use `python tests/run.py island_playground` to verify the entry and controls.
+The station location, drop heights and density choices are in `data/environment/environment.tres#playground`. Use `python tests/run.py island_playground` to verify the entry and controls.
 
 ## 3. Invariants
 
@@ -451,7 +467,7 @@ The station location, drop heights and density choices are in `data/environment.
 - Sand and beach stone orient the derivative face normal toward the mesh normal before blending in view space. Sand uses the geometric slope for deposits even when facet shading is softened. The sand reflectance adjustment fades out toward the seabed and turf.
 - Palette hue-group count is fixed; colour variation only via lightness/saturation ramps.
 
-## 4. Tunables (data/environment.json)
+## 4. Tunables (data/environment/environment.tres)
 
 | Key group | Controls | Metric affected |
 |---|---|---|

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="adult"]
+script = ExtResource("variant")
+id = &"adult"
+resource_name = "adult"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Frog"
+id = "frog"
+kind = "animal"
+name_key = "Frog"
+traits = {"pivot":"mouth","radius":0.24,"clearance":1.2,"stride":0.52,"actions":["call","blink","crouch","leap","latch","swim","dive"]}
+layer = ""
+variants = [SubResource("adult")]

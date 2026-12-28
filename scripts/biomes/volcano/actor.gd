@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 ## The owner samples the visitor once per physics step. It arbitrates holds and
@@ -241,35 +242,44 @@ func _spark(frame: Dictionary, visitor: Vector3, distance: float, delta: float) 
 
 
 func _pose(delta: float) -> void:
+	_render_motion(delta, action, elapsed, phase, _age, _weight)
+
+
+func present(motion: String, seconds: float, moving: bool, delta: float) -> void:
+	_render_motion(delta, motion, fmod(seconds, 1.5), seconds * TAU, seconds, float(moving))
+
+
+func _render_motion(delta: float, motion: String, seconds: float, cycle: float,
+		age: float, weight: float) -> void:
 	match site.species:
 		"rock_lizard", "black_scorpion":
 			var lizard: bool = site.species == "rock_lizard"
 			for i in 4 if lizard else 8:
 				var leg := model.get_node("Leg%d" % i) as Node3D
-				var step := phase + PI * ((i + (i >> 1)) % 2)
-				leg.rotation.x = cos(step) * _weight * 0.48
-				leg.rotation.z = maxf(0.0, sin(step)) * _weight * (0.29 if i % 2 else -0.29)
+				var step := cycle + PI * ((i + (i >> 1)) % 2)
+				leg.rotation.x = cos(step) * weight * 0.48
+				leg.rotation.z = maxf(0.0, sin(step)) * weight * (0.29 if i % 2 else -0.29)
 			if lizard:
-				model.get_node("Tongue").visible = action == "taste"
-				model.get_node("Tail").rotation.y = sin(phase - 0.65) * _weight * 0.43
-				model.rotation.x = -0.32 * sin(PI * elapsed / 0.39) if action == "scale" else 0.0
+				model.get_node("Tongue").visible = motion == "taste"
+				model.get_node("Tail").rotation.y = sin(cycle - 0.65) * weight * 0.43
+				model.rotation.x = -0.32 * sin(PI * seconds / 0.39) if motion == "scale" else 0.0
 			else:
 				var tail := model.get_node("Tail") as Node3D
-				var angle := 1.18 if action == "sting" else 0.26 if action in ["threaten", "clamp"] else -0.74
+				var angle := 1.18 if motion == "sting" else 0.26 if motion in ["threaten", "clamp"] else -0.74
 				tail.rotation.x = move_toward(tail.rotation.x, angle, delta * 9.0)
 				for s in [-1, 1]:
 					var claw := model.get_node("Claw%d" % s) as Node3D
-					claw.rotation.y = s * (-0.68 if action == "clamp" else 0.12)
+					claw.rotation.y = s * (-0.68 if motion == "clamp" else 0.12)
 		"cave_bat":
-			var flying := action in ["launch", "circle", "skim", "reattach", "recover"]
+			var flying := motion in ["launch", "circle", "skim", "reattach", "recover"]
 			model.rotation.x = move_toward(model.rotation.x, -PI / 2 if flying else 0.0, delta * 7.0)
 			for s in [-1, 1]:
 				var wing := model.get_node("Wing%d" % s) as Node3D
-				var angle := 1.52 if action == "hang" else 0.68 * sin(_age * 28.0) if flying else 0.0
+				var angle := 1.52 if motion == "hang" else 0.68 * sin(age * 28.0) if flying else 0.0
 				wing.rotation.y = s * (angle if delta == 0 else move_toward(wing.rotation.y * s, angle, delta * 16.0))
 		"spark_spirit":
-			var lit := action not in ["fall", "dark"]
+			var lit := motion not in ["fall", "dark"]
 			model.get_node("Flame").visible = lit
 			model.get_node("Trail").visible = lit
-			model.get_node("Trail").rotation.z = _age * 4.0
-			model.get_node("Flame").scale = Vector3.ONE * (1.35 if action == "gather" else 1.0)
+			model.get_node("Trail").rotation.z = age * 4.0
+			model.get_node("Flame").scale = Vector3.ONE * (1.35 if motion == "gather" else 1.0)

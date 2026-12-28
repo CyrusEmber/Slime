@@ -10,10 +10,10 @@
 
 - 不透明岩板围成脸窗，蓝色凝胶从开口和板缝露出，货物藏在内侧。
 - 有厚度的甲片随球形刚体滚动，软芯只眨眼和沿撞击轴回弹。同形态缩放沿用原有姿态和动画进度。
-- [石形态数据](../../../../data/slime_forms/stone.json)的 `visual` 段配置岩板、凝胶、眨眼和回弹。几何尺寸相对于碰撞半径，回弹速度阈值用 m/s，时长用秒。
+- [石形态数据](../../../../data/slime_forms/stone.tres)的 `visual` 段配置岩板、凝胶、眨眼和回弹。几何尺寸相对于碰撞半径，回弹速度阈值用 m/s，时长用秒。
 
 ## 纯岩石史莱姆
 
 阶段 1 的第三个可切换形态。按[纯岩石参考图](../../../../ref/models/rock_slime/artwork/PureStoneSlime.png)做成宽底圆肩。整块不透明暖灰岩体有宽钝的风化面、断续的细矿脉和粗糙高光。深色眼窝和暖色颊斑贴在岩面，苔藓沿顶部不规则铺展，其间长少量小花。
 
-沿接触面滚动，下坡和撞击由刚体求解器处理，借上坡地形抬升。跳跃和挤压键无动作。共用石侧地形、[成长](../volume.md)与货物隐藏规则。模型和装饰在 [Blender 源文件](../../../../production/models/rock_slime/model.blend) 中制作，Godot 从 [`rock.json`](../../../../data/slime_forms/rock.json) 读取模型、色调和粗糙度。
+沿接触面滚动，下坡和撞击由刚体求解器处理，借上坡地形抬升。跳跃和挤压键无动作。共用石侧地形、[成长](../volume.md)与货物隐藏规则。模型和装饰在 [Blender 源文件](../../../../production/models/rock_slime/model.blend) 中制作，Godot 从 [`rock.json`](../../../../data/slime_forms/rock.tres) 读取模型、色调和粗糙度。

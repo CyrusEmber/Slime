@@ -2,7 +2,7 @@ extends "res://tests/slime_physics_fixture.gd"
 
 
 func _run() -> void:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/phase_three.json"))
+	var settings: Dictionary = preload("res://data/gameplay/growth.tres").to_row()
 	var profile := Profiles.load_form("primitive")
 	profile.body.radius_m *= pow(settings.player_body_volume_scale, 1.0 / 3.0)
 	profile.body.soft_stiffness_change_per_volume = settings.soft_stiffness_change_per_volume

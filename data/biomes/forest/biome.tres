@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/biome_def.gd" id="script"]
+[ext_resource type="Resource" path="res://data/species/trees/ancient_oak.tres" id="ancient_oak"]
+[ext_resource type="Resource" path="res://data/species/trees/beech.tres" id="beech"]
+[ext_resource type="Resource" path="res://data/species/trees/chestnut.tres" id="chestnut"]
+[ext_resource type="Resource" path="res://data/species/animals/red_squirrel.tres" id="red_squirrel"]
+[ext_resource type="Resource" path="res://data/species/animals/wild_boar.tres" id="wild_boar"]
+[ext_resource type="Resource" path="res://data/species/animals/brown_bear.tres" id="brown_bear"]
+[ext_resource type="Resource" path="res://data/species/monsters/root_sprite.tres" id="root_sprite"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Forest"
+id = "forest"
+trees = [ExtResource("ancient_oak"), ExtResource("beech"), ExtResource("chestnut")]
+animals = [ExtResource("red_squirrel"), ExtResource("wild_boar"), ExtResource("brown_bear")]
+monsters = [ExtResource("root_sprite")]

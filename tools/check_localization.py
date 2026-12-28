@@ -330,20 +330,34 @@ def harvest_keys(harvest, labels):
 
 
 def data_keys(root, labels):
-    def read(path):
-        return json.loads((root / path).read_text(encoding="utf-8-sig"))
+    """Read only the string and output fields used for translation coverage."""
+    def text(path):
+        return (root / path).read_text(encoding="utf-8-sig")
 
-    for key in weather_keys(read("data/render.json")):
-        yield "data/render.json", key
-    for ball in read("data/environment.json")["slime_cargo"]["balls"]:
-        yield "data/environment.json", ball["material"]
-    for recipe in read("data/tables/recipes.json"):
-        yield "data/tables/recipes.json", display_name(recipe["process"])
-    for structure in read("data/tables/structures.json"):
-        yield "data/tables/structures.json", display_name(structure["id"])
-    for harvest in read("data/tables/harvests.json"):
-        for key in harvest_keys(harvest, labels):
-            yield "data/tables/harvests.json", key
+    def strings(source, field):
+        for value in re.findall(rf'^{field} = (".*")$', source, re.M):
+            yield json.loads(value)
+
+    path = "data/environment/render.tres"
+    names = re.findall(r"^(?:conditions|weather_routes)__(\w+?)__", text(path), re.M)
+    for name in sorted(set(names)):
+        yield path, display_name(name)
+    path = "data/environment/environment.tres"
+    for name in strings(text(path), "material"):
+        yield path, name
+    for table, field in (("recipes", "process"), ("structures", "id")):
+        path = f"data/tables/{table}.tres"
+        for name in strings(text(path), field):
+            yield path, display_name(name)
+    path = "data/tables/harvests.tres"
+    for block in text(path).split("[sub_resource ")[1:]:
+        outputs = re.search(r"^outputs = (\{[^}]*\})", block, re.M)
+        if not outputs:
+            raise ValueError(f"Missing outputs in {path}")
+        row = {"outputs": json.loads(outputs[1]),
+               "primary_item_id": next(strings(block, "primary_item_id"), None)}
+        for key in harvest_keys(row, labels):
+            yield path, key
 
 
 def sources(root):

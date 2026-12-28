@@ -2,7 +2,7 @@ extends RefCounted
 
 const PropRecipes = preload("res://scripts/environment/prop_recipes.gd")
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
-const CONFIG := "res://data/beach_props.json"
+const CONFIG := "res://data/props/beach_props.tres"
 const REQUIRED_RECIPES := ["wind_palm", "fault", "terrace", "boulder", "sedge"]
 
 

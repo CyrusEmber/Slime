@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="spotted"]
+script = ExtResource("variant")
+id = &"spotted"
+resource_name = "spotted"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Bounce mushroom"
+id = "bounce_mushroom"
+kind = "monster"
+name_key = "Bounce mushroom"
+traits = {"radius": 2.25, "clearance": 6.0}
+layer = ""
+variants = [SubResource("spotted")]

@@ -5,13 +5,13 @@ const Wildlife := preload("res://scripts/pcg/wildlife_plan.gd")
 const Ecology := preload("res://scripts/pcg/mainland/ecology.gd")
 const Field := Wildlife.Field
 const Plan := Wildlife.Plan
-const ROSTER := "res://data/biomes/meadow/roster.json"
+const BIOME := preload("res://data/biomes/meadow/biome.tres")
 const STEP := 12
 const SITES := 8
-const APPROACH := 2.25
-const CROWN := {"white_oak": 3.25, "apple": 2.1, "silver_birch": 1.55}
+var _cap: Dictionary = BIOME.member(&"bounce_mushroom").traits
 
-var roster: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROSTER))
+var roster: Dictionary = BIOME.roster(true)
+var definitions := BIOME
 var sites: Array[Dictionary] = []
 var omitted := {}
 var _world: Plan
@@ -47,7 +47,7 @@ func build(world: Plan, wildlife: Wildlife, cells: Dictionary, reverse := false)
 			if not reason.is_empty():
 				omitted[id] = reason
 				continue
-			var open := APPROACH
+			var open: float = _cap.radius
 			for radius in [3.0, 4.0, 5.0]:
 				if not _ring(at, radius):
 					break
@@ -69,6 +69,10 @@ func build(world: Plan, wildlife: Wildlife, cells: Dictionary, reverse := false)
 			omitted[item.id] = "occupied"
 		else:
 			sites.append(_layout(item))
+	var options := definitions.placement_options()
+	if not options.is_empty():
+		for site in sites:
+			BIOME.assign_definitions(site.trees + site.homes.values() + [site.cap], options)
 
 
 static func _better(a: Dictionary, b: Dictionary) -> bool:
@@ -99,18 +103,18 @@ func _dry(at: Vector2) -> bool:
 
 
 func reject(at: Vector2) -> String:
-	if at.distance_to(_start) < 12.0 + APPROACH:
+	if at.distance_to(_start) < 12.0 + _cap.radius:
 		return "arrival"
 	if not Field.RECT.grow(-10).has_point(at) or not _dry(at):
 		return "habitat"
-	if not is_finite(_wild.ground(at, 1.0)) or not _ring(at, 1.1) or not _ring(at, APPROACH):
+	if not is_finite(_wild.ground(at, 1.0)) or not _ring(at, 1.1) or not _ring(at, _cap.radius):
 		return "landing"
 	for group in _wild.groups:
 		if group.at.distance_to(at) < 13.0:
 			return "home"
 	for cover: Node in _adjacent(at):
 		for bounds: Rect2 in cover.get_meta("crowns"):
-			if bounds.grow(APPROACH).has_point(at):
+			if bounds.grow(_cap.radius).has_point(at):
 				return "overhead"
 	return ""
 
@@ -128,7 +132,7 @@ func _record(id: String, species: String, at: Vector2, yaw: float, radius: float
 	var position := Vector3(at.x, _world.field.height(at), at.y)
 	return {"biome": "meadow", "id": id, "species": species, "variant": variant,
 			"transform": Transform3D(Basis(Vector3.UP, yaw), position), "layer": "ground",
-			"radius": radius, "clearance": height, "priority": 1 if species in CROWN else 0}
+			"radius": radius, "clearance": height, "priority": 1 if roster.trees.has(species) else 0}
 
 
 func _layout(site: Dictionary) -> Dictionary:
@@ -138,7 +142,8 @@ func _layout(site: Dictionary) -> Dictionary:
 	var view := center.direction_to(_mill) if _mill.is_finite() else Vector2.RIGHT
 	for species: String in roster.trees:
 		var key: String = site.id + "_" + species
-		var radius: float = CROWN[species]
+		var tree: Dictionary = BIOME.member(species).traits
+		var radius: float = tree.radius
 		var best := Vector2.INF
 		var score := -INF
 		for i in 32:
@@ -150,12 +155,13 @@ func _layout(site: Dictionary) -> Dictionary:
 				score = merit
 				best = p
 		if best.is_finite():
-			var variant: String = roster.trees[species][rng.randi_range(0, 2)]
-			trees.append(_record(key, species, best, rng.randf() * TAU, radius, 7.0, variant))
+			var variant: String = roster.trees[species][rng.randi_range(0, roster.trees[species].size() - 1)]
+			trees.append(_record(key, species, best, rng.randf() * TAU, radius, tree.clearance, variant))
 		else:
 			omitted[key] = "tree_clearance"
 	site.trees = trees
-	site.cap = _record(site.id + "_cap", "bounce_mushroom", center, 0, APPROACH, 6.0, "spotted")
+	site.cap = _record(site.id + "_cap", "bounce_mushroom", center, 0, _cap.radius, _cap.clearance,
+			roster.monsters.bounce_mushroom[0])
 	site.homes = {}
 	# Check the entire chase and family paths against the final supporting wood.
 	for pair in [["rabbit", "red_fox"], ["adult", "fawn"]]:

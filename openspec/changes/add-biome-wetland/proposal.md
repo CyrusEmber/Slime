@@ -6,7 +6,7 @@ Use body mass against a frog tongue and wash off mud in flowing water. The river
 
 - Survey temperate sites for river wetland in the existing preview and play entries.
 - Provide Weeping willow, Dawn redwood, Alder and the related structural contacts.
-- Author or extend Frog, Mallard, Beaver. Reserve the sole monster slot for Mud creature.
+- Author or extend Frog, Mallard, Beaver. Include the monster Mud creature.
 - Preserve unrelated inhabitants, existing player forms and settlements. Exclude bosses and additional monster species.
 
 ## Capabilities

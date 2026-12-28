@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 const Pose := preload("res://scripts/environment/meadow_pose.gd")
@@ -19,17 +20,21 @@ var _weight := 0.0
 var _bound_phase := 0.0
 
 
-func setup(record: Dictionary, recipes: Dictionary, ground: Callable, shared: Dictionary) -> void:
+func setup(record: Dictionary, recipes: Dictionary, ground: Callable, shared: Dictionary,
+		definition: Resource = null) -> void:
 	kind = record.variant
 	name = record.id
 	home = record.transform.origin
 	position = home
 	_ground = ground
-	var source := "fawn" if kind == "adult" else kind
-	recipe = recipes[source].duplicate(true)
-	if kind == "adult":
-		recipe.shape.height = 1.82
-		recipe.radius = 0.75
+	var source: String = record.species
+	if definition == null:
+		definition = preload("res://data/world/catalog.tres").get_species(source)
+	if definition != null:
+		recipe = definition.resolve_recipe(kind)
+		source = String(definition.body_key())
+	else:
+		recipe = recipes[source].duplicate(true)
 	add_child(pose)
 	pose.assemble(source, recipe, hash(home))
 	if kind == "adult":

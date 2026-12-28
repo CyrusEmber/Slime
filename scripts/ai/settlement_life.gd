@@ -118,8 +118,7 @@ func _add_worker(rig: Rig.Worker) -> void:
 	person.name = String(rig.role).capitalize() + str(workers.size())
 	add_child(person)
 	workers.append(person)
-	person.lod.identity = hash([rig.role, rig.frame.origin])
-	person.add_child(person.lod)
+	person.lod.attach(person, [rig.role, rig.frame.origin])
 	person.rig = rig
 	person.add_to_group(&"surface_walkers")
 	person.position = rig.frame.origin
@@ -391,7 +390,8 @@ func _physics_process(delta: float) -> void:
 		elif p.rig.role == &"COURIER":
 			_daily(delta, p)
 		_move(p, delta, local_center)
-		_pose(p, before, delta)
+		_commit_body(p, before, delta)
+		_pose(p)
 
 
 func _talk(delta: float, p: Worker) -> void:
@@ -484,15 +484,14 @@ func _move(p: Worker, delta: float, local_center: Vector3) -> void:
 		if p.rig.role == &"COURIER" and p.ai.current == &"work":
 			# Resume the interrupted leg instead of reversing while waiting.
 			p.clock -= delta
-	var urgent := p.ai.current == &"report"
-	var drive := p.motion.travel(p.ai.current, offset.length() > ARRIVAL, 0.0 if urgent else 0.14, delta)
+	var drive := p.motion.resident_drive(p.ai.current, offset.length() > ARRIVAL, delta)
 	if drive > 0.0:
 		_look(p, p.destination)
 	p.rotation.y = rotate_toward(p.rotation.y, p.turn, delta * TURN_SPEED)
 	if drive <= 0 or not p.recoil.is_zero_approx() or p.rig.character:
 		return
-	var pace := 2.5 if urgent else 1.38
-	var step := p.motion.stride(offset.length(), pace * drive * maxf(0, p.basis.z.dot(offset.normalized())), 8.0, delta)
+	var step := p.motion.resident_stride(p.ai.current, offset.length(), drive,
+			p.basis.z.dot(offset.normalized()), delta)
 	if step < 0.00001:
 		return
 	var goal := Routine.walkable(self, p.position, p.position + offset.normalized() * step)
@@ -502,13 +501,11 @@ func _move(p: Worker, delta: float, local_center: Vector3) -> void:
 		p.motion.speed = 0.0
 
 
-func _pose(p: Worker, before: Vector3, delta: float) -> void:
+func _commit_body(p: Worker, before: Vector3, delta: float) -> void:
 	var rig := p.rig
 	p.walk_velocity = (p.position - before) / delta
 	var distance := p.position.distance_to(before)
-	rig.activity = p.ai.current
-	rig.moving = distance > 0.00001
-	rig.feet = 2.0 * Rig.STEP_TIME + fposmod(rig.feet + distance * Rig.STEP_TIME / Rig.STRIDE, 2.0 * Rig.STEP_TIME)
+	rig.commit_travel(p.ai.current, distance)
 	if p.night:
 		p.encounter.visible = not p.night.asleep
 		p.pose_hurtbox(p.night.asleep, p.night.bed)
@@ -517,6 +514,10 @@ func _pose(p: Worker, before: Vector3, delta: float) -> void:
 				if p.night.asleep else Vector3.UP * 1.99
 	else:
 		p.encounter.visible = p.period != &"rest" or p.ai.current != &"rest"
+
+
+func _pose(p: Worker) -> void:
+	var rig := p.rig
 	if rig.pose_sleeping and not rig.character:
 		return
 	var scale_factor := rig.frame.basis.get_scale()

@@ -133,6 +133,7 @@ func setup(player: Node3D, settings: Dictionary, resources: Node3D, site: Dictio
 	_resources = resources
 	_settings = settings
 	global_position = site.gate
+	preload("res://scripts/world/world_object.gd").bind(self, self, site.get("kind", "outpost"), site.gate)
 	var kit := _build_camp(site.get("kind") == "city", site.get("seed", 0))
 	Sounds.hearth(self, _flame.position)
 	_arrow = Node3D.new()
@@ -327,8 +328,7 @@ func _person(model: PackedScene, path: Array) -> void:
 	sign.text = "!"
 	sign.hide()
 	body.encounter.attach(body, Encounter.Kind.HUMAN, 1.22)
-	body.lod.identity = hash(["patrol", path])
-	body.add_child(body.lod)
+	body.lod.attach(body, ["patrol", path])
 	body.brain = Brain.attach(body, RESIDENT_TREE, self)
 	var person := {"body": body, "anim": null, "bow": model == BOW, "path": path, "index": 1, "sign": sign,
 			"contact": null, "shown_health": 0, "shift": people.size(), "duty": &"patrol",

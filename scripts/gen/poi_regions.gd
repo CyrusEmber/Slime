@@ -4,7 +4,7 @@ extends RefCounted
 const Outpost = preload("res://scripts/gen/island_outpost.gd")
 const Surface = preload("res://scripts/gen/kingdom_surface.gd")
 const Valley = preload("res://scripts/pcg/valley_plan.gd")
-const WORLD := "res://data/kingdom_world.json"
+const WORLD := "res://data/world/mainland.tres"
 const DRAFT := "user://poi_regions.json"
 const MODES := {"fixed": "固定", "chance": "概率", "weighted": "权重", "gradient": "渐变", "exclude": "排除"}
 const KINDS := {"grove": "Grove", "flowers": "花草地", "rocks": "岩丘", "village": "人类村庄",
@@ -57,6 +57,8 @@ static func choices(mode: String, with_valley := false) -> Array:
 
 
 func read_file(path: String) -> bool:
+	if path == WORLD:
+		return parse(preload(WORLD).layout())
 	if not FileAccess.file_exists(path):
 		return false
 	return parse(JSON.parse_string(FileAccess.get_file_as_string(path)))

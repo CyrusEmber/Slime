@@ -4,7 +4,7 @@ const Animal := preload("res://scripts/ai/meadow_animal.gd")
 const Motion := preload("res://scripts/ai/action_motion.gd")
 const Pose := preload("res://scripts/environment/meadow_pose.gd")
 const STEP := 1.0 / 60.0
-var _recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/meadow_animals.json"))
+var _recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 var _passed := true
 
 
@@ -148,11 +148,11 @@ func _departure() -> void:
 func _pair(mode: String) -> void:
 	var host := Node3D.new()
 	root.add_child(host)
-	var leader := _actor(host, "fawn", Vector3.ZERO)
+	var leader := _actor(host, "sika_deer", Vector3.ZERO)
 	var follower := _actor(host, "rabbit", Vector3.FORWARD * 2.5)
 	leader._target = Vector3.BACK * 4.0
-	var actors := {"fawn": leader, "rabbit": follower}
-	var locations: Dictionary[String, Vector3] = {"fawn": leader.position, "rabbit": follower.position}
+	var actors := {"sika_deer": leader, "rabbit": follower}
+	var locations: Dictionary[String, Vector3] = {"sika_deer": leader.position, "rabbit": follower.position}
 	for i in 40:
 		Animal.step_group(actors, locations, Vector3.INF, RID(), STEP)
 	if mode == "interrupted":
@@ -172,8 +172,8 @@ func _pair(mode: String) -> void:
 		_check("preview_" + mode, follower.ai.evaluate() == &"accompany" and follower._social_left == left
 				and follower.position == before and follower.locomotion.speed == speed)
 		if mode == "lost":
-			actors.erase("fawn")
-			locations.erase("fawn")
+			actors.erase("sika_deer")
+			locations.erase("sika_deer")
 		var safe := true
 		for i in 144:
 			var threat := before + Vector3.RIGHT if mode == "danger" and i == 0 else Vector3.INF

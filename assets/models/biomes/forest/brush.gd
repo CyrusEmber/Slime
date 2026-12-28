@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## Rings in metres. The two end rings of each load-bearing stroke also define its hull.

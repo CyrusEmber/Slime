@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="column"]
+script = ExtResource("variant")
+id = &"column"
+resource_name = "column"
+
+[sub_resource type="Resource" id="fan"]
+script = ExtResource("variant")
+id = &"fan"
+resource_name = "fan"
+
+[sub_resource type="Resource" id="fork"]
+script = ExtResource("variant")
+id = &"fork"
+resource_name = "fork"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Fir"
+id = "fir"
+kind = "tree"
+name_key = "Fir"
+traits = {"band":"bench","radius":2.4,"height":8.5,"contact":"dry"}
+layer = ""
+variants = [SubResource("column"), SubResource("fan"), SubResource("fork")]

@@ -4,7 +4,7 @@ const BeachParts = preload("res://scripts/environment/beach_parts.gd")
 const OakParts = preload("res://scripts/environment/oak_parts.gd")
 const FurnitureParts = preload("res://scripts/environment/furniture_parts.gd")
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
-const CONFIG_PATH := "res://data/props.json"
+const CONFIG_PATH := "res://data/props/props.tres"
 const HIGH_ROCK := "res://assets/models/demo_high/%s_%d.res"
 const SAFE_INTEGER := 9007199254740991
 const INTEGER_RANGES := {
@@ -43,7 +43,7 @@ static func card_coverage(image: Image) -> Image:
 
 
 func load_config(library: MaterialLibrary, path := CONFIG_PATH, forest := false) -> bool:
-	return configure(JSON.parse_string(FileAccess.get_file_as_string(path)), library, forest)
+	return configure(load(path).to_row(), library, forest)
 
 
 func configure(entries: Variant, library: MaterialLibrary, forest := false) -> bool:

@@ -6,7 +6,7 @@ const PROVIDER := "res://scripts/pcg/ember/ember_landmarks.gd"
 const Rig := preload("res://scripts/render/islet_sunset.gd")
 
 class SkyHost extends Node3D:
-	var _render_settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	var _render_settings: Dictionary = preload("res://data/environment/render.tres").to_row()
 
 
 func _run() -> void:

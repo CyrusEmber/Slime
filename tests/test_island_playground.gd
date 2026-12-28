@@ -357,7 +357,7 @@ func _has_inspection_props(island: Node) -> bool:
 	if island.has_node("Palms") or island.inspection_props == null:
 		return false
 	var library: MaterialLibrary = island._material_library
-	var config: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MaterialLibrary.CONFIG_PATH))
+	var config: Dictionary = preload(MaterialLibrary.CONFIG_PATH).to_row()
 	var expected := {}
 	# Resolve the recipe independently of the material assigned to the rendered batch.
 	for variants in island.inspection_props._recipes._variants.values():
@@ -365,7 +365,9 @@ func _has_inspection_props(island: Node) -> bool:
 			for part in parts:
 				var id: String = part.material_id
 				var finish := library.get_material(id)
-				if not finish or not finish.shader or finish.shader.resource_path != config[id].shader:
+				# Dry weather substitutes a generated variant of the configured shader.
+				if not finish or not finish.shader or library.vegetation_shader(
+						finish.shader, false).resource_path != config[id].shader:
 					push_error("Inspection material does not match configuration: " + id)
 					return false
 				for level in part.levels:
@@ -376,7 +378,9 @@ func _has_inspection_props(island: Node) -> bool:
 			return false
 		for child in region.get_children():
 			var batch := child as MultiMeshInstance3D
-			if batch == null or batch.multimesh == null or batch.multimesh.instance_count == 0:
+			if batch == null or batch.multimesh == null:
+				return false
+			if batch.multimesh.instance_count == 0 and not _fully_masked(island, batch):
 				return false
 			var material := batch.material_override as ShaderMaterial
 			var mesh := batch.multimesh.mesh
@@ -384,14 +388,26 @@ func _has_inspection_props(island: Node) -> bool:
 				return false
 			var required: ShaderMaterial = expected.get(mesh)
 			if label == "Understory":
-				# Fixed harvest groups use the embedded surface instead of a library ID.
+				# WeatherSurfaces binds the shared harvest finish to these groups.
 				if mesh.get_surface_count() == 0 or material.shader != Harvest.SURFACE:
 					return false
-				required = mesh.surface_get_material(0) as ShaderMaterial
+				required = library.get_material("harvest")
 			if material != required:
 				push_error("Unexpected inspection material on %s: %s" % [batch.get_path(), material.shader.resource_path])
 				return false
 	return true
+
+
+func _fully_masked(island: Node, batch: MultiMeshInstance3D) -> bool:
+	# A preview edit can mask every original placement without removing the batch.
+	for source in island.inspection_props._lod.batches:
+		if source.node != batch:
+			continue
+		for pose: Transform3D in source.transforms:
+			if not island.pcg_plan.masked(Vector2(pose.origin.x, pose.origin.z)):
+				return false
+		return not source.transforms.is_empty()
+	return false
 
 
 func _is_blue_player(slime: SoftBody3D) -> bool:

@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 ## Contacts go back to the owning simulation. All points use the survey's world frame.

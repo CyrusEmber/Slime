@@ -32,8 +32,8 @@ func configure(settings: Dictionary, water: Dictionary,
 
 
 func _ready() -> void:
-	config = JSON.parse_string(FileAccess.get_file_as_string(CourseData))
-	_den = JSON.parse_string(FileAccess.get_file_as_string(DenData))
+	config = preload(CourseData).to_row()
+	_den = preload(DenData).to_row()
 	phase_two = true
 	with_view = false
 	set_physics_process(false)
@@ -146,7 +146,7 @@ func prepare_survival(cache: Variant = null) -> bool:
 	var tables := Catalog.read_tables()
 	var shared := ""
 	if cache != null:
-		shared = FileAccess.get_file_as_string(Catalog.SHARED)
+		shared = JSON.stringify(preload(Catalog.SHARED).to_row())
 		cache.hit = cache.get("tables") == tables and cache.get("shared") == shared
 	if cache != null and cache.hit:
 		catalog = cache.catalog

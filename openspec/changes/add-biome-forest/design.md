@@ -4,7 +4,7 @@ Read movement under a dense canopy and steer a charging boar into a fruiting tre
 
 ## Goals / Non-Goals
 
-Make 古老森林 recognizable at slime height. Keep three tree entries, three animal species and one monster species. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
+Make 古老森林 recognizable at slime height. The named species are initial content. Roster sizes are open. Variants share a species slot. This change excludes world progression, new player forms and boss encounters.
 
 ## Decisions
 
@@ -40,7 +40,7 @@ Round ears, heavy torso and large paws. Walk, sit, sniff upright, scratch, swipe
 
 When sweet food becomes reachable before a swipe commits, the bear diverts to the food and cancels the hit, ignoring lures behind solid roots.
 
-#### Root sprite (树根精) · sole monster
+#### Root sprite (树根精) · monster
 
 Split bark face, sapling crown and four articulated roots. Root, blink, uproot, waddle, reach, bind and settle.
 

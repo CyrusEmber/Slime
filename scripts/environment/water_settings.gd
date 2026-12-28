@@ -3,5 +3,5 @@ extends Node
 var water: Dictionary = {}
 
 func _ready() -> void:
-	var environment: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/environment.json"))
+	var environment: Dictionary = preload("res://data/environment/environment.tres").to_row()
 	water = environment.get("water", {})

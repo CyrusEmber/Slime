@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="cup"]
+script = ExtResource("variant")
+id = &"cup"
+resource_name = "cup"
+
+[sub_resource type="Resource" id="orchard"]
+script = ExtResource("variant")
+id = &"orchard"
+resource_name = "orchard"
+
+[sub_resource type="Resource" id="leaning"]
+script = ExtResource("variant")
+id = &"leaning"
+resource_name = "leaning"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Apple"
+id = "apple"
+kind = "tree"
+name_key = "Apple"
+traits = {"radius": 2.1, "clearance": 7.0}
+layer = ""
+variants = [SubResource("cup"), SubResource("orchard"), SubResource("leaning")]

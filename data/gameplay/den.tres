@@ -1,0 +1,36 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/den.gd" id="root"]
+[ext_resource type="Script" path="res://scripts/config/kiln_config.gd" id="kiln"]
+[ext_resource type="Script" path="res://scripts/config/form_station_config.gd" id="station"]
+
+[sub_resource type="Resource" id="Kiln"]
+script = ExtResource("kiln")
+origin = Vector3(1.65, 0, 2.55)
+reach_m = 1.55
+firing_seconds = 2.5
+ingredient = "clay"
+output = "fired_shell"
+output_offset = Vector3(-0.63, 0.2, 0.63)
+clay_tint = Color(0.521569, 0.34902, 0.27451, 1)
+lip_tint = Color(0.643137, 0.501961, 0.376471, 1)
+stone_tint = Color(0.380392, 0.32549, 0.286275, 1)
+fire_outer = Color(0.827451, 0.423529, 0.196078, 1)
+fire_inner = Color(1, 0.835294, 0.545098, 1)
+
+[sub_resource type="Resource" id="Station"]
+script = ExtResource("station")
+offset = Vector3(-2.35, 0, -1.1)
+reach_m = 1.28
+rebuild = 5
+recipes = {"water":{"item":"gel","volume":10},"stone":{"item":"stone","volume":10},"rock":{"item":"fired_shell","volume":20,"requires":"stone"},"fire":{"item":"oil_fruit","volume":20}}
+
+[resource]
+script = ExtResource("root")
+spawn = Vector3(0, 0.53, 4.1)
+clay = [Vector3(-1, 0.17, -4.85), Vector3(-0.66, 0.17, -5), Vector3(-0.32, 0.17, -5.14)]
+kiln = SubResource("Kiln")
+den_reach_m = 2.45
+bowl_offset = Vector3(-1.25, 0.12, -0.82)
+bowl_reach_m = 1.85
+form_station = SubResource("Station")

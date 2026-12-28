@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## Draft builder in model metres, +Z forward. Bake pigment into one surface per pivot.

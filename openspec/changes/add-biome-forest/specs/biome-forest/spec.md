@@ -23,18 +23,18 @@ Forest SHALL use the same temperate mainland field as meadow, river wetland and 
 - **THEN** climate, carried state and actor identity are preserved
 
 ### Requirement: Ancient forest tree set
-The biome SHALL provide exactly three representative tree entries (Ancient oak, Beech, Chestnut), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
+The biome SHALL provide the following representative trees (Ancient oak, Beech, Chestnut), with three distinguishable natural variants per entry, flexible foliage where present and collision matching supporting wood.
 
 #### Scenario: Tree contact
 - **WHEN** a player moves through the base of a hollow oak
 - **THEN** root solids match the visible opening and the exit remains clear of fallen logs
 
 ### Requirement: Ancient forest species boundary
-The regional roster SHALL register exactly three animal species (Red squirrel, Wild boar, Brown bear) and exactly one monster species (Root sprite). It SHALL exclude bosses and extra monster variants registered as species.
+The regional roster SHALL register the named animals (Red squirrel, Wild boar, Brown bear) and the named monster (Root sprite). Additional species are allowed. It SHALL exclude bosses and extra monster variants registered as species.
 
 #### Scenario: Roster inspection
 - **WHEN** the regional manifest is loaded with existing wildlife and player forms
-- **THEN** its three animal keys and sole monster key remain unique, age and coat variants share their parent key and unrelated actors remain available
+- **THEN** all animal and monster keys remain unique, age and coat variants share their parent key and unrelated actors remain available
 
 ### Requirement: Red squirrel behavior
 The red squirrel SHALL use the following model and motion cues with independent pose state. Reuse the plume tail and grasping paws. Carry, climb, look down, leap between supported branches, dig, cache and eat.

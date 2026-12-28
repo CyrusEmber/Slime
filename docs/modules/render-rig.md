@@ -44,7 +44,7 @@ owner_files:
   - scripts/environment/island_weather.gd
   - scripts/debug/weather_panel.gd
   - tests/test_weather_timeline.gd
-  - data/render.json
+  - data/environment/render.tres
   - assets/shaders/render/islet_post.gdshader
   - assets/shaders/render/islet_sky.gdshader
   - assets/shaders/render/cloud_field.gdshaderinc
@@ -70,14 +70,14 @@ The [vegetation fire shader](islet-environment.md#vegetation-contact) samples th
 - F5 begins at 18:00 except for the [mainland nest](../design/world/opening.md#大陆生成与验收) at 17:40. At 1× each unpaused simulation second advances one island minute. Fog and Crest follow the same clock.
 - F3 → **Time** sets the live minute from 00:00 to 23:59. **Pause / Resume** and 1×, 5×, 15×, 60× or 240× affect only daylight. Scrubbing works while paused. Closing F3 keeps the settings for the run. Weather **Hold** is independent. Replay locks these controls and displays the minute sampled on each recorded step, including jumps and pauses. Stop returns to the live clock. Run `./verify.ps1 weather_timeline island_lighting`.
 - Fixed shots default to 18:00. Set `SLIME_DAY_HOUR` in [0, 24) for a fixed fractional hour in `tools/shoot.gd`. See `hour` in weather.json. Weather warmup does not advance this clock.
-- The generator selects `data/render.json#weather` and passes the chosen profile to `islet_sunset.gd`. `sunset` selects clear weather at the current hour. `rainy` overrides the overcast lighting, fog and rain settings.
-- F5 starts from `data/render.json#weather`. Auto chooses from `data/render.json#weather_routes` on the first simulation step. Each phase blends for `blend` seconds, stays for a random duration in `stay`, then picks a weighted successor from `next`. Optional `air` fields override a matching preset or the clear profile. F3 → **Weather…** shows the sequence seed. Set `island.weather_seed_override` before setup to reproduce the sequence. With no override the schedule draws a fresh seed independently of weather effects and terrain.
+- The generator selects `data/environment/render.tres#weather` and passes the chosen profile to `islet_sunset.gd`. `sunset` selects clear weather at the current hour. `rainy` overrides the overcast lighting, fog and rain settings.
+- F5 starts from `data/environment/render.tres#weather`. Auto chooses from `data/environment/render.tres#weather_routes` on the first simulation step. Each phase blends for `blend` seconds, stays for a random duration in `stay`, then picks a weighted successor from `next`. Optional `air` fields override a matching preset or the clear profile. F3 → **Weather…** shows the sequence seed. Set `island.weather_seed_override` before setup to reproduce the sequence. With no override the schedule draws a fresh seed independently of weather effects and terrain.
 - The F3 main **Weather** row shows the phase and shares **Auto**, **Manual** and **Hold** with **Weather…**. Replay locks the row. **Rain / Clear** checks current rainfall before selecting the opposite preset. It takes manual control, as do **Now**, **Blend** and individual atmospheric edits. **Hold** freezes the schedule and weather, leaving gameplay and daylight running. A take includes the pending transition, deadline, random state and mode edits. The PCG entry starts with automatic changes disabled. Fixed captures never consume schedule choices.
 - **Record** captures an in-memory weather take with camera poses and FOV, timed edits, starting deposits, impact history, pending thunder and exposure of live receivers. Press **Stop recording** then **Replay** on the same island. The limit is 18,000 physics steps. The weather and camera replay while gameplay, fire and water simulation continue. Stop restores the original camera. Full game pause stops both clocks.
 - **Strike** targets the sea plane 85 m ahead of the camera. A bolt, cloud pulse and lighting change share one event. Thunder waits for the distance at the strike divided by 343 m/s. **Reduce flash** scales the light pulse to 16% and preserves the event and sound times. Enable it before replaying a take to cap recorded flashes.
-- Set `SLIME_WEATHER` to a key from `data/render.json#conditions` when running `tools/shoot.gd`. Optional `SLIME_WEATHER_INPUTS` is a JSON object of channel overrides. Include `wetness` or `cover` in [0, 1] to set a starting surface value. `SLIME_WEATHER_SEED` initializes the weather sequence and particle fields before the scene starts. `SLIME_WEATHER_TIME=0` captures onset. An unspecified time samples sunset at zero and other conditions at 4 s. The tool advances once before warmup, writes the start and sample to `weather.json` and retains the preset field in `shots.json`.
+- Set `SLIME_WEATHER` to a key from `data/environment/render.tres#conditions` when running `tools/shoot.gd`. Optional `SLIME_WEATHER_INPUTS` is a JSON object of channel overrides. Include `wetness` or `cover` in [0, 1] to set a starting surface value. `SLIME_WEATHER_SEED` initializes the weather sequence and particle fields before the scene starts. `SLIME_WEATHER_TIME=0` captures onset. An unspecified time samples sunset at zero and other conditions at 4 s. The tool advances once before warmup, writes the start and sample to `weather.json` and retains the preset field in `shots.json`.
 - `tools/measure_islet.py --roi SHOT X0 Y0 X1 Y1` adds mean luma for a rectangle with exclusive right and bottom edges. Hold the rectangle and camera fixed across wetness captures.
-- The capture tool reads the presets in `data/render.json#camera.shots` through the islet scene. Keep preset transforms fixed between rounds in the same review.
+- The capture tool reads the presets in `data/environment/render.tres#camera.shots` through the islet scene. Keep preset transforms fixed between rounds in the same review.
 
 ## 3. Invariants
 
@@ -128,22 +128,22 @@ The [vegetation fire shader](islet-environment.md#vegetation-contact) samples th
 - Review captures freeze weather phases and the impact history. Crest controls water simulation independently. Precipitation is depth-tested in world space and shares the roof map with materials. The grade retains the inspection readings for rain and phase.
 - Near rain and eave drips share the Slime and reef bead shading. Rain blends back to streaks from 1.9 to 4.5 m. Eaves retain their existing runoff beyond 5.5 m. Near the ground, one incoming bead targets the next wet-film event (3.4 cells/m, 1.8 cycles/s). Three fragments and the ripple use that same cell, cycle and weather clock at contact. A camera-local 17 × 17 plane cache samples up to 24 new cells per physics tick. It reads generated mainland and island triangles directly and raycasts only within weather cover, bridge spans and stone footprints. Only horizontal motion shifts the cache. Rays sample the topmost surface independently of camera height. At visible edges the particle shader rejects contacts where scene depth falls more than 18 mm below the projected impact plane. Off-screen contacts retain the plane approximation. Ocean rings retain their separate history.
 
-## 4. Tunables (data/render.json)
+## 4. Tunables (data/environment/render.tres)
 
 | Configuration key | Effect |
 |---|---|
-| `data/render.json#sunset.elevation_deg`, `data/render.json#sunset.azimuth_deg` | Default sun orientation in degrees. Binding the eclipsed sun overrides elevation and a nonzero west axis overrides azimuth. |
-| `data/render.json#sunset.key_energy`, `data/render.json#sunset.key_color` | Direct light intensity and tint |
-| `data/render.json#sunset.sun_angular_deg`, `data/render.json#sunset.shadow_blur` | Shadow softness. The visible disc keeps its 11.8° diameter. |
-| `data/render.json#sunset.fill_color`, `data/render.json#sunset.fill_energy`, `data/render.json#sunset.fill_sky_share` | Ambient light and sky contribution in shadow |
-| `data/render.json#sunset.white_point`, `data/render.json#sunset.exposure` | Filmic highlight response and exposure |
-| `data/render.json#sunset.glow_threshold`, `data/render.json#sunset.glow_intensity` | Glow onset and intensity |
-| `data/render.json#sunset.saturation`, `data/render.json#sunset.contrast` | Environment colour adjustment |
-| `data/render.json#rainy.rain_intensity` | Rainy preset intensity. Fog and cloud values can be edited separately |
-| `data/render.json#conditions` | Fractions for rain, snow, fog, cloud and gust. Temperature in °C. Mean wind in m/s, shown in km/h. Heading in degrees from +X toward +Z. Lightning in events per minute |
-| `data/environment.json#water.rain.streak_speed` | Vertical rain speed multiplier. Zero stops descent. Wind drift, snow speed and surface impact timing remain independent |
-| `data/render.json#camera.pitch_deg`, `data/render.json#camera.distance_m`, `data/render.json#camera.fov_deg` | Camera pitch, distance and field of view |
-| `data/render.json#camera.follow_rate` | Response speed of the playable follow camera |
+| `data/environment/render.tres#sunset.elevation_deg`, `data/environment/render.tres#sunset.azimuth_deg` | Default sun orientation in degrees. Binding the eclipsed sun overrides elevation and a nonzero west axis overrides azimuth. |
+| `data/environment/render.tres#sunset.key_energy`, `data/environment/render.tres#sunset.key_color` | Direct light intensity and tint |
+| `data/environment/render.tres#sunset.sun_angular_deg`, `data/environment/render.tres#sunset.shadow_blur` | Shadow softness. The visible disc keeps its 11.8° diameter. |
+| `data/environment/render.tres#sunset.fill_color`, `data/environment/render.tres#sunset.fill_energy`, `data/environment/render.tres#sunset.fill_sky_share` | Ambient light and sky contribution in shadow |
+| `data/environment/render.tres#sunset.white_point`, `data/environment/render.tres#sunset.exposure` | Filmic highlight response and exposure |
+| `data/environment/render.tres#sunset.glow_threshold`, `data/environment/render.tres#sunset.glow_intensity` | Glow onset and intensity |
+| `data/environment/render.tres#sunset.saturation`, `data/environment/render.tres#sunset.contrast` | Environment colour adjustment |
+| `data/environment/render.tres#rainy.rain_intensity` | Rainy preset intensity. Fog and cloud values can be edited separately |
+| `data/environment/render.tres#conditions` | Fractions for rain, snow, fog, cloud and gust. Temperature in °C. Mean wind in m/s, shown in km/h. Heading in degrees from +X toward +Z. Lightning in events per minute |
+| `data/environment/environment.tres#water.rain.streak_speed` | Vertical rain speed multiplier. Zero stops descent. Wind drift, snow speed and surface impact timing remain independent |
+| `data/environment/render.tres#camera.pitch_deg`, `data/environment/render.tres#camera.distance_m`, `data/environment/render.tres#camera.fov_deg` | Camera pitch, distance and field of view |
+| `data/environment/render.tres#camera.follow_rate` | Response speed of the playable follow camera |
 
 ## 5. How to verify
 

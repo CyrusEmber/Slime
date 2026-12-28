@@ -82,7 +82,7 @@ func run(directory: String, baseline: bool, mtree_path: String, layered: bool, t
 		if not oak.load_parts():
 			quit(6)
 			return
-		var row = JSON.parse_string(FileAccess.get_file_as_string("res://data/mainland_trees.json")).oak
+		var row = preload("res://data/props/mainland_trees.tres").to_row().oak
 		var seed_value = recipes.variant_seed("oak", int(row.seed), variant)
 		var pair = oak.specimen(row.shape, seed_value) if mtree_path.is_empty() else oak.from_mtree(
 				mtree_path, row.shape, seed_value, crown)

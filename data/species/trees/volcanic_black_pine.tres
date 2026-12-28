@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[sub_resource type="Resource" id="windswept"]
+script = ExtResource("variant")
+id = &"windswept"
+resource_name = "windswept"
+
+[sub_resource type="Resource" id="spire"]
+script = ExtResource("variant")
+id = &"spire"
+resource_name = "spire"
+
+[sub_resource type="Resource" id="crooked"]
+script = ExtResource("variant")
+id = &"crooked"
+resource_name = "crooked"
+
+[resource]
+script = ExtResource("script")
+resource_name = "Volcanic black pine"
+id = "volcanic_black_pine"
+kind = "tree"
+name_key = "Volcanic black pine"
+traits = {"zone":"rim","radius":1.95,"height":5.8,"anchor":"root","yield":"wood"}
+layer = "ground"
+variants = [SubResource("windswept"), SubResource("spire"), SubResource("crooked")]

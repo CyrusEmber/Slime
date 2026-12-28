@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/roster_species.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/world/species_variant_def.gd" id="variant"]
+
+[resource]
+script = ExtResource("script")
+resource_name = "Arctic fox"
+id = "arctic_fox"
+kind = "animal"
+name_key = "Arctic fox"
+traits = {"radius":1.6,"height":1.6,"stride":0.79,"hip":0.31,"actions":["listen","trot","leap","dive","emerge","shake","curl"]}
+layer = ""
