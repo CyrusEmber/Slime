@@ -2,7 +2,7 @@
 
 ## Reuse decisions
 
-Use [GodotOceanWaves](https://github.com/2Retr0/GodotOceanWaves/tree/a171446f8174348895aaafc426576c26261058b9) alone for the first trial. The [import notes](../../../../addons/godot_ocean_waves/README.md) list provenance and Godot 4.7 adaptations. Keep the existing island mesh, lighting, local simulation, foam and spray. Do not change the generator's scheduling to coordinate splash timing.
+Use [GodotOceanWaves](https://github.com/2Retr0/GodotOceanWaves/tree/a171446f8174348895aaafc426576c26261058b9) alone for the first trial. The import notes recorded provenance and Godot 4.7 adaptations. That addon was removed in `81018f0`; read the notes with `git show 81018f0^:addons/godot_ocean_waves/README.md`. Keep the existing island mesh, lighting, local simulation, foam and spray. Do not change the generator's scheduling to coordinate splash timing.
 
 At each review show the regular gameplay shot first, then a close-up and a moving-camera replay. Compare calm stretches, the leading fold and quiet gaps between glints. A physically more complex variant can be dropped for visible tiling, metallic outlines, distracting sparkle or worse contact. If the FFT trial is dropped, use the analytic provider's slopes and displacement in later trials.
 
