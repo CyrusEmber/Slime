@@ -16,6 +16,11 @@ func _run() -> void:
 	var player: Node = course.player_state
 	var home: Vector3 = player.checkpoint
 	_check("music_birth", music.playing and music.stream == Music.BIRTH and not music.stream.has_loop())
+	# Exercise the original free-roam transition independently of the mainland prologue.
+	if island.opening.layer:
+		_check("wait_at_vessel", music.awaiting_exit)
+		island.opening.music = null
+		music.awaiting_exit = false
 	_check("music_layers", music.ensemble.stream_count == 11 and not "shore" in music.score.tracks)
 	for i in music.ensemble.stream_count:
 		var track := music.ensemble.get_sync_stream(i)
@@ -88,7 +93,8 @@ func _run() -> void:
 	_check("cancel_home", music._jump_at < 0)
 	_check("rain_and_trees", music._target.steel > 0.9 and music._target.banjo < 0.5)
 	await _key(KEY_F4)
-	music.observe(0.3, Vector3(home.x, -1, home.z), 1, 16, 20, 0, 0, island, true, false)
+	# The mainland vessel lies outside the island coastline. Sample the inland lake.
+	music.observe(0.3, Vector3(island.ORIGIN.x, -1, island.ORIGIN.y), 1, 16, 20, 0, 0, island, true, false)
 	_check("dive", not music.stars and music._target.arp > 0.9 and music._target.bass == 0.0)
 	audio.set_physics_process(true)
 	player.spawn("stone", home)
@@ -105,6 +111,33 @@ func _run() -> void:
 	music.seek(115.85)
 	await create_timer(0.55).timeout
 	_check("cooldown", not music.playing and music.cooldown > 890.0)
+	music._birth()
+	music.cooldown = 0.0
+	music.awaiting_exit = true
+	music.seek(12.0)
+	await create_timer(0.12).timeout
+	Input.action_press("move_forward")
+	for i in 70:
+		music.observe(0.1, home + Vector3.RIGHT * i * 0.2, 2.0, 16, 18, 0, 0, island, false, false)
+	Input.action_release("move_forward")
+	_check("stay_in_cave", music.cue == Music.Cue.BIRTH)
+	_check("no_vista_in_cave", not music.allows_vista())
+	music.leave_cave()
+	_check("fade_birth", music.cue == Music.Cue.REVEAL)
+	_check("vista_survives_reveal", music.allows_vista())
+	music.observe(0.3, home, 0, 16, 18, 0, 0, island, false, false)
+	capture.clear_buffer()
+	await create_timer(0.45).timeout
+	_check("theme_signal", music.cue == Music.Cue.THEME and music.stream == Music.THEME
+			and not music.stream.has_loop() and _peak(capture) > 0.0005)
+	music.leave_cave()
+	_check("theme_once", music.cue == Music.Cue.THEME and music.get_playback_position() > 0.1)
+	_check("vista_on_theme", music.allows_vista())
+	music.duck()
+	_check("danger_blocks_vista", not music.allows_vista())
+	music.seek(Music.THEME.get_length() - 0.15)
+	await create_timer(0.55).timeout
+	_check("theme_to_wander", music.cue == Music.Cue.WANDER and music.stream == music.ensemble)
 	music.bus = "Master"
 	AudioServer.remove_bus(bus)
 	quit(0 if _passed else 1)

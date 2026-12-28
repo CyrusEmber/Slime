@@ -7,6 +7,7 @@
 | 文本类型 | 接入方式 | 示例 |
 | --- | --- | --- |
 | 固定标题、按钮、提示 | 给支持自动翻译的控件直接赋原文键，如 `title.text = "Build"` | [建造菜单](../../scripts/slime_forms/build_menu.gd) |
+| 按键和鼠标提示 | 在原文和两份译文中使用相同的动作占位符，例如 `{key.cargo_collect}`。启动时按 Inspector 配置填入键名，切换语言时自动更新。 | [按键配置](../../scripts/player_bindings.gd) |
 | 持续显示的动态文本 | 用 `LocalizedText.bind_text()` 绑定模板和参数，数据变化时重新绑定 | [路牌](../../scripts/pcg/waypost_mesh.gd)、[音频编辑器](../../scripts/audio/audio_editor.gd) |
 | 每帧更新的读数 | 在刷新时先用 `tr()` 翻译模板，再填入数值 | [天气面板](../../scripts/weather_panel.gd) |
 | 手绘文字、组合选项 | 切换语言时重新翻译并重绘或更新选项，按 ID 或索引恢复选择 | [区域编辑器](../../scripts/poi_editor.gd) |

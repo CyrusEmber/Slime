@@ -16,6 +16,44 @@ class TextProbe extends Node:
 			translation_changes += 1
 
 
+func _check_bindings(language: Node) -> void:
+	var original := preload("res://data/PlayerBindings.tres")
+	var custom := original.duplicate(true)
+	custom.cargo_collect = KEY_J
+	custom.inventory_toggle = KEY_U
+	custom.close_menu = KEY_H
+	custom.move_forward = KEY_I
+	custom.jump = KEY_K
+	custom.region_editor = KEY_F8
+	custom.place_building = MOUSE_BUTTON_MIDDLE
+	custom.crawl_stations[0] = KEY_9
+	custom.apply()
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_J
+	press.pressed = true
+	_check("binding_event", press.is_action_pressed("cargo_collect"))
+	for locale in ["zh_CN", "en"]:
+		language.set_language(locale, false)
+		var catalog := TranslationServer.get_translation_object(locale)
+		var expanded := true
+		for key in catalog.get_message_list():
+			if "{key." in key and "{key." in tr(key):
+				expanded = false
+		_check("all_bindings_" + locale, expanded)
+		_check("collect_hint_" + locale, "J" in tr("Press {key.cargo_collect} nearby to toggle the fire."))
+		_check("guide_hint_" + locale, "U" in tr("{key.inventory_toggle}  /  {key.close_menu}")
+				and "H" in tr("{key.inventory_toggle}  /  {key.close_menu}"))
+		_check("movement_hint_" + locale, "IASD" in tr("Drive boat · {key.movement}")
+				and "K" in tr("Hold and release {key.jump} to test changes."))
+		_check("editor_hint_" + locale, "F8" in tr("{key.region_editor}   开始试玩"))
+		_check("station_hint_" + locale, "9" in tr("{key.station_1}  Start pad"))
+		var mouse := "中键" if locale == "zh_CN" else "Middle click"
+		_check("placement_hint_" + locale, mouse in tr("{key.place_building} to place   ·   {key.cancel_building} to cancel"))
+	original.apply()
+	_check("restore_bindings", original.key_name(&"cargo_collect") in tr("Press {key.cargo_collect} here to split. Unlocks upgrades."))
+	language.set_language("zh_CN", false)
+
+
 func _run() -> void:
 	var language := root.get_node("Language")
 	var original: String = language.settings_path
@@ -23,6 +61,7 @@ func _run() -> void:
 	language.settings_path = "user://test_language_%d.cfg" % OS.get_process_id()
 	language.load_language()
 	_check("default_chinese", tr("Build") == "建造")
+	_check_bindings(language)
 	_check("english_fallback", ProjectSettings.get_setting("internationalization/locale/fallback") == "en")
 	for code in ["zh_CN", "en"]:
 		var catalog := load("res://localization/%s.po" % code) as Translation
@@ -71,7 +110,11 @@ func _run() -> void:
 	_check("rebind", label.text == "种子 34" and label.get_child_count() == 1)
 	var family: Node3D = _start_at_den().get_node("Islet").course.colony
 	await _ticks(12)
-	await _key(KEY_M)
+	var bag: Node3D = family.resources
+	_check("discover_gel", bag.collect_item(bag.add_item("gel", family.player.body.body_center())))
+	_check("learn_storage", family.garden.build("gel_nest"))
+	_check("chinese_unlock", bag.pickup_card._unlocks.text.contains("凝胶巢"))
+	await _key(KEY_B)
 	await _key(KEY_3)
 	var menu: CanvasLayer = family.garden.sites.menu
 	_check("chinese_panel", menu._buttons[2].text.contains("储物囊") and menu._requirements.text.contains("奇亚凝胶"))
@@ -79,6 +122,7 @@ func _run() -> void:
 	button.pressed.emit()
 	await _ticks(3)
 	_check("english_panel", menu._buttons[2].text.contains("Storage sac") and menu._requirements.text.contains("Chia gel"))
+	_check("english_unlock", bag.pickup_card._unlocks.text.contains("Gel nest"))
 	_check("same_preview", menu.visible and menu.selected == "storage_sac" and menu.sites.placed.is_empty())
 	_check("sign_english", sign.text == "Kilns  42 m")
 	_check("latest_value", label.text == "Seed 34")
@@ -92,7 +136,7 @@ func _run() -> void:
 	_check("restore_chinese", tr("Build") == "建造" and menu._buttons[2].text.contains("储物囊"))
 	_check("unbound", label.text == "123" and label.get_child_count() == 0)
 	label.queue_free()
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	_check("bag_switch", get_first_node_in_group("open_game_menu").find_child("LanguageSwitch", true, false) != null)
 	await _key(KEY_F3)
 	_check("settings_switch", get_first_node_in_group("open_game_menu").find_child("LanguageSwitch", true, false) != null)

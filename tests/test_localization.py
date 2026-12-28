@@ -40,6 +40,12 @@ class LocalizationTests(unittest.TestCase):
                 tables = {"en": {key: key}, "zh_CN": {key: value}}
                 self.assertTrue(list(lint.check(tables, [])))
 
+    def test_key_hint_must_keep_the_same_action_in_both_languages(self):
+        key = "Press {key.cargo_collect} to pick up"
+        for value in ("按 E 拾取", "按 {key.cargo_release} 拾取"):
+            tables = {"en": {key: key}, "zh_CN": {key: value}}
+            self.assertTrue(any("placeholder mismatch" in issue for issue in lint.check(tables, [])))
+
     def test_scan_controls_and_templates(self):
         source = '''# label.text = "Ignored"
 label.text = "Build"
@@ -189,7 +195,7 @@ _controls.text = "\\n".join(["Dive", "Float"])
         keys = ["Too close to you", "王宫", "Cold Clear", "Storage Sac", "Soak", "Wood",
                 "Home", "Lake", "Elastic", "TREASURE", "Mist", "Blizzard", "Storm",
                 "Armored Stone", "Solid Rock", "Form station", "Unreadable save",
-                "Shadows  High", "Mushroom + Mycelium", "循环", "Through the gap to clay  /  E Collect"]
+                "Shadows  High", "Mushroom + Mycelium", "循环", "Through the gap to clay  /  {key.cargo_collect} Collect"]
         for key in keys:
             for table in tables.values():
                 table.pop(key)

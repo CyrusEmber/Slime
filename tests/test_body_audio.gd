@@ -14,9 +14,24 @@ func _run() -> void:
 	var audio := course.get_node("CourseAudio")
 	var recording := "--record" in OS.get_cmdline_user_args()
 	_check("quiet_spawn", not _heard.has("shift_primitive") and not _heard.has("revive"))
+	var ear := AudioListener3D.new()
+	entry.add_child(ear)
+	ear.make_current()
 	for place in ["Kiln", "Outpost"]:
 		var hearth := course.get_node(place + "/Hearth") as AudioStreamPlayer3D
+		ear.global_position = hearth.global_position + Vector3.UP * (hearth.max_distance + 1.0)
+		await _ticks(3)
+		_check("silent_" + place, not hearth.playing and audio._voices.metrics().virtual >= 1)
+		ear.global_position = hearth.global_position
+		await _ticks(3)
 		_check("hearth_" + place, hearth.playing and hearth.stream == Sounds.sample("campfire"))
+	paused = true
+	var before: float = audio._voices._clock
+	for i in 4:
+		await process_frame
+	_check("timeline_paused", audio._voices._clock == before)
+	paused = false
+	ear.queue_free()
 	await _key(KEY_F3)
 	var menu := course.get_node("SlimePhysics/Overlay")
 	menu.find_child("AudioPanel", true, false).pressed.emit()
@@ -142,7 +157,7 @@ func _damage(course: Node3D, state: Node3D) -> void:
 	await _ticks(5)
 	_check("fatal", _heard.count("death") == 1 and not _heard.has("revive") and not _heard.has("hurt"))
 	await _ticks(88)
-	_check("revived", _heard.count("revive") == 1 and is_equal_approx(state.volume_ratio, 1.0)
+	_check("revived", _heard.count("revive") == 1 and is_equal_approx(state.volume_ratio, 0.2)
 			and not _heard.has("shift_primitive"))
 
 

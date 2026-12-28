@@ -36,7 +36,7 @@ func _run() -> void:
 	var fruit: Node3D = bag.add_item("berry", state.body.body_center())
 	_check("clay", bag.collect_item(clay) and not bag.collect_item(clay) and _heard.count("pick_clay") == 1)
 	_check("fruit", bag.collect_item(fruit) and _heard.count("pick_fruit") == 1)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	var ambience := AudioServer.get_bus_index(&"Ambience")
 	var motion := AudioServer.get_bus_index(&"Motion")
 	await _ticks(ceili(0.55 * Engine.physics_ticks_per_second))
@@ -44,7 +44,7 @@ func _run() -> void:
 			and is_equal_approx(AudioServer.get_bus_volume_db(motion), -6.0))
 	hud._move_item(hud._slots[0], hud._slots[1])
 	hud._move_item(hud._slots[1], hud._slots[2])
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	await _ticks(ceili(0.55 * Engine.physics_ticks_per_second))
 	_check("close_mix", is_zero_approx(AudioServer.get_bus_volume_db(ambience))
 			and is_zero_approx(AudioServer.get_bus_volume_db(motion)))
@@ -55,7 +55,7 @@ func _run() -> void:
 	_check("no_recipe", not bag.transform_cargo([], "flour") and not _heard.has("grind"))
 
 	var garden: Node3D = course.colony.garden
-	var plot: Dictionary = garden.crops.plant_plot(course.colony.catalog.structures.mycelium_bed, garden._bed, false)
+	var plot: RefCounted = garden.crops.plant_plot(course.colony.catalog.structures.mycelium_bed, garden._bed, false)
 	var half: float = plot.duration * 0.5
 	garden.crops.step(half)
 	garden.crops.step(0.1)
@@ -77,24 +77,30 @@ func _run() -> void:
 	var record: AudioEffectRecord
 	if recording:
 		record = _start_recording()
-	Input.action_press("move_right")
+	# Reverse after the first glide. A stroke from rest doesn't reach full thrust.
+	Input.action_press("move_left")
 	var slime := state.body.get_node("Slime") as Node
 	var kick := 0.0
 	var glide := 0.0
-	for tick in 46:
+	var at_push := false
+	for tick in 80:
 		await physics_frame
+		if tick == 46:
+			Input.action_release("move_left")
+			Input.action_press("move_right")
 		if slime.motion_sample.get("swim_push", 0.0) > 12.0:
 			kick = maxf(kick, swim.volume_linear)
-		elif tick >= 30:
+			at_push = at_push or (swim.playing and swim.volume_linear > 0.1 and not dive.playing and not land.playing)
+		elif tick >= 30 and tick < 46:
 			glide = maxf(glide, swim.volume_linear)
 	_check("swim_push", glide > 0.0 and kick > 2.0 * glide)
-	_check("swim", swim.playing and swim.volume_linear > 0.1 and not dive.playing and not land.playing)
+	_check("swim", at_push and swim.playing and not dive.playing and not land.playing)
 	var level := swim.volume_db
 	Sounds.tune("swim", Sounds.db("swim") - 6.0, -12.0)
 	_check("swim_mix", is_equal_approx(swim.volume_db, level - 6.0) and swim.pitch_scale < 0.65)
 	Sounds.reset_cue("swim")
 	# Release just after a push, with enough momentum to coast through the quiet band.
-	await _ticks(157)
+	await _ticks(203 - 80)
 	Input.action_release("move_right")
 	var heard_glide := false
 	for tick in 95:

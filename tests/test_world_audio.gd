@@ -74,6 +74,10 @@ func _run() -> void:
 	_check("rain_stopped", not rain.playing)
 	var course: Node3D = island.course
 	var state: Node3D = course.player_state
+	# The current checkpoint is in the laboratory. Exercise the original den floor.
+	state.checkpoint = course.origin + course._vector(course._den.spawn)
+	state.spawn("primitive", state.checkpoint)
+	await _ticks(60)
 	var bag: Node3D = course.resources
 	var audio := course.get_node("CourseAudio")
 	var motion := audio.get_node("Motion") as AudioStreamPlayer3D
@@ -96,7 +100,8 @@ func _run() -> void:
 		AudioServer.add_bus_effect(0, record)
 		record.set_recording_active(true)
 
-	Input.action_press("move_forward")
+	var forward_action := &"move_forward" if root.get_camera_3d().global_basis.z.z > 0.0 else &"move_back"
+	Input.action_press(forward_action)
 	# A stride can leave the floor briefly even while the body loop fades.
 	var textured := 0
 	for tick in 58:
@@ -105,16 +110,16 @@ func _run() -> void:
 			textured += 1
 	_check("crawl", motion.playing and motion.stream == Sounds.crawl and motion.volume_linear > 0.01)
 	_check("crawl_texture", textured >= 30)
-	Input.action_release("move_forward")
+	Input.action_release(forward_action)
 	await _ticks(40)
 	_check("stop", not motion.playing)
 	state.spawn("stone", state.checkpoint)
 	await _ticks(22)
-	Input.action_press("move_forward")
+	Input.action_press(forward_action)
 	await _ticks(70)
 	_check("roll", motion.playing and motion.stream == Sounds.roll and motion.volume_linear > 0.01)
 	_check("roll_texture", audio._ground.playing)
-	Input.action_release("move_forward")
+	Input.action_release(forward_action)
 	state.spawn("primitive", state.checkpoint)
 	await _ticks(30)
 	_check("new_body", not motion.playing and not splash.playing)
@@ -154,7 +159,21 @@ func _run() -> void:
 	await _ticks(24)
 	_check("extinguished", not fire.lit and not crackle.playing)
 	island.weather.change({"wind_speed": 8.5, "gust": 0.0})
-	var grove := Vector2(-18.4, 14.7)
+	# Stand near a generated crown, inland but within reach of the extended surf mix.
+	var landscape := island.get_node("SurvivalLandscape")
+	var grove_anchor := Vector2(-18.4, 14.7)
+	var grove := Vector2.INF
+	for palm in landscape._palms:
+		var crown: Vector3 = palm.zones.back().end
+		var sample := grove_anchor.lerp(Vector2(crown.x, crown.z), 0.5)
+		var distance: float = island.coast_distance(sample)
+		if distance > Sounds.distances("surf").y and distance < 18.0 \
+				and sample.distance_squared_to(grove_anchor) < grove.distance_squared_to(grove_anchor):
+			grove = sample
+	_check("grove_location", grove.is_finite() and landscape.canopy_distance(grove) <= Sounds.distances("canopy").x)
+	if not grove.is_finite():
+		quit(1)
+		return
 	state.spawn("primitive", Vector3(grove.x, island.height_at(grove.x, grove.y) + 0.54, grove.y))
 	await _ticks(95)
 	_check("grove", trees.playing and trees.volume_linear > 0.1 and not surf.playing)
@@ -163,7 +182,6 @@ func _run() -> void:
 	_check("longer_reach", surf.playing and surf.volume_linear > 0.05)
 	Sounds.reset_cue("surf")
 	# Use the generated shoreline so changes to island scale do not put this probe inland.
-	var landscape := island.get_node("SurvivalLandscape")
 	var open_beach: Vector2 = beach
 	for point: Vector2 in island._coastline:
 		if landscape.canopy_distance(point) > landscape.canopy_distance(open_beach):
@@ -176,6 +194,16 @@ func _run() -> void:
 	var field = island.pcg_plan.valley.field
 	var shore := Vector3(-88.30, 1.19, 73.01)
 	var detail = audio._shore_audio
+	for anchor in [Vector2(-68, 26), Vector2(11, 3)]:
+		var edge := Vector2.INF
+		for point: Vector2 in island._coastline:
+			if point.distance_squared_to(anchor) < edge.distance_squared_to(anchor):
+				edge = point
+		detail._locate(island.valley_region, edge, field.water_level, island)
+		var probe: Vector2 = detail.sand.point
+		_check("island_wash_%s" % anchor, probe.is_finite()
+				and absf(island.height_at(probe.x, probe.y) - field.water_level + 0.055) < 0.03)
+		_check("island_surf_%s" % anchor, audio._surf_strength(Vector3(edge.x, 1, edge.y), 0.0) > 0.9)
 	detail._locate(island.valley_region, Vector2(shore.x, shore.z), field.water_level)
 	_check("wet_sand_probe", detail.sand.point.is_finite()
 			and absf(field.height(detail.sand.point) - field.water_level + 0.055) < 0.03)
@@ -192,7 +220,11 @@ func _run() -> void:
 	_check("mainland_surf_playback", surf.playing and surf.bus == &"Ambience")
 	for id in ["rain", "wind"]:
 		var voice: AudioStreamPlayer = island.weather._beds[id]
-		_check("mainland_" + id, voice.playing and voice.bus == surf.bus and voice.volume_linear > 0)
+		var bus := voice.bus
+		if id == "rain":
+			_check("mainland_rain_filter", bus == weather._rain_bus)
+			bus = AudioServer.get_bus_send(AudioServer.get_bus_index(bus))
+		_check("mainland_" + id, voice.playing and bus == surf.bus and voice.volume_linear > 0)
 	island.weather.change({"rain": 0.0})
 	if record:
 		record.set_recording_active(false)
