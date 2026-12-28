@@ -47,7 +47,7 @@ owner_files:
   - tests/test_model_stream.gd
   - scripts/gen/world_cache.gd
   - scripts/gen/poi_regions.gd
-  - scripts/poi_editor.gd
+  - scripts/debug/poi_editor.gd
   - scripts/pcg/valley_plan.gd
   - scripts/pcg/mainland/plan.gd
   - scripts/pcg/mainland/hinterland.gd
@@ -146,8 +146,8 @@ owner_files:
   - scripts/gen/kingdom_depths.gd
   - scripts/gen/depths_encounters.gd
   - scripts/gen/depths_figures.gd
-  - scripts/kingdom_tour.gd
-  - scripts/island_playground.gd
+  - scripts/entry/kingdom_tour.gd
+  - scripts/entry/island_playground.gd
   - scripts/environment/islet_graybox.gd
   - scripts/environment/beach_parts.gd
   - scripts/environment/beach_patch.gd

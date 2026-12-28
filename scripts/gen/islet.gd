@@ -4,10 +4,10 @@ const Preset := preload("res://scripts/gen/preset.gd")
 const SlimeWaterShader := preload("res://assets/shaders/slime_jelly_water.gdshader")
 const GEL_PRIORITY := Material.RENDER_PRIORITY_MIN + 1
 const GelSkin := preload("res://scripts/slime_forms/gel_skin.gd")
-const FollowCamera = preload("res://scripts/camera_follow.gd")
+const FollowCamera = preload("res://scripts/camera/camera_follow.gd")
 const RenderRig := preload("res://scripts/render/islet_sunset.gd")
 const IslandWeather := preload("res://scripts/environment/island_weather.gd")
-const SlimeCargo := preload("res://scripts/slime_cargo.gd")
+const SlimeCargo := preload("res://scripts/slime/slime_cargo.gd")
 const ValleyRegion := preload("res://scripts/pcg/valley_region.gd")
 const Mainland := preload("res://scripts/pcg/mainland/plan.gd")
 const Laboratory := preload("res://scripts/pcg/mainland/nest.gd")
@@ -191,7 +191,7 @@ func _ready() -> void:
 		var layer := CanvasLayer.new()
 		layer.name = "RegionEditor"
 		add_child(layer)
-		_poi_editor = preload("res://scripts/poi_editor.gd").new()
+		_poi_editor = preload("res://scripts/debug/poi_editor.gd").new()
 		layer.add_child(_poi_editor)
 		_poi_editor.setup(self)
 	_track_weather(environment)
@@ -506,7 +506,7 @@ func _spawn_driftwood(environment: Dictionary) -> void:
 	push_error("Could not find water deep enough for the driftwood near its anchor.")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if preload("res://scripts/player_bindings.gd").pressed(event, &"region_editor"):
+	if preload("res://scripts/core/player_bindings.gd").pressed(event, &"region_editor"):
 		get_viewport().set_input_as_handled()
 		if playable:
 			open_region_editor()
@@ -518,7 +518,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		var views := ["hero", "beach_props", "palm_detail", "shore_side"]
-		var index: int = preload("res://scripts/player_bindings.gd").active.region_views.find(event.keycode)
+		var index: int = preload("res://scripts/core/player_bindings.gd").active.region_views.find(event.keycode)
 		for shot: Dictionary in camera_settings.shots:
 			if index >= 0 and index < views.size() and shot.name == views[index]:
 				aim_camera(shot)

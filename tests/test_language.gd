@@ -1,6 +1,6 @@
 extends "res://tests/test_phase_three.gd"
 
-const LocalizedText := preload("res://scripts/localized_text.gd")
+const LocalizedText := preload("res://scripts/ui/localized_text.gd")
 
 
 class TextProbe extends Node:

@@ -239,7 +239,7 @@ func _exercise(data: Data, all: bool) -> void:
 func _check_player_input(profile: Dictionary) -> void:
 	var preview := preload("res://scripts/environment/crest_preview.gd").new()
 	var contacts := preload("res://scripts/environment/crest_contacts.gd").new()
-	var player := preload("res://scripts/slime_controller.gd").new()
+	var player := preload("res://scripts/slime/slime_controller.gd").new()
 	preview.tuning = {"interaction": profile.wakes[profile.player_interaction]}
 	contacts.target = player
 	contacts.radius = preview.tuning.interaction._Radius
@@ -323,7 +323,7 @@ func _check_contact_bindings(island: Dictionary) -> void:
 			"Independent length, buoyancy and interaction queries")
 	hull.free()
 	var contacts := Contacts.new()
-	var slime := preload("res://scripts/slime_controller.gd").new()
+	var slime := preload("res://scripts/slime/slime_controller.gd").new()
 	contacts.track_player(slime, 0.0)
 	slime.tree_exiting.disconnect(contacts._release_player)
 	contacts.track_player(slime, 1.0)

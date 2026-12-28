@@ -1,6 +1,6 @@
 extends CenterContainer
 
-const UI := preload("res://scripts/gm_theme.gd")
+const UI := preload("res://scripts/ui/gm_theme.gd")
 const Slot := preload("res://scripts/slime_forms/inventory_slot.gd")
 const GROUPS := ["All items", "Food & drink", "Crops", "Materials", "Equipment", "Treasures"]
 const FILTERS := ["All", "Discovered", "Undiscovered"]

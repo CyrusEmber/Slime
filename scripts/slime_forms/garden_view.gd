@@ -89,7 +89,7 @@ func patch(plant: Dictionary, at: Vector3, title: String, wild := false) -> Node
 	else:
 		_shape(plot, Vector3.ZERO, SOIL_RADII, SOIL)
 		crop.position = Vector3(0, 0.025, -SOIL_RADII.z * 0.5)
-	var sign := preload("res://scripts/overhead_text.gd").new()
+	var sign := preload("res://scripts/ui/overhead_text.gd").new()
 	sign.name = "Harvest"
 	sign.text = title
 	sign.position.y = maxf(0.93, crop.base.mesh.get_aabb().end.y * crop.scale.y + 0.14)

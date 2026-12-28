@@ -6,7 +6,7 @@ const HEALTH := 4
 var health: float = HEALTH
 var _stem := Node3D.new()
 var _cap: MeshInstance3D
-var _status := preload("res://scripts/overhead_text.gd").new()
+var _status := preload("res://scripts/ui/overhead_text.gd").new()
 var _spring: Tween
 var _anchor: Vector3
 var _return_delay := 0.0

@@ -50,7 +50,7 @@ func _budget() -> bool:
 	scheduler.queue_detail(Vector2.ZERO, calls.append.bind("detail"))
 	if not calls.is_empty() or scheduler.entry_ready() or scheduler.entry_ready() or calls != ["setup"]:
 		return false
-	const Overhead := preload("res://scripts/overhead_text.gd")
+	const Overhead := preload("res://scripts/ui/overhead_text.gd")
 	var marker := Overhead.new()
 	root.add_child(marker)
 	if marker.label:

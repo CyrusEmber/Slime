@@ -62,7 +62,7 @@ owner_files:
   - scripts/ai/human_routine.gd
   - scripts/ai/settlement_life.gd
   - scripts/pcg/resident_navigation.gd
-  - scripts/overhead_text.gd
+  - scripts/ui/overhead_text.gd
   - scripts/ai/night_route.gd
   - scripts/ai/settlement_housing.gd
   - scripts/ai/settlement_watch.gd

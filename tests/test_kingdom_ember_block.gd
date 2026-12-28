@@ -6,7 +6,7 @@ const Block = preload("res://scripts/pcg/ember/commoners_block.gd")
 const Rules = preload("res://scripts/gen/poi_regions.gd")
 const Parcel = Block.Parcel
 const Plan = Block.Plan
-const Follow = preload("res://scripts/camera_follow.gd")
+const Follow = preload("res://scripts/camera/camera_follow.gd")
 const SEED := 2485
 
 var generator := Block.new()

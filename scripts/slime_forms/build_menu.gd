@@ -1,9 +1,9 @@
 extends CanvasLayer
 
-const UI := preload("res://scripts/gm_theme.gd")
+const UI := preload("res://scripts/ui/gm_theme.gd")
 const Sounds := preload("res://data/GameAudio.tres")
-const LocalizedText := preload("res://scripts/localized_text.gd")
-const Keys := preload("res://scripts/player_bindings.gd")
+const LocalizedText := preload("res://scripts/ui/localized_text.gd")
+const Keys := preload("res://scripts/core/player_bindings.gd")
 const IDS := ["campfire", "gel_nest", "storage_sac", "mycelium_bed", "bowl", "nutrient_pool", "spring_pad", "nap_mat"]
 const TITLES := ["Campfire", "Gel nest", "Storage sac", "Mushroom bed", "Feeding bowl", "Nutrient pool", "Bounce pad", "Nap mat"]
 

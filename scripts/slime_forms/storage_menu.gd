@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-const UI := preload("res://scripts/gm_theme.gd")
+const UI := preload("res://scripts/ui/gm_theme.gd")
 const Sounds := preload("res://data/GameAudio.tres")
 
 var _garden: Node3D

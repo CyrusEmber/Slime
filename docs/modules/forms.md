@@ -1,7 +1,7 @@
 ---
 owner_files:
-  - scripts/controls.gd
-  - scripts/player_bindings.gd
+  - scripts/core/controls.gd
+  - scripts/core/player_bindings.gd
   - scripts/slime_forms/first_fire.gd
   - scripts/slime_forms/hearth_mesh.gd
   - scripts/slime_forms/loose_leaves.gd

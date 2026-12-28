@@ -41,7 +41,7 @@ class Gait extends Kit.Motion:
 
 var ai := preload("res://scripts/ai/utility_selector.gd").new()
 var lod := preload("res://scripts/ai/actor_lod.gd").new()
-var sign := preload("res://scripts/overhead_text.gd").new()
+var sign := preload("res://scripts/ui/overhead_text.gd").new()
 var visual := Node3D.new()
 var gait := Gait.new()
 var sleeping_pose := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(-1.82, 0.74, 0.27))

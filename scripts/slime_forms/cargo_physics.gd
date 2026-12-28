@@ -1,6 +1,6 @@
 extends RefCounted
 
-const CargoMotion := preload("res://scripts/slime_cargo_motion.gd")
+const CargoMotion := preload("res://scripts/slime/slime_cargo_motion.gd")
 
 
 static func attach(item: RigidBody3D, body: Node3D, index: int, slots: int) -> void:

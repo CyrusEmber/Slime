@@ -2,8 +2,8 @@ extends ColorRect
 ## In-game sound library. Preview shares the live mix but has no distance attenuation.
 
 const Sounds := preload("res://data/GameAudio.tres")
-const LocalizedText := preload("res://scripts/localized_text.gd")
-const GMTheme := preload("res://scripts/gm_theme.gd")
+const LocalizedText := preload("res://scripts/ui/localized_text.gd")
+const GMTheme := preload("res://scripts/ui/gm_theme.gd")
 
 var _panel := PanelContainer.new()
 var _tabs := GridContainer.new()

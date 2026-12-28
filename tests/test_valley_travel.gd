@@ -5,7 +5,7 @@ extends "res://tests/batch_case.gd"
 
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 const Plan := Rules.Valley
-const Controller := preload("res://scripts/xpbd_controller.gd")
+const Controller := preload("res://scripts/slime/xpbd_controller.gd")
 # Both fixtures visit the pottery spur twice and return by the loop.
 # Negative indices walk the respective road in reverse.
 const TOUR := [0, 1, 2, -2, 3, 4, 5, -6, 7]

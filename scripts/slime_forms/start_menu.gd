@@ -1,10 +1,10 @@
 extends Control
 
-const UI := preload("res://scripts/gm_theme.gd")
+const UI := preload("res://scripts/ui/gm_theme.gd")
 const Sounds := preload("res://data/GameAudio.tres")
 const SLIDER_TICK_MS := 80
 const Type := preload("res://scripts/slime_forms/ember_type.gd")
-const LocalizedText := preload("res://scripts/localized_text.gd")
+const LocalizedText := preload("res://scripts/ui/localized_text.gd")
 const Slot := preload("res://scripts/slime_forms/survival_slot.gd")
 const GAME_NAME := "Slime"
 enum Page { HOME, NEW, LOAD, REPLACE, SETTINGS, LOADING }

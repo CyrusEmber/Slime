@@ -1,13 +1,13 @@
 extends "res://tests/batch_case.gd"
 
 ## Exercise the real particle emitters without the character GLBs.
-const Vespers := preload("res://scripts/hero1_vespers.gd")
-const Sunset := preload("res://scripts/hero1_sunset.gd")
+const Vespers := preload("res://scripts/hero1/hero1_vespers.gd")
+const Sunset := preload("res://scripts/hero1/hero1_sunset.gd")
 
 
 class Wearer extends Node3D:
 	var sword := Node3D.new()
-	var wearable := preload("res://scripts/hero1_necklace.gd").new()
+	var wearable := preload("res://scripts/hero1/hero1_necklace.gd").new()
 
 	func _init() -> void:
 		var torso := Node3D.new()

@@ -1,6 +1,6 @@
 extends PanelContainer
 
-const UI := preload("res://scripts/gm_theme.gd")
+const UI := preload("res://scripts/ui/gm_theme.gd")
 const DURATION := 4.0
 
 var _title := Label.new()

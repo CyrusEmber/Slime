@@ -50,7 +50,7 @@ func _init() -> void:
 
 func decode() -> Dictionary:
 	preassembled = false
-	var result := {"hero": load("res://scripts/hero1.gd")}
+	var result := {"hero": load("res://scripts/hero1/hero1.gd")}
 	var args := OS.get_cmdline_user_args()
 	if not (OS.is_debug_build() and (args.has("--hero1-finish") or args.has("--hero1-shoulders"))):
 		result.merge(_parts())

@@ -26,7 +26,7 @@ func _ready() -> void:
 	_track_weather(environment)
 	weather.setup(self, _weather_rig, _render_settings)
 	if environment.has("playground"):
-		var tools := preload("res://scripts/island_playground.gd").new()
+		var tools := preload("res://scripts/entry/island_playground.gd").new()
 		tools.name = "PlaygroundTools"
 		tools.configure(self, environment)
 		add_child(tools)

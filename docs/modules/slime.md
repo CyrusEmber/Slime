@@ -14,28 +14,28 @@ owner_files:
   - scripts/audio/mix_dynamics.gd
   - scripts/audio/mixer_panel.gd
   - data/GameAudio.tres
-  - scripts/slime_controller.gd
-  - scripts/physics_layers.gd
-  - scripts/slime_motion.gd
-  - scripts/slime_volume_motion.gd
-  - scripts/volume_motion_editor.gd
-  - scripts/xpbd_controller.gd
-  - scripts/slime_force_debug.gd
+  - scripts/slime/slime_controller.gd
+  - scripts/core/physics_layers.gd
+  - scripts/slime/slime_motion.gd
+  - scripts/slime/slime_volume_motion.gd
+  - scripts/debug/volume_motion_editor.gd
+  - scripts/slime/xpbd_controller.gd
+  - scripts/slime/slime_force_debug.gd
   - scripts/render/occlusion_debug.gd
   - scripts/slime_forms/gel_skin.gd
   - data/player_tets.json
   - data/presets/player_cage.json
-  - scripts/slime_anchor_crawl.gd
-  - scripts/slime_appearance.gd
-  - scripts/slime_cargo.gd
-  - scripts/slime_cargo_motion.gd
+  - scripts/slime/slime_anchor_crawl.gd
+  - scripts/slime/slime_appearance.gd
+  - scripts/slime/slime_cargo.gd
+  - scripts/slime/slime_cargo_motion.gd
   - data/SlimeCamera.tres
-  - scripts/slime_camera.gd
-  - scripts/camera_action.gd
-  - scripts/camera_vista.gd
-  - scripts/camera_follow.gd
-  - scripts/camera_obstruction.gd
-  - scripts/camera_shake.gd
+  - scripts/camera/slime_camera.gd
+  - scripts/camera/camera_action.gd
+  - scripts/camera/camera_vista.gd
+  - scripts/camera/camera_follow.gd
+  - scripts/camera/camera_obstruction.gd
+  - scripts/camera/camera_shake.gd
   - assets/shaders/slime_jelly.gdshader
   - assets/shaders/slime_jelly.gdshaderinc
   - assets/shaders/slime_jelly_body.gdshader

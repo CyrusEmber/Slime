@@ -1,7 +1,7 @@
 [gd_resource type="Resource" load_steps=6 format=3]
 
-[ext_resource type="Script" path="res://scripts/slime_motion.gd" id="1_motion"]
-[ext_resource type="Script" path="res://scripts/slime_volume_motion.gd" id="2_volume"]
+[ext_resource type="Script" path="res://scripts/slime/slime_motion.gd" id="1_motion"]
+[ext_resource type="Script" path="res://scripts/slime/slime_volume_motion.gd" id="2_volume"]
 
 [sub_resource type="Resource" id="Volume_small"]
 script = ExtResource("2_volume")

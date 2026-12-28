@@ -553,7 +553,7 @@ func _run() -> void:
 			" water_loaded=", regions.districts.size(), " water_pending=", regions._pending.size()))
 	if not worker or worker.rig.character != hero or not worker.collision_layer \
 			or regions._pending.is_empty() or not regions.districts.is_empty() \
-			or ((fresh or remote) and (ticket.reads or ticket.visual or ResourceLoader.has_cached("res://scripts/hero1.gd"))) \
+			or ((fresh or remote) and (ticket.reads or ticket.visual or ResourceLoader.has_cached("res://scripts/hero1/hero1.gd"))) \
 			or (not fresh and not remote and (ticket.reads != 1 or not _ready_hero(hero))):
 		push_error("Unexpected pilgrim residency, missing gameplay anchor or early offshore sample")
 		quit(1)

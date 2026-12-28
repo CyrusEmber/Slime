@@ -23,7 +23,7 @@ class Worker extends "res://scripts/slime_forms/impact_target.gd":
 	var ai := Selector.new()
 	var lod := ActorLOD.new()
 	var motion := Motion.new()
-	var sign := preload("res://scripts/overhead_text.gd").new()
+	var sign := preload("res://scripts/ui/overhead_text.gd").new()
 	var caption := ""
 	var encounter := Encounter.new()
 	var rig: Rig.Worker

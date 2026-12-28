@@ -3,7 +3,7 @@ extends Control
 signal moved(source: Control, target: Control)
 
 ## All drawing coordinates are relative to a 100-unit square.
-const UI := preload("res://scripts/gm_theme.gd")
+const UI := preload("res://scripts/ui/gm_theme.gd")
 const CARGO := preload("res://assets/models/pickups/cargo.res")
 
 var is_core := false

@@ -389,7 +389,7 @@ func _update_pickup_hint() -> Pickup:
 	var item := reachable_pickup()
 	if not item:
 		return null
-	var binding := preload("res://scripts/player_bindings.gd").key_name(&"cargo_collect")
+	var binding := preload("res://scripts/core/player_bindings.gd").key_name(&"cargo_collect")
 	if not binding.is_empty():
 		pickup_hint.present(tr(item_label(item.kind)), binding,
 				item.global_position + Vector3.UP * (item.radius + 0.24))

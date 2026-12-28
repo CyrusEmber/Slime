@@ -10,7 +10,7 @@ const SHOULDER := Vector3(0.162, 0.91, -0.004)
 const ELBOW := Vector3(0.218, 0.737, -0.020)
 const STRIDE := 1.18
 const SPEED := 2.08
-const Assembly := preload("res://scripts/hero1_assembly.gd")
+const Assembly := preload("res://scripts/hero1/hero1_assembly.gd")
 var runner: Assembly
 var pace := 0.0
 var cycle := 0.0

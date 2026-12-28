@@ -1,6 +1,6 @@
 extends "res://tests/batch_case.gd"
 ## Exercise the editor preflight and compare the mounted fit to live import.
-const Hero := preload("res://scripts/hero1.gd")
+const Hero := preload("res://scripts/hero1/hero1.gd")
 const Loader := preload("res://scripts/gen/pilgrim_load.gd")
 const Files := preload("res://addons/hero1_export/files.gd")
 

@@ -467,7 +467,7 @@ func _materials(island: Node3D) -> void:
 			var bound := part.get_active_material(i) as ShaderMaterial
 			if not source or not bound or not seen.has(bound):
 				continue
-			if bound.shader == preload("res://scripts/hero1_wool.gdshader"):
+			if bound.shader == preload("res://scripts/hero1/hero1_wool.gdshader"):
 				cloth_pass = bound in cloth.materials
 			var double := bound.shader == preload("res://assets/shaders/environment/hero1_solid_two_sided.gdshader")
 			if double or bound.shader == preload("res://assets/shaders/environment/hero1_solid.gdshader"):

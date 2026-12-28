@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 const Preview := preload("res://scripts/slime_forms/form_preview.gd")
-const UI := preload("res://scripts/gm_theme.gd")
+const UI := preload("res://scripts/ui/gm_theme.gd")
 const INK := UI.INK
 const PAPER := UI.TEXT
 const MINT := UI.MINT

@@ -3,7 +3,7 @@ extends RefCounted
 ## Metres in the post's local frame. Three indexed surfaces for the whole post.
 ## The solid timber also supplies the walking collision, down to the carved tips.
 const Palette := preload("res://scripts/gen/kingdom_parts.gd")
-const LocalizedText := preload("res://scripts/localized_text.gd")
+const LocalizedText := preload("res://scripts/ui/localized_text.gd")
 const TITLES := {
 	"kingdom": "王城", "mill": "Mill", "timber": "Sawmill", "pottery": "Kilns",
 	"mine": "Mine", "harbour": "Harbour", "ruins": "Old Lock", "spring": "Spring",

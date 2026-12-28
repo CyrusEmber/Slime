@@ -1,6 +1,6 @@
 extends "res://scripts/gen/phase_one.gd"
 
-const Overhead := preload("res://scripts/overhead_text.gd")
+const Overhead := preload("res://scripts/ui/overhead_text.gd")
 
 ## The west terrace shares the island's water, weather, camera and collision world.
 const Preset := preload("res://scripts/gen/preset.gd")
@@ -347,7 +347,7 @@ func _spawn_pilgrim(scheduler: Node = null) -> void:
 			else:
 				pilgrim = loader.build(cache.pilgrim)
 		else:
-			pilgrim = load("res://scripts/hero1.gd").new()
+			pilgrim = load("res://scripts/hero1/hero1.gd").new()
 		pilgrim.simulate_cape = true
 	pilgrim.name = "Hero1"
 	var outward := (Vector3.RIGHT + Vector3.BACK).normalized()

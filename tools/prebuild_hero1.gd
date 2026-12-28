@@ -1,7 +1,7 @@
 extends SceneTree
 ## Offline assembly for the playable pilgrim. No scene or source asset is written.
-const Assembly := preload("res://scripts/hero1_assembly.gd")
-const Vespers := preload("res://scripts/hero1_vespers.gd")
+const Assembly := preload("res://scripts/hero1/hero1_assembly.gd")
+const Vespers := preload("res://scripts/hero1/hero1_vespers.gd")
 const Files := preload("res://addons/hero1_export/files.gd")
 
 

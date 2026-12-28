@@ -68,10 +68,10 @@
   {"resource": "Mesh_Step", "type": "BoxMesh", "properties": {"material": {"ref": "Mat_Step"}, "size": {"variant": "Vector3(2, 0.25, 4)"}}},
   {"resource": "Shape_UphillRamp", "type": "BoxShape3D", "properties": {"size": {"variant": "Vector3(7, 0.28, 4)"}}},
   {"resource": "Mesh_UphillRamp", "type": "BoxMesh", "properties": {"material": {"ref": "Mat_Ramp"}, "size": {"variant": "Vector3(7, 0.28, 4)"}}},
-  {"name": "Playground", "type": "Node3D", "properties": {"script": {"asset": "res://scripts/crawl_playground.gd"}}},
+  {"name": "Playground", "type": "Node3D", "properties": {"script": {"asset": "res://scripts/entry/crawl_playground.gd"}}},
   {"name": "WorldEnvironment", "type": "WorldEnvironment", "parent": ".", "properties": {"environment": {"ref": "Courtyard"}}},
   {"name": "Sun", "type": "DirectionalLight3D", "parent": ".", "properties": {"rotation": {"variant": "Vector3(-0.95, -0.5, 0)"}, "light_energy": 1.25, "shadow_enabled": true}},
-  {"name": "Camera3D", "type": "Camera3D", "parent": ".", "properties": {"position": {"variant": "Vector3(0, 4, 6)"}, "fov": 60.0, "script": {"asset": "res://scripts/camera_follow.gd"}, "target_path": {"variant": "NodePath(\"../Slime\")"}}},
+  {"name": "Camera3D", "type": "Camera3D", "parent": ".", "properties": {"position": {"variant": "Vector3(0, 4, 6)"}, "fov": 60.0, "script": {"asset": "res://scripts/camera/camera_follow.gd"}, "target_path": {"variant": "NodePath(\"../Slime\")"}}},
   {"name": "Slime", "parent": ".", "preset": "tunable_slime", "properties": {"crawl_enabled": true, "anchor_crawl_enabled": true, "landing_restitution": 0.0, "landing_absorb_time": 1.25}},
   {"name": "Course", "type": "Node3D", "parent": "."},
   {"name": "Ground", "type": "StaticBody3D", "parent": "Course", "properties": {"position": {"variant": "Vector3(32, -0.1, 0)"}, "physics_material_override": {"ref": "CourseFriction"}}},
@@ -167,6 +167,6 @@
   {"name": "StepSign", "type": "Label3D", "parent": "Course", "properties": {"position": {"variant": "Vector3(54, 1.15, -7)"}, "billboard": 1, "pixel_size": 0.012, "font_size": 30, "outline_size": 8, "text": "{key.station_7}  Step"}},
   {"name": "RampSign", "type": "Label3D", "parent": "Course", "properties": {"position": {"variant": "Vector3(62, 1.15, -7)"}, "billboard": 1, "pixel_size": 0.012, "font_size": 30, "outline_size": 8, "text": "{key.station_8}  Uphill ramp"}},
   {"name": "HUD", "type": "CanvasLayer", "parent": "."},
-  {"name": "Metrics", "type": "Label", "parent": "HUD", "properties": {"offset_left": 16.0, "offset_top": 12.0, "mouse_filter": 2, "theme_override_colors/font_outline_color": {"variant": "Color(0.04, 0.07, 0.1, 1)"}, "theme_override_constants/outline_size": 6, "theme_override_font_sizes/font_size": 16, "script": {"asset": "res://scripts/debug_hud.gd"}}},
+  {"name": "Metrics", "type": "Label", "parent": "HUD", "properties": {"offset_left": 16.0, "offset_top": 12.0, "mouse_filter": 2, "theme_override_colors/font_outline_color": {"variant": "Color(0.04, 0.07, 0.1, 1)"}, "theme_override_constants/outline_size": 6, "theme_override_font_sizes/font_size": 16, "script": {"asset": "res://scripts/ui/debug_hud.gd"}}},
   {"name": "SlimePhysics", "parent": ".", "preset": "slime_physics_menu", "properties": {"slime_path": {"variant": "NodePath(\"../Slime\")"}}}
 ]

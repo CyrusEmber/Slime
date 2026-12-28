@@ -79,7 +79,7 @@ func _shader_domains() -> bool:
 	# Rounded dot products can also exceed one before the rim power.
 	var guards := {
 		preload("res://assets/shaders/grass.gdshader"): "pow(clamp(UV.y, 0.0, 1.0),",
-		preload("res://scripts/hero1_wool.gdshader"): "upper ? clamp(COLOR.r, 0.0, 1.0)",
+		preload("res://scripts/hero1/hero1_wool.gdshader"): "upper ? clamp(COLOR.r, 0.0, 1.0)",
 		preload("res://assets/shaders/environment/weather_bolt.gdshader"): "sqrt(max(pulse * COLOR.g, 0.0))",
 		preload("res://assets/shaders/slime_stone_core.gdshader"): "clamp(dot(normal, VIEW), 0.0, 1.0)",
 		preload("res://assets/shaders/flower.gdshader"): "clamp(dot(NORMAL, normalize(VIEW)), 0.0, 1.0)",

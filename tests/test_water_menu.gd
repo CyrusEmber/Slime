@@ -98,7 +98,7 @@ func _run() -> void:
 	diagnostics_ok = diagnostics_ok and not debug.button_pressed and overhead.is_empty()
 	diagnostics_ok = diagnostics_ok and prompt.get_parent() is CanvasLayer and prompt.get_parent().visible
 	diagnostics_ok = diagnostics_ok and fixed.all(func(label): return label.layers != 0)
-	const Overhead := preload("res://scripts/overhead_text.gd")
+	const Overhead := preload("res://scripts/ui/overhead_text.gd")
 	var late := Overhead.new()
 	course.add_child(late)
 	late.text = "!"

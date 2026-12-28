@@ -8,7 +8,7 @@
   {"name": "TestRoom", "type": "Node3D"},
   {"name": "WorldEnvironment", "type": "WorldEnvironment", "parent": ".", "properties": {"environment": {"ref": "Env_1"}}},
   {"name": "DirectionalLight3D", "type": "DirectionalLight3D", "parent": ".", "properties": {"transform": {"variant": "Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75, 0.433013, 0, 10, 0)"}, "light_energy": 1.2, "shadow_enabled": true}},
-  {"name": "Camera3D", "type": "Camera3D", "parent": ".", "properties": {"transform": {"variant": "Transform3D(1, 0, 0, 0, 0.840042, 0.542530, 0, -0.542530, 0.840042, 0, 5, 7)"}, "fov": 60.0, "script": {"asset": "res://scripts/camera_follow.gd"}, "target_path": {"variant": "NodePath(\"../Slime\")"}}},
+  {"name": "Camera3D", "type": "Camera3D", "parent": ".", "properties": {"transform": {"variant": "Transform3D(1, 0, 0, 0, 0.840042, 0.542530, 0, -0.542530, 0.840042, 0, 5, 7)"}, "fov": 60.0, "script": {"asset": "res://scripts/camera/camera_follow.gd"}, "target_path": {"variant": "NodePath(\"../Slime\")"}}},
   {"name": "Ground", "type": "StaticBody3D", "parent": ".", "properties": {"physics_material_override": {"ref": "PhysicsMat_ground"}}},
   {"name": "GroundCollision", "type": "CollisionShape3D", "parent": "Ground", "properties": {"shape": {"ref": "BoxShape_ground"}}},
   {"name": "GroundMesh", "type": "MeshInstance3D", "parent": "Ground", "properties": {"mesh": {"ref": "BoxMesh_ground"}}},

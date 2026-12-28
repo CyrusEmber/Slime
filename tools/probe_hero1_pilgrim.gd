@@ -2,7 +2,7 @@ extends "res://tools/probe_hero1_run.gd"
 
 ## First encounter. The camera stays at slime height while the pilgrim passes.
 ## Distances are metres in the assembled armor's +Z forward frame.
-const Vespers := preload("res://scripts/hero1_vespers.gd")
+const Vespers := preload("res://scripts/hero1/hero1_vespers.gd")
 const RATE := 60.0
 const FRAMES := 600
 const STEP := 0.27

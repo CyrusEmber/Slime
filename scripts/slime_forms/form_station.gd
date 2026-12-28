@@ -10,7 +10,7 @@ var menu := Menu.new()
 var _family: Node3D
 var _player: Node3D
 var _ring: MeshInstance3D
-var _marker := preload("res://scripts/overhead_text.gd").new()
+var _marker := preload("res://scripts/ui/overhead_text.gd").new()
 
 
 func setup(family: Node3D) -> void:

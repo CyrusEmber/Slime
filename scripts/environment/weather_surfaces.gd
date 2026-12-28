@@ -584,8 +584,8 @@ func _knight_visual(knight: Node3D, receiver: Mobile) -> void:
 				surface = fabric
 				_library.apply_response(surface, id)
 				exposure.bind(surface)
-			elif fabric and fabric.shader in [preload("res://scripts/hero1_assembly_cloth.gdshader"),
-					preload("res://scripts/hero1_cape.gdshader"), preload("res://scripts/hero1_wool.gdshader")]:
+			elif fabric and fabric.shader in [preload("res://scripts/hero1/hero1_assembly_cloth.gdshader"),
+					preload("res://scripts/hero1/hero1_cape.gdshader"), preload("res://scripts/hero1/hero1_wool.gdshader")]:
 				id = "armor_cloth"
 				surface = fabric
 				_library.apply_response(surface, id)

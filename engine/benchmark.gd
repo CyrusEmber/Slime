@@ -37,7 +37,7 @@ func _run() -> void:
 	for i in count:
 		var body := _make_body(-1 if i == 0 else 1, holder, water)
 		if player:
-			body.set_script(load("res://scripts/slime_controller.gd"))
+			body.set_script(load("res://scripts/slime/slime_controller.gd"))
 			body.set("resist_folds", true)
 			body.set("crawl_enabled", true)
 			for sound in ["SquishSound", "JumpSound"]:

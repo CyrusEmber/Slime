@@ -1,7 +1,7 @@
 extends SceneTree
 
 const ShoreFixture := preload("res://tests/shore_fixture.gd")
-const CargoMotion := preload("res://scripts/slime_cargo_motion.gd")
+const CargoMotion := preload("res://scripts/slime/slime_cargo_motion.gd")
 const STILL_WATER := Vector2(5.5, -4.7)
 const LEVEL_GROUND := Vector3(22.0, 2.0, 16.0)
 

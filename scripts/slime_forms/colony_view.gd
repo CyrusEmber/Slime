@@ -1,9 +1,9 @@
 extends Node3D
 
-const Overhead := preload("res://scripts/overhead_text.gd")
+const Overhead := preload("res://scripts/ui/overhead_text.gd")
 const Budget := preload("res://scripts/activity/particles.gd")
 
-const UI := preload("res://scripts/gm_theme.gd")
+const UI := preload("res://scripts/ui/gm_theme.gd")
 
 var hud := CanvasLayer.new()
 var _hint := Label.new()

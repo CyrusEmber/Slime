@@ -2,9 +2,9 @@ extends CanvasLayer
 
 const Slot := preload("res://scripts/slime_forms/survival_slot.gd")
 const Snapshot := preload("res://scripts/slime_forms/survival_snapshot.gd")
-const UI := preload("res://scripts/gm_theme.gd")
+const UI := preload("res://scripts/ui/gm_theme.gd")
 const Sounds := preload("res://data/GameAudio.tres")
-const LocalizedText := preload("res://scripts/localized_text.gd")
+const LocalizedText := preload("res://scripts/ui/localized_text.gd")
 const INTERVAL := 60.0
 const STAGES := ["01    Settle in", "02    Raise a colony", "03    Bring technology home"]
 const GOALS := [

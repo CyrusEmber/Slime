@@ -6,7 +6,7 @@ $classes = Join-Path $root '.godot/global_script_class_cache.cfg'
 function Test-SlimeScriptDiscovery {
     return (Test-Path -LiteralPath $list) -and (Get-Content -LiteralPath $list) -contains $extension -and
         (Test-Path -LiteralPath $classes) -and
-        (Select-String -LiteralPath $classes -SimpleMatch 'res://scripts/physics_layers.gd' -Quiet)
+        (Select-String -LiteralPath $classes -SimpleMatch 'res://scripts/core/physics_layers.gd' -Quiet)
 }
 if (Test-SlimeScriptDiscovery) {
     return

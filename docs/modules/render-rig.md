@@ -42,7 +42,7 @@ owner_files:
   - tests/test_weather_atmosphere.gd
   - tests/test_island_lighting.gd
   - scripts/environment/island_weather.gd
-  - scripts/weather_panel.gd
+  - scripts/debug/weather_panel.gd
   - tests/test_weather_timeline.gd
   - data/render.json
   - assets/shaders/render/islet_post.gdshader

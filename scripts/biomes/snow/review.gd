@@ -3,7 +3,7 @@ extends SceneTree
 ## Hidden fixture review with the play camera. Arguments: evidence directory, frame directory.
 const Fixture := preload("res://scripts/biomes/snow/profile_fixture.gd")
 const Survey := preload("res://scripts/biomes/snow/survey.gd")
-const Follow := preload("res://scripts/camera_follow.gd")
+const Follow := preload("res://scripts/camera/camera_follow.gd")
 const REGION := "res://scripts/biomes/snow/region.gd"
 var field := Fixture.new(2485)
 var camera := Follow.new()

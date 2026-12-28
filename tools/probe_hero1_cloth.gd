@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Cloth = preload("res://scripts/hero1_cloth.gd")
-const Hero := preload("res://scripts/hero1.gd")
+const Cloth = preload("res://scripts/hero1/hero1_cloth.gd")
+const Hero := preload("res://scripts/hero1/hero1.gd")
 const SOURCE := "res://production/.local/hero1/cloth/v3/"
 const PORTABLE := "res://production/models/hero1/parts/cloth/latest/"
 var capture_dir: String

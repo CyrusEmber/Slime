@@ -165,7 +165,7 @@ func _add_den(origin: Vector3) -> void:
 	add_child(kiln)
 	for point: Array in _den.clay:
 		resources.add_item(_den.kiln.ingredient, origin + _vector(point))
-	var marker := preload("res://scripts/overhead_text.gd").new()
+	var marker := preload("res://scripts/ui/overhead_text.gd").new()
 	marker.text = "Lake clay"
 	marker.position = origin + _vector(_den.clay.front()).lerp(_vector(_den.clay.back()), 0.5)
 	marker.position.y += 0.38
@@ -308,7 +308,7 @@ func add_box(label: String, center: Vector3, size: Vector3, color: Color) -> Sta
 
 
 func _add_view() -> void:
-	camera = preload("res://scripts/camera_follow.gd").new()
+	camera = preload("res://scripts/camera/camera_follow.gd").new()
 	camera.position = player.body_center() + Vector3(0.0, 2.2, 4.0)
 	camera.water_ramp_m = 0.0
 	add_child(camera)
@@ -328,7 +328,7 @@ func _add_view() -> void:
 	add_child(world_env)
 	var hud := CanvasLayer.new()
 	_status = Label.new()
-	var ui := preload("res://scripts/gm_theme.gd")
+	var ui := preload("res://scripts/ui/gm_theme.gd")
 	_status.add_theme_stylebox_override("normal", ui.frame(16, 12, true))
 	_status.add_theme_color_override("font_color", ui.TEXT)
 	_status.position = Vector2(18.0, 12.0)

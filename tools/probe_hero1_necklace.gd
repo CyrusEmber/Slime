@@ -3,7 +3,7 @@ extends "res://tools/probe_hero1_run.gd"
 ## Use tools/capture.py with SLIME_CLOTH_CAPTURE set to an empty output folder.
 ## Default: latest assembly close-up. --bare removes the candidate. --stride uses
 ## the articulated run rig. Headless checks the same chest trajectory at 60 Hz.
-const Necklace := preload("res://scripts/hero1_necklace.gd")
+const Necklace := preload("res://scripts/hero1/hero1_necklace.gd")
 const FRAMES := 300
 const RATE := 60.0
 

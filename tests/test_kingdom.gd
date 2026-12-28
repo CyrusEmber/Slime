@@ -3,7 +3,7 @@ extends SceneTree
 const Rules = preload("res://scripts/gen/poi_regions.gd")
 const Kingdom = preload("res://scripts/gen/kingdom.gd")
 const Motion = preload("res://scripts/gen/kingdom_motion.gd")
-const Tour = preload("res://scripts/kingdom_tour.gd")
+const Tour = preload("res://scripts/entry/kingdom_tour.gd")
 const ISLAND = preload("res://scenes/pcg_test.tscn")
 var _passed := true
 

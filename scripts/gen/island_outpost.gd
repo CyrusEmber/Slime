@@ -318,7 +318,7 @@ func _person(model: PackedScene, path: Array) -> void:
 	)
 	add_child(body)
 	body.position = path[0]
-	var sign := preload("res://scripts/overhead_text.gd").new()
+	var sign := preload("res://scripts/ui/overhead_text.gd").new()
 	body.add_child(sign)
 	sign.position.y = 2.14
 	sign.font_size = 64

@@ -1,6 +1,6 @@
 extends SceneTree
 
-const FollowCamera = preload("res://scripts/camera_follow.gd")
+const FollowCamera = preload("res://scripts/camera/camera_follow.gd")
 const WATER_CAMERA := {
 	"distance_m": 4.5, "pitch_deg": 15.0, "fov_deg": 52.0,
 	"follow_rate": 8.0, "transition_s": 0.25,

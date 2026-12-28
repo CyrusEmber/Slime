@@ -4,7 +4,7 @@ extends SceneTree
 const Profile := preload("profile_fixture.gd")
 const Region := preload("region.gd")
 const Brush := preload("res://assets/models/biomes/volcano/brush.gd")
-const Camera := preload("res://scripts/camera_follow.gd")
+const Camera := preload("res://scripts/camera/camera_follow.gd")
 
 class Probe extends StaticBody3D:
 	func body_center() -> Vector3:

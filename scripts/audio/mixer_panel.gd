@@ -1,6 +1,6 @@
 extends VBoxContainer
 
-const GM := preload("res://scripts/gm_theme.gd")
+const GM := preload("res://scripts/ui/gm_theme.gd")
 const Sounds := preload("res://data/GameAudio.tres")
 const LABELS := {
 	"Master": "Master", "Music": "Music", "Ambience": "Ambience", "UI": "Interface",

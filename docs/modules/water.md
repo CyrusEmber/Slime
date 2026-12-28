@@ -47,8 +47,8 @@ owner_files:
   - assets/shaders/environment/crest_cascade.gdshaderinc
   - assets/shaders/environment/crest_volume.gdshader
   - assets/shaders/environment/crest_visibility.gdshader
-  - scripts/water_panel_layout.gd
-  - scripts/crest_panel.gd
+  - scripts/ui/water_panel_layout.gd
+  - scripts/debug/crest_panel.gd
   - assets/shaders/environment/water_common.gdshaderinc
 ---
 

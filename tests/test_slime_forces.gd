@@ -1,6 +1,6 @@
 extends "res://tests/slime_physics_fixture.gd"
 
-const ForceDebug := preload("res://scripts/slime_force_debug.gd")
+const ForceDebug := preload("res://scripts/slime/slime_force_debug.gd")
 
 class Player extends Node3D:
 	var body: Node3D

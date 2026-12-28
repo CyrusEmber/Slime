@@ -2,7 +2,7 @@ extends CanvasLayer
 
 const Slot := preload("res://scripts/slime_forms/inventory_slot.gd")
 const Sounds := preload("res://data/GameAudio.tres")
-const UI := preload("res://scripts/gm_theme.gd")
+const UI := preload("res://scripts/ui/gm_theme.gd")
 const TEXT := UI.TEXT
 const ACCENT := UI.GOLD
 const VOLUME_COLORS := {

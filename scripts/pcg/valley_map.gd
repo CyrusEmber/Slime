@@ -3,7 +3,7 @@ extends ColorRect
 ## A scale drawing at long range, projected by the same camera as the
 ## editable ellipses. Zooming in reveals the actual world at that position.
 const Plan := preload("res://scripts/pcg/valley_plan.gd")
-const Palette := preload("res://scripts/gm_theme.gd")
+const Palette := preload("res://scripts/ui/gm_theme.gd")
 const Chart := preload("res://assets/shaders/environment/valley_map.gdshader")
 const NORTH := Rect2(-146, -96, 210, 160)
 const FIT := 554.0

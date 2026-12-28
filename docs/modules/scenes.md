@@ -3,25 +3,25 @@ owner_files:
   - data/entries.json
   - tools/generate_entries.py
   - scripts/gen/preset.gd
-  - scripts/playground.gd
-  - scripts/main.gd
-  - scripts/crawl_playground.gd
-  - scripts/alpine_lake.gd
+  - scripts/entry/playground.gd
+  - scripts/entry/main.gd
+  - scripts/entry/crawl_playground.gd
+  - scripts/entry/alpine_lake.gd
   - scripts/gen/gen_scene.gd
-  - scripts/debug_hud.gd
-  - scripts/collision_bounds.gd
-  - scripts/slime_physics_menu.gd
-  - scripts/language.gd
-  - scripts/localized_text.gd
+  - scripts/ui/debug_hud.gd
+  - scripts/core/collision_bounds.gd
+  - scripts/debug/slime_physics_menu.gd
+  - scripts/core/language.gd
+  - scripts/ui/localized_text.gd
   - localization/zh_CN.po
   - localization/en.po
   - tools/check_localization.py
-  - scripts/slime_gm.gd
-  - scripts/gm_theme.gd
-  - scripts/hero1_cloth.gd
-  - scripts/hero1.gd
+  - scripts/debug/slime_gm.gd
+  - scripts/ui/gm_theme.gd
+  - scripts/hero1/hero1_cloth.gd
+  - scripts/hero1/hero1.gd
   - scripts/gen/pilgrim_load.gd
-  - scripts/hero1_prebuilt.gd
+  - scripts/hero1/hero1_prebuilt.gd
   - tools/prebuild_hero1.gd
   - tests/test_hero1_prebuilt.gd
   - assets/shaders/hero1_halo.gdshader
@@ -29,32 +29,32 @@ owner_files:
   - assets/shaders/hero1_ember.gdshader
   - assets/shaders/hero1_flame.gdshader
   - assets/shaders/hero1_cinders.gdshader
-  - scripts/hero1_cape.gdshader
-  - scripts/hero1_wool.gdshader
-  - scripts/hero1_cloth_motion.gdshaderinc
+  - scripts/hero1/hero1_cape.gdshader
+  - scripts/hero1/hero1_wool.gdshader
+  - scripts/hero1/hero1_cloth_motion.gdshaderinc
   - tools/probe_hero1_cloth.gd
   - tools/probe_hero1_run.gd
   - tools/probe_hero1_pilgrim.gd
   - tools/probe_hero1_rig.gd
-  - scripts/hero1_vespers.gd
-  - scripts/hero1_reconstruction.gd
+  - scripts/hero1/hero1_vespers.gd
+  - scripts/hero1/hero1_reconstruction.gd
   - assets/shaders/hero1_reconstruction.gdshader
-  - scripts/hero1_sunset.gd
+  - scripts/hero1/hero1_sunset.gd
   - assets/shaders/hero1_sunset.gdshader
   - assets/shaders/hero1_sunset_ash.gdshader
   - assets/shaders/hero1_ash_motion.gdshader
   - assets/shaders/hero1_ash.gdshader
   - tools/probe_hero1_necklace.gd
-  - scripts/hero1_assembly.gd
-  - scripts/hero1_shadow.gd
+  - scripts/hero1/hero1_assembly.gd
+  - scripts/hero1/hero1_shadow.gd
   - tools/hero1_meshopt.py
   - tools/hero1_runtime.py
   - tests/test_hero1_runtime.py
   - addons/hero1_export/plugin.gd
   - addons/hero1_export/files.gd
-  - scripts/hero1_assembly_cloth.gdshader
-  - scripts/hero1_necklace.gd
-  - scripts/hero1_twin_flame.gd
+  - scripts/hero1/hero1_assembly_cloth.gdshader
+  - scripts/hero1/hero1_necklace.gd
+  - scripts/hero1/hero1_twin_flame.gd
 ---
 
 # Entries and presets

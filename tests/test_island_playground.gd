@@ -3,7 +3,7 @@ extends SceneTree
 ## Exercise the explicit playground entry and the controls used during play.
 const PLAYGROUND := preload("res://scenes/play_test.tscn")
 const REVIEW := preload("res://scenes/pcg_test.tscn")
-const Hero := preload("res://scripts/hero1.gd")
+const Hero := preload("res://scripts/hero1/hero1.gd")
 const MaterialLibrary := preload("res://scripts/materials/material_library.gd")
 const Harvest := preload("res://scripts/environment/harvest_lod.gd")
 const SLIME_WATER_SHADER := preload("res://assets/shaders/slime_jelly_water.gdshader")
@@ -210,7 +210,7 @@ func _is_gameplay(entry: Node) -> bool:
 
 
 func _has_vespers(hero: Hero) -> bool:
-	const Vespers := preload("res://scripts/hero1_vespers.gd")
+	const Vespers := preload("res://scripts/hero1/hero1_vespers.gd")
 	var sword := hero.sword
 	if not sword or not sword.is_visible_in_tree() or sword.position.y <= 0.0:
 		return false
@@ -270,7 +270,7 @@ func _has_front_wrap(mantle: MeshInstance3D) -> bool:
 	# The nape alone also has folds. Check visible wool in front of the two gorget plates.
 	for surface in mantle.mesh.get_surface_count():
 		var material := mantle.get_active_material(surface) as ShaderMaterial
-		if not material or material.shader != preload("res://scripts/hero1_wool.gdshader"):
+		if not material or material.shader != preload("res://scripts/hero1/hero1_wool.gdshader"):
 			continue
 		var data := mantle.mesh.surface_get_arrays(surface)
 		var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
@@ -312,7 +312,7 @@ func _has_pilgrim(island: Node) -> bool:
 			return false
 		for slot in (1 if upper else mesh.mesh.get_surface_count()):
 			var fabric := mesh.get_active_material(slot) as ShaderMaterial
-			if not fabric or fabric.shader != preload("res://scripts/hero1_wool.gdshader") \
+			if not fabric or fabric.shader != preload("res://scripts/hero1/hero1_wool.gdshader") \
 					or fabric.get_shader_parameter("upper") != upper \
 					or (fabric.get_shader_parameter("simulate") == true) != (hero.wind_receiver != null) \
 					or fabric.get_shader_parameter("hood") != hood \

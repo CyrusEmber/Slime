@@ -1,7 +1,7 @@
 extends "res://tools/probe_hero1_cloth.gd"
 
 ## Exercise the submitted skin with the existing GPU cloth solver, outside both game scenes.
-const Assembly := preload("res://scripts/hero1_assembly.gd")
+const Assembly := preload("res://scripts/hero1/hero1_assembly.gd")
 const SKIN := "res://production/models/hero1/parts/rig/latest/"
 
 

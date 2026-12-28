@@ -3,12 +3,12 @@ extends "res://tests/slime_physics_fixture.gd"
 
 func _run() -> void:
 	# Preview cameras may be discarded before entering the scene tree.
-	var preview := preload("res://scripts/camera_follow.gd").new()
+	var preview := preload("res://scripts/camera/camera_follow.gd").new()
 	var component := preview.shake
 	preview.free()
 	_check(not is_instance_valid(component), "unmounted_camera_cleanup")
-	var tuning := preload("res://scripts/slime_camera.gd").new()
-	var camera := preload("res://scripts/camera_follow.gd").new(tuning)
+	var tuning := preload("res://scripts/camera/slime_camera.gd").new()
+	var camera := preload("res://scripts/camera/camera_follow.gd").new(tuning)
 	root.add_child(camera)
 	camera.make_current()
 	var shake := camera.shake

@@ -1,4 +1,4 @@
-extends "res://scripts/overhead_text.gd"
+extends "res://scripts/ui/overhead_text.gd"
 
 const Resources := preload("res://scripts/slime_forms/resources.gd")
 const Mill := preload("res://scripts/pcg/valley_mill.gd")
@@ -36,7 +36,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _key(action: StringName, at: Vector3) -> void:
-	var binding := preload("res://scripts/player_bindings.gd").key_name(action)
+	var binding := preload("res://scripts/core/player_bindings.gd").key_name(action)
 	if not binding.is_empty():
 		text = binding
 		global_position = at

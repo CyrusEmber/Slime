@@ -8,8 +8,8 @@ const RUNTIME := "res://production/runtime/hero1/"
 const ASSETS := "res://assets/models/hero1/"
 const PREBUILT := "res://production/.local/hero1/prebuilt/"
 const RECIPE := [
-	"scripts/hero1_assembly.gd", "scripts/hero1_cloth.gd", "scripts/hero1_vespers.gd",
-	"scripts/hero1_necklace.gd", "scripts/hero1_shadow.gd", "scripts/hero1_prebuilt.gd",
+	"scripts/hero1/hero1_assembly.gd", "scripts/hero1/hero1_cloth.gd", "scripts/hero1/hero1_vespers.gd",
+	"scripts/hero1/hero1_necklace.gd", "scripts/hero1/hero1_shadow.gd", "scripts/hero1/hero1_prebuilt.gd",
 	"assets/textures/hero1/pauldron_inlay.res", "tools/prebuild_hero1.gd",
 ]
 

@@ -1,6 +1,6 @@
 extends Node3D
 
-const Overhead := preload("res://scripts/overhead_text.gd")
+const Overhead := preload("res://scripts/ui/overhead_text.gd")
 
 const Sounds := preload("res://data/GameAudio.tres")
 

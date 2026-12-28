@@ -1,8 +1,8 @@
 extends SceneTree
 
 ## Compare both passes in one instance, including a recast after the ash dissipates.
-const Hero := preload("res://scripts/hero1.gd")
-const Vespers := preload("res://scripts/hero1_vespers.gd")
+const Hero := preload("res://scripts/hero1/hero1.gd")
+const Vespers := preload("res://scripts/hero1/hero1_vespers.gd")
 
 var hero := Hero.new()
 var reference: Array[Transform3D] = []
