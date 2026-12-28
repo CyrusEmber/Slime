@@ -114,7 +114,7 @@ func _run() -> void:
 		floor_body.queue_free()
 		await _ticks(3)
 		_check(panel._history.is_empty(), "clear_history")
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)
 
 
 func _span(points: PackedVector3Array, axis: Vector3) -> float:

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 var _frames := 0
 var _room: Node
@@ -41,9 +41,9 @@ func _physics_process(_delta: float) -> bool:
 			if _phase_frames >= 180:
 				Input.action_release("move_right")
 				_finish()
-				return true
+				return false
 	if _frames > 1200:
-		quit(1)
+		_case_done(1)
 	return false
 
 func _finish() -> void:
@@ -57,7 +57,7 @@ func _finish() -> void:
 	print("PASS_not_launched=%s (peak<3.5m/s)" % str(_box_peak < 3.5))
 	print("PASS_stays_on_ground=%s" % str(absf(_box.global_position.y - 0.5) < 0.15))
 	print("PASS_contact_clean=%s (overlap<0.05)" % str(_worst_overlap < 0.05))
-	quit(0)
+	_case_done(0)
 
 func _track_overlap() -> void:
 	var half := 0.5

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 var _frames := 0
 var _room: Node
@@ -79,11 +79,11 @@ func _physics_process(delta: float) -> bool:
 		"charged_jump":
 			_jump_peak = maxf(_jump_peak, c.y)
 			if _phase_frames >= 150:
-				quit(0 if _report_results() else 1)
+				_case_done(0 if _report_results() else 1)
 
 	if _frames > 2000:
 		_report_results()
-		quit(1)
+		_case_done(1)
 	return false
 
 func _report_results() -> bool:

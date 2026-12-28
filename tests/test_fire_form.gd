@@ -2,16 +2,19 @@ extends "res://tests/test_phase_three.gd"
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := current_scene
+	if entry:
+		var course_state: Node3D = entry.get_node("Islet").course.player_state
+		course_state.spawn("primitive", course_state.checkpoint)
+	else:
+		entry = _start_play()
 	await _ticks(30)
 	var course: Node3D = entry.get_node("Islet").course
 	var player: Node3D = course.player_state
 	await _gm_action("fire")
 	var slider := course.find_child("BurnIntensity", true, false) as HSlider
 	if player.form_id != "fire" or slider == null:
-		quit(1)
+		_case_done(1)
 		return
 	var fire := player.body.get_node("Flames") as Node3D
 	var gel: ShaderMaterial = player.body.body_surface_material()
@@ -47,6 +50,16 @@ func _run() -> void:
 	fire._boil(extent)
 	_check("boiling", contacts.boiling.size() == 5 and fire._steam.emitting
 			and ocean.get_shader_parameter("fire_foam").w > 0.0)
+	var budget: RefCounted = course.get_parent().activity.particles
+	var steam: float = fire._steam.amount_ratio
+	var heat: float = fire.intensity
+	budget.configure(64)
+	fire._boil(extent)
+	_check("pressure_keeps_heat", fire._steam.amount_ratio < steam and contacts.boiling.size() == 5
+			and fire.intensity == heat and budget.used <= budget.limit)
+	budget.configure(course.get_parent().activity.profile.particle_limit)
+	fire._boil(extent)
+	_check("steam_restored", is_equal_approx(fire._steam.amount_ratio, steam))
 	contacts.level += 2.0
 	fire._boil(extent)
 	_check("deep_bubbles", fire._boiling.emitting and not fire._steam.emitting
@@ -74,4 +87,4 @@ func _run() -> void:
 	_check("restore_burn", is_equal_approx(player.body.get_node("Flames").intensity, 1.0))
 	await _ticks(ceili(2.4 * Engine.physics_ticks_per_second))
 	_check("expired_bubbles", not is_instance_valid(bubbles))
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

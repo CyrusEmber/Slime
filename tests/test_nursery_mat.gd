@@ -3,7 +3,7 @@ extends "res://tests/test_build_menu.gd"
 
 func _start_mat_nap() -> Node3D:
 	seed(732)
-	var route: Node3D = _start_at_den().get_node("Islet").course
+	var route: Node3D = _start_nursery()
 	family = route.colony
 	bag = route.resources
 	sites = family.garden.sites
@@ -35,7 +35,7 @@ func _start_mat_nap() -> Node3D:
 func _run() -> void:
 	var child := await _start_mat_nap()
 	if child == null:
-		quit(1)
+		_case_done(1)
 		return
 	var yard: Node3D = family.nursery
 	var mind = yard.minds[child]
@@ -96,4 +96,4 @@ func _run() -> void:
 			if is_finite(plan.turn_at):
 				extensions += 1
 		_check("occasional_%d" % kid.birth_order, naps == 30 and (extensions == 0 if kid.eager else extensions > 0 and extensions < naps))
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

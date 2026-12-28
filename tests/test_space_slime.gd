@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Follower := preload("res://scripts/slime_forms/space_slime.gd")
 var _passed := true
@@ -17,9 +17,7 @@ func _run() -> void:
 	var at_60 := _pursuit(60)
 	var at_120 := _pursuit(120)
 	_check("tick_rates", absf(at_60 - at_120) < 0.04)
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := _start_play()
 	var course: Node3D = entry.get_node("Islet").course
 	var companion := course.get_node("SpaceSlime") as Follower
 	for i in 12:
@@ -85,7 +83,9 @@ func _run() -> void:
 			companion._anchor(course.player_state.checkpoint)))
 	_check("independent", course.colony.residents.is_empty() and entry.find_children(
 			"*", "", true, false).filter(func(n): return n is Follower).size() == 1)
-	quit(0 if _passed else 1)
+	# Nonfatal respawn uses the resource default, not the survival preset.
+	course.player_state.volume_ratio = course.colony.settings.player_start_volume
+	_case_done(0 if _passed else 1)
 
 
 func _pursuit(hz: int) -> float:

@@ -9,7 +9,8 @@ func _check(label: String, ok: bool) -> void:
 
 
 func _run() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args := PackedStringArray() if batch_finished.is_valid() else OS.get_cmdline_user_args()
+	var previous_size := root.size
 	if DisplayServer.get_name() == "headless":
 		root.size = Vector2i(1280, 720)
 	if args.size() == 2 and args[1] == "narrow":
@@ -17,9 +18,7 @@ func _run() -> void:
 		root.size = Vector2i(800, 600)
 		await process_frame
 		_check("narrow", root.get_visible_rect().size == Vector2(800, 600))
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := current_scene if current_scene else _start_play()
 	var route := entry.get_node("Islet/WestTerrace")
 	var bag: Node = route.resources
 	var hud := route.get_node("InventoryHUD")
@@ -36,7 +35,7 @@ func _run() -> void:
 	var original: Array = bag.carried.duplicate()
 	var load_before: float = bag.inventory_summary().mass_kg
 	_check("quiet_hud", not route.colony.hud.has_node("TopLeft") and not hud._summary.is_visible_in_tree())
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	await process_frame
 	_check("home_summary", hud._summary.is_visible_in_tree() and hud._summary.text == route.colony.bag_summary())
 	_check("summary_bounds", root.get_visible_rect().encloses(hud._summary.get_global_rect())
@@ -66,7 +65,7 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 	_check("summary_closed", not hud._summary.is_visible_in_tree() and not hud.is_processing())
 	_check("escape_sound", cues.count("pack_close") == 1)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	_check("reopen", right[0].kind == "stone" and right[1].kind == "grain" and left[3].kind == "berry")
 	if not args.is_empty() and args[0].is_valid_filename():
 		await _hover(right[7])
@@ -98,4 +97,5 @@ func _run() -> void:
 	bag.respawn()
 	_check("respawn", bag.carried.is_empty() and bag.space_bag[0] == original[1]
 			and not bag.loose.has(original[1]))
-	quit(0 if _passed else 1)
+	root.size = previous_size
+	_case_done(0 if _passed else 1)

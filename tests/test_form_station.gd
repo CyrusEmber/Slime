@@ -34,6 +34,7 @@ func _run() -> void:
 	var route = _start_at_den().get_node("Islet").course
 	_state = route.player_state
 	_bag = route.resources
+	_check("full_volume", _state.resize(1.0))
 	var station = _state.station
 	_menu = station.menu
 	var at: Vector3 = station.global_position + Vector3(0.46, 0.53, 0.75)
@@ -74,11 +75,14 @@ func _run() -> void:
 	await _change("rock", 0.45)
 	await _change("stone", 0.4)
 	await _change("fire", 0.35)
-	await _select("stone")
+	await _change("stone", 0.30)
+	_check("last_five", _state.resize(0.05))
+	await _ticks(18)
+	await _select("fire")
 	await _press(&"cargo_collect")
 	_check("lethal", _menu.visible and _menu.quote.reason == "Not enough gel"
-			and _state.form_id == "fire" and is_equal_approx(_state.volume_ratio, 0.35))
-	await _change("primitive", 0.35)
+			and _state.form_id == "stone" and is_equal_approx(_state.volume_ratio, 0.05))
+	await _change("primitive", 0.05)
 	await _select("water")
 	_state.spawn("primitive", _state.checkpoint)
 	await _ticks(20)
@@ -116,4 +120,4 @@ func _run() -> void:
 	snapshot.restore(saved)
 	_check("restore", _state.learned_forms == ["stone", "rock", "fire", "water"]
 			and _state.water_learned and _state.form_quote("fire").cost == 5)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

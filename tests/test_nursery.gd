@@ -2,10 +2,14 @@ extends "res://tests/test_build_menu.gd"
 
 
 func _run() -> void:
-	var route: Node3D = _start_at_den().get_node("Islet").course
+	var route: Node3D = _start_nursery()
 	family = route.colony
 	bag = route.resources
 	sites = family.garden.sites
+	# A long approach can advance the automatic weather into a cold spell.
+	# Chilly children shiver instead of bouncing. Test the cold response below.
+	var weather: Node = bag.terrain.weather
+	_check("play_temperature", weather.change({"temperature": 20.0}))
 	var leader: Node3D = route.player_state
 	await _ticks(45)
 	_check("grown", leader.resize(1.2))
@@ -19,7 +23,7 @@ func _run() -> void:
 		await _press(&"core_interact")
 		_check("birth_%d" % i, family.residents.size() == i + 1)
 	if family.residents.size() != 3:
-		quit(1)
+		_case_done(1)
 		return
 	var kids: Array = family.residents
 	var yard: Node3D = family.nursery
@@ -104,7 +108,7 @@ func _run() -> void:
 		_check("place_" + id, point.is_finite() and sites.place(id, point)
 				and bag.carried.is_empty() and not sites.place("campfire", point))
 	if sites.placed.size() != 2:
-		quit(1)
+		_case_done(1)
 		return
 	var bounce := false
 	var asleep := false
@@ -166,7 +170,6 @@ func _run() -> void:
 	await _ticks(140)
 	_check("take_turns", is_equal_approx(kids[0].volume, 0.75)
 			and is_equal_approx(kids[1].volume, 0.45) and is_equal_approx(kids[2].volume, 0.35))
-	var weather: Node = bag.terrain.weather
 	_check("freeze", weather.change({"temperature": -8.0}))
 	await _ticks(110)
 	_check("cold_no_fire", kids.all(func(kid): return kid.fire == null and kid.chill > 0.9))
@@ -191,7 +194,7 @@ func _run() -> void:
 					and seat.distance_to(family.campfire.global_position) > 1.0)
 	_check("play_again", yard.group.size() == 3 and kids.all(func(kid): return kid.warm_timer > 0.0))
 	_check("last", family.residents.size() == 3 and family.foraging.cargo == null)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _touches(lower: Node3D, upper: Node3D) -> bool:

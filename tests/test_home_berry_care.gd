@@ -5,7 +5,11 @@ const Snapshot := preload("res://scripts/slime_forms/survival_snapshot.gd")
 
 func _run() -> void:
 	seed(732)
-	var route: Node3D = _start_at_den().get_node("Islet").course
+	if current_scene:
+		var course: Node3D = current_scene.get_node("Islet").course
+		_check("empty_arrival", course.resources.carried.is_empty() and course.colony.residents.is_empty())
+		course.player_state.volume_ratio = course.colony.settings.player_start_volume
+	var route: Node3D = _start_at_den(current_scene, "primitive").get_node("Islet").course
 	family = route.colony
 	bag = route.resources
 	var garden: Node3D = family.garden
@@ -60,12 +64,12 @@ func _run() -> void:
 	_check("meal_score", baby.ai.current == &"Eat")
 	_check("independent", not family.at_den() and before == bag.carried and not family.bowl_full)
 	if not _passed:
-		quit(1)
+		_case_done(1)
 		return
 	await _interruptions(route, adult, baby)
 	await _full_sac(route, adult, baby)
 	await _teamwork(adult, baby)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _interruptions(route: Node3D, adult: Node3D, baby: Node3D) -> void:

@@ -53,6 +53,10 @@ func _click(title: String) -> void:
 
 
 func _save_home() -> void:
+	var cues: Array[String] = []
+	journal.child_entered_tree.connect(func(child: Node):
+		if child is AudioStreamPlayer and child.bus == &"UI" and child.stream and child.can_process():
+			cues.append(child.get_meta(&"cue", "")))
 	_check("initial_menu", paused and journal.choosing and journal.menu.latest == -1)
 	var art: TextureRect = journal.menu.get_node("EmberIsland")
 	var before: Vector3 = art.family.residents[1].position
@@ -69,15 +73,21 @@ func _save_home() -> void:
 	await _key(KEY_END)
 	await _key(KEY_ENTER)
 	_check("settings", journal.menu.page == journal.menu.Page.SETTINGS)
+	_check("settings_audio", cues == ["ui_select", "ui_open"])
+	cues.clear()
 	_check("living_menu", art.coast.air.time > 0.0 and art.family.residents[1].position != before
 			and route.get_parent().weather._live_minutes == minutes and journal.played == 0.0)
 	var sliders: Array = journal.menu._body.find_children("*", "HSlider", false, false)
+	sliders[1].value = 124
 	sliders[1].value = 125
 	await _key(KEY_ESCAPE)
+	_check("slider_audio", cues == ["ui_select", "ui_close"])
+	cues.clear()
 	_check("camera_setting", route.camera.sensitivity == 1.25)
 	await _key(KEY_ENTER)
 	_check("choose", journal.menu.page == journal.menu.Page.NEW and journal.menu.slots.size() == 3)
 	journal.menu._select(0)
+	_check("create_audio", cues == ["ui_open", "ui_accept"])
 	if journal.choosing:
 		_check("create", false)
 		return
@@ -85,11 +95,13 @@ func _save_home() -> void:
 	_check("title_released", not is_instance_valid(art) and not root.disable_3d
 			and response.get_ref() == null)
 	_check("fresh", not journal.visible and not paused)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
+	cues.clear()
 	await _key(KEY_F9)
 	_check("journal_closes_bag", journal.visible and paused
 			and not route.get_node("InventoryHUD/InventoryMenu").visible)
 	await _key(KEY_F9)
+	_check("journal_audio", cues == ["ui_open", "ui_close"])
 	var tech := route.get_node("Resonance")
 	tech.has_plans = true
 	journal._process(60.0)
@@ -155,7 +167,9 @@ func _save_home() -> void:
 	TranslationServer.set_locale("en")
 	await process_frame
 	_check("language", paused and total.text != chinese and total.text.contains("9 / 9"))
+	cues.clear()
 	_click("Save now")
+	_check("manual_audio", cues == ["ui_accept"])
 	_check("manual", journal._message.text == "Saved" and journal.slot.read().get("unlocked", false))
 	await _key(KEY_ESCAPE)
 	_check("free_play", not paused and not journal.visible)
@@ -173,10 +187,11 @@ func _save_world() -> void:
 	route.camera._orbit_yaw = 0.75
 	route._break_requested = true
 	bag.visited["kingdom"] = true
+	bag.visited["item/berry"] = true
 	var camp := route.get_node("Outpost")
 	camp.plans_available = true
 	camp.people[0].body.health = 3.0
-	var wheat: Dictionary = family.garden.crops.plots.filter(func(p): return p.id == "wheat")[0]
+	var wheat: RefCounted = family.garden.crops.plots.filter(func(p): return p.id == "wheat")[0]
 	for item in wheat.items:
 		bag.loose.erase(item)
 		item.queue_free()
@@ -196,13 +211,25 @@ func _save_world() -> void:
 func _check_world(world: Dictionary) -> void:
 	var weather: Node = route.get_parent().weather
 	_check("clock", is_equal_approx(weather._live_minutes, world.weather.minutes))
+	var saved := preload("res://scripts/slime_forms/saved_weather.gd")
+	var legacy: Dictionary = world.weather.duplicate(true)
+	_check("current_deposits", legacy.surfaces.reference.size() == 4 and saved.valid(weather, legacy))
+	legacy.surfaces.reference.resize(3)
+	for sample in legacy.surfaces.fixed.values():
+		sample.resize(3)
+	_check("legacy_deposits", saved.valid(weather, legacy))
+	legacy.surfaces.reference.append("bad")
+	_check("invalid_absorption", not saved.valid(weather, legacy))
 	_check("weather", is_equal_approx(weather.state.air.rain, 0.4)
 			and str(weather.schedule.snapshot().rng) == world.weather.schedule.rng)
 	_check("preferences", route.camera.sensitivity == 1.25 and is_equal_approx(route.camera._orbit_yaw, 0.75))
 	_check("exploration", bag.visited.has("kingdom") and not route._break_requested)
+	_check("discovered items", bag.visited.has("item/berry"))
+	_check("learned buildings", sites.learned("nutrient_pool") and sites.learned("mycelium_bed")
+			and sites.menu._buttons[5].visible and not bag.pickup_card.visible)
 	var camp := route.get_node("Outpost")
 	_check("camp", camp.plans_available and camp.people[0].body.health == 3.0)
-	var wheat: Dictionary = family.garden.crops.plots.filter(func(p): return p.id == "wheat")[0]
+	var wheat: RefCounted = family.garden.crops.plots.filter(func(p): return p.id == "wheat")[0]
 	_check("harvest", wheat.items.is_empty() and wheat.wait > 14.0 and wheat.wait <= 15.0)
 	var tokens: Array = bag.loose.filter(func(item): return item.kind == "lock_token" and item.delivery_pending)
 	_check("drop", tokens.size() == 1 and tokens[0].position.distance_to(family._den + Vector3.UP) < 0.5)
@@ -246,6 +273,12 @@ func _resume() -> void:
 	journal.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	_check("no_overwrite", before == FileAccess.get_sha256(path))
 	var original: Dictionary = journal.menu.records[0]
+	# Simulate a legacy slot with no pickup history for the traveler's gel.
+	# Keep the built facilities learned so they cannot supply this discovery.
+	_check("saved_traveler_cargo", original.travel_cargo[0].kind == "grain")
+	original.travel_cargo[0].kind = "gel"
+	for key in ["item/gel", "build/spring_pad", "build/nap_mat"]:
+		original.world.visited.erase(key)
 	_click("Continue")
 	_check("running", not paused and not journal.choosing)
 	_check_world(original.world)
@@ -255,7 +288,9 @@ func _resume() -> void:
 			and is_equal_approx(family.residents[1].volume, original.children[1].volume)
 			and is_equal_approx(route.player_state.volume_ratio, original.volume))
 	_check("traveler", family.outing.adult == family.home
-			and family.outing.cargo.size() == 1 and family.outing.cargo[0].kind == "grain")
+			and family.outing.cargo.size() == 1 and family.outing.cargo[0].kind == "gel")
+	_check("legacy_traveler_discovery", bag.visited.has("item/gel") and sites.learned("spring_pad")
+			and sites.learned("nap_mat") and not bag.pickup_card.visible)
 	_check("reserve", family.foraging.gathered and family.foraging.reserve in bag.loose)
 	_check("bags", bag.space_bag[5].kind == "stone" and bag.carried.size() == 1
 			and bag.carried[0].kind == "berry" and bag.carried[0] not in bag.loose)

@@ -1,5 +1,12 @@
 ---
 owner_files:
+  - scripts/controls.gd
+  - scripts/player_bindings.gd
+  - scripts/slime_forms/first_fire.gd
+  - scripts/slime_forms/hearth_mesh.gd
+  - scripts/slime_forms/loose_leaves.gd
+  - scripts/slime_forms/mini_map.gd
+  - scripts/slime_forms/tree_impacts.gd
   - scripts/gen/phase_one.gd
   - scripts/slime_forms/player.gd
   - scripts/slime_forms/form_station.gd
@@ -153,6 +160,10 @@ through water, armored stone, and solid rock. In water form, hold Ctrl to
 squeeze on land or dive below the lake surface. Release Ctrl to let buoyancy
 take over. Visit the surface as water and the lakebed as either stone form
 in either order. The exit displays any remaining objectives.
+The lake ramp meets the front edge of the exit platform at water level.
+For this plane, `route.lake.flat_water_drag` sets the soft body's water
+resistance and enables the same buoyancy calculation in graphical and headless runs.
+The island keeps its Crest sampler.
 Form settings live under `data/slime_forms/`. Geometry and
 encounters read `data/phase_one.json`, and item loads and health values read
 `data/slime_resources.json`. Run `python tests/run.py phase_one_water phase_one_stone
@@ -179,7 +190,7 @@ A successful release pushes the player away, repels a melee attacker or reverses
 
 ## Island water attacks
 
-Primitive shares the island RMB binding. Tap for a short pounce or hold and release for a longer low jump. During the first 0.55 s, the soft body's forward extent approximates its contact radius. An unobstructed impact on a practice cap or active outpost resident counts once per target. Closing speeds below 1 m/s deal no damage. Above that threshold, damage equals normal collision energy (0.5 × effective mass × closing speed squared) divided by 3.5 joules per HP. Damage and recoil share the same effective mass. For horizontal hits this is the product of the two masses divided by their sum. Targets retain fractional HP and display it to two decimal places. Pounces apply no water effects. Check with `./verify.ps1 pounce outpost guard_contact`.
+Primitive shares the island RMB binding. Tap for a short pounce or hold and release for a longer low jump. During the first 0.55 s, the soft body's forward extent approximates its contact radius. An unobstructed impact on a practice cap or active outpost resident counts once per target. Closing speeds below 1 m/s deal no damage. Above that threshold, damage equals normal collision energy (0.5 × effective mass × closing speed squared) divided by 3.5 joules per HP and multiplied by the [volume-dependent pounce damage factor](../design/slime/movement.md#原始形态的扑击与防御). Damage and recoil share the same effective mass. For horizontal hits this is the product of the two masses divided by their sum. Targets retain fractional HP and display it to two decimal places. Pounces apply no water effects. Check with `./verify.ps1 pounce outpost guard_contact`.
 
 Standing residents and upright caps block Primitive even while walking. Each attack area carries a solid at 90% scale on a separate collision layer. The solid switches off when the target falls and returns on recovery. Pounce damage uses relative closing speed along the contact normal. Both bodies exchange an impulse with restitution 0.65 using the loaded player mass and a 5 kg resident or 4 kg cap. The ground supports the target vertically. Its horizontal velocity decays at 4 m/s² and stops at world obstacles. Residents resume navigation after sliding. Caps return to their anchor after at least one second. A miss retains the original jump trajectory.
 

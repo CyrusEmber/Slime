@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Course := preload("res://scripts/gen/phase_one.gd")
 const Resources := preload("res://scripts/slime_forms/resources.gd")
@@ -40,7 +40,7 @@ func _run() -> void:
 	print("stone_visual_radius_m=%.3f impact_compression=%.3f volume=%.3f" %
 			[radius, motion.impact_compression, state.volume_ratio])
 	await _check_moving_impact(state)
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)
 
 
 func _check_moving_impact(state: Node3D) -> void:

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 ## Flat-water rigid-body entry regression without a rendering device.
 const LOG := preload("res://scripts/environment/driftwood.gd")
@@ -45,7 +45,7 @@ func _run() -> void:
 	print("PASS_matched_speed=", matched)
 	print("PASS_orientation=", motion_ok)
 	print("PASS_density=", density_ok)
-	quit(0 if matched and motion_ok and density_ok else 1)
+	_case_done(0 if matched and motion_ok and density_ok else 1)
 
 
 func _drop(pitch: float) -> Dictionary:

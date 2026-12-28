@@ -78,7 +78,7 @@ func _run() -> void:
 	await _check_uphill_shift(profile)
 	await _check_contact_gait(profile)
 	await _check_running_rhythm(profile)
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)
 
 
 func _check_forward_jump(profile: Dictionary) -> void:

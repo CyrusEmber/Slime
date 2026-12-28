@@ -16,7 +16,7 @@ func _run() -> void:
 	for rate in [30, 60, 120]:
 		_check("steer_%d" % rate, _steering(rate))
 	await _hunt()
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _steering(rate: int) -> bool:
@@ -45,6 +45,9 @@ func _hunt() -> void:
 	var away: Vector3 = route.origin + Vector3(0, 0.65, -4.45)
 	await _ticks(12)
 	route.player_state.spawn("primitive", away)
+	# The first (late) release can put the rabbit within a single stride.
+	# Exercise the early release here so stalking and recovery both occur.
+	field._wait = 0.0
 	var stalk := false
 	var leap := false
 	var brace := false

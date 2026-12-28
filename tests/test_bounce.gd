@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const LAUNCHES := 12
 const LAUNCH_SPEED := 3.5
@@ -25,7 +25,7 @@ func _initialize() -> void:
 
 func _physics_process(delta: float) -> bool:
 	if _done:
-		return true
+		return false
 	_frames += 1
 	var c := _center()
 	var vy := (c.y - _prev_c.y) / delta
@@ -46,7 +46,7 @@ func _physics_process(delta: float) -> bool:
 				_wait_apex = false
 				if _apexes.size() >= LAUNCHES:
 					_finish()
-					return true
+					return false
 		elif _contact_frames >= SETTLE_FRAMES and absf(vy) < 0.15:
 			_slime.apply_central_impulse(Vector3.UP * LAUNCH_SPEED)
 			_contact_frames = 0
@@ -56,7 +56,7 @@ func _physics_process(delta: float) -> bool:
 	_prev_c = c
 	_prev_vy = vy
 	if _frames > 3000:
-		quit(1)
+		_case_done(1)
 	return false
 
 func _finish() -> void:
@@ -84,7 +84,7 @@ func _finish() -> void:
 	print("PASS_no_error_accumulation=%s" % repeated)
 	print("PASS_no_energy_decay=%s" % retained_energy)
 	print("PASS_no_explosion=%s" % stable)
-	quit(0 if enough_collisions and repeated and retained_energy and stable else 1)
+	_case_done(0 if enough_collisions and repeated and retained_energy and stable else 1)
 
 func _center() -> Vector3:
 	var n: int = _slime.point_count()

@@ -1,6 +1,5 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
-const Entry := preload("res://scenes/play_test.tscn")
 const Surface := preload("res://scripts/gen/kingdom_surface.gd")
 
 
@@ -10,9 +9,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	seed(2485)
-	var entry := Entry.instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := current_scene if current_scene else _start_play()
 	var island := entry.get_node("Islet")
 	for tick in 6:
 		await physics_frame
@@ -22,24 +19,124 @@ func _run() -> void:
 	var crest: Vector3 = link.start.lerp(link.end, 0.5)
 	crest.y += minf(2.1, link.start.distance_to(link.end) * 0.063)
 	var passed := await _orbit(island, crest, link.end, true)
-	passed = _contacts(island, crest, link.end) and passed
+	passed = _contacts(island, link) and passed
 	passed = _world_layers(island) and passed
 	passed = await _orbit(island, gate.lerp(link.start, 0.47), link.start) and passed
+	if island.pcg_plan.valley.mainland:
+		passed = await _stair_orbit(island) and passed
+		passed = await _fast_stair_turn(island, -35.0, 240.0) and passed
+		passed = await _fast_stair_turn(island, 5.0, 200.0) and passed
 	passed = passed and island.course.get_node("TunnelRoof").collision_layer == PhysicsLayers.WORLD \
 			and island.course.get_node("TunnelNorth").collision_layer == PhysicsLayers.SOLID_WORLD \
 			and ProjectSettings.get_setting("layer_names/3d_physics/layer_13") == "CameraBlocker"
 	print("PASS_bridge_camera=", passed)
-	quit(0 if passed else 1)
+	_case_done(0 if passed else 1)
+
+
+func _stair_orbit(island: Node3D) -> bool:
+	var frame: Transform3D = island.pcg_plan.valley.mainland.cave.frame
+	var point := frame * Vector3(0, 0, -6.26)
+	point.y = island.height_at(point.x, point.z) + 0.36
+	# The lens must clear the tread above the continuous walking grade.
+	var ray := PhysicsRayQueryParameters3D.create(point, point + Vector3.DOWN, PhysicsLayers.WORLD)
+	var space := root.world_3d.direct_space_state
+	var ground := space.intersect_ray(ray)
+	ray.collision_mask = PhysicsLayers.CAMERA_BLOCKER
+	var tread := space.intersect_ray(ray)
+	if ground.is_empty() or tread.is_empty() or tread.position.y <= ground.position.y:
+		push_error("Missing camera clearance over the stair ramp")
+		return false
+	var state: Node3D = island.course.player_state
+	var camera: Camera3D = island.camera
+	state.spawn("primitive", point)
+	camera.arrive(point, point - frame.basis.z)
+	for tick in 40:
+		await physics_frame
+	var start: float = camera._orbit_yaw
+	var clipped := 0
+	var hidden := 0
+	var worst_yaw := 0.0
+	for tick in 240:
+		camera._orbit_yaw = start + TAU * tick / 240.0
+		camera._orbit_pitch = deg_to_rad(-55) - camera._base_elevation()
+		await physics_frame
+		var center: Vector3 = state.body.body_center()
+		var heading: Vector3 = camera.movement_basis().z
+		var back := (camera.global_position - center).slide(Vector3.UP)
+		worst_yaw = maxf(worst_yaw, rad_to_deg(heading.angle_to(back)))
+		if not camera.is_position_in_frustum(center - camera.global_basis.y * camera.FRAME_RADIUS):
+			clipped += 1
+		ray.from = center
+		ray.to = camera.global_position
+		if not space.intersect_ray(ray).is_empty():
+			hidden += 1
+	print("stair orbit clipped=", clipped, " hidden=", hidden, " worst_yaw_deg=", worst_yaw)
+	return clipped == 0 and hidden == 0 and worst_yaw < 3.0
+
+
+func _fast_stair_turn(island: Node3D, pitch: float, speed: float) -> bool:
+	var frame: Transform3D = island.pcg_plan.valley.mainland.cave.frame
+	var point := frame * Vector3(-0.27, 0, -6.06)
+	point.y = island.height_at(point.x, point.z) + 0.29
+	var state: Node3D = island.course.player_state
+	var camera: Camera3D = island.camera
+	state.spawn("primitive", point)
+	camera.arrive(point, point + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(-96)))
+	camera._orbit_pitch = deg_to_rad(pitch) - camera._base_elevation()
+	for tick in 60:
+		await physics_frame
+	# Turn near and above the automatic rate for three revolutions. Check the
+	# rendered heading as well as the arm, including across the yaw wrap.
+	var previous := camera.global_basis.z.slide(Vector3.UP)
+	var worst := 0.0
+	var reversed := 0
+	var hidden := 0
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = PhysicsLayers.CAMERA_BLOCKER
+	var step := deg_to_rad(speed) / Engine.physics_ticks_per_second
+	for tick in roundi(3.0 * TAU / step):
+		camera._orbit_yaw = wrapf(camera._orbit_yaw - step, -PI, PI)
+		await physics_frame
+		var back := camera.global_basis.z.slide(Vector3.UP)
+		if previous.signed_angle_to(back, Vector3.UP) >= 0.0:
+			reversed += 1
+		previous = back
+		ray.from = state.body.body_center()
+		ray.to = camera.global_position
+		var heading: Vector3 = camera.movement_basis().z
+		var arm := (ray.to - ray.from).slide(Vector3.UP)
+		worst = maxf(worst, maxf(heading.angle_to(back), heading.angle_to(arm)))
+		if not camera.is_position_in_frustum(ray.from) \
+				or not root.world_3d.direct_space_state.intersect_ray(ray).is_empty():
+			hidden += 1
+	print("fast stair turn pitch=", pitch, " speed=", speed, " worst_deg=", rad_to_deg(worst),
+			" stalled_or_reversed=", reversed, " hidden=", hidden)
+	return worst < deg_to_rad(3.0) and reversed == 0 and hidden == 0
 
 
 func _world_layers(island: Node3D) -> bool:
 	var roof: Node = island.course.get_node("TunnelRoof")
 	var causeway: Node = island.valley_region.get_node("Bridge_0")
+	# The transparent birth vessel stops the slime but passes the camera.
+	# Identify only its rear glass by contact, never exempt the entire cave.
+	var glass: PhysicsBody3D
+	if island.pcg_plan.valley.mainland:
+		var frame: Transform3D = island.pcg_plan.valley.mainland.cave.frame
+		var vessel := preload("res://scripts/pcg/mainland/nest.gd").VESSEL
+		var start := frame * vessel
+		start.y = island.height_at(start.x, start.z) + 0.5
+		var query := PhysicsRayQueryParameters3D.create(start, start + frame.basis.z * 1.5, PhysicsLayers.WORLD)
+		var hit := island.get_world_3d().direct_space_state.intersect_ray(query)
+		glass = hit.get("collider")
+		if not glass or glass.get_parent() != island.valley_region.get_node("BirthCave") \
+				or glass.collision_layer != PhysicsLayers.WORLD:
+			push_error("Birth vessel glass must block the player and pass the camera")
+			return false
 	var passed := true
 	for body in island.find_children("*", "PhysicsBody3D", true, false):
 		if not (body.collision_layer & PhysicsLayers.WORLD):
 			continue
-		if body == roof or body.get_parent() == causeway:
+		if body == roof or body == glass or body.get_parent() == causeway:
 			continue
 		if not (body.collision_layer & PhysicsLayers.CAMERA_BLOCKER):
 			push_error("Missing CameraBlocker on %s" % body.get_path())
@@ -47,20 +144,27 @@ func _world_layers(island: Node3D) -> bool:
 	return passed
 
 
-func _contacts(island: Node3D, crest: Vector3, end: Vector3) -> bool:
+func _contacts(island: Node3D, link: Dictionary) -> bool:
 	var body: Node3D = island.course.player_state.body
-	var along := Vector3(end.x - crest.x, 0, end.z - crest.z).normalized()
+	var span: Vector3 = link.end - link.start
+	var along := span.slide(Vector3.UP).normalized()
 	var across := Vector3.UP.cross(along)
+	# Match valley_crossing.span. The first joint always has a lamp on -X.
+	# A longer mainland bridge need not have a lamp at its midpoint.
+	var count := maxi(2, ceili(span.length() / 3.0))
 	var space := root.world_3d.direct_space_state
 	var passed := true
 	for part in ["rail", "post", "lamp", "deck"]:
-		var start := crest + Vector3.UP * 0.6
+		var t := (1.0 if part == "lamp" else floorf(count * 0.5)) / count
+		var start: Vector3 = link.start + span * t
+		start.y += minf(2.1, span.length() * 0.063) * sin(PI * t) + 0.6
 		var motion := across * 2.2
 		match part:
 			"rail":
 				start += along + Vector3.UP * 0.25
 			"lamp":
 				start += Vector3.UP
+				motion = -motion
 			"deck":
 				motion = Vector3.DOWN
 		var query := PhysicsRayQueryParameters3D.create(start, start + motion,

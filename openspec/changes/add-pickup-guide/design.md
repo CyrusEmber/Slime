@@ -1,0 +1,1 @@
+Reuse the nearest reachable E target and current station priority. The pickup owns the transaction. Record item IDs in the save's visited list under item/ on successful collection only. The guide reads localized item definitions. A transient mesh follows the body, then a damped surface displacement plays independently of collision and attack feedback.

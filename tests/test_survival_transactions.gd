@@ -10,9 +10,7 @@ var changes := 0
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := _start_play(true)
 	await _ticks(6)
 	route = entry.get_node("Islet").course
 	bag = route.resources
@@ -22,7 +20,8 @@ func _run() -> void:
 	# Exercise harvesting and delivery at the den on the kingdom map.
 	state.checkpoint = route.origin + route._vector(route._den.spawn)
 	state.spawn("primitive", state.checkpoint)
-	bag.inventory_changed.connect(func(_summary): changes += 1)
+	var record := func(_summary): changes += 1
+	bag.inventory_changed.connect(record)
 	await _ticks(45)
 	_check("empty_bag", bag.carried.is_empty())
 	_check_pickup_cells()
@@ -37,7 +36,8 @@ func _run() -> void:
 	await _ticks(10)
 	_check("no_ghost_work", bag.processing.progress == 0.0)
 	await _check_gel_cargo()
-	quit(0 if _passed else 1)
+	bag.inventory_changed.disconnect(record)
+	_case_done(0 if _passed else 1)
 
 
 func _check_pickup_cells() -> void:
@@ -65,6 +65,9 @@ func _check_gel_cargo() -> void:
 	_empty()
 	var stone := _give("stone")
 	var pulp := _give("pulp")
+	var samples: RefCounted = route.get_parent().weather.surfaces
+	_check("carried_weather_off", not samples.moving.has(stone.get_instance_id())
+			and not samples.moving.has(pulp.get_instance_id()))
 	await _ticks(30)
 	var material: ShaderMaterial = bag._cargo_material
 	var shapes: PackedVector4Array = material.get_shader_parameter("carried_spheres")
@@ -134,10 +137,10 @@ func _check_landscape(island: Node3D) -> void:
 				rock_lods = rock_lods and indices > 0 and indices < previous
 				previous = indices
 			rock_meshes.erase(batch.multi)
-			if batch.multi.visible_instance_count > 0:
+			if batch.multi.instance_count > 0:
 				rock_lods = rock_lods and batch.level >= 0 and batch.multi.mesh == batch.levels[batch.level]
 				if batch.level > 0:
-					reduced_rocks += batch.multi.visible_instance_count
+					reduced_rocks += batch.multi.instance_count
 		else:
 			full_meshes = full_meshes and batch.levels.size() == 1 and batch.multi.mesh == source
 		for transform: Transform3D in batch.transforms:
@@ -169,7 +172,8 @@ func _loose() -> int:
 	# Each independent roadside bush must retain its fruit throughout the
 	# island quota test. Count releases, deaths and the fixture crop as before.
 	var roadside: Dictionary = route.get_parent().valley_region.cover.harvest
-	return total - roadside.values().count("near")
+	var laboratory := 3 if route.get_parent().pcg_plan.valley.mainland else 0
+	return total - roadside.values().count("near") - laboratory
 
 
 func _berries_on_branches(group: Dictionary) -> bool:
@@ -186,11 +190,13 @@ func _berries_on_branches(group: Dictionary) -> bool:
 
 func _oil_plot() -> void:
 	var oil: Dictionary = family.settings.oil_reaction
-	var plot: Dictionary = garden.crops.plots.filter(func(p): return p.id == oil.habitat_id).front()
+	var plot: RefCounted = garden.crops.plots.filter(func(p): return p.id == oil.habitat_id).front()
 	var pair: Array = plot.items.duplicate()
 	_check("oil_pair", pair.size() == 2 and pair[0] != pair[1] and pair[0].position != pair[1].position
 			and plot.kinds == [oil.item_id, oil.item_id] and plot.visual.has_node("Harvest"))
-	var reached := await _move(&"move_right", func() -> bool:
+	# The den may be viewed from either side. Walk toward world +X.
+	var action := &"move_right" if root.get_camera_3d().global_basis.x.x > 0.0 else &"move_left"
+	var reached := await _move(action, func() -> bool:
 		return state.body.body_center().x >= plot.at.x - 0.45, 160)
 	_check("oil_reached", reached and state.form_id == "primitive" and bag.collect_nearest())
 	garden.crops.step(plot.period)
@@ -230,7 +236,7 @@ func _source_rules() -> void:
 	_pickup_models()
 	_check("berry_sockets", _berries_on_branches(group))
 	_check("out_of_reach", not bag.collect_nearest() and _loose() == 6)
-	var wild: Dictionary = garden.crops.plots.filter(func(p): return p.id == "fungi").front()
+	var wild: RefCounted = garden.crops.plots.filter(func(p): return p.id == "fungi").front()
 	var original: Node = wild.items.front()
 	for i in bag.carry_slot_limit():
 		_give("stone")
@@ -268,7 +274,7 @@ func _source_rules() -> void:
 	source.anchors = [[3, 0, 3]]
 	garden.crops.add_habitat(source, route.origin)
 	garden.crops.refill()
-	var plot: Dictionary = garden.crops.plots.back()
+	var plot: RefCounted = garden.crops.plots.back()
 	_check("independent_quota", plot.items.size() == 3 and _loose() == 9)
 	for item in bag.loose:
 		if item.kind == "berry" and group.sockets.has(item.position):
@@ -454,6 +460,16 @@ func _pickup_models() -> void:
 		if counts[kind] > 100000:
 			var imported := ImporterMesh.from_mesh(mesh)
 			_check("pickup_lods_" + kind, imported.get_surface_lod_count(0) >= 2)
+			if kind == "chia_seed":
+				_check("chia_intermediate", imported.get_surface_lod_size(0, 0) >= 0.00149
+						and imported.get_surface_lod_size(0, 0) < 0.004
+						and imported.get_surface_lod_indices(0, 0).size() <= 16384 * 3)
+		var source := mesh.surface_get_material(0) as ShaderMaterial
+		var lit: ShaderMaterial = bag._pickup_light._material(source)
+		_check("merged_light_" + kind, lit != null and lit != source and lit.next_pass == null
+				and lit.shader.code.begins_with("#define PICKUP_LIGHT")
+				and lit.get_shader_parameter("catalog_color") == source.get_shader_parameter("catalog_color")
+				and lit == bag._pickup_light._material(source))
 		tiles.append(mesh.get_meta("cargo_tile", 0))
 	tiles.sort()
 	_check("cargo_tiles", tiles == [1, 2, 3, 4, 5]
@@ -463,7 +479,14 @@ func _pickup_models() -> void:
 		var model: Resource = family.catalog.plants[species.plant_id].plant_model
 		var bush: bool = plot.primary == "berry"
 		var plant: Node3D = plot.visual.get_node("Bush" if bush else "Heads")
-		_check("live_plant_" + plot.id, plant.is_processing() and plant.base.mesh == model.bases[plant.level])
+		var detail: RefCounted = garden._view._detail
+		var batched: bool = detail.query != null
+		var driven: bool = plant.is_processing() != batched
+		if batched:
+			driven = driven and plant.batch == detail and garden._view.is_processing() \
+					and plant._slot >= 0 and plant._slot < detail.members.size() \
+					and detail.members[plant._slot] == plant and detail.levels[plant._slot] == plant.level
+		_check("live_plant_" + plot.id, driven and plant.base.mesh == model.bases[plant.level])
 		for item in plot.items:
 			var view := item.get_child(1) as MeshInstance3D
 			if bush:
@@ -472,9 +495,13 @@ func _pickup_models() -> void:
 								socket.to_global(socket.mesh.get_aabb().get_center()))))
 				continue
 			var height: float = view.global_position.y + view.mesh.get_aabb().position.y - plot.at.y
+			var seated := height > 0.07 and height <= 0.08001
+			if plot.ground.is_valid():
+				var p := view.global_position
+				seated = is_equal_approx(height + plot.at.y, plot.ground.call(Vector2(p.x, p.z)))
 			_check("plot_mesh_" + item.kind, view.mesh == bag.pickup_mesh(item.kind)
 					and is_equal_approx(item.position.y - plot.at.y, 0.32)
-					and height > 0.07 and height <= 0.08001)
+					and seated)
 
 
 func _fixture_crop() -> void:
@@ -493,8 +520,8 @@ func _fixture_crop() -> void:
 	crops._view = garden._view
 	crops._bag = bag
 	crops.add_habitat(catalog.data.habitats.trial, route.origin)
-	var first: Dictionary = crops.plots[0]
-	var second: Dictionary = crops.plots[1]
+	var first: RefCounted = crops.plots[0]
+	var second: RefCounted = crops.plots[1]
 	var other: Node = second.items[0]
 	var item: Node = first.items[0]
 	_check("fixture_pick", bag.collect_item(item) and bag.store_last(garden.storage, 3))
@@ -505,7 +532,7 @@ func _fixture_crop() -> void:
 	_check("regrown", first.items.size() == 1 and first.items[0] != item
 			and second.items[0] == other and garden.storage[0] == item)
 	crops.add_habitat(catalog.data.habitats.fungi, route.origin)
-	var fungi: Dictionary = crops.plots.back()
+	var fungi: RefCounted = crops.plots.back()
 	var heads: Node = fungi.visual.get_node("Heads")
 	_check("primary_mesh", fungi.items[0].get_child(1).mesh == bag.pickup_mesh("mushroom")
 			and heads.items.size() == 3 and heads.items[0].mesh == catalog.data.plants.fungi.plant_model.items[heads.level]

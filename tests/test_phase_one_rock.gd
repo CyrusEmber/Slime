@@ -76,8 +76,8 @@ func _run() -> void:
 			"water_reaches_exit")
 	await _ticks(2)
 	_check(course._visited_lake_surface and not course._visited_lake_bottom and not course._completed
-			and "Reach the lakebed as stone or rock" in course._status.text
-			and not "Float near the lake surface" in course._status.text, "exit_shows_missing_lakebed")
+			and tr("Reach the lakebed as stone or rock") in course._status.text
+			and not tr("Float near the lake surface as water") in course._status.text, "exit_shows_missing_lakebed")
 	_check(await _move_until(func() -> bool: return course.player.body_center().z > -24.0, 720, "move_back"),
 			"can_return_to_lake")
 	await _switch()

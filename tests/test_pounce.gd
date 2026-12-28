@@ -48,16 +48,21 @@ func _slide(guard: Target, mass: float, speed: float, walking: float) -> float:
 
 
 func _run() -> void:
+	var tuning := preload("res://data/SlimeCamera.tres")
+	var saved_zoom := tuning.pounce_zoom_percent
+	var saved_release := tuning.pounce_release_ms
+	tuning.pounce_zoom_percent = 15
+	tuning.pounce_release_ms = 250
 	var entry := _start_at_den()
 	await _ticks(5)
 	var route: Node3D = entry.get_node("Islet").course
 	route.camera.set_process_input(false)
 	var state: Node3D = route.player_state
 	var launches := []
-	route.get_node("WaterCombat").child_entered_tree.connect(func(node: Node):
+	var record := func(node: Node):
 		if node.get_meta(&"cue", "") == "pounce":
 			launches.append(node)
-	)
+	route.get_node("WaterCombat").child_entered_tree.connect(record)
 	var camp := route.get_node("Outpost")
 	# Hold the patrol at its route start to isolate player contact from club attacks.
 	camp.set_physics_process(false)
@@ -69,10 +74,10 @@ func _run() -> void:
 	state.spawn("primitive", start)
 	await _ticks(55)
 	var origin: Vector3 = state.body.body_center()
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	_pounce_button(true)
 	_pounce_button(false)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	await _ticks(25)
 	_check("pounce_menu_blocked", absf(state.body.body_center().z - origin.z) < 0.05)
 	_check("blocked_silent", launches.is_empty())
@@ -86,9 +91,14 @@ func _run() -> void:
 
 	state.spawn("primitive", start)
 	await _ticks(55)
+	var rest_distance: float = route.camera.global_position.distance_to(route.camera._follow_center)
 	_pounce_button(true)
 	await _ticks(42)
 	_check("pounce_loaded", state.body.body_center().y < origin.y - 0.06 and cap.health == 4)
+	var radius: float = route.camera.offset.length()
+	var loaded_distance: float = route.camera.global_position.distance_to(route.camera._follow_center)
+	_check("pounce_camera_clearance", is_equal_approx(state.body.pounce_charge_fraction(), 1.0)
+			and absf(loaded_distance - minf(rest_distance, radius * 0.85)) < 0.03)
 	_check("no_early_launch", launches.size() == 1)
 	var loaded_body: SoftBody3D = state.body.get_node("Slime")
 	var standing_yield: float = loaded_body._ground_yield
@@ -98,14 +108,20 @@ func _run() -> void:
 			and is_equal_approx(loaded_body._ground_yield, standing_yield))
 	await _ticks(14)
 	_check("pounce_low_arc", state.body.body_center().y > origin.y and state.body.body_velocity().z < -3.0)
+	_check("pounce_camera_released", is_zero_approx(state.body.pounce_charge_fraction())
+			and is_zero_approx(route.camera.action.focus))
+	tuning.pounce_zoom_percent = saved_zoom
+	tuning.pounce_release_ms = saved_release
 	_check("launch_once", launches.size() == 2)
 	_pounce_button(true)
 	_pounce_button(false)
 	# Compare reversal at the same simulated time, excluding the four held ticks.
 	await _ticks(10)
 	_check("pounce_reverse", state.body.body_velocity().z > 1.0)
+	_check("pounce_rebound_clearance", state.body.body_center().y > origin.y)
 	var gel: ShaderMaterial = state.body.body_surface_material()
 	var profile: Vector4 = gel.get_shader_parameter("impact_profile")
+	_check("pounce_wave", is_equal_approx(gel.get_shader_parameter("impact_wave"), loaded_body.ground_motion.pounce_wave))
 	var axis: Vector3 = gel.get_shader_parameter("impact_axis")
 	_check("pounce_squash_toward_cap", profile.x > 0.0 and axis.z < -0.8)
 	var charged_drops: int = route.resources.feedback.get_child(0)._drops.visible_instance_count
@@ -234,4 +250,46 @@ func _run() -> void:
 	_check("mixed_damage", is_equal_approx(guard.health, remaining - 1.25))
 	guard.impact_hit(guard.health + 0.1, Vector3.FORWARD)
 	_check("fractional_stagger", guard.health == 0.0 and guard.rest > 0.0)
-	quit(0 if _passed else 1)
+
+	state.spawn("primitive", start)
+	await _ticks(55)
+	_pounce_button(true)
+	await _ticks(14)
+	Input.action_press("move_right")
+	await _ticks(36)
+	var halfway: Vector3 = state.body.body_center()
+	await _ticks(60)
+	var shifted: Vector3 = state.body.body_center()
+	print("POUNCE loaded travel=", shifted - origin, " cruise=", shifted.x - halfway.x)
+	_check("pounce_creeps_loaded", shifted.x > halfway.x + 0.15
+			and shifted.x < origin.x + 1.0 and absf(shifted.z - origin.z) < 0.05
+			and shifted.y < origin.y - 0.06 and state.body.get_node("Slime").jump_charge_fraction() == 1.0)
+	Input.action_release("move_right")
+	await _ticks(24)
+	_check("pounce_creep_stops", absf(state.body.body_center().x - shifted.x) < 0.12)
+	_pounce_button(false)
+	await _ticks(12)
+	_check("pounce_after_creep", state.body.body_velocity().z < -3.0)
+
+	state.spawn("primitive", start)
+	await _ticks(55)
+	var runner: SoftBody3D = state.body.get_node("Slime")
+	Input.action_press("move_right")
+	Input.action_press("roll")
+	for tick in 90:
+		await _ticks(1)
+		if runner._stride > 0.0 and not runner._has_jump_support():
+			break
+	_check("running_contact_gap", runner._stride > 0.0 and not runner._has_jump_support())
+	_pounce_button(true)
+	await _ticks(90)
+	_check("running_pounce_charges", runner.jump_charge_fraction() == 1.0)
+	_pounce_button(false)
+	await _ticks(12)
+	_check("running_pounce_launches", state.body.body_velocity().x > 3.0)
+	Input.action_release("roll")
+	Input.action_release("move_right")
+	route.get_node("WaterCombat").child_entered_tree.disconnect(record)
+	camp.set_physics_process(true)
+	route.camera.set_process_input(true)
+	_case_done(0 if _passed else 1)

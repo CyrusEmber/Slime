@@ -15,6 +15,14 @@ func _run() -> void:
 	course.with_view = false
 	root.add_child(course)
 	var lake: Dictionary = course.config.route.lake
+	var ramp := course.get_node("LakeRamp") as StaticBody3D
+	var shore := course.get_node("Exit") as StaticBody3D
+	var ramp_size: Vector3 = ramp.get_child(0).shape.size
+	var shore_size: Vector3 = shore.get_child(0).shape.size
+	var crest := ramp.to_global(Vector3(0, ramp_size.y, -ramp_size.z) * 0.5)
+	var edge := shore.to_global(Vector3(0, shore_size.y, shore_size.z) * 0.5)
+	var flush := crest.is_equal_approx(edge)
+	print("PASS_lake_ramp_flush=", flush)
 	var level: float = lake.level
 	var radius: float = course.player_state.profiles.stone.body.radius_m
 	var start_z := float(lake.entry_z) - 2.5
@@ -57,7 +65,7 @@ func _run() -> void:
 			float(exit_ticks) / ticks_per_second, final_position.y, final_position.z])
 	print("PASS_phase_one_stone_lake=", passed)
 	var water_passed := await _check_water_dive(course, lake, start_z)
-	quit(0 if passed and water_passed else 1)
+	quit(0 if flush and passed and water_passed else 1)
 
 
 func _check_water_dive(course: Node3D, lake: Dictionary, start_z: float) -> bool:

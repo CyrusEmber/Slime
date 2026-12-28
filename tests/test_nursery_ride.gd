@@ -3,7 +3,7 @@ extends "res://tests/test_phase_three.gd"
 
 func _run() -> void:
 	seed(732)
-	var route: Node3D = _start_at_den().get_node("Islet").course
+	var route: Node3D = _start_nursery()
 	var family: Node3D = route.colony
 	await _ticks(45)
 	_check("grown", route.player_state.resize(1.2))
@@ -66,4 +66,4 @@ func _run() -> void:
 	_check("balance", reached)
 	_check("blink_after_slip", blink)
 	_check("cuddle_again", retry)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

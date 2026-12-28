@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Course := preload("res://scripts/gen/phase_one.gd")
 
@@ -12,7 +12,7 @@ func _run() -> void:
 	course.phase_two = true
 	course.with_view = false
 	root.add_child(course)
-	quit(0 if await _kiln_trip(course, Vector3.ZERO) else 1)
+	_case_done(0 if await _kiln_trip(course, Vector3.ZERO) else 1)
 
 
 func _kiln_trip(course: Node3D, origin: Vector3) -> bool:
@@ -22,7 +22,7 @@ func _kiln_trip(course: Node3D, origin: Vector3) -> bool:
 	var initial_shells := _loose_shells(course)
 	var reached_kiln := await _move(&"move_right", func() -> bool:
 		return (course.player.body_center() - origin).x > 1.1, 120)
-	await _press(&"den_interact")
+	await _press(&"cargo_collect")
 	var missing: bool = reached_kiln and kiln._remaining == 0.0 and not is_instance_valid(kiln._finished)
 	missing = missing and _loose_shells(course) == initial_shells
 	await _move(&"move_left", func() -> bool:
@@ -47,9 +47,9 @@ func _kiln_trip(course: Node3D, origin: Vector3) -> bool:
 	if (course.player.body_center() - origin).z > 3.95:
 		await _move(&"move_forward", func() -> bool:
 			return (course.player.body_center() - origin).z < 3.74, 90)
-	await _press(&"den_interact")
+	await _press(&"cargo_collect")
 	var started: bool = kiln._remaining > 0.0 and course.resources.carried.is_empty()
-	await _press(&"den_interact")
+	await _press(&"cargo_collect")
 	var duration: float = kiln._settings.firing_seconds
 	await _ticks(ceili(duration * float(Engine.physics_ticks_per_second)) + 15)
 	var shell: RigidBody3D = kiln._finished

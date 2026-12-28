@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 ## Drops the slime from 4 m twice: once with the default landing_restitution
 ## and once with 1.0. Reports the first rebound height and settle time of each
@@ -115,8 +115,8 @@ func _advance() -> bool:
 	print("PASS_settles=%s (settle_frame>0)" % settles)
 	print("PASS_param_matters=%s (free rebound>%.2f)" % [param_matters, drop["rebound_rise"]])
 	print("PASS_no_explosion=%s (pen<0.05)" % stable)
-	quit(0 if absorbed and settles and param_matters and stable else 1)
-	return true
+	_case_done(0 if absorbed and settles and param_matters and stable else 1)
+	return false
 
 func _center() -> Vector3:
 	var n: int = _slime.point_count()

@@ -1,5 +1,7 @@
 extends "res://tests/slime_physics_fixture.gd"
 
+const Burst := preload("res://scripts/slime_forms/impact_burst.gd")
+
 
 func _run() -> void:
 	var feedback := preload("res://scripts/slime_forms/hit_feedback.gd").new()
@@ -21,7 +23,7 @@ func _run() -> void:
 	slime.apply_central_impulse(Vector3.RIGHT * slime.total_mass * 3.0)
 	feedback.report(&"pounce", slime, target, point, Vector3.RIGHT, 2.3)
 	_check(events == [[&"pounce", slime, target, point, Vector3.RIGHT, 2.3]], "one_contact")
-	var burst := feedback.get_child(0) as MeshInstance3D
+	var burst := feedback.get_child(0) as Burst
 	_check(feedback.get_child_count() == 1 and burst.global_position == point
 			and -burst.global_basis.z == Vector3.RIGHT and burst.get_child_count() > 0, "pounce_burst")
 	await _ticks(1)
@@ -43,11 +45,13 @@ func _run() -> void:
 	_check(feedback.get_child_count() == 0, "no_primitive_burst_on_marble")
 	feedback.report(&"arrow_counter", slime, other, point, Vector3.UP, 0.5)
 	await _ticks(1)
-	_check(feedback.get_child_count() == 1 and not feedback.is_stopped(slime)
-			and feedback.get_child(0).get_child_count() == 0, "arrow_flash_without_hold")
+	var arrow := feedback.get_child(0) as Burst
+	_check(feedback.get_child_count() == 1 and not feedback.is_stopped(slime) and not feedback.is_stopped(other)
+			and arrow.kind == &"arrow_counter" and arrow._glint.light_energy > 0.0
+			and arrow._drops.visible_instance_count > 0, "arrow_flash_without_hold")
 	feedback.report(&"counter", slime, other, point, Vector3.RIGHT, 1.0)
 	await _ticks(1)
 	_check(feedback.get_child_count() == 2 and feedback.is_stopped(slime), "melee_flash_with_hold")
 	feedback.free()
 	_check(slime.is_physics_processing() and other.can_process(), "teardown_restores")
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)

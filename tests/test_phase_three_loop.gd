@@ -78,4 +78,4 @@ func _run() -> void:
 	tech._replace_spent_clay()
 	tech._replace_spent_clay()
 	_check("clay_recovery", bag.loose.filter(func(item): return item.kind == "clay").size() == 1)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Catalog := preload("res://scripts/slime_forms/survival_catalog.gd")
 var _passed := true
@@ -9,7 +9,7 @@ func _initialize() -> void:
 	var tables := Catalog.read_tables()
 	if not catalog.build(tables):
 		printerr(catalog.error)
-		quit(1)
+		_case_done(1)
 		return
 	var berry: Dictionary = catalog.data.items.berry
 	var item_table := preload("res://scripts/slime_forms/item_table.gd")
@@ -119,7 +119,7 @@ func _initialize() -> void:
 	_find(tables.models, "item_berry").color = "#ffa242"
 	_check("changes", catalog.build(tables) and catalog.data.items.berry.mass_kg == 0.08
 			and catalog.data.items.berry.color == "#ffa242" and berry.mass_kg == 0.05)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _find(rows: Array, id: String) -> Dictionary:

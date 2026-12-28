@@ -100,14 +100,14 @@ func _club(actor: Dictionary, release: int, loss: float, label: String) -> void:
 
 func _run() -> void:
 	_check_patch()
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := current_scene if current_scene else _start_play()
 	await _ticks(6)
 	var route: Node3D = entry.get_node("Islet").course
 	route.camera.set_process_input(false)
 	route.camera.reset_orbit()
 	player = route.player_state
+	var initial: float = player.volume_ratio
+	_check("guard_start_volume", is_equal_approx(initial, 0.8))
 	player.water_learned = true
 	camp = route.get_node("Outpost")
 	_guard = route.resources.guard
@@ -157,7 +157,7 @@ func _run() -> void:
 			and not route.resources.feedback.is_stopped(camp._arrow))
 	await _ticks(40)
 	_check("arrow_hits_archer", bow.body.health == 6 and not camp._arrow.visible
-			and is_equal_approx(player.volume_ratio, 0.86))
+			and is_equal_approx(player.volume_ratio, initial - 0.14))
 
 	player.spawn("primitive", player.checkpoint)
 	await _ticks(20)
@@ -171,7 +171,7 @@ func _run() -> void:
 	route.resources.receive_attack(0.10, Vector3.BACK, reflect)
 	await _ticks(5)
 	_check("single_use", counters.size() == 1 and counters.front() < 1.0
-			and is_equal_approx(player.volume_ratio, 0.76))
+			and is_equal_approx(player.volume_ratio, initial - 0.24))
 	_check("second_hit_hurts", effects == [&"arrow_counter", &"hurt"])
 	var injured: ShaderMaterial = player.body.body_surface_material()
 	_check("dent_survives_resize", injured.get_shader_parameter("impact_profile") == Vector4(0, 0, 1, 0))
@@ -181,23 +181,23 @@ func _run() -> void:
 	_check("dent_clears", injured.get_shader_parameter("impact_profile") == Vector4.ZERO)
 	route.resources.take_damage(0.05)
 	await _ticks(6)
-	_check("unrelated_damage", is_equal_approx(player.volume_ratio, 0.71))
+	_check("unrelated_damage", is_equal_approx(player.volume_ratio, initial - 0.29))
 	_check("held_after_resize", player.body.get_node("Slime").guarding)
 	player.spawn("water", player.checkpoint)
 	_button(false)
 	route.resources.receive_attack(0.1, Vector3.BACK, reflect)
 	await _ticks(6)
-	_check("no_form_leak", counters.size() == 1 and is_equal_approx(player.volume_ratio, 0.61))
+	_check("no_form_leak", counters.size() == 1 and is_equal_approx(player.volume_ratio, initial - 0.39))
 	_check("no_environment_or_water_burst", effects.is_empty())
 	player.spawn("primitive", player.checkpoint)
 	await _ticks(10)
 	_button(true)
 	await _ticks(16)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	_button(false)
 	await _ticks(3)
 	_check("menu_cancels_guard", not player.body.get_node("Slime").guarding and _guard._release_left == 0.0)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	var rooms: Node3D = route.colony.kingdom.encounters
 	var spider: Dictionary = rooms.actors[4]
 	player.spawn("primitive", rooms._sites.cellar + Vector3(-0.44, 0.5, 1.48))
@@ -211,7 +211,7 @@ func _run() -> void:
 	_check("bite_contact", _guard._pending > 0.0)
 	_button(false)
 	await _ticks(8)
-	_check("bite_reflected", is_equal_approx(player.volume_ratio, 0.61)
+	_check("bite_reflected", is_equal_approx(player.volume_ratio, initial - 0.39)
 			and spider.state == "recoil" and spider.node.global_position.distance_to(at) > 0.05)
 	player.spawn("primitive", player.checkpoint)
 	await _ticks(24)
@@ -227,11 +227,13 @@ func _run() -> void:
 	_check("overlap_immediate", effects == [&"block"] and feedback.get_child(0).global_position == second)
 	await _ticks(8)
 	_check("overlap_keeps_first_contact", effects == [&"block", &"block"]
-			and feedback.get_child(1).global_position == first and is_equal_approx(player.volume_ratio, 0.53))
+			and feedback.get_child(1).global_position == first and is_equal_approx(player.volume_ratio, initial - 0.47))
 	var braced: ShaderMaterial = player.body.body_surface_material()
 	_check("brace_survives_resize", braced.get_shader_parameter("impact_profile") == Vector4(0, 1, 0, 0))
+	_check("guard_wave_after_resize", is_equal_approx(braced.get_shader_parameter("impact_wave"),
+			player.body.get_node("Slime").ground_motion.guard_wave))
 	_check("no_guard_spray", feedback.get_child(1).get_child_count() == 0)
 	_button(false)
 	player.spawn("primitive", player.checkpoint)
 	_check("spawn_resets_impact", player.body.body_surface_material().get_shader_parameter("impact_profile") == Vector4.ZERO)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

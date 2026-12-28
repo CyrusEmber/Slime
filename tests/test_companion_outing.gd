@@ -9,11 +9,18 @@ func _invite_key() -> void:
 		event.physical_keycode = KEY_I
 		event.pressed = down
 		Input.parse_input_event(event)
+		# Deliver the physical I release before simulating the next cycle action.
+		Input.flush_buffered_events()
 		await _ticks(3)
 
 
 func _run() -> void:
-	var route: Node3D = _start_at_den().get_node("Islet").course
+	if current_scene:
+		var course: Node3D = current_scene.get_node("Islet").course
+		_check("empty_arrival", course.resources.carried.is_empty())
+		course.camera.reset_orbit()
+		course.player_state.water_learned = false
+	var route: Node3D = _start_at_den(current_scene, "primitive").get_node("Islet").course
 	var family: Node3D = route.colony
 	var trip: RefCounted = family.outing
 	var bag: Node3D = route.resources
@@ -50,10 +57,12 @@ func _run() -> void:
 	await _ticks(15)
 	_check("travel_resumed", oldest.ai.current == &"Travel" and youngest.ai.current == &"Roam")
 	var language := root.get_node("Language")
+	var original := TranslationServer.get_locale()
 	language.set_language("en", false)
 	_check("en", trip.summary().contains("Companion #1") and trip.summary().contains("Cargo 0/1"))
 	language.set_language("zh_CN", false)
 	_check("zh", trip.summary().contains("同行伙伴 #1") and trip.summary().contains("载货 0/1"))
+	language.set_language(original, false)
 	var spot: Vector3 = family.garden.crops.quotas[0].spots[0]
 	player.spawn("primitive", spot + Vector3(0, 0.58, 0.8))
 	await _ticks(50)
@@ -61,7 +70,7 @@ func _run() -> void:
 	_check("away", trip.adult == oldest and family.foraging.cargo == null)
 	_check("gather", trip.cargo.size() == 1 and trip.cargo[0] not in bag.loose)
 	if trip.cargo.is_empty():
-		quit(1)
+		_case_done(1)
 		return
 	var berry: RigidBody3D = trip.cargo.front()
 	_check("unique", not trip.pickup(berry))
@@ -100,7 +109,13 @@ func _run() -> void:
 		if not bag.collect_item(bag.add_item("berry", player.checkpoint)):
 			break
 	var extra: Node3D = bag.add_item("clay", player.body.body_center())
+	_check("overflow target", bag.reachable_pickup() == extra)
+	bag._pickup_light.step(0.15, player.body.body_center(), bag.loose, bag.reachable_pickup())
+	var visual := extra.get_child(1) as MeshInstance3D
+	_check("overflow glow", visual.material_overlay == null and visual.material_override is ShaderMaterial)
 	_check("overflow", bag.collect_nearest() and extra in trip.cargo and extra not in bag.loose)
+	_check("companion cargo has no glow", visual.material_overlay == null and visual.material_override == null)
+	_check("overflow discovery", bag.visited.has("item/clay"))
 	_check("no_room", not trip.pickup(null) and extra in trip.cargo)
 	bag.consume_items(bag.carried.duplicate())
 	_check("take_back", bag.collect_nearest() and extra in bag.carried and not extra.visible)
@@ -108,6 +123,16 @@ func _run() -> void:
 	_check("before_death", trip.pickup(spare))
 	bag.respawn(true)
 	_check("dropped_once", bag.loose.count(spare) == 1 and trip.cargo.is_empty())
+	bag._pickup_light.step(0.15, spare.global_position, [spare], null)
+	visual = spare.get_child(1)
+	_check("released glow", visual.material_overlay == null and visual.material_override is ShaderMaterial)
+	var level: float = bag._pickup_light.water_level
+	bag._pickup_light.water_level = visual.global_position.y
+	bag._pickup_light.step(0.15, spare.global_position, [spare], spare)
+	_check("post-refraction glow", visual.material_overlay != null and visual.material_override == null)
+	bag._pickup_light.water_level = level
+	bag._pickup_light.step(0.15, spare.global_position + Vector3.RIGHT * 7.0, [spare], null)
+	_check("out of range", visual.material_overlay == null and visual.material_override == null)
 	current_scene.queue_free()
 	await process_frame
 	await process_frame
@@ -120,4 +145,4 @@ func _run() -> void:
 	_check("restore", trip.adult == fresh.colony.home and trip.cargo.size() == 1
 			and trip.cargo[0].kind == "berry" and trip.cargo[0].visible
 			and trip.cargo[0] not in fresh.resources.loose)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

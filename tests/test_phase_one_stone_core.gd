@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const StoneCore := preload("res://scripts/slime_forms/stone_core.gd")
 const Profiles := preload("res://scripts/slime_forms/profile.gd")
@@ -65,4 +65,4 @@ func _run() -> void:
 	var passed := valid and invalid and blink_ok and rejects_light_contact and axis_ok
 	passed = passed and cooldown_ok and restore_ok and envelope_ok and recovery_ok
 	print("PASS_phase_one_stone_core=%s" % str(passed))
-	quit(0 if passed else 1)
+	_case_done(0 if passed else 1)

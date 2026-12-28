@@ -1,0 +1,3 @@
+- [x] Expose controls and migrate menu bindings and hints.
+- [x] Route world interactions through one E press.
+- [x] Add the terrain map and verify controls and captures.

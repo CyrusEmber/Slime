@@ -7,7 +7,13 @@ var garden: Node3D
 
 
 func _run() -> void:
-	var entry := _start_at_den()
+	var entry := current_scene
+	if entry:
+		var cargo: Node3D = entry.get_node("Islet").course.resources
+		for kind in ["pine_resin", "glazed_ring", "native_copper", "river_pearl", "lock_token"]:
+			_check("unload_" + kind, cargo.consume_carried(kind, 1))
+		_check("empty_on_return", cargo.carried.is_empty())
+	entry = _start_at_den(entry)
 	await _ticks(6)
 	route = entry.get_node("Islet").course
 	bag = route.resources
@@ -21,13 +27,19 @@ func _run() -> void:
 	route.camera.set_process_input(false)
 	route.camera.reset_orbit()
 	await _ticks(34)
-	var marker := route.find_children("*", "Label3D", true, false).front() as Label3D
+	var debug := route.get_node("SlimePhysics").find_child("Debug", true, false) as Button
+	debug.button_pressed = true
+	debug.pressed.emit()
+	var marker := route.find_children("*", "Label3D", true, false).filter(
+			func(label): return label.is_visible_in_tree()).front() as Label3D
 	var shown := marker.visible
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	_check("inventory_only", not paused and not route.colony.hud.visible and not marker.visible)
 	await _shot("inventory_empty")
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	_check("restore_hud", not paused and route.colony.hud.visible and marker.visible == shown)
+	debug.button_pressed = false
+	debug.pressed.emit()
 	_check("no_free_build", not garden.build("gel_nest") and garden.installed.is_empty())
 	await _pick("chia", "chia_seed")
 	await _shot("crops")
@@ -35,10 +47,10 @@ func _run() -> void:
 	await _gm_action("HUD")
 	var progress: float = bag.processing.progress
 	_check("started_soak", progress > 0.0 and progress < 1.0)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	await _ticks(15)
 	_check("live_soak", not paused and bag.processing.progress > progress)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	_check("keep_hidden", not route.colony.hud.visible and not route.anchor_crawl)
 	await _gm_action("HUD")
 	await _gm_action("stone")
@@ -104,8 +116,8 @@ func _run() -> void:
 	await _ticks(155)
 	_check("auto_feed", is_instance_valid(route.colony.home) and is_equal_approx(route.colony.home.volume, 0.75)
 			and garden.nutrition == 0 and not route.colony.bowl_full)
-	if garden.bed.is_empty():
-		quit(1)
+	if not garden.bed:
+		_case_done(1)
 		return
 	_check("growing", garden.bed.wait > 0 and garden.bed.visual.get_node("Heads").visible)
 	for i in 2:
@@ -122,14 +134,14 @@ func _run() -> void:
 		await _ticks(80)
 		_check("feed_crop", is_equal_approx(route.colony.home.volume, 0.85 + 0.1 * i))
 	_check("harvest_sounds", cues.count("ripe") == 2 and cues.count("harvest") == 2)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
-func _plot(id: String) -> Dictionary:
+func _plot(id: String) -> RefCounted:
 	for plot in garden.crops.plots:
 		if plot.id == id:
 			return plot
-	return {}
+	return null
 
 
 func _pick(id: String, kind: String) -> void:
@@ -169,12 +181,12 @@ func _hill(kind: String, product: String) -> void:
 	if kind == "berry":
 		_check("intact", _count("berry") == 3 and bag.processing.progress == 0.0)
 		await _shot("whole")
-		await _key(KEY_B)
+		await _key(KEY_TAB)
 		var grid := route.get_node("InventoryHUD/InventoryMenu/Grid")
 		_check("harvest_icons", grid.get_child(0).kind == "berry" and grid.get_child(0)._tile > 0
 				and grid.get_child(3).kind == "stone" and grid.get_child(4).is_core)
 		await _shot("inventory_loaded")
-		await _key(KEY_B)
+		await _key(KEY_TAB)
 	var load_before: float = bag.inventory_summary().mass_kg
 	var stone: Node = bag.carried.back()
 	Input.action_press("move_forward")
@@ -184,7 +196,12 @@ func _hill(kind: String, product: String) -> void:
 	if kind == "berry":
 		_check("partial_view", bag.carried[0].crush == bag.processing.progress)
 		await _shot("grinding")
-	await _ticks(95)
+	# Carve across the slope so the stone keeps sliding against the ingredients.
+	for side in [&"move_left", &"move_right"]:
+		Input.action_press(side)
+		await _ticks(30)
+		Input.action_release(side)
+	await _ticks(65)
 	Input.action_release("move_forward")
 	await _ticks(35)
 	var stop: Vector3 = state.body.body_center()
@@ -206,10 +223,13 @@ func _hill(kind: String, product: String) -> void:
 func _stir(product: String) -> void:
 	await _ticks(60)
 	_check("still_" + product, _count(product) == 0)
-	for action in [&"move_left", &"move_right", &"move_left", &"move_right", &"move_left"]:
+	# Turn while moving. Reversing on one axis can stop the body and reset its heading.
+	for action in [&"move_left", &"move_forward", &"move_right", &"move_back", &"move_left"]:
 		Input.action_press(action)
 		await _ticks(28)
 		Input.action_release(action)
+		if _count(product) == 1:
+			break
 	await _ticks(25)
 	_check("mixed_" + product, _count(product) == 1)
 

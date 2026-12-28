@@ -1,8 +1,19 @@
 extends "res://tests/test_phase_three.gd"
 
 
+## Preserve pre-existing world stock and count only products of this test.
+func _products(bag: Node3D, stock: Array) -> Array:
+	var gels := []
+	for item in stock:
+		_check("stock_preserved", is_instance_valid(item) and item in bag.loose and item.kind == "gel")
+	for item in bag.loose:
+		if item.kind == "gel" and item not in stock:
+			gels.append(item)
+	return gels
+
+
 func _run() -> void:
-	var entry := _start_at_den()
+	var entry := _start_at_den(current_scene)
 	await _ticks(8)
 	var route: Node3D = entry.get_node("Islet").course
 	var bag: Node3D = route.resources
@@ -13,9 +24,10 @@ func _run() -> void:
 	var wet: Array = bag.loose.filter(func(item): return item.kind == "chia_seed" and not item.freeze)
 	_check("fallen_harvest", wet.size() == 1 and wet[0].wet_time > 0.0)
 	if wet.is_empty():
-		quit(1)
+		_case_done(1)
 		return
 	var seed: RigidBody3D = wet.front()
+	var stock: Array = bag.loose.filter(func(item): return item.kind == "gel")
 	var shore := seed.position
 	var dry: RigidBody3D = bag.add_item("chia_seed", state.checkpoint)
 	var duration := roundi(bag.hydrate.required_work * Engine.physics_ticks_per_second)
@@ -26,11 +38,11 @@ func _run() -> void:
 	_check("pause", elapsed > 0.0 and seed.wet_time == elapsed)
 	paused = false
 	await _ticks(duration - 35)
-	var gels: Array = bag.loose.filter(func(item): return item.kind == "gel")
+	var gels := _products(bag, stock)
 	_check("natural_soak", not is_instance_valid(seed) and gels.size() == 1 and dry.wet_time == 0.0)
 	if gels.is_empty():
 		print("soak_at=", shore, " now=", seed.position, " wet=", seed.wet_time)
-		quit(1)
+		_case_done(1)
 		return
 	_check("real_build", bag.collect_item(gels.front()) and route.colony.garden.build("gel_nest"))
 	var collision: RigidBody3D = bag.add_item("chia_seed", shore)
@@ -43,7 +55,7 @@ func _run() -> void:
 	await physics_frame
 	Input.action_release("cargo_collect")
 	_check("pickup_wins", collision in bag.carried and collision.wet_time == 0.0
-			and not bag.loose.any(func(item): return item.kind == "gel"))
+			and _products(bag, stock).is_empty())
 	bag.consume_carried("chia_seed", 1)
 	state.spawn("primitive", state.checkpoint)
 	await _ticks(30)
@@ -56,10 +68,10 @@ func _run() -> void:
 	await _ticks(10)
 	_check("no_inherited_time", retry in bag.loose and retry.wet_time > 0.0 and retry.wet_time < 0.3)
 	await _ticks(duration)
-	gels = bag.loose.filter(func(item): return item.kind == "gel")
+	gels = _products(bag, stock)
 	_check("one_output", gels.size() == 1 and not is_instance_valid(retry))
 	if gels.is_empty():
-		quit(1)
+		_case_done(1)
 		return
 	var unit: Node = gels.front()
 	bag.collect_item(unit)
@@ -72,13 +84,16 @@ func _run() -> void:
 	var storage := []
 	_check("storage", bag.store_last(storage, 1) and not bag.eat_resource())
 	bag.retrieve_last(storage)
+	var maximum: float = bag.settings.maximum_volume
 	bag.settings.maximum_volume = state.volume_ratio
 	await _ticks(2)
 	var signals := []
-	bag.inventory_changed.connect(func(summary): signals.append(summary))
+	var record := func(summary): signals.append(summary)
+	bag.inventory_changed.connect(record)
 	_check("meal", bag.eat_resource() and state.gel_time_left == state.evolution.digestion_s
-			and state.volume_ratio == 1.0 and bag.carried.size() == 1 and bag.carried.front().kind == "berry"
+			and state.volume_ratio == 0.8 and bag.carried.size() == 1 and bag.carried.front().kind == "berry"
 			and signals.size() == 1 and not bag.eat_resource())
+	bag.inventory_changed.disconnect(record)
 	bag.collect_item(bag.add_item("gel", state.checkpoint))
 	await _ticks(3)
 	var left: float = state.gel_time_left
@@ -92,7 +107,7 @@ func _run() -> void:
 	await _ticks(30)
 	_check("ordinary_loss_resumed", is_equal_approx(stored - state.water_amount,
 			state.evolution.loss_per_s * 30.0 / Engine.physics_ticks_per_second))
-	var crop: Dictionary = route.colony.garden.crops.plots.filter(
+	var crop: RefCounted = route.colony.garden.crops.plots.filter(
 			func(p): return p.id == "chia" and p.at.distance_to(shore) < 1.0).front()
 	_check("renewal", crop.items.size() == 1 and crop.items.front().freeze and crop.items.front().wet_time == 0.0)
 	_check("retry_meal", bag.eat_resource() and state.gel_time_left > 0.0)
@@ -107,4 +122,5 @@ func _run() -> void:
 	await _ticks(3)
 	_check("cancel_substrate", bag.eat_resource() and bag.processing._batches.is_empty()
 			and bag.inventory_summary().counts.has("mycelium"))
-	quit(0 if _passed else 1)
+	bag.settings.maximum_volume = maximum
+	_case_done(0 if _passed else 1)

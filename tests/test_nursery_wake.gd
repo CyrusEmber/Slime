@@ -3,7 +3,7 @@ extends "res://tests/test_phase_three.gd"
 
 func _run() -> void:
 	seed(732)
-	var route: Node3D = _start_at_den().get_node("Islet").course
+	var route: Node3D = _start_nursery()
 	var family: Node3D = route.colony
 	await _ticks(45)
 	_check("grown", route.player_state.resize(1.2))
@@ -24,16 +24,18 @@ func _run() -> void:
 	var stretched := false
 	var relaxed := false
 	var down := false
+	# Walk for one second, then keep checking support as the body coasts to rest.
+	var walk_start := 336
 	for tick in 960:
-		if tick == 336:
+		if tick == walk_start:
 			start = route.player_state.body.body_center()
 			Input.action_press("move_right")
-		if tick == 384:
+		if tick == walk_start + Engine.physics_ticks_per_second:
 			Input.action_release("move_right")
 		await physics_frame
 		var mind = yard.minds[rider]
 		var ride = mind.ride
-		if tick >= 336 and tick < 480:
+		if tick >= walk_start and tick < 480:
 			travel = maxf(travel, start.distance_to(route.player_state.body.body_center()))
 			kept_sleeping = kept_sleeping and ride != null and ride.asleep and ride.supported and rider.mood == yard.Mood.ASLEEP
 		if ride != null:
@@ -59,4 +61,4 @@ func _run() -> void:
 	_check("long_nap", nap >= 8.0 and nap < 8.1)
 	_check("two_blinks", blinks == 2)
 	_check("stretch_then_release", stretched and relaxed and down)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

@@ -20,9 +20,7 @@ class Target extends Node3D:
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := _start_play()
 	await _ticks(10)
 	var route: Node3D = entry.get_node("Islet").course
 	var config: Dictionary = route.catalog.oil_reaction
@@ -76,4 +74,6 @@ func _run() -> void:
 	_check("underwater", route.resources.touches_water(player.body) and oil.ignite(Vector3.LEFT))
 	await _ticks(8)
 	_check("submerged_burn", oil.burning and oil.burn_elapsed > 0)
-	quit(0 if _passed else 1)
+	target.free()
+	oil.reset()
+	_case_done(0 if _passed else 1)

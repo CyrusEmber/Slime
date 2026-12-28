@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 
 func _initialize() -> void:
@@ -6,8 +6,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var game := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(game)
+	var game := current_scene if current_scene else _start_play()
 	var island := game.get_node("Islet")
 	var course: Node3D = island.course
 	var roof: Vector3 = course.get_node("TunnelRoof").global_position
@@ -61,7 +60,7 @@ func _run() -> void:
 	print("tunnel_ticks=%d peak_deg=%.2f sharp_median=%d sharp_peak=%s residual=%d" % [
 			counts.size(), rad_to_deg(peak), median, counts.max(), residual])
 	print("PASS_tunnel_folds=", recovered)
-	quit(0 if passed and recovered else 1)
+	_case_done(0 if passed and recovered else 1)
 
 
 func _measure_folds(slime: SoftBody3D) -> Vector2:

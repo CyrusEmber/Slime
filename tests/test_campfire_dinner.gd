@@ -15,9 +15,8 @@ func _run() -> void:
 		_check("review", review.find_child("Campfire", true, false) == null)
 		review.queue_free()
 		await process_frame
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := current_scene if current_scene else _start_play()
+	entry.get_node("Islet").camera.reset_orbit()
 	await _ticks(45)
 	var island := entry.get_node("Islet")
 	var route: Node3D = island.course
@@ -30,7 +29,7 @@ func _run() -> void:
 	var edge: Vector3 = fire.safe_edge + up
 	var seat: Vector3 = fire.warming + up
 	_check("cold", not fire.lit and not fire.built and not fire.contact_local(site + up, 0.5).is_finite())
-	_check("binding", InputMap.action_get_events("campfire_toggle")[0].physical_keycode == KEY_L)
+	_check("binding", InputMap.action_get_events("campfire_toggle").is_empty() and InputMap.action_get_events("cargo_collect")[0].physical_keycode == KEY_E)
 	var fruit: Vector3 = route.origin + route._vector(route.catalog.habitats.oil_fruit.anchors[0])
 	var path := [family._den, fire.safe_edge, fruit, fire.dinner, fire.warming, fire.escape]
 	var clear := true
@@ -107,7 +106,7 @@ func _run() -> void:
 	_check("burnout", not fire.lit and oil.scorched and not oil.burning
 			and is_equal_approx(state.volume_ratio, volume - 4 * oil.settings.loss_per_tick))
 	await _home_dinner(route, edge)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _until(label: String, condition: Callable, seconds: float) -> bool:
@@ -143,7 +142,7 @@ func _home_dinner(route: Node3D, edge: Vector3) -> void:
 	_check("cooldown", family.visit_cooldown > 29 and oil.can_eat() and not oil.scorched)
 	await _ticks(8)
 	_check("routine", family.visit_cooldown > 0 and not family.can_visit())
-	var plot: Dictionary = family._plot
+	var plot: RefCounted = family._plot
 	var units: Array = plot.items.duplicate()
 	family.visit_cooldown = 0.0
 	if not await _until("claimed_pair", func(): return family.dinner_cargo.size() == 2, 22):
@@ -170,7 +169,8 @@ func _home_dinner(route: Node3D, edge: Vector3) -> void:
 	_check("single_meal", family.leftovers.is_empty() and bag.carried.has(units[0]) and not oil.exposed())
 	var full: float = home.volume
 	var sounds := []
-	family.child_entered_tree.connect(func(node): sounds.append(node.get_meta(&"cue", "")))
+	var record := func(node): sounds.append(node.get_meta(&"cue", ""))
+	family.child_entered_tree.connect(record)
 	if not await _until("unattended_ignition", func(): return oil.burning, 13):
 		return
 	_check("child_fire_sound", home.blaze.playing)
@@ -185,6 +185,7 @@ func _home_dinner(route: Node3D, edge: Vector3) -> void:
 	var distance := home.position.distance_to(edge)
 	await _ticks(50)
 	_check("child_burnout_sound", not home.blaze.playing and sounds.count("companion_hurt") == 4)
+	family.child_entered_tree.disconnect(record)
 	_check("approach_parent", home.position.distance_to(edge) < distance)
 	await _until("resume", func(): return family.reunion <= 0 and oil.can_eat(), 10)
 	if not await _until("regrown", func(): return plot.items.size() == 2, 20):

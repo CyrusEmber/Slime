@@ -7,7 +7,8 @@ func _run() -> void:
 	var component := preview.shake
 	preview.free()
 	_check(not is_instance_valid(component), "unmounted_camera_cleanup")
-	var camera := preload("res://scripts/camera_follow.gd").new()
+	var tuning := preload("res://scripts/slime_camera.gd").new()
+	var camera := preload("res://scripts/camera_follow.gd").new(tuning)
 	root.add_child(camera)
 	camera.make_current()
 	var shake := camera.shake
@@ -23,6 +24,13 @@ func _run() -> void:
 	shake.on_hit(&"pounce", null, null, Vector3.ZERO, Vector3.LEFT, 2.0)
 	_check(is_equal_approx(camera.h_offset, -light * 2.0), "opposite_direction")
 	shake.clear()
+	tuning.pounce_shake_percent = 50
+	shake.on_hit(&"pounce", null, null, Vector3.ZERO, Vector3.RIGHT, 2.0)
+	_check(is_equal_approx(camera.h_offset, light), "custom_pounce_shake")
+	shake.clear()
+	tuning.pounce_shake_percent = 0
+	shake.on_hit(&"pounce", null, null, Vector3.ZERO, Vector3.RIGHT, 2.0)
+	_check(camera.h_offset == 0.0 and not shake.is_processing(), "pounce_shake_off")
 	shake.on_hit(&"counter", null, null, Vector3.ZERO, Vector3.RIGHT, 1.0)
 	var melee := camera.h_offset
 	shake.clear()
@@ -59,4 +67,4 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(camera.v_offset == 0.0 and not shake.is_processing(), "takeover")
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)

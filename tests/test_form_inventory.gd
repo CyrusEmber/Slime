@@ -14,7 +14,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var player := Player.new()
 	root.add_child(player)
-	if not player.setup(["water", "ice", "fire", "stone"], {}, {"support_clearance_m": 0.01}):
+	if not player.setup(["primitive", "water", "ice", "fire", "stone", "rock"], {}, {"support_clearance_m": 0.01}):
 		quit(1)
 		return
 	var start := Vector3.UP * 10.0
@@ -45,6 +45,16 @@ func _run() -> void:
 	_check(hud._slots[6]._locked and hud._slots[7]._locked, "locked_slots")
 	_check(bag.consume_carried("water", 6), "unload")
 	_check(is_equal_approx(player.body.loaded_buoyancy_density(), 0.92), "empty_ice")
+	player.unlock_variant("resonance", "stone")
+	var colors := []
+	for id: String in ["primitive", "water", "ice", "fire", "stone", "rock", "resonance"]:
+		player.spawn(id, start)
+		var fill := hud._energy.get_theme_stylebox("fill") as StyleBoxFlat
+		var tint := fill.bg_color
+		_check(tint == Hud.VOLUME_COLORS[id] and tint not in colors, "volume_color_" + id)
+		colors.append(tint)
+		hud._size_grid()
+		_check((hud._energy.get_theme_stylebox("fill") as StyleBoxFlat).bg_color == tint, "volume_resize_" + id)
 	for id: String in ["water", "stone", "fire", "ice"]:
 		player.spawn(id, start)
 		await physics_frame
@@ -55,8 +65,29 @@ func _run() -> void:
 			var path := "res://screenshots/form_bag_" + id + ".png"
 			_check(root.get_texture().get_image().save_png(path) == OK, "capture")
 			hud._set_inventory_open(false)
+	await _check_release_rebound(player, bag, start)
 	print("PASS_form_inventory=", not _failed)
 	quit(1 if _failed else 0)
+
+
+func _check_release_rebound(player: Player, bag: Bag, start: Vector3) -> void:
+	# Pickup flights require a camera even when the test runs headless.
+	root.add_child(Camera3D.new())
+	player.spawn("primitive", start)
+	await physics_frame
+	for i in 2:
+		_check(bag.collect_item(bag.add_item("stone", player.body.body_center())), "quick_pickup")
+		await create_timer(0.10).timeout
+	_check(bag._pulse == null, "pickups_still_in_flight")
+	_check(bag.release_last() and bag.carried.size() == 1, "quick_release")
+	var release := bag._pulse
+	_check(release != null and release.is_valid(), "release_started")
+	# The first stone is still carried. Its delayed pickup callback must not take over.
+	await create_timer(0.40).timeout
+	_check(bag._pulse == release, "release_not_overwritten")
+	_check(bag.collect_item(bag.add_item("stone", player.body.body_center())), "later_pickup")
+	await create_timer(0.30).timeout
+	_check(bag._pulse != release, "later_pickup_rebound")
 
 
 func _check(ok: bool, label: String) -> void:

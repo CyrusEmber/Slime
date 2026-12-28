@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 ## A straight tunnel crossing misses sustained input against the side walls.
 var _faces: PackedInt32Array
@@ -9,15 +9,20 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var game := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(game)
+	var game := current_scene if current_scene else _start_play()
 	var island := game.get_node("Islet")
 	var course: Node3D = island.course
 	var roof: Vector3 = course.get_node("TunnelRoof").global_position
 	island.camera.set_process_input(false)
 	await physics_frame
-	course.player_state.water_learned = true
-	course.player_state.spawn("water", roof + Vector3(0, 0.02, 3.25))
+	# The volume and wall span checks use the authored Water body, before survival scaling.
+	var player: Node3D = course.player_state
+	player.water_learned = true
+	var scale: float = player.body_volume_scale
+	var radius: float = player.profiles.water.body.radius_m
+	player.body_volume_scale = 1.0
+	player.profiles.water.body.radius_m = player.Profiles.load_form("water").body.radius_m
+	player.spawn("water", roof + Vector3(0, 0.02, 3.25))
 	island.camera.reset_orbit()
 	var slime := course.player.get_node("Slime") as SoftBody3D
 	_faces = slime.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
@@ -66,7 +71,9 @@ func _run() -> void:
 	print("PASS_tunnel_side_volume=", held)
 	print("wall_span_m=%.3f" % span)
 	print("PASS_tunnel_side_spread=", spread)
-	quit(0 if moved and held and spread else 1)
+	player.body_volume_scale = scale
+	player.profiles.water.body.radius_m = radius
+	_case_done(0 if moved and held and spread else 1)
 
 
 func _wall_span(points: PackedVector3Array, wall_x: float) -> float:

@@ -55,25 +55,46 @@ func _shot(label: String) -> void:
 
 ## The kingdom map starts at the gate. These scenarios exercise the den,
 ## its crawl slot and the routes that begin at the original home checkpoint.
-func _start_at_den() -> Node:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+func _start_at_den(entry: Node = null, form := "") -> Node:
+	if not entry:
+		entry = _start_play()
 	var course: Node3D = entry.get_node("Islet").course
 	var player: Node3D = course.player_state
 	player.checkpoint = course.origin + course._vector(course._den.spawn)
-	player.spawn(player.form_id, player.checkpoint)
+	player.spawn(form if form else player.form_id, player.checkpoint)
 	return entry
 
 
+func _start_nursery() -> Node3D:
+	if current_scene:
+		var course: Node3D = current_scene.get_node("Islet").course
+		var family: Node3D = course.colony
+		# Ride and wake end with three children and no placed furniture.
+		# Replace just their play group so the next test still checks every birth.
+		if not family.residents.is_empty():
+			_check("nursery_handoff", family.residents.size() == 3 and family.garden.sites.placed.is_empty())
+			family.nursery.free()
+			family.nursery = preload("res://scripts/slime_forms/nursery.gd").new()
+			family.add_child(family.nursery)
+			family.home = null
+			for child in family.residents:
+				child.free()
+			family.residents.clear()
+			family.mature = false
+			family.resources.settings.maximum_volume = family._split_volume()
+			family.resources.capacity_changed.emit()
+		course.player_state.volume_ratio = family.settings.player_start_volume
+	return _start_at_den(current_scene).get_node("Islet").course
+
+
 func _run() -> void:
-	var entry := _start_at_den()
+	var entry := _start_at_den(current_scene)
 	await _ticks(5)
 	var island := entry.get_node("Islet")
 	var route: Node3D = island.course
 	var family: Node3D = route.colony
 	if family == null:
-		quit(1)
+		_case_done(1)
 		return
 	var origin: Vector3 = route.origin
 	var state: Node3D = route.player_state
@@ -81,6 +102,13 @@ func _run() -> void:
 	await _ticks(40)
 	_check("primitive_start", state.form_id == "primitive" and family.at_den()
 			and not state.water_learned and not family._view._hint.visible)
+	var bar: ProgressBar = route.get_node("InventoryHUD/EnergyBar")
+	_check("starting_volume", state.volume_ratio == 0.8 and bar.value == 80 and bar.max_value == 100)
+	_check_soft_response(state, "start", 1.17)
+	for id in state.profiles:
+		var base: Dictionary = state.Profiles.load_form(id)
+		var radius: float = state.profiles[id].body.radius_m
+		_check("body_scale_" + id, is_equal_approx(pow(radius / base.body.radius_m, 3), 0.5))
 	_check("no_controls_card", not family.hud.has_node("TopLeft/Controls"))
 	await _shot("start")
 	state.water_learned = true
@@ -91,9 +119,11 @@ func _run() -> void:
 	await _ticks(40)
 	await _press(&"core_interact")
 	_check("needs_growth", not family.mature and not family.preview)
+	# The kiln and berry routes use camera-relative input against world axes.
+	route.camera.reset_orbit()
 	_check("kiln_trip", await _kiln_trip(route, origin))
 	await _press(&"cargo_eat")
-	_check("shell_not_food", bag.inventory_summary().counts.has("fired_shell") and state.volume_ratio == 1.0)
+	_check("shell_not_food", bag.inventory_summary().counts.has("fired_shell") and state.volume_ratio == 0.8)
 	# Isolate the core and feeding checks from minor differences in driving the soft body.
 	state.spawn("water", state.checkpoint)
 	await _ticks(35)
@@ -102,37 +132,38 @@ func _run() -> void:
 	for kind in ["water", "stone", "clay"]:
 		bag.add_item(kind, route.player.body_center() + Vector3.FORWARD * 0.6)
 		var collected: bool = bag.collect_nearest()
-		_check(kind + "_material", collected and not bag.eat_resource() and state.volume_ratio == 1.0
+		_check(kind + "_material", collected and not bag.eat_resource() and state.volume_ratio == 0.8
 				and bag.consume_carried(kind, 1))
 	await _forage(route)
 	for i in 2:
 		await _press(&"cargo_eat")
 		await _ticks(28)
-	_check("first_limit", is_equal_approx(state.volume_ratio, 1.2))
+	_check("first_limit", is_equal_approx(state.volume_ratio, 1.0))
+	_check_soft_response(state, "standard", 1.0)
 	var before: int = bag.carried.size()
 	await _press(&"cargo_eat")
 	_check("cap_no_waste", bag.carried.size() == before and before > 0)
 	await _press(&"core_interact")
-	_check("breakthrough", family.mature and is_equal_approx(state.volume_ratio, 1.2)
-			and bag.settings.maximum_volume == 1.8)
+	_check("breakthrough", family.mature and is_equal_approx(state.volume_ratio, 1.0)
+			and bag.settings.maximum_volume == 1.8 and bar.max_value == 180)
 	await _press(&"core_interact")
 	_check("preview", family.preview)
 	await _shot("preview")
 	await _press(&"split_later")
-	_check("later", not family.preview and family.home == null and is_equal_approx(state.volume_ratio, 1.2))
+	_check("later", not family.preview and family.home == null and is_equal_approx(state.volume_ratio, 1.0))
 	await _press(&"core_interact")
 	await _press(&"core_interact")
 	_check("born_at_den", is_instance_valid(family.home) and family.home.position.distance_to(state.checkpoint) < 1.0)
 	await _ticks(90)
 	if not is_instance_valid(family.home):
-		quit(1)
+		_case_done(1)
 		return
-	_check("home", family.residents.size() == 1 and is_equal_approx(state.volume_ratio + family.home.volume, 1.2))
+	_check("home", family.residents.size() == 1 and is_equal_approx(state.volume_ratio + family.home.volume, 1.0))
 	await _shot("birth")
 	await _press(&"bowl_interact")
 	await _ticks(80)
 	_check("feed", not family.bowl_full and is_equal_approx(family.home.volume, 0.45)
-			and is_equal_approx(state.volume_ratio, 0.85) and bag.carried.is_empty())
+			and is_equal_approx(state.volume_ratio, 0.65) and bag.carried.is_empty())
 	await _press(&"core_interact")
 	_check("reserve", not family.preview and family.residents.size() == 1)
 	await _ticks(ceili(family.settings.regrow_seconds * Engine.physics_ticks_per_second))
@@ -144,11 +175,18 @@ func _run() -> void:
 		await _ticks(24)
 	_check("optional_split", family._hint().is_empty())
 	await _press(&"core_interact")
+	_check("below_split_limit", is_equal_approx(state.volume_ratio, 0.95) and not family.preview
+			and family._hint().contains("100"))
+	for i in 2:
+		bag.add_item("berry", route.player.body_center() + Vector3.FORWARD * 0.6)
+		await _press(&"cargo_eat")
+		await _ticks(24)
+	await _press(&"core_interact")
 	_check("second_home_preview", family.preview and family._hint().contains("2/3"))
 	await _press(&"core_interact")
 	await _ticks(59)
 	if family.residents.size() != 2:
-		quit(1)
+		_case_done(1)
 		return
 	var child := family.get_node("HomeSlime2")
 	var resident := family.get_node("HomeSlime")
@@ -224,10 +262,46 @@ func _run() -> void:
 		await _press(&"cargo_eat")
 		await _ticks(20)
 	_check("beyond_old_limit", state.volume_ratio > 1.2 and state.volume_ratio <= 1.8)
+	_check_soft_response(state, "grown", 1.0 - (state.volume_ratio - 1.0) * 0.85)
 	await _gm_action("stone")
 	_check("carry_after_change", state.form_id == "stone" and held == bag.inventory_summary().counts)
 	print("parent=", state.volume_ratio, " home=", resident.volume, " second=", child.volume)
-	quit(0 if _passed else 1)
+	bag.take_damage(state.volume_ratio - 0.01)
+	await _ticks(24)
+	_check("last_point", is_equal_approx(state.volume_ratio, 0.01) and bar.value == 1
+			and state.body.body_extent(Vector3.RIGHT) > 0.1
+			and is_equal_approx(state.body_radius(state.form_id, 0.0), state.body_radius(state.form_id, 0.05)))
+	bag.take_damage(0.01)
+	await _ticks(40)
+	_check("revive", family.at_den() and is_equal_approx(state.volume_ratio, 0.2)
+			and bar.value == 20 and bar.max_value == 180)
+	await _press(&"core_interact")
+	_check("no_split_on_revive", not family.preview and family._hint().contains("100"))
+	bag.add_item("berry", route.player.body_center() + Vector3.FORWARD * 0.6)
+	await _press(&"cargo_eat")
+	await _ticks(28)
+	_check("recover_after_revive", is_equal_approx(state.volume_ratio, 0.3) and bar.value == 30)
+	_case_done(0 if _passed else 1)
+
+
+func _check_soft_response(state: Node3D, label: String, factor: float) -> void:
+	var cage: Node = state.body.get_node("Slime")
+	var base: Dictionary = state.Profiles.load_form(state.form_id)
+	var rebound: float = base.body.landing_restitution
+	if label == "standard":
+		_check("standard_landing", is_equal_approx(cage.landing_restitution, rebound) and cage.belly_load == 0.0)
+		_check("standard_motion", cage.ground_motion == state.volume_motion.standard)
+	elif label == "start":
+		_check("small_rebound", cage.landing_restitution > rebound and cage.belly_load == 0.0)
+		_check("small_motion", cage.ground_motion.start > 1.0 and cage.ground_motion.turn > 1.0
+				and cage.ground_motion.brake > 1.0 and cage.ground_motion.speed == 1.0)
+	else:
+		_check("large_spread", cage.landing_restitution < rebound and cage.belly_load > 0.0)
+		_check("large_motion", cage.ground_motion.start < 1.0 and cage.ground_motion.turn < 1.0
+				and cage.ground_motion.brake < 1.0 and cage.ground_motion.speed > 1.0)
+	_check("soft_response_" + label, is_equal_approx(cage.linear_stiffness, base.body.linear_stiffness * factor)
+			and is_equal_approx(cage.sway_frequency_scale, sqrt(factor))
+			and is_equal_approx(state.profiles[state.form_id].body.linear_stiffness, base.body.linear_stiffness))
 
 
 func _forage(route: Node3D) -> void:

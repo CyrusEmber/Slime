@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const SPEED_CAP := 1.5
 const TARGET_VX := 1.0
@@ -41,7 +41,7 @@ func _spawn(slime_pos: Vector3, box_pos: Vector3) -> void:
 
 func _physics_process(delta: float) -> bool:
 	if _done:
-		return true
+		return false
 	_frames += 1
 	_phase_frames += 1
 	_boxes_peak_speed = max(_boxes_peak_speed, _box.linear_velocity.length())
@@ -74,12 +74,12 @@ func _physics_process(delta: float) -> bool:
 		_check("B_PASS_box_on_ground", absf(_box.global_position.y - 0.5) < 0.15)
 		_check("PASS_no_penetration", _worst_overlap < 0.1)
 		_done = true
-		quit(0 if _checks_passed else 1)
-		return true
+		_case_done(0 if _checks_passed else 1)
+		return false
 
 	_prev_c = c
 	if _frames > 3000:
-		quit(1)
+		_case_done(1)
 	return false
 
 func _center() -> Vector3:

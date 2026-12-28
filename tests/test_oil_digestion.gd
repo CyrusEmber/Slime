@@ -25,15 +25,22 @@ func _check_clocks(config: Dictionary) -> void:
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := current_scene
+	if entry:
+		var course: Node3D = entry.get_node("Islet").course
+		_check("unload_fire_berry", course.resources.consume_carried("berry", 1)
+				and course.resources.carried.is_empty())
+		var course_state: Node3D = course.player_state
+		course_state.spawn("primitive", course_state.checkpoint)
+	else:
+		entry = _start_play()
 	await _ticks(45)
 	var route: Node3D = entry.get_node("Islet").course
 	# This test advances the reaction manually at exact time boundaries.
 	route.colony.heat_pass.set_physics_process(false)
 	var bag: Node3D = route.resources
 	var state: Node3D = route.player_state
+	_check("full_volume", state.resize(1.0))
 	var oil: OilReaction = bag.oil_reaction
 	var config: Dictionary = route.catalog.oil_reaction
 	_check_clocks(config)
@@ -95,5 +102,5 @@ func _run() -> void:
 	bag.take_damage(state.volume_ratio)
 	await _ticks(4)
 	_check("death", oil.can_eat() and not oil.scorched and berry in bag.loose
-			and state.volume_ratio == bag.settings.default_volume)
-	quit(0 if _passed else 1)
+			and is_equal_approx(state.volume_ratio, 0.2))
+	_case_done(0 if _passed else 1)

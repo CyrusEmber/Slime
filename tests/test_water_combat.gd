@@ -20,7 +20,12 @@ func _attack(action: StringName) -> void:
 
 
 func _run() -> void:
-	var entry := _start_at_den()
+	if current_scene:
+		var course: Node3D = current_scene.get_node("Islet").course
+		_check("unload_gel", course.resources.exchange_space_item(0, 0)
+				and course.resources.consume_carried("gel", 1))
+		course.player_state.volume_ratio = course.colony.settings.player_start_volume
+	var entry := _start_at_den(current_scene)
 	await _ticks(5)
 	var island := entry.get_node("Islet")
 	var route: Node3D = island.course
@@ -70,7 +75,7 @@ func _run() -> void:
 	_check("flattened", cap.health == 0)
 	await _ticks(130)
 	_check("regrown", cap.health == 4 and cap.collision_layer == PhysicsLayers.TARGET)
-	_check("no_cost", is_equal_approx(state.volume_ratio, 1.0) and route.resources.carried.is_empty())
+	_check("no_cost", is_equal_approx(state.volume_ratio, 0.8) and route.resources.carried.is_empty())
 	# A solid obstacle must block both actions even if the cap is in range.
 	var obstacle := route.add_box("TestWall", base + Vector3(0, 0.6, 0.9),
 			Vector3(3, 1.2, 0.15), Color.WHITE) as StaticBody3D
@@ -94,13 +99,13 @@ func _run() -> void:
 	_check("stone_locked", state.form_id == "stone" and combat._marbles.is_empty())
 	state.spawn("water", state.checkpoint)
 	await _ticks(45)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	var bag_open: bool = route.get_node("InventoryHUD/InventoryMenu").visible and not paused
 	var click := InputEventAction.new()
 	click.action = &"water_whip"
 	click.pressed = true
 	root.push_input(click, true)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	await _ticks(3)
 	_check("inventory_blocks_attack", bag_open and not paused and not combat._swing)
 	state.resize(1.2)
@@ -127,7 +132,7 @@ func _run() -> void:
 	var home: Node3D = route.colony.home
 	if not is_instance_valid(home):
 		_check("rescue_companion", false)
-		quit(1)
+		_case_done(1)
 		return
 	# Match the campfire dinner fixture. A newborn stays in the nursery
 	# and its rinse area sits below the horizontal marble path.
@@ -158,4 +163,4 @@ func _run() -> void:
 	await _attack(&"water_marble")
 	await _ticks(33)
 	_check("rinse_before_ignition", oil.digesting and not oil.exposed() and not oil.ignite(Vector3.UP))
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

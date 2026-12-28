@@ -5,6 +5,8 @@ func _run() -> void:
 	var entry := _start_at_den()
 	await _ticks(45)
 	var route: Node3D = entry.get_node("Islet").course
+	# Movement is camera-relative. Face the den slot, not the opening gate.
+	route.camera.reset_orbit()
 	var state: Node3D = route.player_state
 	var bag: Node3D = route.resources
 	var hud := route.get_node("InventoryHUD")
@@ -43,19 +45,20 @@ func _run() -> void:
 		Input.action_release("crawl")
 		var z: float = state.body.body_center().z - route.origin.z
 		print("gap_", mode, "=", z)
+		_check("approach_" + mode, z < 2.0)
 		_check("blocked_" + mode, z > -route.config.slot.length)
 		_check("withdraw_" + mode, await _move(&"move_back", func(): return state.body.body_center().z > route.origin.z + 2.0, 240))
 	print("same_walk=", amounts)
 	_check("retention", is_equal_approx(amounts[0], amounts[1]) and amounts[2] > amounts[1])
 	await _ticks(35)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	core.gui_input.emit(click)
 	_check("core_read_only", not paused and not hud.has_node("WaterPreview") and not state.water_learned)
 	var remaining: float = state.gel_time_left
 	var stored: float = state.water_amount
 	await _ticks(45)
 	_check("live_digest", state.gel_time_left < remaining and state.water_amount < stored)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	var station = state.station
 	var menu = station.menu
 	var at: Vector3 = station.global_position + Vector3(0.46, 0.53, 0.75)
@@ -66,26 +69,26 @@ func _run() -> void:
 	_check("enter", menu.visible and not paused and menu.selected == "primitive")
 	menu._tabs.water.mouse_entered.emit()
 	await _press(&"cargo_collect")
-	_check("missing", menu.visible and not state.water_learned and state.volume_ratio == 1.0)
+	_check("missing", menu.visible and not state.water_learned and state.volume_ratio == 0.8)
 	var gel: Node = bag.add_item("gel", state.checkpoint)
 	bag.collect_item(gel)
 	var quote: Dictionary = state.form_quote("water")
 	bag.exchange_space_item(gel.get_instance_id(), 0)
 	bag.collect_item(bag.add_item("gel", state.checkpoint))
 	_check("stale", not state.change_at_station(quote).is_empty() and not state.water_learned
-			and bag.carried.size() == 1 and state.volume_ratio == 1.0)
+			and bag.carried.size() == 1 and state.volume_ratio == 0.8)
 	var block: StaticBody3D = route.add_box("FitCheck", state.body.body_center() + Vector3.UP * 0.42,
 			Vector3.ONE * 0.2, Color.WHITE)
 	await _ticks(2)
 	await _press(&"cargo_collect")
 	_check("blocked_fit", menu.visible and not state.water_learned and bag.carried.size() == 1
-			and state.volume_ratio == 1.0)
+			and state.volume_ratio == 0.8)
 	block.queue_free()
 	await _ticks(25)
 	await _shot("choice")
 	await _press(&"cargo_collect")
 	_check("learned", state.water_learned and state.form_id == "water" and state.gel_time_left == 0.0
-			and not menu.visible and bag.carried.is_empty() and is_equal_approx(state.volume_ratio, 0.9)
+			and not menu.visible and bag.carried.is_empty() and is_equal_approx(state.volume_ratio, 0.7)
 			and bag.space_bag[0] == gel)
 	await _ticks(20)
 	_check("quiet_water", route.colony._hint().is_empty() and not route.colony._view._hint.visible)
@@ -128,4 +131,4 @@ func _run() -> void:
 	Input.action_release("move_forward")
 	Input.action_release("crawl")
 	_check("fire_preview_blocked", state.body.body_center().z > route.origin.z - route.config.slot.length)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

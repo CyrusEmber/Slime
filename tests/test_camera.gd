@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 var _frames := 0
 var _room: Node
@@ -26,8 +26,8 @@ func _physics_process(delta: float) -> bool:
 		_cam._input(click)
 		if not _cam.current or not startup_free or Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 			push_error("Automated camera must leave the mouse free at startup and after a click")
-			quit(1)
-			return true
+			_case_done(1)
+			return false
 		print("PASS_mouse_free=true")
 		Input.action_press("move_right")
 	if _frames == 200:
@@ -44,12 +44,12 @@ func _physics_process(delta: float) -> bool:
 	_prev_cam = _cam.global_position
 	if _frames == 380:
 		_finish()
-		quit(0)
-		return true
+		_case_done(0)
+		return false
 	if _frames > 1000:
 		_finish()
-		quit(1)
-		return true
+		_case_done(1)
+		return false
 	return false
 
 func _finish() -> void:

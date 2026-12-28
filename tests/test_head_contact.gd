@@ -10,7 +10,8 @@ func _run() -> void:
 	var body := WaterForm.new()
 	body.setup(Profiles.load_form("primitive"), Vector3.UP * 0.55, Vector3.ZERO, 0.75, {})
 	root.add_child(body)
-	await _ticks(75)
+	# Let the unloaded body settle before measuring the reference height.
+	await _ticks(240)
 	var rest := _height(body)
 	var rider := Contact.new()
 	rider.land(_top(body), Vector3.DOWN * 3.0)
