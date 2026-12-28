@@ -193,7 +193,9 @@ func _run() -> void:
 	var initial_schedule: Dictionary = weather.schedule.snapshot()
 	_check("invalid_auto", not weather.change({"rain": 2.0}) and not weather.change({}, 1.0, "missing")
 			and initial_schedule == weather.schedule.snapshot())
-	_check("day_start", is_equal_approx(weather.hour(), 18.0))
+	var mainland_nest: bool = island.trial_region == -1 and island.pcg_plan.valley and island.pcg_plan.valley.mainland
+	var expected_hour := (17 * 60 + 40) / 60.0 if mainland_nest else 18.0
+	_check("day_start", is_equal_approx(weather.hour(), expected_hour))
 	var rain: Node = weather.precipitation
 	_check("shared_seed", weather.state.snapshot().seed == 1092
 			and rain._rain.material_override.get_shader_parameter("particle_seed") == 95.5
@@ -210,6 +212,31 @@ func _run() -> void:
 	_check("roof_runoff", rain._runoff.visible and rain._runoff.mesh.get_surface_count() == 1
 			and is_equal_approx(rain._runoff.material_override.get_shader_parameter("fall_phase"), 0.25))
 	var flakes: ShaderMaterial = rain._snow.material_override
+	var rebound: ShaderMaterial = rain._impacts.material_override
+	var contacts: Texture2D = rebound.get_shader_parameter("contact_planes")
+	_check("shared_contact_planes", contacts != null and contacts == drops.get_shader_parameter("contact_planes")
+			and contacts.get_size() == Vector2(17, 17)
+			and rain._impacts.multimesh.instance_count == contacts.get_width() * contacts.get_height() * rebound.get_shader_parameter("drops_per_cell")
+			and rebound.get_shader_parameter("fall_rate") == 0.25)
+	var impacts: Node = rain._impacts
+	var eye: Vector3 = island.camera.global_position
+	for tick in ceili(float(impacts.SIDE * impacts.SIDE) / impacts.BUDGET):
+		impacts._physics_process(0.0)
+	var rays: int = impacts.ray_count
+	for rise in [1.1, 2.2, -1.1, 0.0]:
+		island.camera.global_position = eye + Vector3.UP * rise
+		impacts._physics_process(0.0)
+		_check("rain_vertical_cache_%s" % rise, impacts._pending.is_empty()
+				and impacts._cells.size() == impacts.SIDE * impacts.SIDE and impacts.ray_count == rays)
+	var row: PackedVector3Array = island._sand_rows[2]
+	var a: Vector3 = island._sand_rows[1][0]
+	var sand_point := (a + row[0] + row[1]) / 3.0
+	var sand: Plane = island.sand_plane(Vector2(sand_point.x, sand_point.z))
+	_check("rain_generated_triangle", sand.normal.y > 0 and absf(sand.distance_to(sand_point)) < 0.0001)
+	_check("rain_impact_field", rain._impacts.visible and rain._impacts.is_physics_processing()
+			and rebound.get_shader_parameter("rebound") == true
+			and rebound.get_shader_parameter("weather_shelter") == drops.get_shader_parameter("weather_shelter")
+			and rebound.get_shader_parameter("wind") == drops.get_shader_parameter("wind"))
 	_check("rain_rate", is_equal_approx(drops.get_shader_parameter("fall_phase"), 0.25)
 			and drops.get_shader_parameter("fall_rate") == 0.25
 			and is_equal_approx(flakes.get_shader_parameter("fall_phase"), weather.state.time)
@@ -224,6 +251,7 @@ func _run() -> void:
 	weather.advance(1.0 / 60.0)
 	_check("rain_outlasts_drops", established.tail == rain.RING_TICKS and rain._tail == rain.RING_TICKS - 1
 			and not rain._runoff.visible
+			and not rain._impacts.visible and not rain._impacts.is_physics_processing()
 			and not rain._rain.visible and rain._rainfall[rain._tick % rain.RING_TICKS] == 0)
 	weather.advance(1.0)
 	_check("rings_expire", rain._tail == 0 and not rain._rainfall.has(1.0))

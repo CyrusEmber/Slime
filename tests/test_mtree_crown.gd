@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Crown = preload("res://tools/mtree_crown.gd")
 
@@ -93,9 +93,9 @@ func _initialize() -> void:
 				_fail(trial + " missing card centers")
 				return
 	print("MTree crown OK")
-	quit()
+	_case_done()
 
 
 func _fail(message: String) -> void:
 	push_error(message)
-	quit(1)
+	_case_done(1)

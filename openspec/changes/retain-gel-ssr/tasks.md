@@ -1,0 +1,3 @@
+- [x] Measure the existing renderer.
+- [x] Implement both refresh modes and verify underwater depth with reflections enabled.
+- [x] Compare timings and choose the default.

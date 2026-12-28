@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 ## Matched contact pulses use the game solver with no camera-dependent gameplay inputs.
 const Data := preload("res://scripts/environment/crest_data.gd")
 const Solver := preload("res://scripts/environment/crest_simulation.gd")
@@ -33,7 +33,7 @@ func _run() -> void:
 		if OS.get_cmdline_user_args().has("--packets"):
 			_packets(data)
 	print("PASS_water_surface=", not failed)
-	quit(int(failed))
+	_case_done(int(failed))
 
 
 func _replay(data: Data) -> void:

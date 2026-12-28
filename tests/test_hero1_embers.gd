@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 ## Exercise the real particle emitters without the character GLBs.
 const Vespers := preload("res://scripts/hero1_vespers.gd")
@@ -28,13 +28,13 @@ func _initialize() -> void:
 	actor.free()
 	if not rejected or Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) > before:
 		push_error("Failed necklace fitting left orphan nodes")
-		quit(1)
+		_case_done(1)
 		return
 	if not ok:
 		push_error("Expected separate blade mist, world-space ash and a single burst")
 	else:
 		print("PASS_hero1_embers=true")
-	quit(0 if ok else 1)
+	_case_done(0 if ok else 1)
 
 
 func _check(sword: Node3D) -> bool:

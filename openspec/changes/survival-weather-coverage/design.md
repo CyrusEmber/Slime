@@ -1,0 +1,1 @@
+Fixed props share library histories and sample shelter in the shader. Moving pickups and poses own exposure samples. Mesh instances retain local tint and highlight state. The weather adapter owns binding and cleanup. Gameplay constructors declare the finish. Meadow generation uses the existing filtered shrub field for short grass around roots.

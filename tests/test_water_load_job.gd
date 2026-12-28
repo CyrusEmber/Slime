@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 ## Unloading a world must join its worker without publishing to the next world.
 
 const WaterLoad := preload("res://scripts/gen/water_load.gd")
@@ -65,4 +65,4 @@ func _run() -> void:
 	job.free()
 	island.free()
 	print("PASS_water_load_job=", passed)
-	quit(0 if passed else 1)
+	_case_done(0 if passed else 1)

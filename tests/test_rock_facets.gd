@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Profile := preload("res://scripts/slime_forms/profile.gd")
 const RockSurface := preload("res://scripts/slime_forms/rock_surface.gd")
@@ -20,7 +20,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var profile := Profile.load_form("rock")
 	if not _check(not profile.is_empty(), "rock_profile_loads"):
-		quit(1)
+		_case_done(1)
 		return
 	var rock := RockSurface.build(profile.visual.solid, profile.body.radius_m)
 	root.add_child(rock)
@@ -46,7 +46,7 @@ func _run() -> void:
 
 	print("rock_plane_share=%.3f planes=%d aspect=%.3f sole=%.3f eye_recess_mm=%.2f"
 			% [flat, planes, aspect, sole, recess * 1000.0])
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)
 
 
 func _authored_planes(path: String) -> Array:

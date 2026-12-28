@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Proxy := preload("res://scripts/pcg/world_occlusion.gd")
 const House := preload("res://scripts/pcg/ember/house_mesh.gd")
@@ -31,6 +31,13 @@ func _run() -> void:
 		_check(root.use_occlusion_culling == initial, "unload restores previous viewport setting")
 	root.use_occlusion_culling = original
 
+	var skin := preload("res://scripts/slime_forms/gel_skin.gd").new()
+	_check(skin.ignore_occlusion_culling, "stair occluders must not discard the player skin")
+	skin.free()
+
+	var host_source := FileAccess.get_file_as_string("res://scripts/environment/crest_host.gd")
+	_check(not host_source.is_empty() and not host_source.contains("coast_occluder")
+			and not host_source.contains("IslandOcclusion"), "water never controls the static island proxy")
 	var ground := Proxy.new()
 	var points := PackedVector3Array()
 	var row := 2 * Proxy.BLOCK + 1
@@ -88,7 +95,7 @@ func _run() -> void:
 			"array occluder attached in owner space")
 	host.free()
 	print("PASS_world_occlusion=", _passed)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _check_bounds(faces: PackedVector3Array, points: PackedVector3Array, row: int) -> void:

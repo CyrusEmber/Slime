@@ -34,6 +34,7 @@ func _run() -> void:
 	var session := root.get_node("WetnessState")
 	session.set_wetness(0.7)
 	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	entry.get_node("Islet").pilgrim_armor = true
 	root.add_child(entry)
 	current_scene = entry
 	var island := entry.get_node("Islet")
@@ -43,7 +44,11 @@ func _run() -> void:
 	_check("first_draw", is_equal_approx(sand.get_shader_parameter("weather_history").x, 0.7))
 	session.set_wetness(0.0)
 	_check("manual_reset", is_zero_approx(sand.get_shader_parameter("weather_history").x))
+	_vegetation_variants(surfaces)
+	_world_coverage(island)
+	_settled_updates(surfaces)
 	_materials(island)
+	_armor_batch()
 	var village: Node3D = island.get_node("WestTerrace/Outpost")
 	_residents(island, surfaces, village)
 	var under := village.global_position + Vector3(5.24, 0.04, -3.4)
@@ -76,6 +81,19 @@ func _run() -> void:
 	var b = surfaces.register(wet, 0, 0.1)
 	a.meshes.append(dry)
 	b.meshes.append(wet)
+	var roofs: Exposure = surfaces.exposure
+	surfaces.exposure = Exposure.new()
+	surfaces.refresh_exposure()
+	_check("stationary_cover_replaced", a.exposed and b.exposed)
+	surfaces.exposure = roofs
+	surfaces.refresh_exposure({b.history_id: Surfaces.Location.COVERED})
+	_check("partial_exposure_replay", not a.exposed and not b.exposed)
+	var sea: float = surfaces._water_level
+	surfaces._water_level = outside.y
+	_check("stationary_water_rise", surfaces.sample_exposure()[b.history_id] == Surfaces.Location.SUBMERGED)
+	surfaces._water_level = sea
+	surfaces.refresh_exposure()
+	_check("stationary_water_fall", not a.exposed and b.exposed)
 	island.adjust_weather({"rain": 1.0})
 	weather.advance(1.0)
 	_check("individual_wetting", a.wet == 0.0 and is_equal_approx(b.wet, 0.72))
@@ -134,9 +152,179 @@ func _run() -> void:
 	_barrier(island)
 	_rain_deadlines(island)
 	_rebuild_and_hold(island, gate)
+	_survival_coverage(island, outside)
+	_inventory_weather(island, under, outside)
 	entry.free()
 	_preview_cover()
 	quit(1 if failed else 0)
+
+
+# Test-only sweep. New standalone props must not depend on having a known parent
+# or registering with the weather service to be checked.
+func _world_coverage(island: Node) -> void:
+	var orphan := MeshInstance3D.new()
+	orphan.name = "UnregisteredSurface"
+	orphan.mesh = BoxMesh.new()
+	island.add_child(orphan)
+	var missing := PackedStringArray()
+	for node in island.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh
+		if node is MeshInstance3D:
+			mesh = node.mesh
+		elif node is MultiMeshInstance3D and node.multimesh:
+			mesh = node.multimesh.mesh
+		if not mesh:
+			continue
+		for slot in mesh.get_surface_count():
+			var mat: Material = node.material_override
+			if node is MeshInstance3D:
+				mat = node.get_active_material(slot)
+			elif not mat:
+				mat = mesh.surface_get_material(slot)
+			if mat is StandardMaterial3D and not Surfaces._opaque(mat):
+				continue
+			if mat is ShaderMaterial and mat.get_shader_parameter("snow_retention") != null:
+				continue
+			var path := str(island.get_path_to(node))
+			if not _special_pass(path, mat):
+				missing.append(path + "#" + str(slot))
+	_check("standalone_missing_detected", missing.has("UnregisteredSurface#0"))
+	missing.erase("UnregisteredSurface#0")
+	orphan.free()
+	if not missing.is_empty():
+		push_error("Missing weather materials: " + ", ".join(missing.slice(0, 24)))
+	_check("world_weather", missing.is_empty())
+
+
+func _special_pass(path: String, mat: Material) -> bool:
+	# Underground sets, the excluded dragon and the knight's optical passes.
+	for prefix in ["Kingdom6/Depths/", "Kingdom6/Encounters/", "Dragon/",
+			"WestTerrace/Hero1/Visor/", "WestTerrace/Hero1/Torso/Vespers/"]:
+		if path.begins_with(prefix):
+			return true
+	if not mat is ShaderMaterial or not mat.shader:
+		return false
+	var shader: String = mat.shader.resource_path.get_file()
+	if shader == "harvest.gdshader":
+		return path.begins_with("WestTerrace/Resonance/") and mat.get_shader_parameter("extra_glow") > 0.0
+	return shader in ["weather_smoke.gdshader", "hero1_ember.gdshader", "hero1_flame.gdshader",
+			"space_slime.gdshader", "precipitation.gdshader", "roof_runoff.gdshader", "weather_mist.gdshader",
+			"ash.gdshader", "halo.gdshader", "aureole.gdshader", "filaments.gdshader", "spark.gdshader",
+			"ember_lab.gdshader", "culture_glass.gdshader"]
+
+
+func _inventory_weather(island: Node, under: Vector3, outside: Vector3) -> void:
+	var bag: Node = island.course.resources
+	var samples: Surfaces = island.weather.surfaces
+	var count := samples.moving.size()
+	var item: Node3D = bag.add_item("berry", outside)
+	var key := item.get_instance_id()
+	var view := item.get_child(1) as MeshInstance3D
+	var receiver: Surfaces.Mobile = samples.moving[key]
+	view.global_position = under
+	_check("socket_shelter", samples.sample_exposure()[key] == Surfaces.Location.COVERED)
+	view.global_position = outside
+	_check("socket_moved", samples.sample_exposure()[key] == Surfaces.Location.OPEN)
+	receiver.inspect("wetness", 0.0)
+	receiver.inspect("cover", 0.0)
+	receiver.publish()
+	samples._update_moving({key: Surfaces.Location.COVERED}, 0.0, Surfaces.Settled.DRY)
+	var covered := not receiver.exposed
+	samples._update_moving({}, 0.0, Surfaces.Settled.DRY)
+	_check("live_after_recorded_cover", covered and receiver.exposed)
+	view.global_position = under
+	samples._update_moving({}, 0.0, Surfaces.Settled.DRY)
+	_check("settled_socket_moved", not receiver.exposed)
+	view.global_position = outside
+	samples._update_moving({}, 0.0, Surfaces.Settled.DRY)
+	var intact := true
+	for i in 3:
+		bag.loose.erase(item)
+		bag._pack(item)
+		var frozen := receiver.save()
+		samples.inspect("wetness", 0.7)
+		samples.advance(0.1)
+		samples.publish()
+		intact = intact and samples.moving.size() == count and not samples.sample_exposure().has(key) \
+				and not samples.snapshot().moving.has(key) and receiver.save() == frozen
+		bag._release(item, under, Vector3.ZERO)
+		intact = intact and samples.moving.get(key) == receiver and not receiver.exposed
+	_check("packed_weather_paused_and_resumed", intact)
+	bag.loose.erase(item)
+	item.free()
+	var restored: Node3D = bag.restore_item({"kind": "berry", "pending": false}, false)
+	var saved_id := restored.get_instance_id()
+	_check("restored_storage_inactive", not samples.moving.has(saved_id))
+	restored.free()
+	_check("packed_cleanup", not samples._pickups.has(saved_id) and not samples._pickups.has(key))
+
+
+# Walk production meshes independently of the registration group so an omitted
+# constructor binding fails too. Flames, sparks and transparent liquid are exempt.
+func _survival_coverage(island: Node, outside: Vector3) -> void:
+	var family: Node = island.course.colony
+	var samples: Surfaces = island.weather.surfaces
+	var library: Library = island._material_library
+	var roots := [family.garden._view, family._view._nest, family.station, family.campfire,
+			family.foraging._view, island.valley_region.wildlife]
+	var fixtures := [family.nursery.furniture("nap_mat"), family.nursery.furniture("spring_pad"),
+			preload("res://scripts/slime_forms/practice_cap.gd").new(), family._view._bowl.duplicate()]
+	for fixture in fixtures:
+		family.add_child(fixture)
+		roots.append(fixture)
+	var missing := PackedStringArray()
+	for branch: Node in roots:
+		var checked := 0
+		for mesh: MeshInstance3D in branch.find_children("*", "MeshInstance3D", true, false):
+			if not mesh.mesh:
+				continue
+			for slot in mesh.mesh.get_surface_count():
+				var surface := mesh.get_active_material(slot)
+				if surface is StandardMaterial3D and not Surfaces._opaque(surface):
+					continue
+				checked += 1
+				if not surface is ShaderMaterial or not surface.get_shader_parameter("snow_retention") \
+						or not surface.get_shader_parameter("wet_darkening"):
+					missing.append(str(mesh.get_path(), "#", slot))
+		if checked == 0:
+			missing.append(str(branch.get_path(), " empty"))
+	_check("survival_coverage_" + ",".join(missing.slice(0, 5)), missing.is_empty())
+	for fixture in fixtures:
+		fixture.free()
+	var rabbit: Node = family.foraging._view._rabbit
+	var coat: Surfaces.Mobile = samples.moving.get(rabbit.get_instance_id())
+	_check("coat_shared_per_pose", coat != null and coat.materials.size() == 1 and coat.meshes.size() > 1
+			and coat.meshes.all(func(part): return part.material_override == coat.materials[0]))
+	var harvest := library.get_material("harvest")
+	_check("harvest_history", samples.fixed.has("harvest") and harvest.get_shader_parameter("weather_history")
+			== samples.fixed.harvest.last and harvest.get_shader_parameter("weather_shelter") != null)
+	var bag: Node = family.resources
+	var light := preload("res://scripts/slime_forms/pickup_light.gd").new()
+	for kind: String in bag.settings.types:
+		var item: Node3D = bag.add_item(kind, outside)
+		var key := item.get_instance_id()
+		var view := item.get_child(1) as MeshInstance3D
+		var local: Surfaces.Mobile = samples.moving.get(key)
+		var base := view.get_active_material(0) as ShaderMaterial
+		var ok := local != null and view in local.meshes and base != null
+		if ok:
+			local.exposed = true
+			local.advance({"rain": 0.0, "snow": 1.0, "temperature": -1.0}, 4.0)
+			local.publish()
+			light.water_level = -INF
+			light.step(0.1, item.global_position, [item], item)
+			ok = _matches(base, library.responses.pickup_body) and view.material_override != null \
+					and _matches(view.material_override, library.responses.pickup_body) \
+					and view.get_instance_shader_parameter("receiver_weather").y > 0.0
+			light.water_level = item.global_position.y
+			light.step(0.1, item.global_position, [item], item)
+			ok = ok and view.material_overlay != null and view.get_active_material(0) == base
+			light.clear(view)
+			local.advance({"rain": 0.0, "snow": 0.0, "temperature": 5.0}, 0.5)
+			ok = ok and local.wet > 0.0 and local.snow < local.retention
+		bag.loose.erase(item)
+		item.free()
+		_check("pickup_weather_" + kind, ok and not samples.moving.has(key))
 
 
 func _residents(island: Node, surfaces: Surfaces, village: Node) -> void:
@@ -196,6 +384,47 @@ func _residents(island: Node, surfaces: Surfaces, village: Node) -> void:
 		colony.home = null
 	child.free()
 	_check("companion_removed", not surfaces.moving.has(child_id))
+
+
+func _armor_batch() -> void:
+	const Batch := preload("res://scripts/render/armor_batch.gd")
+	var piece := MeshInstance3D.new()
+	var source := ArrayMesh.new()
+	var finishes: Array[ShaderMaterial] = []
+	for i in 3:
+		var data := []
+		data.resize(Mesh.ARRAY_MAX)
+		var p := Vector3.RIGHT * i
+		data[Mesh.ARRAY_VERTEX] = PackedVector3Array([p, p + Vector3.UP, p + Vector3.RIGHT])
+		data[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+		data[Mesh.ARRAY_TANGENT] = PackedFloat32Array([1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1])
+		data[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+		source.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+		var mat := ShaderMaterial.new()
+		mat.shader = Batch.FRONT if i < 2 else Batch.BOTH
+		mat.set_shader_parameter(&"base_tint", Color(0.25 * i, 0.5, 1.0))
+		mat.set_shader_parameter(&"roughness_dry", 0.25 + 0.25 * i)
+		mat.set_shader_parameter(&"metal", 1.0 - 0.25 * i)
+		mat.set_shader_parameter(&"plate_polish", 0.0)
+		source.surface_set_material(i, mat)
+		finishes.append(mat)
+	piece.mesh = source
+	Batch.combine(piece, finishes)
+	var ok := source.get_surface_count() == 3 and piece.mesh.get_surface_count() == 2 \
+			and piece.mesh.get_faces() == source.get_faces() and piece.get_active_material(1) == finishes[2]
+	if ok:
+		var arrays := piece.mesh.surface_get_arrays(0)
+		var colors: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
+		var metals: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
+		for i in 6:
+			var mat := finishes[i / 3]
+			var color: Color = mat.get_shader_parameter(&"base_tint")
+			color = color.srgb_to_linear()
+			color.a = mat.get_shader_parameter(&"roughness_dry")
+			ok = ok and colors.slice(4 * i, 4 * i + 4) == PackedFloat32Array([color.r, color.g, color.b, color.a]) \
+					and metals[2 * i] == mat.get_shader_parameter(&"metal") and metals[2 * i + 1] == -1.0
+	_check("rigid_armor_finishes", ok)
+	piece.free()
 
 
 func _materials(island: Node3D) -> void:
@@ -633,3 +862,120 @@ func _barrier(island: Node3D) -> void:
 	row.ignite(point, point, 0.005)
 	_check("dry_at_10_1", plants[0].state == State.BURNING)
 	row.free()
+
+func _vegetation_variants(samples: Surfaces) -> void:
+	var saved := samples.snapshot()
+	for id in ["beach_frond", "beach_sedge", "valley_meadow"]:
+		if not samples.fixed.has(id):
+			continue
+		var material := samples._library.get_material(id)
+		var dry := material.shader
+		var full := samples._library.vegetation_shader(dry, false)
+		_check(id + "_initial_dry", dry != full)
+		for history in [[0.2, 0.0, 0.2], [0.0, 0.4, 0.0], [0.1, 0.0, 0.0], [0.0, 0.0, 0.05]]:
+			samples.fixed[id].restore(history)
+			samples._publish_fixed()
+			_check(id + "_retained_" + str(history), material.shader == full)
+		samples.restore(saved)
+		samples.publish()
+		_check(id + "_reuse", material.shader == dry)
+	samples.sheen = 0.1
+	samples.publish()
+	var sedge := samples._library.get_material("beach_sedge")
+	_check("lingering_sheen", sedge.shader == samples._library.vegetation_shader(sedge.shader, false))
+	samples.restore(saved)
+	samples.publish()
+
+
+func _settled_updates(samples: Surfaces) -> void:
+	var simulation := Surfaces.Queries.simulation
+	var previous := samples.incremental
+	var saved := samples.snapshot()
+	var air: Dictionary = samples._state.air.duplicate()
+	var original: Array[Dictionary] = []
+	var observed: Array = []
+	var camera := samples.sample_exposure()
+	var id: int = samples.moving.values()[0].history_id
+	for enabled in [false, true]:
+		Surfaces.Queries.simulation = simulation if enabled else null
+		samples.incremental = enabled
+		samples.restore(saved)
+		samples.inspect("wetness", 0.0)
+		samples.inspect("cover", 0.0)
+		var storm := {}
+		for step in 150:
+			samples._state.air.rain = 1.0 if step in [6, 7, 97] or step in range(101, 131) else 0.0
+			samples._state.air.snow = 1.0 if step in [13, 14] else 0.0
+			samples._state.air.temperature = -4.0 if step in range(12, 20) else 9.0
+			camera[id] = step % 3
+			match step:
+				18:
+					storm = samples.snapshot()
+				39:
+					samples.inspect("wetness", 0.32)
+				55:
+					samples.inspect("wetness", 0.0)
+					samples.inspect("cover", 0.0)
+				60:
+					samples.restore(storm)
+				81:
+					samples.inspect("cover", 0.6)
+				101:
+					samples.inspect("cover", 0.0)
+					samples.inspect("wetness", 1.0)
+				108:
+					samples._state.air.snow = 0.2
+				116:
+					samples._state.air.temperature = -5.0
+				134:
+					samples.inspect("wetness", 0.0)
+			samples.advance(1.0 if step in range(24, 36) or step in range(63, 79) or step in [102, 114, 125] else STEP, camera)
+			if step not in [13, 18, 67, 81]:
+				samples.publish()
+			var history: Array = [samples._previous_sheen]
+			for key in samples.fixed:
+				var surface := samples._library.get_material(key)
+				history.append([surface.get_shader_parameter(&"weather_history"),
+						surface.get_shader_parameter(&"surface_water"), surface.get_shader_parameter(&"rain_sheen")])
+			for item: Surfaces.Mobile in samples.moving.values():
+				history.append([item.last, item.last_free])
+				for layer: Surfaces.Mobile in item.layers.values():
+					history.append([layer.last, layer.last_free])
+			if enabled:
+				_check_same_update(samples.snapshot() == original[step] and observed[step] == history, step)
+			else:
+				original.append(samples.snapshot())
+				observed.append(history)
+		if "--profile" in OS.get_cmdline_user_args():
+			_surface_cost(samples, enabled)
+	samples._state.air.merge(air, true)
+	samples.restore(saved)
+	samples._state.wetness = samples.reference.wet
+	samples._state.cover = samples.reference.snow
+	samples.incremental = previous
+	samples.publish()
+
+
+func _check_same_update(ok: bool, tick: int) -> void:
+	if not ok:
+		_check("surface_dirty_step_%d" % tick, false)
+
+
+func _surface_cost(samples: Surfaces, enabled: bool) -> void:
+	for rain in [0.0, 0.3]:
+		samples._state.air.rain = rain
+		samples._state.air.snow = 0.0
+		samples._state.air.temperature = 14.0
+		samples.inspect("wetness", 0.0)
+		samples.inspect("cover", 0.0)
+		samples.advance(60.0)
+		samples.publish()
+		var times := PackedFloat64Array()
+		for series in 7:
+			var start := Time.get_ticks_usec()
+			for i in 180:
+				samples.advance(STEP)
+				samples.publish()
+			times.append((Time.get_ticks_usec() - start) / 180.0)
+		times.sort()
+		print("SURFACE enabled=", enabled, " rain=", rain, " us=", times[3])

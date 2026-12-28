@@ -94,4 +94,4 @@ func _run() -> void:
 	_check(Surface.from_hit(last_hit).is_empty(), "freed_support")
 	await _ticks(3)
 	_check(gel.support_surface().is_empty() and stone.support_surface().is_empty(), "lost_support")
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)

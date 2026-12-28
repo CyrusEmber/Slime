@@ -26,6 +26,7 @@ func _run() -> void:
 			quit(1)
 			return
 		print("PASS_preassembled=true worker_ms=", loader.elapsed_ms)
+	hero.simulate_cape = "--cloth" in OS.get_cmdline_user_args()
 	root.add_child(hero)
 	hero.set_physics_process(false)
 	if not hero.sword or not hero.wearable or not _shadows() or not _guard_fire():
@@ -55,6 +56,17 @@ func _run() -> void:
 		push_error("Split blade, ash or emissive mask mismatch")
 		quit(1)
 		return
+	if hero.simulate_cape:
+		if not hero.wind_receiver:
+			push_error("Run --cloth with a rendering device")
+			quit(1)
+			return
+		await process_frame
+		hero.set_pose_sleeping(true)
+		if hero.wind_receiver.cape.is_processing():
+			push_error("The sleeping resident still submits cloth")
+			quit(1)
+			return
 	for active in [false, true, true]:
 		if not _swing(active, glow):
 			push_error("Sunset swing, grip or light mismatch")
@@ -68,6 +80,14 @@ func _run() -> void:
 			push_error("Vespers did not return to idle")
 			quit(1)
 			return
+	if hero.simulate_cape:
+		var asleep := not hero.wind_receiver.cape.is_processing()
+		hero.set_pose_sleeping(false)
+		if not asleep or not hero.wind_receiver.cape.is_processing():
+			push_error("Missing cloth sleep after swing or immediate pose wake")
+			quit(1)
+			return
+		print("PASS_cloth_wake=true")
 	print("PASS_sunset=", gap < 0.001 and clearance > 0.0, " grip_m=", gap, " clearance_m=", clearance)
 	quit(0 if gap < 0.001 and clearance > 0.0 else 1)
 
@@ -243,6 +263,8 @@ func _swing(active: bool, glow: MeshInstance3D) -> bool:
 	event.shift_pressed = not active
 	hero._unhandled_key_input(event)
 	if not hero.sunset or hero.sunset.empowered != active or hero.swing_vespers():
+		return false
+	if hero.simulate_cape and not hero.wind_receiver.cape.is_processing():
 		return false
 	for frame in 216:
 		hero._physics_process(1.0 / 60.0)

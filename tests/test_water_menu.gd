@@ -17,6 +17,8 @@ func _run() -> void:
 	var path := "user://test_water_menu_%d.cfg" % OS.get_process_id()
 	menu.profile_path = path
 	state.water_learned = true
+	# Use the same open ground as the survival movement checks.
+	state.checkpoint = course.origin + course._vector(course._den.spawn)
 	state.spawn("water", state.checkpoint)
 	for i in 40:
 		await physics_frame
@@ -35,8 +37,10 @@ func _run() -> void:
 	await process_frame
 	diagnostics_ok = diagnostics_ok and performance.is_visible_in_tree() and menu._gm._frames == 0
 	var readings: Array = performance.get_node("LocalizedText").values
-	diagnostics_ok = diagnostics_ok and readings.size() == 12
-	if readings.size() == 12:
+	diagnostics_ok = diagnostics_ok and readings.size() == 16
+	if readings.size() == 16:
+		diagnostics_ok = diagnostics_ok and readings[12] == readings[14] + readings[15]
+		diagnostics_ok = diagnostics_ok and readings[13] >= readings[12] and (headless or readings[12] > 0)
 		var center: Vector3 = state.body.body_center()
 		diagnostics_ok = diagnostics_ok and Vector3(readings[5], readings[6], readings[7]).distance_to(center) < 0.1
 		diagnostics_ok = diagnostics_ok and readings[8] >= 0 and readings[8] < 360
@@ -56,6 +60,14 @@ func _run() -> void:
 		quit(1)
 		return
 	var stats := menu.find_child("AIStats", true, false) as Label
+	await physics_frame
+	await physics_frame
+	var report: Dictionary = island.activity.snapshot().audit
+	diagnostics_ok = diagnostics_ok and not report.is_empty() and report.routine.visits > 0 \
+			and report.pickups.batches > 0 and report.owners.size() > 0 and not report.owners.has("")
+	if not report.is_empty():
+		print("GM_SAMPLING steps=", report.steps, " actors=", report.routine.visits,
+				" pickups=", report.pickups.batches, " owners=", report.owners.size())
 	var activity: Array = stats.get_node("LocalizedText").values
 	var agents := get_nodes_in_group(&"island_ai_lod")
 	for brain in entry.find_children("*", "BTPlayer", true, false):
@@ -80,25 +92,35 @@ func _run() -> void:
 	var pressure := menu.get_node("%Fields/pressure_coefficient") as SpinBox
 	var debug := menu.find_child("Debug", true, false) as Button
 	var labels := entry.find_children("*", "Label3D", true, false)
+	var prompt: Control = course.resources.pickup_hint
 	var overhead := labels.filter(func(label): return label.billboard != BaseMaterial3D.BILLBOARD_DISABLED)
 	var fixed := labels.filter(func(label): return label.billboard == BaseMaterial3D.BILLBOARD_DISABLED)
-	diagnostics_ok = diagnostics_ok and not debug.button_pressed and not overhead.is_empty()
-	diagnostics_ok = diagnostics_ok and overhead.all(func(label): return label.layers == 0)
+	diagnostics_ok = diagnostics_ok and not debug.button_pressed and overhead.is_empty()
+	diagnostics_ok = diagnostics_ok and prompt.get_parent() is CanvasLayer and prompt.get_parent().visible
 	diagnostics_ok = diagnostics_ok and fixed.all(func(label): return label.layers != 0)
-	var late := Label3D.new()
+	const Overhead := preload("res://scripts/overhead_text.gd")
+	var late := Overhead.new()
 	course.add_child(late)
-	late.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	late.layers = 4
+	late.text = "!"
 	late.hide()
 	await process_frame
-	diagnostics_ok = diagnostics_ok and late.layers == 0
+	diagnostics_ok = diagnostics_ok and late.label == null
 	await _click(debug)
-	diagnostics_ok = diagnostics_ok and late.layers == 4 and not late.visible
-	diagnostics_ok = diagnostics_ok and overhead.all(func(label): return label.layers != 0)
+	var anchors := get_nodes_in_group(Overhead.GROUP)
+	diagnostics_ok = diagnostics_ok and anchors.size() > 1 and anchors.all(func(a): return a.label != null)
+	diagnostics_ok = diagnostics_ok and late.label.text == "!" and not late.label.is_visible_in_tree()
+	var live_anchor := Overhead.new()
+	course.add_child(live_anchor)
+	live_anchor.font_size = 55
+	await process_frame
+	live_anchor.text = "?"
+	diagnostics_ok = diagnostics_ok and live_anchor.label.font_size == 55 and live_anchor.label.text == "?"
 	await _click(debug)
-	late.show()
-	diagnostics_ok = diagnostics_ok and late.layers == 0
+	diagnostics_ok = diagnostics_ok and prompt.get_parent().visible and live_anchor.label == null
+	diagnostics_ok = diagnostics_ok and anchors.all(func(a): return a.label == null)
+	diagnostics_ok = diagnostics_ok and entry.find_children("*", "Label3D", true, false).size() == fixed.size()
 	late.queue_free()
+	live_anchor.queue_free()
 	var forces := menu.get_node("ForceDebug") as Control
 	var toggle := menu.find_child("Forces", true, false) as Button
 	var forces_ok := not forces.visible
@@ -129,7 +151,11 @@ func _run() -> void:
 		for frame in 4:
 			await process_frame
 		diagnostics_ok = diagnostics_ok and stats.text.contains("Near" if code == "en" else "近距")
+		var details := stats.get_tooltip()
+		diagnostics_ok = diagnostics_ok and details.contains("L0") and details.contains("L4")
+		diagnostics_ok = diagnostics_ok and details.contains("Selected" if code == "en" else "重选")
 		diagnostics_ok = diagnostics_ok and performance.text.contains("XYZ")
+		diagnostics_ok = diagnostics_ok and performance.text.contains("VRAM" if code == "en" else "显存")
 		diagnostics_ok = diagnostics_ok and performance.text.contains("View" if code == "en" else "视角")
 		diagnostics_ok = diagnostics_ok and performance.text.contains("Mist" if code == "en" else "薄雾")
 		layout_ok = layout_ok and root.get_visible_rect().encloses(panel.get_global_rect())
@@ -188,9 +214,10 @@ func _run() -> void:
 	await physics_frame
 	ok = ok and state.form_id == "water" and not paused and is_equal_approx(pressure.value, target)
 	ok = ok and is_equal_approx(state.body.get_node("Slime").configured_pressure(), target)
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	ok = ok and not paused and course.get_node("InventoryHUD/InventoryMenu").visible and not menu.get_node("Overlay").visible
-	await _key(KEY_B)
+	diagnostics_ok = diagnostics_ok and not island.activity.audit
+	await _key(KEY_TAB)
 	diagnostics_ok = diagnostics_ok and performance.is_visible_in_tree()
 	print("PASS_persistent_performance=", diagnostics_ok)
 	ok = ok and diagnostics_ok
@@ -205,6 +232,8 @@ func _run() -> void:
 	for i in 50:
 		await physics_frame
 	var before: Vector3 = state.body.body_center()
+	# This assertion measures camera-right travel along world X.
+	course.camera.reset_orbit()
 	Input.action_press("move_right")
 	Input.action_press("jump")
 	for i in 30:
@@ -217,6 +246,36 @@ func _run() -> void:
 	var delta: Vector3 = state.body.body_center() - before
 	print("GM movement=", delta)
 	ok = ok and delta.x > 0.1 and delta.y > 0.1 and menu.get_node("Overlay").visible
+	await _click(menu.get_node("%ShowPhysics"))
+	await _click(menu.find_child("MotionPanel", true, false))
+	var editor: PanelContainer = menu._motion_page
+	var motion_ok := editor.is_visible_in_tree() and root.get_visible_rect().encloses(editor.get_global_rect())
+	for size_id in ["small", "standard", "large"]:
+		editor._fields[size_id + "_charge"].value = 0.52
+	await _click(editor._combat)
+	motion_ok = motion_ok and editor._fields.small_pounce_charge.is_visible_in_tree() \
+			and not editor._fields.small_charge.is_visible_in_tree() and root.get_visible_rect().encloses(editor.get_global_rect())
+	for size_id in ["small", "standard", "large"]:
+		editor._fields[size_id + "_pounce_charge"].value = 0.43
+		editor._fields[size_id + "_guard_wave"].value = 137
+	var cage: Node = state.body.get_node("Slime")
+	motion_ok = motion_ok and is_equal_approx(cage.ground_motion.guard_wave, 1.37)
+	motion_ok = motion_ok and is_equal_approx(cage.ground_motion.charge, 0.52)
+	await _click(editor.find_child("Save", true, false))
+	var motion_config := ConfigFile.new()
+	motion_ok = motion_ok and motion_config.load(path) == OK \
+			and is_equal_approx(motion_config.get_value("volume_motion", "standard_charge"), 0.52)
+	await _click(editor.find_child("Defaults", true, false))
+	motion_ok = motion_ok and is_equal_approx(state.volume_motion.standard.charge, 0.65)
+	motion_ok = motion_ok and is_equal_approx(state.volume_motion.standard.guard_wave, 1.0)
+	editor._load_values(true)
+	motion_ok = motion_ok and is_equal_approx(cage.ground_motion.pounce_charge, 0.43) \
+			and is_equal_approx(cage.ground_motion.guard_wave, 1.37)
+	await _click(editor._movement)
+	motion_ok = motion_ok and is_equal_approx(cage.ground_motion.charge, 0.52)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	print("PASS_motion_editor=", motion_ok)
+	ok = ok and motion_ok
 	await _key(KEY_F3)
 	print("PASS_water_menu=", ok and not paused)
 	quit(0 if ok and not paused else 1)

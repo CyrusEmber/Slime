@@ -47,6 +47,7 @@ func _run() -> void:
 func _play() -> void:
 	seed(2485)
 	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	entry.get_node("Islet").pilgrim_armor = true
 	root.add_child(entry)
 	current_scene = entry
 	var island := entry.get_node("Islet")
@@ -70,6 +71,10 @@ func _play() -> void:
 		return
 	var knight := island.course.get_node("Hero1") as Node3D
 	var kiln := island.course.get_node("Kiln") as Node3D
+	# The renderer can be ready before the streamed knight has settled its
+	# initial pose. Compare exact transforms only after that startup phase.
+	for tick in 45:
+		await physics_frame
 	var home := knight.global_transform
 	var hearth := kiln.global_transform
 	var spectrum := start.selected

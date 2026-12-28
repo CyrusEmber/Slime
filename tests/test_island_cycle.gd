@@ -30,10 +30,10 @@ func _run() -> void:
 	print("PASS_island_mobility=", mobility)
 	var cycle := await _kiln_trip(course, origin)
 	var state: Node3D = course.player_state
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	var inventory: bool = not paused and course.get_node("InventoryHUD/InventoryMenu").visible
 	inventory = inventory and not slime.anchor_crawl_enabled
-	await _key(KEY_B)
+	await _key(KEY_TAB)
 	if paused:
 		quit(1)
 		return

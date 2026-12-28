@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 ## Exercise the editor preflight and compare the mounted fit to live import.
 const Hero := preload("res://scripts/hero1.gd")
 const Loader := preload("res://scripts/gen/pilgrim_load.gd")
@@ -11,7 +11,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	if not Files.prepare_for_play():
-		quit(1)
+		_case_done(1)
 		return
 	var loader := Loader.new()
 	loader.begin()
@@ -19,7 +19,7 @@ func _run() -> void:
 		await process_frame
 	var data := loader.take()
 	if not loader.preassembled:
-		quit(1)
+		_case_done(1)
 		return
 	var parts := {}
 	for id in Files.SOURCES:
@@ -49,7 +49,7 @@ func _run() -> void:
 	baked.free()
 	original.free()
 	print("PASS_hero1_prebuilt=", valid)
-	quit(0 if valid else 1)
+	_case_done(0 if valid else 1)
 
 
 func _match(source: Node3D, fitted: Node3D, skip: Node) -> bool:

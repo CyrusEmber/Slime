@@ -1,0 +1,2 @@
+## Decisions
+Use the wet film's deterministic cell seed and cycle as the event identity. The falling pass anticipates the next event. The wet film and three fragments evaluate that same event after contact. Keep the existing bounded camera cache and expose its planes to both particle passes. No world collision texture. PCG supplies ground triangles. Weather cover, walkway and stone footprints route exceptional cells to physics.

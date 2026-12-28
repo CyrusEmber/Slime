@@ -5,6 +5,11 @@ const Rig := preload("res://scripts/render/islet_sunset.gd")
 var failed := false
 
 
+class ShadowSubject extends Node3D:
+	func body_center() -> Vector3:
+		return global_position
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -115,6 +120,27 @@ func _run() -> void:
 	fixtures[0].hide()
 	rig._update_local_shadows()
 	_check("hidden_releases", not fixtures[0].shadow_enabled and fixtures[2].shadow_enabled)
+	var room := OmniLight3D.new()
+	room.position.z = -11.0
+	room.omni_range = 1.0
+	room.add_to_group(&"room_shadow_candidates")
+	view.add_child(room)
+	fixtures.append(room)
+	var subject := ShadowSubject.new()
+	view.add_child(subject)
+	subject.position = room.position
+	rig.shadow_subject = subject
+	rig._update_local_shadows()
+	_check("player_shadow_priority", room.shadow_enabled and fixtures.filter(shadowed).size() == 2)
+	subject.free()
+	rig._sheltered_camera = camera
+	rig._update_local_shadows()
+	_check("shelter_budget", room.shadow_enabled and fixtures.filter(shadowed).size() == 2)
+	camera.rotation.y = PI
+	rig._update_local_shadows()
+	_check("room_turn_releases", not room.shadow_enabled and room.light_energy == 1.0)
+	camera.rotation.y = 0
+	rig._update_local_shadows()
 	_choose(scale, 2)
 	_check("internal_resolution", view.size == Vector2i(3840, 2160) and scale.text.contains("2560×1440")
 			and is_equal_approx(view.scaling_3d_scale, 2.0 / 3.0))
@@ -126,6 +152,7 @@ func _run() -> void:
 	_check("local_off", not fixtures.any(shadowed))
 	_check("shadows_off", not sun.shadow_enabled and view.msaa_3d == Viewport.MSAA_2X)
 	_choose(shadows, Rig.Shadows.LOW)
+	_check("low_local", fixtures.filter(shadowed) == [room])
 	_check("sun_resume", denoise.disabled != supported and denoise.selected == 1)
 	_check("low_shadows", sun.shadow_enabled and sun.directional_shadow_max_distance == 18.0
 			and is_equal_approx(sun.directional_shadow_split_1 * sun.directional_shadow_max_distance, 8.1))

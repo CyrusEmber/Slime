@@ -1,0 +1,3 @@
+- [x] Route celestial attachments through the HDR scene.
+- [x] Compare crossing, full submersion and air against the baseline.
+- [x] Verify lighting and gel depth.

@@ -49,7 +49,6 @@ func _run() -> void:
 	root.add_child(game)
 	current_scene = game
 	await physics_frame
-	# PropLod picks the shadow caster in the render loop.
 	await process_frame
 	await process_frame
 	var island := game.get_node("Islet")
@@ -67,7 +66,7 @@ func _run() -> void:
 	var directions := island.find_children("*", "DirectionalLight3D", true, false)
 	var bounce := island.get_node_or_null("WestTerrace/Hero1/ArmorBounce") as DirectionalLight3D
 	var fill_energy := bounce.light_energy if bounce else 0.0
-	_check("vegetation_shadow_light", island.get_node("PropLod")._sun == rig._sun)
+	_check("vegetation_shadow_light", rig._sun.shadow_enabled and directions.filter(func(light: Node) -> bool: return light.shadow_enabled) == [rig._sun])
 	clock.strike(listener + far_point)
 	var normal_energy: float = rig._sun.light_energy
 	var normal_arc: float = effects._arc.get_shader_parameter("pulse")
@@ -103,11 +102,26 @@ func _run() -> void:
 	clock.publish()
 	_check("sleet_layers", clock.precipitation._rain.visible and clock.precipitation._snow.visible
 			and clock.state.wetness > 0 and clock.state.cover > 0)
+	var rain: MultiMesh = clock.precipitation._rain.multimesh
+	var snow: MultiMesh = clock.precipitation._snow.multimesh
+	var ledger: RefCounted = island.activity.particles
+	_check("full_sleet", rain.visible_instance_count == clock.precipitation.PARTICLES
+			and snow.visible_instance_count == clock.precipitation.PARTICLES)
+	ledger.configure(16384)
+	_check("sleet_budget", ledger.requested > ledger.limit and ledger.used == ledger.limit
+			and mini(rain.visible_instance_count, snow.visible_instance_count) >= 4000)
+	var prior: Dictionary = clock.precipitation.snapshot()
+	ledger.configure(64)
+	_check("pressure", ledger.used <= ledger.limit and clock.precipitation.snapshot() == prior)
+	ledger.configure(island.activity.profile.particle_limit)
 	clock.change({}, 0, "blizzard")
 	clock.advance(1.0)
 	clock.publish()
 	_check("blizzard_layers", not clock.precipitation._rain.visible and clock.precipitation._snow.visible
 			and clock.precipitation._tail == 0 and clock.state.cover > 0 and effects.mist.visible)
+	_check("snow_restored", rain.visible_instance_count == 0
+			and snow.visible_instance_count == clock.precipitation.PARTICLES
+			and clock.precipitation._impacts.multimesh.visible_instance_count == 0)
 	clock.strike(listener + far_point)
 	var old: RefCounted = clock.state
 	game.free()

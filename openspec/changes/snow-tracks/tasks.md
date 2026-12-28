@@ -1,0 +1,3 @@
+- [x] Share player and AI contact events with snow.
+- [x] Render and age tracks only on retained snow.
+- [x] Verify geometry, airborne gaps, weather transitions and paired captures.

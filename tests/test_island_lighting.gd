@@ -16,6 +16,8 @@ func _check(label: String, ok: bool) -> void:
 
 
 func _run() -> void:
+	_check_sand_shader()
+	_check_ground_shadows()
 	var gpu := RenderingServer.get_rendering_device() != null
 	if gpu:
 		root.mode = Window.MODE_WINDOWED
@@ -95,6 +97,8 @@ func _check_day(island: Node, rig: Node) -> void:
 	island.set_weather("rainy")
 	_check("eclipse_clouds", sun.light_energy > rig._profile.key_energy * 1.06 * 0.65
 			and rig.sky_material.get_shader_parameter("eclipse_gain").z > gain.z)
+	_check("corona_before_water", fx.filaments.render_priority == Material.RENDER_PRIORITY_MIN
+			and fx.haze.render_priority == Material.RENDER_PRIORITY_MIN)
 	_check("filament_clouds", fx.filaments.get_shader_parameter("celestial")
 			and fx.filaments.get_shader_parameter("cover") == fx.haze.get_shader_parameter("cover")
 			and fx.filaments.get_shader_parameter("horizon_fade") == fx.haze.get_shader_parameter("horizon_fade"))
@@ -119,6 +123,15 @@ func _check_day(island: Node, rig: Node) -> void:
 	_check("moonless_rain", clock.hour() == 0.0 and is_zero_approx(sun.light_energy)
 			and rig._environment.ambient_light_energy > 0.0)
 	_check("rain_volume", rig._environment.volumetric_fog_enabled and rig._cloud_strength == 0.0)
+	_check("night_sky_only", sun.sky_mode == DirectionalLight3D.SKY_MODE_SKY_ONLY
+			and sun.shadow_enabled and is_equal_approx(sun.light_angular_distance, 2.8))
+	clock.strike(eye + Vector3.UP * 20.0)
+	_check("night_flash_key", sun.light_energy > 0.0 and sun.shadow_enabled
+			and sun.sky_mode == DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY)
+	clock.advance(0.5)
+	clock.publish()
+	_check("night_flash_ended", sun.light_energy == 0.0
+			and sun.sky_mode == DirectionalLight3D.SKY_MODE_SKY_ONLY)
 	island.set_weather("sunset")
 	_check("clear_volume_off", not rig._environment.volumetric_fog_enabled)
 	rig.set_shadows(preload("res://scripts/render/islet_sunset.gd").Shadows.OFF)
@@ -128,6 +141,7 @@ func _check_day(island: Node, rig: Node) -> void:
 				and rig._environment.ambient_light_energy > 0.0 and not sun.shadow_enabled
 				and is_zero_approx(rig._cloud_strength))
 	clock.set_review_hour(18.0)
+	_check("day_key_restored", sun.sky_mode == DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY)
 	_check("sky_seek", rig.sky_material.get_shader_parameter("sun_transmission") == transmission
 			and rig.cloud_phase.is_equal_approx(phase + (clock.state.drift - start_drift) * 0.032))
 	_check("sunset_anchor", evening.is_equal_approx(rig.sun_direction())
@@ -161,6 +175,54 @@ func _check_rain_at_night(island: Node, rig: Node) -> void:
 					and ambient.is_finite() and ambient.length() > 0 and not rig._sun.shadow_enabled)
 
 
+func _check_ground_shadows() -> void:
+	var code := preload("res://assets/shaders/environment/valley_ground.gdshader").code
+	var cut := code.find("outside_shore_mirror(", code.find("void fragment()"))
+	var discard_at := code.find("discard;", cut)
+	var guard := code.find("if (!IN_SHADOW_PASS) {")
+	_check("ground_shadow_clip", cut >= 0 and discard_at > cut and guard > discard_at
+			and code.count("discard;") == 1 and code.count("IN_SHADOW_PASS") == 1)
+	_check("ground_shadow_depth_only", guard > 0 and guard < code.find("vec3 plane =")
+			and guard < code.find("snow_imprint(") and guard < code.find("rain_film("))
+
+
+func _check_sand_shader() -> void:
+	var view := preload("res://scripts/environment/crest_camera.gd").new()
+	var sand := ShaderMaterial.new()
+	var base := preload("res://assets/shaders/environment/islet_sand.gdshader")
+	sand.shader = base
+	var bark := ShaderMaterial.new()
+	var bark_base := preload("res://assets/shaders/environment/beach_bark.gdshader")
+	bark.shader = bark_base
+	view.shore_materials.assign([sand, bark])
+	var source := base.code
+	_check("sand_contact_baked", source.contains("texture(sand_contact,")
+			and not source.contains("patch_count") and not source.contains("stone_count"))
+	var guard := source.find("#ifdef SHORE_MIRROR_CLIP", source.find("void fragment()"))
+	var clip := source.find("discard;")
+	_check("sand_discard_guard", guard >= 0 and clip > guard and clip < source.find("#endif", guard)
+			and source.count("discard") == 1 and not source.contains("#define SHORE_MIRROR_CLIP"))
+	var bark_guard := bark_base.code.find("#ifdef SHORE_MIRROR_CLIP", bark_base.code.find("void fragment()"))
+	var bark_cut := bark_base.code.find("discard;")
+	_check("bark_discard_guard", bark_guard >= 0 and bark_cut > bark_guard
+			and bark_cut < bark_base.code.find("#endif", bark_guard) and bark_base.code.count("discard;") == 1)
+	view.set_shore_clip(false)
+	_check("sand_default", sand.shader == base and bark.shader == bark_base and view._shore_mirror.is_empty())
+	view.set_shore_clip(true)
+	var mirror := sand.shader
+	var bark_mirror := bark.shader
+	_check("sand_clip_variant", mirror.code == "#define SHORE_MIRROR_CLIP\n" + source)
+	_check("bark_clip_variant", bark_mirror.code == "#define SHORE_MIRROR_CLIP\n" + bark_base.code)
+	view.set_shore_clip(false)
+	_check("sand_restore", sand.shader == base and bark.shader == bark_base)
+	view.set_shore_clip(true)
+	_check("sand_cached", sand.shader == mirror and bark.shader == bark_mirror)
+	# setup() normally parents both meshes.
+	view._quad.free()
+	view._line.free()
+	view.free()
+
+
 func _check_shore(island: Node, sun: DirectionalLight3D) -> void:
 	var shots := {}
 	for shot in island.camera_settings.shots:
@@ -186,16 +248,25 @@ func _check_shore(island: Node, sun: DirectionalLight3D) -> void:
 	var sea := island.get_node("Water/Sea")
 	var controls: Dictionary = sea.crest_preview.tuning.camera
 	var mirror_layer := preload("res://scripts/environment/island_props.gd").SHORE_MASK
+	var sand: ShaderMaterial = sea.sand_material
+	var base := sand.shader
+	var contacts = sand.get_shader_parameter("beach_contacts")
+	var baked := sand.get_shader_parameter("sand_contact") as Texture2D
 	controls.mirror = 1.0
 	await _frame()
 	var mirror: Camera3D = sea._camera._mirror
 	_check("shore_mirror", mirror != null and mirror.cull_mask == mirror_layer
 			and (island.camera.cull_mask & mirror_layer) == 0
 			and is_equal_approx(mirror.global_position.y, -island.camera.global_position.y))
+	_check("sand_mirror_on", sand.shader != base and contacts != null
+			and sand.get_shader_parameter("beach_contacts") == contacts
+			and baked != null and sand.get_shader_parameter("sand_contact") == baked)
 	await _check_mirror_plane(sea, island.camera)
 	controls.mirror = 0.0
 	island.aim_camera(shots.beach)
 	var beach := await _frame()
+	_check("sand_mirror_off", sand.shader == base and sand.get_shader_parameter("beach_contacts") == contacts
+			and baked != null and sand.get_shader_parameter("sand_contact") == baked)
 	if beach == null:
 		return
 	# Adjacent rows across the exposed inner bank, clear of foliage and cast shadows.
@@ -266,17 +337,26 @@ func _check_mirror_reuse(sea: Node, camera: Camera3D, controls: Dictionary) -> v
 	var size := target.size
 	var eye := camera.global_transform
 	var fov := camera.fov
+	var clipped: Shader = sea.sand_material.shader
+	var bark: ShaderMaterial = sea.get_parent().get_parent()._material_library.get_material("beach_bark")
+	var bark_clipped := bark.shader
 	controls.mirror = 2.0
-	for step: String in ["enable", "reuse", "refresh", "move", "fov", "wave", "cross", "off", "resume"]:
+	for step: String in ["enable", "reuse", "refresh", "move", "fov", "wave", "cross", "wrong_side", "off", "resume"]:
 		match step:
 			"move": camera.position.x += 0.02
 			"fov": camera.fov -= 1.0
 			"wave": controls.surface_y += 0.025
 			"cross": controls.surface_y = camera.global_position.y - 0.02
-			"off": controls.mirror = 0.0
+			"wrong_side": controls.side = 2
+			"off":
+				controls.side = 0
+				controls.mirror = 0.0
 			"resume": controls.mirror = 2.0
 		sea._camera.update_view(camera, controls, sea._sun, sea.crest_preview.volume_absorption)
-		var refresh := step != "reuse" and step != "off"
+		var active := step != "off" and step != "wrong_side"
+		_check("sand_eco_" + step, sea.sand_material.shader == (clipped if active else sea._camera._shore_base[sea.sand_material]))
+		_check("bark_eco_" + step, bark.shader == (bark_clipped if active else sea._camera._shore_base[bark]))
+		var refresh := active and step != "reuse"
 		var expected := SubViewport.UPDATE_ONCE if refresh else SubViewport.UPDATE_DISABLED
 		_check("mirror_eco_" + step, target.render_target_update_mode == expected and target.size == size)
 		if step == "cross":

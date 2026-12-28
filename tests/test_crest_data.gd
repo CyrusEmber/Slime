@@ -6,6 +6,12 @@ const WAKES := "Samples~/Wakes/Prefabs/Wakes_Scene.prefab"
 var failed := false
 
 
+# Keep an unspecialized GPU reference for the wake and cascade replay.
+class GenericFields extends Simulation:
+	func _bind_field(list: int, _key: int) -> void:
+		_bind(list, 1)
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -47,9 +53,11 @@ func _run() -> void:
 	_check_water_visibility()
 	_check_queries()
 	if DisplayServer.get_name() != "headless":
+		_check_surface_storage(island)
 		_check_island_spectrum(island)
 		_check_quiet(island)
 		_check_wake_tiles(island)
+		_check_foam_schedule(island)
 	if OS.get_cmdline_user_args().has("--island-only"):
 		print("ISLAND_RUNTIME_PASS ", not failed)
 		quit(int(failed))
@@ -293,6 +301,17 @@ func _check_contact_bindings(island: Dictionary) -> void:
 		_check(settings._MaximumBuoyancyForce == INF and source._MaximumBuoyancyForce == "Infinity",
 				"Unbounded lift is numeric without changing imported data")
 	var box := Floating.settings(island.floating_box)
+	var layout := Floating.settings(island.floating).probe_layout as Floating.ProbeLayout
+	var weight := 0.0
+	for probe in island.floating._Probes:
+		weight += probe._Weight
+	var exact: bool = layout.weight == weight and layout.offsets.size() == island.floating._Probes.size()
+	for i in island.floating._Probes.size():
+		var probe: Dictionary = island.floating._Probes[i]
+		var p: Dictionary = probe._Position
+		exact = exact and layout.offsets[i] == Vector3(p.x / 5.0, p.y, -p.z / 12.0) \
+				and layout.shares[i] == probe._Weight / weight
+	_check(exact, "Precomputed probe positions and weights equal the original calculation")
 	_check(box._MaximumBuoyancyForce == 100.0, "Preserve finite lift limits")
 	var hull := RigidBody3D.new()
 	var keys := {Preview.probe_key(hull, Floating.LENGTH_PROBE): true}
@@ -340,6 +359,64 @@ func _check_water_visibility() -> void:
 	_check(probe._cadence(frame) == 1, "Expired depth sample cannot confirm occlusion")
 	probe._accept(Visibility.HIDDEN, -1)
 	_check(probe._cadence(frame) == 1, "Previous camera cannot confirm occlusion")
+
+
+func _check_query_parity() -> void:
+	const Preview := preload("res://scripts/environment/crest_preview.gd")
+	var native := Preview.new()
+	if not native._water_query:
+		_check(OS.get_environment("SLIME_REQUIRE_NATIVE_WATER_QUERIES") != "1", "Native water queries available")
+		return
+	var reference := Preview.new()
+	reference._water_query = null
+	var near := Node3D.new()
+	var far := RigidBody3D.new()
+	var sound := Node3D.new()
+	for preview in [reference, native]:
+		preview._texel = 0.03125
+		preview._max_slice = 6
+		preview.sample_fields(near, Vector2(-3.7, 1.2), 0.25)
+		preview.sample_fields(far, Vector2.LEFT, 0.01)
+		preview.sample_fields(far, Vector2.ZERO, 0.1, 0)
+		preview.mark_local(far, Preview.FAR_SECONDS)
+		preview.sample_fields(near, Vector2.ONE, 8.0, 1)
+		preview.sound_sample(sound, Vector2.RIGHT)
+	var tick := 0
+	for now in [0.11, 0.11001, 0.21, 0.43]:
+		tick += 1
+		native._time = now
+		reference._time = now
+		var a := reference._query_batch()
+		var b := native._query_batch()
+		var positions := reference._query_positions(a)
+		_check(a.keys() == b.keys() and positions == native._query_positions(b) and a == b,
+				"Native submission preserves probe order, slices and snapshots")
+		var values := PackedFloat32Array()
+		values.resize(positions.size() * (Simulation.NATIVE_BYTES >> 2))
+		for i in values.size():
+			values[i] = sin(i * 0.37 + tick) * 0.2
+		var bytes := values.to_byte_array()
+		native._readback_id = Preview.MAX_READBACKS
+		native._receive(bytes, b, tick, 0, positions.size())
+		_check(a == b, "Expired readback leaves the snapshot untouched")
+		_check(native._decode_queries(bytes.slice(1), b, tick).is_empty()
+				and native._decode_queries(bytes.slice(Simulation.NATIVE_BYTES), b, tick).is_empty()
+				and a == b, "Reject partial or missing GPU records before decoding")
+		var slow := reference._decode_queries(bytes, a, tick)
+		var fast := native._decode_queries(bytes, b, tick)
+		_check(slow == fast, "Native layers, normals and slopes match script")
+		if tick == 4:
+			reference._forget(near.get_instance_id())
+			native._forget(near.get_instance_id())
+		reference._accept(slow)
+		native._accept(fast)
+		_check(reference._samples == native._samples and reference.rejected == native.rejected,
+				"Native velocities and stale result filtering match script")
+	_check(native.rejected > 0 and native.local_observations == reference.local_observations,
+			"Stale probe and remote cadence exercised")
+	near.free()
+	far.free()
+	sound.free()
 
 
 func _check_center_schedule() -> void:
@@ -453,6 +530,7 @@ func _check_queries() -> void:
 	_check(not preview._can_defer(hidden, false, camera), "Refresh passive water after two ticks")
 	_check(not preview._can_defer(1, false, camera), "Near water always refreshes")
 	_check_center_schedule()
+	_check_query_parity()
 	preview._requests[id].body = id
 	preview._time = 0.0
 	preview._deferred_time = 0.0
@@ -507,6 +585,36 @@ func _check_queries() -> void:
 	owner.free()
 
 
+func _check_surface_storage(profile: Dictionary) -> void:
+	for spatial in [false, true]:
+		var data := Data.new()
+		_check(data.configure_island(profile), "Surface profile")
+		data.layers[Data.SHADOW]._Enabled = int(spatial)
+		data.layers[Data.CLIP]._Enabled = int(spatial)
+		var sim := Simulation.new()
+		# Exercise temporary bindings on the local device without sharing a live viewport.
+		sim._shore_bytes = 65536
+		if not sim.start(data):
+			_check(false, "Surface setup")
+			sim.close()
+			return
+		var textures := sim.create_surface()
+		_check(textures.size() == 6, "Surface textures")
+		for i in [1, 2, 3]:
+			var format := sim._rd.texture_get_format(textures[i])
+			var side: int = data.layers[Data.WAVES].size_px if spatial else 1
+			_check(format.width == side and format.height == side and format.array_layers == data.slices,
+					"Material storage %d" % i)
+		var base := sim.buffer_bytes
+		for cycle in 2:
+			_check(sim._prepare_shore() and sim._prepare_shore(), "Acquire shoreline scratch")
+			_check(sim.buffer_bytes == base + sim._shore_bytes, "Reuse shoreline scratch")
+			var binding := sim._shore_set
+			sim._release_shore()
+			_check(sim.buffer_bytes == base and not sim._rd.uniform_set_is_valid(binding), "Release shoreline scratch")
+		sim.close()
+
+
 func _check_island_spectrum(profile: Dictionary) -> void:
 	var settings := profile.duplicate(true)
 	var points := PackedVector4Array([Vector4.ZERO, Vector4(1.25, 2.75, 0, 0)])
@@ -533,7 +641,7 @@ func _check_wake_tiles(profile: Dictionary) -> void:
 	var settings := profile.duplicate(true)
 	settings.renderer._FlowLod._Enabled = 1
 	settings.renderer._DepthLod._Enabled = 1
-	var dense := Simulation.new()
+	var dense := GenericFields.new()
 	var tiled := Simulation.new()
 	for sim in [dense, tiled]:
 		var data := Data.new()
@@ -545,6 +653,8 @@ func _check_wake_tiles(profile: Dictionary) -> void:
 		sim.constants.DepthLod = Vector4(-2, 0, 0, 0)
 		sim.constants.FlowLod = Vector4(1.25, -0.25, 0, 0)
 	_check(dense._wake_tiles == 0 and tiled._wake_tiles == 9 * 48 * 48, "Wake tile layout")
+	for key in [0, Data.DYNAMIC, Data.WAVES]:
+		_check(tiled._field_pipelines.has(key), "Missing field pipeline %d" % key)
 	var points := PackedVector4Array()
 	for x in [-0.34, 0.0, 0.32, 0.35, 0.66, 0.68, 1.0, 20.0]:
 		points.append(Vector4(x, 0, 0, 0))
@@ -567,7 +677,7 @@ func _check_wake_tiles(profile: Dictionary) -> void:
 			_check(false, "Wake replay readback")
 			break
 		for i in points.size():
-			for key in ["DynamicWavesLod", "AnimatedWavesLod", "after_animated", "FoamLod"]:
+			for key in ["DepthLod", "DynamicWavesLod", "AnimatedWavesLod", "after_animated", "FoamLod"]:
 				var value: Vector4 = actual[i][key]
 				_check(value.is_equal_approx(reference[i][key]), "%s at tick %d point %d" % [key, tick, i])
 		if tick == 5:
@@ -578,6 +688,38 @@ func _check_wake_tiles(profile: Dictionary) -> void:
 			_check((tiled._before[363 + Data.DYNAMIC].z == 0) == (tick == 21), "Dense source transition")
 	dense.close()
 	tiled.close()
+
+
+func _check_foam_schedule(profile: Dictionary) -> void:
+	# Identical wake tiling. Seed a nonzero field, then alternate held and
+	# advancing frames, including a grid move and an explicit override.
+	var reference := Simulation.new()
+	var scheduled := Simulation.new()
+	reference.schedule_foam = false
+	var points := PackedVector4Array([Vector4.ZERO, Vector4(1, 0, 0, 0), Vector4(20, 0, 0, 0)])
+	for sim in [reference, scheduled]:
+		var data := Data.new()
+		if not data.configure_island(profile) or not sim.start(data):
+			_check(false, "Foam schedule setup")
+			reference.close()
+			scheduled.close()
+			return
+	for tick in 12:
+		var center := Vector2.ZERO if tick < 6 else Vector2(4, 0)
+		for sim in [reference, scheduled]:
+			sim.constants.FoamLod = Vector4(0, 0.75, 0, 0) if tick in [0, 8] else Vector4.ZERO
+			_check(sim.submit(1.0 / 60, center, 4.0, points), "Foam schedule submit")
+		var expected := reference.fetch()
+		var actual := scheduled.fetch()
+		if expected.size() != points.size() or actual.size() != points.size():
+			_check(false, "Foam schedule readback")
+			break
+		_check(expected[0].FoamLod.x > 0.0, "Foam replay must exercise nonzero history")
+		for i in points.size():
+			var foam: Vector4 = actual[i].FoamLod
+			_check(foam.is_equal_approx(expected[i].FoamLod), "Foam schedule tick %d point %d" % [tick, i])
+	reference.close()
+	scheduled.close()
 
 
 func _check_quiet(profile: Dictionary) -> void:

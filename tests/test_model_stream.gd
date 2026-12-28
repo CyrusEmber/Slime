@@ -10,9 +10,12 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	scheduler.name = "WorldLoad"
 	root.add_child(scheduler)
 	scheduler.set_process(false)
-	var passed: bool = await _exercise()
+	var passed: bool = await _budget()
+	if passed:
+		passed = await _exercise()
 	scheduler.free()
 	print("PASS_model_stream=", passed)
 	quit(0 if passed else 1)
@@ -23,6 +26,76 @@ func _model(x: float) -> Scheduler.ModelStream.Ticket:
 	anchor.position.x = x
 	root.add_child(anchor)
 	return scheduler.register_model(anchor, MODEL)
+
+
+## A slow, indivisible task must not start another queue with a fresh allowance.
+func _budget() -> bool:
+	scheduler.landing = Vector3.ZERO
+	await process_frame
+	var calls := []
+	var actors := [Node3D.new(), Node3D.new()]
+	var host := Node3D.new()
+	root.add_child(host)
+	for actor in actors:
+		root.add_child(actor)
+	actors[1].position.x = 500
+	scheduler.queue_setup(func():
+		calls.append("setup")
+		OS.delay_usec(Scheduler.BATCH_USEC + 1000))
+	scheduler.queue_actor(actors[0], calls.append.bind("actor"))
+	scheduler.queue_actor(actors[1], calls.append.bind("far"))
+	scheduler.queue_landmark(host, AABB(), func():
+		calls.append("landmark")
+		OS.delay_usec(Scheduler.BATCH_USEC + 1000))
+	scheduler.queue_detail(Vector2.ZERO, calls.append.bind("detail"))
+	if not calls.is_empty() or scheduler.entry_ready() or scheduler.entry_ready() or calls != ["setup"]:
+		return false
+	const Overhead := preload("res://scripts/overhead_text.gd")
+	var marker := Overhead.new()
+	root.add_child(marker)
+	if marker.label:
+		return false
+	root.set_meta(Overhead.ENABLED, true)
+	marker.request_debug(root)
+	if marker.label or scheduler.entry_ready() or marker.label:
+		return false
+	var ticket := _model(1)
+	ticket.prepared = {"resource": BoxMesh.new()}
+	if scheduler.entry_ready() or ticket.visual:
+		return false
+	# Even immediate neighbors and visible landmarks must wait.
+	if scheduler._commit_nearby(Vector2.ZERO, Vector2.ZERO) or calls != ["setup"]:
+		return false
+	for i in 5:
+		await process_frame
+		if scheduler.entry_ready():
+			break
+		if calls.has("landmark") and calls.has("detail"):
+			return false
+	if not ticket.visual or calls != ["setup", "actor", "landmark", "detail"] or scheduler._actors.size() != 1:
+		return false
+	if not marker.label:
+		return false
+	root.remove_meta(Overhead.ENABLED)
+	marker.request_debug(root)
+	if marker.label:
+		return false
+	# Switching off while creation is pending must cancel the queued label.
+	root.set_meta(Overhead.ENABLED, true)
+	marker.request_debug(root)
+	root.remove_meta(Overhead.ENABLED)
+	marker.request_debug(root)
+	await process_frame
+	scheduler.landing = actors[1].position
+	if not scheduler.entry_ready() or not scheduler.entry_ready() or calls.count("far") != 1 or marker.label:
+		return false
+	marker.free()
+	ticket.anchor.free()
+	scheduler.models.update(Vector3.ZERO, Vector3.ZERO)
+	for actor in actors:
+		actor.free()
+	host.free()
+	return true
 
 
 func _exercise() -> bool:
