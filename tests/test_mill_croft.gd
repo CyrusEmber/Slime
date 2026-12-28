@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Croft := preload("res://scripts/pcg/mill_croft.gd")
 var room: Croft
@@ -52,15 +52,33 @@ func _collect() -> void:
 	await _wait(2)
 
 
-func _run() -> void:
+func _start_mill() -> void:
 	seed(2485)
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := current_scene if current_scene else _start_play()
 	island = entry.get_node("Islet")
 	state = island.course.player_state
 	bag = island.course.resources
 	room = island.valley_region.places[7].get_node("Croft")
+
+
+func _finish_mill() -> void:
+	if not batch_finished.is_valid():
+		unload_current_scene()
+		await _wait(5)
+	_case_done(0 if passed else 1)
+
+
+func _run() -> void:
+	var after_neighbors := current_scene != null
+	_start_mill()
+	if after_neighbors:
+		# The night attack can still be reported after the wake-up assertions.
+		# Let the alarm expire before starting the timed morning departure.
+		for tick in 900:
+			if room.guard.alarm == 0 and room.reaction == Croft.Reaction.CALM and room._asleep:
+				break
+			await physics_frame
+		_check(room.guard.alarm == 0 and room.reaction == Croft.Reaction.CALM and room._asleep, "quiet_before_work")
 	state.water_learned = true
 	island.weather.set_review_hour(9.0)
 	await _wait(300)
@@ -94,18 +112,22 @@ func _run() -> void:
 	Input.action_release("crawl")
 	_check(_point().x > 3.1 and room.guard.alarm == 0, "loaded_exit")
 	_check(is_zero_approx(island.camera.interior_weight), "outdoor_follow")
+	var arrival_ratio: float = state.volume_ratio
 	await _production()
+	_check(is_equal_approx(state.volume_ratio, island.course.colony.settings.player_revive_volume),
+			"fatal_revive_volume")
+	# Keep the delivery cargo, but restore the arrival size for the
+	# independent doorway, theft and guard-contact checks.
+	_check(state.resize(arrival_ratio), "arrival_size")
 	await _household()
-	unload_current_scene()
-	await _wait(5)
 	print("PASS_MILL_CROFT=", passed)
-	quit(0 if passed else 1)
+	await _finish_mill()
 
 
 func _production() -> void:
 	var family: Node3D = island.course.colony
 	var crops = family.garden.crops
-	var bed: Dictionary = crops.plant_plot(family.catalog.structures.mycelium_bed, family.garden._bed, false)
+	var bed: RefCounted = crops.plant_plot(family.catalog.structures.mycelium_bed, family.garden._bed, false)
 	var sample = room.supplies.mycelium
 	_check(not crops.mill_culture, "no_remote_unlock")
 	if sample not in bag.carried:
@@ -120,7 +142,7 @@ func _production() -> void:
 	bag.collect_item(sample)
 	await _wait(3)
 	_check(crops.mill_culture and sample in bag.carried, "delivery")
-	var future: Dictionary = crops.plant_plot(family.catalog.structures.mycelium_bed, family.garden._bed + Vector3.RIGHT * 2, false)
+	var future: RefCounted = crops.plant_plot(family.catalog.structures.mycelium_bed, family.garden._bed + Vector3.RIGHT * 2, false)
 	var before: float = bed.wait
 	crops.step(1.0)
 	_check(is_equal_approx(bed.wait, before - 2) and is_equal_approx(future.wait, future.duration - 2)
@@ -149,8 +171,13 @@ func _household() -> void:
 		_check(room.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(),
 				"visible_past_jamb_%d" % side)
 	await _place(Vector3(0, 0.55, 3.25))
-	await _walk("move_forward", 170, func(): return bag.reachable_pickup() == room.supplies.oatcake)
+	await _walk("move_forward", 170, func(): return _point().z < 0.35)
 	_check(_point().z < 0.35 and room.guard.alarm == 0.0, "door_entry")
+	# The oatcake is on the worktop at z = -1.15. Entering the room alone
+	# cannot put it within the 1.1 m reach of the player's centre.
+	await _walk("move_forward", 60, func(): return bag.reachable_pickup() == room.supplies.oatcake)
+	_check(bag.reachable_pickup() == room.supplies.oatcake and room.reaction == Croft.Reaction.CALM,
+			"worktop_reach")
 	await _collect()
 	_check(room.supplies.oatcake in bag.carried and room.reaction == Croft.Reaction.INVESTIGATE, "hear_theft")
 	_check(room.resident.ai.evaluate() == &"investigate", "investigate_score")

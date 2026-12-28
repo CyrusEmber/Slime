@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Animal := preload("res://scripts/ai/meadow_animal.gd")
 const FEET := ["front_l", "back_r", "front_r", "back_l"]
@@ -16,6 +16,12 @@ func _check(label: String, passed: bool) -> void:
 
 
 func _run() -> void:
+	if Animal.Queries.gait:
+		_compare_gait()
+	else:
+		_check("native_gait_available", OS.get_environment("SLIME_REQUIRE_ACTIVITY_STEPS") != "1")
+	if Animal.Queries.simulation:
+		_compare_leg_solvers()
 	for species in ["fawn", "red_fox"]:
 		for hz in [30, 60, 120]:
 			_trace(species, hz, Vector3.LEFT)
@@ -27,7 +33,72 @@ func _run() -> void:
 			_family(species, hz)
 			_pivot(species, hz, Vector3.LEFT)
 			_pivot(species, hz, Vector3.RIGHT)
-	quit(0 if _ok else 1)
+	_case_done(0 if _ok else 1)
+
+
+func _compare_gait() -> void:
+	var backend := Animal.Queries.gait
+	var terrain := func(point: Vector2, _radius: float): return 0.05 * sin(point.x + point.y)
+	for species in _recipes:
+		var first := Animal.new()
+		var second := Animal.new()
+		for actor in [first, second]:
+			root.add_child(actor)
+			actor.settle(species, _recipes, Vector3.ZERO, 5.0, terrain)
+		var a := first.pose.locomotion
+		var b := second.pose.locomotion
+		var at := Vector3.ZERO
+		var equal := true
+		for i in 180:
+			var previous := at
+			var turn := 0.02 if i % 70 < 35 else 0.0
+			if i % 60 < 40:
+				at += Vector3(0.001, 0, 0.007)
+			var phase := i * 0.12
+			var bound := maxf(sin(phase), 0.0) if i > 100 else 0.0
+			var curl := 0.3 if i == 81 else 0.0
+			var dt: float = 1.0 / [30, 60, 120][i % 3]
+			Animal.Queries.gait = null
+			var x := a.advance(dt, previous, at, phase, turn, Transform3D.IDENTITY, terrain, bound, curl, 0.1, phase)
+			Animal.Queries.gait = backend
+			var y := b.advance(dt, previous, at, phase, turn, Transform3D.IDENTITY, terrain, bound, curl, 0.1, phase)
+			equal = x == y and a.head_drive == b.head_drive and a.tail_drive == b.tail_drive
+			for j in a.legs.size():
+				var leg := a.legs[j]
+				var peer := b.legs[j]
+				equal = equal and leg.anchor == peer.anchor and leg.support == peer.support and leg.yaw == peer.yaw
+				for bone in 3:
+					equal = equal and leg.rig.get_bone_pose(bone) == peer.rig.get_bone_pose(bone)
+			if not equal:
+				print("Gait differs ", species, " step ", i, " body ", x == y, " drive ", a.head_drive == b.head_drive)
+				break
+		_check("native_gait_" + species, equal)
+		first.free()
+		second.free()
+
+
+func _compare_leg_solvers() -> void:
+	var backend := Animal.Queries.simulation
+	var equal := true
+	for species in _recipes:
+		var actor := Animal.new()
+		root.add_child(actor)
+		actor.settle(species, _recipes, Vector3.ZERO, 5.0, func(_at, _radius): return 0.0)
+		for leg in actor.pose.locomotion.legs:
+			for release in [0.0, 0.35, 1.0]:
+				var hip := Vector3(0.005, -0.01, 0.01)
+				var foot: Vector3 = leg.sole + Vector3(0.01, 0.012, -0.015)
+				Animal.Queries.simulation = null
+				leg.solve(hip, foot, -0.26, release)
+				var reference := []
+				for i in 3:
+					reference.append(leg.rig.get_bone_pose(i))
+				Animal.Queries.simulation = backend
+				leg.solve(hip, foot, -0.26, release)
+				for i in 3:
+					equal = equal and leg.rig.get_bone_pose(i) == reference[i]
+		actor.free()
+	_check("native_leg_transforms", equal)
 
 
 func _soles(actor: Animal) -> Array[Vector3]:

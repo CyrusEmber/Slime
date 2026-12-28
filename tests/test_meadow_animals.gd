@@ -1,6 +1,7 @@
 extends "res://tests/test_phase_three.gd"
 
 const Pose := preload("res://scripts/environment/meadow_pose.gd")
+const ActivitySchedule := preload("res://scripts/activity/schedule.gd")
 
 
 func _model(species: String, recipe: Dictionary, expected: int, count := 7) -> void:
@@ -227,7 +228,23 @@ func _run() -> void:
 			_check("watching", squirrel.ai.current == &"watch" and squirrel.pose.parts.body.rotation.x < -0.8
 					and squirrel.pose.parts.body.position.length() < 0.35)
 		var threat: Vector3 = animal.position + Vector3.RIGHT * 1.5
-		for i in 18:
+		var view := ActivitySchedule.View.new()
+		view.eye = animal.global_position + Vector3.RIGHT * 100
+		view.draw = animal.lod._added_draw + 1
+		view.visibility_known = true
+		view.tick = animal.lod.last_tick + 1
+		var remaining: float = animal._pause
+		var nearby: Dictionary[String, Vector3] = {}
+		animal.sense(Vector3.INF, nearby)
+		animal.step(1.0 / 60.0, player, nearby, view)
+		_check(animal.name + "_suspended", animal.lod.level == ActivitySchedule.Level.DORMANT
+				and animal._pause == remaining)
+		view.tick += 1
+		nearby["red_fox"] = threat
+		animal.sense(Vector3.INF, nearby)
+		animal.step(1.0 / 60.0, player, nearby, view)
+		_check(animal.name + "_wake", animal.ai.current == &"flee" and animal.lod.pose_due)
+		for i in 17:
 			_tick_animal(animal, Vector3.INF, player, {"red_fox": threat})
 		_check(animal.name + "_escape", animal.ai.current == &"flee"
 				and animal.pose._rest == 0.0 and animal.pose._attention == 0.0)
@@ -239,4 +256,4 @@ func _run() -> void:
 			actions[animal.ai.current] = true
 		_check(species + "_routine", actions.has_all([&"roam", StringName(recipes[species].rest)]))
 	_check("no_harvest", fruit == field.fruit and fruit in route.resources.loose and field.cargo == null)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)

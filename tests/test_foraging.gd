@@ -2,7 +2,7 @@ extends "res://tests/test_phase_three.gd"
 
 const UtilitySelector := preload("res://scripts/ai/utility_selector.gd")
 
-var _plot_berries: Array = []
+var _independent_berries: Array = []
 
 
 func _check_selector() -> void:
@@ -31,7 +31,7 @@ func _check_selector() -> void:
 
 func _run() -> void:
 	_check_selector()
-	var entry := _start_at_den()
+	var entry := _start_at_den(current_scene)
 	await _ticks(5)
 	var route: Node3D = entry.get_node("Islet").course
 	var family: Node3D = route.colony
@@ -56,7 +56,25 @@ func _run() -> void:
 	for plot in family.garden.crops.plots:
 		for item in plot.items:
 			if is_instance_valid(item) and item.kind == "berry":
-				_plot_berries.append(item)
+				_independent_berries.append(item)
+	# The laboratory has three fixed pickups outside the garden plots.
+	# Track their identities too, so losing a cave berry cannot mask a duplicate.
+	var mainland: Variant = route.get_parent().pcg_plan.valley.mainland
+	if mainland:
+		const Nest := preload("res://scripts/pcg/mainland/nest.gd")
+		var frame: Transform3D = mainland.cave.frame
+		var stock := [Vector2(8.3, Nest.DRAIN_Z), Vector2(-1.1, 2), Vector2(-1.1, 5)]
+		var before := _independent_berries.size()
+		for spot: Vector2 in stock:
+			var expected := frame * Vector3(spot.x, 0, spot.y)
+			for item in bag.loose:
+				if item.kind != "berry" or not item.freeze:
+					continue
+				var delta: Vector3 = item.position - expected
+				if Vector2(delta.x, delta.z).length() < 0.001:
+					_independent_berries.append(item)
+					break
+		_check("cave_stock", _independent_berries.size() == before + stock.size())
 	_check("six_plus_one", _loose(bag) == 7)
 	# Use normal split and feeding inputs, skipping only the trips for ingredients.
 	_check("resize", state.resize(family.settings.initial_limit))
@@ -66,7 +84,7 @@ func _run() -> void:
 	await _ticks(85)
 	_check("juvenile", family.home != null and field.fruit != null and field.cargo == null)
 	if family.home == null:
-		quit(1)
+		_case_done(1)
 		return
 	await _ticks(135)
 	await _shot("forage_rabbit")
@@ -203,11 +221,11 @@ func _run() -> void:
 		await _ticks(2)
 		_check("no_stale_bite", field._bite == 0.0 and field._rabbit_food == null
 				and field.fruit == null and bag.carried.has(contested))
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _loose(bag: Node3D) -> int:
-	for item in _plot_berries:
+	for item in _independent_berries:
 		if not is_instance_valid(item) or bag.loose.count(item) != 1 or not item.freeze:
 			return -1
-	return bag.loose.filter(func(item): return item.kind == "berry").size() - _plot_berries.size()
+	return bag.loose.filter(func(item): return item.kind == "berry").size() - _independent_berries.size()

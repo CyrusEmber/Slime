@@ -2,6 +2,18 @@
 owner_files:
   - scripts/ai/island_brain.gd
   - scripts/ai/actor_lod.gd
+  - scripts/activity/schedule.gd
+  - scripts/activity/runtime.gd
+  - scripts/activity/audit.gd
+  - scripts/activity/changes.gd
+  - scripts/activity/presets.gd
+  - scripts/activity/view_batch.gd
+  - scripts/activity/pose_pool.gd
+  - scripts/ai/patrol_routes.gd
+  - scripts/activity/distance_batch.gd
+  - scripts/activity/physics_batch.gd
+  - tests/test_physics_batch.gd
+  - tests/test_world_activity.gd
   - tests/test_actor_lod.gd
   - tools/profile_ai_lod.gd
   - scripts/ai/utility_selector.gd
@@ -49,6 +61,10 @@ owner_files:
   - scripts/ai/resident_condition.gd
   - scripts/ai/human_routine.gd
   - scripts/ai/settlement_life.gd
+  - scripts/pcg/resident_navigation.gd
+  - scripts/overhead_text.gd
+  - scripts/ai/night_route.gd
+  - scripts/ai/settlement_housing.gd
   - scripts/ai/settlement_watch.gd
   - tests/test_settlement_life.gd
   - scripts/gen/outpost_contact.gd
@@ -60,9 +76,19 @@ owner_files:
 
 Visual residency belongs to [WorldLoad](../design/world/loading.md). Keep each actor's target area, encounter state and transforms alive independently of its meshes. The pilgrim's worker always references the same anchor. AI decisions and hit queries must continue to work while its visual is absent.
 
-[Actor LOD](../../scripts/ai/actor_lod.gd) preserves normal updates within 24 m of either player or camera and during urgent actions. At 60 physics ticks/s, distant routine choices and poses target 15/30 Hz through 64 m and 5/10 Hz beyond. Offscreen distant actors can skip cosmetic poses and recheck decisions at 1 Hz. Keep contact, clocks, movement, danger and wake conditions in gameplay code. A visibility notifier never determines an actor's sight. GM decision timing includes action execution on selection ticks only. Run `./verify.ps1 actor_lod water_menu`. See [measurements](../../openspec/changes/share-ai-lod/measurements.md).
+Resting humans keep their attack area. The capsule follows the sleeping pose while the solid leaves the bedside clear. A direct strike raises the local watch's alarm without a witness. Outpost guards can react outside the gate but retain their original combat boundary. Incapacitated guards keep their recovery protection. Verify with `./verify.ps1 guard_contact mill_neighbors depths_encounters pounce water_combat`.
+
+[Actor LOD](../../scripts/ai/actor_lod.gd) uses the [shared schedule](../../scripts/activity/schedule.gd). Set a stable gameplay identity before attaching the notifier. Residents, guards and meadow animals use separate simulation (`level`) and presentation (`visual_level`) decisions. Within 24 m of either player or camera, or during urgent actions, retain normal updates. Otherwise the player sets routine cadence (15 Hz through 64 m, then 5 Hz) and the camera sets pose cadence (30 Hz through 64 m, then 10 Hz). Active movement keeps the original fixed step. The nearest observer still drives both channels for legacy callers.
+
+The SlimeActivityQuery actor step evaluates both rates at the existing per-actor interrupt boundary. An earlier actor can still alert a later one in the same tick. The notifier owns the elapsed time and delivery history. Activity auditing uses the script path. Set `SLIME_NATIVE_ACTOR_LOD=0` to force that path. The gait step handles a complete set of legs per call, using the existing terrain callback and skeleton solver. Initialization and pivot group changes stay in QuadrupedGait. Set `SLIME_NATIVE_GAIT=0` to use the script gait. Run `./verify.ps1 actor_lod quadruped` with `SLIME_REQUIRE_ACTIVITY_STEPS=1` to require native comparisons.
+
+Confirmed offscreen actors suppress pose work and normally recheck decisions at 1 Hz. Beyond 64 m from both observers, eligible quiet routines may also suspend selection and movement. Preserve collision, clocks and interrupt checks. A cut, approach, regained visibility or relevant event resumes work without replay. Shared mill visits, rabbit interactions, hunters and bed transitions stay active. Visibility never determines AI sight. Dragon flight always advances along the route, even when its presentation is culled. See [split LOD measurements](../../openspec/changes/split-actor-lod/measurements.md).
+
+GM decision timing includes action execution on selection ticks only. Run `./verify.ps1 actor_lod world_activity wildlife water_menu settlement_life outpost meadow_animals mainland_dragon`. See [AI measurements](../../openspec/changes/share-ai-lod/measurements.md) and [habitat measurements](../../openspec/changes/unify-world-activity/measurements.md).
 
 [Encounters](../../scripts/ai/encounter.gd) sample nearby visible actors of other kinds in the same physics world. Keep social attention separate from animal danger. Reuse the species' existing alert and safe distances for humans and burning companions. A visit must never consume a pickup, renew the guard alarm or redirect a worker. See [cross-species interactions](../design/phase4/creature-ai.md#跨物种相遇). Run `./verify.ps1 wildlife_encounters meadow_animals wildlife outpost mill_croft companion_outing slime_interactions`.
+
+Habitat activation checks the player's cell and its eight neighbors against the original 64 m circle each tick. Hidden habitat hosts leave the encounter candidate groups. Camera occlusion only affects presentation and routine scheduling. Growing plots use the same 24 m near distance for intermediate mesh updates. Their clocks and harvests remain live. Run `./verify.ps1 background_simulation wildlife`.
 
 ## Wildlife movement and foraging
 
@@ -92,7 +118,15 @@ Edit the shared [companion](../../scripts/ai/companion.tres) and [resident](../.
 
 [Settlement life](../../scripts/ai/settlement_life.gd) binds playable figures to independent selectors and their generated workstations. The [shared clock](../../scripts/ai/human_routine.gd) schedules work, meals and rest. A conversation needs two available neighbors within earshot. Noise interrupts it. A call must reach a local guard before the guard investigates the incident. Guard breaks yield to recovery, alert and return. Run `./verify.ps1 settlement_life outpost guard_contact depths_encounters`.
 
+Human walkability checks pass two clearance rays and a floor ray to [the synchronous query batch](../../scripts/activity/physics_batch.gd). The first hit ends the scan. Only the floor can accept a step. Camera turns and slides use the same service for ordered ray and sphere sweeps. Exclusions and results never persist across calls. The script path remains available when the engine lacks native support.
+
+Workers walking to work or meals wait if their route crosses the player’s footprint on the same floor. The courier pauses the current delivery until the way clears. Collision stays active. Run `./verify.ps1 poi_regions` to check the 205-tick walk through the old valley gate with the courier stationary and on duty, including the delivery resuming after the player passes.
+
 The mill householder and seller register their own actions on separate utility selectors. The croft coordinates the afternoon greeting. Each person can interrupt it. A noise prompts investigation. An attack or a nearby unobstructed cry prompts a report at the porch. The guard walks to the reported location, even if the player is gone. The porch guard uses the resident tree. Only executing alert renews the guard’s alarm after sight is confirmed. Verify with `./verify.ps1 mill_neighbors mill_croft outpost guard_contact`.
+
+[Settlement housing](../../scripts/ai/settlement_housing.gd) assigns beds in the site frame. During loading, [PCG navigation](../../scripts/pcg/resident_navigation.gd) builds ground-floor polygons from collision geometry and decks. The world cache stores those polygons and the assigned paths. Authored routes take precedence. Workers and local watches use furnished beds or bunks inside rooms approved by the building generator. Provide reachable housing at generation time even for solitary jobs. The pilgrim uses a cabin beside the camp and the fisher uses a room on the pier. Missing beds are generation errors. Never assign bare ground. Verify the south arch after allocation with settlement_life. Keep the aisle, other workstations and patrol stops clear. [Night routes](../../scripts/ai/night_route.gd) reverse on waking. Show the sleep label only after arrival. Deck guards use the patrol grid up to the porch and a private lane inside. The prison guard sleeps outside the locked bars and wakes on detection. Check settlement_routes and settlement_world after changing bed footprints.
+
+At the mill, the baker, stallholder, porter and miller have separate beds in the east cottage. The porch guard rests from 21:00 to 01:15 and the market guard from 01:45 to 05:45. They use the upper bunks. The householder keeps the kitchen bed.
 
 ## Companions and home care
 

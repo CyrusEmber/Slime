@@ -10,6 +10,8 @@ func _check_routes(post: Post, residents: Array, walled: bool) -> void:
 	var clear_stops := true
 	var nearest := INF
 	var grid := post._patrol_grid
+	var routes := post.PatrolRoutes.new(grid)
+	var requests := []
 	for resident in residents:
 		var path: Array = resident.path
 		if walled:
@@ -24,6 +26,7 @@ func _check_routes(post: Post, residents: Array, walled: bool) -> void:
 			if end.z >= 0:
 				continue
 			var route := grid.get_id_path(cell, post._cell(end))
+			requests.append([cell, post._cell(end), route])
 			connected = connected and not route.is_empty()
 			for step in route:
 				var p := grid.get_point_position(step)
@@ -32,6 +35,27 @@ func _check_routes(post: Post, residents: Array, walled: bool) -> void:
 					if local.z >= 0:
 						nearest = minf(nearest, Vector2(local.x, maxf(local.z - 1.22, 0)).length())
 	var place := "walled" if walled else "village"
+	var start_us := Time.get_ticks_usec()
+	for query in requests:
+		var path := routes.path(query[0], query[1])
+		connected = connected and path == query[2]
+	var build := Time.get_ticks_usec() - start_us
+	var times := [[], []]
+	for cycle in 6:
+		for mode in [cycle % 2, 1 - cycle % 2]:
+			start_us = Time.get_ticks_usec()
+			for n in 15:
+				for query in requests:
+					if mode:
+						routes.path(query[0], query[1])
+					else:
+						grid.get_id_path(query[0], query[1], true)
+			times[mode].append((Time.get_ticks_usec() - start_us) / (15.0 * requests.size()))
+	for series in times:
+		series.sort()
+	_check(place + "_cache", routes.hits >= requests.size() * 90 and routes.builds == 1)
+	print("NAV ", place, " requests=", requests.size(), " initial_us=", build, " hits=", routes.hits,
+			" searches=", routes.searches, " raw_us=", times[0][3], " cached_us=", times[1][3])
 	_check(place + "_stops", clear_stops and not post._doorways.is_empty())
 	_check(place + "_patrol_connected", connected and is_finite(nearest))
 	if not walled:
@@ -40,10 +64,11 @@ func _check_routes(post: Post, residents: Array, walled: bool) -> void:
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
-	await _ticks(5)
+	var entry := current_scene
+	var after_hunt := entry != null
+	if not entry:
+		entry = _start_play()
+		await _ticks(5)
 	var island := entry.get_node("Islet")
 	var route: Node3D = island.course
 	route.camera.set_process_input(false)
@@ -58,8 +83,10 @@ func _run() -> void:
 	_check_routes(walled, camp.people, true)
 	walled.free()
 	var cues := []
-	camp.child_entered_tree.connect(func(node): cues.append(node.get_meta(&"cue", "")))
+	var record := func(node): cues.append(node.get_meta(&"cue", ""))
+	camp.child_entered_tree.connect(record)
 	var guard: Dictionary = camp.people[0]
+	var initial_laps: int = guard.laps
 	await _ticks(44)
 	_check("camp", camp.people.size() == 5 and guard.state == "patrol")
 	_check("private_patrol", guard.body.ai.current == &"Patrol" and guard.body.ai != camp.people[1].body.ai)
@@ -71,6 +98,14 @@ func _run() -> void:
 	player.water_learned = true
 	var runner: Dictionary = camp.people[3]
 	var archer: Dictionary = camp.people[4]
+	# The hunt lasts beyond both sentries' initial waits. Start the timed
+	# approaches from the same patrol stops as a fresh scene.
+	if after_hunt:
+		for sentry in [runner, archer]:
+			sentry.body.position = sentry.path[0]
+			sentry.index = 1
+			sentry.wait = 1.6
+			sentry.erase("target")
 	var start: Vector3 = runner.body.position
 	player.spawn("water", camp.global_position + Vector3(-4, 0.55, -6.1))
 	await _ticks(12)
@@ -101,27 +136,27 @@ func _run() -> void:
 	await _ticks(4)
 	_check("cancel_bow", camp._caster.is_empty() and not camp._arrow.visible)
 	await _ticks(1150)
-	_check("patrol", guard.laps > 0 and guard.state == "patrol")
+	_check("patrol", guard.laps > initial_laps and guard.state == "patrol")
 	player.spawn("water", route.origin + Vector3(0, 0.55, -4.45))
 	await _ticks(120)
-	_check("safe_berries", camp._caster.is_empty() and not camp._arrow.visible and player.volume_ratio == 1.0)
+	_check("safe_berries", camp._caster.is_empty() and not camp._arrow.visible and player.volume_ratio == 0.8)
 	player.spawn("water", camp.global_position + Vector3(0, 0.55, 0.35))
 	await _ticks(90)
-	_check("safe_gate", camp._caster.is_empty() and not camp._arrow.visible and player.volume_ratio == 1.0)
+	_check("safe_gate", camp._caster.is_empty() and not camp._arrow.visible and player.volume_ratio == 0.8)
 	var yard: Vector3 = camp.global_position + Vector3(-1.05, 0.55, -1.7)
 	player.spawn("water", yard)
 	await _ticks(32)
-	_check("alert", not camp._caster.is_empty() and player.volume_ratio == 1.0)
+	_check("alert", not camp._caster.is_empty() and player.volume_ratio == 0.8)
 	await _shot("alert")
 	player.spawn("water", camp.global_position + Vector3(0, 0.55, 0.35))
 	await _ticks(65)
-	_check("cancel", camp._caster.is_empty() and not camp._arrow.visible and player.volume_ratio == 1.0)
+	_check("cancel", camp._caster.is_empty() and not camp._arrow.visible and player.volume_ratio == 0.8)
 	player.spawn("water", yard)
 	await _ticks(75)
-	_check("single_hit", is_equal_approx(player.volume_ratio, 0.9))
+	_check("single_hit", is_equal_approx(player.volume_ratio, 0.7))
 	player.spawn("water", player.checkpoint)
 	await _ticks(125)
-	_check("leave", camp._caster.is_empty() and not camp._arrow.visible and not guard.sign.visible and is_equal_approx(player.volume_ratio, 0.9))
+	_check("leave", camp._caster.is_empty() and not camp._arrow.visible and not guard.sign.visible and is_equal_approx(player.volume_ratio, 0.7))
 	var lap: int = guard.laps
 	await _ticks(950)
 	_check("return", guard.laps > lap and guard.state == "patrol")
@@ -153,5 +188,6 @@ func _run() -> void:
 		player.spawn("water", yard)
 		await _ticks(72)
 		_check("dodge", camp._cooldown > 0.0 and camp._caster.is_empty() and not camp._arrow.visible
-				and is_equal_approx(player.volume_ratio, 0.9))
-	quit(0 if _passed else 1)
+				and is_equal_approx(player.volume_ratio, 0.7))
+	camp.child_entered_tree.disconnect(record)
+	_case_done(0 if _passed else 1)

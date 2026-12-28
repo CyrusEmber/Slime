@@ -7,7 +7,7 @@ var route: Node3D
 var _away: Vector3
 
 
-func _run() -> void:
+func _start_hunt() -> void:
 	seed(732)
 	route = _start_at_den().get_node("Islet").course
 	field = route.colony.foraging
@@ -16,14 +16,34 @@ func _run() -> void:
 	_away = route.origin + Vector3(0, 0.65, -4.45)
 	await _ticks(12)
 	route.player_state.spawn("primitive", _away)
+
+
+func _run() -> void:
+	# The existing recipe alternates a late and an immediate outing. A
+	# one-stride catch must not steal the uneaten berry or skip the cooldown.
+	await _start_hunt()
+	var fruit: Node3D = field.fruit
+	_check("late_start", field._wait > 0.0)
+	for i in 600:
+		await physics_frame
+		if field._fox_rest > 0.0:
+			break
+	_check("late_catch", field._fox_rest > field._hunt.retry_s and field.rabbit == field.burrow
+			and field._hide_time > 0.0 and not field._view._rabbit.visible)
+	_check("late_food", is_instance_valid(fruit) and field.fruit == fruit and bag.loose.count(fruit) == 1
+			and field._bite == 0.0 and field._rabbit_food == null)
+	unload_current_scene()
+	await _ticks(2)
+	await _start_hunt()
+	field._wait = 0.0
 	await _natural_race()
 	if not _passed:
-		quit(1)
+		_case_done(1)
 		return
 	await _loose_food()
 	await _pressure()
 	await _three_way_race()
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _natural_race() -> void:

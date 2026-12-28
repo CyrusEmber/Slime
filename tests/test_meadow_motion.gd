@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Animal := preload("res://scripts/ai/meadow_animal.gd")
 const Motion := preload("res://scripts/ai/action_motion.gd")
@@ -18,13 +18,33 @@ func _check(label: String, ok: bool) -> void:
 
 
 func _run() -> void:
+	var backend := Animal.Queries.simulation
+	if OS.get_environment("SLIME_REQUIRE_ACTIVITY_NATIVE") == "1":
+		_check("native_simulation", backend != null)
 	for hz in [30, 60, 120]:
 		_check("steering_%d" % hz, _steering(hz))
+		if backend:
+			_check("native_steering_%d" % hz, _same_steering(backend, hz))
 	_landing()
-	_departure()
+	await _departure()
 	for mode in ["finish", "lost", "danger", "interrupted", "distracted"]:
 		_pair(mode)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
+
+
+func _same_steering(backend: RefCounted, hz: int) -> bool:
+	var motion := Motion.new()
+	var dt := 1.0 / hz
+	for i in hz * 3:
+		var offset := Vector3(sin(i * 0.13), 0, cos(i * 0.17)) if i % 11 else Vector3.ZERO
+		var pace := 0.0 if i % 7 == 0 else 2.31
+		var ramp := 0.068 if i % 3 else 0.12
+		var result: PackedFloat64Array = backend.animal_steer(offset, motion.heading, motion.speed,
+				motion.turn_speed, pace, 5.2, 7.4, dt, ramp)
+		var step := motion.steer(offset, pace, 5.2, 7.4, dt, ramp)
+		if result != PackedFloat64Array([motion.heading, motion.speed, motion.turn_speed, step.x, step.z]):
+			return false
+	return true
 
 
 func _steering(hz: int) -> bool:
@@ -111,6 +131,17 @@ func _departure() -> void:
 	for i in 24:
 		Animal.step_group(actors, locations, Vector3.INF, RID(), STEP)
 	_check("planted", hen.position == stop and hen.locomotion.speed == 0.0 and hen.pose._settle == 0.0)
+	hen._pause = 0.0
+	hen._target = stop + Vector3.RIGHT
+	var near := stop + Vector3.RIGHT * 12.0
+	Animal.step_group(actors, locations, near, RID(), STEP)
+	var roam := hen.ai.selected
+	var score: float = roam.target.score
+	roam.target.score = 0.0
+	await physics_frame
+	Animal.step_group(actors, locations, near, RID(), STEP)
+	_check("roam_score_edit", hen.ai.current == &"")
+	roam.target.score = score
 	host.free()
 
 

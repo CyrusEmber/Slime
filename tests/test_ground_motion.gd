@@ -10,7 +10,7 @@ func _run() -> void:
 		_check("slime_stride_%d" % rate, _straight_route(rate))
 	_meadow()
 	await _worker()
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _straight_route(rate: int) -> bool:
@@ -86,3 +86,4 @@ func _worker() -> void:
 	var settled := worker.position
 	family.outing._move(target, target, 1.0 / 60.0)
 	_check("planted", worker.position.is_equal_approx(settled) and motion.speed == 0.0)
+	family.outing.adult = null

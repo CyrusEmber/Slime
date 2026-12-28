@@ -30,6 +30,26 @@ func _run() -> void:
 	var drain: Vector3 = _rooms._sites.drain
 	var cellar: Vector3 = _rooms._sites.cellar
 	var prison: Vector3 = _rooms._sites.prison
+	var guard: Dictionary = _rooms.actors[5]
+	var weather: Node = _rooms._bag.terrain.weather
+	weather.set_review_hour(1.85)
+	await _ticks(125)
+	_check(guard.night.asleep and guard.node.global_position.distance_to(guard.home) > 0.9,
+			"Night guard reaches the bunk outside the cell")
+	var chest: Vector3 = _rooms.to_global(guard.night.bed * Vector3(0, 0.85, 0))
+	var combat := current_scene.course.get_node("WaterCombat") as Node3D
+	var hit: Dictionary = combat._trace(chest + Vector3.UP * 0.48, chest)
+	_check(hit.get("collider") == guard.node, "Prison guard can be hit on the bunk")
+	if hit.get("collider") == guard.node:
+		hit.collider.water_hit(1, Vector3.DOWN)
+	await _ticks(6)
+	_check(not guard.night.asleep and guard.state == "return", "A distant hit wakes the guard")
+	await _ticks(225)
+	_check(guard.night.asleep, "Guard settles again without sight of an intruder")
+	_player.spawn("stone", guard.node.global_position + Vector3(0.8, 0.6, 0))
+	await _ticks(6)
+	_check(not guard.night.asleep and guard.state == "flee", "An intruder wakes the guard")
+	weather.set_review_hour(9.0)
 	# Approach the spider on the cask side of the web, then swap during windup.
 	var point := cellar + Vector3(-0.44, 0.5, 1.48)
 	var spider: Dictionary = _rooms.actors[4]
@@ -64,11 +84,14 @@ func _run() -> void:
 
 func _travel(id: String, target: Vector3, offset: float, duration: int) -> void:
 	_player.spawn(id, target + Vector3(0, 0.62, offset))
+	# Movement follows the camera, including after returning to the gate checkpoint.
+	current_scene.camera.arrive(_player.body.body_center(), target)
 	await _ticks(20)
-	var action := "move_back" if offset < 0 else "move_forward"
-	Input.action_press(action)
+	Input.action_press("move_forward")
 	if id == "water":
 		Input.action_press("crawl")
+	elif id == "fire":
+		Input.action_press("roll")
 	var fled := false
 	var first_burn := -1
 	var cleared_at := -1
@@ -82,7 +105,8 @@ func _travel(id: String, target: Vector3, offset: float, duration: int) -> void:
 		for actor in _rooms.actors:
 			if actor.fear == id and actor.state == "flee":
 				fled = true
-	Input.action_release(action)
+	Input.action_release("move_forward")
+	Input.action_release("roll")
 	Input.action_release("crawl")
 	if id == "fire":
 		var burn_ticks := cleared_at - first_burn + 1

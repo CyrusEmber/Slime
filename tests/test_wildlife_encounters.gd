@@ -11,7 +11,7 @@ func _run() -> void:
 		_check_species(species, recipes)
 	await _check_sight()
 	await _check_island()
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _visitor(host: Node3D, role: Encounter.Kind, at: Vector3) -> Encounter:
@@ -88,6 +88,12 @@ func _check_sight() -> void:
 	person.sense(0.2)
 	slime.sense(0.2)
 	_check("person_and_slime", person.target == slime and slime.target == person and slime.interested())
+	slime.get_parent().hide()
+	person.sense(0.2)
+	_check("dormant_excluded", not person.target and not slime.is_in_group(Encounter.CANDIDATES[Encounter.Kind.HUMAN]))
+	slime.get_parent().show()
+	person.sense(4.1)
+	_check("visible_again", person.target == slime and person.interested())
 	slime.get_parent().position.y += 4.0
 	person.sense(0.2)
 	_check("floor", not person.interested())
