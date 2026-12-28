@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
 const MeshBatch = preload("res://scripts/environment/mesh_batch.gd")
@@ -14,7 +14,7 @@ func _run() -> void:
 	var recipes := PropRecipes.new()
 	var rebuilt := PropRecipes.new()
 	if not library.load_config() or not recipes.load_config(library) or not rebuilt.load_config(library):
-		quit(1)
+		_case_done(1)
 		return
 	var entries: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PropRecipes.CONFIG_PATH))
 	entries["tuft"]["blades"] = 12.5
@@ -39,7 +39,7 @@ func _run() -> void:
 	ok = _check_batches(recipes, library) and ok
 	ok = _check_trees(library) and ok
 	print("PASS_PROCEDURAL_PROPS=", ok)
-	quit(0 if ok else 1)
+	_case_done(0 if ok else 1)
 
 
 func _check_trees(library: MaterialLibrary) -> bool:
@@ -50,6 +50,30 @@ func _check_trees(library: MaterialLibrary) -> bool:
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MeshBatch.TREES))
 	var forest := MeshBatch.tree_recipes(library)
 	if not forest or forest != MeshBatch.tree_recipes(library):
+		return false
+	var foliage := library.get_material("beach_frond")
+	var willow := preload("res://scripts/environment/woodland_crown.gd").willow_atlas()
+	var mask := PropRecipes.card_coverage(willow)
+	var pixels := willow.get_data()
+	var coverage := mask.get_data()
+	if mask.get_format() != Image.FORMAT_R8 or mask.get_size() != willow.get_size() \
+			or mask.get_mipmap_count() != willow.get_mipmap_count() or coverage.size() * 4 != pixels.size():
+		return false
+	for i in coverage.size():
+		if coverage[i] != pixels[i * 4 + 3]:
+			push_error("Card coverage changed at texel %d" % i)
+			return false
+	for key in [&"pine_mask", &"willow_mask", &"oak_mask"]:
+		if not foliage.get_shader_parameter(key) is Texture2D:
+			push_error("Missing coverage texture %s" % key)
+			return false
+	if not foliage.has_meta(&"willow_atlas") or not willow.has_mipmaps():
+		push_error("Willow needs its own mipmapped sprays")
+		return false
+	var left := willow.get_region(Rect2i(0, 0, 256, 128))
+	var right := willow.get_region(Rect2i(256, 0, 256, 128))
+	if left.get_used_rect().size.x < 190 or right.get_used_rect().size.x < 190 or left.get_data() == right.get_data():
+		push_error("Expected two distinct willow sprays")
 		return false
 	if not _pine_coverage(table.pine, library, forest):
 		push_error("Pine whorl sampling or ecological bounds changed")
@@ -64,7 +88,7 @@ func _check_trees(library: MaterialLibrary) -> bool:
 		return false
 	if not alternate_rebuilt.configure({"oak": settings}, library):
 		return false
-	for id in ["oak", "pine", "cypress"]:
+	for id in ["oak", "pine", "cypress", "willow", "shore_pine"]:
 		var variants := int(table[id].variant_count)
 		if not _check_variants(id, recipes, rebuilt, variants):
 			return false
@@ -77,6 +101,12 @@ func _check_trees(library: MaterialLibrary) -> bool:
 				return false
 			if not parts[0].mesh.get_meta("part_ranges").has_all(["bark", "root"]):
 				return false
+			for wood_level: ArrayMesh in parts[0].levels:
+				var grain = wood_level.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+				var tag: int = {"oak": 4, "pine": 5, "shore_pine": 6, "willow": 7, "cypress": 8}[id]
+				if grain == null or grain[0].x != tag or grain[0].y < 2.0:
+					push_error("Missing trunk grain for %s variant %d" % [id, i])
+					return false
 			if not parts[1].mesh.get_meta("part_ranges").has("blade"):
 				return false
 			for part in parts:
@@ -86,7 +116,20 @@ func _check_trees(library: MaterialLibrary) -> bool:
 			var leaves: AABB = parts[1].mesh.get_aabb()
 			if wood.position.y >= 0 or not wood.intersects(leaves) or leaves.position.y <= 0:
 				return false
-			if (leaves.size.x > leaves.size.y) != (id == "oak"):
+			if id == "willow":
+				if leaves.position.y > 1.3 or leaves.size.x < 3.0:
+					return false
+			elif id == "shore_pine":
+				# The root flare is asymmetric. Check the upper stem itself.
+				var top := Vector3.ZERO
+				var count := 0
+				for point: Vector3 in parts[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					if point.y > wood.end.y * 0.8:
+						top += point
+						count += 1
+				if count == 0 or top.x / count < 1.0 or leaves.get_center().x < 1.5:
+					return false
+			elif (leaves.size.x > leaves.size.y) != (id == "oak"):
 				return false
 			if id == "pine" or (id == "oak" and i != table.oak.adult_variant):
 				if not _woodland(parts[1].levels, id == "pine"):
@@ -156,10 +199,31 @@ func _pine_coverage(row: Dictionary, library: MaterialLibrary, forest: PropRecip
 func _forest_cards(source: Array, runtime: Array, species: String, variant: int, shape: Dictionary) -> bool:
 	if source[0].mesh.get_faces() != runtime[0].mesh.get_faces():
 		return false
+	var original: ArrayMesh = runtime[0].levels.back()
+	var wood: Array = original.get_meta(&"forest_trunks", [])
+	if wood.size() != 2 or source[0].levels.back().get_faces() != original.get_faces():
+		return false
+	var limit := original.surface_get_array_len(0)
+	var forked := species in ["oak", "willow"]
+	var budgets := [136, 36] if forked else [72, 24]
+	for tier in wood.size():
+		var proxy: ArrayMesh = wood[tier]
+		var triangles := proxy.get_faces().size() / 3
+		if triangles != budgets[tier]:
+			push_error("%s variant %d trunk tier %d has %d triangles" % [species, variant, tier, triangles])
+			return false
+		var arrays := proxy.surface_get_arrays(0)
+		var count := proxy.surface_get_array_len(0)
+		if count >= limit or proxy.get_aabb().size.y < original.get_aabb().size.y * 0.95:
+			return false
+		for channel in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR, Mesh.ARRAY_NORMAL]:
+			if arrays[channel] == null or arrays[channel].size() != count:
+				return false
+		limit = count
 	var levels: Array = runtime[1].levels
 	var builder := preload("res://scripts/environment/tree_cards.gd").new()
 	var baked := builder.build(source[1].mesh, species, PropRecipes.variant_seed(species, 0, variant), shape)
-	var expected: int = {"oak": 1668, "pine": 960, "cypress": 540}[species]
+	var expected: int = {"oak": 1668, "pine": 960, "cypress": 540, "willow": 1870, "shore_pine": 960}[species]
 	var reference: PackedFloat32Array
 	for level in 3:
 		var mesh: ArrayMesh = levels[level]
@@ -173,8 +237,30 @@ func _forest_cards(source: Array, runtime: Array, species: String, variant: int,
 		var tags: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
 		if centers.size() != expected * 16:
 			return false
+		var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+		var seen := {}
+		var last_height := INF
+		for offset in range(0, indices.size(), 6):
+			var first := indices[offset]
+			if first % 4 != 0 or seen.has(first) or centers[4 * first + 1] > last_height:
+				return false
+			seen[first] = true
+			last_height = centers[4 * first + 1]
+			for corner in 6:
+				if indices[offset + corner] != first + [0, 1, 2, 0, 2, 3][corner]:
+					return false
 		if level == 0:
 			reference = centers
+			if species == "willow":
+				var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
+				var fixed := false
+				var flexible := false
+				for color in colors:
+					fixed = fixed or color.a < 0.01
+					flexible = flexible or color.a > 0.99
+				if not fixed or not flexible:
+					push_error("Willow sprays need fixed shoulders and flexible tips")
+					return false
 		for i in expected:
 			var first := i * 16
 			var parent := first << (level * 2)
@@ -183,7 +269,9 @@ func _forest_cards(source: Array, runtime: Array, species: String, variant: int,
 					return false
 			if centers[first + 3] <= 0 or tags[i * 4].x != 4 or (tags[i * 4].y < 2) != (species == "oak"):
 				return false
-			if (tags[i * 4].y >= 8.0) != (species == "pine"):
+			if (tags[i * 4].y >= 8.0) != (species in ["pine", "shore_pine"]):
+				return false
+			if (tags[i * 4].y in [2.0, 3.0]) != (species == "willow"):
 				return false
 			if species == "pine" and level == 0:
 				var bounds: AABB = mesh.get_meta(&"placement_bounds")
@@ -421,6 +509,24 @@ func _oak_collision(library: MaterialLibrary, seed_value: int) -> bool:
 		host.free()
 		if not valid:
 			return false
+	# Distant copies of a single variant must also split on the island POI path.
+	var props := preload("res://scripts/environment/island_props.gd").new()
+	var island := preload("res://scripts/environment/islet_graybox.gd").new()
+	props._host = island
+	props._regions = island
+	props._library = library
+	samples.append({"asset": "oak", "seed": seed_value, "transform": pose.translated(Vector3.RIGHT * 36)})
+	var split := props._attach("NaturalPOI", samples)
+	props._publish_props(null)
+	var trees := island.find_children("*", "MultiMeshInstance3D", true, false)
+	split = split and trees.size() >= 2
+	for tree: MultiMeshInstance3D in trees:
+		split = split and tree.multimesh.instance_count == 1 and tree.layers & props.SHORE_MASK != 0 \
+				and is_equal_approx(tree.extra_cull_margin, 0.25) \
+				and tree.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	island.free()
+	if not split:
+		return false
 	var material := library.get_material("beach_frond")
 	var sprays := material.get_shader_parameter(&"oak_sprays") as Texture2D
 	var detail := material.get_shader_parameter(&"oak_leaf_detail") as Texture2D
@@ -528,12 +634,9 @@ func _check_shingle(recipes: PropRecipes, library: MaterialLibrary) -> bool:
 	var group := MeshBatch.group_placements(shells, recipes, library)[0]
 	var node := MeshBatch.build_group(group)
 	var controller := preload("res://scripts/environment/prop_lod.gd").new()
-	var batch := controller.track(node.multimesh, group, true)
-	var view: Array[Plane] = [Plane(Vector3.RIGHT, 0.0)]
-	batch.filter_visible(view, Vector3.LEFT, -9.0)
-	var ok := batch.multi.visible_instance_count == 1 and batch.active[0] == 0
-	batch.filter_visible([], Vector3.LEFT, -9.0)
-	ok = ok and batch.multi.visible_instance_count == 2 and batch.multi.mesh == group.mesh
+	var batch := controller.track(node, group)
+	var ok: bool = batch.multi.instance_count == 2 and batch.multi.visible_instance_count in [-1, 2] \
+			and batch.multi.mesh == group.mesh and not controller._detail.has(batch)
 	controller.free()
 	node.free()
 	return ok
@@ -555,13 +658,27 @@ func _check_inland(library: MaterialLibrary, wood: Dictionary) -> bool:
 			anchor[1] = p.y
 	island._build_land(env, library.get_material("islet_sand"))
 	var ground: TriangleMesh = island.get_node("SandPoint").mesh.generate_triangle_mesh()
+	var longest := 0.0
+	for i in island._coastline.size():
+		longest = maxf(longest, island._coastline[i].distance_to(island._coastline[i - 1]))
+	var deep := island.height_at(120, 0)
+	var shelf_ok := longest < 4.0 and deep <= -50.0
+	for angle in [1.64, 1.81, 2.0, 4.48, 4.62]:
+		var previous := 0.1
+		for i in range(10, 71):
+			var p := island._expand(island.ORIGIN + Vector2.from_angle(angle) * island.RADII
+					* island._coast_radius(angle) * i / 10.0)
+			var h := island.height_at(p.x, p.y)
+			shelf_ok = shelf_ok and h <= previous + 0.001 and previous - h < 2.0
+			previous = h
+	print("SHORE longest_edge=", longest, " offshore=", deep, " continuous=", shelf_ok)
 	var first := props.Understory.new()
 	var replay := props.Understory.new()
 	var blocked := props.Understory.new()
 	first.scatter(island, env, ground, props._coast_clear, wood)
 	replay.scatter(island, env, ground, props._coast_clear, wood)
 	blocked.scatter(island, env, ground, func(_p, _margin): return false, wood)
-	var ok := (first.reeds == replay.reeds and first.logs == replay.logs and first.shrubs == replay.shrubs
+	var ok := (shelf_ok and first.reeds == replay.reeds and first.logs == replay.logs and first.shrubs == replay.shrubs
 			and first.mushrooms == replay.mushrooms and blocked.contacts.is_empty()
 			and first.shrubs.size() > 1 and first.logs.size() >= 3 and first.mushrooms.size() >= 3
 			and first.reeds.size() > 1)

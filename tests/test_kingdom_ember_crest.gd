@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 ## Bake the same A panel used by tools/hero1_cape.py. Only the mesh ships.
 const ART := "res://ref/models/shared/artwork/last-ember/crest-standard-and-fractured.png"
@@ -11,7 +11,7 @@ const HALF_WIDTH := 400.0
 func _initialize() -> void:
 	var sheet := Image.load_from_file(ART)
 	if not sheet or sheet.get_size().x < PANEL.x or sheet.get_size().y < PANEL.y:
-		quit(1)
+		_case_done(1)
 		return
 	var mask := BitMap.new()
 	mask.create(PANEL)
@@ -22,16 +22,16 @@ func _initialize() -> void:
 	if "--bake" in OS.get_cmdline_user_args():
 		var mesh := _trace(mask)
 		if not mesh or not _matches(mesh, mask):
-			quit(1)
+			_case_done(1)
 			return
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 		if ResourceSaver.save(mesh, OUTPUT) != OK:
-			quit(1)
+			_case_done(1)
 			return
 	var saved := load(OUTPUT) as ArrayMesh
 	var passed := saved != null and _matches(saved, mask)
 	print("PASS_KINGDOM_EMBER_CREST=", passed)
-	quit(0 if passed else 1)
+	_case_done(0 if passed else 1)
 
 
 func _trace(mask: BitMap) -> ArrayMesh:

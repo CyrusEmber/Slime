@@ -10,7 +10,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	change_scene_to_file("res://scenes/pcg_test.tscn")
+	var entry := preload("res://scenes/pcg_test.tscn").instantiate()
+	entry.pcg_plan = preload("res://scripts/gen/poi_regions.gd").new()
+	if not entry.pcg_plan.read_file(entry.pcg_plan.WORLD):
+		quit(1)
+		return
+	entry.playable = true
+	change_scene_to_node(entry)
 	await scene_changed
 	city = current_scene.get_node("Kingdom6")
 	course = current_scene.course

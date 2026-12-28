@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const BeachPatch = preload("res://scripts/environment/beach_patch.gd")
 const BeachParts = preload("res://scripts/environment/beach_parts.gd")
@@ -86,6 +86,36 @@ func _check_fire_blades(recipe: Dictionary) -> void:
 		_check(selected.keys() == expected and sheet.strips == expected.size(), "distinct fire blades %s" % count)
 
 
+func _check_native_blades(entries: Dictionary) -> void:
+	const Grass := preload("res://scripts/render/grass_indices.gd")
+	var generator := BeachParts.new()
+	if not generator.load_parts():
+		_check(false, "load grass templates")
+		return
+	for id: String in entries:
+		var entry: Dictionary = entries[id]
+		if entry.kind != "grass":
+			continue
+		generator.native_grass = false
+		var original: Array[ArrayMesh] = generator.build(entry, 2485, 0).body
+		generator.native_grass = true
+		var mesh: ArrayMesh = generator.build(entry, 2485, 0).body[0]
+		var data := mesh.surface_get_arrays(0)
+		var ranges: Dictionary = mesh.get_meta(&"part_ranges")
+		_check(ranges == original[0].get_meta(&"part_ranges") and mesh.has_meta(&"grass_index_count"),
+				id + " keeps every contact and flame anchor")
+		for attribute in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+			_check(data[attribute] == original[0].surface_get_arrays(0)[attribute], id + " near attributes")
+		var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var levels := Grass.build(generator._parts, ranges, points.size())
+		for i in 2:
+			var selected := PackedVector3Array()
+			for k in levels.get(Grass.EDGES[i], []):
+				selected.append(points[k])
+			_check(selected == _vertices(original[i + 1]), id + " authored lower triangles %d" % i)
+		_check(Grass.build(generator._parts, ranges, points.size() - 1).is_empty(), id + " invalid fallback")
+
+
 func _check_levels(part: Dictionary, label: String, totals: Array) -> void:
 	var levels: Array = part.levels
 	var expected := 1 if part.lod_role == "shell" else 3
@@ -127,13 +157,11 @@ func _check_selection(groups: Array[Dictionary]) -> void:
 	var controller := PropLod.new()
 	for group in groups:
 		var node := MeshBatch.build_group(group)
-		controller.track(node.multimesh, group)
+		controller.track(node, group)
 		var batch := controller.batches.back() as PropLod.Batch
 		var count := batch.multi.instance_count
-		var largest := 0.0
-		for size in batch.sizes:
-			largest = maxf(largest, size)
-		batch.update(Plane(Vector3.FORWARD, batch.centers[0]), 1.0, false)
+		var largest := batch.largest
+		batch.update(Plane(Vector3.FORWARD, batch.center_bounds.position), 1.0, false)
 		_check(batch.level == 0, "near instance controls batch")
 		var middle := (batch.cuts.x + batch.cuts.y) * 0.5
 		var fractions := [middle, batch.cuts.x * 1.04, batch.cuts.y * 0.96, 0.001, middle, 2.0]
@@ -156,13 +184,13 @@ func _check_projection(tuft: Dictionary) -> void:
 	var group := MeshBatch.group_placements(placements, recipes, _library)[0]
 	var node := MeshBatch.build_group(group)
 	var controller := PropLod.new()
-	controller.track(node.multimesh, group)
+	controller.track(node, group)
 	var batch := controller.batches[0]
 	_check(batch.cuts == PropLod.CUTS.grass, "grass cuts follow geometry, independent of material")
 	var scale := 0.5 / tan(deg_to_rad(14.0))
-	var depth := batch.sizes[0] * (scale / (batch.cuts.x * 0.94) + 0.5)
-	var eye := batch.centers[0] + Vector3.BACK * depth
-	batch.update(Plane(Vector3.FORWARD, batch.centers[0]), scale, false)
+	var depth := batch.largest * (scale / (batch.cuts.x * 0.94) + 0.5)
+	var eye := batch.center_bounds.position + Vector3.BACK * depth
+	batch.update(Plane(Vector3.FORWARD, batch.center_bounds.position), scale, false)
 	for x in [0.0, 0.38, -0.38]:
 		batch.update(Plane(Vector3.FORWARD, eye + Vector3.RIGHT * x * depth), scale, false)
 		_check(batch.level == 0, "lateral motion preserves projected size")
@@ -192,37 +220,48 @@ func _check_visibility() -> void:
 	var group := MeshBatch.group_placements(placements, _recipes, _library)[0]
 	var node := MeshBatch.build_group(group)
 	var controller := PropLod.new()
-	controller.track(node.multimesh, group)
+	controller.track(node, group)
 	var batch := controller.batches[0]
-	var view: Array[Plane] = [Plane(Vector3.RIGHT, 1.0), Plane(Vector3.LEFT, 1.0)]
-	batch.filter_visible(view, Vector3.DOWN, -2)
-	_check(batch.multi.visible_instance_count == 1 and batch.active[0] == 1, "compact middle plant")
+	var source := FileAccess.get_file_as_string("res://scripts/environment/prop_lod.gd")
+	for forbidden in ["ShadowSweep", "get_frustum(", "visible_instance_count", "filter_visible", "DirectionalLight3D"]:
+		_check(not source.contains(forbidden), "native visibility: " + forbidden)
+	for direction in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD]:
+		batch.update(Plane(direction, Vector3.ZERO), 1.0, false)
+		_check(batch.multi.instance_count == 3 and batch.multi.visible_instance_count in [-1, 3],
+				"all slots remain available for camera and shadows")
+	_check(batch.level == 0 and batch.node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+			"near plants retain detail and cast shadows")
+	var wet := Color(0, 1, 1, 0)
+	batch.set_custom(1, wet)
 	if DisplayServer.get_name() != "headless":
-		_check(batch.multi.get_instance_transform(0) == placements[1].transform, "compact transform")
-		_check(batch.multi.get_instance_color(0) == placements[1].tint, "compact tint")
-		_check(batch.multi.get_instance_custom_data(0) == placements[1].custom_data, "compact custom")
-	batch.filter_visible(view, Vector3(-4, -1, 0).normalized(), -2)
-	_check(batch.multi.visible_instance_count == 2 and batch.active[0] == 0, "keep shadow caster")
-	# The offscreen plant beside the eye contributes only at the distant receiver.
-	batch.update(Plane(Vector3.LEFT, Vector3(6, 0, 0)), 0.1, false)
-	_check(batch.level == 2, "shadow entry depth keeps a nearby hidden caster from forcing LOD0")
-	var box := AABB(Vector3(4.0, 1.0, 0.0), Vector3.ONE)
-	var entry := PropLod.Batch.first_contribution(box, view, Vector3(-0.8, -0.6, 0.0), -9.0)
-	var expected := (3.0 - PropLod.SHADOW_MARGIN) / (0.8 + PropLod.SHADOW_SPREAD)
-	_check(is_equal_approx(entry, expected), "penumbra expands only along the travelled ray")
-	var sweep := PropLod.ShadowSweep.new(view, Vector3(-0.8, -0.6, 0.0))
-	_check(sweep.first_entry(box, -9.0) == entry and is_inf(sweep.first_entry(box, box.end.y)),
-			"reuse the camera planes while clipping each individual sweep length")
-	batch.main_view_only = true
-	batch.filter_visible(view, Vector3(-4, -1, 0).normalized(), -2)
-	_check(batch.multi.visible_instance_count == 1 and batch.active[0] == 1,
-			"a main-view-only batch does not inherit the sun sweep")
-	batch.main_view_only = false
-	batch.filter_visible([], Vector3.DOWN, -2)
-	_check(batch.multi.visible_instance_count == 3 and batch.active == PackedInt32Array([0, 1, 2]),
-			"restore all original placements")
+		for i in 3:
+			_check(batch.multi.get_instance_transform(i) == group.transforms[i]
+					and batch.multi.get_instance_color(i) == group.tints[i]
+					and batch.multi.get_instance_custom_data(i) == batch.custom[i], "stable instance channels")
+	controller.reset_preview(1, func(at: Vector2) -> bool: return at.x != 0)
+	_check(batch.multi.instance_count == 1, "preview excludes masked placements")
+	controller.reset_preview(1, func(_at: Vector2) -> bool: return false)
+	_check(batch.multi.instance_count == 3 and batch.custom[1] == wet, "restore preview channels")
 	node.free()
 	controller.free()
+
+
+func _check_draw_passes() -> void:
+	var props := preload("res://scripts/environment/island_props.gd").new()
+	props._lod = PropLod.new()
+	var samples: Array[Dictionary] = [{"asset": "stone", "seed": 0, "transform": Transform3D.IDENTITY}]
+	var group := MeshBatch.group_placements(samples, _recipes, _library)[0]
+	for row in [["Reef", false, "", true, true], ["Strandline", false, "", false, false],
+			["SeabedDetail", true, "shelf", true, false], ["SeabedDetail", true, "", false, false]]:
+		var region := Node3D.new()
+		region.name = row[0]
+		group.lod_group = row[2]
+		props._attach_visual(group, region, row[1], false)
+		var node := region.get_child(0) as MultiMeshInstance3D
+		_check((node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON) == row[3]
+				and bool(node.layers & props.SHORE_MASK) == row[4], "shadow and reflection passes " + str(row))
+		region.free()
+	props._lod.free()
 
 
 func _check_geometry(entries: Dictionary) -> void:
@@ -265,13 +304,15 @@ func _run() -> void:
 	var island: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PropRecipes.CONFIG_PATH))
 	island.merge(entries)
 	if not _library.load_config() or not _recipes.configure(island, _library):
-		quit(1)
+		_case_done(1)
 		return
 	_check_geometry(island)
 	_check_fire_blades(entries.sedge)
+	_check_native_blades(island)
 	_check_projection(island.tuft)
 	_check_rock_groups()
 	_check_visibility()
+	_check_draw_passes()
 	# Keep editable art values independent of the fixtures below.
 	var stone := {"width": 1.0, "height": 0.8, "depth": 0.7, "roughness": 0.05, "value": 1.0}
 	stone.type = "rock"
@@ -405,7 +446,7 @@ func _run() -> void:
 	entries.terrace.shape.beds = 2.5
 	_check(not repeated.configure(entries, _library), "reject fractional beds")
 	print("PASS_BEACH_PROPS=", not _failed)
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)
 
 
 func _vertices(mesh: Mesh) -> PackedVector3Array:

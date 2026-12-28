@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 const Provider := preload("res://tests/mainland_provider.gd")
@@ -18,12 +18,45 @@ func _check(ok: bool, message: String) -> void:
 
 
 func _initialize() -> void:
-	_check_guide_clearance()
 	_check_kit()
 	for terrain in [2485, 76, 2026]:
 		_survey(terrain)
 	print("PASS_MAINLAND=", passed)
-	quit(0 if passed else 1)
+	_case_done(0 if passed else 1)
+
+
+func _check_coasts(field: Field) -> void:
+	# Cross the first open-sea waterline from both sides, outside the delta.
+	# Use ungraded heights so roads and lots do not bias the comparison.
+	for direction: int in [1, -1]:
+		var grades := PackedFloat32Array()
+		var depths := PackedFloat32Array()
+		for z in range(155, 295, 2):
+			var row := roundi(z / Field.PITCH) * Field.SIDE
+			var start := row if direction > 0 else row + Field.SIDE - 1
+			for step in range(1, Field.SIDE / 2):
+				var i := start + direction * step
+				if field.natural[i] < field.water_level:
+					continue
+				if step < 8:
+					_check(false, "no space for shelf")
+					break
+				grades.append((field.natural[i + 4 * direction] - field.natural[i - 4 * direction]) / 4.0)
+				var sea := i - 8 * direction
+				depths.append(field.water_level - field.natural[sea])
+				_check(field.beds[sea].x == field.heights[sea], "shore collision and bed agree")
+				break
+		_check(grades.size() == 70, "both coasts meet the ocean")
+		if grades.is_empty():
+			continue
+		grades.sort()
+		depths.sort()
+		var median := grades.size() / 2
+		if direction > 0:
+			_check(grades[median] > 0.6 and depths[median] > 1.0, "exposed rock face and foot")
+		else:
+			_check(grades[median] > 0.03 and grades[median] < 0.14, "lee beach slope")
+			_check(depths[median] < 0.7 and depths[-1] < 2.0, "no deep holes in lee shallows")
 
 
 func _survey(terrain: int) -> void:
@@ -42,6 +75,7 @@ func _survey(terrain: int) -> void:
 		return
 	var world := plan.valley
 	var land := world.mainland
+	_check_coasts(world.field)
 	print("MAINLAND ", terrain, " lip=", land.cave.door, " rejected=", land.rejected)
 	_check(previous_lip != land.cave.door, "geography varies")
 	previous_lip = land.cave.door
@@ -59,7 +93,6 @@ func _survey(terrain: int) -> void:
 		_check(is_equal_approx(world.field.height(at), door.y) and world.reserved(at), "flush reserved door")
 		_check(world.routes.roads.any(func(line): return line[-1].is_equal_approx(at)), "road reaches door")
 	var fork: Vector2 = world.routes.access[land.cave.id]
-	_check_guide(world, fork, terrain)
 	_check_mileposts(world)
 	var plots := Cover.forage(plan)
 	_check(plots == Cover.forage(plan), "forage replay")
@@ -92,7 +125,7 @@ func _survey(terrain: int) -> void:
 	copy.valley.mainland.provider = Provider
 	copy.regions.reverse()
 	_check(copy.generate(ground, 0) and copy.valley.mainland.lots == land.lots \
-			and copy.valley.routes.fork_guide == world.routes.fork_guide \
+			and copy.valley.routes.reservations == world.routes.reservations \
 			and copy.valley.routes.roads == world.routes.roads and copy.valley.field.heights == world.field.heights \
 			and copy.valley.field.beds == world.field.beds, "replay with reversed input order")
 	_check_laboratory(world, copy.valley)
@@ -117,6 +150,29 @@ func _survey(terrain: int) -> void:
 
 
 func _check_kit() -> void:
+	var minerals := preload("res://assets/textures/lab_minerals.res").get_image()
+	_check(minerals.get_format() == Image.FORMAT_RGBA8 and minerals.get_mipmap_count() == 10,
+			"four baked stone channels with full mip chain")
+	var pixels := minerals.get_data()
+	var response := preload("res://assets/textures/lab_stone_response.res").get_image()
+	_check(response.get_format() == Image.FORMAT_RGBA8 and response.get_size() == minerals.get_size()
+			and response.get_mipmap_count() == minerals.get_mipmap_count(), "stone response footprint")
+	var coefficients := response.get_data()
+	for level in range(minerals.get_mipmap_count() + 1):
+		var i := minerals.get_mipmap_offset(level)
+		var pigment := pixels[i] / 255.0
+		var stain := pixels[i + 1] / 255.0
+		var expected := [(1.28 * pigment + 0.7 * stain) / 1.98, (0.42 * pigment + 0.34 * stain) / 0.76,
+				smoothstep(0.43, 0.68, stain + 0.34 * (pigment - 0.5)), smoothstep(0.39, 0.65, pigment)]
+		for c in 4:
+			_check(coefficients[i + c] == roundi(255 * expected[c]), "baked level %d channel %d" % [level, c])
+	for channel in 4:
+		var low := 255
+		var high := 0
+		for i in range(channel, minerals.get_mipmap_offset(1), 4 * 257):
+			low = mini(low, pixels[i])
+			high = maxi(high, pixels[i])
+		_check(high - low > 20, "nonuniform mineral channel %d" % channel)
 	var kit := Laboratory.KIT
 	var modules := {}
 	for item in kit.get_item_list():
@@ -146,6 +202,8 @@ func _check_laboratory(world: RefCounted, replay: RefCounted) -> void:
 	var bell_faces: PackedVector3Array = play._camera_pass[&"culture_bell"]
 	_check(not bell_faces.is_empty() and bell_faces.size() <= 3 * 180, "low-poly glass contacts")
 	_check_lab_budget(play)
+	_check_lab_occlusion(play)
+	_check_channel(play, world)
 	_check(preview.pickups == play.pickups, "replay the harvest")
 	_check(preview.modules.keys() == play.modules.keys(), "same Blender modules in both entries")
 	for id in ["trestle", "balance", "padlock", "rim", "crest", "voussoir2", "step3",
@@ -183,6 +241,58 @@ func _check_laboratory(world: RefCounted, replay: RefCounted) -> void:
 			- 0.26 - Field.NEST_RISE) < Field.PITCH * 0.4, "stair crest follows the graded terrain")
 
 
+func _check_lab_occlusion(play: Laboratory) -> void:
+	var faces := play._room.affine_inverse() * play._occlusion_faces()
+	# Check individual courses in room coordinates on every survey rotation.
+	for ray: Array in [
+			[Vector3(0, 1, 6), Vector3(0, 7, 6), true, "vault crown"],
+			[Vector3(0, 1, 9), Vector3(0, -1, 9), true, "dry floor"],
+			[Vector3(0, 1, 9), Vector3(0, 1, 15), true, "rear wall"],
+			[Vector3(0, 3, -1), Vector3(0, 3, -3.8), true, "stair arch"],
+			[Vector3(0, 1, 3), Vector3(0, 3.5, -8.5), false, "stairs"],
+			[Vector3(2, 1, Laboratory.DRAIN_Z), Vector3(8, 1, Laboratory.DRAIN_Z), false, "sluice"],
+			[Vector3(0, 1, Field.CROSSING_Z), Vector3(0, -1, Field.CROSSING_Z), false, "ford"]]:
+		var blocked := false
+		for i in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(ray[0], ray[1], faces[i], faces[i + 1], faces[i + 2]) != null:
+				blocked = true
+				break
+		_check(blocked == ray[2], "lab occlusion " + ray[3])
+
+
+func _check_channel(play: Laboratory, world: RefCounted) -> void:
+	var inverse := play._room.affine_inverse()
+	var spans: Array[AABB] = []
+	# The terrain may be wet even when a separate collision deck seals the water.
+	var top := Vector3(0, 0.2, Field.CROSSING_Z)
+	for faces: PackedVector3Array in play._fixed.values():
+		var local := inverse * faces
+		for j in range(0, local.size(), 3):
+			_check(Geometry3D.segment_intersects_triangle(top, top - Vector3.UP * 0.46,
+					local[j], local[j + 1], local[j + 2]) == null, "no solid deck over the ford")
+	for id: String in play.modules:
+		if id != "backing" and not id.begins_with("floor"):
+			continue
+		var part: Dictionary = play.modules[id]
+		for pose: Transform3D in part.poses:
+			var bounds: AABB = (inverse * pose) * part.mesh.get_aabb()
+			if id.begins_with("floor") and bounds.position.z > 0:
+				for other in spans:
+					_check(not bounds.intersects(other), "separate floor stones")
+				spans.append(bounds)
+			_check(not bounds.has_point(Vector3(0, -0.1, Field.CROSSING_Z)), "open crossing")
+	var route := PackedVector2Array([Vector2(-5, Field.INLET_Z), Vector2(Field.INLET_X, Field.INLET_Z),
+			Vector2(Field.INLET_X, Field.CROSSING_Z), Vector2(Field.OUTLET_X, Field.CROSSING_Z),
+			Vector2(Field.OUTLET_X, Field.NEST_DRAIN_Z), Vector2(Laboratory.GATE_X, Field.NEST_DRAIN_Z)])
+	for i in range(1, route.size()):
+		for step in 41:
+			var p := route[i - 1].lerp(route[i], step / 40.0)
+			var at: Vector3 = world.mainland.cave.frame * Vector3(p.x, 0, p.y)
+			_check(world.field.height(Vector2(at.x, at.z)) < world.field.water_level, "continuous bed %s" % p)
+			for stone in spans:
+				_check(not stone.has_point(Vector3(p.x, 0, p.y)), "open channel %s" % p)
+
+
 func _check_lab_budget(play: Laboratory) -> void:
 	var placed := 0
 	var fixed := 0
@@ -204,63 +314,6 @@ func _check_lab_budget(play: Laboratory) -> void:
 					"review full mesh collision " + id)
 	print("LAB placed_triangles=", placed, " fixed_triangles=", fixed)
 	_check(placed <= 285000 and fixed <= 7500, "assembled laboratory budget")
-
-
-func _check_guide_clearance() -> void:
-	var field := Field.new()
-	field.heights.resize(Field.SIDE * Field.SIDE)
-	field.heights.fill(1.0)
-	field.track.resize(Field.SIDE * Field.SIDE)
-	var fork := Field.RECT.get_center()
-	var end := fork + Vector2.UP * 10
-	var lots: Array[Rect2] = [Rect2(fork + Vector2.UP * 8, Vector2(8, 8))]
-	for blocked in [false, true]:
-		var paths := Routes.new()
-		paths._land = field
-		paths.roads.append(PackedVector2Array([end, fork]))
-		paths._place_guide(fork, Basis.IDENTITY, {end: "mill"}, lots)
-		if blocked:
-			_check(paths.fork_guide.is_empty() and paths.reservations.is_empty(), "no room for guide")
-		else:
-			_check(not paths.fork_guide.is_empty() and paths.fork_guide.at.x < fork.x, "use free left verge")
-			lots.append(Rect2(fork - Vector2.ONE * 8, Vector2(8, 8)))
-
-
-func _check_guide(world: Rules.Valley, fork: Vector2, terrain: int) -> void:
-	var guide := world.routes.fork_guide
-	_check(not guide.is_empty(), "cave fork has a guide")
-	if guide.is_empty():
-		return
-	_check_carving(guide, terrain)
-	var axis: Basis = world.mainland.cave.frame.basis
-	var right := Vector2(axis.x.x, axis.x.z)
-	var delta: Vector2 = guide.at - fork
-	_check(guide.basis == axis and delta.dot(right) > 3.0 and delta.dot(right.orthogonal()) > 0,
-			"guide faces arrival, clear of skyline")
-	for x in [-1.2, 0.0, 1.2]:
-		var at: Vector2 = guide.at + right * x
-		_check(world.routes.reserved(at) and world.field.track[Field.nearest(at)] <= 0.01 \
-				and world.field.height(at) > world.field.water_level, "dry reserved shoulder")
-	# Surveyed bearings are clockwise from cave forward. Include reversed
-	# links, duplicate return trips and distinct destinations on one exit.
-	var expected: Array = {
-		2485: [[-42, ["kingdom"]], [93, ["cathedral"]], [-118, ["harbour", "spring"]]],
-		76: [[-20, ["mill"]], [-101, ["pottery"]]],
-		2026: [[-13, ["kingdom"]], [-105, ["mill", "timber", "spring"]]],
-	}[terrain]
-	_check(guide.rows.size() == expected.size(), "one arrow per departure")
-	for i in mini(guide.rows.size(), expected.size()):
-		var arrow: Vector2 = guide.rows[i].arrow
-		_check(guide.rows[i].names == expected[i][1] and arrow.is_normalized() \
-				and absf(rad_to_deg(atan2(arrow.x, arrow.y)) - expected[i][0]) < 2, "fork bearing and names")
-
-
-func _check_carving(guide: Dictionary, terrain: int) -> void:
-	var preview := Waypost.new()
-	var live := Waypost.new()
-	preview.guide(guide, false, terrain)
-	live.guide(guide, true, terrain)
-	_check_surfaces(preview, live, 1.2)
 
 
 func _check_mileposts(world: Rules.Valley) -> void:

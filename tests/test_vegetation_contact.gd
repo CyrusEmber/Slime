@@ -7,9 +7,7 @@ const State = VegetationContact.State
 
 
 func _run() -> void:
-	var entry := preload("res://scenes/play_test.tscn").instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := current_scene if current_scene else _start_play()
 	await _ticks(5)
 	var island := entry.get_node("Islet")
 	var landscape: VegetationContact = island.get_node("SurvivalLandscape")
@@ -45,11 +43,29 @@ func _run() -> void:
 	await _check_rules(island)
 	_check_patches(island)
 	_check_tree_front(island)
-	state.spawn("primitive", grass + Vector3.UP * 0.54)
+	# Use an open, grounded tuft for the trail, away from the lake rim.
+	var trail := _nearest(landscape, Vector3(-7, 1, 7), false)
+	state.spawn("primitive", trail + Vector3.UP * 0.54)
 	await _ticks(30)
-	_check("primitive_contact", tuft.state == State.DRY)
+	_check("primitive_contact", landscape.plants[trail].state == State.DRY and state.body.body_is_grounded())
+	var imprint: Vector4 = state._grass_history[state._grass_cursor - 1]
+	var center: Vector3 = state.body.body_center()
+	_check("grass_under_slime", Vector2(imprint.x, imprint.z).distance_to(Vector2(center.x, center.z)) < 0.1
+			and absf(imprint.y - trail.y) < 0.2 and imprint.w >= state.body_radius("primitive", state.volume_ratio))
 	state.spawn("fire", grass + Vector3.UP * 3.0)
 	await _ticks(3)
+	var cleared: bool = state.surface_contact().y > grass.y + 1.0 and not state._grass_history.is_empty()
+	for sample_point: Vector4 in state._grass_history:
+		cleared = cleared and sample_point == Vector4.ZERO
+	_check("grass_respawn_clears_trail", cleared)
+	# Replay takeoff with the last grounded imprint while the body is above the tips.
+	state._grass_history.fill(imprint)
+	state._update_grass()
+	_check("grass_takeoff_keeps_trail", state._grass_history[state._grass_cursor - 2] == imprint
+			and state._grass_history[state._grass_cursor - 1] == Vector4.ZERO)
+	for tick in state._grass_history.size() - 1:
+		state._update_grass()
+	_check("grass_air_trail_expires", state._grass_history.count(Vector4.ZERO) == state._grass_history.size())
 	_check("above_tips", tuft.state == State.DRY)
 	state.spawn("fire", grass + Vector3.UP * 0.54)
 	state.body.get_node("Flames").intensity = 0.0
@@ -67,7 +83,7 @@ func _run() -> void:
 	camera.rotate_y(PI)
 	await process_frame
 	await process_frame
-	_check("offscreen", not _visible(tuft))
+	_check("offscreen", not camera.is_position_in_frustum(grass) and _registered(tuft))
 	var before: float = landscape._clock
 	paused = true
 	await _ticks(5)
@@ -82,7 +98,7 @@ func _run() -> void:
 	camera.look_at_from_position(grass + Vector3(0, 2, 3), grass)
 	await process_frame
 	await process_frame
-	_check("restored_wet", _visible(tuft) and _render_state(tuft, State.WET))
+	_check("restored_wet", camera.is_position_in_frustum(grass) and _registered(tuft) and _render_state(tuft, State.WET))
 	camera.set_physics_process(true)
 	state.spawn("fire", grass + Vector3.UP * 0.54)
 	await _ticks(12)
@@ -156,13 +172,14 @@ func _run() -> void:
 	camera.rotate_y(PI)
 	await process_frame
 	await process_frame
-	_check("fall_shadow_visible", _visible(tree) and trunk.shadow_entry[index] > 0.0)
-	var toward_sun := -Vector3(trunk.shadow_direction.x, 0, trunk.shadow_direction.z).normalized()
+	_check("fall_shadow_visible", camera.is_position_behind(palm) and _registered(tree)
+			and trunk.node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	var sun: Vector3 = island.get_node("WeatherRig")._sun.global_basis.z
+	var toward_sun := Vector3(sun.x, 0, sun.z).normalized()
 	camera.look_at_from_position(palm + toward_sun * 4.0 + Vector3.UP * 2.0, palm + toward_sun * 8.0)
-	# PropLod repacks the visible slots in _process, which can run after several physics ticks.
 	await process_frame
 	await process_frame
-	_check("fall_offscreen", not _visible(tree))
+	_check("fall_offscreen", not camera.is_position_in_frustum(palm) and _registered(tree))
 	landscape.step(1.5)
 	await _ticks(3)
 	var fallen := trunk.transforms[index]
@@ -175,9 +192,8 @@ func _run() -> void:
 	camera.look_at_from_position(palm + Vector3(0, 2, 4), palm)
 	await process_frame
 	await process_frame
-	var slot := trunk.active.find(index)
-	_check("fallen_after_cull", _visible(tree) and trunk.boxes[index].has_point(log_center)
-			and (DisplayServer.get_name() == "headless" or trunk.multi.get_instance_transform(slot).is_equal_approx(fallen)))
+	_check("fallen_after_cull", _registered(tree) and (fallen * trunk.levels[0].get_aabb()).has_point(log_center)
+			and (DisplayServer.get_name() == "headless" or trunk.multi.get_instance_transform(index).is_equal_approx(fallen)))
 	landscape.wet(palm, palm, 0.5)
 	landscape.ignite(palm, palm, 0.5)
 	landscape.step(8.0)
@@ -185,8 +201,15 @@ func _run() -> void:
 	island.weather.inspect("wetness", 0.78)
 	island.weather.inspect("cover", 0.67)
 	island.strike_weather(island.camera.global_position + Vector3.RIGHT * 343.0)
+	# This restart goes through the game's scene switch, outside the fixture loader.
+	var fixture = get_meta(&"play_fixture") if has_meta(&"play_fixture") else null
+	if fixture:
+		fixture.finish_scene(Time.get_ticks_usec())
+	var start := Time.get_ticks_msec()
 	island._restart()
 	await scene_changed
+	if fixture:
+		fixture.record_setup(start, 0)
 	await _ticks(5)
 	var fresh := current_scene.get_node("Islet/SurvivalLandscape") as VegetationContact
 	var weather := current_scene.get_node("Islet/IslandWeather")
@@ -197,7 +220,7 @@ func _run() -> void:
 	_check("new_game_standing", fresh.plants[palm].collider.transform.is_equal_approx(upright))
 	_check("new_game", fresh.plants.has(palm) and fresh.plants.has(grass) and fresh.plants.values().all(
 			func(plant): return plant.state == State.DRY and _render_state(plant, State.DRY)))
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _solid(landscape: Node3D, start: Vector3, end: Vector3) -> bool:
@@ -395,10 +418,13 @@ func _attached(land: VegetationContact, plant: VegetationContact.Plant) -> bool:
 	return true
 
 
-func _visible(plant: VegetationContact.Plant) -> bool:
-	var batch := plant.batches[0]
-	var slot := batch.active.find(plant.indices[0])
-	return slot >= 0 and slot < batch.multi.visible_instance_count
+func _registered(plant: VegetationContact.Plant) -> bool:
+	for i in plant.batches.size():
+		var batch := plant.batches[i]
+		if not batch.node.is_visible_in_tree() or plant.indices[i] >= batch.multi.instance_count \
+				or batch.multi.visible_instance_count not in [-1, batch.multi.instance_count]:
+			return false
+	return true
 
 
 func _render_state(plant: VegetationContact.Plant, state: int) -> bool:
@@ -407,8 +433,7 @@ func _render_state(plant: VegetationContact.Plant, state: int) -> bool:
 		var index := plant.indices[part]
 		if batch.custom[index].g != state:
 			return false
-		var slot := batch.active.find(index)
-		if DisplayServer.get_name() != "headless" and slot >= 0 and batch.multi.get_instance_custom_data(slot).g != state:
+		if DisplayServer.get_name() != "headless" and batch.multi.get_instance_custom_data(index).g != state:
 			return false
 	return true
 

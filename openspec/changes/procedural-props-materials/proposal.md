@@ -9,7 +9,7 @@ The islet already generates grass, rocks and palms in code. Grass uses MultiMesh
 - Generate a small, seeded set of grass, stone and tree Mesh variants from recipes. Reuse the existing generators where possible.
 - Batch instances by Mesh variant and material. Carry tint and shader inputs as instance data.
 - Add a shared material library, session-wide wetness and an islet sand wetness check.
-- Let `pcg-terrain` supply placements and opt-in collision. Verify the two changes together in the PCG views.
+- Review grass, stone and palm batches on a seeded beach using paired overview and detail captures.
 
 ## Capabilities
 
@@ -29,4 +29,4 @@ The islet already generates grass, rocks and palms in code. Grass uses MultiMesh
 - `tools/measure_islet.py` adds optional rectangle sampling for the wet-sand comparison.
 - `tests/test_material_wetness.gd`, `tests/test_procedural_props.gd` and `tests/test_measure_islet.py` cover material configuration, wetness state, recipe validation, batch inputs and ROI measurement. `tools/probe_props.gd` captures the visible wetness and instance-data effects in Forward+.
 - Module docs record ownership of the generators, batch builder, shaders and measurement tool.
-- `pcg-terrain` consumes these assets through its scene generator. Terrain, zoning and scatter placement stay in that change.
+- The environment generator owns placement and opt-in collision. The batch builder owns rendering only.

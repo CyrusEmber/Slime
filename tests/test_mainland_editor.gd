@@ -36,6 +36,7 @@ func _landmarks(scene: Node3D, plan: Rules, playable: bool) -> void:
 
 
 func _mileposts(region: Node3D, posts: Array[Dictionary], playable: bool) -> void:
+	_check(not region.has_node("ForkGuide"), "no sign at the cave exit")
 	var hosts := region.find_children("Waypost_*", "Node3D", false, false)
 	_check(not posts.is_empty() and hosts.size() == posts.size(), "one milepost per surveyed site")
 	for i in mini(posts.size(), hosts.size()):
@@ -95,15 +96,15 @@ func _run() -> void:
 		ui._reroll()
 		_check(plan.draft() == accepted and layer.builds == 2 and "rejected" in ui._status.text, "restore after refusal")
 		layer.refuse = false
-	var trial: int = plan.regions[6].id
-	var target: Vector2 = plan.valley.routes.access[trial]
-	ui._trial()
+	_check(ui._trial_button == null, "no selected-site trial in PCG")
+	var target: Vector3 = plan.valley.mainland.cave.frame * current_scene.Laboratory.VESSEL
+	ui.start_play()
 	await scene_changed
 	for i in 2:
 		_landmarks(current_scene, current_scene.pcg_plan, true)
 		var start: Vector3 = current_scene.course.player_state.checkpoint
-		_check(current_scene.trial_region == trial and Vector2(start.x, start.z).distance_to(target) < 0.1, "trial takes precedence")
-		_check(not current_scene.opening.responded and current_scene.pcg_plan.draft() == accepted, "trial state")
+		_check(current_scene.trial_region == -1 and Vector2(start.x - target.x, start.z - target.z).length() < 0.1, "selected region keeps vessel start")
+		_check(not current_scene.opening.responded and current_scene.pcg_plan.draft() == accepted, "opening state")
 		if i == 0:
 			current_scene._restart()
 			await scene_changed
@@ -115,14 +116,11 @@ func _run() -> void:
 	ui = current_scene._poi_editor
 	_check(ui.selected == 6 and ui.plan.draft() == accepted, "F7 restores unsaved edit")
 	_landmarks(current_scene, ui.plan, false)
-	ui._toggle_mainland()
-	await scene_changed
-	_check(not current_scene.pcg_plan.valley.mainland and not current_scene.opening.layer, "leave mainland")
+	for button: Button in ui.find_children("*", "Button", true, false):
+		_check(not button.pressed.is_connected(ui._toggle_mainland), "no world switch in PCG")
+	_check(current_scene.valley_region.places.size() == 6 and current_scene.opening.layer != null,
+			"mainland and old valley in the same preview")
 	_mileposts(current_scene.valley_region, current_scene.pcg_plan.valley.routes.posts, false)
-	if not ResourceLoader.exists(Rules.Valley.Mainland.PROVIDER):
-		ui = current_scene._poi_editor
-		ui._toggle_mainland()
-		_check(not current_scene.restart_pending and "missing v1 provider" in ui._status.text, "missing provider preserves legacy")
 	unload_current_scene()
 	for i in 4:
 		await process_frame

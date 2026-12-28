@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 const Valley := Rules.Valley
@@ -18,7 +18,7 @@ func _initialize() -> void:
 	_round_trip()
 	_shelter()
 	print("PASS_VALLEY_PLAN=", _passed)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _cells() -> void:

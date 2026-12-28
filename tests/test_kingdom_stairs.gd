@@ -18,7 +18,7 @@ func _run() -> void:
 	await _climb(profile, Vector3(0, 3, -6.1), -9.3, Surface.DAIS)
 	await _climb(profile, Vector3(1.91, 0.63, 0.15), -4.47, Surface.TERRACE)
 	await _climb(profile, Vector3(16.28, 3, -8.3), -11.08, Surface.TERRACE + 1.34)
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)
 
 
 func _cross_bridge(profile: Dictionary, drop: float) -> void:

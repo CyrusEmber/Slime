@@ -1,0 +1,3 @@
+- [x] Sample scaled soles and publish nearby contacts to both grass materials.
+- [x] Release ground pressure on lift and restore it on landing.
+- [x] Check animated contacts, overlapping actors, and matched gameplay captures.

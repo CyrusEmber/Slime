@@ -28,8 +28,9 @@ func _run() -> void:
 	_check(layer != null and layer.get_script().resource_path == Rules.Valley.Mainland.PROVIDER, "real v1 layer")
 	if layer:
 		_check(world.mainland.churches.size() == 2 and layer.sources.size() == 3, "both churches plus city")
+		_check_opening(world, layer)
 		_check_roofs(plan)
-		_check_guide_language()
+		_check(not island.valley_region.has_node("ForkGuide"), "no sign at the cave exit")
 		await _response(world, layer)
 		for site in land.lots:
 			if site.kind != "cave":
@@ -41,22 +42,39 @@ func _run() -> void:
 	quit(0 if passed else 1)
 
 
-func _check_guide_language() -> void:
-	var guide: Node = island.valley_region.get_node_or_null("ForkGuide")
-	_check(guide != null, "fork guide built in play")
-	if not guide:
+func _check_opening(world: RefCounted, layer: Node3D) -> void:
+	var land = world.mainland
+	var city := layer.find_child("FiveRingCapital", true, false) as Node3D
+	var hill := island.valley_region.find_child("Overburden", true, false) as MeshInstance3D
+	_check(city != null and hill != null, "installed five-ring city and hillside")
+	if not city or not hill:
 		return
-	var labels := guide.find_children("*", "Label3D", false, false)
-	var shoal := "--shoal" in OS.get_cmdline_user_args()
-	var english := ["Mill", "Kilns"] if shoal else ["Capital", "Cathedral", "Harbour", "Spring"]
-	var chinese := ["磨坊", "窑场"] if shoal else ["王城", "大教堂", "港口", "泉眼"]
-	var language := root.get_node("Language")
-	var original := TranslationServer.get_locale()
-	for locale in ["zh_CN", "en", "zh_CN"]:
-		language.set_language(locale, false)
-		var names := labels.map(func(label): return label.text)
-		_check(names == (english if locale == "en" else chinese), "live fork destinations " + locale + str(names))
-	language.set_language(original, false)
+	var center := city.global_position
+	var station: Transform3D = land.cave.frame
+	var axis := center - station.origin
+	axis.y = 0
+	_check(city.global_basis.get_scale().is_equal_approx(Vector3.ONE)
+			and land.profile.skyline[0].is_equal_approx(center + Vector3.UP * 350)
+			and axis.normalized().dot(-station.basis.z) > 0.99999, "unscaled cathedral on exit axis")
+	var space := city.get_world_3d().direct_space_state
+	var vessel := station * Vector3(0, 0, 7)
+	var spawn := Vector2(vessel.x, vessel.z)
+	var shore := false
+	for i in 48:
+		if world.field.ocean_margin(spawn + Vector2.from_angle(i * TAU / 48) * 35) < 0:
+			shore = true
+			break
+	_check(shore and station.origin.distance_to(center) > 2000, "coastal chamber and distant capital")
+	var start := Vector3(vessel.x, world.field.water_level + 60, vessel.z)
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(start, vessel, PhysicsLayers.WORLD))
+	_check(not hit.is_empty() and absf(hit.position.y - world.field.height(Vector2(vessel.x, vessel.z), true)) < 0.3,
+			"walkable natural surface above the laboratory")
+	var extension = land.hinterland
+	var join := Vector2(extension.NECK, extension.START)
+	var gate := Vector2(center.x, center.z - 615)
+	for step in 257:
+		var point := join.lerp(gate, step / 256.0)
+		_check(extension.height(point) > world.field.water_level, "dry mainland to the city gate")
 
 
 ## A visible flag alone is not a readable skyline. Probe below each tip
@@ -76,7 +94,7 @@ func _check_roofs(plan: Rules) -> void:
 		if not bounds.grow(24).has_point(point) or not bounds.intersects(Rules.Valley.Field.RECT):
 			continue
 		var poses: Dictionary = cover.placements(plan.valley, key, bounds.position, cover._masks(plan, bounds), {})
-		for species in ["oak", "pine"]:
+		for species in preload("res://scripts/pcg/valley_cover.gd").TREES:
 			for pose: Transform3D in poses[species]:
 				pose.origin += Vector3(bounds.position.x, 0, bounds.position.y)
 				var at := Vector2(pose.origin.x, pose.origin.z)
@@ -103,14 +121,17 @@ func _response(world: RefCounted, layer: Node3D) -> void:
 	var material: ShaderMaterial = body.body_surface_material()
 
 	island.camera.arrive(start, start - frame.basis.z * 5)
-	island.camera._orbit_pitch = deg_to_rad(island.OPENING_PITCH) - island.camera._base_elevation()
+	island.camera.face_exit()
 	var fx: Node3D = layer._effects
 	for i in 60:
 		await physics_frame
 		if opening.responded:
+			# A slow frame can contain several physics updates. The colony
+			# resets the core during each tick, then the effects pass applies
+			# both colours for rendering. Sample after that pass.
+			await process_frame
+			await physics_frame
 			break
-	# physics_frame fires before the next physics update, after the previous
-	# frame's effects pass. The colony resets core tint during physics.
 	print("PAIR ", opening.responded, " ", fx.shell.get_shader_parameter("pulse"), " ", material.get_shader_parameter("cargo_color"))
 	_check(opening.responded and fx._body == body and fx.shell.get_shader_parameter("pulse") > 0
 			and material.get_shader_parameter("cargo_color") != before, "synchronous body and halo response")

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 const Plan := Rules.Valley
@@ -25,7 +25,7 @@ func _initialize() -> void:
 	for value: int in seeds:
 		_survey(value)
 	print("PASS_VALLEY_GEOGRAPHY=", _passed)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _check(ok: bool, label: String) -> void:

@@ -1,10 +1,11 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Entry := preload("res://scenes/play_test.tscn")
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 const Plan := Rules.Valley
 const Region := preload("res://scripts/pcg/valley_region.gd")
 const Shore := preload("res://scripts/environment/island_props.gd")
+const Cards := preload("res://scripts/render/crown_impostors.gd")
 
 var _passed := true
 var _island: Node3D
@@ -25,16 +26,20 @@ func _check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	seed(2485)
-	root.get_node("CollisionBounds").risk_found.connect(func(message): _issues.append(message))
-	var entry := Entry.instantiate()
+	var record := func(message): _issues.append(message)
+	root.get_node("CollisionBounds").risk_found.connect(record)
+	var entry: Node
 	if "--shoal" in OS.get_cmdline_user_args():
+		entry = Entry.instantiate()
 		var plan := Rules.new()
 		_check(plan.read_file(Rules.WORLD), "load the harbour regression plan")
 		plan.valley = Plan.new(76)
 		entry.get_node("Islet").pcg_plan = plan
 		entry.get_node("Islet").playable = true
-	root.add_child(entry)
-	current_scene = entry
+		root.add_child(entry)
+		current_scene = entry
+	else:
+		entry = _start_play(true)
 	_island = entry.get_node("Islet")
 	_world = _island.pcg_plan.valley
 	if "--shoal" in OS.get_cmdline_user_args():
@@ -81,11 +86,13 @@ func _run() -> void:
 	await _supplies()
 	if RenderingServer.get_rendering_device():
 		await _water()
-	unload_current_scene()
-	for tick in 6:
-		await process_frame
+	root.get_node("CollisionBounds").risk_found.disconnect(record)
+	if not batch_finished.is_valid():
+		unload_current_scene()
+		for tick in 6:
+			await process_frame
 	print("PASS_VALLEY_PLAY=", _passed)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 ## Check settled items after travelling. A visible crate or an underwater
@@ -94,8 +101,39 @@ func _supplies() -> void:
 	var bag: Node3D = _island.course.resources
 	var expected := ["grain", "flour", "mill_amber", "oatcake", "mycelium", "mushroom", "oil_fruit", "clay", "fired_shell",
 			"stone", "mushroom", "grain", "clay", "fired_shell", "stone"]
+	if _world.mainland:
+		expected.append_array(["berry", "berry", "berry", "gel", "gel"])
+		var landmarks: Node3D = _island.opening.layer
+		if is_instance_valid(landmarks) and "offerings" in landmarks:
+			for point in landmarks.offerings:
+				expected.append("mill_amber")
 	var family = _island.course.colony
 	var wild: Dictionary = _island.valley_region.cover.harvest
+	var region: Node3D = _island.valley_region
+	if _world.terrain_seed == 2485:
+		_check("fungi" in wild.values(), "woodland mushrooms remain available")
+	for plot: RefCounted in family.garden.crops.plots:
+		var at := Vector2(plot.at.x, plot.at.z)
+		if not wild.has(at):
+			continue
+		if plot.id == "fungi":
+			_check(region.cover.under_crown(region.cells, at), "mushrooms grow under tree crowns")
+			const Cover := preload("res://scripts/pcg/valley_cover.gd")
+			var bounds := Plan.cell_bounds(Plan.cell_at(at))
+			var masks: Array[Dictionary] = region.cover._masks(_island.pcg_plan, bounds)
+			var step := float(Cover.MEADOW_TILE) / Cover.MEADOW_STEPS
+			var center := bounds.position + (((at - bounds.position) / step).floor() + Vector2.ONE * 0.5) * step
+			_check(Cover.forest_floor(_world, at) and Cover._excluded(at, "grass", masks)
+					and Cover._meadow_sample(_world, center, masks).a == 0.0,
+					"woodland mushrooms clear their planted meadow cell")
+		if not plot.visual.has_node("Heads"):
+			continue
+		_check(plot.visual.get_child_count() == 2, "wild plants have only heads and label")
+		for item in plot.items:
+			var mesh: MeshInstance3D = item.get_child(1)
+			var p := mesh.global_position
+			var ground := _world.field.height(Vector2(p.x, p.z))
+			_check(is_equal_approx(p.y + mesh.mesh.get_aabb().position.y, ground), "wild yield touches terrain")
 	_check("near" in wild.values() and "chia" in wild.values(), "renewable fruit and seeds")
 	for source: String in wild.values():
 		var habitat: Dictionary = family.catalog.habitats[source]
@@ -103,11 +141,21 @@ func _supplies() -> void:
 		for kind: String in outputs:
 			for i in int(outputs[kind]):
 				expected.append(kind)
+	var branches: Array[Vector2] = region.cover.firewood(_island.pcg_plan, region.cells)
+	if family.first_fire:
+		for offset in family.first_fire.WOOD:
+			expected.append("wood")
+	for at in branches:
+		expected.append("wood")
 	var picked := 0
 	for item in bag.loose.duplicate():
 		var p: Vector3 = item.global_position
 		if not Plan.Field.RECT.has_point(Vector2(p.x, p.z)):
 			continue
+		if item.has_meta(&"outdoor_wood"):
+			var at := Vector2(p.x, p.z)
+			_check(item.kind == "wood" and at in branches, "planned outdoor branch at %s" % at)
+			branches.erase(at)
 		_check(item.kind in expected, "unexpected valley stock %s" % item.kind)
 		if await _collect(bag, item):
 			expected.erase(item.kind)
@@ -116,6 +164,7 @@ func _supplies() -> void:
 		else:
 			_check(false, "could not collect %s at %s" % [item.kind, p])
 	print("VALLEY picked=", picked, " missing=", expected)
+	_check(branches.is_empty(), "all planned branches")
 	_check(expected.is_empty(), "all site supplies")
 
 
@@ -169,13 +218,25 @@ func _collect(bag: Node3D, item: RigidBody3D) -> bool:
 ## geometry is missing from the mirror camera's layer.
 func _shore_materials(sea: Node) -> void:
 	var library: RefCounted = _island._material_library
+	var foliage: ShaderMaterial = library.get_material("beach_frond")
+	for pair in [[&"pine_needles", &"pine_mask"], [&"willow_sprays", &"willow_mask"], [&"oak_sprays", &"oak_mask"]]:
+		var atlas := foliage.get_shader_parameter(pair[0]) as Texture2D
+		var mask := foliage.get_shader_parameter(pair[1]) as Texture2D
+		_check(atlas and mask and mask.get_size() == atlas.get_size(), "published coverage for %s" % pair[0])
+	var reflected: Array = sea.shore_materials.duplicate()
+	if foliage in reflected and foliage.has_meta(Cards.KEY):
+		var bank: Cards = foliage.get_meta(Cards.KEY)
+		for card: Cards.Card in bank.cards.values():
+			_check(card.material.get_shader_parameter(&"directions") == card.atlas, "bound crown atlas")
+			reflected.append(card.material)
 	var seen := {}
 	for node: GeometryInstance3D in _island.valley_region.find_children("*", "GeometryInstance3D", true, false):
 		var finish := node.material_override as ShaderMaterial
 		if not finish:
 			continue
 		_check((node.layers & 1) != 0 and (node.layers & Shore.SHORE_MASK) != 0
-				and finish in sea.shore_materials, "missing reflection on %s" % node.get_path())
+				and finish in reflected, "missing reflection on %s (%s, layers %d)" % [
+					node.get_path(), finish.shader.resource_path if finish.shader else "no shader", node.layers])
 		seen[finish] = true
 	for id in ["valley_ground", "valley_cover", "valley_shrub", "beach_sedge", "valley_outpost_wood", "valley_outpost_masonry"]:
 		_check(seen.has(library.get_material(id)), "missing valley finish %s" % id)
@@ -296,6 +357,11 @@ func _cover_contacts(region: Node3D) -> void:
 
 func _meadow_floor(region: Node3D) -> void:
 	const Cover := preload("res://scripts/pcg/valley_cover.gd")
+	var plot_mask: Array[Dictionary] = [{"plot": Vector2.ZERO}]
+	_check(not Cover._excluded(Vector2(0.4, 0.0), "grass", plot_mask)
+			and Cover._excluded(Vector2(0.4, 0.0), "flowers", plot_mask)
+			and Cover._excluded(Vector2(2.4, 0.0), Cover.TREES[0], plot_mask),
+			"harvest roots shorten blades without clearing cells or changing tree and flower spacing")
 	var batches := region.find_children("Meadow", "Node3D", true, false)
 	var instances := 0
 	for layer in batches:
@@ -313,6 +379,8 @@ func _meadow_floor(region: Node3D) -> void:
 					"full detail blades never enter the shadow pass")
 			var shadow := batch.get_node_or_null("BladeShadows") as MultiMeshInstance3D
 			_check(shadow != null and shadow.multimesh == region.cover._shadow_instances and
+					is_equal_approx(shadow.visibility_range_end, Cover._blade_shadow_range(batch.custom_aabb)) and
+					shadow.custom_aabb == batch.custom_aabb and shadow.extra_cull_margin == batch.extra_cull_margin and
 					shadow.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and
 					shadow.material_override == batch.material_override and
 					shadow.get_instance_shader_parameter("terrain_layer") ==
@@ -320,6 +388,8 @@ func _meadow_floor(region: Node3D) -> void:
 					"shadow blades follow the same terrain and wind without a colour pass")
 	_check(instances > 0, "low grass present")
 	var cover = region.cover
+	var meadow: ShaderMaterial = cover._meadow_material
+	var dry: bool = meadow.shader != cover._library.vegetation_shader(meadow.shader, false)
 	for quality in [0, 1, 2]:
 		cover.set_grass_quality(quality)
 		if quality == 0:
@@ -335,8 +405,9 @@ func _meadow_floor(region: Node3D) -> void:
 				var expected = cover._patches[Cover._patch_index(index)] if quality == 0 else cover._floor_instances
 				_check(batch.multimesh == expected, "meadow switches to the correct tile")
 		for material: ShaderMaterial in [cover._meadow_material, cover._library.get_material("valley_ground")]:
+			var source: Shader = cover._patch_shaders[material] if quality == 0 else cover._base_shaders[material]
 			_check(material.get_shader_parameter("root_shadow") == cover._contacts[quality]
-					and material.shader == (cover._patch_shaders[material] if quality == 0 else cover._base_shaders[material]),
+					and material.shader == cover._library.vegetation_shader(source, dry and material == meadow),
 					"grass and ground share the contact period")
 		_check(cover._shadow_instances.visible_instance_count == (12800 if quality == 2 else 0), "grass shadows")
 	var world := Plan.new(71)
@@ -353,6 +424,19 @@ func _meadow_floor(region: Node3D) -> void:
 	var lot := Rect2(corner, Vector2(Cover.MEADOW_TILE * 0.5, Cover.MEADOW_TILE))
 	masks.append({"lot": lot})
 	var kept := Cover._meadow_tile(world, corner, Vector2.ZERO, masks)
+	_check(full.bounds.is_equal_approx(AABB(Vector3(0, 1.7, 0), Vector3(16, 2.1, 16))),
+			"dense meadow keeps the whole tile")
+	_check(kept.bounds.is_equal_approx(AABB(Vector3(8, 1.7, 0), Vector3(8, 2.1, 16))),
+			"bounds skip the lot and include the full first and last live cells")
+	var strip := Cover._meadow_tile(world, corner, Vector2.ZERO,
+			[{"lot": Rect2(corner + Vector2(0, 0.8), Vector2(16, 15.2))}])
+	_check(strip.bounds.is_equal_approx(AABB(Vector3(0, 1.7, 0), Vector3(16, 2.1, 0.8))),
+			"single grass row keeps its depth on the Z axis")
+	var reach := Cover._blade_shadow_range(strip.bounds)
+	_check(reach < Cover._blade_shadow_range(full.bounds) and reach > 11.0 + Vector3(8, 1.46, 0.4).length(),
+			"narrow banks skip distant shadow batches but retain the steepest corner root")
+	_check(Cover._blade_shadow_range(AABB(Vector3.ZERO, Vector3(16, 24, 16))) == 25.0,
+			"steep tiles retain the original shadow range cap")
 	for row in Cover.MEADOW_STEPS:
 		for col in Cover.MEADOW_STEPS:
 			var sample: Color = full.grid.get_pixel(col, row)
@@ -450,8 +534,14 @@ func _forest_detail(trees: Node3D, samples: Array[Dictionary]) -> void:
 			continue
 		var batch := node.multimesh
 		_check(node.layers == trees.get_child(0).layers, "same reflection layers")
-		var indices: int = batch.mesh.surface_get_array_index_len(0)
-		distant_indices += (indices if indices > 0 else batch.mesh.surface_get_array_len(0)) * batch.visible_instance_count
+		if batch.mesh is QuadMesh:
+			var arrays := batch.mesh.surface_get_arrays(0)
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			_check(indices.size() == 6, "two triangles per distant crown")
+			distant_indices += indices.size() * batch.visible_instance_count
+		else:
+			var indices: int = batch.mesh.surface_get_array_index_len(0)
+			distant_indices += (indices if indices > 0 else batch.mesh.surface_get_array_len(0)) * batch.visible_instance_count
 		count += batch.visible_instance_count
 		if gpu:
 			for i in batch.visible_instance_count:
@@ -466,6 +556,8 @@ func _forest_detail(trees: Node3D, samples: Array[Dictionary]) -> void:
 		var choices: Array = forest._parts[tree]
 		for mesh: ArrayMesh in choices[2]:
 			local_indices += maxi(mesh.surface_get_array_index_len(0), mesh.surface_get_array_len(0))
+		_check(choices[3][0] == choices[4][0] and choices[2][0] != choices[3][0],
+				"LOD2 keeps its own trunk, distant crowns share the far trunk")
 		var medium: ArrayMesh = choices[3][1]
 		var small: ArrayMesh = choices[4][1]
 		if checked.has(medium):
@@ -600,13 +692,23 @@ func _city_batches() -> void:
 
 
 func _forest_bounds(forest: Node3D) -> void:
+	_check(forest.get_child_count() <= forest._batches.size() + 2, "at most one spare per tree part")
 	for key in forest._batches:
 		var node: MultiMeshInstance3D = forest._batches[key]
 		var owners: Array = forest._owners[key]
-		_check(node.visible == (not owners.is_empty()), "empty batch hidden")
+		_check(node.visible and not owners.is_empty(), "empty batch retired")
+		var expected: Mesh = key[0]
+		if node.multimesh.mesh is QuadMesh:
+			var card: Cards.Card = forest._cards.cards.get(expected) if forest._cards else null
+			_check(card and node.material_override == card.material and card.mesh.custom_aabb == expected.get_aabb(),
+					"registered distant crown with source bounds")
+			if card:
+				expected = card.mesh
+		_check(node.multimesh.mesh == expected and node.multimesh.visible_instance_count == owners.size(),
+				"reused tree batch matches mesh and active count")
 		if owners.is_empty():
 			continue
-		var mesh: AABB = node.multimesh.mesh.get_aabb()
+		var mesh: AABB = key[0].get_aabb()
 		var bounds: AABB = forest._poses[owners[0]] * mesh
 		for tree: int in owners:
 			var pose: Transform3D = forest._poses[tree]

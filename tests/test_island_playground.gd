@@ -4,6 +4,8 @@ extends SceneTree
 const PLAYGROUND := preload("res://scenes/play_test.tscn")
 const REVIEW := preload("res://scenes/pcg_test.tscn")
 const Hero := preload("res://scripts/hero1.gd")
+const MaterialLibrary := preload("res://scripts/materials/material_library.gd")
+const Harvest := preload("res://scripts/environment/harvest_lod.gd")
 const SLIME_WATER_SHADER := preload("res://assets/shaders/slime_jelly_water.gdshader")
 
 
@@ -32,6 +34,8 @@ func _check() -> void:
 	review.free()
 
 	var entry := PLAYGROUND.instantiate()
+	# Cover the full assembly first. Restart and F7 then exercise the game default.
+	entry.get_node("Islet").pilgrim_armor = true
 	root.add_child(entry)
 	current_scene = entry
 	await process_frame
@@ -48,6 +52,26 @@ func _check() -> void:
 				folder.path_join("start.png")) != OK:
 			quit(1)
 			return
+	var world := entry.get_node("Islet")
+	var land = world.pcg_plan.valley.mainland
+	if not land:
+		push_error("New survival games require the laboratory mainland.")
+		quit(1)
+		return
+	var vessel: Vector3 = land.cave.frame * world.Laboratory.VESSEL
+	var state = world.course.player_state
+	var checkpoint: Vector3 = state.checkpoint
+	if Vector2(checkpoint.x - vessel.x, checkpoint.z - vessel.z).length() >= 0.01:
+		push_error("New survival checkpoint must be inside the broken vessel.")
+		quit(1)
+		return
+	world.course.resources.respawn(true)
+	for tick in 15:
+		await physics_frame
+	if state.body.body_center().distance_to(checkpoint) >= 1.0:
+		push_error("Survival respawn missed the broken vessel.")
+		quit(1)
+		return
 	await _press(KEY_F3)
 	var gm := entry.get_node("Islet/WestTerrace/SlimePhysics")
 	gm.find_child("Weather", true, false).pressed.emit()
@@ -159,7 +183,7 @@ func _check_sand_slope(island: Node3D) -> bool:
 	for z in [-8, -12, -16, -20]:
 		var point: Vector2 = island.scale_point(Vector2(4, z))
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
-				Vector3(point.x, 0, point.y), Vector3(point.x, -12, point.y)))
+			Vector3(point.x, 0, point.y), Vector3(point.x, island.bed_floor() - 1.0, point.y)))
 		if hit.is_empty() or not island.get_node("SandPoint").is_ancestor_of(hit.collider):
 			return false
 		var y: float = hit.position.y
@@ -258,6 +282,14 @@ func _has_front_wrap(mantle: MeshInstance3D) -> bool:
 
 
 func _has_pilgrim(island: Node) -> bool:
+	const Pilgrim := preload("res://scripts/gen/pilgrim_load.gd")
+	if not island.pilgrim_armor:
+		var resident := island.get_node_or_null("WestTerrace/Hero1")
+		var worker := island.get_node_or_null("WestTerrace/DailyLife/Pilgrim0") as Area3D
+		return resident is Pilgrim.Resident \
+				and worker and worker.rig.character == resident and worker.collision_layer != 0 \
+				and not resident.find_children("*", "MultiMeshInstance3D", true, false).is_empty() \
+				and not resident.has_node("ArmorBounce") and not resident.has_node("Torso")
 	const Files := preload("res://addons/hero1_export/files.gd")
 	for key: String in Files.SOURCES:
 		if not Files.resolve(key).get("batched", false):
@@ -322,8 +354,22 @@ func _has_pilgrim(island: Node) -> bool:
 
 
 func _has_inspection_props(island: Node) -> bool:
-	if island.has_node("Palms"):
+	if island.has_node("Palms") or island.inspection_props == null:
 		return false
+	var library: MaterialLibrary = island._material_library
+	var config: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MaterialLibrary.CONFIG_PATH))
+	var expected := {}
+	# Resolve the recipe independently of the material assigned to the rendered batch.
+	for variants in island.inspection_props._recipes._variants.values():
+		for parts in variants:
+			for part in parts:
+				var id: String = part.material_id
+				var finish := library.get_material(id)
+				if not finish or not finish.shader or finish.shader.resource_path != config[id].shader:
+					push_error("Inspection material does not match configuration: " + id)
+					return false
+				for level in part.levels:
+					expected[level] = finish
 	for label in ["BeachPatch", "Meadow", "Deadwood", "Understory", "Strandline", "Wall", "Reef", "SeabedDetail"]:
 		var region := island.get_node_or_null(label)
 		if region == null or region.get_child_count() == 0:
@@ -333,12 +379,17 @@ func _has_inspection_props(island: Node) -> bool:
 			if batch == null or batch.multimesh == null or batch.multimesh.instance_count == 0:
 				return false
 			var material := batch.material_override as ShaderMaterial
-			if material == null or material.shader == null:
+			var mesh := batch.multimesh.mesh
+			if mesh == null or material == null or material.shader == null:
 				return false
+			var required: ShaderMaterial = expected.get(mesh)
 			if label == "Understory":
-				if material.shader != preload("res://assets/shaders/environment/harvest.gdshader"):
+				# Fixed harvest groups use the embedded surface instead of a library ID.
+				if mesh.get_surface_count() == 0 or material.shader != Harvest.SURFACE:
 					return false
-			elif not material.shader.resource_path.get_file().begins_with("beach_"):
+				required = mesh.surface_get_material(0) as ShaderMaterial
+			if material != required:
+				push_error("Unexpected inspection material on %s: %s" % [batch.get_path(), material.shader.resource_path])
 				return false
 	return true
 

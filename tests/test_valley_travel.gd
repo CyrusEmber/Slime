@@ -1,9 +1,8 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 ## Start with the real play entry. Never respawn, teleport, or reset the camera.
 ## For a full walk, pass --fixed-fps 60 before --script and -- --tour after it.
 ## Append --shoal to walk the alternate coast with an extended quay.
 
-const Entry := preload("res://scenes/play_test.tscn")
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 const Plan := Rules.Valley
 const Controller := preload("res://scripts/xpbd_controller.gd")
@@ -26,31 +25,34 @@ func _initialize() -> void:
 func _run() -> void:
 	if not _level_run():
 		push_error("Lost support alignment on the flat after a slope")
-		quit(1)
+		_case_done(1)
 		return
 	seed(2485)
-	var entry := Entry.instantiate()
-	_island = entry.get_node("Islet")
+	# The walk starts at the kingdom sign. Letting the entry load its own
+	# plan would instead spawn the player inside the mainland laboratory.
+	var plan := Rules.new()
+	if not plan.read_file(Rules.WORLD):
+		push_error("Failed to load the valley walk plan")
+		_case_done(1)
+		return
 	if "--shoal" in OS.get_cmdline_user_args():
-		var plan := Rules.new()
-		if not plan.read_file(Rules.WORLD):
-			push_error("Failed to load the harbour regression plan")
-			quit(1)
-			return
 		plan.valley = Plan.new(76)
-		_island.pcg_plan = plan
-		_island.playable = true
-	root.add_child(entry)
-	current_scene = entry
+	var entry := _start_play(true, plan)
+	_island = entry.get_node("Islet")
 	if "--shoal" in OS.get_cmdline_user_args() and _island.pcg_plan.valley.terrain_seed != 76:
 		push_error("The play entry replaced the harbour regression plan")
-		quit(1)
+		_case_done(1)
 		return
 	_routes = _island.pcg_plan.valley.routes
 	_body = _island.course.player_state.body
 	for tick in 4:
 		await physics_frame
 	var start: Vector3 = _body.body_center()
+	var sign: Vector3 = _island.course.colony.kingdom.to_global(Vector3(0, 0, Plan.Routes.Surface.WAYPOST.y))
+	if Vector2(start.x, start.z).distance_to(Vector2(sign.x, sign.z)) >= 2.0:
+		push_error("Valley walk must start at the kingdom sign")
+		_case_done(1)
+		return
 	_previous = Vector2(start.x, start.z)
 	var passed := await _leave_town()
 	if passed:
@@ -61,11 +63,12 @@ func _run() -> void:
 		await physics_frame
 	var finish: Variant = _body.body_center() if is_instance_valid(_body) else null
 	print("TRAVEL distance_m=", _distance, " lowest=", _lowest, " end=", finish)
-	unload_current_scene()
-	for tick in 6:
-		await process_frame
+	if not batch_finished.is_valid():
+		unload_current_scene()
+		for tick in 6:
+			await process_frame
 	print("PASS_VALLEY_TRAVEL=", passed)
-	quit(0 if passed else 1)
+	_case_done(0 if passed else 1)
 
 
 ## On the flat after a bank, the tiny rotation axis can lose precision

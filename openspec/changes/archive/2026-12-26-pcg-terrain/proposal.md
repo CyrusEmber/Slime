@@ -1,4 +1,6 @@
-# Proposal
+# Proposal — withdrawn 2026-12-26
+
+The valley and mainland generators supersede this proposal. These historical tasks and scenarios were never accepted as a package. See the [remaining design questions](../../../../docs/design/world/pcg.md#地形与分布待验证).
 
 ## Why
 
@@ -12,7 +14,7 @@ The current islet uses coordinate tables for grass patches, stones and flowers. 
 - Add a faceted mesh builder over a height field: one normal per triangle, vertex colour from height bands and slope, fixed hue-group count.
 - Add a layout layer: deterministic Voronoi zones with roles, rectangular stamps packed inside their zones, and an exclusion matrix between roles. A stamp owns scatter rule ids and produces its contents by rule, never from a stored transform list.
 - Add a density-driven scatterer that multiplies density terms, prunes by spacing and generates optional collision.
-- Add a terrain preset under the existing PCG entry that hands surviving placements to the prop batch builder and uses shared materials from [`procedural-props-materials`](../procedural-props-materials/proposal.md).
+- Add a terrain preset under the existing PCG entry that hands surviving placements to the prop batch builder and uses shared materials from [`procedural-props-materials`](../../procedural-props-materials/proposal.md).
 - Add a PCG capture set for the terrain preset with its own camera presets and baseline.
 
 ## Capabilities

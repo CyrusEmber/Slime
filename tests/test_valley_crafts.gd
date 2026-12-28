@@ -1,13 +1,12 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
-const Entry := preload("res://scenes/play_test.tscn")
 const Craft := preload("res://scripts/pcg/valley_craft.gd")
 
 var island: Node3D
 var craft: Craft
 var state: Node3D
 var ok := true
-var cue: Label3D
+var cue: Node3D
 
 
 func _initialize() -> void:
@@ -63,21 +62,27 @@ func _take(id: String) -> void:
 	_check(matches.size() == 1, "single " + id)
 	if matches.size() != 1:
 		return
-	_check(cue.visible and cue.text == "E", "bare pickup key " + id)
-	_check(cue.global_position.distance_to(matches[0].global_position) < 0.55, "key follows item")
+	var hint: Control = bag.pickup_hint
+	_check(hint.active and hint.visible and not cue.visible and hint.binding == "E"
+			and hint.item_name == tr(bag.item_label(id)), "name and separate pickup key " + id)
+	_check(hint.world_point.distance_to(matches[0].global_position) < 0.55, "name follows item")
 	await _press("cargo_collect")
 	_check(matches[0] in bag.carried, "collect " + id)
 	await _wait(8)
+	var next: Node3D = bag.reachable_pickup()
+	_check(hint.active == (next != null) and (not next or (next != matches[0]
+			and hint.item_name == tr(bag.item_label(next.kind))
+			and hint.world_point.distance_to(next.global_position) < 0.55)), "retarget after " + id)
 	_check(not bag.loose.any(func(item): return item.kind == id), "no duplicate " + id)
 
 
 func _run() -> void:
 	seed(2485)
-	var entry := Entry.instantiate()
-	root.add_child(entry)
-	current_scene = entry
+	var entry := current_scene if current_scene else _start_play()
 	island = entry.get_node("Islet")
 	state = island.course.player_state
+	_check(island.course.resources.carried.is_empty() and is_equal_approx(
+			state.volume_ratio, island.course.colony.settings.player_start_volume), "clean arrival")
 	var sites: Dictionary = island.valley_region.places
 	cue = island.valley_region.get_node("InteractionKey")
 	var locale := TranslationServer.get_locale()
@@ -159,7 +164,8 @@ func _run() -> void:
 		_check(not workshop.spent and workshop.progress == 0, "reset %s" % id)
 	craft._physics_process(45.0)
 	_check(craft.spent, "no reset while standing by the seal")
-	unload_current_scene()
-	await _wait(4)
+	if not batch_finished.is_valid():
+		unload_current_scene()
+		await _wait(4)
 	print("PASS_VALLEY_CRAFTS=", ok)
-	quit(0 if ok else 1)
+	_case_done(0 if ok else 1)

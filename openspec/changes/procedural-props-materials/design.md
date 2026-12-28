@@ -60,4 +60,4 @@ A water surface needs its own material when it binds its own `bed_height`, rippl
 
 ## First delivery
 
-Capture the original dry sand control before changing the shader or its bindings. Build the material library and prove the complete grass recipe and batch path in a small Forward+ render. Add the sand and prop wetness responses and the stone and palm variants before wiring them into PCG scatter in `pcg-terrain` task 5.5. Use those captures for this change's PCG visual review. Verify the islet grass builder migration in a separate dry islet round.
+Capture the original dry sand control before changing the shader or its bindings. Build the material library and prove the complete grass recipe and batch path in a small Forward+ render. Review grass, stone and palm variants together on the [generated beach](../../../docs/modules/procedural-props.md). Compare the same terrain with and without those batches, holding the seed, camera, lighting, resolution and terrain inputs fixed. Verify the islet grass builder migration in a separate dry islet round.

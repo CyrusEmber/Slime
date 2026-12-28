@@ -1,0 +1,2 @@
+## Decisions
+Keep the valley and laboratory on continuous mainland terrain. The island includes the capital, its western courtyard, the beach and village. Widen the sea around the island approach before surveying mainland lots. The existing road solver selects a dry bridgehead and the causeway generator spans the water. Keep the short gate ramp for village access. Terrain, water, collision and the atlas share the same survey. F7 edits the whole world without a mode switch. The separate play_test entry retains its original coast.

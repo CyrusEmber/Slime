@@ -1,4 +1,6 @@
-# Tasks
+# Tasks — withdrawn 2026-12-26
+
+The valley and mainland generators supersede this proposal. These historical tasks and scenarios were never accepted as a package. See the [remaining design questions](../../../../docs/design/world/pcg.md#地形与分布待验证).
 
 ## 1. Capture plumbing
 

@@ -1,4 +1,6 @@
-# Design
+# Design — withdrawn 2026-12-26
+
+The valley and mainland generators supersede this proposal. These historical tasks and scenarios were never accepted as a package. See the [remaining design questions](../../../../docs/design/world/pcg.md#地形与分布待验证).
 
 ## Research findings that shaped this
 
@@ -19,9 +21,9 @@ Reason: the chain is exactly the offline half of the Unreal workflow, tested hea
 
 ### D2 — Shared prop and material dependency
 
-[`procedural-props-materials`](../procedural-props-materials/design.md) owns the prop recipes, batch builder, material library and weather state. The PCG scene passes placements to the batch builder and uses the shared library for its terrain material.
+[`procedural-props-materials`](../../procedural-props-materials/design.md) owns the prop recipes, batch builder, material library and weather state. The PCG scene passes placements to the batch builder and uses the shared library for its terrain material.
 
-[PCG and environment interactions](../../../docs/design/world/pcg.md) describes how gameplay changes the generated world. Persistence and runtime reactions are outside this terrain change.
+[PCG and environment interactions](../../../../docs/design/world/pcg.md) describes how gameplay changes the generated world. Persistence and runtime reactions are outside this terrain change.
 
 ### D3 — Scatter as a density product, then prune, then batch
 

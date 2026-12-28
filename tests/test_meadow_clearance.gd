@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Cover := preload("res://scripts/pcg/valley_cover.gd")
 const Plan := Cover.Plan
@@ -134,4 +134,4 @@ func _initialize() -> void:
 	_check(Cover._meadow_sample(world, open, []).a == 0, "legacy valley shoreline stays clear")
 	_check(cover.rock_at(edge) and not cover.rock_at(open), "rock clearance remains available")
 	print("PASS_meadow_clearance=", not failed)
-	quit(int(failed))
+	_case_done(int(failed))

@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Entry := preload("res://scenes/play_test.tscn")
+const Music := preload("res://scripts/audio/adaptive_music.gd")
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 const Provider := preload("res://tests/mainland_provider.gd")
 const DRAIN_Z := preload("res://scripts/pcg/valley_field.gd").NEST_DRAIN_Z
@@ -10,6 +11,7 @@ var body: Node3D
 var frame: Transform3D
 var passed := true
 var closest := INF
+var reveal_run := INF
 
 
 func _initialize() -> void:
@@ -52,16 +54,59 @@ func _run() -> void:
 	for tick in 16:
 		await physics_frame
 	_check(not island.opening.responded and _local().z > 5, "sheltered start")
+	var pilgrim: Node3D = island.course.get_node("Hero1")
+	var worker := island.course.get_node("DailyLife/Pilgrim0") as Area3D
+	_check(worker.rig.character == pilgrim and worker.rig.role == &"PILGRIM" and worker.collision_layer != 0
+			and worker.encounter != null, "pilgrim keeps the worker, target and encounter")
+	_check(not pilgrim.find_children("*", "MultiMeshInstance3D", true, false).is_empty()
+			and pilgrim.find_children("*", "MeshInstance3D", true, false).is_empty()
+			and not pilgrim.has_node("ArmorBounce") and not island.weather.surfaces.moving.has(pilgrim.get_instance_id()),
+			"resident batches replace the armor and its weather receiver")
+	var music := island.course.get_node("CourseAudio/Music") as Music
+	_check(music.awaiting_exit and music.stream == Music.BIRTH, "birth music waits inside")
 	var view: Camera3D = island.camera
 	var screen_y := view.unproject_position(body.body_center()).y / view.get_viewport().get_visible_rect().size.y
 	print("OPENING player_y=", screen_y, " fov=", view.fov)
 	_check(screen_y > 0.68 and screen_y < 0.86, "vessel below the stair opening")
-	var follow_fov: float = view._opening_fov
+	var follow_fov: float = view.vista.normal_fov
 	print("CAVE ", frame, " start=", _local(), " camera=", frame.affine_inverse() * island.camera.global_position)
+	if "--profile-spawn-gpu" in OS.get_cmdline_user_args():
+		var gpu_profiler := preload("res://tools/profile_spawn_gpu.gd").new()
+		_check(await gpu_profiler.measure(self, island, body), "spawn GPU samples")
+		unload_current_scene()
+		for i in 5:
+			await process_frame
+		quit(0 if passed else 1)
+		return
+	if "--profile-spawn" in OS.get_cmdline_user_args():
+		var profiler := preload("res://tools/profile_spawn.gd").new()
+		_check(await profiler.measure(self, body), "spawn sample")
+		if "--repeat-spawn" in OS.get_cmdline_user_args():
+			# A prior run can leave both samples and a partially timed step.
+			# Poison the old samples so even one leaking into a percentile fails.
+			profiler._steps.fill(-1.0)
+			profiler._start = 1
+			var before := Engine.get_physics_frames()
+			var started := Time.get_ticks_usec()
+			_check(await profiler.measure(self, body), "second spawn sample")
+			var stats := profiler._stats(profiler._steps)
+			_check(stats[0] <= Engine.get_physics_frames() - before and profiler._steps[0] >= 0.0
+					and profiler._steps[-1] <= (Time.get_ticks_usec() - started) * 0.001,
+					"spawn physics samples must belong to the current run")
+		unload_current_scene()
+		for i in 5:
+			await process_frame
+		quit(0 if passed else 1)
+		return
 	var backwards := "--backwards" in OS.get_cmdline_user_args()
 	if backwards:
 		island.camera._orbit_yaw += PI
 	if await _walk(Vector2(0, -22)):
+		_check(not music.awaiting_exit and music.stream == Music.THEME, "theme on exit in either direction")
+		if not backwards and "--real" in OS.get_cmdline_user_args() and plan.valley.mainland.cave.get("buried", false):
+			print("OPENING first resonance at ", reveal_run)
+			_check(reveal_run >= island.opening.STAIR_RUN and reveal_run < 17.0,
+					"full corona and skyline visible at the cave mouth before the fork")
 		if capture >= 0:
 			var daylight := "--daylight" in OS.get_cmdline_user_args()
 			var nightfall := "--nightfall" in OS.get_cmdline_user_args()
@@ -114,10 +159,12 @@ func _run() -> void:
 				await physics_frame
 		_check(island.opening.responded, "outgoing follow view")
 		_check(is_equal_approx(view.fov, follow_fov), "normal field of view outside")
+		await _collect_firewood()
 		var bush := await _harvest_verge()
 		_check(await _walk(Vector2(0, 7)), "return to nest")
+		_check(not music.awaiting_exit and island.opening.music == null, "no replay on return")
 		_check(is_equal_approx(view.fov, follow_fov), "no opening zoom on return")
-		if not bush.is_empty():
+		if bush != null:
 			for tick in ceili(bush.wait * Engine.physics_ticks_per_second) + 2:
 				await physics_frame
 			_check(bush.items.size() == 1 and bush.items[0] in island.course.resources.loose,
@@ -137,21 +184,52 @@ func _run() -> void:
 	quit(0 if passed else 1)
 
 
-func _harvest_verge() -> Dictionary:
+func _collect_firewood() -> void:
+	var region: Node = island.valley_region
+	var world: RefCounted = island.pcg_plan.valley
+	var fork: Vector2 = world.routes.access[world.mainland.cave.id]
+	var points: Array = region.cover.firewood(island.pcg_plan, region.cells)
+	_check(points.size() <= 24 and points.filter(func(p): return p.distance_to(fork) <= 10.01).size() == 3,
+			"three branches at the fork")
+	if not passed:
+		return
+	for at: Vector2 in points:
+		_check(not island.pcg_plan.masked(at, "flowers") and not region.cover.rock_at(at)
+				and world.field.height(at) > world.field.water_level, "dry unobstructed wood")
+		if at.distance_to(fork) > 10.01:
+			_check(region.cover.under_crown(region.cells, at), "far branches under trees")
+	var bag: Node3D = island.course.resources
+	var wood: Array = bag.loose.filter(func(item): return item.kind == "wood")
+	_check(wood.size() == points.size() + 3, "outdoor wood and indoor starter supply")
+	var at: Vector2 = points.front()
+	var start := frame.affine_inverse() * Vector3(fork.x, 0, fork.y)
+	var goal := frame.affine_inverse() * Vector3(at.x, 0, at.y)
+	if not await _walk(Vector2(start.x, start.z)) or not await _walk(Vector2(goal.x, goal.z)):
+		return
+	await _use_fire()
+	var selected: Array = bag.select_items({"wood": 1})
+	_check(selected.size() == 1 and selected[0] in wood and selected[0] not in bag.loose,
+			"pick up fallen wood using the normal bag")
+	if not selected.is_empty():
+		_check(bag.exchange_space_item(selected[0].get_instance_id(), 0), "store outdoor wood")
+	await _walk(Vector2(start.x, start.z))
+
+
+func _harvest_verge() -> RefCounted:
 	var bag = island.course.resources
-	var bush := {}
+	var bush: RefCounted
 	var distance := 12.0
-	for plot: Dictionary in island.course.colony.garden.crops.plots:
+	for plot: RefCounted in island.course.colony.garden.crops.plots:
 		var d: float = body.body_center().distance_to(plot.at)
 		if plot.primary == "berry" and d < distance:
 			bush = plot
 			distance = d
-	_check(not bush.is_empty() and bush.items.size() == 1, "ripe fruit at the opening fork")
+	_check(bush != null and bush.items.size() == 1, "ripe fruit at the opening fork")
 	if not passed:
-		return {}
+		return null
 	var local: Vector3 = frame.affine_inverse() * bush.at
 	if not await _walk(Vector2(local.x, local.z)):
-		return {}
+		return null
 	var fruit: RigidBody3D = bush.items[0]
 	Input.action_press("cargo_collect")
 	for tick in 2:
@@ -175,6 +253,8 @@ func _loop() -> void:
 	Input.action_release(action)
 	_check(_local().z > 7.35 and _local().z < 8.25, "intact glass stops the slime")
 	_check(await _walk(Vector2(0, 5)), "leave through broken glass")
+	if not await _first_fire():
+		return
 	for goal in [Vector2(4.45, 5), Vector2(4.45, -3), Vector2(0, -3), Vector2(0, 5)]:
 		if not await _walk(goal):
 			return
@@ -192,6 +272,65 @@ func _loop() -> void:
 	Input.action_release("move_left")
 	Input.action_release("crawl")
 	_check(_local().x > 4.8 and _local().x < 6.3, "primitive cannot pass the gate")
+
+
+func _first_fire() -> bool:
+	var fire: Node3D = island.course.colony.first_fire
+	_check(not fire.built and not fire.lit and fire.wood_count() == 0, "cold laboratory fire")
+	if not await _walk(Vector2(0.6, 3.25)):
+		return false
+	for tick in 16:
+		await physics_frame
+	var snapshot := preload("res://scripts/slime_forms/survival_snapshot.gd").new(island.course)
+	var bag: Node3D = island.course.resources
+	var before: int = bag.carried.size()
+	var loose_before: int = bag.loose.filter(func(item): return item.kind == "wood").size()
+	_check(fire.prompt.active and fire.prompt.item_name.ends_with("0/2") and fire.prompt.binding.is_empty()
+			and fire.prompt.world_point.distance_to(fire.global_position) < 1.0
+			and island.course.colony._hint().is_empty(), "branch count only over the hearth")
+	_check(fire.hint(fire.global_position + Vector3.RIGHT * 6.0).is_empty(), "no distant objective")
+	for i in 2:
+		await _use_fire()
+		_check(fire.prompt.item_name.ends_with("%d/2" % (i + 1)), "update hearth count")
+		_check(not fire.lit and fire.wood_count() == i + 1 and bag.carried.size() == before + i + 1,
+				"each branch takes a real slot")
+		if i == 0:
+			var saved: Dictionary = snapshot.capture()
+			_check(saved.world.loose.filter(func(row): return row.kind == "wood").size() == loose_before - 1
+					and saved.carried.filter(func(row): return row.kind == "wood").size() == 1,
+					"save exactly one fewer loose branch after collection")
+			_check(not fire.use_nearby(body.body_center()) and fire.wood_count() == 1,
+					"no partial consumption")
+	await _use_fire()
+	_check(fire.wood_count() == 0 and bag.carried.size() == before and fire.built, "consume two branches")
+	_check(fire.lit and island.camera.framing_fire(), "first ignition starts close-up")
+	_check(not fire.prompt.active, "no counter during ignition")
+	for tick in 45:
+		await physics_frame
+	_check(island.camera.global_position.distance_to(fire.global_position) < 2.5, "close-up reached fire")
+	for tick in 100:
+		await physics_frame
+	_check(not island.camera.framing_fire(), "follow camera restored")
+	await _use_fire()
+	_check(fire.lit and fire.wood_count() == 1, "spare branch remains collectible")
+	await _use_fire()
+	_check(not fire.lit, "extinguish")
+	var cold: Dictionary = snapshot.capture().first_fire
+	fire.load_progress({}, false)
+	fire.load_progress(cold, true)
+	await _use_fire()
+	_check(fire.lit and fire.wood_count() == 1 and not island.camera.framing_fire(), "free relight without replay")
+	await _use_fire()
+	return await _walk(Vector2(0, 5))
+
+
+func _use_fire() -> void:
+	Input.action_press("cargo_collect")
+	for tick in 2:
+		await physics_frame
+	Input.action_release("cargo_collect")
+	for tick in 2:
+		await physics_frame
 
 
 func _water_revisit() -> void:
@@ -238,6 +377,13 @@ func _walk(goal: Vector2) -> bool:
 			return false
 		closest = minf(closest, island.camera.global_position.distance_to(body.body_center()))
 		var pos := _local()
+		if goal == Vector2(0, -22) and reveal_run == INF:
+			if island.opening.responded:
+				reveal_run = -pos.z
+			elif absf(pos.z + 6.0) < 0.03 and "--real" in OS.get_cmdline_user_args() \
+					and island.pcg_plan.valley.mainland.cave.get("buried", false):
+				var sun: Vector3 = island.opening.layer.solar_effects().orb.global_position
+				_check(not island.opening._clear(island.camera, sun), "vault masks the sun during the climb")
 		var delta := goal - Vector2(pos.x, pos.z)
 		if delta.length() < 0.32:
 			for action in ["move_forward", "move_back", "move_left", "move_right"]:

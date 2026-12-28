@@ -20,13 +20,19 @@ func _run() -> void:
 	_rules()
 	_belfry()
 	_editor()
+	await _walk_gate(false)
 	await _play_current_plan()
 	print("PASS_POI_REGIONS=", _passed)
 	quit(0 if _passed else 1)
 
 
-func _play_current_plan() -> void:
-	change_scene_to_packed(ISLAND)
+func _walk_gate(with_courier: bool) -> void:
+	# Exercise the original gate route with an explicit legacy fixture.
+	var legacy := ISLAND.instantiate()
+	legacy.pcg_plan = Rules.new()
+	_check("legacy fixture", legacy.pcg_plan.read_file(Rules.WORLD))
+	legacy.playable = true
+	change_scene_to_node(legacy)
 	await scene_changed
 	var world := current_scene
 	var city := world.get_node_or_null("Kingdom6") as Kingdom
@@ -37,14 +43,35 @@ func _play_current_plan() -> void:
 		return
 	var start: Vector3 = world.course.player_state.checkpoint
 	_check("start on approach", city.to_local(start).z > 9.1 and city.to_local(start).z < 19.5)
+	var life := city.get_node("Surface/DailyLife")
+	var courier: Node3D
+	for worker in life.workers:
+		if worker.rig.role == &"COURIER":
+			courier = worker
+			break
+	_check("courier on duty", courier != null)
+	if not courier:
+		return
+	if not with_courier:
+		courier.process_mode = Node.PROCESS_MODE_DISABLED
 	for tick in 30:
 		await physics_frame
+	var waiting := courier.position
 	Input.action_press("move_forward")
 	for tick in 205:
 		await physics_frame
 	Input.action_release("move_forward")
 	var inside := city.to_local(world.course.player.body_center())
-	_check("walk through main gate", inside.z < 8.5 and inside.y > 0 and inside.y < 1)
+	print("GATE courier=", with_courier, " end=", inside)
+	_check("walk through main gate, courier=%s" % with_courier, inside.z < 8.5 and inside.y > 0 and inside.y < 1)
+	if with_courier:
+		_check("courier yields then resumes", waiting.is_equal_approx(courier.home)
+				and courier.position.distance_to(waiting) > 0.3)
+		_check("courier remains solid", courier._solid.collision_layer == PhysicsLayers.IMPACT_SOLID)
+
+
+func _play_current_plan() -> void:
+	await _walk_gate(true)
 	var key := InputEventKey.new()
 	key.keycode = KEY_F7
 	key.pressed = true

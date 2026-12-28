@@ -12,7 +12,8 @@ class SkyHost extends Node3D:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var library := Library.new()
-	if not library.load_config(Library.CONFIG_PATH, ["outpost_masonry", "outpost_wood"]):
+	if not library.load_config(Library.CONFIG_PATH, ["outpost_masonry", "outpost_wood",
+			"beach_bark", "beach_frond"]):
 		quit(1)
 		return
 	var weather := Kingdom.WeatherState.new()

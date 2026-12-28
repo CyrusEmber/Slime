@@ -16,7 +16,7 @@ func _check() -> void:
 		return
 	var slime := islet.course.player.get_node_or_null("Slime") as SoftBody3D
 	if not slime:
-		push_error("Expected the active water form at island spawn.")
+		push_error("Expected an active soft body at island spawn.")
 		quit(1)
 		return
 	var spawn_origin := slime.global_position
@@ -38,8 +38,26 @@ func _check() -> void:
 		push_error("The playable cloud phase did not advance.")
 		quit(1)
 		return
-	var start: Vector3 = slime.body_center()
 	var outside := 0
+	# Leave the broken vessel through its opening before testing lateral movement.
+	if islet.pcg_plan.valley.mainland:
+		var to_cave: Transform3D = islet.pcg_plan.valley.mainland.cave.frame.affine_inverse()
+		var escaped := false
+		Input.action_press("move_forward")
+		for tick in 180:
+			await physics_frame
+			if not camera.is_position_in_frustum(slime.body_center()):
+				outside += 1
+			if (to_cave * slime.body_center()).z <= 4.6:
+				escaped = true
+				break
+		Input.action_release("move_forward")
+		if not escaped:
+			push_error("Could not leave the laboratory vessel.")
+			quit(1)
+			return
+	var start: Vector3 = slime.body_center()
+	var right: Vector3 = camera.movement_basis().x
 	Input.action_press("move_right")
 	for frame in 50:
 		await physics_frame
@@ -48,9 +66,10 @@ func _check() -> void:
 	Input.action_release("move_right")
 	var end: Vector3 = slime.body_center()
 	var height := _clearance(islet, slime, end)
-	print("ISLET_WALK displacement_x=%.3f center_above_ground=%.3f outside_frames=%d" % [
-		end.x - start.x, height, outside])
-	if end.x - start.x < 0.5 or height < 0.03 or height > 0.9 or outside != 0:
+	var sideways := (end - start).dot(right)
+	print("ISLET_WALK right_m=%.3f center_above_ground=%.3f outside_frames=%d" % [
+		sideways, height, outside])
+	if sideways < 0.5 or height < 0.03 or height > 0.9 or outside != 0:
 		push_error("Islet walk or camera check failed.")
 		quit(1)
 		return
@@ -61,13 +80,14 @@ func _check() -> void:
 			push_error("Could not save playable view.")
 			quit(1)
 			return
+	var back: Vector3 = camera.movement_basis().z
 	Input.action_press("move_back")
 	for frame in 60:
 		await physics_frame
 		if not camera.is_position_in_frustum(slime.body_center()):
 			outside += 1
 	Input.action_release("move_back")
-	var inland: Vector3 = slime.body_center()
+	var backward: float = (slime.body_center() - end).dot(back)
 	for frame in 25:
 		await physics_frame
 	var jump_start: Vector3 = slime.body_center()
@@ -84,10 +104,10 @@ func _check() -> void:
 			outside += 1
 	var landed: Vector3 = slime.body_center()
 	var clearance := _clearance(islet, slime, landed)
-	print("ISLET_JUMP inland_z=%.3f rise=%.3f landing_clearance=%.3f outside_frames=%d" %
-		[inland.z-end.z, apex-jump_start.y, clearance, outside])
-	if inland.z-end.z < 0.5 or apex-jump_start.y < 0.35 or clearance < 0.03 or clearance > 0.9 or outside != 0:
-		push_error("Islet jump, landing or inland walk failed.")
+	print("ISLET_JUMP back_m=%.3f rise=%.3f landing_clearance=%.3f outside_frames=%d" %
+		[backward, apex-jump_start.y, clearance, outside])
+	if backward < 0.5 or apex-jump_start.y < 0.35 or clearance < 0.03 or clearance > 0.9 or outside != 0:
+		push_error("Islet jump, landing or backward walk failed.")
 		quit(1)
 		return
 	var old_id := current_scene.get_instance_id()
@@ -112,13 +132,18 @@ func _check() -> void:
 
 
 func _clearance(islet: Node3D, slime: SoftBody3D, center: Vector3) -> float:
-	# The start street is above the natural ground and the underground city.
-	# Require an actual city surface below the player when on the raised lot.
-	var city: Node3D = islet.course.colony.kingdom
-	if not is_instance_valid(city):
+	var colony: Node3D = islet.course.colony
+	if not is_instance_valid(islet.valley_region) and not is_instance_valid(colony.kingdom):
 		return center.y - islet.height_at(center.x, center.z)
 	var ray := PhysicsRayQueryParameters3D.create(center, center + Vector3.DOWN * 8, PhysicsLayers.WORLD, [slime.get_physics_rid()])
 	var hit := root.world_3d.direct_space_state.intersect_ray(ray)
-	if hit.is_empty() or not city.is_ancestor_of(hit.collider):
+	if hit.is_empty():
+		return INF
+	# Only the raised city lot requires a street above the underlying terrain.
+	if colony.kingdom_bounds.has_point(Vector2(center.x, center.z)):
+		if not is_instance_valid(colony.kingdom) or not colony.kingdom.is_ancestor_of(hit.collider):
+			return INF
+	elif not is_instance_valid(islet.valley_region) or hit.collider.name != &"Terrain" \
+			or not islet.valley_region.is_ancestor_of(hit.collider):
 		return INF
 	return center.y - hit.position.y

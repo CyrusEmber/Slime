@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Preset := preload("res://scripts/gen/preset.gd")
 
@@ -62,4 +62,4 @@ func _run() -> void:
 			if invalid != null:
 				invalid.free()
 	print("PASS_presets=", ok)
-	quit(0 if ok else 1)
+	_case_done(0 if ok else 1)

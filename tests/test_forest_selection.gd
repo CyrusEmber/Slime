@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const Forest := preload("res://scripts/pcg/forest_hlod.gd")
 var _failed := false
@@ -80,7 +80,7 @@ func _run() -> void:
 	a.free()
 	b.free()
 	print("PASS_FOREST_SELECTION=", not _failed)
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)
 
 
 func _check_motion() -> void:

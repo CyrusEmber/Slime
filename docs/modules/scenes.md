@@ -60,7 +60,9 @@ owner_files:
 # Entries and presets
 
 `data/entries.json` defines the [two generated scene roots](../../openspec/specs/scene-layout/spec.md). Regenerate with `python tools/generate_entries.py`.
-Open the [custom Godot editor](../../engine/README.md#play-the-game) with `run-slime.bat` after building it with `./engine/build.ps1`. F5 and F6 on either scene start [survival](inventory.md#island-survival) outside the [kingdom](islet-environment.md#kingdom-city-inspection) by default. The village is east of the southern bridge. F7 ends the run and opens region editing, where you can load a saved draft. Press F7 again to start a new run on the edited layout.
+Open the [custom Godot editor](../../engine/README.md#play-the-game) with `run-slime.bat` after building it with `./engine/build.ps1`. F5 runs `play_test`. New [survival](inventory.md#island-survival) games start and initially respawn in the broken laboratory vessel on the mainland. Continue restores the saved position and checkpoint.
+
+F6 on `pcg_test` starts in the same vessel. Follow the overland roads to the valley or take the long sea bridge north to the capital island. F7 opens the editor for the whole world. Loading a valley draft here retains the mainland. Press F7 again to play the edited layout. PCG region selection affects the editor view only.
 
 Neither entry accepts mode-selection arguments. Tests instantiate shore, crawl and [phase](forms.md) fixtures independently.
 

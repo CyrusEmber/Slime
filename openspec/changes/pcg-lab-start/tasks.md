@@ -1,0 +1,3 @@
+- [x] Verify vessel start, checkpoint and editor controls.
+- [x] Verify both directions across the generated bridge and legacy entry behavior.
+- [x] Verify the valley land connection and walk the capital sea bridge in both directions.

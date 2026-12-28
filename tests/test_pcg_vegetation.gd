@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 ## Exercise the installed world, including the cached city, collision bodies and
 ## real tree variants. The dummy renderer does not retain MultiMesh transforms.
@@ -14,13 +14,14 @@ const TREES := {"Kingdom6": 41 - 3, "EmberLandmarks": 3,
 		"wild": WILD.oak + WILD.pine + WILD.willow + WILD.shore_pine, "Mill_7": 3,
 		"Timber_8": 5, "Pottery_9": 3}
 
-# Seed 2485 on the original mainland relief.
-const MAINLAND := {"oak": 368, "pine": 639, "willow": 46, "shore_pine": 141, "hedge": 505,
-		"thicket": 457, "fern": 783, "bloom": 1261, "reed": 1263}
-
 var _failed := false
-var _island: Node3D
+var _site_counts := {}
+var _parts := {}
 var _species := {}
+var _buildings: Array[MeshInstance3D] = []
+var _island: Node3D
+var _tested := 0
+var _roots := 0
 
 
 func _initialize() -> void:
@@ -36,13 +37,6 @@ func _check(ok: bool, message: String) -> void:
 func _run() -> void:
 	seed(2485)
 	var entry := Entry.instantiate()
-	const Rules := preload("res://scripts/gen/poi_regions.gd")
-	var plan := Rules.new()
-	_check(plan.read_file(Rules.WORLD), "load world")
-	var draft := plan.draft()
-	draft.valley.mode = "mainland"
-	_check(plan.parse(draft), "mainland vegetation fixture")
-	entry.pcg_plan = plan
 	entry.playable = true
 	change_scene_to_node(entry)
 	await scene_changed
@@ -51,32 +45,32 @@ func _run() -> void:
 	await physics_frame
 	var world = entry.pcg_plan.valley
 	_check(entry.pcg_plan.world_seed == 2485 and world.terrain_seed == 2485
-			and world.mainland != null, "Production world")
+			and world.mainland != null and world.mainland.hinterland != null, "Production world")
 	var recipes := Batch.tree_recipes(entry._material_library)
-	for species in Cover.TREES + ["cypress"]:
+	_check_blocked_site(entry._material_library)
+	for species in preload("res://scripts/pcg/valley_cover.gd").TREES + ["cypress"]:
 		for i in 16:
-			var trunk: Mesh = recipes.get_parts(species, i).front().mesh
-			if _species.has(trunk):
+			var parts := recipes.get_parts(species, i)
+			if _parts.has(parts.front().mesh):
 				break
-			_species[trunk] = species
-	var extended: bool = "hinterland" in world.mainland
-	_check_cover(entry.valley_region, WILD if extended else MAINLAND)
-	if extended:
-		var districts := {}
-		for host in entry.find_children("Trees", "Node3D", true, false):
-			var path := str(entry.get_path_to(host)).split("/")
-			var zone := path[0]
-			if zone == "Valley":
-				zone = "wild" if "Cover" in path else path[1]
-			districts[zone] = districts.get(zone, 0) + host.find_children("*", "StaticBody3D", false, false).size()
-		_check(districts == TREES, "Tree districts expected %s, got %s" % [TREES, districts])
+			_parts[parts.front().mesh] = parts
+			_species[parts.front().mesh] = species
+	for node in entry.find_children("House_*", "MeshInstance3D", true, false):
+		if node.mesh and node.get_parent().name == "Buildings":
+			_buildings.append(node)
+	for host in entry.find_children("Trees", "Node3D", true, false):
+		_check_batch(host)
+	print("VEGETATION roots=", _roots, " lots=", _site_counts, " buildings=", _buildings.size(), " pairs=", _tested)
+	_check(_site_counts == TREES, "Tree districts expected %s, got %s" % [TREES, _site_counts])
+	_check_cover(entry.valley_region)
 	_check_chapel_meadow(entry.valley_region)
 	_check_meadow_edges(entry.valley_region)
 	_check_forage(entry.valley_region)
+	_check(_buildings.size() >= 80 and _tested > 0, "Building coverage missing")
 	print("PASS_PCG_VEGETATION=", not _failed)
 	unload_current_scene()
 	await process_frame
-	quit(1 if _failed else 0)
+	_case_done(1 if _failed else 0)
 
 
 func _check_chapel_meadow(region: Node3D) -> void:
@@ -153,7 +147,7 @@ func _check_forage(region: Node3D) -> void:
 	_check(counts.get("chia", 0) > 2 and counts.get("fungi", 0) > 0, "Wet bank and woodland forage")
 
 
-func _check_cover(region: Node3D, expected: Dictionary) -> void:
+func _check_cover(region: Node3D) -> void:
 	_check(not region.cover._recipes.has("grass"), "no standalone grass recipe")
 	# Compare installed instances against the post-placement ledger per cell.
 	# A dropped batch in one cell must not cancel a duplicate in another.
@@ -168,7 +162,7 @@ func _check_cover(region: Node3D, expected: Dictionary) -> void:
 		for child in host.get_children():
 			if child is MultiMeshInstance3D:
 				var id := str(child.name).to_lower()
-				if id in expected:
+				if id in WILD:
 					actual[id] = actual.get(id, 0) + child.multimesh.instance_count
 		var trees := host.get_node_or_null("Trees")
 		if trees:
@@ -176,12 +170,92 @@ func _check_cover(region: Node3D, expected: Dictionary) -> void:
 				if child is MultiMeshInstance3D and child.multimesh.mesh in _species:
 					var id: String = _species[child.multimesh.mesh]
 					actual[id] = actual.get(id, 0) + child.multimesh.instance_count
-		for id: String in expected:
+		for id: String in WILD:
 			var count: int = actual.get(id, 0)
 			_check(count == planned.get(id, 0), "Cell %s %s planned %d, installed %d" % [
 					key, id, planned.get(id, 0), count])
 			totals[id] = totals.get(id, 0) + count
 	print("VEGETATION wild=", totals)
-	for id: String in expected:
-		_check(totals.get(id, 0) == expected[id], "Wild %s expected %d, got %d" % [
-				id, expected[id], totals.get(id, 0)])
+	for id: String in WILD:
+		_check(totals.get(id, 0) == WILD[id], "Wild %s expected %d, got %d" % [
+				id, WILD[id], totals.get(id, 0)])
+
+
+func _check_blocked_site(library: RefCounted) -> void:
+	var kit := preload("res://scripts/gen/kingdom_surface.gd").new()
+	kit.trees.append({"asset": "oak", "seed": 1, "transform": Transform3D.IDENTITY})
+	kit._groups["wall_box"] = {"mesh": BoxMesh.new(), "poses": [
+			Transform3D(Basis.from_scale(Vector3(40, 20, 40)), Vector3.ZERO)]}
+	var sites := kit.TreeSpacing.new().place(kit, library, [], Rect2(-20, -20, 40, 40))
+	_check(sites == [null] and kit.trees.is_empty(), "Blocked site kept a tree inside a wall")
+
+
+func _check_batch(host: Node3D) -> void:
+	var path := str(_island.get_path_to(host))
+	var zone := path.split("/")[0]
+	if zone == "Valley":
+		zone = "wild" if "/Cover/" in path else path.split("/")[1]
+	var parts: Array = []
+	var trunks := 0
+	var crowns := 0
+	var bodies := 0
+	for child in host.get_children():
+		if child is MultiMeshInstance3D:
+			var batch: MultiMesh = child.multimesh
+			if _parts.has(batch.mesh):
+				parts = _parts[batch.mesh]
+				trunks += batch.instance_count
+			else:
+				crowns += batch.instance_count
+		elif child is StaticBody3D:
+			_check(not parts.is_empty() and child.get_child_count() > 0, "Missing trunk mesh or collider " + path)
+			if parts.is_empty() or not child.get_child_count():
+				continue
+			var pose: Transform3D = child.global_transform.scaled_local(child.get_child(0).scale)
+			_check_ground(child, pose.origin, zone)
+			for part in parts:
+				_check_buildings(part.mesh, pose)
+			bodies += 1
+	_check(trunks == bodies and crowns == bodies and bodies > 0, "Missing foliage or trunk in " + path)
+	_roots += bodies
+	_site_counts[zone] = _site_counts.get(zone, 0) + bodies
+
+
+func _check_ground(body: StaticBody3D, root_at: Vector3, zone: String) -> void:
+	if zone == "wild":
+		var field = _island.pcg_plan.valley.field
+		var height: float = field.height(Vector2(root_at.x, root_at.z))
+		_check(absf(root_at.y - height) < 0.002, "Tree not seated on terrain at %s" % root_at)
+		return
+	# A raised deck or planter can be many metres above the terrain field.
+	var query := PhysicsRayQueryParameters3D.create(root_at + Vector3.UP * 0.45,
+			root_at - Vector3.UP * 0.12, PhysicsLayers.WORLD, [body.get_rid()])
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(query)
+	_check(not hit.is_empty(), "Unsupported tree at %s in %s" % [root_at, zone])
+
+
+func _check_buildings(mesh: Mesh, pose: Transform3D) -> void:
+	var bounds := pose * mesh.get_aabb()
+	for house in _buildings:
+		if not bounds.intersects(house.global_transform * house.mesh.get_aabb()):
+			continue
+		_tested += 1
+		var relative := house.global_transform.affine_inverse() * pose
+		if _pierces(mesh, relative, house.mesh) or _pierces(house.mesh, relative.affine_inverse(), mesh):
+			_check(false, "Tree at %s intersects %s" % [pose.origin, house.get_path()])
+
+
+func _pierces(source: Mesh, relative: Transform3D, target: Mesh) -> bool:
+	var tree := target.generate_triangle_mesh()
+	var box := target.get_aabb()
+	var faces := relative * source.get_faces()
+	for i in range(0, faces.size(), 3):
+		var a := faces[i + 2]
+		for j in 3:
+			var b := faces[i + j]
+			if box.intersects_segment(a, b) != null:
+				var hit := tree.intersect_segment(a, b)
+				if not hit.is_empty() and a.distance_to(hit.position) > 0.0001 and b.distance_to(hit.position) > 0.0001:
+					return true
+			a = b
+	return false

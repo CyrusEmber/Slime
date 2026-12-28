@@ -2,12 +2,16 @@ extends SceneTree
 
 signal bed_checked(matches: bool)
 
-const Entry := preload("res://scenes/pcg_test.tscn")
+const Entry := preload("res://scenes/play_test.tscn")
 const Plan := preload("res://scripts/pcg/valley_plan.gd")
 const Ground := preload("res://scripts/pcg/valley_ground.gd")
 const Rules := preload("res://scripts/gen/poi_regions.gd")
 
 var _passed := true
+
+
+func _world() -> Node3D:
+	return current_scene.get_node("Islet")
 
 
 func _initialize() -> void:
@@ -28,9 +32,9 @@ func _run() -> void:
 	var key := InputEventKey.new()
 	key.keycode = KEY_F7
 	key.pressed = true
-	current_scene._unhandled_input(key)
+	_world()._unhandled_input(key)
 	await scene_changed
-	var island := current_scene
+	var island := _world()
 	var ui = island._poi_editor
 	var plan: Rules = ui.plan
 	var world := plan.valley
@@ -152,22 +156,22 @@ func _run() -> void:
 	var game := plan.draft()
 	ui._trial()
 	await scene_changed
-	_check(current_scene.playable and current_scene.trial_region == 9, "trial starts at pottery")
-	var point: Vector3 = current_scene.course.player_state.checkpoint
+	_check(_world().playable and _world().trial_region == 9, "trial starts at pottery")
+	var point: Vector3 = _world().course.player_state.checkpoint
 	_check(Vector2(point.x, point.z).distance_to(trial) < 0.01, "trial starts on the dry entrance")
-	current_scene._restart()
+	_world()._restart()
 	await scene_changed
-	_check(current_scene.trial_region == 9 and current_scene.course.player_state.checkpoint == point,
+	_check(_world().trial_region == 9 and _world().course.player_state.checkpoint == point,
 			"restart keeps the trial location")
-	var menu := current_scene.course.get_node("SlimePhysics") as CanvasLayer
+	var menu := _world().course.get_node("SlimePhysics") as CanvasLayer
 	var regions := menu.find_child("RegionEditor", true, false) as Button
 	if not regions:
 		push_error("Missing region editor in GM")
 		quit(1)
 		return
 	_check(not regions.is_visible_in_tree(), "GM entry hidden during play")
-	for button: Button in current_scene.find_children("*", "Button", true, false):
-		_check(button.text != "F7   区域编辑" or button == regions, "no standalone region editor button")
+	for button: Button in _world().find_children("*", "Button", true, false):
+		_check(button.text != "{key.region_editor}   区域编辑" or button == regions, "no standalone region editor button")
 	var gm_key := InputEventKey.new()
 	gm_key.keycode = KEY_F3
 	gm_key.pressed = true
@@ -177,45 +181,45 @@ func _run() -> void:
 	regions.pressed.emit()
 	_check(not regions.is_visible_in_tree() and not paused, "GM closes before returning to editor")
 	await scene_changed
-	var editor = current_scene._poi_editor
+	var editor = _world()._poi_editor
 	_check(editor.visible and editor.plan.draft() == game and editor.plan == plan, "return with edits")
 	_check(editor.selected == 8 and editor._map.center == trial_center and editor._map.span == 79.0
 			and not editor._map.visible, "return to the local view after trial and restart")
 	editor._select(10)
 	var port_center := Vector2(-278, 322)
 	editor._view(port_center, 185)
-	current_scene._unhandled_input(key)
+	_world()._unhandled_input(key)
 	await scene_changed
-	_check(current_scene.playable and current_scene.trial_region == -1
-			and current_scene.course.player_state.checkpoint.distance_to(point) > 100.0,
+	_check(_world().playable and _world().trial_region == -1
+			and _world().course.player_state.checkpoint.distance_to(point) > 100.0,
 			"ordinary play still uses the gate after a local trial")
-	current_scene._unhandled_input(key)
+	_world()._unhandled_input(key)
 	await scene_changed
-	editor = current_scene._poi_editor
+	editor = _world()._poi_editor
 	_check(editor.visible and editor.selected == 10 and editor._map.center == port_center
 			and editor._map.span == 185.0 and editor._map.visible and editor.plan.draft() == game,
 			"restore atlas, zoom and selection after ordinary F7 play without changing the draft")
-	var reload_bed := current_scene.has_node("Water/Sea")
+	var reload_bed := _world().has_node("Water/Sea")
 	editor._load_plan("res://tests/poi_regions.json", "")
 	if reload_bed:
 		_check(editor.plan == plan and plan.draft() == game, "keep outgoing rolls until the scene switch")
 		await scene_changed
-		editor = current_scene._poi_editor
-	_check(not current_scene.has_node("Valley") and not editor._map.visible, "legacy draft removes the overlay and valley")
+		editor = _world()._poi_editor
+	_check(not _world().has_node("Valley") and not editor._map.visible, "legacy draft removes the overlay and valley")
 	_check(not editor.find_child("TerrainSeed", true, false), "legacy draft keeps the original seed controls")
-	_check(current_scene.weather.surfaces.exposure._pages.is_empty(), "remove all remote rain shadows")
+	_check(_world().weather.surfaces.exposure._pages.is_empty(), "remove all remote rain shadows")
 	if reload_bed:
-		_check(current_scene.get_node("Water/Sea").valley_bed.is_empty(), "drop the old river bed")
+		_check(_world().get_node("Water/Sea").valley_bed.is_empty(), "drop the old river bed")
 	editor._load_plan(Rules.WORLD, "")
 	if reload_bed:
 		_check(editor.plan.valley == null, "finish drawing the old island before the valley load")
 		await scene_changed
-		editor = current_scene._poi_editor
-		_check(current_scene.get_node("Water/Sea").valley_bed.side == Plan.Field.SIDE, "restore the valley bed")
-	_check(current_scene.has_node("Valley") and editor._map.visible and current_scene.valley_region.places.size() == 6,
+		editor = _world()._poi_editor
+		_check(_world().get_node("Water/Sea").valley_bed.side == Plan.Field.SIDE, "restore the valley bed")
+	_check(_world().has_node("Valley") and editor._map.visible and _world().valley_region.places.size() == 6,
 			"restore default without duplicate nodes")
 	await _terrain(editor)
-	await _lock_trial(current_scene._poi_editor)
+	await _lock_trial(_world()._poi_editor)
 	unload_current_scene()
 	for tick in 6:
 		await process_frame
@@ -255,10 +259,10 @@ func _lock_trial(editor: Control) -> void:
 	var at: Vector2 = editor.plan.valley.routes.access[12]
 	editor._trial()
 	await scene_changed
-	var state: Node3D = current_scene.course.player_state
+	var state: Node3D = _world().course.player_state
 	var body: Node3D = state.body
 	var checkpoint: Vector3 = state.checkpoint
-	_check(current_scene.trial_region == 12 and Vector2(checkpoint.x, checkpoint.z).distance_to(at) < 0.01,
+	_check(_world().trial_region == 12 and Vector2(checkpoint.x, checkpoint.z).distance_to(at) < 0.01,
 			"start on the lock road")
 	for tick in 180:
 		await physics_frame
@@ -266,7 +270,7 @@ func _lock_trial(editor: Control) -> void:
 	var drift := at.distance_to(Vector2(p.x, p.z))
 	print("VALLEY lock_drift_m=", drift)
 	_check(is_instance_valid(body) and body == state.body and drift < 0.03
-			and p.y > current_scene.height_at(p.x, p.z) and p.y < checkpoint.y,
+			and p.y > _world().height_at(p.x, p.z) and p.y < checkpoint.y,
 			"settle on the dry lock bank without sliding or respawning")
 
 
@@ -354,7 +358,7 @@ func _terrain(editor: Control) -> void:
 	for invalid in ["", "-1", "12.5", "2147483648", "234567890123", field.text]:
 		field.text = invalid
 		apply.pressed.emit()
-		_check(not current_scene.restart_pending and editor.plan == old and old.draft() == before,
+		_check(not _world().restart_pending and editor.plan == old and old.draft() == before,
 				"invalid or unchanged seed leaves the draft alone")
 	field.grab_focus()
 	field.select_all()
@@ -368,12 +372,12 @@ func _terrain(editor: Control) -> void:
 		root.push_input(stroke)
 	_check(field.text == "76" and editor.visible, "typing replaces the selected seed without moving the camera")
 	apply.pressed.emit()
-	_check(current_scene.restart_pending and editor.plan == old and old.draft() == before,
+	_check(_world().restart_pending and editor.plan == old and old.draft() == before,
 			"keep the old seed and bed together while changing terrain")
-	if not current_scene.restart_pending:
+	if not _world().restart_pending:
 		return
 	await scene_changed
-	editor = current_scene._poi_editor
+	editor = _world()._poi_editor
 	var next: Rules = editor.plan
 	var expected := before.duplicate(true)
 	expected.valley.terrain_seed = 76
@@ -381,8 +385,8 @@ func _terrain(editor: Control) -> void:
 			and next.valley.field.natural != old.valley.field.natural, "new land under unchanged authored regions")
 	_check(editor.visible and editor.selected == 10 and editor._map.center == center and editor._map.span == 72.0,
 			"keep the selected port and camera extent")
-	if current_scene.has_node("Water/Sea"):
-		_check(current_scene.get_node("Water/Sea").valley_bed.pixels == next.valley.field.beds,
+	if _world().has_node("Water/Sea"):
+		_check(_world().get_node("Water/Sea").valley_bed.pixels == next.valley.field.beds,
 				"simulation references the new harbour bed")
 	var geography := next.valley.field
 	var locked: int = next.results[11].seed
@@ -391,5 +395,5 @@ func _terrain(editor: Control) -> void:
 			button.pressed.emit()
 			break
 	_check(next.world_seed == old.world_seed + 1 and next.results[11].seed == locked
-			and next.valley.field == geography and not current_scene.restart_pending,
+			and next.valley.field == geography and not _world().restart_pending,
 			"regional rolls preserve terrain and locks")

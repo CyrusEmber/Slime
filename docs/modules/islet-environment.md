@@ -1,9 +1,44 @@
 ---
 owner_files:
+  - scripts/biomes/forest/actor.gd
+  - scripts/biomes/forest/nut.gd
+  - scripts/biomes/forest/region.gd
+  - scripts/biomes/forest/survey.gd
+  - scripts/biomes/lake/actor.gd
+  - scripts/biomes/lake/region.gd
+  - scripts/biomes/lake/review.gd
+  - scripts/biomes/lake/survey.gd
+  - scripts/biomes/meadow/actor.gd
+  - scripts/biomes/meadow/bounce_mushroom.gd
+  - scripts/biomes/meadow/encounter.gd
+  - scripts/biomes/meadow/runtime.gd
+  - scripts/biomes/meadow/survey.gd
+  - scripts/biomes/meadow/tree.gd
+  - scripts/biomes/snow/actor.gd
+  - scripts/biomes/snow/profile_fixture.gd
+  - scripts/biomes/snow/region.gd
+  - scripts/biomes/snow/review.gd
+  - scripts/biomes/snow/survey.gd
+  - scripts/biomes/volcano/actor.gd
+  - scripts/biomes/volcano/profile_fixture.gd
+  - scripts/biomes/volcano/region.gd
+  - scripts/biomes/volcano/review.gd
+  - scripts/biomes/volcano/survey.gd
+  - scripts/biomes/wetland/banks.gd
+  - scripts/biomes/wetland/encounter.gd
+  - scripts/biomes/wetland/region.gd
+  - scripts/biomes/wetland/survey.gd
   - scripts/gen/terrain_field.gd
   - scripts/gen/vegetation.gd
+  - scripts/environment/surface_contacts.gd
+  - scripts/environment/surface_impacts.gd
+  - scripts/gen/road_cut.gd
   - scripts/gen/props.gd
   - scripts/gen/islet.gd
+  - scripts/gen/island_collision.gd
+  - scripts/gen/sand_contact.gd
+  - scripts/environment/mainland_dragon.gd
+  - scripts/environment/dragon_clip.gd
   - scripts/gen/world_load.gd
   - scripts/gen/load_times.gd
   - scripts/gen/capital_recipe.gd
@@ -15,11 +50,13 @@ owner_files:
   - scripts/poi_editor.gd
   - scripts/pcg/valley_plan.gd
   - scripts/pcg/mainland/plan.gd
+  - scripts/pcg/mainland/hinterland.gd
   - scripts/pcg/mainland/nest.gd
   - scripts/pcg/mainland/opening.gd
   - scripts/pcg/valley_field.gd
   - scripts/pcg/valley_routes.gd
   - scripts/pcg/valley_region.gd
+  - scripts/pcg/valley_biomes.gd
   - scripts/pcg/valley_work.gd
   - scripts/pcg/valley_ground.gd
   - scripts/pcg/world_occlusion.gd
@@ -42,6 +79,7 @@ owner_files:
   - scripts/pcg/valley_cover.gd
   - scripts/pcg/mainland/ecology.gd
   - scripts/pcg/meadow_clearance.gd
+  - scripts/pcg/tree_spacing.gd
   - scripts/pcg/wildlife_plan.gd
   - scripts/pcg/valley_wildlife.gd
   - data/valley_wildlife.json
@@ -145,12 +183,19 @@ Builds the island world: terrain height + colour bands, water, grass clumps, flo
 
 ## 2. Entry and interface
 
+The [headless gameplay batch](../ai/windows.md#gameplay-integration) can supply
+an eager build cache. A matching island reuses the sampled rings, unbound mesh,
+contact image, occlusion and collision faces. The bed also checks the graded
+field and is captured before reef stamping. Full-size capital recipes use the
+same input keys as slot loading. Village recipes are consumed once per scene.
+Regular play, slot loading and uncached checks do not supply this cache.
+
 - Orchestrator: `scripts/gen/islet.gd` — loads `data/environment.json` + `data/render.json`, builds the environment, then applies rendering settings.
 - [Survival entry](../design/world/loading.md) waits for slot selection. The scheduler overlaps valley preparation with course setup and batches main-thread submissions in landing order. Distant verge sampling and grass batches wait for approach. Static landmark batches publish on approach or camera visibility. Colliders, animated parts and interactive nodes remain live. Direct editor and automated scene loads retain eager construction.
-- The full-size playable capital caches building geometry, local placements, furniture, tree instances, occlusion, collision inputs and joint recipes before partitioning. Bump `capital_recipe.gd` revision when generation rules change. The separate district batch and box/shaft caches use `kingdom_cache.gd` revision for partition or collision changes. Recreate the carved sign from seed and bind fresh runtime materials, residents and joints in original instance order.
+- The full-size playable capital caches building geometry, local room dimensions and openings, local placements, furniture, tree instances, occlusion, collision inputs and joint recipes before partitioning. Bump `capital_recipe.gd` revision when generation rules or the stored layout change. Rebuild malformed house records before attaching rooms. Keep open shells unregistered. The separate `capital-trees` cache keys final root positions and skipped sites by the same inputs, the mainland tree configuration and `PLANTING_REVISION`. Bump that revision for tree mesh or clearance rule changes. Validate both districts before replaying tree and planter moves. The separate district batch and box/shaft caches use `kingdom_cache.gd` revision for partition or collision changes. Recreate the carved sign from seed and bind fresh runtime materials, residents and joints in original instance order.
 - After survey, `valley_work.gd` prepares terrain arrays and site recipes alongside capital generation. Standard valleys also prepare canopy and understory placements. Mainland canopy checks depend on final crown meshes. Distant buildings and furniture become meshes on approach or visibility. The main thread creates deck colliders from value records. Keep gameplay and weather data available before presentation.
 - Use `tools/check_world_load.gd` in separate processes with the same scratch directory and modes `cold`, `warm`, `repair`, `settlement` in sequence. Truncate only the scratch bed cache before repair. The repaired slot seeds the mill landing. The headless world-load test checks recipe corruption independently.
-- Terrain API: `height_at(x, z)` used by tests and spawn logic.
+- The playable island uses the same western stretch, coves and offshore depth profile for the sand mesh and `height_at(x, z)`. Beyond the shallows, the shelf descends to `bed_floor()` before the mesh ends. Update the bed cache revision in `scripts/gen/water_load.gd` when changing these equations. Check shoreline sampling and traversal with `./verify.ps1 procedural_props water_load_job capital_island`.
 - Sand and vegetation use the scene's material library. See [Environment materials](materials.md) and [Procedural props](procedural-props.md).
 - [Water, reflections and ripples](water.md) covers water settings, motion and probes.
 
@@ -176,21 +221,35 @@ Run `./verify.ps1 poi_regions island_playground outpost` to check seed isolation
 
 On the mainland, [ecology](../../scripts/pcg/mainland/ecology.gd) samples the open coast, nearby low banks, higher slopes and woodland density. Meadow fills the gaps. The [cover pass](../../scripts/pcg/valley_cover.gd) uses these influences before checking clearance. Keep the original stream draws so road plots stay in place. Up to two existing dry plots can grow oil fruit, one near the coast and one at a slope transition. The opening 12 m stays exempt from redistribution. See the [route trial](../design/world/island-ecology.md).
 
+[Meadow batches](../../scripts/pcg/valley_cover.gd) use the occupied rectangle of the CPU terrain grid. Include complete 0.8 m cells through the outermost nonzero alpha sample. Both colour and shadow batches retain the tile origin, height allowance and wind margin. The shared blade transforms, terrain layer, density and contact period stay unchanged. [Valley play](../../tests/test_valley_play.gd) checks a dense tile, a masked half and a single remaining row.
+
+[ValleyField](../../scripts/pcg/valley_field.gd) measures approximate metres from sub-cell crossings of the generated ocean boundary on its 0.5 m grid. The prevailing wind follows the base heading in `data/render.json` (0° toward +X for the shipped weather routes). Upwind shelter, facing and mountain relief blend sandy aprons into rock benches and cliffs. Both profiles cross sea level and join the underwater shelf. The southern tidal outlet retains its channel and port profile. The final descent to the map floor stays off the inner shelf.
+
+The relief cache includes the prevailing direction. Bump its revision when changing the profiles. Terrain, contacts and water share the height samples. Runtime weather never rebuilds the field. Run `./verify.ps1 mainland valley_geography` for cross-shore surveys, access and port clearance.
+
 [Village](../../scripts/pcg/valley_village.gd) and [landmark](../../scripts/pcg/valley_landmark.gd) lots use [shared building and room recipes](../../scripts/pcg/settlement_buildings.gd). Preserve the croft's thatch and pantry, crossed logs in the timber settlement, blind party walls and roof studios at the pottery, the mine headframe and the port's stepped gables. Keep the mill's depressed channel open beneath the granary. The kitchen counter supports supplies at 0.79 m and the low side opening admits Water while the front door is locked. Check the normal schedule separately with `mill_croft`.
 
 #### Wildlife and visibility
 
 Enable **动物分布 / Wildlife ranges** in the F7 editor. Gold numbers identify home ranges. Hover over a row for its centre in world XZ, or click it to zoom to the pair. The markers stay at home while animals roam in play. The toggle is a session preference.
 
-The [wildlife survey](../../scripts/pcg/wildlife_plan.gd) runs after settlement, road, crop and cover placement. Each [pair](../../data/valley_wildlife.json) uses its own terrain-seeded stream. Survey points exclude wet ground, steep grades, roads, reserved lots, all-content exclusion zones, solid vegetation and crops. Ranges need two viable points and 26 m separation from earlier centres. Missing sites or unsuitable ground can omit a range. On the mainland the arrival pair uses the cave approach. Preview builds static poses and play advances groups within 64 m of the player. Run `./verify.ps1 wildlife_plan wildlife valley_editor valley_play` to check seeds, local encounters, UI and gameplay.
+The [wildlife survey](../../scripts/pcg/wildlife_plan.gd) runs after settlement, road, crop and cover placement. Each [pair](../../data/valley_wildlife.json) uses its own terrain-seeded stream. Survey points exclude wet ground, steep grades, roads, reserved lots, all-content exclusion zones, solid vegetation and crops. Named ranges need two viable points and 26 m separation from earlier centres. Each 32 m patch then surveys up to three additional habitat pairs with 13 m separation. A shared seeded noise field varies local pair counts and roadside plant spacing. Missing sites or unsuitable ground can omit a range. On the mainland the arrival pair uses the cave approach. Preview builds static poses and play advances groups within 64 m of the player. Run `./verify.ps1 wildlife_plan wildlife valley_editor valley_play` to check seeds, local encounters, UI and gameplay.
 
 Playable [terrain and building occluders](../../scripts/pcg/world_occlusion.gd) belong to their generated owners. Play enables native occlusion on its viewport by default. Launch with `-- --no-world-occlusion` to disable it. Preview keeps the previous setting and leaving play restores it. Use `./verify.ps1 world_occlusion valley_play` and the hidden GPU runner with `--fixed-fps 60 --script res://tools/profile_ai_lod.gd -- --world-occlusion` for comparisons. Keep the independent collision proxy experiment separate. Relief above 2 m on an 8 m block splits it to 4 m. Relief above 4 m on a 4 m block splits it to 2 m. Each leaf stays below all overlapping ground samples. The playable [architecture upload](../../scripts/gen/kingdom_parts.gd) partitions groups of at least 320 pieces whose horizontal centers span more than 24 m. Members wider than 12 m use a separate batch. Keep the recipe layout unchanged and rebind joints to the packed slots. Leave paving receivers, step and light batches intact. [Forest HLOD](../../scripts/pcg/forest_hlod.gd) splits 64 m cells with at least 48 trees into 32 m quadrants at levels 0–2. Quadrants with at least 20 trees split again at levels 0–1 into 16 m cells. Distant valley proxies share the parent. Playable settlement layers use 16 m groups at all levels through `ForestHLOD.attach_town`. See the [integration and CPU profile](../../openspec/changes/world-occlusion/forest-motion.md). Rebuild bounds from active transforms on membership changes. Keep trunk contacts, original full detail batches, layer bits and wind margins intact.
 
 Natural oak and pine, F7 groves and site trees use the [shared mainland tree recipes](procedural-props.md#mainland-trees). A grove on dry mainland chooses pine in upland habitat and a seeded oak/pine mix elsewhere. Island groves keep palms. Natural cover selects variants by world XZ after route and plot exclusions, independently of the other vegetation streams. The grove kind keeps the draft ID `grove` in both languages.
 
+The [shared biome entry](../../scripts/pcg/valley_biomes.gd) runs once per mainland revision after the wildlife survey. Lake approaches, wetland routes, forest sites and meadow groups share space in that order. Existing ranges, harvest points and the arrival corridor take precedence. Travel keeps the generated owner alive. Preview disables processing and removes contact shapes. Alpine and volcanic samples remain confined to their regional tests until the field supplies dedicated profiles and return routes.
+
+Run `./verify.ps1 biome_entry` for both seeds. The check reverses the preview input order against the same final cover, compares accepted and omitted records, checks terrain connectivity and probes the same body and inventory at six checkpoints. The [lake trial](../../scripts/biomes/lake/review.gd) uses the generated turtle landing.
+
 #### Mainland survey and entrances
 
-Use 全图 to see the 512 × 512 m plan. Scroll to zoom at the pointer and hold the middle mouse button to pan. 王城 returns to the northern island. 定位选区 moves the editor to the selected zone and 近看 frames the actual generated site. Use 在此试玩 on a connected site to start at its road entrance. A normal F7 start faces the gate from the sign at the fork outside the capital. Turn around and cross the drawbridge to reach the mainland causeway.
+The mainland opening faces the [five-ring capital](../../scripts/pcg/ember/capital_rings.gd). The terrain seed selects its centre on the [southern extension](../../scripts/pcg/mainland/hinterland.gd) before the cave survey. The 8 m grid joins the 0.5 m valley grid at Z = 416 m. The extension carries terrain and the full-size city. The existing region editor, settlement simulation and road network still cover the original valley and island.
+
+The laboratory survey favours the northern coastal ridge, away from the inland capital. It checks the graded fork against the connected road grid before accepting the chamber. Constrained seeds can fall back to a sheltered inland site. The laboratory retains a second walkable surface over the cut floor. The cave axis points at the cathedral crossing, 350 m above the outer gates. The moving sun passes this bearing at 18:00. Respawning at the original vessel restores the exit bearing without rewinding the clock. Run `./verify.ps1 mainland_landmarks capital_island` and the real-provider walk `tests/test_mainland_play.gd -- --real` for the opening and return.
+
+Use 全图 to see the 512 × 512 m plan. Scroll to zoom at the pointer and hold the middle mouse button to pan. 王城 returns to the northern island. 定位选区 moves the editor to the selected zone and 近看 frames the actual generated site. Only `play_test` offers 在此试玩 on connected sites and a map switch. In `pcg_test` the laboratory and old valley share the mainland. The coastal survey opens a bay around the capital approach before solving the roads. One long bridge runs from the mainland to the beach below the south gate. The short ramp from the beach to the gate preserves village access. Run `./verify.ps1 capital_island poi_regions mainland_editor` to check traversal and the shared preview.
 
 R in play keeps the current trial entrance. F7 returns to the unsaved map with its selected region, map centre and zoom intact, even after restarting the run. The editor keeps this view only for the session. It does not add camera data to a saved draft.
 
@@ -220,7 +279,7 @@ Each site has two loose supplies. Use E beside them, including on top of the tim
 
 In play, the mainland ground uses 0.5, 1 and 2 metre grids. Every tile keeps its full border and collision height map. Mainland trees select by projected crown height with nominal cuts at 180, 85, 42 and 18 pixels and a 9% margin. Cells batch matching meshes. At 18–42 px a solid core carries sparse cutout oak sprays or tapered pine fans in the same mesh. Below 18 px only solid clusters remain. Both share foliage pigment, weather and mirror clipping. Trunk contacts stay on the original nodes. Hedges thin by whole clumps. Distant settlement houses drop small fittings while retaining structural pieces and contacts.
 
-In play, look for ripe sunberries and chia beside the first junction outside the mainland cave or near the valley landing. Look for berries on open ground, chia along wet margins and mushrooms with mycelium in woodland. Mushrooms require woodland habitat and a final tree crown footprint. Plot masks keep the meadow clear. Other woodland slots grow berries. The footprint approximates shade independently of time of day. Wild plants root directly in terrain with a small grass clearance. Their visible yields follow local ground heights while their pickup anchors stay fixed. Grain comes from human settlements. Wild plots never grow wheat. E gathers one item. Each wild plant regrows after its last item leaves the plant, independently of the island berry quota. The editor reserves the spots and play adds the harvest.
+In play, look for ripe sunberries and chia beside the first junction outside the mainland cave or near the valley landing. Look for berries on open ground, chia along wet margins and mushrooms with mycelium in woodland. Mushrooms require woodland habitat and a final tree crown footprint. Woodland fungi keep their planted 0.8 m cell clear. Other plots leave the blade grid intact. The 0.20 m meadow texture tapers grass around harvest roots to full height at roughly 0.54 m. Tree, stone and flower masks are independent. Other woodland slots grow berries. The footprint approximates shade independently of time of day. Wild plants root directly in terrain with a small grass clearance. Their visible yields follow local ground heights while their pickup anchors stay fixed. Grain comes from human settlements. Wild plots never grow wheat. E gathers one item. Each wild plant regrows after its last item leaves the plant, independently of the island berry quota. The editor reserves the spots and play adds the harvest.
 
 Mainland grass uses a shared 0.8 m grid. Zero alpha excludes blades, otherwise growth is `2 - alpha`. Shade, bank height, altitude and grade reduce height and density. Between 12 and 22 m the terrain takes over the grass pattern as blades shrink.
 
@@ -272,7 +331,11 @@ The [chapel recipe](../../scripts/pcg/ember/church.gd) places the 8 × 12 m nave
 
 ### Kingdom city inspection
 
+[Town tree placement](../../scripts/pcg/tree_spacing.gd) projects nearby structures onto the ground and tests one trunk footprint and one offset crown circle per tree. Keep the original variant and orientation. Trees move with their planters on the same deck. When no site fits, skip the tree and keep the planted grass. The cache stores a null entry for that site. The [valley cover pass](../../scripts/pcg/valley_cover.gd) relocates conflicting vegetation within its original cell and resamples height and slope. If the wild cover search is exhausted, that pass keeps the original tree and warns. Run `./verify.ps1 pcg_vegetation` for the default mainland's tree counts by district, cover counts, building intersections and root support.
+
 ForestHLOD shares derived camera values only while frame, active camera, camera pose, projection and viewport height match. It caches the exact hysteresis limits. Run `./verify.ps1 forest_selection valley_play` and the [moving selection benchmark](../../openspec/changes/world-occlusion/forest-selection.md) to check per-tree levels from the first unselected frame through motion. A cell reuses its levels only within the last complete scan’s motion bound. Recompute margins for the selected levels during that same scan.
+
+Each forest retires empty batches after all slot changes in a scan. Keep at most one spare trunk and one spare crown per controller. The original full-detail batches bind their materials on first display. Run `./tools/check-forest-travel.ps1` on Forward+ to visit the city, courtyard, mill and timber district twice. It checks instance parameter usage, ownership, transforms, material selection and visible tree counts. The reported microseconds cover the forest CPU update only.
 
 For the valley, `./tools/profile-forest-cells.ps1` measures [four ForestHLOD partition policies](../../openspec/changes/world-occlusion/forest-cells.md) on stationary and moving cameras. Pass `-Gallery screenshots/temporary/性能调试/<timestamp>-<label>` for matched clips and frames.
 
@@ -288,7 +351,7 @@ In F6 on `pcg_test`, press F7 and select region 06 (王国城市). Choose 分区
 
 The [kingdom](../../scripts/gen/kingdom.gd) in region 06 uses full scale and a 70 × 64 m ellipse on the expanded western shore. The [compact test fixture](../../tests/poi_regions.json) keeps the 0.35 scale for legacy village-sized regions. A fixed, chance or weighted region can select it. Its regional seed controls finish and small variations. Locking retains these across world seed changes. Existing drafts keep their village or walled town choice.
 
-[Surface](../../scripts/gen/kingdom_surface.gd) builds 5 rural sites, 7 sites in the lower town and 5 on the royal terrace. The mill and camp paths meet the track to the gate. Inside the walls, the main street bends around the fountain and branches into the inn and cart lanes. The [generator](../../scripts/gen/kingdom_parts.gd) lays stones along the curves and keeps grass clear of junctions. The stalls flank an open forecourt. The inn patrons share a table and the pen holds three ewes and two lambs.
+[Surface](../../scripts/gen/kingdom_surface.gd) builds 5 rural sites, 7 sites in the lower town and 5 on the royal terrace. The mill and camp paths meet the track to the gate. Inside the walls, the main street bends around the fountain and branches into the inn and cart lanes. The [generator](../../scripts/gen/kingdom_parts.gd) lays stones along the curves and keeps grass clear of junctions. Street ramps reserve their grades before paving. The [road cutter](../../scripts/gen/road_cut.gd) trims individual faces at forks and ramp edges while retaining the original local coordinates, tint and pose. The exposed part of each wheel strip has a matching slot in the ramp. Cut paving shares the wet reflection mask and ripple events with intact stones. The [road regression](../../tests/test_pcg_gate_surface.gd) checks course counts, exposed surface heights, crossings and gaps across three seeds. The stalls flank an open forecourt. The inn patrons share a table and the pen holds three ewes and two lambs.
 
 The five Inn Lane homes and eight western courtyard homes share joinery and furniture with the shops, manor, bell tower, mill, great hall and two wings. Preserve the cross aisle between wings and the stair landings. Chapel and abbey windows use real openings, including the rose above the parapet. The [manufacturing guide](../design/world/procedural-models.md) covers source export, transparent panes, UV and collision tests. [Lot tests](../../tests/test_settlement_routes.gd) include both deck layouts. The [installed route test](../../tests/test_settlement_world.gd) compares both scene entries and walks the new lots in play. [Courtyard tests](../../tests/test_kingdom_ember_block.gd) cover the original thirteen, the two northern approaches and the Water drain.
 

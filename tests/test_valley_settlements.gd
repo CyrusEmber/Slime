@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 ## Build both versions from the same surveyed site. The editor omits collision
 ## but its silhouettes, shelter and pickup anchors must agree with play.
@@ -16,7 +16,7 @@ func _initialize() -> void:
 		var plan := Rules.new()
 		if not plan.read_file(Rules.WORLD):
 			push_error("Missing kingdom plan")
-			quit(1)
+			_case_done(1)
 			return
 		plan.valley = Rules.Valley.new(terrain)
 		plan.generate(func(_x, _z): return 1.0, 0.0)
@@ -25,7 +25,7 @@ func _initialize() -> void:
 			_compare(site, plan.valley.field)
 	_check(_reduced_surfaces > 0, "distant houses omit small fittings")
 	print("PASS_VALLEY_SETTLEMENTS=", _passed)
-	quit(0 if _passed else 1)
+	_case_done(0 if _passed else 1)
 
 
 func _check(ok: bool, label: String) -> void:
