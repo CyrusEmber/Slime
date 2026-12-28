@@ -38,7 +38,7 @@ func _init(ground: ShaderMaterial, plants: Dictionary, sites: FlameSites,
 	material_override = _material
 	extra_cull_margin = 0.24
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Optics.register_air(self)
+	Optics.register_air(self, true)
 
 
 func _add_surface(plant: RefCounted) -> void:
@@ -58,7 +58,7 @@ func _add_surface(plant: RefCounted) -> void:
 		node.material_override = _surface
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.extra_cull_margin = 1.0
-		Optics.register_air(node)
+		Optics.register_air(node, true)
 		add_child(node)
 		_surfaces[source] = node
 	var multi := _surfaces[source].multimesh

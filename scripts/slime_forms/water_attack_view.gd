@@ -18,12 +18,14 @@ var _tube := ImmediateMesh.new()
 var _water := StandardMaterial3D.new()
 var _foam := StandardMaterial3D.new()
 var _ball := SphereMesh.new()
+var _spray := ShaderMaterial.new()
 var _tip: MeshInstance3D
 var _last_drop := -1
 
 
 func setup(hud: CanvasLayer) -> void:
 	hud.add_child(aim)
+	_spray.shader = preload("res://assets/shaders/environment/rock_droplet.gdshader")
 	_water.albedo_color = Color("52a3fa")
 	_water.roughness = 0.12
 	_water.rim_enabled = true
@@ -53,6 +55,14 @@ func _drop(host: Node3D, radius: float, foam := false) -> MeshInstance3D:
 	return drop
 
 
+func _fragment(host: Node3D, radius: float, direction: Vector3) -> MeshInstance3D:
+	var bead := _drop(host, radius)
+	bead.material_override = _spray
+	var up := Vector3.RIGHT if direction == Vector3.DOWN else Vector3.UP
+	bead.basis = Basis.looking_at(direction, up).scaled_local(Vector3(0.84, 0.84, 1.42) * radius)
+	return bead
+
+
 func marble(direction: Vector3) -> Node3D:
 	var orb := Node3D.new()
 	add_child(orb)
@@ -70,9 +80,9 @@ func splash(at: Vector3) -> void:
 	spray.global_position = at
 	var tween := spray.create_tween().set_parallel()
 	for i in 9:
-		var bead := _drop(spray, 0.035 + 0.013 * (i % 3), i % 2 == 0)
 		var axis := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 9.0)
 		var end := axis * (0.29 + 0.08 * (i % 3)) + Vector3.UP * (0.15 + 0.19 * (i % 4))
+		var bead := _fragment(spray, 0.012 + 0.011 * (i % 3), end)
 		tween.tween_property(bead, "position", end, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.tween_property(bead, "scale", Vector3.ZERO, 0.29).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.chain().tween_callback(spray.queue_free)
@@ -94,7 +104,7 @@ func whip(start: Vector3, end: Vector3, phase: float) -> void:
 	var sample := floori(phase * 15.0)
 	if sample != _last_drop and reach.length() > 0.95:
 		_last_drop = sample
-		var bead := _drop(self, 0.056, sample % 3 == 0)
+		var bead := _fragment(self, 0.015 + 0.006 * (sample % 3), Vector3.DOWN)
 		bead.global_position = start.lerp(end, 0.92)
 		var fade := bead.create_tween()
 		fade.tween_property(bead, "position:y", bead.position.y - 0.13, 0.16)

@@ -40,12 +40,15 @@ func _run() -> void:
 		quit(1)
 		return
 	_configure(sea, profile)
+	var vram := preload("res://scripts/render/vram_monitor.gd").new()
 	var viewport := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
 	for frame in 180:
 		await process_frame
 		if frame >= 60:
+			vram.sample()
 			_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
+	vram.report()
 	var ordered := _gpu.duplicate()
 	ordered.sort()
 	var report := {

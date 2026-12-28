@@ -3,12 +3,27 @@ from pathlib import Path
 import unittest
 
 from patch import apply_sun
+from shelter import apply_shelter
 
 ROOT = Path(__file__).resolve().parents[1] / ".build/godot-4.7.2-stable"
 FRAG = ROOT / "servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl"
 
 
 class SunOverlay(unittest.TestCase):
+    def test_sheltered_view_round_trip(self):
+        sources = {}
+        apply_shelter(ROOT, sources, reverse=True)
+        stock = sources.copy()
+        apply_shelter(ROOT, sources, reverse=False)
+        self.assertEqual(len(sources), 2)
+        for data in sources.values():
+            self.assertEqual(data.count(b"visible_layers & 0xfff00000u) == 0x100000u"), 1)
+        installed = sources.copy()
+        apply_shelter(ROOT, sources, reverse=False)
+        self.assertEqual(installed, sources)
+        apply_shelter(ROOT, sources, reverse=True)
+        self.assertEqual(stock, sources)
+
     def setUp(self):
         self.sources = {}
         apply_sun(ROOT, self.sources, reverse=True)

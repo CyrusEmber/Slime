@@ -9,6 +9,9 @@ signal switch_blocked(form_id: String)
 signal spawned(center: Vector3)
 
 const Profiles := preload("res://scripts/slime_forms/profile.gd")
+## Keep a finite physics body at the end of the health bar.
+const MIN_BODY_RATIO := 0.05
+const GRASS_SAMPLES := [&"grass_contact", &"grass_trail_1", &"grass_trail_2", &"grass_trail_3"]
 const BodyScripts := {
 	"soft": "res://scripts/slime_forms/water.gd",
 	"rigid": "res://scripts/slime_forms/stone.gd",
@@ -20,6 +23,13 @@ var form_id := ""
 var menu_forms := false
 var pending_form := ""
 var volume_ratio := 1.0
+## The size floor never adds health or inventory capacity.
+var body_volume_scale := 1.0
+var soft_stiffness_change_per_volume := 0.0
+var volume_motion: Dictionary = {}
+var body_volume_ratio: float:
+	get:
+		return maxf(volume_ratio, MIN_BODY_RATIO) * body_volume_scale
 var burn_intensity := 0.4:
 	set(value):
 		burn_intensity = clampf(value, 0.0, 1.0)
@@ -30,6 +40,10 @@ var _water: Dictionary
 var _settings: Dictionary
 var _body_scripts: Dictionary = {}
 var _cargo_mass_kg := 0.0
+var _grass_history := PackedVector4Array()
+var _grass_cursor := 0
+# Sample the last quarter second at equal intervals, independent of render FPS.
+var _grass_stride := maxi(1, roundi(Engine.physics_ticks_per_second / 12.0))
 var evolution: Dictionary = {}
 var water_amount := 0.0
 var gel_time_left := 0.0
@@ -110,14 +124,21 @@ func _retain_water(delta: float) -> void:
 		body.get_node("Slime").partial_squeeze = gel_time_left > 0.0 and water_amount > 0.0
 
 
-func setup(ids: Array, water: Dictionary, settings: Dictionary) -> bool:
+func setup(ids: Array, water: Dictionary, settings: Dictionary, cache: Variant = null) -> bool:
 	_water = water
 	_settings = settings
 	for id: String in ids:
-		var profile: Dictionary = Profiles.load_form(id)
+		var prepared: Dictionary = cache.get(id, {}) if cache != null else {}
+		var profile: Dictionary = Profiles.load_form(id) if prepared.is_empty() else prepared.profile.duplicate(true)
 		if profile.is_empty():
 			return false
-		var script := load(BodyScripts[profile.body_type]) as GDScript
+		var script: GDScript = load(BodyScripts[profile.body_type]) if prepared.is_empty() else prepared.script
+		if cache != null and prepared.is_empty():
+			cache[id] = {"profile": profile.duplicate(true), "script": script}
+		profile.body.radius_m *= pow(body_volume_scale, 1.0 / 3.0)
+		profile.volume_motion = volume_motion
+		if profile.body_type == "soft":
+			profile.body.soft_stiffness_change_per_volume = soft_stiffness_change_per_volume
 		profiles[id] = profile
 		_body_scripts[id] = script
 	return profiles.size() > 1
@@ -136,6 +157,7 @@ func _ready() -> void:
 
 
 func spawn(id: String, center: Vector3) -> void:
+	_clear_grass()
 	if not evolution.is_empty():
 		if id == "water" and not water_learned:
 			id = "primitive"
@@ -149,6 +171,7 @@ func spawn(id: String, center: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_update_grass()
 	if not evolution.is_empty():
 		_retain_water(delta)
 	if not pending_form.is_empty():
@@ -158,6 +181,46 @@ func _physics_process(delta: float) -> void:
 	elif evolution.is_empty() and not menu_forms and Input.is_action_just_pressed("switch_form"):
 		var ids := profiles.keys()
 		request_form(ids[(ids.find(form_id) + 1) % ids.size()])
+
+
+func _update_grass() -> void:
+	if not is_instance_valid(body) or not body.is_visible_in_tree():
+		_clear_grass()
+		return
+	var contact := surface_contact()
+	# Let old footprints fade through a bounce without recording new ones in midair.
+	var footprint := contact if body.body_is_grounded() else Vector4.ZERO
+	if _grass_history.is_empty():
+		_grass_history.resize(1 + _grass_stride * (GRASS_SAMPLES.size() - 1))
+		_grass_history.fill(footprint)
+	_grass_history[_grass_cursor] = footprint
+	RenderingServer.global_shader_parameter_set(GRASS_SAMPLES[0], contact)
+	for i in range(1, GRASS_SAMPLES.size()):
+		var sample_index := posmod(_grass_cursor - i * _grass_stride, _grass_history.size())
+		RenderingServer.global_shader_parameter_set(GRASS_SAMPLES[i], _grass_history[sample_index])
+	_grass_cursor = (_grass_cursor + 1) % _grass_history.size()
+
+
+## World-space bottom and effective radius shared by grass and pooled water.
+func surface_contact() -> Vector4:
+	var center: Vector3 = body.body_center()
+	var down: float = body.body_extent(Vector3.DOWN)
+	var radius := body_radius(form_id, volume_ratio)
+	var spread := clampf(radius - down, 0.0, radius * 0.35)
+	return Vector4(center.x, center.y - down, center.z, radius + spread)
+
+
+func _clear_grass() -> void:
+	if _grass_history.is_empty():
+		return
+	_grass_history.clear()
+	_grass_cursor = 0
+	for key in GRASS_SAMPLES:
+		RenderingServer.global_shader_parameter_set(key, Vector4.ZERO)
+
+
+func _exit_tree() -> void:
+	_clear_grass()
 
 
 func request_form(id: String) -> bool:
@@ -194,6 +257,16 @@ func _change_form(id: String, ratio: float, inputs := [], learn := false) -> boo
 	return true
 
 
+func refresh_motion() -> void:
+	if not is_instance_valid(body):
+		return
+	var motion := Profiles.ground_motion(profiles[form_id], volume_ratio)
+	if profiles[form_id].body_type == "soft":
+		body.get_node("Slime").ground_motion = motion
+	else:
+		body.ground_motion = motion
+
+
 func rebuild_body() -> void:
 	_commit(form_id, body.body_center(), Vector3.ZERO, volume_ratio, true)
 
@@ -215,10 +288,14 @@ func apply_load(mass_kg: float) -> void:
 		body.set_cargo_load(mass_kg)
 
 
+func body_radius(id: String, ratio: float) -> float:
+	return float(profiles[id].body.radius_m) * pow(maxf(ratio, MIN_BODY_RATIO), 1.0 / 3.0)
+
+
 func _placement(id: String, ratio: float) -> Vector3:
 	var center: Vector3 = body.body_center()
 	if body.body_is_grounded():
-		var radius := float(profiles[id].body.radius_m) * pow(ratio, 1.0 / 3.0)
+		var radius := body_radius(id, ratio)
 		var clearance: float = _settings.support_clearance_m
 		var reach: float = maxf(radius, body.body_extent(Vector3.DOWN)) + clearance * 4.0
 		var support := PhysicsRayQueryParameters3D.create(center, center + Vector3.DOWN * reach,
@@ -233,7 +310,7 @@ func _placement(id: String, ratio: float) -> Vector3:
 
 func _fits(id: String, center: Vector3, ratio: float) -> bool:
 	var parameters := PhysicsShapeQueryParameters3D.new()
-	parameters.shape = _body_scripts[id].occupancy_shape(profiles[id], ratio)
+	parameters.shape = _body_scripts[id].occupancy_shape(profiles[id], maxf(ratio, MIN_BODY_RATIO))
 	parameters.transform.origin = center
 	parameters.exclude = [body.body_rid()]
 	parameters.collision_mask = body.body_collision_mask()
@@ -243,7 +320,7 @@ func _fits(id: String, center: Vector3, ratio: float) -> bool:
 func _commit(id: String, center: Vector3, velocity: Vector3, ratio: float,
 		keep_visual := false) -> void:
 	var next: Node3D = _body_scripts[id].new()
-	next.setup(profiles[id], center, velocity, ratio, _water)
+	next.setup(profiles[id], center, velocity, maxf(ratio, MIN_BODY_RATIO), _water)
 	if keep_visual and next.has_method("inherit_visual_from"):
 		next.inherit_visual_from(body)
 	if keep_visual:

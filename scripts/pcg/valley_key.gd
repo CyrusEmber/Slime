@@ -1,4 +1,4 @@
-extends Label3D
+extends "res://scripts/overhead_text.gd"
 
 const Resources := preload("res://scripts/slime_forms/resources.gd")
 const Mill := preload("res://scripts/pcg/valley_mill.gd")
@@ -8,7 +8,6 @@ var bag: Resources
 
 
 func _ready() -> void:
-	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	font_size = 48
 	outline_size = 13
 	pixel_size = 0.0035
@@ -37,19 +36,15 @@ func _physics_process(_delta: float) -> void:
 
 
 func _key(action: StringName, at: Vector3) -> void:
-	for event in InputMap.action_get_events(action):
-		if event is InputEventKey:
-			var code: Key = event.physical_keycode if event.physical_keycode else event.keycode
-			text = "Space" if code == KEY_SPACE else OS.get_keycode_string(code)
-			global_position = at
-			show()
-			return
+	var binding := preload("res://scripts/player_bindings.gd").key_name(action)
+	if not binding.is_empty():
+		text = binding
+		global_position = at
+		show()
 
 
 func _check_site(host: Node3D, at: Vector3) -> void:
-	var item := bag.reachable_pickup()
-	if item:
-		_key(&"cargo_collect", item.global_position + Vector3.UP * (item.radius + 0.24))
+	if bag.pickup_hint.active:
 		return
 	var mill := host.get_node_or_null("Threshing") as Mill
 	var craft := host.get_node_or_null("Workshop") as Craft

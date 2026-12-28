@@ -26,6 +26,8 @@ struct SlimeSnapshot {
 	int particles = 0;
 	int cells = 0;
 	int fem_cells = 0;
+	int fem_batches = 0;
+	int fem_checks = 0;
 	int edges = 0;
 	float mass = 0;
 	Vector3 com_velocity;
@@ -40,6 +42,7 @@ struct SlimeSnapshot {
 };
 
 struct SlimeDrive {
+	bool verify_fem = false;
 	Vector3 side;
 	Vector3 shear_direction;
 	Vector3 belly_up = Vector3(0, 1, 0);

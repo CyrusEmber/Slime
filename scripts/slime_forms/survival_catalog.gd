@@ -3,7 +3,7 @@ extends RefCounted
 ## Stage and validate an isolated copy. Only a complete catalog reaches the island.
 const TABLES := ["models", "items", "harvests", "plants", "habitats", "recipes", "structures"]
 const SHAPES := {
-	"items": ["sphere", "blob", "clay", "fired_shell"],
+	"items": ["sphere", "blob", "clay", "fired_shell", "branch"],
 	"plants": ["bush", "stalk", "flower", "cluster"],
 	"structures": ["lining", "pool", "sac", "bed"],
 }

@@ -5,11 +5,13 @@ const OilReaction := preload("res://scripts/slime_forms/oil_reaction.gd")
 const Selector := preload("res://scripts/ai/utility_selector.gd")
 const Motion := preload("res://scripts/ai/action_motion.gd")
 const Encounter := preload("res://scripts/ai/encounter.gd")
+const Schedule := preload("res://scripts/activity/schedule.gd")
 const Sounds := preload("res://data/GameAudio.tres")
 
 enum Mood { CURIOUS, HAPPY, SURPRISED, SQUISHED, CHEWING, CHILLY, COZY, ASLEEP }
 
 const WAKE_SECONDS := 1.85
+const CONTACT_SLOP := 0.01
 
 var mood := Mood.CURIOUS
 var birth_order := 0
@@ -36,6 +38,7 @@ var lod := preload("res://scripts/ai/actor_lod.gd").new()
 var ai: Selector
 var locomotion := Motion.new()
 var _grounded_step := false
+var ground_y := -INF
 var encounter := Encounter.new()
 var thermal := preload("res://scripts/ai/thermal_response.gd").new()
 var _body := Node3D.new()
@@ -49,8 +52,10 @@ var _greeting_hop := 0.0
 
 
 func setup(center: Vector3, initial: float, index: int, grown: float) -> void:
+	lod.identity = hash(["companion", index])
 	add_child(lod)
 	encounter.attach(self, Encounter.Kind.SLIME, 0.0)
+	add_to_group(&"surface_walkers")
 	_newborn = initial
 	_grown = grown
 	birth_order = index
@@ -106,6 +111,16 @@ func _ball(at: Vector3, radius: float, color: Color, segments := 20) -> MeshInst
 	ball.position = at
 	_body.add_child(ball)
 	return ball
+
+
+func surface_contacts(field: Node) -> void:
+	# Nursery jumps move the root, greeting hops move its child. Neither is the floor.
+	# Project the ellipsoid onto world up, including the tilt of a sleeping child.
+	var down := _body.global_basis.transposed().y.length()
+	var bottom := _body.global_position - Vector3.UP * down
+	var planted := absf(bottom.y - ground_y) <= CONTACT_SLOP
+	# Keep tracking a lifted foot so landing is a single new contact.
+	field.stamp(bottom, _body.global_basis.x.length() * 1.55, 1.0 if planted else 0.0, field.Shape.SLIME)
 
 
 func grow(amount: float) -> void:
@@ -238,9 +253,9 @@ func _expression(emotion: Mood) -> void:
 		piece.visible = smiling
 
 
-func step_ai(delta: float, center := Vector3.INF, roaming := false) -> void:
+func step_ai(delta: float, center := Vector3.INF, roaming := false, view: Schedule.View = null) -> void:
 	_grounded_step = false
-	var decide := lod.begin(delta, center, not roaming or ai.current != &"Roam")
+	var decide := lod.begin(delta, center, not roaming or ai.current != &"Roam", view)
 	lod.tick_tree(brain, ai, delta, decide)
 	# Blocked paths, rides, stack jumps and handoffs own their pose this tick.
 	if not _grounded_step:

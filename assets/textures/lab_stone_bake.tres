@@ -1,0 +1,7 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+metadata/recipe = 1
+metadata/source = "9af35f8e810ba473e31d1d16f708cbc976d17eb79a0fe3361061e6861cc907f3"
+metadata/minerals = "107edbd2888968c4b69c28fa347ae0a6ac191cce51aad928442202d2ec717d1f"
+metadata/response = "b4cb02b6648df73dea7540926f1a45caaaea11b0c1d64370612cc4ba86fdeb2e"

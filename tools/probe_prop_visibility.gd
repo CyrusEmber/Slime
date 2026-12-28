@@ -4,7 +4,6 @@ extends SceneTree
 ## Run with the Forward+ renderer. No mesh, visibility or camera presets are saved.
 const ISLET := preload("res://scenes/pcg_test.tscn")
 const FRAME := Vector2i(1280, 720)
-const PropLod = preload("res://scripts/environment/prop_lod.gd")
 
 
 func _initialize() -> void:
@@ -25,13 +24,10 @@ func _run() -> void:
 	# This probe estimates the cost of the original near meshes.
 	island.get_node("PropLod").set_process(false)
 	var camera := viewport.get_camera_3d()
-	var lights := island.find_children("*", "DirectionalLight3D", true, false)
-	if camera == null or lights.size() != 1:
-		push_error("Expected a PCG camera and one directional light")
+	if camera == null:
+		push_error("Expected a PCG camera")
 		quit(1)
 		return
-	var light := lights[0] as DirectionalLight3D
-	var floor_y := float(island.RINGS.back()[1]) - PropLod.SHADOW_MARGIN
 	await RenderingServer.frame_post_draw
 	var batches: Array[Dictionary] = []
 	var total := 0
@@ -59,25 +55,19 @@ func _run() -> void:
 		island.aim_camera(shot)
 		await RenderingServer.frame_post_draw
 		var planes := camera.get_frustum()
-		var sunlight := -light.global_basis.z
 		var by_batch := 0
 		var by_instance := 0
-		var with_shadows := 0
 		for batch in batches:
 			if _intersects(batch.bounds, planes):
 				by_batch += batch.triangles * batch.boxes.size()
 			for box: AABB in batch.boxes:
 				if _intersects(box, planes):
 					by_instance += batch.triangles
-				if PropLod.Batch.could_contribute(box, planes, sunlight, floor_y):
-					with_shadows += batch.triangles
-		if (by_instance > by_batch or by_batch > total
-				or by_instance > with_shadows or with_shadows > total):
+		if by_instance > by_batch or by_batch > total:
 			push_error("Unexpected frustum counts for " + shot.name)
 			quit(1)
 			return
-		print(shot.name, " batch=", by_batch, " instance=", by_instance,
-				" including_shadows=", with_shadows)
+		print(shot.name, " batch=", by_batch, " instance=", by_instance)
 	quit()
 
 

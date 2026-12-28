@@ -1,0 +1,17 @@
+{
+  "biome": "wetland",
+  "trees": {
+    "weeping_willow": {"variants":["arch","fork","sweep"], "pivot":"bough", "radius":2.7, "clearance":6.5},
+    "dawn_redwood": {"variants":["spire","tiered","column"], "pivot":"trunk", "radius":1.8, "clearance":10.5},
+    "alder": {"variants":["fan","grove","lean"], "pivot":"root", "radius":2.2, "clearance":5.5}
+  },
+  "animals": {
+    "frog": {"variants":["adult"], "pivot":"mouth", "radius":0.24, "clearance":1.2, "stride":0.52, "actions":["call","blink","crouch","leap","latch","swim","dive"]},
+    "mallard": {"variants":["adult","duckling"], "pivot":"neck", "radius":0.43, "clearance":1.2, "stride":0.38, "actions":["waddle","paddle","dabble","peck","flap","skim","lead"]},
+    "beaver": {"variants":["adult"], "pivot":"paws", "radius":0.5, "clearance":0.9, "stride":0.46, "actions":["gnaw","drag","paddle","slap","lay"] }
+  },
+  "monsters": {
+    "mud_creature": {"variants":["adult"], "pivot":"arm", "radius":0.7, "clearance":2.2, "stride":0.84, "actions":["flatten","surface","lumber","lob","smother","reform","freeze","crack"]}
+  },
+  "cover":["reeds","cattails","lilies","bar","log"]
+}

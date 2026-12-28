@@ -62,15 +62,15 @@ func _ready() -> void:
 	_status = _label("", 14, UI.BLUE)
 	stack.add_child(_status)
 	var controls := [
-		"9  West terrace  /  Forms, backpack & kiln",
-		"T  Weather     1  Shore     2  Slime drop",
-		"3  End-first log     4  Broadside log",
-		"5  Wake     6  Slime density     7  Camera",
-		"R  Reset island     F1  Hide controls",
-		"WASD  Move   Mouse  Look",
+		"{key.go_to_den}  West terrace  /  Forms, backpack & kiln",
+		"{key.weather_panel}  Weather     {key.preview_shore}  Shore     {key.preview_slime}  Slime drop",
+		"{key.end_first_log}  End-first log     {key.broadside_log}  Broadside log",
+		"{key.wake}  Wake     {key.density}  Slime density     {key.camera_view}  Camera",
+		"{key.reset_playground}  Reset island     {key.show_help}  Hide controls",
+		"{key.movement}  Move   Mouse  Look",
 	]
 	if _island.cargo != null:
-		controls.append("E  Swallow   Q  Spit where you look   8  Drop trial")
+		controls.append("{key.cargo_collect}  Swallow   {key.cargo_release}  Spit where you look   {key.drop_trial}  Drop trial")
 	_controls = _label("\n".join(controls), 14, UI.MUTED)
 	stack.add_child(_controls)
 
@@ -106,21 +106,22 @@ func _process(_delta: float) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	var keys := [KEY_T, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_F1]
-	if _island.course.active:
-		keys = [KEY_0, KEY_9, KEY_Z, KEY_T, KEY_F1]
-		if _island.course.colony != null:
-			keys = [KEY_Z, KEY_T, KEY_F1]
-	if event.physical_keycode in keys:
-		get_viewport().set_input_as_handled()
-		_run_action.call_deferred(event.physical_keycode)
+	var actions := ["anchor_crawl", "weather_panel", "show_help"]
+	if not _island.course.active:
+		actions.append_array(["preview_shore", "preview_slime", "end_first_log", "broadside_log",
+				"wake", "density", "camera_view", "drop_trial", "go_to_den"])
+	elif _island.course.colony == null:
+		actions.append_array(["fall_test", "go_to_den"])
+	for action in actions:
+		if event.is_action_pressed(action):
+			get_viewport().set_input_as_handled()
+			_run_action.call_deferred(action)
+			return
 
 
-func _run_action(key: Key) -> void:
-	if _island.course.active and key not in [KEY_0, KEY_9, KEY_Z, KEY_T, KEY_F1]:
-		return
+func _run_action(key: String) -> void:
 	match key:
-		KEY_9:
+		"go_to_den":
 			_island.camera.reset_orbit()
 			if _island.course.active:
 				var state: Node3D = _island.course.player_state
@@ -130,43 +131,43 @@ func _run_action(key: Key) -> void:
 			_island.start_course()
 			if _controls != null:
 				_controls.text = "\n".join([
-					"WASD  Move    Space  Jump    Ctrl  Squeeze / dive",
-					"Z  Toggle anchor crawl    Shift  Roll",
-					"F  Form    E  Take    Q  Release    C  Eat",
-					"B  Backpack    G  Kiln    T  Weather",
-					"9  Den    0  Fall test    R  Reset to shore    F1  Hide",
+					"{key.movement}  Move    {key.jump}  Jump    {key.crawl}  Squeeze / dive",
+					"{key.anchor_crawl}  Toggle anchor crawl    {key.roll}  Roll",
+					"{key.switch_form}  Form    {key.cargo_collect}  Take    {key.cargo_release}  Release    {key.cargo_eat}  Eat",
+					"{key.inventory_toggle}  Backpack / Guide    {key.build_toggle}  Build    {key.map_toggle}  Map    {key.weather_panel}  Weather",
+					"{key.go_to_den}  Den    {key.fall_test}  Fall test    {key.reset_playground}  Reset to shore    {key.show_help}  Hide",
 				])
-		KEY_Z:
+		"anchor_crawl":
 			_island.course.toggle_crawl()
-		KEY_0:
+		"fall_test":
 			_island.course.drop_trial()
-		KEY_T:
+		"weather_panel":
 			_island.set_weather("sunset" if _island.weather_preset == "rainy" else "rainy")
-		KEY_1:
+		"preview_shore":
 			var ground: float = _island.height_at(_shore.x, _shore.y)
 			_respawn(_shore, ground + 0.65)
 			_set_view(0)
-		KEY_2:
+		"preview_slime":
 			_clear_test_log()
 			_respawn(_station, _level + _slime_drop)
 			_set_view(1)
-		KEY_3:
+		"end_first_log":
 			_spawn_test_log(PI * 0.5, false)
-		KEY_4:
+		"broadside_log":
 			_spawn_test_log(0.0, false)
-		KEY_5:
+		"wake":
 			_spawn_test_log(0.0, true)
-		KEY_6:
+		"density":
 			_density_index = (_density_index + 1) % _densities.size()
 			_island.player.relative_density = _densities[_density_index]
-		KEY_7:
+		"camera_view":
 			_set_view((_view + 1) % VIEWS.size())
-		KEY_8:
+		"drop_trial":
 			if _island.cargo != null:
 				var ground: float = _island.height_at(_shore.x, _shore.y)
 				_respawn(_shore, ground + _cargo_drop)
 				_set_view(0)
-		KEY_F1:
+		"show_help":
 			if _island.course.colony != null:
 				_island.course.colony.hud.visible = not _island.course.colony.hud.visible
 			elif _panel != null:

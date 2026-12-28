@@ -41,12 +41,14 @@ class Gait extends Kit.Motion:
 
 var ai := preload("res://scripts/ai/utility_selector.gd").new()
 var lod := preload("res://scripts/ai/actor_lod.gd").new()
-var sign := Label3D.new()
+var sign := preload("res://scripts/overhead_text.gd").new()
 var visual := Node3D.new()
 var gait := Gait.new()
+var sleeping_pose := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(-1.82, 0.74, 0.27))
 
 
-func setup(library: RefCounted, seller := false) -> void:
+func setup(library: RefCounted, seller := false, scheduler: Node = null) -> void:
+	lod.identity = hash(["croft", seller, position])
 	add_child(lod)
 	collision_layer = PhysicsLayers.TARGET
 	collision_mask = PhysicsLayers.NONE
@@ -60,6 +62,19 @@ func setup(library: RefCounted, seller := false) -> void:
 	add_child(box)
 	add_solid(box, 4.0, &"wood")
 	add_child(visual)
+	if scheduler:
+		scheduler.queue_actor(self, _mount.bind(library, seller))
+	else:
+		_mount(library, seller)
+	add_child(sign)
+	sign.position.y = 1.91
+	sign.font_size = 46
+	sign.outline_size = 10
+	sign.pixel_size = 0.0034
+	sign.modulate = Kit.EMBER
+
+
+func _mount(library: RefCounted, seller: bool) -> void:
 	var kit := Kit.new()
 	kit.motion = gait
 	gait.seller = seller
@@ -68,13 +83,13 @@ func setup(library: RefCounted, seller := false) -> void:
 	else:
 		kit._figure(Vector3.ZERO, 0, Kit.WINE, Kit.Pose.HOUSEHOLDER)
 	kit.finish(visual, library)
-	add_child(sign)
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign.position.y = 1.91
-	sign.font_size = 46
-	sign.outline_size = 10
-	sign.pixel_size = 0.0034
-	sign.modulate = Kit.EMBER
+	add_to_group(&"surface_walkers")
+
+
+func surface_contacts(field: Node) -> void:
+	for joint in gait.joints:
+		if joint.action == Kit.Motion.Action.BOOT:
+			field.boot(visual.global_transform * joint.pose)
 
 
 func water_hit(amount: int, direction: Vector3) -> void:
@@ -93,16 +108,15 @@ func animate(delta: float, before: Vector3, asleep: bool, sweep: float) -> void:
 	else:
 		gait.stride_time = 0.0
 	# Sleeping changes collisions even when the visual is outside the view.
-	collision_layer = PhysicsLayers.NONE if asleep else PhysicsLayers.TARGET
+	pose_hurtbox(asleep, sleeping_pose)
 	set_solid(not asleep)
 	if not lod.pose_due:
 		return
 	gait.sweeping = sweep
 	gait.advance(lod.pose_delta, 0.0)
 	if asleep:
-		visual.global_transform = get_parent().global_transform * Transform3D(
-				Basis(Vector3.RIGHT, -PI * 0.5), Vector3(-1.82, 0.74, 0.27))
-		sign.global_position = get_parent().to_global(Vector3(-1.82, 1.12, -1.17))
+		visual.global_transform = get_parent().global_transform * sleeping_pose
+		sign.global_position = get_parent().to_global(sleeping_pose * Vector3(0, 1.44, 0.38))
 	else:
 		visual.transform = Transform3D.IDENTITY
 		sign.position = Vector3.UP * 1.91

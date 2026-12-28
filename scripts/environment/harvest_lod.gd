@@ -14,11 +14,83 @@ var items: Array[MeshInstance3D] = []
 var base: MeshInstance3D
 var _model: Model
 var _height := 0.0
+var batch: Batch
+var _slot := -1
+
+
+# Garden plots share one camera read. Preview plants and old engines retain
+# per-node updates. Membership changes only on entry and exit, never in the
+# projection loop. Detachable fruit stays owned by each plant.
+class Batch:
+	var query: RefCounted
+	var members: Array[Node3D] = []
+	var heights := PackedFloat64Array()
+	var counts := PackedByteArray()
+	var levels := PackedByteArray()
+	var _down := PackedFloat64Array()
+	var _up := PackedFloat64Array()
+	var _host: Node3D
+
+	func _init(host: Node3D) -> void:
+		_host = host
+		var backend := preload("res://scripts/activity/physics_batch.gd").native
+		if backend and backend.has_method(&"screen_changes") and OS.get_environment("SLIME_HARVEST_BATCH") != "0":
+			query = backend
+		for boundary in BOUNDARIES:
+			_down.append(boundary * (1.0 - MARGIN))
+			_up.append(boundary * (1.0 + MARGIN))
+
+	func join(plant: Node3D) -> bool:
+		if not query or not is_instance_valid(_host) or not _host.is_ancestor_of(plant) \
+				or not plant._model or plant._model.bases.size() <= 1:
+			return false
+		plant._slot = members.size()
+		members.append(plant)
+		heights.append(plant._height)
+		counts.append(plant._model.bases.size())
+		levels.append(plant.level)
+		if members.size() == 1:
+			_host.set_process(true)
+		return true
+
+	func leave(slot: int) -> void:
+		var last := members.size() - 1
+		if slot != last:
+			members[slot] = members[last]
+			members[slot]._slot = slot
+			heights[slot] = heights[last]
+			counts[slot] = counts[last]
+			levels[slot] = levels[last]
+		members.pop_back()
+		heights.resize(last)
+		counts.resize(last)
+		levels.resize(last)
+		if last == 0:
+			_host.set_process(false)
+
+	func update(camera: Camera3D) -> void:
+		if not camera or members.is_empty():
+			return
+		var changes: PackedInt32Array = query.screen_changes(camera, members, heights, counts, levels, _down, _up)
+		for i in range(0, changes.size(), 2):
+			members[changes[i]].select_level(changes[i + 1])
+
+
+func _enter_tree() -> void:
+	if batch and not batch.join(self):
+		batch = null
+		set_process(_model != null and _model.bases.size() > 1)
+
+
+func _exit_tree() -> void:
+	if _slot >= 0:
+		batch.leave(_slot)
+		_slot = -1
 
 
 func _ready() -> void:
 	# Garden plots bind their mesh before entering the tree, previews bind it afterwards.
-	set_process(_model != null and _model.bases.size() > 1)
+	set_process(_slot < 0 and _model != null and _model.bases.size() > 1)
 
 
 func setup(id: String) -> bool:
@@ -55,6 +127,8 @@ func select_level(index: int) -> void:
 	for item in items:
 		item.mesh = _model.items[index]
 	level = index
+	if _slot >= 0:
+		batch.levels[_slot] = index
 
 
 func _process(_delta: float) -> void:

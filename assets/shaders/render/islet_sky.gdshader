@@ -76,14 +76,27 @@ vec3 atmosphere(vec3 ray, vec3 sun, float h) {
 	return scatter * (0.14 + phase * sun_transmission * low_sun * 1.12);
 }
 
+#ifdef WATER_SKY
+uniform mat3 sky_axes;
+#endif
+
 void sky() {
-	float h = max(EYEDIR.y, 0.0);
+	vec3 sight = EYEDIR;
+#ifdef WATER_SKY
+	vec2 p = (SCREEN_UV - 0.5) * vec2(2.0, -2.0);
+	float r = length(p);
+	if (r > 0.50) {
+		float angle_out = mix(atan(0.5 * sqrt(3.0)), PI, min(1.0, 2.0 * r - 1.0));
+		sight = sky_axes * vec3(p * (sin(angle_out) / r), -cos(angle_out));
+	}
+#endif
+	float h = max(sight.y, 0.0);
 	vec3 base = mix(horizon.rgb, upper_sky.rgb, smoothstep(0.0, 0.68, h));
 	base = mix(base, mix(vec3(0.94, 0.64, 0.49), vec3(0.14, 0.35, 0.64),
 			smoothstep(0.0, 0.56, h)), dawn);
 	vec3 sun = LIGHT0_ENABLED ? LIGHT0_DIRECTION : vec3(0.0, 1.0, 0.0);
 	if (AT_HALF_RES_PASS) {
-		vec4 volume = cloud_volume(POSITION, EYEDIR, sun);
+		vec4 volume = cloud_volume(POSITION, sight, sun);
 		COLOR = volume.rgb;
 		ALPHA = volume.a;
 	} else {
@@ -98,21 +111,21 @@ void sky() {
 		// Retain the pale horizon where the view runs along the water.
 		clear_sky = mix(0.67 * sky_color, clear_sky, smoothstep(0.0, 0.11, h));
 		if (LIGHT0_ENABLED) {
-			vec3 air = atmosphere(EYEDIR, LIGHT0_DIRECTION, h);
+			vec3 air = atmosphere(sight, LIGHT0_DIRECTION, h);
 			clear_sky = mix(clear_sky, air, (0.24 + daylight * 0.20) * (1.0 - cover));
 		}
 		// Keep the low sun warm as the longer path filters blue light.
 		float golden = (1.0 - daylight) * (1.0 - dawn) * (1.0 - night);
 		clear_sky *= mix(vec3(1.0), vec3(0.90, 0.75, 0.68), golden);
 		COLOR = mix(clear_sky, mix(sky_color, vec3(gray * 0.88), 0.65), overcast);
-		float source = pow(max(0.0, dot(EYEDIR, strike_direction)), 8.0);
+		float source = pow(max(0.0, dot(sight, strike_direction)), 8.0);
 		COLOR *= mix(vec3(1.0), vec3(0.49, 0.56, 0.66), overcast);
 		// Keep a little scattered light along the horizon under the darkened sky.
 		float eclipse = 1.0 - eclipse_gain.b;
 		COLOR = mix(COLOR, vec3(dot(COLOR, vec3(0.2126, 0.7152, 0.0722))), 0.55 * eclipse);
 		COLOR *= mix(sqrt(eclipse_gain), eclipse_gain, smoothstep(0.0, 0.34, h));
 		// Forward scattering peaks at the thin edges of the backlit cloud column.
-		float angle = length(EYEDIR - sun);
+		float angle = length(sight - sun);
 		float scatter = exp(-angle * 4.3) * smoothstep(-0.12, 0.10, sun.y);
 		float lining = 4.0 * cover * (1.0 - cover);
 		COLOR += cloud_rim.rgb * scatter * (0.15 + 0.88 * lining) * (1.0 - 0.65 * overcast);
@@ -122,7 +135,7 @@ void sky() {
 		float visibility = (1.0 - cover) * (1.0 - overcast) * smoothstep(0.0, 0.08, h);
 		if (night > 0.0 && h > 0.0) {
 			// Stereographic projection keeps the star field fixed as the camera turns.
-			vec2 point = EYEDIR.xz * 215.0 / (1.0 + h);
+			vec2 point = sight.xz * 215.0 / (1.0 + h);
 			float seed = hash_2d(floor(point), DETAIL_HASH_SCALE);
 			vec2 center = 0.25 + 0.5 * fract(seed * vec2(153.7, 359.3));
 			float star = 1.0 - smoothstep(0.0, 0.22, length(fract(point) - center));

@@ -258,13 +258,17 @@ func _apply(id: String, edit: Dictionary, replacement: AudioStream) -> void:
 		if sound.has_meta(&"limit_near_gain"):
 			sound.max_db = sound.volume_db
 		sound.pitch_scale *= pitch(id) / old_pitch
-		if sound.stream != sample(id):
+		var replaced: bool = sound.stream != sample(id)
+		if replaced:
 			var active: bool = sound.playing
 			var held: bool = sound.stream_paused
 			sound.stream = sample(id)
 			if active:
 				sound.play()
 				sound.stream_paused = held
+		const Voices := preload("res://scripts/audio/virtual_voices.gd")
+		if sound.has_meta(Voices.KEY):
+			sound.get_meta(Voices.KEY).retune(sound, replaced)
 
 
 func tune(id: String, level: float, shift: float) -> void:

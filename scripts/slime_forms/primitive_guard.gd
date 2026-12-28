@@ -4,11 +4,11 @@ const Sounds := preload("res://data/GameAudio.tres")
 
 ## A held hit is committed after the release grace period. Ordinary damage
 ## (falls, oil, fire) never enters this path.
-const FULL_CHARGE := 0.45
 const MIN_CHARGE := 0.12
 const BEFORE := 0.10
 const AFTER := 0.08
-const DAMAGE_SCALE := 0.4
+
+static var motion_tuning := preload("res://data/SlimeMotion.tres")
 
 var _colony: Node3D
 var _body: SoftBody3D
@@ -46,7 +46,7 @@ func _blocked() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_MIDDLE or _blocked():
+	if not event is InputEventMouseButton or not event.is_action("primitive_guard") or _blocked():
 		return
 	if event.pressed:
 		if _held or _pending > 0.0:
@@ -107,7 +107,7 @@ func _physics_process(delta: float) -> void:
 			_block(_pending, _incoming, _contact)
 			_clear_hit()
 	elif _held:
-		_load = minf(FULL_CHARGE, _load + delta)
+		_load = minf(motion_tuning.guard_charge, _load + delta)
 	else:
 		_release_left = maxf(0.0, _release_left - delta)
 
@@ -129,9 +129,9 @@ func intercept(amount: float, incoming: Vector3, reflect: Callable, point := Vec
 		return false
 	_body.absorb_strike(incoming)
 	if _pending > 0.0 or _load < MIN_CHARGE:
-		_block(amount * DAMAGE_SCALE, incoming, point)
+		_block(amount * (1.0 - motion_tuning.damage_reduction), incoming, point)
 		return true
-	_pending = amount * DAMAGE_SCALE
+	_pending = amount * (1.0 - motion_tuning.damage_reduction)
 	_incoming = incoming
 	_contact = point
 	_reflect = reflect
@@ -148,7 +148,7 @@ func _block(damage: float, incoming: Vector3, point: Vector3) -> void:
 
 
 func _rebound() -> void:
-	var strength := _load / FULL_CHARGE
+	var strength := _load / motion_tuning.guard_charge * motion_tuning.rebound
 	var reflect := _reflect
 	reset()
 	var away := _incoming.slide(Vector3.UP).normalized()

@@ -28,35 +28,35 @@ msgstr "坚硬的身体在空载时能浮在水面上。"
 msgid "A soft body of clear, unspecialized gel."
 msgstr "由透明凝胶构成的柔软身体，尚未分化。"
 
-msgid "1  Start pad"
-msgstr "1  起点平台"
+msgid "{key.station_1}  Start pad"
+msgstr "{key.station_1}  起点平台"
 
-msgid "2  Drop ledge"
-msgstr "2  跌落平台"
+msgid "{key.station_2}  Drop ledge"
+msgstr "{key.station_2}  跌落平台"
 
-msgid "3  Low wall"
-msgstr "3  矮墙"
+msgid "{key.station_3}  Low wall"
+msgstr "{key.station_3}  矮墙"
 
-msgid "4  Squeeze slot"
-msgstr "4  挤压窄缝"
+msgid "{key.station_4}  Squeeze slot"
+msgstr "{key.station_4}  挤压窄缝"
 
-msgid "5  Crawl tunnel"
-msgstr "5  爬行隧道"
+msgid "{key.station_5}  Crawl tunnel"
+msgstr "{key.station_5}  爬行隧道"
 
-msgid "6  Downhill slope"
-msgstr "6  下坡"
+msgid "{key.station_6}  Downhill slope"
+msgstr "{key.station_6}  下坡"
 
-msgid "7  Step"
-msgstr "7  台阶"
+msgid "{key.station_7}  Step"
+msgstr "{key.station_7}  台阶"
 
-msgid "8  Uphill ramp"
-msgstr "8  上坡"
+msgid "{key.station_8}  Uphill ramp"
+msgstr "{key.station_8}  上坡"
 
 msgid "负责计算碰撞和软体形变的物理后端。\nJolt 的软体模拟通常更稳定，切换引擎需要重启游戏。"
 msgstr "负责计算碰撞和软体形变的物理后端。\nJolt 的软体模拟通常更稳定，切换引擎需要重启游戏。"
 
-msgid "\nBring lake clay back to the kiln   |   G Use kiln"
-msgstr "\n把湖泥带回窑炉   |   G 烧制"
+msgid "\nBring lake clay back to the kiln   |   {key.cargo_collect} Use kiln"
+msgstr "\n把湖泥带回窑炉   |   {key.cargo_collect} 烧制"
 
 msgid "\nCarrying %s"
 msgstr "\n携带 %s"
@@ -67,11 +67,11 @@ msgstr "\n空"
 msgid "      Nutrition   %d"
 msgstr "      营养   %d"
 
-msgid "   Space Jump"
-msgstr "   空格 跳跃"
+msgid "   {key.jump} Jump"
+msgstr "   {key.jump} 跳跃"
 
-msgid "   Space Jump   Ctrl Squeeze / Dive"
-msgstr "   空格 跳跃   Ctrl 挤压 / 下潜"
+msgid "   {key.jump} Jump   {key.crawl} Squeeze / Dive"
+msgstr "   {key.jump} 跳跃   {key.crawl} 挤压 / 下潜"
 
 msgid "   ·   Gel %.1f s"
 msgstr "   ·   凝胶 %.1f 秒"
@@ -79,8 +79,8 @@ msgstr "   ·   凝胶 %.1f 秒"
 msgid "   ·   Ready"
 msgstr "   ·   已完成"
 
-msgid "  %d   %s"
-msgstr "  %d   %s"
+msgid "  %s   %s"
+msgstr "  %s   %s"
 
 msgid "  /  Aim at open space"
 msgstr "  /  请瞄准空旷处"
@@ -109,8 +109,8 @@ msgstr "%.1f 米"
 msgid "%d local / %d imported (read-only)"
 msgstr "本地 %d 项 / 导入 %d 项（只读）"
 
-msgid "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat"
-msgstr "%s   |   WASD 移动%s   F 切换   E 拾取   Q 吐出   C 进食"
+msgid "%s   |   {key.movement} Move%s   {key.switch_form} Switch   {key.cargo_collect} Carry   {key.cargo_release} Release   {key.cargo_eat} Eat"
+msgstr "%s   |   {key.movement} 移动%s   {key.switch_form} 切换   {key.cargo_collect} 拾取   {key.cargo_release} 吐出   {key.cargo_eat} 进食"
 
 msgid "%s   ·   Need %s"
 msgstr "%s   ·   需要 %s"
@@ -136,14 +136,14 @@ msgstr "*.wav,*.ogg,*.mp3 ; 音频文件"
 msgid "100% uses Beach strength 0.5 and River strength 0.3. Does not affect shoreline foam."
 msgstr "100% 时海滩强度为 0.5，河流为 0.3。不影响岸线泡沫。"
 
-msgid "9  /  Start forms and kiln"
-msgstr "9  /  开始形态与窑炉试炼"
+msgid "{key.go_to_den}  /  Start forms and kiln"
+msgstr "{key.go_to_den}  /  开始形态与窑炉试炼"
 
-msgid "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look"
-msgstr "9  西侧平台  /  形态、背包和窑炉\nT  天气     1  岸边     2  史莱姆落水\n3  原木竖落     4  原木横落\n5  尾流     6  史莱姆密度     7  相机\nR  重置岛屿     F1  隐藏操作\nWASD  移动   鼠标  观察"
+msgid "{key.go_to_den}  West terrace  /  Forms, backpack & kiln\n{key.weather_panel}  Weather     {key.preview_shore}  Shore     {key.preview_slime}  Slime drop\n{key.end_first_log}  End-first log     {key.broadside_log}  Broadside log\n{key.wake}  Wake     {key.density}  Slime density     {key.camera_view}  Camera\n{key.reset_playground}  Reset island     {key.show_help}  Hide controls\n{key.movement}  Move   Mouse  Look"
+msgstr "{key.go_to_den}  西侧平台  /  形态、背包和窑炉\n{key.weather_panel}  天气     {key.preview_shore}  岸边     {key.preview_slime}  史莱姆落水\n{key.end_first_log}  原木竖落     {key.broadside_log}  原木横落\n{key.wake}  尾流     {key.density}  史莱姆密度     {key.camera_view}  相机\n{key.reset_playground}  重置岛屿     {key.show_help}  隐藏操作\n{key.movement}  移动   鼠标  观察"
 
-msgid "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look\nE  Swallow   Q  Spit where you look   8  Drop trial"
-msgstr "9  西侧平台  /  形态、背包和窑炉\nT  天气     1  岸边     2  史莱姆落水\n3  原木竖落     4  原木横落\n5  尾流     6  史莱姆密度     7  相机\nR  重置岛屿     F1  隐藏操作\nWASD  移动   鼠标  观察\nE  吞入   Q  向前吐出   8  投放测试"
+msgid "{key.go_to_den}  West terrace  /  Forms, backpack & kiln\n{key.weather_panel}  Weather     {key.preview_shore}  Shore     {key.preview_slime}  Slime drop\n{key.end_first_log}  End-first log     {key.broadside_log}  Broadside log\n{key.wake}  Wake     {key.density}  Slime density     {key.camera_view}  Camera\n{key.reset_playground}  Reset island     {key.show_help}  Hide controls\n{key.movement}  Move   Mouse  Look\n{key.cargo_collect}  Swallow   {key.cargo_release}  Spit where you look   {key.drop_trial}  Drop trial"
+msgstr "{key.go_to_den}  西侧平台  /  形态、背包和窑炉\n{key.weather_panel}  天气     {key.preview_shore}  岸边     {key.preview_slime}  史莱姆落水\n{key.end_first_log}  原木竖落     {key.broadside_log}  原木横落\n{key.wake}  尾流     {key.density}  史莱姆密度     {key.camera_view}  相机\n{key.reset_playground}  重置岛屿     {key.show_help}  隐藏操作\n{key.movement}  移动   鼠标  观察\n{key.cargo_collect}  吞入   {key.cargo_release}  向前吐出   {key.drop_trial}  投放测试"
 
 msgid "A %.2f%%　B %.2f%%　空地 %d%%"
 msgstr "A %.2f%%　B %.2f%%　空地 %d%%"
@@ -313,6 +313,9 @@ msgstr "缺少食物"
 msgid "Build"
 msgstr "建造"
 
+msgid "Unlocked · %s"
+msgstr "解锁建筑 · %s"
+
 msgid "Build a gel nest first"
 msgstr "请先建造凝胶巢"
 
@@ -327,6 +330,15 @@ msgstr "容器"
 
 msgid "Camera"
 msgstr "相机"
+
+msgid "Branches %d/%d"
+msgstr "树枝 %d/%d"
+
+msgid "{key.cargo_collect}  Put out campfire"
+msgstr "{key.cargo_collect}  熄灭营火"
+
+msgid "{key.cargo_collect}  Rekindle campfire"
+msgstr "{key.cargo_collect}  重新点燃营火"
 
 msgid "Campfire"
 msgstr "营火"
@@ -370,8 +382,8 @@ msgstr "限幅"
 msgid "Clear"
 msgstr "晴天"
 
-msgid "Click / Enter   Place\nEsc / M / Right click   Close"
-msgstr "左键 / 回车   放置\nEsc / M / 右键   关闭"
+msgid "{key.place_building} to place   ·   {key.cancel_building} to cancel"
+msgstr "{key.place_building}放置   ·   {key.cancel_building}取消"
 
 msgid "Clip surface"
 msgstr "裁剪水面"
@@ -439,8 +451,8 @@ msgstr "这里有作物"
 msgid "Crushed sunberries. Leave the pulp in the bowl or mix it with flour."
 msgstr "压碎的阳光莓。可放进食盆，也可与面粉混合。"
 
-msgid "Ctrl  /  Tunnel"
-msgstr "Ctrl  /  隧道"
+msgid "{key.crawl}  /  Tunnel"
+msgstr "{key.crawl}  /  隧道"
 
 msgid "Cube"
 msgstr "立方体"
@@ -499,8 +511,8 @@ msgstr "关闭动态软阴影后可手动设置软阴影大小。"
 msgid "Downhill"
 msgstr "下坡"
 
-msgid "Drive boat · WASD"
-msgstr "驾驶小船 · WASD"
+msgid "Drive boat · {key.movement}"
+msgstr "驾驶小船 · {key.movement}"
 
 msgid "Drizzle"
 msgstr "小雨"
@@ -514,8 +526,8 @@ msgstr "动态软阴影"
 msgid "Dynamic waves"
 msgstr "动态波浪"
 
-msgid "E  Collect the fired shell"
-msgstr "E  取出陶壳"
+msgid "{key.cargo_collect}  Collect the fired shell"
+msgstr "{key.cargo_collect}  取出陶壳"
 
 msgid "Easing"
 msgstr "雨势减弱"
@@ -541,26 +553,26 @@ msgstr "能量"
 msgid "Environment"
 msgstr "环境"
 
-msgid "F3  Slime Physics"
-msgstr "F3  史莱姆物理"
+msgid "{key.physics_menu}  Slime Physics"
+msgstr "{key.physics_menu}  史莱姆物理"
 
-msgid "F7   区域编辑"
-msgstr "F7   区域编辑"
+msgid "{key.region_editor}   区域编辑"
+msgstr "{key.region_editor}   区域编辑"
 
-msgid "F7   开始试玩"
-msgstr "F7   开始试玩"
+msgid "{key.region_editor}   开始试玩"
+msgstr "{key.region_editor}   开始试玩"
 
-msgid "F7 试玩当前布局　·　重开项目恢复王国地图"
-msgstr "F7 试玩当前布局　·　重开项目恢复王国地图"
+msgid "{key.region_editor} 试玩当前布局　·　重开项目恢复王国地图"
+msgstr "{key.region_editor} 试玩当前布局　·　重开项目恢复王国地图"
 
 msgid "FOOD"
 msgstr "食物"
 
-msgid "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s"
-msgstr "帧率  %d     帧耗时  %.2f ms\n物理  %.2f ms\nCPU 渲染  %.2f ms\nGPU 渲染  %s ms\nXYZ  %.2f  %.2f  %.2f\n视角  %d°  (0° = -Z)\n时间  %02d:%02d     天气  %s"
+msgid "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s\nVRAM  %.1f   Peak  %.1f MiB\nTex  %.1f   Buf  %.1f MiB"
+msgstr "帧率  %d     帧耗时  %.2f ms\n物理  %.2f ms\nCPU 渲染  %.2f ms\nGPU 渲染  %s ms\nXYZ  %.2f  %.2f  %.2f\n视角  %d°  (0° = -Z)\n时间  %02d:%02d     天气  %s\n显存  %.1f   峰值  %.1f MiB\n纹理  %.1f   缓冲  %.1f MiB"
 
-msgid "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --"
-msgstr "帧率  --     帧耗时  -- ms\n物理  -- ms\nCPU 渲染  -- ms\nGPU 渲染  -- ms\nXYZ  --  --  --\n视角  --°  (0° = -Z)\n时间  --:--     天气  --"
+msgid "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --\nVRAM  --   Peak  -- MiB\nTex  --   Buf  -- MiB"
+msgstr "帧率  --     帧耗时  -- ms\n物理  -- ms\nCPU 渲染  -- ms\nGPU 渲染  -- ms\nXYZ  --  --  --\n视角  --°  (0° = -Z)\n时间  --:--     天气  --\n显存  --   峰值  -- MiB\n纹理  --   缓冲  -- MiB"
 
 msgid "FRUIT"
 msgstr "水果"
@@ -724,8 +736,17 @@ msgstr "磨碎的麦粒。用水形态翻滚，将它和果浆混合。"
 msgid "Gusts"
 msgstr "阵风"
 
-msgid "H stores an item. Y takes it back."
-msgstr "按 H 存入物品，按 Y 取回。"
+msgid "Press {key.cargo_collect} to open storage. Click to store or retrieve."
+msgstr "按 {key.cargo_collect} 打开储物囊，点击存入或取出。"
+
+msgid "Store   %s"
+msgstr "存入   %s"
+
+msgid "Retrieve   %s"
+msgstr "取出   %s"
+
+msgid "{key.close_storage}   Cancel"
+msgstr "{key.close_storage}   取消"
 
 msgid "Show overhead text on characters and objects."
 msgstr "显示角色和物体上方的文字。"
@@ -757,8 +778,8 @@ msgstr "高度"
 msgid "Hold"
 msgstr "保持"
 
-msgid "Hold and release Space to test changes."
-msgstr "按住空格蓄力，松开测试跳跃。"
+msgid "Hold and release {key.jump} to test changes."
+msgstr "按住{key.jump}蓄力，松开测试跳跃。"
 
 msgid "Home"
 msgstr "家园"
@@ -988,8 +1009,8 @@ msgstr "菌丝 + 蘑菇"
 msgid "Mycelium Bed"
 msgstr "菌床"
 
-msgid "N  重抽"
-msgstr "N  重抽"
+msgid "{key.reroll_regions}  重抽"
+msgstr "{key.reroll_regions}  重抽"
 
 msgid "Nap mat"
 msgstr "午睡垫"
@@ -1060,14 +1081,14 @@ msgstr "过载"
 msgid "Overview"
 msgstr "概览"
 
-msgid "P   区域编辑"
-msgstr "P   区域编辑"
+msgid "{key.toggle_regions}   区域编辑"
+msgstr "{key.toggle_regions}   区域编辑"
 
-msgid "P  区域编辑"
-msgstr "P  区域编辑"
+msgid "{key.toggle_regions}  区域编辑"
+msgstr "{key.toggle_regions}  区域编辑"
 
-msgid "P  返回"
-msgstr "P  返回"
+msgid "{key.toggle_regions}  返回"
+msgstr "{key.toggle_regions}  返回"
 
 msgid "Pause"
 msgstr "暂停"
@@ -1105,20 +1126,17 @@ msgstr "平面反射   0 关   1 开   2 静止时节能"
 msgid "Plant at the den to establish a mushroom bed that regrows after harvest."
 msgstr "在巢穴种下可建成菌床，采收后蘑菇会再次生长。"
 
-msgid "Point at ground"
-msgstr "请指向地面"
-
 msgid "Presets"
 msgstr "预设"
 
-msgid "Press E to harvest. Mushrooms regrow."
-msgstr "按 E 采菇，采收后会再次生长。"
+msgid "Press {key.cargo_collect} to harvest. Mushrooms regrow."
+msgstr "按 {key.cargo_collect} 采菇，采收后会再次生长。"
 
-msgid "Press L nearby to toggle the fire."
-msgstr "靠近后按 L 点燃或熄灭营火。"
+msgid "Press {key.cargo_collect} nearby to toggle the fire."
+msgstr "靠近后按 {key.cargo_collect} 点燃或熄灭篝火。"
 
-msgid "Press V to leave food for young slimes."
-msgstr "按 V 投放食物，喂养幼体。"
+msgid "Press {key.cargo_collect} to leave food for young slimes."
+msgstr "按 {key.cargo_collect} 投放食物，喂养幼体。"
 
 msgid "Pressure Coefficient"
 msgstr "压力系数"
@@ -1167,9 +1185,6 @@ msgstr "坡道"
 
 msgid "Reach the lakebed as stone or rock"
 msgstr "用石甲或岩石形态到达湖底"
-
-msgid "Ready to place"
-msgstr "可以放置"
 
 msgid "Record"
 msgstr "录制"
@@ -1231,8 +1246,8 @@ msgstr "继续"
 msgid "Resume automatic weather"
 msgstr "恢复自动天气"
 
-msgid "Return to the kiln  /  G Fire clay"
-msgstr "返回窑炉  /  G 烧制湖泥"
+msgid "Return to the kiln  /  {key.cargo_collect} Fire clay"
+msgstr "返回窑炉  /  {key.cargo_collect} 烧制湖泥"
 
 msgid "River"
 msgstr "河流"
@@ -1435,8 +1450,8 @@ msgstr "波谱"
 msgid "Sphere"
 msgstr "球体"
 
-msgid "Split here and unlock upgrades."
-msgstr "在这里分裂，并解锁家园设施。"
+msgid "Press {key.cargo_collect} here to split. Unlocks upgrades."
+msgstr "在这里按 {key.cargo_collect} 分裂，并解锁家园设施。"
 
 msgid "Spring"
 msgstr "泉眼"
@@ -1525,8 +1540,8 @@ msgstr "食盆已满"
 msgid "The twin seals of the flooded aqueduct are stamped into this bronze disc."
 msgstr "铜符上刻着古渡槽的两道印记。"
 
-msgid "Through the gap to clay  /  E Collect"
-msgstr "穿过缝隙寻找湖泥  /  E 拾取"
+msgid "Through the gap to clay  /  {key.cargo_collect} Collect"
+msgstr "穿过缝隙寻找湖泥  /  {key.cargo_collect} 拾取"
 
 msgid "Time  ·  %02d:%02d"
 msgstr "时间  ·  %02d:%02d"
@@ -1564,8 +1579,8 @@ msgstr "在巢穴解锁此形态。"
 msgid "Up drag"
 msgstr "上升阻力"
 
-msgid "Upgrade a placed bowl and keep its food."
-msgstr "瞄准已放置的食盆升级，保留原有食物。"
+msgid "Upgrade a bowl and keep its food. Press {key.cargo_collect} to feed."
+msgstr "升级食盆并保留食物，按 {key.cargo_collect} 投喂。"
 
 msgid "Use island wind"
 msgstr "跟随岛屿风向"
@@ -1588,8 +1603,8 @@ msgstr "可见距离"
 msgid "Volume"
 msgstr "体积"
 
-msgid "WASD  Move    Space  Jump    Ctrl  Squeeze / dive\nZ  Toggle anchor crawl    Shift  Roll\nF  Form    E  Take    Q  Release    C  Eat\nB  Backpack    G  Kiln    T  Weather\n9  Den    0  Fall test    R  Reset to shore    F1  Hide"
-msgstr "WASD  移动    空格  跳跃    Ctrl  挤压 / 下潜\nZ  锚点爬行    Shift  滚动\nF  形态    E  拾取    Q  吐出    C  进食\nB  背包    G  窑炉    T  天气\n9  巢穴    0  跌落测试    R  返回岸边    F1  隐藏"
+msgid "{key.movement}  Move    {key.jump}  Jump    {key.crawl}  Squeeze / dive\n{key.anchor_crawl}  Toggle anchor crawl    {key.roll}  Roll\n{key.switch_form}  Form    {key.cargo_collect}  Take    {key.cargo_release}  Release    {key.cargo_eat}  Eat\n{key.inventory_toggle}  Backpack / Guide    {key.build_toggle}  Build    {key.map_toggle}  Map    {key.weather_panel}  Weather\n{key.go_to_den}  Den    {key.fall_test}  Fall test    {key.reset_playground}  Reset to shore    {key.show_help}  Hide"
+msgstr "{key.movement}  移动    {key.jump}  跳跃    {key.crawl}  挤压 / 下潜\n{key.anchor_crawl}  锚点爬行    {key.roll}  滚动\n{key.switch_form}  形态    {key.cargo_collect}  拾取    {key.cargo_release}  吐出    {key.cargo_eat}  进食\n{key.inventory_toggle}  背包 / 图鉴    {key.build_toggle}  建造    {key.map_toggle}  地图    {key.weather_panel}  天气\n{key.go_to_den}  巢穴    {key.fall_test}  跌落测试    {key.reset_playground}  返回岸边    {key.show_help}  隐藏"
 
 msgid "Bowl not empty"
 msgstr "食盆未空"
@@ -1597,8 +1612,8 @@ msgstr "食盆未空"
 msgid "Water"
 msgstr "水"
 
-msgid "Water  /  Ctrl"
-msgstr "水形态  /  Ctrl"
+msgid "Water  /  {key.crawl}"
+msgstr "水形态  /  {key.crawl}"
 
 msgid "Water %.1f"
 msgstr "水量 %.1f"
@@ -1672,14 +1687,20 @@ msgstr "风源 · 水体覆盖"
 msgid "Wind · km/h"
 msgstr "风速 · 千米/时"
 
+msgid "A dry branch that catches fire easily."
+msgstr "干燥的树枝，很容易点燃。"
+
+msgid "Branch"
+msgstr "树枝"
+
 msgid "Wood"
 msgstr "木材"
 
 msgid "Yaw"
 msgstr "偏航角"
 
-msgid "Your volume   %d → %d      New slime   %d\n%s     X  Split     N  Later"
-msgstr "你的体积   %d → %d      幼体   %d\n%s     X  分裂     N  稍后"
+msgid "Your volume   %d → %d      New slime   %d\n%s     {key.cargo_collect}  Split     {key.split_later}  Later"
+msgstr "你的体积   %d → %d      幼体   %d\n%s     {key.cargo_collect}  分裂     {key.split_later}  稍后"
 
 msgid "↑ 北    %d 米"
 msgstr "↑ 北    %d 米"
@@ -1801,17 +1822,17 @@ msgstr "是"
 msgid "no"
 msgstr "否"
 
-msgid "WASD / Arrows  Crawl     Shift + Move  Roll"
-msgstr "WASD / 方向键  爬行     Shift + 移动  滚动"
+msgid "{key.movement} / {key.alternates}  Crawl     {key.roll} + Move  Roll"
+msgstr "{key.movement} / {key.alternates}  爬行     {key.roll} + 移动  滚动"
 
-msgid "Ctrl + Move  Squeeze     R  Reset"
-msgstr "Ctrl + 移动  挤压     R  重置"
+msgid "{key.crawl} + Move  Squeeze     {key.reset_playground}  Reset"
+msgstr "{key.crawl} + 移动  挤压     {key.reset_playground}  重置"
 
-msgid "Mouse  Look     Esc  Release cursor"
-msgstr "鼠标  观察     Esc  释放光标"
+msgid "Mouse  Look     {key.close_menu}  Release cursor"
+msgstr "鼠标  观察     {key.close_menu}  释放光标"
 
-msgid "1  Start   2  Drop   3  Wall   4  Slot   5  Tunnel   6  Slope   7  Step   8  Ramp"
-msgstr "1  起点   2  下落   3  墙壁   4  窄缝   5  隧道   6  斜坡   7  台阶   8  坡道"
+msgid "{key.station_1}  Start   {key.station_2}  Drop   {key.station_3}  Wall   {key.station_4}  Slot   {key.station_5}  Tunnel   {key.station_6}  Slope   {key.station_7}  Step   {key.station_8}  Ramp"
+msgstr "{key.station_1}  起点   {key.station_2}  下落   {key.station_3}  墙壁   {key.station_4}  窄缝   {key.station_5}  隧道   {key.station_6}  斜坡   {key.station_7}  台阶   {key.station_8}  坡道"
 
 msgid "Brace"
 msgstr "防御压缩"
@@ -2131,8 +2152,8 @@ msgstr "岩石成形"
 msgid "岩石落地"
 msgstr "岩石落地"
 
-msgid "左键圈选　·　滚轮缩放　·　中键平移　·　P 返回"
-msgstr "左键圈选　·　滚轮缩放　·　中键平移　·　P 返回"
+msgid "{key.region_select}圈选　·　{key.zoom_in} / {key.zoom_out}缩放　·　{key.region_pan}平移　·　{key.toggle_regions} 返回"
+msgstr "{key.region_select}圈选　·　{key.zoom_in} / {key.zoom_out}缩放　·　{key.region_pan}平移　·　{key.toggle_regions} 返回"
 
 msgid "已保存到本机。"
 msgstr "已保存到本机。"
@@ -2173,8 +2194,8 @@ msgstr "市集街景"
 msgid "布局无效，已保留当前地图"
 msgstr "布局无效，已保留当前地图"
 
-msgid "平衡档和高档保留 30 米日影，并为附近 2 或 4 盏王国灯具投影。低档只保留 18 米日影。"
-msgstr "平衡档和高档保留 30 米日影，并为附近 2 或 4 盏王国灯具投影。低档只保留 18 米日影。"
+msgid "Balanced and High keep sun shadows to 30 m and up to 2 or 4 local shadows. Low keeps sun shadows to 18 m and one indoor shadow."
+msgstr "平衡档和高档保留 30 米日影，最多分别允许 2 盏和 4 盏灯投影。低档保留 18 米日影和 1 盏室内灯投影。"
 
 msgid "废弃哨塔"
 msgstr "废弃哨塔"
@@ -2227,11 +2248,11 @@ msgstr "抓地利用率"
 msgid "拌制培养基"
 msgstr "拌制培养基"
 
-msgid "拖动圈选新区域　·　单击选中　·　P 返回"
-msgstr "拖动圈选新区域　·　单击选中　·　P 返回"
+msgid "{key.region_select}拖动圈选新区域　·　单击选中　·　{key.toggle_regions} 返回"
+msgstr "{key.region_select}拖动圈选新区域　·　单击选中　·　{key.toggle_regions} 返回"
 
-msgid "拖动旋转   ·   滚轮缩放   ·   ← → 切换地点"
-msgstr "拖动旋转   ·   滚轮缩放   ·   ← → 切换地点"
+msgid "{key.orbit_tour}旋转   ·   {key.zoom_in} / {key.zoom_out}缩放   ·   {key.previous_stop} {key.next_stop} 切换地点"
+msgstr "{key.orbit_tour}旋转   ·   {key.zoom_in} / {key.zoom_out}缩放   ·   {key.previous_stop} {key.next_stop} 切换地点"
 
 msgid "拖动调整岛屿时间，暂停时也可调整。"
 msgstr "拖动调整岛屿时间，暂停时也可调整。"
@@ -2314,8 +2335,8 @@ msgstr "日影降噪 开"
 msgid "昼夜倍速，1× 为 24 分钟一天。"
 msgstr "昼夜倍速，1× 为 24 分钟一天。"
 
-msgid "显示软体受力、抓地上限和最近 5 秒曲线。关闭 F3 后仍显示。"
-msgstr "显示软体受力、抓地上限和最近 5 秒曲线。关闭 F3 后仍显示。"
+msgid "显示软体受力、抓地上限和最近 5 秒曲线。关闭 {key.physics_menu} 后仍显示。"
+msgstr "显示软体受力、抓地上限和最近 5 秒曲线。关闭 {key.physics_menu} 后仍显示。"
 
 msgid "晾衣巷"
 msgstr "晾衣巷"
@@ -2608,8 +2629,8 @@ msgstr "身上燃烧"
 msgid "载入草稿"
 msgstr "载入草稿"
 
-msgid "输入 0 到 2147483647 的整数，按回车应用"
-msgstr "输入 0 到 2147483647 的整数，按回车应用"
+msgid "输入 0 到 2147483647 的整数，按{key.confirm}应用"
+msgstr "输入 0 到 2147483647 的整数，按{key.confirm}应用"
 
 msgid "边缘密度"
 msgstr "边缘密度"
@@ -2797,8 +2818,8 @@ msgstr "取消"
 msgid "Save failed. Check available disk space and permissions."
 msgstr "保存失败，请检查磁盘空间和写入权限。"
 
-msgid "Autosave failed. Open the journal with F9 to retry."
-msgstr "自动保存失败，按 F9 打开手记重试。"
+msgid "Autosave failed. Open the journal with {key.journal_toggle} to retry."
+msgstr "自动保存失败，按 {key.journal_toggle} 打开手记重试。"
 
 msgid "Shoo!"
 msgstr "走开！"
@@ -2914,8 +2935,8 @@ msgstr "回家使用换形机切换形态"
 msgid "Leave"
 msgstr "离开"
 
-msgid "E   Leave"
-msgstr "E   离开"
+msgid "{key.cargo_collect}   Leave"
+msgstr "{key.cargo_collect}   离开"
 
 msgid "Learned"
 msgstr "已掌握"
@@ -2926,11 +2947,11 @@ msgstr "演化材料   %s    %d / 1"
 msgid "Volume   %d → %d     Cost   %d"
 msgstr "身体体积   %d → %d     消耗   %d"
 
-msgid "E   Evolve"
-msgstr "E   首次演化"
+msgid "{key.cargo_collect}   Evolve"
+msgstr "{key.cargo_collect}   首次演化"
 
-msgid "E   Change form"
-msgstr "E   换形"
+msgid "{key.cargo_collect}   Change form"
+msgstr "{key.cargo_collect}   换形"
 
 msgid "Open sealed pods with resonance."
 msgstr "通过共鸣打开封闭的果荚。"
@@ -3027,3 +3048,204 @@ msgstr "浣熊"
 
 msgid "Range centre   X %.1f   Z %.1f"
 msgstr "活动中心   X %.1f   Z %.1f"
+
+msgid "Slime World Guide"
+msgstr "Slime 世界图鉴"
+
+msgid "Pick up an item to add it here."
+msgstr "首次拾取物品后，就能在这里查看它。"
+
+msgid "{key.inventory_toggle}  /  {key.close_menu}"
+msgstr "关闭  {key.inventory_toggle} / {key.close_menu}"
+
+msgid "Pick up"
+msgstr "拾取"
+
+msgid "All items"
+msgstr "全部物品"
+
+msgid "Food & drink"
+msgstr "食物"
+
+msgid "Crops"
+msgstr "作物"
+
+msgid "Materials"
+msgstr "材料"
+
+msgid "Equipment"
+msgstr "器具"
+
+msgid "Treasures"
+msgstr "珍宝"
+
+msgid "All"
+msgstr "全部"
+
+msgid "Discovered"
+msgstr "已发现"
+
+msgid "Undiscovered"
+msgstr "未发现"
+
+msgid "No matching entries"
+msgstr "暂无符合条件的条目"
+
+msgid "Discovered   %d / %d"
+msgstr "已发现   %d / %d"
+
+msgid "Volume tuning"
+msgstr "体积手感"
+
+msgid "Pounce & guard"
+msgstr "扑击与防御"
+
+msgid "Pounce charge (s)"
+msgstr "扑击蓄力（秒）"
+
+msgid "Pounce range"
+msgstr "扑击距离"
+
+msgid "Pounce damage"
+msgstr "扑击伤害"
+
+msgid "Pounce wave"
+msgstr "扑击波动"
+
+msgid "Guard wave"
+msgstr "防御波动"
+
+msgid "Live preview · Waves only affect visuals."
+msgstr "实时生效 · 波动只改变视觉效果。"
+
+msgid "Movement & jump"
+msgstr "移动与跳跃"
+
+msgid "Start response"
+msgstr "起步响应"
+
+msgid "Turn response"
+msgstr "转向响应"
+
+msgid "Braking"
+msgstr "制动"
+
+msgid "Ground speed"
+msgstr "地面速度"
+
+msgid "Charge time (s)"
+msgstr "蓄力时间（秒）"
+
+msgid "Charged height"
+msgstr "蓄力跳高度"
+
+msgid "Run-up distance"
+msgstr "助跑跳距离"
+
+msgid "Air steering"
+msgstr "空中转向"
+
+msgid "Live preview · Tap height stays the same at every size."
+msgstr "实时生效 · 轻按空格时，各体积跳跃高度一致。"
+
+msgid "Save settings"
+msgstr "保存设置"
+
+msgid "Load preset"
+msgstr "加载预设"
+
+msgid "Undo preset"
+msgstr "撤销预设"
+
+msgid "Preview user://activity_preview.json next physics step. Does not change saves."
+msgstr "下一物理步预览 user://activity_preview.json，不写入存档。"
+
+msgid "Preset queued."
+msgstr "预设将在下一物理步生效。"
+
+msgid "Preset rollback queued."
+msgstr "预设将在下一物理步恢复。"
+
+msgid "No previous preset."
+msgstr "没有可撤销的预设。"
+
+msgid "Check the preset file."
+msgstr "请检查预设文件。"
+
+msgid "Fixed quality"
+msgstr "固定画质"
+
+msgid "Dynamic resolution"
+msgstr "动态分辨率"
+
+msgid "Auto anti-aliasing"
+msgstr "自动抗锯齿"
+
+msgid "Auto quality"
+msgstr "自适应画质"
+
+msgid "FSR 2.2  Fixed"
+msgstr "FSR 2.2  固定"
+
+msgid "FSR 2.2 + Auto"
+msgstr "FSR 2.2 + 自适应"
+
+msgid "Auto targets 60 FPS using 3D scale or MSAA. Changing either manually locks both. FSR 2.2 starts on the next world load at up to 75% scale."
+msgstr "自动模式以 60 帧为目标，调节 3D 分辨率或 MSAA。手动调整任意一项会锁定两项。FSR 2.2 在下次加载世界时启用，最高渲染比例为 75%。"
+
+msgid "FSR 2.2 will start on the next world load."
+msgstr "下次加载世界时启用 FSR 2.2。"
+
+msgid "Sampled %d steps   ·   AI visits by level"
+msgstr "采样 %d 步   ·   各档 AI 访问次数"
+
+msgid "Due %d    Selected %d (%d outside schedule)"
+msgstr "到期 %d    重选 %d（其中计划外 %d）"
+
+msgid "Urgent %d    Wakes %d    Longest gap %d steps    Poses due %d"
+msgstr "紧急 %d    唤醒 %d    最长间隔 %d 步    姿态到期 %d"
+
+msgid "AI scheduling %.3f ms/step    Selection + action %.3f ms/step"
+msgstr "AI 调度 %.3f 毫秒/步    重选和动作 %.3f 毫秒/步"
+
+msgid "Crops %d/%d updates    Batches %d"
+msgstr "作物更新 %d/%d    批次 %d"
+
+msgid "Pickup candidates %d    Habitat visits %d"
+msgstr "拾取物候选 %d    栖息地访问 %d"
+
+msgid "Backpack"
+msgstr "背包"
+
+msgid "World guide"
+msgstr "图鉴"
+
+msgid "Left click"
+msgstr "左键"
+
+msgid "Right click"
+msgstr "右键"
+
+msgid "Middle click"
+msgstr "中键"
+
+msgid "Wheel up"
+msgstr "滚轮向上"
+
+msgid "Wheel down"
+msgstr "滚轮向下"
+
+msgid "Wheel left"
+msgstr "滚轮向左"
+
+msgid "Wheel right"
+msgstr "滚轮向右"
+
+msgid "Mouse 4"
+msgstr "鼠标侧键 4"
+
+msgid "Mouse 5"
+msgstr "鼠标侧键 5"
+
+msgid "Unbound"
+msgstr "未绑定"

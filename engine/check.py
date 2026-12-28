@@ -10,6 +10,9 @@ import sys
 from probe_setup import PATCHED, configure, prepare, run
 
 work = Path(sys.argv[1]).resolve()
+player = "--player" in sys.argv
+binary = PATCHED.with_name("godot.windows.editor.x86_64.player.mono.console.exe") if player else PATCHED
+worker_counts = (1, 4, 8) if player else (1, 4)
 prepare(work)
 controls = {}
 reactions = {}
@@ -20,7 +23,7 @@ def run_probe(script, mode, workers, *options):
     trace = script in ("schedule", "plane_query") or "trace" in options
     os.environ["SLIME_PROBE_TIMING"] = "1" if trace else "0"
     try:
-        return run(work, PATCHED, script, mode, *options)
+        return run(work, binary, script, mode, *options)
     except (RuntimeError, subprocess.TimeoutExpired) as error:
         print(error)
         errors.append((mode, workers))
@@ -60,7 +63,7 @@ cases = ("head", "reverse", "masked", "shared", "coupled", "separate", "offcente
          "ellipsoid", "squashed", "stretch", "wall", "skin", "wake")
 if "--stress" in sys.argv:
     cases = ()
-for count in (1, 4):
+for count in worker_counts:
     for script, mode in ((name, m) for name, modes in fixtures.items() for m in modes):
         configure(work, count, mode in ("cycles", "spin"))
         log = run_probe(script, mode, count)
@@ -115,4 +118,4 @@ for count in (1, 4):
             errors.append(case)
 if errors:
     sys.exit(f"Failed {errors}")
-print("PASS cases per worker", sum(map(len, fixtures.values())) + len(cases), "workers 1, 4")
+print("PASS cases per worker", sum(map(len, fixtures.values())) + len(cases), "workers", *worker_counts)

@@ -25,7 +25,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("reset_playground"):
 		_restart(0)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		var station: int = event.physical_keycode - KEY_1
+		var station: int = preload("res://scripts/player_bindings.gd").active.crawl_stations.find(event.physical_keycode)
 		if station >= 0 and station < SPAWNS.size():
 			_restart(station)
 

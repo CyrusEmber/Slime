@@ -3,12 +3,16 @@ extends Node
 ## Transient view translation. The orbit, follow spring and collision ray
 ## always operate on the unshaken camera transform.
 const MAX_OFFSET := 0.085
-const DURATION := 0.18
-const FREQUENCY := 10.0
+const Settings := preload("res://scripts/slime_camera.gd")
 
+var _settings: Settings
 var _camera: Camera3D
 var _kick := Vector2.ZERO
 var _age := 0.0
+
+
+func _init(settings: Settings) -> void:
+	_settings = settings
 
 
 func _ready() -> void:
@@ -22,7 +26,7 @@ func on_hit(kind: StringName, _source: Node3D, _target: Node3D, _point: Vector3,
 	match kind:
 		&"pounce":
 			# Damage is proportional to collision energy.
-			strength = sqrt(maxf(magnitude, 0.0) / 3.5)
+			strength = _settings.pounce_shake_percent * 0.01 * sqrt(maxf(magnitude, 0.0) / 3.5)
 		&"counter":
 			strength = magnitude
 		&"arrow_counter":
@@ -53,11 +57,11 @@ func shake(direction: Vector3, strength: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if _age >= DURATION or not _camera.current or not _camera.is_physics_processing():
+	if _age >= _settings.shake_duration or not _camera.current or not _camera.is_physics_processing():
 		clear()
 		return
-	var remaining := 1.0 - _age / DURATION
-	_apply(_kick * cos(TAU * FREQUENCY * _age) * remaining * remaining)
+	var remaining := 1.0 - _age / _settings.shake_duration
+	_apply(_kick * cos(TAU * _settings.shake_frequency * _age) * remaining * remaining)
 	_age += delta
 
 

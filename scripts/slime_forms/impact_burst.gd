@@ -6,6 +6,7 @@ const DROP_TIME := 0.36
 const DRAG := 4.0
 const GRAVITY := Vector3.DOWN * 9.8
 const MAX_REBOUND_DROPS := 5
+const Budget := preload("res://scripts/activity/particles.gd")
 
 
 ## Keep the same material points throughout a hit, even as the cage rolls.
@@ -59,6 +60,8 @@ var _stroke := 1.0
 var _sample_frame := -1
 var _profile := Vector4.ZERO
 var _drops: MultiMesh
+var _budget: Budget
+var _ticket: Budget.Claim
 var _velocities := PackedVector3Array()
 var _widths := PackedFloat32Array()
 var _glint: OmniLight3D
@@ -126,6 +129,12 @@ func bind_body(body: Node3D) -> void:
 		# Bound the visual period of the spring by its loaded mass and rest size.
 		_period = _stroke * clampf(sqrt(_cage.total_mass * 0.5 / maxf(_rest_radius, 0.01)), 0.76, 1.24)
 	_surface = body.body_surface_material()
+	var wave := 1.0
+	if kind == &"pounce":
+		wave = _cage.ground_motion.get("pounce_wave", 1.0)
+	elif kind in [&"block", &"counter", &"arrow_counter"]:
+		wave = _cage.ground_motion.get("guard_wave", 1.0)
+	_surface.set_shader_parameter("impact_wave", wave)
 	_surface.set_shader_parameter("impact_profile", _profile)
 	_surface.set_shader_parameter("impact_axis", _patch.axis)
 	_surface.set_shader_parameter("impact_response", Vector3.ZERO)
@@ -166,26 +175,27 @@ func _release_drops() -> void:
 		_velocities.append(velocity + global_basis.inverse() * _cage.body_velocity() * 0.35)
 		_widths.append((0.056 + 0.026 * cos(2.4 * i)) * _rest_radius * 2.0 * _stroke)
 	_drops.visible_instance_count = _velocities.size()
+	if _budget:
+		_budget.resize(_ticket, _velocities.size())
 
 
 func _make_drops(count: int, weight: float) -> void:
-	var gel := StandardMaterial3D.new()
-	gel.albedo_color = Color("89b7f7")
-	gel.roughness = 0.10
-	gel.rim_enabled = true
-	gel.rim = 0.74
-	gel.clearcoat_enabled = true
-	gel.clearcoat_roughness = 0.09
-	gel.emission_enabled = true
-	gel.emission = Color("476aa0")
-	var bead := SphereMesh.new()
-	bead.radial_segments = 12
-	bead.rings = 6
-	bead.material = gel
-	_drops = MultiMesh.new()
-	_drops.transform_format = MultiMesh.TRANSFORM_3D
-	_drops.mesh = bead
-	_drops.instance_count = count + MAX_REBOUND_DROPS
+	var activity := preload("res://scripts/activity/runtime.gd").find(self)
+	if activity:
+		_budget = activity.particles
+		_ticket = _budget.register(self, Budget.Tier.HIT, count)
+		_drops = _budget.take(count + MAX_REBOUND_DROPS)
+	if not _drops:
+		var gel := ShaderMaterial.new()
+		gel.shader = preload("res://assets/shaders/environment/rock_droplet.gdshader")
+		var bead := SphereMesh.new()
+		bead.radial_segments = 12
+		bead.rings = 6
+		bead.material = gel
+		_drops = MultiMesh.new()
+		_drops.transform_format = MultiMesh.TRANSFORM_3D
+		_drops.mesh = bead
+		_drops.instance_count = count + MAX_REBOUND_DROPS
 	_drops.visible_instance_count = count
 	var spray := MultiMeshInstance3D.new()
 	spray.multimesh = _drops
@@ -210,6 +220,12 @@ func _make_drops(count: int, weight: float) -> void:
 			velocity = Vector3.FORWARD * (3.25 + 1.6 * cos(i * 1.7)) + radial * 2.3 + up * 0.9
 		_velocities.append(velocity * weight)
 		_widths.append(width * weight)
+
+
+func _exit_tree() -> void:
+	if _budget and _drops and is_queued_for_deletion():
+		_budget.recycle(_drops)
+		_drops = null
 
 
 func _process(delta: float) -> void:
@@ -241,5 +257,8 @@ func _animate() -> void:
 		if rebound:
 			point += _release_origin
 		var up := Vector3.RIGHT if absf(velocity.normalized().y) > 0.98 else Vector3.UP
-		var axes := Basis.looking_at(velocity, up).scaled_local(Vector3(1, 1, stretch) * _widths[i] * fade)
+		# Keep the charge-dependent spread and give the longest streaks thinner cores.
+		var diameter := _widths[i] * 0.43 * fade
+		var width := diameter / sqrt(stretch)
+		var axes := Basis.looking_at(velocity, up).scaled_local(Vector3(width, width, diameter * stretch))
 		_drops.set_instance_transform(i, Transform3D(axes, point))

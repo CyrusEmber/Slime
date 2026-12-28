@@ -62,15 +62,16 @@ func _near(center: Vector3) -> bool:
 			and adult.position.distance_to(center) <= REACH and _clear(center, adult.position)
 
 
+func can_take(item: RigidBody3D) -> bool:
+	return cargo.size() < CARGO_LIMIT and not item.collect_only and not item.delivery_pending \
+			and _near(_family.player.body.body_center()) and _clear(adult.position, item.global_position)
+
+
 func pickup(item: RigidBody3D) -> bool:
 	var center: Vector3 = _family.player.body.body_center()
-	if not _near(center):
-		return false
 	if item == null:
-		return _bag.retrieve_last(cargo)
-	if not _clear(adult.position, item.global_position):
-		return false
-	return _pack(item)
+		return _near(center) and _bag.retrieve_last(cargo)
+	return can_take(item) and _pack(item)
 
 
 func _pack(item: RigidBody3D) -> bool:
@@ -176,9 +177,12 @@ func _move(center: Vector3, goal: Vector3, delta: float) -> void:
 			next + Vector3.DOWN * 1.25, PhysicsLayers.WORLD, [_family.player.body.body_rid()])
 	var hit: Dictionary = _family.get_world_3d().direct_space_state.intersect_ray(ray)
 	var feet := next - Vector3.UP * adult._radius * 0.84
+	adult.ground_y = -INF
 	if not hit.is_empty() and hit.normal.y > 0.55:
 		feet.y = hit.position.y
+		adult.ground_y = feet.y
 	if at.distance_to(center) > RECOVER or (_blocked > 1.2 and at.distance_to(center) > REACH):
+		adult.ground_y = -INF
 		adult.global_position = center
 		adult.locomotion.cancel()
 		adult.reset_physics_interpolation()

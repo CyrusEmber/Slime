@@ -11,7 +11,6 @@ const STRIDE := int(STEP / Field.PITCH)
 const PREVIOUS := [Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1), Vector2i(1, -1)]
 const LOT_MARGIN := 1.5
 const LANE_RADIUS := 1.38
-const FORK_LOOKAHEAD := 6.0
 
 var roads: Array[PackedVector2Array] = []
 var bridges: Array[Dictionary] = []
@@ -20,7 +19,6 @@ var landing := Vector2.INF
 var spring := Vector2.INF
 var jetty := Vector2.INF
 var posts: Array[Dictionary] = []
-var fork_guide := {}
 var reservations: Array[Rect2] = []
 var meadow_masks: Dictionary[Rect2, Dictionary] = {}
 var _grid := AStar2D.new()
@@ -28,22 +26,18 @@ var _land: Field
 var _used := {}
 
 
+static func island_approach(site: Dictionary) -> Vector2:
+	return Vector2(site.center.x, site.center.z + Surface.BRIDGE_START + Surface.BRIDGE_RUN + 1.1)
+
+
 func build(land: Field, sites: Array[Dictionary], settlements: Array, height: Callable, exclusions: Array) -> void:
-	_land = land
-	_survey(sites, settlements)
-	for z in [166, 222, 294, 332]:
-		_span(Vector2(land.channel_x(z), z), Vector2.RIGHT)
-	for x in [-330, -293]:
-		_span(Vector2(x, land.west[roundi((x - Field.ORIGIN.x) / Field.PITCH)]), Vector2.DOWN)
-	for x in [-138, -211]:
-		_span(Vector2(x, land.east[roundi((x - Field.ORIGIN.x) / Field.PITCH)]), Vector2.DOWN)
+	_prepare_grid(land, sites, settlements)
 	if _grid.get_point_count() == 0:
 		return
-	_keep_mainland()
 	var gate := Vector2.INF
 	for site: Dictionary in settlements:
 		if site.get("full_size", false):
-			gate = Vector2(site.center.x, site.center.z + Surface.BRIDGE_START + Surface.BRIDGE_RUN + 1.1)
+			gate = island_approach(site)
 			break
 	var start := gate if gate.is_finite() else Vector2(-85, 55)
 	var first := _grid.get_closest_point(start)
@@ -97,6 +91,27 @@ func build(land: Field, sites: Array[Dictionary], settlements: Array, height: Ca
 			land.grade_site(at, Vector2.ONE * half, land.height(at), STEP - half, 0.2)
 	_grid.clear()
 	_furnish(sites, settlements, exclusions, gate)
+
+
+## Use the same connected component and access tolerance as the road
+## builder, including the bridges over the headwaters.
+func reaches_fork(land: Field, sites: Array[Dictionary], settlements: Array, fork: Vector2) -> bool:
+	_prepare_grid(land, sites, settlements)
+	return _grid.get_point_count() > 0 and _grid.get_point_position(_grid.get_closest_point(fork)).distance_to(fork) <= STEP
+
+
+func _prepare_grid(land: Field, sites: Array[Dictionary], settlements: Array) -> void:
+	_land = land
+	_survey(sites, settlements)
+	for z in [166, 222, 294, 332]:
+		_span(Vector2(land.channel_x(z), z), Vector2.RIGHT)
+	for x in [-330, -293]:
+		_span(Vector2(x, land.west[roundi((x - Field.ORIGIN.x) / Field.PITCH)]), Vector2.DOWN)
+	for x in [-138, -211]:
+		_span(Vector2(x, land.east[roundi((x - Field.ORIGIN.x) / Field.PITCH)]), Vector2.DOWN)
+	if _grid.get_point_count() == 0:
+		return
+	_keep_mainland()
 
 
 ## The closest dry sample can be a disconnected shoal, especially near the
@@ -409,68 +424,6 @@ func _furnish(sites: Array[Dictionary], towns: Array, exclusions: Array, gate: V
 				var pad := base.grow(1.42)
 				reservations.append(pad)
 				meadow_masks[pad] = {"meadow": base.grow(0.52)}
-	# Only the cave guide names the sacred lots. The ordinary two-ended
-	# distance posts have already been placed outside their approaches.
-	var cave := {}
-	for site in sites:
-		if site.kind == "cave":
-			cave = site
-		elif site.has("solid") and access.has(site.id):
-			ends[access[site.id]] = site.kind
-	if not cave.is_empty() and access.has(cave.id):
-		lots.erase(cave.bounds)
-		lots.append(cave.solid)
-		_place_guide(access[cave.id], cave.frame.basis, ends, lots)
-
-
-func _guide_rows(fork: Vector2, right: Vector2, ends: Dictionary) -> Array[Dictionary]:
-	var rows: Array[Dictionary] = []
-	var named := {}
-	for line in roads:
-		if line[0] != fork and line[-1] != fork:
-			continue
-		var reverse := line[-1] == fork
-		var end := line[0] if reverse else line[-1]
-		if not ends.has(end) or named.has(ends[end]):
-			continue
-		# The first link is the primary route. Follow it out of the paved
-		# junction before taking a bearing, even for an inbound road.
-		var point := fork
-		for i in range(1, line.size()):
-			point = line[-1 - i] if reverse else line[i]
-			if fork.distance_to(point) >= FORK_LOOKAHEAD:
-				break
-		var direction := fork.direction_to(point)
-		var arrow := Vector2(direction.dot(right), direction.dot(right.orthogonal()))
-		named[ends[end]] = true
-		# Overlapping lanes at the lookahead distance share one arrow.
-		var row := rows.find_custom(func(item):
-			return arrow.distance_to(item.arrow) * FORK_LOOKAHEAD < LANE_RADIUS * 2)
-		if row < 0:
-			rows.append({"arrow": arrow, "names": [ends[end]]})
-		else:
-			rows[row].names.append(ends[end])
-	rows.sort_custom(func(a, b): return a.arrow.y > b.arrow.y)
-	return rows
-
-
-func _place_guide(fork: Vector2, facing: Basis, ends: Dictionary, lots: Array[Rect2]) -> void:
-	var right := Vector2(facing.x.x, facing.x.z)
-	var forward := right.orthogonal()
-	var rows := _guide_rows(fork, right, ends)
-	if rows.is_empty():
-		return
-	# Face the cave, leaving the central skyline and the walking surface clear.
-	for side: int in [1, -1]:
-		for depth: float in [3.2, 4.2, 2.2, 5.2]:
-			for offset: float in [3.3, 3.9, 4.5, 5.1]:
-				var at := fork + forward * depth + right * offset * side
-				if not _post_clear(at, lots) or not _post_clear(at - right * 1.2, lots) \
-						or not _post_clear(at + right * 1.2, lots):
-					continue
-				fork_guide = {"at": at, "basis": facing, "rows": rows}
-				reservations.append(Rect2(at - Vector2.ONE * 1.5, Vector2.ONE * 3))
-				return
 
 
 func _post_clear(at: Vector2, lots: Array[Rect2]) -> bool:

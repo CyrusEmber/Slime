@@ -1,7 +1,7 @@
 // The project board only reads completed local runs.
 (()=>{
  const board=document.querySelector('#perfBoard'), content=board.querySelector('#perfContent')
- const names={game:'常规游戏',valley:'山谷路线',shore:'夜间浅滩',world:'世界加载',water:'水体渲染',buoyancy:'浮力探针',ai:'生物 AI'}
+ const names={game:'常规游戏',valley:'山谷路线',shore:'夜间浅滩',world:'世界加载',water:'水体渲染',buoyancy:'浮力探针',ai:'生物 AI',gpu:'4K GPU 分项'}
  let selected='game', records=[]
  function add(parent,tag,text,style){
   const el=document.createElement(tag)
@@ -31,14 +31,15 @@
   parent.append(svg)
  }
  function compatible(row){
-  return records.filter(r=>r.case===row.case&&!r.error&&JSON.stringify(r.env)===JSON.stringify(row.env))
+  return records.filter(r=>r.case===row.case&&!r.error&&r.machine===row.machine&&JSON.stringify(r.env)===JSON.stringify(row.env))
  }
  function change(cell,row,keys){
   if(row.error){cell.textContent='失败';cell.className='bad';return}
   if(row.baseline){cell.textContent='基线';return}
   const ref=compatible(row).find(r=>r.id===row.reference)
   if(!ref){cell.textContent='无匹配基线';return}
-  const deltas=keys.filter(k=>k!=='内存变化 MiB'&&ref.values[k]>0).map(k=>(row.values[k]-ref.values[k])/ref.values[k]*100)
+  const limits=row.limits||ref.values
+  const deltas=keys.filter(k=>k!=='内存变化 MiB'&&limits[k]>0).map(k=>(row.values[k]-limits[k])/limits[k]*100)
   if(!deltas.length){cell.textContent='—';return}
   const delta=Math.max(...deltas)
   cell.textContent=(delta>0?'+':'')+delta.toFixed(1)+'%'+(row.initial?' · 已复测':'')
@@ -75,6 +76,8 @@
    const r=runs[picker.selectedIndex]
    add(detail,'small',r.commit.slice(0,10)+(r.dirty?' · 工作区有改动':'')+(r.reference?' · 对比 '+r.reference:''))
    if(r.error){add(detail,'p',r.error,'bad');return}
+   if(r.check_failure)add(detail,'p',r.check_failure,'bad')
+   if(r.machine)add(detail,'small','电脑编号 '+r.machine)
    add(detail,'small',[...r.env.slice(0,2),r.env[2].join(' × '),...r.env.slice(3)].join(' · '))
    if(r.last_good){
     const changes=add(detail,'details')
@@ -82,7 +85,8 @@
     if(!r.commits?.length)add(changes,'small',r.commits?'没有相关提交，请检查本地改动和运行负载。':'本机缺少提交记录。')
     for(const line of r.commits||[])add(changes,'small',line)
    }
-   if(r.initial)add(detail,'small','初测有指标超过基线 10%，下表显示复测结果。')
+   if(r.initial)add(detail,'small',r.retest==='improvement'?'初测有指标改善超过 5%，下表显示复测结果。':'初测有指标超过基线 10%，下表显示复测结果。')
+   if(r.tightened)add(detail,'p','本机收紧项目：'+Object.entries(r.tightened).map(([k,v])=>k+' '+r.limits[k].toFixed(3)+' → '+v.toFixed(3)).join('，'))
    const body=table(detail,['指标','第 1 次','第 2 次','第 3 次','中位数','较基线'])
    for(const [key,v] of Object.entries(r.values)){
     const tr=body.insertRow()

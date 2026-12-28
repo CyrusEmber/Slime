@@ -1,9 +1,41 @@
 extends "res://scripts/pcg/ember/grand_cathedral.gd"
 
-## Massing only. Share the kingdom's mesh batches without entering the v1 build path.
+## The survey and mainland share the same full-size geometry.
 const Plan = preload("res://scripts/pcg/ember/capital_plan.gd")
 const SIDES := 128
 const AVENUE := 26.0
+
+
+class Template:
+	var detail: int
+	var groups := {}
+	var hit := false
+
+
+## The template stores local geometry and district indices. World transforms,
+## materials and physics bodies belong to the receiving scene.
+func prepare(detail: int, cache: Template = null) -> bool:
+	if cache and cache.detail == detail and not cache.groups.is_empty():
+		_groups = cache.groups.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)
+		cache.hit = true
+		return true
+	var plan := Plan.new()
+	if not plan.layout(detail):
+		return false
+	generate(plan, detail)
+	if cache:
+		var districts := {}
+		for group in _groups.values():
+			var ids := PackedInt32Array()
+			for pose: Transform3D in group.poses:
+				var key := Vector3i((pose.origin / 32.0).floor())
+				ids.append(districts.get_or_add(key, districts.size()))
+			group.districts = ids
+			group.hull = _hull(group.mesh)
+		cache.hit = false
+		cache.detail = detail
+		cache.groups = _groups.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)
+	return true
 
 
 func generate(plan: Plan, detail: int) -> void:
@@ -160,3 +192,44 @@ func _compound(kind: String, size: Vector2) -> void:
 				var stack := Vector3(w * 0.31, 0, -d * 0.27)
 				_round(stack + Vector3.UP * 12 * h, 4, 24 * h, STONE, "cap")
 				_round(stack + Vector3.UP * 24 * h, 3.5, 1.4, IRON)
+
+
+static func _hull(mesh: Mesh) -> ConvexPolygonShape3D:
+	var hull := mesh.create_convex_shape(true, false)
+	hull.margin = 0
+	return hull
+
+
+## All ring primitives are convex. Share the unit hull and apply the
+## recipe pose, preserving the 128-sided terraces and the gate openings.
+func attach_city_contacts(host: Node3D, compact := false) -> void:
+	var districts := {}
+	var bodies: Array[StaticBody3D] = []
+	for group in _groups.values():
+		var hull: ConvexPolygonShape3D = group.hull if group.has("hull") else _hull(group.mesh)
+		var ids: PackedInt32Array = group.get("districts", PackedInt32Array())
+		var poses: Array = group.poses
+		for i in poses.size():
+			var pose: Transform3D = poses[i]
+			var id: int
+			if ids.is_empty():
+				var key := Vector3i((pose.origin / 32.0).floor())
+				id = districts.get_or_add(key, districts.size())
+			else:
+				id = ids[i]
+			if id == bodies.size():
+				var body := StaticBody3D.new()
+				body.collision_layer = PhysicsLayers.SOLID_WORLD
+				bodies.append(body)
+			var district := bodies[id]
+			if compact:
+				var owner_id := district.create_shape_owner(district)
+				district.shape_owner_set_transform(owner_id, pose)
+				district.shape_owner_add_shape(owner_id, hull)
+			else:
+				var collider := CollisionShape3D.new()
+				collider.shape = hull
+				collider.transform = pose
+				district.add_child(collider)
+	for body in bodies:
+		host.add_child(body)

@@ -3,6 +3,7 @@ extends Node3D
 ## A cell owns its draw batches, but each tree chooses its own detail.
 const Batch := preload("res://scripts/environment/mesh_batch.gd")
 const Volume := preload("res://scripts/pcg/crown_volume.gd")
+const Cards := preload("res://scripts/render/crown_impostors.gd")
 const CUTS := [180.0, 85.0, 42.0, 18.0]
 const MARGIN := 0.09
 # Motion bounds use metres. Pad both the cell extent and matrix roundoff.
@@ -25,6 +26,7 @@ static var _shared := CameraSample.new()
 
 var _bark: ShaderMaterial
 var _foliage: ShaderMaterial
+var _cards: Cards
 var _local: Node3D
 var _poses: Array[Transform3D] = []
 var _centers := PackedVector3Array()
@@ -36,9 +38,11 @@ var _near_zones := PackedInt32Array()
 var _town := false
 var _capacity := [0, 0, 0, 0]
 var _batches := {}
+var _spares := [[], []]
 var _owners := {}
 var _slots := [PackedInt32Array(), PackedInt32Array()]
 var _dirty := {}
+var _keys: Array[Array] = []
 var _last_view := Transform3D.IDENTITY
 var _last_scale := -1.0
 var _orthogonal := false
@@ -130,12 +134,14 @@ func setup(local: Node3D, samples: Array[Dictionary], library: RefCounted, town 
 		if not variants.has(crown):
 			var broad: bool = sample.asset == "oak" and not crown.has_meta(&"woodland_sprays")
 			var distant := recipes.get_parts(sample.asset, sample.seed if broad else 0)
-			var trunk := _trunk_proxy(distant.front().levels.back())
+			var mid: ArrayMesh = parts.front().levels.back().get_meta(&"forest_trunks")[0]
+			var trunk: ArrayMesh = distant.front().levels.back().get_meta(&"forest_trunks")[1]
 			var source: ArrayMesh = distant.back().levels.back()
 			source = source.get_meta(&"volume_source", source)
 			var meshes := []
-			for level in 3:
+			for level in 2:
 				meshes.append([parts.front().levels[level], parts.back().levels[level]])
+			meshes.append([mid, parts.back().levels[2]])
 			for small in [false, true]:
 				meshes.append([trunk, Volume.build(source, sample.asset in ["pine", "shore_pine"], small)])
 			variants[crown] = meshes
@@ -144,6 +150,20 @@ func setup(local: Node3D, samples: Array[Dictionary], library: RefCounted, town 
 		slots.resize(_poses.size())
 	_bark = library.get_material("beach_bark")
 	_foliage = library.get_material("beach_frond")
+	if not _foliage.has_meta(Cards.KEY) and Cards.enabled():
+		Cards.prepare(recipes, _foliage)
+	if _foliage.has_meta(Cards.KEY):
+		_cards = _foliage.get_meta(Cards.KEY)
+	# Keep the immutable LOD0 MultiMeshes and trunk bodies, but defer their
+	# shader slots until a whole grove actually switches to local rendering.
+	if RenderingServer.get_rendering_device():
+		_local.hide()
+		for child in _local.get_children():
+			if child is MultiMeshInstance3D and child.material_override:
+				var batch := child as MultiMeshInstance3D
+				var material := batch.material_override
+				batch.material_override = null
+				batch.visibility_changed.connect(batch.set_material_override.bind(material), CONNECT_ONE_SHOT)
 	hide()
 
 
@@ -185,7 +205,17 @@ static func level_for(pixels: float, previous: int) -> int:
 	return level
 
 
+func _ready() -> void:
+	add_to_group(&"entry_lod")
+	if _cards and not _cards.tracked:
+		_cards.track(preload("res://scripts/activity/runtime.gd").find(self))
+
+
 func _process(_delta: float) -> void:
+	update_detail()
+
+
+func update_detail() -> void:
 	var viewport := get_viewport()
 	var camera := viewport.get_camera_3d()
 	if not camera:
@@ -206,10 +236,22 @@ func _process(_delta: float) -> void:
 
 # Cheap distant crowns and their shared trunks stay together across quadrants.
 func _key(tree: int, level: int, part: int) -> Array:
+	# Mesh choices and partitions are fixed at setup. Retain only visited
+	# keys, independent of the lifetime of the recycled MultiMeshes.
+	if _keys.is_empty():
+		_keys.resize(_centers.size())
+	var keys := _keys[tree]
+	var index := level * 2 + part
+	if keys.is_empty():
+		keys.resize((CUTS.size() + 1) * 2)
+	elif keys[index] != null:
+		return keys[index]
 	var zone := _zones[tree] if level < 3 or _town else -1
 	if level < 2 and not _near_zones.is_empty():
 		zone = _near_zones[tree]
-	return [_parts[tree][level][part], zone]
+	var key := [_parts[tree][level][part], zone]
+	keys[index] = key
+	return key
 
 
 func _bound_centers() -> void:
@@ -284,32 +326,55 @@ func select_detail(view: Transform3D, scale: float, ortho := false, edge := 0.0)
 				if key == old:
 					continue
 				_remove(old, i, part)
-			if not _batches.has(key):
-				_create_batch(key, part == 1, level >= 3)
-			var owners: Array = _owners[key]
+			var owners: Array = _owners.get_or_add(key, [])
 			_slots[part][i] = owners.size()
-			var node: MultiMeshInstance3D = _batches[key]
-			node.multimesh.set_instance_transform(owners.size(), _poses[i])
+			var node: MultiMeshInstance3D = _batches.get(key)
+			if node:
+				node.multimesh.set_instance_transform(owners.size(), _poses[i])
 			owners.append(i)
-			_dirty[key] = true
+			_dirty[key] = part
 	_slack = maxf(0.0, limit - DEPTH_EPSILON) if guard else 0.0
 	_radial_lead = maxf(0.0, gap) if guard else 0.0
 	if not changed:
 		return
 	_local.visible = not _town and _near_zones.is_empty() and _levels.count(0) == _levels.size()
 	visible = not _local.visible
+	# Finish all slot moves before recycling. An empty key can fill again
+	# during the same scan, and a change of region can replace most keys.
 	for key in _dirty:
+		if not _owners[key].is_empty():
+			continue
 		var node: MultiMeshInstance3D = _batches[key]
+		_spares[_dirty[key]].append(node)
+		_batches.erase(key)
+		_owners.erase(key)
+	for key in _dirty:
+		if not _owners.has(key):
+			continue
 		var active: Array = _owners[key]
-		node.visible = not active.is_empty()
+		var node: MultiMeshInstance3D = _batches.get(key)
+		if not node:
+			var first: int = active[0]
+			var level := _levels[first]
+			var part: int = _dirty[key]
+			node = _acquire(key, part, level)
+			for slot in active.size():
+				node.multimesh.set_instance_transform(slot, _poses[active[slot]])
 		node.multimesh.visible_instance_count = active.size()
-		if node.visible:
-			# Unused capacity and old tail transforms must not enlarge this batch.
-			var local := node.multimesh.mesh.get_aabb()
-			var bounds: AABB = _poses[active[0]] * local
-			for slot in range(1, active.size()):
-				bounds = bounds.merge(_poses[active[slot]] * local)
-			node.multimesh.custom_aabb = bounds
+		# Unused capacity and old tail transforms must not enlarge this batch.
+		# The billboard quad changes with the view. Bound it by the crown.
+		var local: AABB = key[0].get_aabb()
+		var bounds: AABB = _poses[active[0]] * local
+		for slot in range(1, active.size()):
+			bounds = bounds.merge(_poses[active[slot]] * local)
+		node.multimesh.custom_aabb = bounds
+	# One spare per role covers small changes without retaining every past LOD.
+	for pool: Array in _spares:
+		while pool.size() > 1:
+			pool.pop_back().free()
+		if not pool.is_empty() and pool[0].visible:
+			pool[0].hide()
+			pool[0].multimesh.visible_instance_count = 0
 	_dirty.clear()
 
 
@@ -323,44 +388,27 @@ func _remove(key: Array, tree: int, part: int) -> void:
 		owners[slot] = last
 		_slots[part][last] = slot
 		_batches[key].multimesh.set_instance_transform(slot, _poses[last])
-	_dirty[key] = true
+	_dirty[key] = part
 
 
-func _create_batch(key: Array, crown: bool, distant: bool) -> void:
-	var empty: Array[Transform3D] = []
-	var batch := Batch.build(key[0], _foliage if crown else _bark, empty)
-	if crown and distant:
-		batch.set_instance_shader_parameter(&"distant_crown", true)
-	batch.layers = _local.get_child(0).layers
-	batch.extra_cull_margin = _local.get_child(0).extra_cull_margin
-	# Reserve once. Growing a MultiMesh clears its entire transform buffer.
-	batch.multimesh.instance_count = _poses.size() if key[1] == -1 else _capacity[key[1]]
-	batch.multimesh.visible_instance_count = 0
-	_owners[key] = []
-	add_child(batch)
+func _acquire(key: Array, part: int, level: int) -> MultiMeshInstance3D:
+	var batch: MultiMeshInstance3D = _spares[part].pop_back()
+	if not batch:
+		var empty: Array[Transform3D] = []
+		batch = Batch.build(key[0], _foliage if part == 1 else _bark, empty)
+		batch.layers = _local.get_child(0).layers
+		batch.extra_cull_margin = _local.get_child(0).extra_cull_margin
+		add_child(batch)
+	else:
+		if part == 0 or not _cards:
+			batch.multimesh.mesh = key[0]
+		batch.show()
+	if part == 1:
+		if _cards:
+			_cards.apply(batch, key[0], _foliage, level >= 3)
+		batch.set_instance_shader_parameter(&"distant_crown", level >= 3)
+	var capacity: int = _poses.size() if key[1] == -1 else _capacity[key[1]]
+	if batch.multimesh.instance_count < capacity:
+		batch.multimesh.instance_count = capacity
 	_batches[key] = batch
-
-
-static func _trunk_proxy(source: ArrayMesh) -> ArrayMesh:
-	if source.has_meta(&"forest_proxy"):
-		return source.get_meta(&"forest_proxy")
-	var arrays := source.surface_get_arrays(0)
-	if arrays[Mesh.ARRAY_INDEX] == null:
-		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(range(arrays[Mesh.ARRAY_VERTEX].size()))
-	var original: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var importer := ImporterMesh.new()
-	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	importer.generate_lods(60.0, 0.0, [])
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var minimum := indices.size() * 0.05
-	for i in importer.get_surface_lod_count(0):
-		var candidate := importer.get_surface_lod_indices(0, i)
-		if candidate.size() >= minimum and candidate.size() < indices.size():
-			indices = candidate
-	if indices.size() == original.size():
-		return source
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	source.set_meta(&"forest_proxy", result)
-	return result
+	return batch

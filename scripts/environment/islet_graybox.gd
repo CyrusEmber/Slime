@@ -5,6 +5,9 @@ const IsletAssets = preload("res://scripts/environment/islet_assets.gd")
 const MaterialLibrary = preload("res://scripts/materials/material_library.gd")
 const MeshBatch = preload("res://scripts/environment/mesh_batch.gd")
 const IslandProps = preload("res://scripts/environment/island_props.gd")
+const WorldOcclusion := preload("res://scripts/pcg/world_occlusion.gd")
+const SandContact := preload("res://scripts/gen/sand_contact.gd")
+const IslandCollision := preload("res://scripts/gen/island_collision.gd")
 const REEFS := [Vector2(3.67, -0.46), Vector2(2.02, -2.52)]
 const REEF_OFFSETS := [Vector2.ZERO, Vector2(0.62, 0.20), Vector2(-0.41, -0.36)]
 const HEADLANDS := [Vector2(-4.65, -4.70), Vector2(-6.32, -5.03)]
@@ -30,13 +33,45 @@ var _stretch := Vector2.ONE
 var _terrace: Vector3
 var _material_library := MaterialLibrary.new()
 var inspection_props: IslandProps
+# Retain the PCG ring vertices, including the small per-vertex beach undulations.
+var _sand_rows: Array[PackedVector3Array] = []
+var _sand_radii := PackedFloat32Array()
+var _sand_angles := PackedFloat64Array()
 var water_load: Node
+var sand_contact_hit := false
+var island_collision_hit := false
+var island_occlusion_hit := false
 var _coastline := PackedVector2Array()
+var build_cache: BuildCache
+
+
+## Optional, scoped to a series of eager builds. Never cache nodes or physics RIDs.
+class BuildCache:
+	var folder: String
+	var inputs: Array
+	var mesh: ArrayMesh
+	var rows: Array[PackedVector3Array]
+	var radii: PackedFloat32Array
+	var angles: PackedFloat64Array
+	var coastline: PackedVector2Array
+	var collision: IslandCollision
+	var occlusion: WorldOcclusion
+	var contact: SandContact
+	var bed_inputs: Array
+	var bed_pixels: PackedByteArray
+	var bed_hit := false
+	var survey: Callable
+	var take_capital: Callable
+	var forest := {}
+	var actors := {}
+
+	func _init(directory: String) -> void:
+		folder = directory
 
 
 func build_environment(environment: Dictionary, layout: Dictionary) -> bool:
 	var ids: Array[String] = ["islet_sand", "beach_sedge", "beach_stone", "beach_bark",
-			"beach_frond", "beach_shell"]
+			"beach_frond", "beach_shell", "animal_coat", "pickup_body", "camp_gel"]
 	ids.append_array(["outpost_wood", "outpost_masonry"])
 	if "pcg_plan" in self:
 		ids.append_array(["valley_ground", "valley_cover"])
@@ -54,19 +89,42 @@ func build_environment(environment: Dictionary, layout: Dictionary) -> bool:
 			var pos := scale_point(Vector2(anchor[0], anchor[1]))
 			anchor[0] = pos.x
 			anchor[1] = pos.y
-	_build_land(environment, sand)
+	var scheduler: Node = layout.get("scheduler")
+	if build_cache and not scheduler:
+		_material_library.set_meta(&"forest_cache", build_cache.forest)
+	var mount_land := _build_land(environment, sand, scheduler, not layout.is_empty())
 	if layout.has("plan"):
-		layout.plan.generate(height_at, environment.water.level)
-		if layout.has("scheduler"):
-			_prepare_regions(layout.plan, layout.scheduler)
-	await _build_crest(float(environment.water.level), layout.get("scheduler"))
-	if layout.has("scheduler"):
-		await layout.scheduler.phase()
-		await layout.scheduler.publish_trees(_material_library)
+		if not generate_plan(layout.plan, environment.water.level):
+			return false
+		if scheduler:
+			_prepare_regions(layout.plan, scheduler)
+	await _build_crest(float(environment.water.level), scheduler)
+	if scheduler:
+		await scheduler.take(&"island_collision")
+		var start := Time.get_ticks_usec()
+		await mount_land.call()
+		preload("res://scripts/gen/load_times.gd").mark("island_collision.mount", start)
+		await scheduler.phase()
+		await scheduler.publish_trees(_material_library)
 	var props := IslandProps.new()
 	if layout.is_empty():
 		inspection_props = props
-	return props.build(self, environment, _material_library, layout)
+	return await props.build(self, environment, _material_library, layout)
+
+
+## F7 can still display a different mainland during this survey.
+func generate_plan(plan: RefCounted, level: float, activate := Callable()) -> bool:
+	var sample := island_height_at if plan.valley and plan.valley.mainland else height_at
+	if build_cache and build_cache.survey.is_valid() and not activate.is_valid() \
+			and plan.valley and plan.valley.mainland and plan.valley.field:
+		return build_cache.survey.call(plan, sample, level, [_island_scale, _stretch, _terrace])
+	return plan.generate(sample, level, activate)
+
+
+func _bridge_drop(site: Dictionary) -> float:
+	var center: Vector3 = site.center
+	var end_z := center.z + IslandProps.Kingdom.Surface.BRIDGE_START + IslandProps.Kingdom.Surface.BRIDGE_RUN
+	return center.y + IslandProps.Kingdom.Surface.LIFT - height_at(center.x, end_z) + 0.06
 
 
 func _prepare_regions(plan: RefCounted, scheduler: Node) -> void:
@@ -74,9 +132,7 @@ func _prepare_regions(plan: RefCounted, scheduler: Node) -> void:
 	# island decoration, water and the player, leaving all nodes on this thread.
 	for site in plan.buildings:
 		if site.kind == "kingdom" and site.full_size:
-			var center: Vector3 = site.center
-			var end_z := center.z + IslandProps.Kingdom.Surface.BRIDGE_START + IslandProps.Kingdom.Surface.BRIDGE_RUN
-			scheduler.prepare_capital(site, center.y + IslandProps.Kingdom.Surface.LIFT - height_at(center.x, end_z) + 0.06)
+			scheduler.prepare_capital(site, _bridge_drop(site))
 			break
 	if plan.valley:
 		var work := preload("res://scripts/pcg/valley_work.gd").new()
@@ -86,6 +142,13 @@ func _prepare_regions(plan: RefCounted, scheduler: Node) -> void:
 func _prepare_land(environment: Dictionary, ids: Array[String]) -> bool:
 	if not _material_library.load_config(MaterialLibrary.CONFIG_PATH, ids):
 		return false
+	if _material_library.has_material("beach_frond"):
+		var harvest := _material_library.add_variant("harvest", "beach_frond",
+				preload("res://assets/shaders/environment/harvest.gdshader"))
+		_material_library.apply_response(harvest, "harvest")
+		var leaf := _material_library.add_variant("herb", "beach_frond",
+				preload("res://assets/shaders/environment/weather_solid.gdshader"))
+		_material_library.apply_response(leaf, "herb")
 	var stretch: Array = environment["west"]["stretch"]
 	_stretch = Vector2(stretch[0], stretch[1])
 	var den: Array = environment.west.den_origin
@@ -115,11 +178,16 @@ func _build_palm(environment: Dictionary) -> void:
 	palm.get_node("Trunk").get_child(-1).collision_layer = PhysicsLayers.SOLID_WORLD
 
 func _coast_radius(angle: float) -> float:
-	return 1.0 + 0.10 * cos(3 * angle + 0.5) + 0.055 * sin(5 * angle - 0.2) + 0.025 * cos(8 * angle)
+	var radius := 1.0 + 0.10 * cos(3 * angle + 0.5) + 0.055 * sin(5 * angle - 0.2) + 0.025 * cos(8 * angle)
+	if _island_scale > 1.0:
+		# Small coves on the long western beach, shared by the bed and mesh.
+		radius += smoothstep(0.0, 0.5, -cos(angle)) * (0.030 * sin(12 * angle + 0.5) + 0.014 * cos(19 * angle))
+	return radius
 
 # Stretch only the western shore. Invert the same mapping for the bed and spawn queries.
 func _west_scale(x: float) -> float:
-	return lerpf(1.0, _stretch.y, smoothstep(0.0, 10.0, ORIGIN.x - x))
+	var width := 17.5 if _island_scale > 1.0 else 10.0
+	return lerpf(1.0, _stretch.y, smoothstep(0.0, width, ORIGIN.x - x))
 
 
 func _expand(point: Vector2) -> Vector2:
@@ -174,16 +242,65 @@ func coast_distance(point: Vector2) -> float:
 	return sqrt(best)
 
 
+## Leave the intertidal profile intact. Submerge the outer mesh boundary
+## beyond the visible water column instead of ending on the shallow shelf.
+func _shelf_height(radius: float, y: float) -> float:
+	return y - 55.0 * smoothstep(1.33, 7.0, radius) if _island_scale > 1.0 else y
+
+
+func bed_floor() -> float:
+	return _shelf_height(RINGS.back()[0], RINGS.back()[1])
+
+
 func height_at(x: float, z: float) -> float:
+	return island_height_at(x, z)
+
+
+func island_height_at(x: float, z: float) -> float:
 	var radius := coast_radius_ratio(x, z)
 	for i in range(1, RINGS.size()):
 		var outer: Array = RINGS[i]
 		if radius <= float(outer[0]):
 			var inner: Array = RINGS[i - 1]
-			return _ground_height(x, z, remap(radius, inner[0], outer[0], inner[1], outer[1]))
-	return RINGS.back()[1]
+			var y := remap(radius, inner[0], outer[0], inner[1], outer[1])
+			return _ground_height(x, z, _shelf_height(radius, y))
+	return bed_floor()
 
-func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
+func sand_plane(at: Vector2) -> Plane:
+	if _sand_rows.is_empty():
+		return Plane()
+	var p := (at - ORIGIN) / _island_scale
+	if p.x < 0.0:
+		p /= Vector2(_stretch.x, _west_scale(ORIGIN.x + p.x))
+	p /= RADII
+	var angle := p.angle()
+	var ring := _sand_radii.bsearch(p.length() / _coast_radius(angle))
+	var sector := _sand_angles.bsearch(fposmod(angle, TAU)) - 1
+	# The nominal sector can move across a neighbouring edge during generation.
+	for row in [ring, ring - 1, ring + 1]:
+		if row < 1 or row >= _sand_rows.size():
+			continue
+		var inner := _sand_rows[row - 1]
+		var outer := _sand_rows[row]
+		for offset in [0, -1, 1, -2, 2]:
+			var j := posmod(sector + offset, outer.size())
+			var k := (j + 1) % outer.size()
+			var a := inner[j]
+			var b := outer[j]
+			var c := outer[k]
+			var d := inner[k]
+			var x := Vector2(a.x, a.z)
+			var y := Vector2(c.x, c.z)
+			if Geometry2D.point_is_inside_triangle(at, x, Vector2(b.x, b.z), y):
+				return Plane(a, b, c)
+			if row > 1 and Geometry2D.point_is_inside_triangle(at, y, Vector2(d.x, d.z), x):
+				return Plane(c, d, a)
+	return Plane()
+
+
+func _land_mesh() -> ArrayMesh:
+	_sand_rows.clear()
+	_sand_radii.clear()
 	_coastline.clear()
 	# Sub-rings give the faceted shader planes to light; colour comes from height bands in the shader.
 	var profile: Array[Vector2] = []
@@ -194,16 +311,27 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 		if _island_scale > 1.0 and float(outer[0]) <= 0.55:
 			# Resolve the inner bank even on the stretched western side.
 			steps = ceili((outer[0] - inner[0]) * 160.0)
+		elif _island_scale > 1.0 and float(outer[0]) > 1.33:
+			steps = ceili((outer[0] - inner[0]) / 0.18)
 		for s in steps:
 			var t := float(s) / steps
-			profile.append(Vector2(lerpf(inner[0], outer[0], t), lerpf(inner[1], outer[1], t)))
-	profile.append(Vector2(RINGS.back()[0], RINGS.back()[1]))
+			var r := lerpf(inner[0], outer[0], t)
+			profile.append(Vector2(r, _shelf_height(r, lerpf(inner[1], outer[1], t))))
+	profile.append(Vector2(RINGS.back()[0], bed_floor()))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5150
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var previous := PackedVector3Array()
 	var segments := int(SEGMENTS * _island_scale)
+	var angles := PackedFloat64Array()
+	for j in segments:
+		# Sample both sides of the bend without reducing the original resolution.
+		var west := -cos(TAU * (j + 0.5) / segments)
+		var count := 4 if _island_scale > 1.0 and west > 0.0 and west < 0.65 else 1
+		for k in count:
+			angles.append(TAU * (j + float(k) / count) / segments)
+	_sand_angles = angles
 	for i in profile.size():
 		var ring := profile[i]
 		# Jitter never exceeds a third of the tighter neighbouring gap, or rings overtake each other.
@@ -215,8 +343,7 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 		var sway := minf(0.35 * gap, 0.035)
 		var rise := minf(0.35 * gap * 6.0, 0.022)
 		var points := PackedVector3Array()
-		for j in segments:
-			var angle := TAU * j / segments
+		for angle in angles:
 			var point := ORIGIN + Vector2.from_angle(angle) * RADII * _coast_radius(angle) * ring.x
 			var lift := 0.0
 			if i > 0 and ring.x < 6.0:
@@ -229,8 +356,8 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 				_coastline.append(point)
 			points.append(Vector3(point.x, _ground_height(point.x, point.y, ring.y + lift), point.y))
 		if i > 0:
-			for j in segments:
-				var k := (j + 1) % segments
+			for j in angles.size():
+				var k := (j + 1) % angles.size()
 				st.add_vertex(previous[j])
 				st.add_vertex(points[j])
 				st.add_vertex(points[k])
@@ -238,79 +365,133 @@ func _build_land(environment: Dictionary, material: ShaderMaterial) -> void:
 					st.add_vertex(points[k])
 					st.add_vertex(previous[k])
 					st.add_vertex(previous[j])
+		_sand_radii.append(ring.x)
+		_sand_rows.append(points)
 		previous = points
 	st.generate_normals()
+	return st.commit()
+
+
+func _build_land(environment: Dictionary, material: ShaderMaterial, scheduler: Node = null,
+		playable := false) -> Callable:
 	var patches := PackedVector4Array()
-	patches.resize(16)
 	var patch_list: Array = environment["grass_patches"]
 	for p in mini(patch_list.size(), 16):
-		patches[p] = Vector4(patch_list[p][0], patch_list[p][1], patch_list[p][2], patch_list[p][3])
+		patches.append(Vector4(patch_list[p][0], patch_list[p][1], patch_list[p][2], patch_list[p][3]))
 	var stones := PackedVector3Array()
-	stones.resize(8)
 	var stone_list: Array = environment["land_stones_xz"]
 	for s in mini(stone_list.size(), 8):
-		stones[s] = Vector3(stone_list[s][0], stone_list[s][1], 0.30)
-	material.set_shader_parameter("grass_patches", patches)
-	material.set_shader_parameter("patch_count", mini(patch_list.size(), 16))
-	material.set_shader_parameter("stones", stones)
-	material.set_shader_parameter("stone_count", mini(stone_list.size(), 8))
+		stones.append(Vector3(stone_list[s][0], stone_list[s][1], 0.30))
+	var cache := build_cache if not scheduler else null
+	var inputs := [_island_scale, _stretch, _terrace, playable, patches, stones]
+	var reuse := cache != null and cache.inputs == inputs
+	island_collision_hit = reuse
+	island_occlusion_hit = reuse and playable
+	sand_contact_hit = reuse
+	var mesh: ArrayMesh
+	if reuse:
+		_sand_rows = cache.rows.duplicate(true)
+		_sand_radii = cache.radii.duplicate()
+		_sand_angles = cache.angles.duplicate()
+		_coastline = cache.coastline.duplicate()
+		mesh = cache.mesh.duplicate()
+	else:
+		mesh = _land_mesh()
+	var contact := cache.contact if reuse else SandContact.new()
+	if scheduler:
+		scheduler.dispatch(&"sand_contact", contact.prepare.bind(patches, stones, scheduler.cache_folder))
+	else:
+		if not reuse:
+			contact.prepare(patches, stones, "")
+		contact.bind_to(material)
 	material.set_shader_parameter("facet", float(environment.get("sand_facet", 1.0)))
-	var land := _place_mesh(st.commit(), Vector3.ZERO, material)
+	var land := _place_mesh(mesh, Vector3.ZERO, material)
 	land.name = "SandPoint"
 	land.layers |= IslandProps.SHORE_MASK
 	material.set_shader_parameter("water_clip_y", float(environment["water"]["level"]))
-	land.create_trimesh_collision()
-	var ground := land.get_child(0) as StaticBody3D
-	ground.collision_layer = PhysicsLayers.SOLID_WORLD
 	var surfaces := preload("res://scripts/environment/terrain_surface.gd")
-	ground.set_meta(&"surface_sampler", surfaces.island.bind(patches, float(environment.water.level)))
+	var sampler := surfaces.island.bind(patches, float(environment.water.level))
+	if reuse:
+		if cache.occlusion:
+			cache.occlusion.attach(land, "IslandOcclusion")
+		cache.collision.mount(land, sampler)
+		return Callable()
+	var recipe := IslandCollision.new()
+	var faces := land.mesh.get_faces()
+	var proxy := WorldOcclusion.new() if playable else null
+	if proxy:
+		# get_faces() goes through the collision BVH. Preserve the render surface's exact order and positions.
+		var surface: PackedVector3Array = land.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		if scheduler:
+			scheduler.dispatch(&"island_occlusion", proxy.prepare_island.bind(surface, scheduler.cache_folder))
+		else:
+			proxy.prepare_island(surface, "")
+			proxy.attach(land, "IslandOcclusion")
+	if scheduler:
+		scheduler.dispatch(&"island_collision", recipe.prepare.bind(faces, ORIGIN, scheduler.cache_folder))
+		return _mount_land.bind(recipe, land, sampler, scheduler, proxy, contact)
+	recipe.prepare(faces, ORIGIN, "")
+	if cache:
+		cache.mesh = mesh.duplicate()
+		cache.rows = _sand_rows.duplicate(true)
+		cache.radii = _sand_radii.duplicate()
+		cache.angles = _sand_angles.duplicate()
+		cache.coastline = _coastline.duplicate()
+		cache.collision = recipe
+		cache.occlusion = proxy
+		cache.contact = contact
+		cache.inputs = inputs
+	recipe.mount(land, sampler)
+	return Callable()
+
+
+func _mount_land(recipe: IslandCollision, land: MeshInstance3D, sampler: Callable, scheduler: Node,
+		proxy: WorldOcclusion, contact: SandContact) -> void:
+	await scheduler.take(&"sand_contact")
+	sand_contact_hit = contact.hit
+	contact.bind_to(land.material_override)
+	island_collision_hit = recipe.hit
+	await recipe.mount(land, sampler, scheduler)
+	if proxy:
+		await scheduler.take(&"island_occlusion")
+		island_occlusion_hit = proxy.hit
+		proxy.attach(land, "IslandOcclusion")
+
+
+func bed_center() -> Vector2:
+	# Center the fixed grid between the stretched west and unchanged east radii.
+	var shift := 0.5 * (1.0 - _stretch.x) * RADII.x * _island_scale
+	return Vector2(snappedf(shift, 16.0 * _island_scale), 0.0)
+
 
 func bed_image(size: Vector2) -> Image:
+	var center := bed_center()
 	var side := roundi(size.x / 0.125)
 	var bed := Image.create_empty(side, side, false, Image.FORMAT_RF)
 	for row in bed.get_height():
-		var z := ((row + 0.5) / bed.get_height() - 0.5) * size.y
+		var z := ((row + 0.5) / bed.get_height() - 0.5) * size.y + center.y
 		for col in bed.get_width():
-			var x := ((col + 0.5) / bed.get_width() - 0.5) * size.x
+			var x := ((col + 0.5) / bed.get_width() - 0.5) * size.x + center.x
 			bed.set_pixel(col, row, Color(height_at(x, z), 0, 0))
 	return bed
 
 
 func include_reef_bed(faces: PackedVector3Array) -> void:
-	# Project the fixed collision proxies into the existing bed, independent of LOD.
+	# Send the same proxies to Beach even if the visual bed is still loading.
+	if has_node("Water/Sea"):
+		$Water/Sea.sync_reefs(false, preload("res://scripts/environment/reef_bed.gd").build(faces))
 	if water_load and water_load.pending():
 		water_load.reefs.append_array(faces)
 		return
 	var surface: ShaderMaterial = $Water.material_override
 	var texture: ImageTexture = surface.get_shader_parameter("bed_height")
-	rasterize_bed(texture, faces, surface.get_shader_parameter("water_extent"))
+	rasterize_bed(texture, faces, surface.get_shader_parameter("water_extent"), bed_center())
 
 
-static func rasterize_bed(texture: ImageTexture, faces: PackedVector3Array, extent: float) -> void:
+static func rasterize_bed(texture: ImageTexture, faces: PackedVector3Array, extent: float,
+		center := Vector2.ZERO) -> void:
 	var image := texture.get_image()
-	var side := image.get_width()
-	var cell := extent / side
-	for i in range(0, faces.size(), 3):
-		var a := faces[i]
-		var b := faces[i + 1]
-		var c := faces[i + 2]
-		var xz := Vector2(a.x, a.z)
-		var ab := Vector2(b.x, b.z) - xz
-		var ac := Vector2(c.x, c.z) - xz
-		var det := ab.cross(ac)
-		if absf(det) < 0.000001:
-			continue
-		var first := ((xz + ab.min(ac).min(Vector2.ZERO)) / cell + Vector2.ONE * (side * 0.5 - 0.5)).ceil()
-		var last := ((xz + ab.max(ac).max(Vector2.ZERO)) / cell + Vector2.ONE * (side * 0.5 - 0.5)).floor()
-		for row in range(maxi(0, int(first.y)), mini(side, int(last.y) + 1)):
-			for col in range(maxi(0, int(first.x)), mini(side, int(last.x) + 1)):
-				var p := (Vector2(col, row) + Vector2.ONE * (0.5 - side * 0.5)) * cell - xz
-				var u := p.cross(ac) / det
-				var v := ab.cross(p) / det
-				if u >= 0 and v >= 0 and u + v <= 1:
-					var y := a.y + u * (b.y - a.y) + v * (c.y - a.y)
-					if y > image.get_pixel(col, row).r:
-						image.set_pixel(col, row, Color(y, 0, 0))
+	preload("res://scripts/environment/reef_bed.gd").stamp(image, faces, extent, center)
 	texture.update(image)
 
 
@@ -323,6 +504,7 @@ func _build_crest(level: float, scheduler: Node = null) -> void:
 	else:
 		material.set_shader_parameter("bed_height", ImageTexture.create_from_image(bed_image(extent)))
 	material.set_shader_parameter("water_extent", extent.x)
+	material.set_shader_parameter("crest_bed_center", bed_center())
 	if _island_scale > 1.0:
 		material.set_shader_parameter("crest_lake", Vector4(ORIGIN.x, ORIGIN.y, LAKE_RADII.x, LAKE_RADII.y))
 	material.set_shader_parameter("water_level", level)

@@ -36,6 +36,31 @@ var _wet_time := 0.0
 var _music: AudioStreamPlayer
 var _mix := preload("res://scripts/audio/mix_dynamics.gd").new(Sounds.mixer)
 var _depth := 0.0
+const Voices := preload("res://scripts/audio/virtual_voices.gd")
+var _voices: Voices
+var _last_mix_time := 0
+var _movie := not Engine.get_write_movie_path().is_empty()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED:
+		_last_mix_time = Time.get_ticks_usec()
+
+
+func _listen(delta: float) -> void:
+	var viewport := get_viewport()
+	var listener: Node3D = viewport.get_audio_listener_3d()
+	if not listener:
+		listener = viewport.get_camera_3d()
+	var now := Time.get_ticks_usec()
+	# Live audio keeps running during a slow frame. The movie driver mixes a
+	# fixed number of samples per frame instead. Neither follows game time.
+	var elapsed := 0.0 if _last_mix_time == 0 else (now - _last_mix_time) * 0.000001
+	_last_mix_time = now
+	if _movie:
+		elapsed = delta / maxf(Engine.time_scale, 0.000001)
+	var at := listener.global_position if listener else Vector3.INF
+	_voices.advance(at, elapsed * AudioServer.playback_speed_scale)
 
 
 func _exit_tree() -> void:
@@ -51,7 +76,7 @@ func _surf_strength(at: Vector3, island_distance: float) -> float:
 			var margin: float = field.ocean_margin(point)
 			var height := maxf(0.0, at.y - field.water_level)
 			var reach := Sounds.attenuation("surf", height)
-			var breakers := Sounds.attenuation("surf", absf(margin))
+			var breakers := Sounds.attenuation("surf", minf(island_distance, absf(margin)))
 			# Keep one stereo loop phase-continuous across the beach and pier.
 			var sea := 0.38 * smoothstep(0.0, 3.0, -margin)
 			return reach * maxf(breakers, sea)
@@ -70,6 +95,9 @@ func start_music() -> void:
 
 func setup(player: Node3D, bag: Node3D) -> void:
 	_player = player
+	var runtime := preload("res://scripts/activity/runtime.gd").find(self)
+	if runtime:
+		_voices = runtime.voices
 	_bag = bag
 	impacts.name = "Impacts"
 	add_child(impacts)
@@ -190,6 +218,12 @@ func _soft_hit(body: Node3D, at: Vector3, velocity: Vector3) -> void:
 		_impact(id, hit.collider, hit.position, hit.normal, incoming, hit.shape)
 
 
+func tree_hit(point: Vector3, strength: float) -> void:
+	if _impact_wait <= 0.0:
+		_impact_wait = 0.18
+		impacts.play_pair("soft_bump", &"wood", point, strength)
+
+
 func _impact(id: String, collider: Object, at: Vector3, normal: Vector3, incoming: Vector3, shape := -1) -> void:
 	var speed := -incoming.dot(normal)
 	if _impact_wait > 0.0 or normal.y >= 0.55 or speed < 1.0:
@@ -244,6 +278,30 @@ func _water_motion(body: Node3D, at: Vector3, velocity: Vector3, speed: float, w
 	Sounds.fade_loop(_dive, sqrt(strength * depth), delta / 0.22)
 
 
+func _sliding_power(slime: SoftBody3D, sample: Dictionary, delta: float) -> float:
+	# Static friction cancels elastic corrections within each substep. Limit
+	# audible power by tangential travel left after all constraints have run.
+	var normal: Vector3 = sample.floor_support.normalized()
+	if normal == Vector3.ZERO or sample.floor_work <= 0.0:
+		return 0.0
+	var points: PackedVector3Array = slime.body_surface_points()
+	var previous: PackedVector3Array = slime.body_surface_points(true)
+	if points.size() != previous.size():
+		return 0.0
+	var bottom := INF
+	for point in points:
+		bottom = minf(bottom, point.dot(normal))
+	var limit: float = bottom + slime.ground_contact_margin
+	var travel := 0.0
+	var count := 0
+	for i in points.size():
+		if points[i].dot(normal) <= limit:
+			travel += (points[i] - previous[i]).slide(normal).length()
+			count += 1
+	var work := minf(sample.floor_work, sample.floor_usage * travel / maxi(count, 1))
+	return work / (delta * slime.total_mass)
+
+
 func _gel_motion(slime: SoftBody3D, at: Vector3, wet: bool, delta: float) -> float:
 	var sample: Dictionary = slime.motion_sample
 	_patch_wait = maxf(_patch_wait - delta, 0.0)
@@ -253,7 +311,7 @@ func _gel_motion(slime: SoftBody3D, at: Vector3, wet: bool, delta: float) -> flo
 		return 0.0
 
 	# Power per kilogram. A loaded or enlarged body has more contact mass.
-	var slip: float = sample.floor_work / (delta * slime.total_mass)
+	var slip := _sliding_power(slime, sample, delta)
 	var strain := smoothstep(0.13, 0.8, sample.strain_rate)
 	var friction := sqrt(clampf((slip - 0.045) / 6.0, 0.0, 1.0))
 	var pitch := 0.77 + 0.32 * friction + 0.21 * strain
@@ -314,6 +372,8 @@ func _water_transition(at: Vector3, velocity: Vector3, speed: float, wet: bool, 
 
 
 func _physics_process(delta: float) -> void:
+	if _voices:
+		_listen(delta)
 	var body: Node3D = _player.body
 	var at: Vector3 = body.body_center()
 	var velocity: Vector3 = body.body_velocity()
@@ -351,7 +411,7 @@ func _physics_process(delta: float) -> void:
 		var distance: float = _bag.terrain.coast_distance(point)
 		var shore := _surf_strength(at, distance)
 		Sounds.fade_loop(_surf, shore, delta / 0.8)
-		_shore_audio.advance(_bag.terrain, at, _bag.water.level, delta)
+		_shore_audio.advance(_bag.terrain, at, _bag.water.level, delta, distance)
 		if not _landscape:
 			_landscape = _bag.terrain.get_node("SurvivalLandscape")
 		var weather: Node = _bag.terrain.weather

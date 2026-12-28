@@ -17,7 +17,9 @@ if (rest->mSlimeCage) {
 	sample.slip_loss = state.slip_loss;
 	sample.particles = int(motion.GetVertices().size());
 	sample.cells = int(rest->mVolumeConstraints.size());
-	sample.fem_cells = int(motion.mSlimePlayer.elements.size());
+	sample.fem_cells = int(motion.mSlimePlayer.fem_cells);
+	sample.fem_batches = int(motion.mSlimePlayer.batches.size());
+	sample.fem_checks = motion.mSlimePlayer.fem_checks;
 	sample.edges = int(rest->mEdgeConstraints.size());
 	sample.target_height = state.height;
 	JPH::Vec3 momentum = JPH::Vec3::sZero();
@@ -85,6 +87,8 @@ if (rest->mSlimeCage) {
 				player.width != drive.width || player.height != drive.height || player.rest_height != drive.rest_height ||
 				player.shear != drive.shear || player.belly != drive.belly || player.rear != drive.rear ||
 				player.belly_start != drive.belly_start) {
+			auto &timing = motion.mSlimeTiming;
+			const uint64_t start = SlimeTiming::now();
 			player.side = side;
 			player.shear_direction = shear_direction;
 			player.belly_up = belly_up;
@@ -163,27 +167,102 @@ if (rest->mSlimeCage) {
 				for (auto &target : targets)
 					target -= shift;
 			}
+			uint64_t mark = SlimeTiming::now();
+			timing.shape = mark - start;
 			// Rebuild the inverse rest matrices only when the active shape changes.
 			// Optimize has already placed the cells in their final solver order.
 			if (!rest->mSlimeBoundary.empty()) {
-				player.elements.resize(rest->mVolumeConstraints.size());
-				for (size_t i = 0; i < player.elements.size(); ++i) {
-					auto &e = player.elements[i];
-					const auto *id = rest->mVolumeConstraints[i].mVertex;
-					const auto a = targets[id[1]] - targets[id[0]];
-					const auto b = targets[id[2]] - targets[id[0]];
-					const auto c = targets[id[3]] - targets[id[0]];
-					const float inv_det = 1.0f / a.Dot(b.Cross(c));
-					e.grad[0] = b.Cross(c) * inv_det;
-					e.grad[1] = c.Cross(a) * inv_det;
-					e.grad[2] = a.Cross(b) * inv_det;
+				if (player.batches.empty()) {
+					player.verify_fem = drive.verify_fem;
+					// Prioritize long dependency chains so the last few packets
+					// don't end up serving only one lane. Every shared particle
+					// gives a strict depth difference in original Jolt order.
+					const auto &cells = rest->mVolumeConstraints;
+					const unsigned count = unsigned(cells.size());
+					JPH::Array<unsigned> depth(targets.size(), 0);
+					JPH::Array<unsigned> head(count + 1, count), sibling(count);
+					unsigned longest = 0;
+					for (unsigned i = count; i-- > 0;) {
+						unsigned rank = 0;
+						for (auto id : cells[i].mVertex)
+							rank = MAX(rank, depth[id]);
+						++rank;
+						for (auto id : cells[i].mVertex)
+							depth[id] = rank;
+						sibling[i] = head[rank];
+						head[rank] = i;
+						longest = MAX(longest, rank);
+					}
+					JPH::Array<unsigned> next(targets.size(), 0);
+					JPH::Array<unsigned> used;
+					player.particles.resize(targets.size());
+					player.batches.reserve((count + 3) / 4);
+					unsigned first_open = 0;
+					for (unsigned rank = longest; rank > 0; --rank) {
+						for (unsigned i = head[rank]; i != count; i = sibling[i]) {
+							const auto &cell = cells[i];
+							unsigned batch = first_open;
+							for (auto id : cell.mVertex)
+								batch = MAX(batch, next[id]);
+							while (batch < used.size() && used[batch] == 4)
+								++batch;
+							if (batch == used.size()) {
+								used.push_back(0);
+								player.batches.emplace_back();
+							}
+							for (auto id : cell.mVertex)
+								next[id] = batch + 1;
+							auto &packet = player.batches[batch];
+							const unsigned lane = used[batch]++;
+							++player.fem_cells;
+							for (int j = 0; j < 4; ++j)
+								packet.id[j][lane] = cell.mVertex[j];
+							packet.volume[lane] = cell.mSixRestVolume / 6.0f;
+							packet.min_six[lane] = 0.2f * cell.mSixRestVolume;
+							while (first_open < used.size() && used[first_open] == 4)
+								++first_open;
+						}
+					}
+					// Pad with lane zero. The solver scatters absolute positions, so
+					// duplicate lanes write identical results without adding twice.
+					for (size_t i = 0; i < used.size(); ++i) {
+						auto &packet = player.batches[i];
+						for (unsigned lane = used[i]; lane < 4; ++lane) {
+							for (int j = 0; j < 4; ++j)
+								packet.id[j][lane] = packet.id[j][0];
+							packet.volume[lane] = packet.volume[0];
+							packet.min_six[lane] = packet.min_six[0];
+						}
+					}
+					const uint64_t built = SlimeTiming::now();
+					timing.batching = built - mark;
+					mark = built;
+				}
+				for (auto &packet : player.batches) {
+					for (unsigned lane = 0; lane < 4; ++lane) {
+						const auto x = targets[packet.id[0][lane]];
+						const auto a = targets[packet.id[1][lane]] - x;
+						const auto b = targets[packet.id[2][lane]] - x;
+						const auto c = targets[packet.id[3][lane]] - x;
+						const auto bc = b.Cross(c);
+						const float inv_det = 1.0f / a.Dot(bc);
+						const JPH::Vec3 rows[] = { bc * inv_det, c.Cross(a) * inv_det, a.Cross(b) * inv_det };
+						for (int j = 0; j < 3; ++j)
+							for (int k = 0; k < 3; ++k)
+								packet.grad[j][k][lane] = rows[j][k];
+					}
 				}
 			}
+			const uint64_t edge_start = SlimeTiming::now();
+			timing.gradients = edge_start - mark;
 			// For FEM these lengths are actuator diagnostics and broad-phase hints only.
 			if (state.edges.empty())
 				state.edges = rest->mEdgeConstraints;
 			for (auto &edge : state.edges)
 				edge.mRestLength = (targets[edge.mVertex[0]] - targets[edge.mVertex[1]]).Length();
+			const uint64_t end = SlimeTiming::now();
+			timing.edges = end - edge_start;
+			timing.targets = end - start;
 		}
 	} else if (state.height != height || state.softness != softness) {
 		const uint64_t start = SlimeTiming::now();

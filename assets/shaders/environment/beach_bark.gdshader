@@ -8,7 +8,9 @@ uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rain_sheen = 0.0;
 uniform float roughness_dry = 0.95;
 uniform float roughness_wet = 0.62;
+#ifdef SHORE_MIRROR_CLIP
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
+#endif
 
 varying flat float condition;
 varying float fire_progress;
@@ -75,6 +77,7 @@ void vertex() {
 	float segment = clamp(0.5 + VERTEX.y * 1.8, 0.0, 3.0);
 	fire_progress = smoothstep(0.0, 1.0, INSTANCE_CUSTOM.w - abs(segment + INSTANCE_CUSTOM.z));
 	if (weather_submerged < 0.5 && condition < 2.5) {
+		VERTEX += trunk_recoil(MODEL_MATRIX, VERTEX);
 		VERTEX += wind_offset(MODEL_MATRIX, VERTEX, bark_weight(VERTEX.y),
 				wind_response, wind_stiffness);
 	}
@@ -82,9 +85,11 @@ void vertex() {
 
 void fragment() {
 	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SHORE_MIRROR_CLIP
 	if (outside_shore_mirror(CAMERA_VISIBLE_LAYERS, p.y)) {
 		discard;
 	}
+#endif
 	vec3 fibre = texture(grain, UV).rgb;
 	float tone = mix(1.0, fibre.b * 1.53, COLOR.a);
 	if (UV2.x > 3.5) {

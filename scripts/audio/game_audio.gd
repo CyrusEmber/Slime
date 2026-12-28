@@ -195,6 +195,16 @@ func play_ui(parent: Node, id: String) -> void:
 	sound.play()
 
 
+## Only background sources with fixed positions opt in. No camera visibility test.
+const AMBIENT_EVENTS := ["sprout", "ripe", "delivery", "grind", "tree_fall", "ceramic"]
+
+
+func _ambient(sound: AudioStreamPlayer3D) -> void:
+	var runtime := preload("res://scripts/activity/runtime.gd").find(sound)
+	if not runtime or not runtime.voices.register(sound):
+		sound.play()
+
+
 func play_at(parent: Node, id: String, at: Vector3, strength := 1.0) -> void:
 	var sound := voice(parent, id.to_pascal_case(), id)
 	sound.top_level = true
@@ -202,7 +212,10 @@ func play_at(parent: Node, id: String, at: Vector3, strength := 1.0) -> void:
 	sound.max_distance = 28.0
 	sound.volume_linear *= strength
 	sound.finished.connect(sound.queue_free)
-	sound.play()
+	if id in AMBIENT_EVENTS:
+		_ambient(sound)
+	else:
+		sound.play()
 
 
 ## The kiln and outpost hearth have permanent flames, even between interactions.
@@ -210,7 +223,8 @@ func hearth(parent: Node3D, offset: Vector3) -> void:
 	var sound := voice(parent, "Hearth", "campfire")
 	sound.position = offset
 	sound.max_distance = campfire_range
-	fade_loop(sound, 0.48, 1.0)
+	sound.volume_linear = db_to_linear(db("campfire")) * 0.48
+	_ambient(sound)
 
 
 ## Track the fuel state separately from playback, including fades and live replacements.
@@ -228,16 +242,23 @@ func fire_loop(sound: AudioStreamPlayer3D, at: Vector3, strength: float, delta: 
 
 
 ## Shared by spatial mono loops and the stereo surf bed. Fade in linear amplitude.
-func fade_loop(sound: Node, strength: float, step: float) -> void:
+func fade_loop(sound: Node, strength: float, step: float, ambient := false) -> void:
 	if not sound.stream:
 		return
 	var gain := db_to_linear(sound.get_meta(&"mix_db"))
 	var level := move_toward(sound.volume_linear, gain * strength, gain * step)
-	if level <= 0.0:
-		if sound.playing:
+	const Voices := preload("res://scripts/audio/virtual_voices.gd")
+	# A dB round trip can leave ~3e-8 after a complete fade.
+	if level <= 0.0 or (ambient and strength <= 0.0 and is_zero_approx(level)):
+		if ambient and sound.has_meta(Voices.KEY):
+			sound.get_meta(Voices.KEY).stop(sound)
+		elif sound.playing:
 			sound.stop()
 		sound.volume_linear = 0.0
 		return
 	sound.volume_linear = level
 	if not sound.playing:
-		sound.play()
+		if not ambient:
+			sound.play()
+		elif not sound.has_meta(Voices.KEY):
+			_ambient(sound)

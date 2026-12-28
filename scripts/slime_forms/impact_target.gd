@@ -11,12 +11,17 @@ var walk_velocity := Vector3.ZERO
 var recoil := Vector3.ZERO
 var _solid := StaticBody3D.new()
 var _collider := CollisionShape3D.new()
+var _hurtbox: CollisionShape3D
+var _standing: Transform3D
+var _lying := false
 
 
 func add_solid(hitbox: CollisionShape3D, mass: float, surface: StringName = &"hard") -> void:
 	set_meta(&"impact_material", surface)
 	_solid.set_meta(&"impact_material", surface)
 	# Hit stop suspends animation and recoil, never contact queries.
+	_hurtbox = hitbox
+	_standing = hitbox.transform
 	disable_mode = DISABLE_MODE_KEEP_ACTIVE
 	_solid.disable_mode = DISABLE_MODE_KEEP_ACTIVE
 	mass_kg = mass
@@ -28,6 +33,15 @@ func add_solid(hitbox: CollisionShape3D, mass: float, surface: StringName = &"ha
 	_solid.add_child(_collider)
 	add_child(_solid)
 	set_physics_process(false)
+
+
+## Only the attack area follows the visual onto the mattress. Keep the
+## path anchor at the bedside for the return trip and leave the aisle clear.
+func pose_hurtbox(asleep: bool, bed := Transform3D.IDENTITY) -> void:
+	if _lying == asleep:
+		return
+	_lying = asleep
+	_hurtbox.transform = transform.affine_inverse() * bed * _standing if asleep else _standing
 
 
 func set_solid(active: bool) -> void:

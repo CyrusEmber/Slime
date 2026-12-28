@@ -10,6 +10,7 @@ const PIGMENT := {"oak": Color(0.57, 0.67, 0.31), "pine": Color("637b43"), "cypr
 
 var _rng := RandomNumberGenerator.new()
 var _surfaces: Array[SurfaceTool] = []
+var _heights := PackedFloat32Array()
 var _bounds: AABB
 var _species: String
 var _card_scale: float
@@ -73,13 +74,30 @@ func build(source: ArrayMesh, species: String, seed_value: int, shape: Dictionar
 		else:
 			_cypress(tips)
 	var result: Array[ArrayMesh] = []
-	for st in _surfaces:
+	# Draw upper sprays first for the sun and elevated cameras. Only the
+	# index order changes. Coarser tiers still sample the original vertices.
+	var order: Array[int] = []
+	order.assign(range(_heights.size()))
+	order.sort_custom(_higher)
+	for level in _surfaces.size():
+		var st := _surfaces[level]
+		var stride := 1 << (2 * level)
+		for card in order:
+			if card % stride != 0:
+				continue
+			var first := 4 * (card / stride)
+			for corner in [0, 1, 2, 0, 2, 3]:
+				st.add_index(first + corner)
 		var mesh := st.commit()
 		mesh.set_meta(&"placement_bounds", _bounds)
 		result.append(mesh)
 	if source.has_meta(&"woodland_sprays"):
 		result[0].set_meta(&"woodland_sprays", true)
 	return result
+
+
+func _higher(a: int, b: int) -> bool:
+	return a < b if _heights[a] == _heights[b] else _heights[a] > _heights[b]
 
 
 func _oak(tips: PackedVector3Array) -> bool:
@@ -197,13 +215,13 @@ func _card(mid: Vector3, center: Vector3, size: Vector3, normal: Vector3, factor
 	along = along.normalized()
 	var across := along.cross(Vector3.UP).normalized().rotated(along, _rng.randf_range(-1.3, 1.3))
 	var local := (mid - center) / (size * size)
+	_heights.append(mid.y)
 	for level in 3:
 		var stride := 1 << (2 * level)
 		if _index % stride != 0:
 			continue
 		var st := _surfaces[level]
 		var scale: float = width * [1.0, 1.66, 2.68][level]
-		var first := 4 * (_index / stride)
 		st.set_custom(0, Color(mid.x, mid.y, mid.z, scale))
 		st.set_normal(normal)
 		st.set_uv2(Vector2(4, tile))
@@ -215,6 +233,4 @@ func _card(mid: Vector3, center: Vector3, size: Vector3, normal: Vector3, factor
 			st.set_color(tint)
 			st.set_uv(uv)
 			st.add_vertex(mid + delta * scale)
-		for corner in [0, 1, 2, 0, 2, 3]:
-			st.add_index(first + corner)
 	_index += 1

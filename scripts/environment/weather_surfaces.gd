@@ -1,8 +1,12 @@
 extends RefCounted
 
 ## Fixed ground samples are shared by material. A live owner keeps its own local sample.
+const Survival := preload("res://scripts/environment/survival_finish.gd")
+const SimplePickup := preload("res://assets/shaders/pickup_light.gdshader")
 const Exposure := preload("res://scripts/environment/weather_exposure.gd")
+const Queries := preload("res://scripts/activity/physics_batch.gd")
 const MaterialLibrary := preload("res://scripts/materials/material_library.gd")
+const Cards := preload("res://scripts/render/crown_impostors.gd")
 const RAIN_GAIN := 0.72
 const SNOW_GAIN := 0.38
 const MELT_WATER := 0.78
@@ -10,6 +14,7 @@ const REFERENCE_DRY := 0.075
 const SHEEN_SECONDS := 0.6
 
 enum Location { COVERED, OPEN, SUBMERGED }
+enum Settled { CHANGING, DRY, SATURATED }
 
 class Deposit:
 	var wet := 0.0
@@ -38,6 +43,14 @@ class Deposit:
 		retention = capacity
 
 	func advance(air: Dictionary, dt: float) -> void:
+		if Queries.simulation:
+			var result: PackedFloat64Array = Queries.simulation.weather_deposit(air, dt, exposed,
+					wet, snow, liquid_only, absorbed, retention, dry_rate, capacity, slides_off)
+			wet = result[0]
+			snow = result[1]
+			liquid_only = result[2]
+			absorbed = result[3]
+			return
 		var liquid := float(air.rain) if exposed else 0.0
 		var flakes := float(air.snow) if exposed else 0.0
 		var drying := dt
@@ -71,6 +84,14 @@ class Deposit:
 		else:
 			snow = retention * value
 
+	func equilibrium() -> Settled:
+		if snow == 0.0:
+			if wet == 0.0 and liquid_only == 0.0 and absorbed == 0.0:
+				return Settled.DRY
+			if wet == 1.0 and liquid_only == 1.0 and absorbed == capacity:
+				return Settled.SATURATED
+		return Settled.CHANGING
+
 	func sample() -> Vector2:
 		return Vector2(wet, snow)
 
@@ -82,6 +103,15 @@ class Deposit:
 
 	func save() -> Array:
 		return [wet, snow, liquid_only, absorbed]
+
+
+## Store both published channels with their sample. Avoid creating string keys
+## or looking up the same material twice per tick while rain is changing.
+class Ground extends Deposit:
+	var last := Vector3(-1, -1, -1)
+	var last_free := -1.0
+	var responds_to_sheen := false
+	var vegetation := false
 
 
 ## Keep imported skinning materials, maps and transparent gel passes intact.
@@ -110,23 +140,34 @@ class Mobile extends Deposit:
 	var history_id: int
 	var meshes: Array[GeometryInstance3D] = []
 	var height := 0.0
+	var pickup_mesh: MeshInstance3D
+	var uses_center := false
+	var uses_water_level := false
+	var shelter_at := Vector3.INF
+	var shelter_map: Exposure
+	var open_sky := false
 	var last := Vector4(-1, -1, -1, -1)
 	var last_free := -1.0
+	var settled := Settled.CHANGING
 	# One transform and one exposure sample, even on a mixed-material assembly.
 	var layers: Dictionary[String, Mobile] = {}
 	var materials: Array[ShaderMaterial] = []
 
 	func position() -> Vector3:
-		var point: Vector3 = owner.body_center() if owner.has_method("body_center") else owner.global_position
+		if pickup_mesh:
+			return pickup_mesh.global_position
+		var point: Vector3 = owner.body_center() if uses_center else owner.global_position
 		return point + Vector3.UP * height
 
 	func advance(air: Dictionary, dt: float) -> void:
+		settled = Settled.CHANGING
 		super(air, dt)
 		for id in layers:
 			layers[id].exposed = exposed
 			layers[id].advance(air, dt)
 
 	func inspect(key: String, value: float) -> void:
+		settled = Settled.CHANGING
 		super(key, value)
 		for id in layers:
 			layers[id].inspect(key, value)
@@ -141,14 +182,19 @@ class Mobile extends Deposit:
 		return data
 
 	func restore(value: Array) -> void:
+		settled = Settled.CHANGING
 		super(value)
 		for id in layers:
 			layers[id].restore(value[4][id] if value.size() > 4 else [0.0, 0.0, 0.0])
 
 	func publish() -> void:
+		settled = equilibrium()
 		for id in layers:
-			layers[id].exposed = exposed
-			layers[id].publish()
+			var layer := layers[id]
+			layer.exposed = exposed
+			layer.publish()
+			if layer.settled != settled:
+				settled = Settled.CHANGING
 		var value := Vector4(wet, snow, float(exposed), liquid_only)
 		if last == value and last_free == free_water():
 			return
@@ -168,12 +214,15 @@ class Mobile extends Deposit:
 						mesh.set_instance_shader_parameter(&"mobile_water", last_free)
 
 
+var _host: Node3D
+var _pickup_materials := {}
+# Includes paused inventory. Only moving participates in ticks, inspection and replay.
+var _pickups: Dictionary[int, Mobile] = {}
 var exposure := Exposure.new()
-var fixed: Dictionary[String, Deposit] = {}
+var fixed: Dictionary[String, Ground] = {}
 var moving: Dictionary[int, Mobile] = {}
 var reference := Deposit.new(REFERENCE_DRY)
 var _library: MaterialLibrary
-var _previous := {}
 var _session: Node
 var _water_level := 0.0
 var _contacts: Node
@@ -182,9 +231,14 @@ var _writing := false
 var _rebuilding: Mobile
 var sheen := 0.0
 var _previous_sheen := -1.0
+# Sleep only after the final dry or fully saturated sample reaches the renderer.
+# Recovery uses the actual deposits, including slower-drying fabric layers.
+var incremental := OS.get_environment("SLIME_SURFACE_IDLE") != "0"
+var _fixed_settled := Settled.CHANGING
 
 
 func setup(island: Node3D, state: RefCounted) -> void:
+	_fixed_settled = Settled.CHANGING
 	_state = state
 	_water_level = island._environment_settings.water.level
 	_contacts = island.get_node_or_null("Ripples")
@@ -198,29 +252,36 @@ func setup(island: Node3D, state: RefCounted) -> void:
 		for part in roof.find_children("*", "MeshInstance3D", true, false):
 			boxes.append(part.global_transform * part.get_aabb())
 		set_cover(boxes, island)
+	_host = island
+	island.set_meta(Survival.SERVICE, self)
+	island.get_tree().node_added.connect(_added)
+	for node in island.get_tree().get_nodes_in_group(Survival.GROUP):
+		_added(node)
 	reference.wet = state.wetness
 	for id in _library.responses:
-		if id in ["armor_metal", "armor_cloth", "armor_leather", "slime_gel", "slime_rock", "island_wood"]:
+		if id in ["armor_metal", "armor_cloth", "armor_leather", "slime_gel", "slime_rock", "island_wood",
+				"animal_coat", "pickup_body"]:
 			continue
 		var profile: Dictionary = _library.responses[id]
-		fixed[id] = Deposit.new(profile.drying_rate, state.wetness, profile.snow_retention)
-		fixed[id].configure_absorption(profile.absorption)
+		var sample := Ground.new(profile.drying_rate, state.wetness, profile.snow_retention)
+		sample.configure_absorption(profile.absorption)
+		sample.responds_to_sheen = id in ["beach_sedge", "beach_frond", "beach_bark"]
+		# Only shared fixed plants. Mobile receivers have independent deposits.
+		sample.vegetation = id in ["beach_frond", "beach_sedge", "valley_meadow"]
+		fixed[id] = sample
 	if plants:
 		plants.set_exposure(exposure)
 		var player: Node = island.course.player_state
 		player.rebuilding_body.connect(_preserve_body)
 		player.form_changed.connect(_body_changed)
 		_body_changed(player.form_id, player.body)
-		_bind_knight(island.get_node("WestTerrace/Hero1"))
+		if island.pilgrim_armor:
+			_bind_knight(island.get_node("WestTerrace/Hero1"))
 		if island.course.colony:
 			var colony: Node = island.course.colony
 			colony.resident_added.connect(_bind_companion)
 			for child in colony.residents:
 				_bind_companion(child)
-		var village := island.get_node_or_null("WestTerrace/Outpost")
-		if village:
-			for person in village.people:
-				_bind_resident(person.body)
 		_bind_course(island)
 
 
@@ -237,7 +298,90 @@ func set_cover(boxes: Array[AABB], island: Node3D = null) -> void:
 		exposure.bind(_library.get_material(id))
 
 
+func _added(node: Node) -> void:
+	if node.has_meta(Survival.GROUP) and _host.is_ancestor_of(node):
+		bind_survival(node)
+
+
+func bind_survival(node: Node3D) -> void:
+	var id: String = node.get_meta(Survival.GROUP)
+	if not _library.has_material(id):
+		return
+	if id == "armor_cloth":
+		_bind_resident(node)
+	elif id == "animal_coat":
+		var coat := _register_profile(node, node.get_meta(&"coat_height"), id)
+		coat.slides_off = true
+		var material := _library.get_material(id).duplicate() as ShaderMaterial
+		coat.materials.append(material)
+		for part in node.find_children("*", "MeshInstance3D", true, false):
+			part.material_override = material
+			coat.meshes.append(part)
+		coat.publish()
+	elif id == "pickup_body":
+		var visual := node as MeshInstance3D
+		if not visual:
+			visual = node.get_child(1) as MeshInstance3D
+		var source := visual.mesh.surface_get_material(0)
+		if not _pickup_materials.has(source):
+			var skin: ShaderMaterial
+			if source is StandardMaterial3D:
+				skin = ShaderMaterial.new()
+				skin.shader = SimplePickup
+				skin.set_shader_parameter("pigment", source.albedo_color)
+				skin.set_shader_parameter("use_vertex_tint", source.vertex_color_use_as_albedo)
+				skin.set_shader_parameter("glint_enabled", false)
+			else:
+				skin = source.duplicate()
+				skin.shader = preload("res://scripts/slime_forms/pickup_light.gd").mobile_harvest
+			_library.apply_response(skin, id)
+			_pickup_materials[source] = skin
+		# Keep the override slot free for the near glint and refraction passes.
+		visual.set_surface_override_material(0, _pickup_materials[source])
+		var key := node.get_instance_id()
+		if _pickups.has(key):
+			return
+		var item := _register_profile(node, 0.0, id)
+		item.pickup_mesh = visual
+		item.meshes.append(visual)
+		_pickups[key] = item
+		node.visibility_changed.connect(_pickup_visibility.bind(key))
+		if visual.is_inside_tree():
+			_pickup_visibility(key)
+		else:
+			visual.tree_entered.connect(_pickup_visibility.bind(key), CONNECT_ONE_SHOT)
+	elif id == "harvest":
+		node.material_override = _library.get_material(id)
+	else:
+		node.material_override = _library.get_material(id)
+		node.set_instance_shader_parameter(&"weather_tint", node.get_meta(&"finish_tint"))
+
+
+func _pickup_visibility(key: int) -> void:
+	var item := _pickups.get(key) as Mobile
+	if not item:
+		return
+	if not item.owner.is_visible_in_tree():
+		moving.erase(key)
+		item.shelter_map = null
+		return
+	moving[key] = item
+	var location := _location(item)
+	item.exposed = location == Location.OPEN
+	if location == Location.SUBMERGED and not _state.held:
+		item.inspect("cover", 0.0)
+	item.publish()
+
+
 func close() -> void:
+	if is_instance_valid(_host):
+		_host.remove_meta(Survival.SERVICE)
+		if _host.is_inside_tree() and _host.get_tree().node_added.is_connected(_added):
+			_host.get_tree().node_added.disconnect(_added)
+	for key in _pickups:
+		_pickups[key].owner.visibility_changed.disconnect(_pickup_visibility.bind(key))
+	_pickups.clear()
+	_pickup_materials.clear()
 	if is_instance_valid(_session) and _session.inspected.is_connected(_inspect_wetness):
 		_session.inspected.disconnect(_inspect_wetness)
 	moving.clear()
@@ -247,6 +391,8 @@ func register(owner: Node3D, sample_height: float, drying_rate: float) -> Mobile
 	var id := owner.get_instance_id()
 	var receiver := Mobile.new(drying_rate)
 	receiver.owner = owner
+	receiver.uses_center = owner.has_method(&"body_center")
+	receiver.uses_water_level = owner.has_method(&"weather_water_level")
 	receiver.history_id = id
 	receiver.height = sample_height
 	receiver.exposed = _location(receiver) == Location.OPEN
@@ -256,6 +402,9 @@ func register(owner: Node3D, sample_height: float, drying_rate: float) -> Mobile
 
 
 func _remove(id: int) -> void:
+	if _pickups.has(id):
+		_pickups[id].owner.visibility_changed.disconnect(_pickup_visibility.bind(id))
+		_pickups.erase(id)
 	moving.erase(id)
 
 
@@ -447,6 +596,7 @@ func _knight_visual(knight: Node3D, receiver: Mobile) -> void:
 			shared[original] = surface
 			var layer: Mobile = receiver.layers.get(id, receiver)
 			layer.materials.append(surface)
+		preload("res://scripts/render/armor_batch.gd").combine(piece, receiver.materials)
 	receiver.publish()
 
 
@@ -499,6 +649,7 @@ func _inspect_wetness(value: float) -> void:
 
 
 func inspect(key: String, value: float) -> void:
+	_fixed_settled = Settled.CHANGING
 	reference.inspect(key, value)
 	_state.set(key, value)
 	for sample in fixed.values():
@@ -511,15 +662,22 @@ func inspect(key: String, value: float) -> void:
 func _location(receiver: Mobile) -> Location:
 	var point := receiver.position()
 	var level := _water_level
-	# Use the body's existing observation. A new Crest query would affect the solver's probes.
-	if receiver.owner.has_method("weather_water_level"):
-		level = receiver.owner.weather_water_level()
-	elif _contacts and _contacts.wet and is_instance_valid(_contacts.target) and (
-			receiver.owner == _contacts.target or receiver.owner.is_ancestor_of(_contacts.target)):
-		level += _contacts.lift
+	# Waves can move even when the receiver is still. Keep the body's
+	# existing water observation independent of the static roof lookup.
+	if not receiver.pickup_mesh:
+		if receiver.uses_water_level:
+			level = receiver.owner.weather_water_level()
+		elif _contacts and _contacts.wet and is_instance_valid(_contacts.target) and (
+				receiver.owner == _contacts.target or receiver.owner.is_ancestor_of(_contacts.target)):
+			level += _contacts.lift
 	if point.y <= level:
 		return Location.SUBMERGED
-	return Location.OPEN if exposure.exposed(point) else Location.COVERED
+	# position() includes pickup socket offsets. set_cover replaces the map.
+	if receiver.shelter_map != exposure or receiver.shelter_at != point:
+		receiver.shelter_map = exposure
+		receiver.shelter_at = point
+		receiver.open_sky = exposure.exposed(point)
+	return Location.OPEN if receiver.open_sky else Location.COVERED
 
 
 func sample_exposure() -> Dictionary:
@@ -531,13 +689,42 @@ func sample_exposure() -> Dictionary:
 
 ## Hold stops accumulation and drying, but the player can still walk under a roof.
 func refresh_exposure(recorded := {}) -> void:
-	for id in moving:
-		var receiver := moving[id]
-		var key := receiver.history_id
-		var location: Location = recorded[key] if recorded.has(key) else _location(receiver)
+	_update_moving(recorded, 0.0, Settled.CHANGING)
+
+
+func _update_moving(recorded: Dictionary, delta: float, goal: Settled) -> void:
+	var replay := not recorded.is_empty()
+	var stable := incremental and not replay and goal != Settled.CHANGING
+	var contact: bool = is_instance_valid(_contacts) and _contacts.wet
+	var receivers: Array = moving.values()
+	if stable and Queries.simulation:
+		receivers = Queries.simulation.weather_active(receivers, exposure, _water_level, goal, contact)
+		stable = false
+	for receiver: Mobile in receivers:
+		# A settled surface above water can reuse its exact roof sample. Read
+		# the live socket even for sleeping bodies. Replay may have changed exposure.
+		if stable and receiver.settled == (goal if receiver.exposed else Settled.DRY) \
+				and receiver.shelter_map == exposure and receiver.open_sky == receiver.exposed \
+				and receiver.shelter_at.y > _water_level:
+			if receiver.pickup_mesh:
+				if receiver.pickup_mesh.global_position == receiver.shelter_at:
+					continue
+			elif not contact and not receiver.uses_water_level and not receiver.uses_center \
+					and receiver.owner.global_position + Vector3.UP * receiver.height == receiver.shelter_at:
+				continue
+		var location: Location
+		if replay and recorded.has(receiver.history_id):
+			location = recorded[receiver.history_id]
+		else:
+			location = _location(receiver)
 		receiver.exposed = location == Location.OPEN
-		if location == Location.SUBMERGED and not _state.held:
+		if location == Location.SUBMERGED and not _state.held and (
+				not incremental or receiver.settled == Settled.CHANGING):
 			receiver.inspect("cover", 0.0)
+		if delta > 0.0:
+			var local_goal := goal if receiver.exposed else Settled.DRY
+			if not incremental or local_goal == Settled.CHANGING or receiver.settled != local_goal:
+				receiver.advance(_state.air, delta)
 
 
 func advance(delta: float, recorded_exposure := {}) -> void:
@@ -548,11 +735,16 @@ func advance(delta: float, recorded_exposure := {}) -> void:
 	sheen = move_toward(sheen, target, delta / (SHEEN_SECONDS if target > 0.0 else 6.0))
 	_state.wetness = reference.wet
 	_state.cover = reference.snow
-	for id in fixed:
-		fixed[id].advance(_state.air, delta)
-	refresh_exposure(recorded_exposure)
-	for id in moving:
-		moving[id].advance(_state.air, delta)
+	# A settled surface can only stay still under matching precipitation.
+	var goal := Settled.CHANGING
+	if incremental and float(_state.air.snow) == 0.0:
+		goal = Settled.SATURATED if target > 0.0 else Settled.DRY
+	if goal == Settled.CHANGING or _fixed_settled != goal:
+		_fixed_settled = Settled.CHANGING
+		for id in fixed:
+			fixed[id].advance(_state.air, delta)
+	# Even a dry receiver can move under a roof or cross the water line.
+	_update_moving(recorded_exposure, delta, goal)
 
 
 func publish() -> void:
@@ -560,20 +752,46 @@ func publish() -> void:
 		_writing = true
 		_session.set_wetness(reference.wet)
 		_writing = false
-	for id in fixed:
-		var value := Vector3(fixed[id].wet, fixed[id].snow, fixed[id].liquid_only)
-		var free := fixed[id].free_water()
-		if _previous.get(id + "_free") != free:
-			_library.get_material(id).set_shader_parameter("surface_water", free)
-			_previous[id + "_free"] = free
-		if _previous.get(id) != value:
-			_library.get_material(id).set_shader_parameter("weather_history", value)
-			_previous[id] = value
-		if sheen != _previous_sheen and id in ["beach_sedge", "beach_frond", "beach_bark"]:
-			_library.get_material(id).set_shader_parameter("rain_sheen", sheen)
-	_previous_sheen = sheen
+	if not incremental or _fixed_settled == Settled.CHANGING or sheen != _previous_sheen:
+		_publish_fixed()
 	for id in moving:
-		moving[id].publish()
+		var receiver := moving[id]
+		if not incremental or receiver.settled == Settled.CHANGING or receiver.last.z != float(receiver.exposed):
+			receiver.publish()
+
+
+func _publish_fixed() -> void:
+	var first := true
+	var sheen_changed := sheen != _previous_sheen
+	for id in fixed:
+		var sample := fixed[id]
+		if first:
+			_fixed_settled = sample.equilibrium()
+			first = false
+		elif _fixed_settled != Settled.CHANGING and _fixed_settled != sample.equilibrium():
+			_fixed_settled = Settled.CHANGING
+		var value := Vector3(sample.wet, sample.snow, sample.liquid_only)
+		var free := sample.free_water()
+		var change_sheen := sheen_changed and sample.responds_to_sheen
+		if value == sample.last and free == sample.last_free and not change_sheen:
+			continue
+		var surface := _library.get_material(id)
+		if sample.vegetation:
+			var dry := sample.equilibrium() == Settled.DRY and (not sample.responds_to_sheen or sheen == 0.0)
+			var shader := _library.vegetation_shader(surface.shader, dry)
+			if shader != surface.shader:
+				surface.shader = shader
+		if free != sample.last_free:
+			surface.set_shader_parameter(&"surface_water", free)
+			sample.last_free = free
+		if value != sample.last:
+			surface.set_shader_parameter(&"weather_history", value)
+			if surface.has_meta(Cards.KEY):
+				surface.get_meta(Cards.KEY).uniform(&"weather_history", value)
+			sample.last = value
+		if change_sheen:
+			surface.set_shader_parameter(&"rain_sheen", sheen)
+	_previous_sheen = sheen
 
 
 func snapshot() -> Dictionary:
@@ -587,6 +805,7 @@ func snapshot() -> Dictionary:
 
 
 func restore(data: Dictionary) -> void:
+	_fixed_settled = Settled.CHANGING
 	sheen = data.sheen
 	reference.restore(data.reference)
 	for id in fixed:

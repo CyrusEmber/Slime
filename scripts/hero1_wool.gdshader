@@ -36,7 +36,7 @@ void fragment() {
 	float pigment = clamp(1.0 + (flax.b - 0.52) * 1.75, 0.24, 1.85);
 	vec3 dye = vec3(0.053, 0.0049, 0.0038) * pigment;
 	float lining = upper ? mix(0.008, 1.0, smoothstep(0.12, 0.96, COLOR.g)) : 1.0;
-	float cavity = upper ? COLOR.r : 1.0;
+	float cavity = upper ? clamp(COLOR.r, 0.0, 1.0) : 1.0;
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	if (hood) {
 		float hem = UV2.x;

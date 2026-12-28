@@ -8,9 +8,14 @@ uniform float snow_retention = 0.0;
 uniform float snow_slope = 90.0;
 uniform float wind_response = 0.0;
 uniform float wind_stiffness = 0.5;
+#ifdef FIXED_HARVEST
+const float weather_submerged = 0.0;
+const vec4 receiver_weather = vec4(-1.0);
+#else
 instance uniform float weather_submerged : instance_index(11) = 0.0;
 instance uniform vec4 receiver_weather : instance_index(12) = vec4(-1.0, 0.0, 0.0, 0.0);
 
+#endif
 #ifdef WEATHER_SOLID
 // A multi-surface assembly shares the treatment within one wearer.
 uniform vec4 wearer_weather = vec4(-1.0);

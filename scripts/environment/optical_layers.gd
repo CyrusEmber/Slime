@@ -5,9 +5,24 @@ const CAPACITY := 4
 const MAX_INPUTS := 32  # One visited bit per contributor.
 const GROUP := &"optical_layers"
 const AIR_GROUP := &"air_attachments"
+const LIT_AIR_GROUP := &"air_shadow_receivers"
 const AIR_MASK := 1 << 19
+# Keep the view warm for bobbing near the waterline. Ambient effects can
+# remain registered for the whole world, even when this view is dry.
+const AIR_IDLE_MS := 10000
+const AIR_WATERLINE_MS := 500
+const AIR_AWAY_MS := 1500
+const AIR_AWAY_SQ := 64.0 * 64.0
+const IDLE_SIZE := Vector2i(2, 2)  # Minimum target, never submitted for a draw.
+const WARM_SIZE := Vector2i(128, 72)
 var _air_view: SubViewport
 var _air_camera: Camera3D
+var _air_depth: RefCounted
+var _air_unlit := false
+var _allow_unlit := true
+var _release_idle := OS.get_environment("SLIME_AIR_RELEASE") != "0"
+var _keep_waterline := OS.get_environment("SLIME_AIR_WATERLINE") != "0"
+var _air_last_use := 0
 var overflow := 0
 var _data := PackedVector4Array()
 
@@ -43,9 +58,12 @@ static func register_lens(mesh: MeshInstance3D) -> bool:
 	return true
 
 
-static func register_air(geometry: GeometryInstance3D) -> void:
+## A receiver opts out only if its material never reads a shadow map.
+static func register_air(geometry: GeometryInstance3D, unshaded := false) -> void:
 	geometry.layers = AIR_MASK
 	geometry.add_to_group(AIR_GROUP)
+	if not unshaded:
+		geometry.add_to_group(LIT_AIR_GROUP)
 
 
 # Transparent attachments cannot be read from the opaque screen copy.
@@ -63,12 +81,43 @@ class ClearAir extends CompositorEffect:
 		rd.free_rid(framebuffer)
 
 
-func prepare_air(owner: Node, camera: Camera3D, surface: ShaderMaterial, wet_view: bool) -> void:
+func _air_cold(camera: Camera3D, near_waterline: bool) -> bool:
+	if not _release_idle or _air_view.size == IDLE_SIZE:
+		return false
+	var age := Time.get_ticks_msec() - _air_last_use
+	if age < AIR_AWAY_MS:
+		return false
+	if camera.get_camera_transform().origin.distance_squared_to(_air_camera.global_position) > AIR_AWAY_SQ:
+		return true
+	# Only a real submission resets the clock. Never extend a warmup or
+	# retain a mismatched target across a resolution change.
+	if age < AIR_IDLE_MS:
+		return false
+	return not (_keep_waterline and near_waterline and age < AIR_IDLE_MS + AIR_WATERLINE_MS
+			and _air_view.size != WARM_SIZE
+			and _air_view.size == Vector2i(camera.get_viewport().get_visible_rect().size))
+
+
+## One unpublished pass behind the loading screen. A real wet view always
+## takes priority, including when loading a save at the waterline.
+func warm_air(owner: Node, camera: Camera3D, surface: ShaderMaterial) -> bool:
+	if _air_view or not owner.get_tree().has_group(AIR_GROUP) or not camera \
+			or OS.get_environment("SLIME_AIR_WARMUP") == "0":
+		return false
+	_submit_air(owner, camera, surface, WARM_SIZE)
+	return true
+
+
+func prepare_air(owner: Node, camera: Camera3D, surface: ShaderMaterial, wet_view: bool,
+		near_waterline := false) -> void:
 	var active := false
-	var view := camera.get_camera_transform().affine_inverse()
 	if wet_view:
+		var view := camera.get_camera_transform().affine_inverse()
 		for effect: GeometryInstance3D in owner.get_tree().get_nodes_in_group(AIR_GROUP):
 			if effect.get_viewport() != camera.get_viewport() or not effect.is_visible_in_tree():
+				continue
+			if effect is MultiMeshInstance3D and effect.multimesh \
+					and (effect.multimesh.visible_instance_count == 0 or effect.multimesh.instance_count == 0):
 				continue
 			var center := view * effect.global_position
 			var extent := effect.global_basis.get_scale().abs().length()
@@ -77,13 +126,24 @@ func prepare_air(owner: Node, camera: Camera3D, surface: ShaderMaterial, wet_vie
 				break
 	surface.set_shader_parameter("air_active", active)
 	if not active:
-		# Reuse across wave crossings, release when the last source leaves.
 		if _air_view and not owner.get_tree().has_group(AIR_GROUP):
 			surface.set_shader_parameter("air_color", null)
+			_air_depth = null
 			_air_view.queue_free()
 			_air_camera = null
 			_air_view = null
+			_air_unlit = false
+		elif _air_view and _air_cold(camera, near_waterline):
+			# Drop the large unused buffers without changing camera identity or
+			# viewport order. Restore the full size before the next submission.
+			_air_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			_air_view.size = IDLE_SIZE
 		return
+	_submit_air(owner, camera, surface, Vector2i(camera.get_viewport().get_visible_rect().size))
+
+
+func _submit_air(owner: Node, camera: Camera3D, surface: ShaderMaterial, size: Vector2i) -> void:
+	_air_last_use = Time.get_ticks_msec()
 	if not _air_view:
 		_air_view = SubViewport.new()
 		_air_view.name = "TransmittedAttachments"
@@ -99,8 +159,21 @@ func prepare_air(owner: Node, camera: Camera3D, surface: ShaderMaterial, wet_vie
 		_air_camera.environment = Environment.new()
 		_air_camera.environment.background_mode = Environment.BG_COLOR
 		_air_view.add_child(_air_camera)
+		# Only this camera clears opaque colour before drawing transparent
+		# particles. Keep the ordinary path for screen readers and older builds.
+		if ClassDB.class_exists(&"SlimeAirView") and OS.get_environment("SLIME_AIR_DEPTH") != "0":
+			_air_depth = ClassDB.instantiate(&"SlimeAirView")
+			_allow_unlit = OS.get_environment("SLIME_AIR_SHADOWS") != "1"
+			_air_unlit = _allow_unlit and not owner.get_tree().has_group(LIT_AIR_GROUP)
+			_air_depth.set_viewport(_air_view.get_viewport_rid(), _air_unlit)
 		surface.set_shader_parameter("air_color", _air_view.get_texture())
-	_air_view.size = Vector2i(camera.get_viewport().get_visible_rect().size)
+	elif _air_depth and _allow_unlit:
+		var unlit := not owner.get_tree().has_group(LIT_AIR_GROUP)
+		if _air_unlit != unlit:
+			_air_unlit = unlit
+			_air_depth.set_viewport(_air_view.get_viewport_rid(), unlit)
+	if _air_view.size != size:
+		_air_view.size = size
 	_air_camera.keep_aspect = camera.keep_aspect
 	_air_camera.set_perspective(camera.fov, camera.near, camera.far)
 	_air_camera.global_transform = camera.get_camera_transform()

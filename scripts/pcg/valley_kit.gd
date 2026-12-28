@@ -14,6 +14,9 @@ var _fixed := {}
 var _camera_pass := {}
 var _walkways: Array[Dictionary] = []
 var defer_static := false
+var actor_scheduler: Node
+var resident_pad := Rect2()
+var resident_base := 0.0
 var _later := {}
 var _home_bounds := AABB()
 var _bounds_ready := false
@@ -30,14 +33,11 @@ func _draw_groups() -> Dictionary:
 	var groups := super._draw_groups()
 	if not defer_static:
 		return groups
-	# Simulation binds the moving slots by batch name at construction.
-	var live := {}
-	for joint in motion.joints:
-		for piece in joint.pieces:
-			live[piece.group] = true
+	# Animated slots share their district batches. Bind them on publication.
+	motion.awaiting_batches = true
 	var immediate := {}
 	for key: String in groups:
-		if live.has(key) or groups[key].family == LAMP:
+		if groups[key].family == LAMP:
 			immediate[key] = groups[key]
 		else:
 			_later[key] = groups[key]
@@ -64,13 +64,14 @@ func schedule_static(host: Node3D, library: RefCounted, scheduler: Node) -> void
 		var shape: AABB = group.mesh.get_aabb()
 		for pose: Transform3D in group.poses:
 			bounds = bounds.merge(pose * shape)
-	scheduler.queue_landmark(host, host.global_transform * bounds, _publish.bind(host, library, _later, buildings))
+	scheduler.queue_landmark(host, host.global_transform * bounds, _publish.bind(host, library, _later, buildings, motion))
 	_later = {}
 
 
-static func _publish(host: Node3D, library: RefCounted, batches: Dictionary, homes: Buildings) -> void:
+static func _publish(host: Node3D, library: RefCounted, batches: Dictionary, homes: Buildings, rig: Motion) -> void:
 	homes.attach(host)
 	attach_batches(host, batches, null)
+	rig.bind(host)
 	if library.has_material("valley_" + TIMBER):
 		var mask := preload("res://scripts/environment/island_props.gd").SHORE_MASK
 		bind(host, library, "valley_", mask)
@@ -90,12 +91,12 @@ func _bridge_beam(at: Vector3, size: Vector3, tint: Color, layer: int) -> void:
 	_collect_solid("box", TIMBER, layer)
 
 
-func _collect_solid(shape: String, family: String, layer: int) -> void:
+func _collect_solid(shape: String, family: String, layer: int, index := -1) -> void:
 	if not playable or _moving or shape in ["step", "ironwork"] or family == LAMP:
 		return
 	# Keep full shape faces for structural pieces, including the conical
 	# roofs and rocks. Small decorative joinery follows the city convention.
-	var pose: Transform3D = _groups[family + "_" + shape].poses.back()
+	var pose: Transform3D = _groups[family + "_" + shape].poses[index]
 	var extent := pose.basis.get_scale().abs()
 	if extent.length() < 1.0 or extent[extent.min_axis_index()] < 0.08:
 		return
@@ -111,7 +112,9 @@ func _collect_solid(shape: String, family: String, layer: int) -> void:
 
 
 func finish(host: Node3D, library: RefCounted) -> void:
-	attach(host)
+	var valley: bool = library.has_material("valley_" + TIMBER)
+	attach_streamed(host, library, actor_scheduler, "valley_" if valley else "",
+			preload("res://scripts/environment/island_props.gd").SHORE_MASK if valley else 0)
 	Forest.attach_town(host, trees, library, playable, preload("res://scripts/environment/island_props.gd").SHORE_MASK)
 	# Crest's second view sees the same animated batches, clipped to the
 	# viewer's side of the water. Leave the island's own materials alone.
@@ -122,13 +125,19 @@ func finish(host: Node3D, library: RefCounted) -> void:
 			_bind_buildings(host, library, mask, buildings)
 	else:
 		bind(host, library)
-	if motion.joints:
+	if motion.joints and not defer_static:
 		motion.bind(host)
 	var chunks := _fixed.values()
 	if playable:
 		chunks.append_array(buildings.solid_chunks())
-	_attach_chunks(host, chunks, PhysicsLayers.SOLID_WORLD)
-	_attach_chunks(host, _camera_pass.values(), PhysicsLayers.WORLD)
+		if not samples.is_empty():
+			chunks.append_array(pool.contacts(samples))
+	if playable and (not motion.workers.is_empty() or resident_pad.has_area()):
+		host.set_meta(&"resident_floor", preload("res://scripts/pcg/resident_navigation.gd").ground(
+				chunks + _camera_pass.values(), resident_pad, resident_base, _walkways))
+	var mount: Callable = library.get_meta(&"city_contacts", Callable())
+	_attach_chunks(host, chunks, PhysicsLayers.SOLID_WORLD, mount)
+	_attach_chunks(host, _camera_pass.values(), PhysicsLayers.WORLD, mount)
 	for span in _walkways:
 		var solid := BoxShape3D.new()
 		solid.size = span.size
@@ -139,8 +148,15 @@ func finish(host: Node3D, library: RefCounted) -> void:
 		_solid(host, deck, PhysicsLayers.SOLID_WORLD, true)
 
 
-func _attach_chunks(host: Node3D, chunks: Array, layer: int) -> void:
+func _attach_chunks(host: Node3D, chunks: Array, layer: int, mount := Callable()) -> void:
 	for faces: PackedVector3Array in chunks:
+		if mount.is_valid():
+			var body := StaticBody3D.new()
+			body.collision_layer = layer
+			var part: Array[PackedVector3Array] = [faces]
+			mount.call(body, Transform3D.IDENTITY, part)
+			host.add_child(body)
+			continue
 		var shape := ConcavePolygonShape3D.new()
 		shape.backface_collision = true
 		shape.set_faces(faces)
@@ -226,6 +242,34 @@ func _vent(at: Vector3, w: float, d: float, h: float, tint: Color) -> void:
 	_box(at, Vector3(w, h, d), DARK)
 	for i in 4:
 		_wood(at + Vector3.UP * h * ((i - 1.5) / 4), Vector3(w + 0.11, 0.12, d + 0.12), tint)
+
+
+## Single room with a clear left-hand doorway. The right wall takes one bed.
+## A pier already provides the floor and weather cover.
+func sleeping_room(under_roof: bool) -> Transform3D:
+	var height := 2.4 if under_roof else 2.55
+	if not under_roof:
+		_box(Vector3(0, -0.11, 0), Vector3(2.46, 0.22, 2.25), STONE)
+		_gable(2.42, 2.18, height, 1.04, COOL, PARCHMENT)
+		_lantern(Vector3(0.26, 1.95, 1.23))
+	for side: int in [-1, 1]:
+		var x := side * 1.12
+		for end: int in [-1, 1]:
+			_wood(Vector3(x, height / 2, end * 1.01), Vector3(0.14, height, 0.14))
+		_wood(Vector3(x, height - 0.08, 0), Vector3(0.16, 0.16, 2.1))
+		# A high window on each side keeps the mattress sheltered.
+		_box(Vector3(x, 0.61, 0), Vector3(0.1, 1.22, 1.9), PARCHMENT)
+		_wood(Vector3(x, 1.22, 0), Vector3(0.17, 0.1, 1.94), OAK)
+		for end: int in [-1, 1]:
+			_box(Vector3(x, 1.56, end * 0.69), Vector3(0.1, 0.68, 0.52), PARCHMENT)
+		_box(Vector3(x, (height + 1.9) / 2, 0), Vector3(0.1, height - 1.9, 1.9), PARCHMENT)
+		_wood(Vector3(x, 1.56, 0), Vector3(0.12, 0.68, 0.06))
+		_wood(Vector3(0, height - 0.1, side * 1.01), Vector3(2.32, 0.2, 0.15))
+	_box(Vector3(0, height / 2, -1.01), Vector3(2.14, height, 0.1), PARCHMENT)
+	_box(Vector3(0.59, height / 2, 1.01), Vector3(0.96, height, 0.1), PARCHMENT)
+	_wood(Vector3(0.09, height / 2, 1.01), Vector3(0.12, height, 0.14))
+	_box(Vector3(-0.51, (height + 2.04) / 2, 1.01), Vector3(1.1, height - 2.04, 0.1), PARCHMENT)
+	return frame.translated_local(Vector3(0.53, 0.235, 0))
 
 
 func _shed(w: float, d: float, h: float, roof: Color) -> void:

@@ -1,13 +1,33 @@
 extends RefCounted
 
 ## Scores read the same actor state. Only the winner may change it.
-var current: StringName
+var selected: Action
+var current: StringName:
+	set(value):
+		if current != value:
+			current = value
+			selected = _actions.get(value) if value != &"" else null
 var reuse_once := false
-var _actions: Dictionary = {}
+var _actions: Dictionary[StringName, Action] = {}
 
 
-func register(name: StringName, score: Callable, act: Callable, condition := Callable()) -> void:
-	_actions[name] = { "condition": condition, "score": score, "act": act }
+class Action:
+	var condition: Callable
+	var score: Callable
+	var act: Callable
+	var target: RefCounted
+
+
+func register(name: StringName, score: Callable, act: Callable, condition := Callable(),
+		target: RefCounted = null) -> void:
+	var action := Action.new()
+	action.score = score
+	action.condition = condition
+	action.act = act
+	action.target = target
+	_actions[name] = action
+	if current == name and name != &"":
+		selected = action
 
 
 ## Preview the next action without changing the last action or advancing the actor.
@@ -15,7 +35,7 @@ func evaluate() -> StringName:
 	var best := 0.0
 	var winner: StringName = &""
 	for name in _actions:
-		var action: Dictionary = _actions[name]
+		var action := _actions[name]
 		var condition: Callable = action.condition
 		if not condition.is_null() and not condition.call():
 			continue
@@ -26,14 +46,20 @@ func evaluate() -> StringName:
 	return winner
 
 
-func step(delta: float) -> void:
+func choose() -> Action:
 	if not reuse_once or current == &"":
 		current = evaluate()
 	reuse_once = false
-	execute(delta)
+	return selected
+
+
+func step(delta: float) -> void:
+	var action := choose()
+	if action:
+		action.act.call(delta)
 
 
 ## Only repeat when the owner has checked that the routine still applies.
 func execute(delta: float) -> void:
-	if current != &"":
-		_actions[current].act.call(delta)
+	if selected:
+		selected.act.call(delta)

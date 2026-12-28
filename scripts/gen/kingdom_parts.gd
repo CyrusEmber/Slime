@@ -6,6 +6,8 @@ enum Pose { SELL, SHOP, PORTER, SMITH, HERD, DRINK, COURIER, HOUSEHOLDER }
 
 const Motion = preload("res://scripts/gen/kingdom_motion.gd")
 const Action = Motion.Action
+const RoadCut := preload("res://scripts/gen/road_cut.gd")
+const TreeSpacing := preload("res://scripts/pcg/tree_spacing.gd")
 
 const GOLD := Color("d7a04f")
 const PARCHMENT := Color("dec499")
@@ -16,15 +18,38 @@ const MOSS := Color("606836")
 const PINE := Color("38462e")
 const WATER := Color("36716c")
 const COBBLE := Color("89796a")
+const TRACK_Y := 0.011
 
 var trees: Array[Dictionary] = []
 var motion := Motion.new()
 var playable := false
 var populate_people := false
+var _workstations: Array[Vector3] = []
 var paving: Array[Transform3D] = []
+var _ramp_sites: Array[Grade] = []
+var _approach_outline: Array[RoadCut] = []
+var _wheel_slots: Array[RoadCut] = []
+var _cut_index := 0
 var _moving: Motion.Joint
 var _occlusion := preload("res://scripts/pcg/world_occlusion.gd").new()
 var static_cache: RefCounted
+
+
+class Grade extends RoadCut:
+	var start: Vector3
+	var end: Vector3
+	var width: float
+	var finish: float
+
+	func _init(a: Vector3, b: Vector3, span: float, depth: float) -> void:
+		var side := Vector2.RIGHT * span * 0.5
+		var top := Vector2(a.x, a.z)
+		var bottom := Vector2(b.x, b.z)
+		super([top - side, top + side, bottom + side, bottom - side])
+		start = a
+		end = b
+		width = span
+		finish = depth
 
 
 func _init() -> void:
@@ -39,6 +64,8 @@ func _init() -> void:
 	_shapes.step = _shapes.box
 	# The probe receiver mask applies to a whole MultiMesh. Keep walls separate.
 	_shapes.paving = _shapes.block
+	_shapes.earth = stone
+	_shapes.rut = _shapes.box
 
 
 func _put(shape: String, at: Vector3, size: Vector3, color: Color, family := MASONRY,
@@ -222,7 +249,37 @@ func _course(curve: Curve2D, row: int, length: float, y: float) -> void:
 	_lot(center.x, center.y, y, rad_to_deg(atan2(b.x - a.x, b.y - a.y)))
 
 
+# Intact courses keep the shared mesh. Only boundary pieces need unique geometry.
+func _road_piece(shape: String, at: Vector3, size: Vector3, tint: Color, rotation: Basis,
+		cuts: Array) -> void:
+	var pose := frame * Transform3D(rotation.scaled_local(size), at)
+	var original: Mesh = _shapes[shape]
+	var mesh := RoadCut.trim(original, pose, cuts)
+	if not mesh:
+		return
+	var key := shape
+	if mesh != original:
+		key = "%s_cut_%d" % [shape, _cut_index]
+		_cut_index += 1
+		_shapes[key] = mesh
+	_put(key, at, size, tint, MASONRY, rotation)
+	if shape == "rut":
+		_wheel_slots.append(RoadCut.new(RoadCut.footprint(mesh, pose)))
+	if shape == "paving":
+		var group: Dictionary = _groups[MASONRY + "_" + key]
+		if key == shape:
+			paving.append(group.poses.back())
+		if not group.has("custom_data"):
+			group.custom_data = PackedColorArray()
+		group.custom_data.append(Color(1.0, inverse_lerp(-0.036, -0.025, at.y), 0.0, 0.0))
+
+
+func _verge_rock(at: Vector3, size: Vector3) -> void:
+	_road_piece("rock", at, size, _tone(COBBLE), Basis(Vector3.UP, _random.randf_range(0, TAU)), _ramp_sites)
+
+
 func _pave(points: Array, width: float, main := false) -> void:
+	var cuts := _ramp_sites + _approach_outline
 	var curve := lane(points)
 	var distance := curve.get_baked_length()
 	var rows := ceili(distance / (0.43 if main else 0.36))
@@ -238,35 +295,64 @@ func _pave(points: Array, width: float, main := false) -> void:
 			var tone := ASH if main else COBBLE.lightened(0.07)
 			var at := Vector3(x + w * 0.5, _random.randf_range(-0.036, -0.025), 0)
 			if main or not edge or _random.randf() > 0.15:
-				_put("paving", at, Vector3(w - 0.018, 0.093, length - 0.01), _tone(tone, 0.14),
-						MASONRY, Basis(Vector3.UP, _random.randf_range(-0.06, 0.06)))
-				var group: Dictionary = _groups[MASONRY + "_paving"]
-				paving.append(group.poses.back())
-				if not group.has("custom_data"):
-					group.custom_data = PackedColorArray()
-				group.custom_data.append(Color(1.0, inverse_lerp(-0.036, -0.025, at.y), 0.0, 0.0))
+				_road_piece("paving", at, Vector3(w - 0.018, 0.093, length - 0.01), _tone(tone, 0.14),
+						Basis(Vector3.UP, _random.randf_range(-0.06, 0.06)), cuts)
 			x += w
 		if j % 3 == 0:
 			var side := -1 if j % 2 else 1
-			_rock(Vector3(side * (0.5 * span + 0.12), -0.02, 0), Vector3(0.31, 0.083, 0.2), COBBLE)
+			_verge_rock(Vector3(side * (0.5 * span + 0.12), -0.02, 0), Vector3(0.31, 0.083, 0.2))
 	_lot(0, 0)
+
+
+func _above_rut(mask: RoadCut, height: float) -> Array[RoadCut]:
+	var cuts: Array[RoadCut] = []
+	for site in _ramp_sites:
+		var level := height - site.finish
+		if not site.bounds.intersects(mask.bounds) or level >= site.start.y:
+			continue
+		if level <= site.end.y:
+			cuts.append(site)
+			continue
+		# Keep the exposed length of each wheel strip up to the grade crossing.
+		var rect := site.bounds
+		rect.size.y *= inverse_lerp(site.start.y, site.end.y, level)
+		cuts.append(RoadCut.new([rect.position, Vector2(rect.end.x, rect.position.y),
+				rect.end, Vector2(rect.position.x, rect.end.y)]))
+	return cuts
 
 
 func _track(curve: Curve2D, width: float, crossings: Array[Curve2D], wheels := false) -> void:
 	var distance := curve.get_baked_length()
 	var rows := ceili(distance / 0.44)
 	var length := distance / rows
+	# Draw random values in the original order. Defer the earth until both
+	# wheel tracks are known, since a mound extends into adjacent rows.
+	var courses := []
+	var cuts: Array[RoadCut] = []
+	cuts.append_array(_ramp_sites)
+	if not wheels:
+		cuts.append_array(_approach_outline)
 	for j in rows:
-		_course(curve, j, length, 0.011)
+		_course(curve, j, length, TRACK_Y)
 		var span := width * _random.randf_range(0.92, 1.09)
-		_put("rock", Vector3.ZERO, Vector3(span * 1.26, 0.075, length * 3.8), _tone(Color("aa835f"), 0.055))
+		var size := Vector3(span * 1.26, 0.075, length * 3.8)
+		courses.append([frame, size, _tone(Color("aa835f"), 0.055)])
+		if wheels:
+			var pose := frame.scaled_local(size)
+			_approach_outline.append(RoadCut.new(RoadCut.footprint(_shapes.earth, pose)))
 		for side: int in [-1, 1]:
 			if wheels:
 				var rut := Vector3(side * 0.62, 0.032 - 0.006 * cos(j * 1.75 + side), 0)
-				_box(rut, Vector3(0.119, 0.018, length * 1.06), _tone(EDGE.lerp(Color("aa835f"), 0.45)))
+				var band := Vector3(0.119, 0.018, length * 1.06)
+				var placement := frame * Transform3D(Basis.from_scale(band), rut)
+				var mask := RoadCut.new(RoadCut.footprint(_shapes.rut, placement))
+				cuts.append(mask)
+				_approach_outline.append(mask)
+				_road_piece("rut", rut, band, _tone(EDGE.lerp(Color("aa835f"), 0.45)),
+						Basis.IDENTITY, _above_rut(mask, placement.origin.y + band.y * 0.5))
 			var x := side * span * _random.randf_range(0.42, 0.61)
 			if _random.randf() < 0.47:
-				_rock(Vector3(x, 0.005, 0), Vector3(0.31, 0.13, 0.23), COBBLE)
+				_verge_rock(Vector3(x, 0.005, 0), Vector3(0.31, 0.13, 0.23))
 			elif j % 2:
 				# Keep verge grass outside the walking strip, including both mouths of a fork.
 				var root := Vector3(side * (span * 0.5 + 0.19), -0.026, 0)
@@ -279,6 +365,9 @@ func _track(curve: Curve2D, width: float, crossings: Array[Curve2D], wheels := f
 						break
 				if clear:
 					_tuft(root)
+	for course in courses:
+		frame = course[0]
+		_road_piece("earth", Vector3.ZERO, course[1], course[2], Basis.IDENTITY, cuts)
 	_lot(0, 0)
 
 
@@ -379,12 +468,16 @@ func _shade_tree(x: float, z: float, size: float, ground: float) -> void:
 	_round(Vector3.UP * 0.121, 1.32, 0.242, COBBLE)
 	_round(Vector3.UP * 0.247, 1.17, 0.043, PINE)
 	var pose := frame.scaled_local(Vector3.ONE * 0.84)
-	trees.append({"asset": "oak", "seed": hash(pose.origin), "transform": pose})
+	var shaft_end: int = _groups[MASONRY + "_shaft"].poses.size()
+	var grass_start: int = _groups.get(MASONRY + "_gable", {}).get("poses", []).size()
 	for i in 7:
 		# Keep the planter tufts and subsequent lot details on their original stream.
 		for j in 14:
 			_random.randf()
 		_tuft(Basis(Vector3.UP, i * 2.4).z * 0.49 + Vector3.UP * 0.25)
+	trees.append({"asset": "oak", "seed": hash(pose.origin), "transform": pose, "planter": {
+			MASONRY + "_shaft": Vector2i(shaft_end - 2, shaft_end),
+			MASONRY + "_gable": Vector2i(grass_start, _groups[MASONRY + "_gable"].poses.size())}})
 
 
 func _blooms(at: Vector3, width: float, tint: Color) -> void:
@@ -562,6 +655,9 @@ func _figure(at: Vector3, angle: float, cloth: Color, pose: Pose, size := 1.0, w
 	var phase := fposmod(frame.origin.x * 1.51 + frame.origin.z * 0.17, 5.38)
 	var body: Motion.Joint
 	var live := (playable or populate_people) and not walking and pose != Pose.HOUSEHOLDER
+	# The inspection entry needs the same housing demand without running AI.
+	if not walking and pose != Pose.HOUSEHOLDER:
+		_workstations.append(frame.origin)
 	if live:
 		motion.begin_worker(frame, Pose.keys()[pose])
 	if live or walking or pose in [Pose.COURIER, Pose.HOUSEHOLDER]:

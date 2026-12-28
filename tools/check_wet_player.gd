@@ -77,6 +77,11 @@ func _run() -> void:
 	clock.publish()
 	var state: Node = island.course.player_state
 	var city: Node3D = island.course.colony.kingdom
+	# The mainland now starts in the cave. Keep the original approach from the waypost.
+	const Surface := preload("res://scripts/gen/kingdom_surface.gd")
+	var start := city.to_global(Vector3(0.0, city.paving[0].origin.y + 0.85, Surface.WAYPOST.y))
+	state.spawn("primitive", start)
+	island.camera.arrive(start, start + Vector3.FORWARD)
 	for layer in entry.find_children("*", "CanvasLayer", true, false):
 		if layer.layer >= 0:
 			layer.hide()
@@ -96,7 +101,9 @@ func _run() -> void:
 	camera.set_process(false)
 	camera.set_physics_process(false)
 	camera.fov = 48.0
-	camera.look_at_from_position(origin + Vector3(0, 0.46, 3.1), origin - Vector3.UP * 0.4)
+	# Frame the bottom of the gel just above the contact stripe sample at y=388.
+	var bottom: float = state.body.body_extent(Vector3.DOWN)
+	camera.look_at_from_position(origin + Vector3(0, 0.46, 3.1), origin + Vector3.UP * (0.10 - bottom))
 	clock.inspect("wetness", 1.0)
 	clock.publish()
 	await _frames(25)
@@ -156,9 +163,27 @@ func _run() -> void:
 	state.spawn("water", origin)
 	await _frames(5)
 	_check("rebind", effect.player_active and camera.compositor.compositor_effects.count(effect) == 1)
+	rig.set_wet_surface_ssr(false)
+	await _frames(60)
+	_check("brief_idle", effect.target.size == Vector2i(853, 480))
+	rig.set_wet_surface_ssr(true)
+	await _frames(4)
+	rig.set_wet_surface_ssr(false)
+	await _frames(75)
+	_check("idle_cancelled", effect.target.size == Vector2i(853, 480))
+	await _frames(55)
+	_check("idle_release", effect.target.size == Vector2i(2, 2) and not effect.enabled)
+	var before: int = effect.dispatches
+	rig.set_wet_surface_ssr(true)
+	await _frames(5)
+	_check("idle_restore", effect.target.size == Vector2i(853, 480) and effect.dispatches > before)
 	await _check_street_probe(rig, clock, city, view, camera)
 	print("WET_CHECK_DONE")
 	quit(int(failed))
+
+
+func _wall_batches(city: Node3D) -> Array[Node]:
+	return city.get_node("Surface").find_children("outpost_masonry_block*", "MultiMeshInstance3D", false, false)
 
 
 func _check_street_probe(rig: Node, clock: Node, city: Node3D, view: Viewport, camera: Camera3D) -> void:
@@ -172,10 +197,16 @@ func _check_street_probe(rig: Node, clock: Node, city: Node3D, view: Viewport, c
 		_check("street_probe_created", false)
 		return
 	var gel: ReflectionProbe = rig._gel_probe
-	var walls := city.get_node("Surface").find_children("outpost_masonry_block*", "MultiMeshInstance3D", false, false)
+	var active := view.find_children("*", "ReflectionProbe", true, false).filter(
+			func(node: Node3D) -> bool: return node.is_visible_in_tree())
+	var capacity: int = ProjectSettings.get_setting("rendering/reflections/reflection_atlas/reflection_count")
+	_check("shared_atlas", active.has(gel) and active.has(probe) and active.size() <= capacity)
+	var walls := _wall_batches(city)
+	var excluded := not walls.is_empty()
+	for batch: MultiMeshInstance3D in walls:
+		excluded = excluded and (probe.reflection_mask & batch.layers) == 0
 	_check("probe_mask", probe.box_projection and (probe.reflection_mask & city.paving_batch.layers) != 0
-			and not walls.is_empty() and walls.all(func(w): return (probe.reflection_mask & w.layers) == 0)
-			and (probe.reflection_mask & gel.reflection_mask) == 0)
+			and excluded and (probe.reflection_mask & gel.reflection_mask) == 0)
 	var requests: int = street.requests
 	# Look down at the pavement. Compare the sky alone with the same probe including scenery.
 	camera.look_at_from_position(city.to_global(Vector3(0.35, 1.36, 9.2)), city.to_global(Vector3(0.0, 0.08, 7.7)))
@@ -218,10 +249,12 @@ func _check_puddles(rig: Node, clock: Node, city: Node3D, view: Viewport) -> voi
 	for i in batch.instance_count:
 		if batch.get_instance_custom_data(i).r > 0.5:
 			marked += 1
-	var walls := city.get_node("Surface").find_children("outpost_masonry_block*", "MultiMeshInstance3D", false, false)
+	var walls := _wall_batches(city)
+	var unmarked := not walls.is_empty()
+	for wall: MultiMeshInstance3D in walls:
+		unmarked = unmarked and not wall.multimesh.use_custom_data and wall.multimesh.instance_count > 0
 	_check("paving_only", marked == city.paving.size() and marked == batch.instance_count
-			and not walls.is_empty() and walls.all(func(w):
-				return not w.multimesh.use_custom_data and w.multimesh.instance_count > 0))
+			and unmarked)
 	rig.set_wet_surface_ssr(false)
 	await _frames(6)
 	# The approach can end in a joint. Walk onto a slab before testing a landing.
@@ -240,23 +273,43 @@ func _check_puddles(rig: Node, clock: Node, city: Node3D, view: Viewport) -> voi
 		Input.action_release("move_left")
 		await _frames(32)
 	_check("jump_from_slab", on_slab)
-	var initial: int = ripples._index
+	var initial: int = ripples.landings
+	var steps: int = ripples.steps
 	Input.action_press("jump")
 	await _frames(23)
 	Input.action_release("jump")
 	await _frames(22)
-	_check("no_airborne_wave", ripples._airborne > 0.0 and ripples._index == initial)
+	_check("no_airborne_wave", ripples._airborne > 0.0 and ripples.landings == initial and ripples.steps == steps)
 	var landed := false
 	for i in 65:
 		await RenderingServer.frame_post_draw
-		if ripples._index != initial:
+		if ripples.landings != initial:
 			landed = true
 			break
 	print("WET_LANDING local=", city.to_local(ripples._player.body.body_center()),
 			" air=", ripples._airborne, " landed=", landed, " ssr=", rig._environment.ssr_enabled)
 	_check("landing_wave", landed and not rig._environment.ssr_enabled)
+	# Allow the front to clear the body and reach the neighboring slabs.
+	await _frames(21)
+	paused = true
+	var impact_frames: Array[Image] = []
+	for show in [true, true, false]:
+		blocks.material_override.set_shader_parameter("puddle_active", show)
+		await _frames(8)
+		impact_frames.append(view.get_texture().get_image())
+	var center := Vector2i(view.get_camera_3d().unproject_position(ripples._last))
+	var water_area := Rect2i(center - Vector2i(230, 100), Vector2i(460, 200)).intersection(Rect2i(Vector2i.ZERO, view.size))
+	var noise := _changed(impact_frames[0], impact_frames[1], water_area)
+	var impact := _changed(impact_frames[1], impact_frames[2], water_area)
+	print("WET_IMPACT still=", noise, " visible=", impact)
+	_check("visible_impact", impact > noise + 100)
+	blocks.material_override.set_shader_parameter("puddle_active", true)
+	paused = false
 	await _frames(110)
-	_check("wave_decay", ripples._waves.all(func(w): return w == Vector4.ZERO))
+	var expired := true
+	for i in ripples.impacts.PLAYER_SLOTS:
+		expired = expired and ripples.impacts.waves[i] == Vector4.ZERO
+	_check("wave_decay", expired)
 	paused = true
 	var changes: Array[int] = []
 	var moisture: Array[float] = []

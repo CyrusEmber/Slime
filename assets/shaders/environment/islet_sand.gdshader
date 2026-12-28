@@ -2,30 +2,31 @@ shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "res://assets/shaders/noise_2d.gdshaderinc"
+#ifdef SHORE_MIRROR_CLIP
 #include "res://assets/shaders/environment/water_clip.gdshaderinc"
+#endif
 
 uniform float water_clip_y = 0.0;
 #include "res://assets/shaders/environment/swash.gdshaderinc"
 uniform float swash_width = 0.0;
+uniform vec2 swash_center = vec2(0.0);
 uniform vec2 islet_origin = vec2(-3.2, 2.8);
 uniform vec2 islet_radii = vec2(7.3, 5.5);
-uniform vec4 grass_patches[16];
-uniform int patch_count = 0;
-uniform vec3 stones[8];
-uniform int stone_count = 0;
+uniform vec4 sand_contact_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform sampler2D sand_contact : filter_linear, repeat_disable, hint_default_white;
 uniform vec4 beach_rect = vec4(0.0);
 uniform sampler2D beach_contacts : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform vec4 inland_rect = vec4(0.0);
 uniform sampler2D inland_contacts : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform vec4 scorch_rect = vec4(0.0);
 uniform sampler2D scorch_map : filter_linear, repeat_disable, hint_default_black;
-uniform vec2 wall_x_range = vec2(-10.7, -2.32);
 uniform float facet : hint_range(0.0, 1.0) = 1.0;
 uniform float sand_darkening : hint_range(0.0, 1.0) = 0.0;
 uniform float roughness_dry = 0.93;
 uniform float roughness_wet = 0.24;
 instance uniform vec4 fire_light = vec4(0.0);
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
+#define PUDDLE_RECEIVER
 #include "res://assets/shaders/environment/rain_film.gdshaderinc"
 #include "res://assets/shaders/gel_focus.gdshaderinc"
 
@@ -42,28 +43,12 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-float contact(vec2 xz) {
-	float occlusion = 1.0;
-	for (int i = 0; i < patch_count; i++) {
-		vec4 p = grass_patches[i];
-		float d = length((xz - p.xy) / p.zw);
-		occlusion *= 1.0 - 0.34 * (1.0 - smoothstep(0.55, 1.35, d));
-	}
-	for (int i = 0; i < stone_count; i++) {
-		float d = length(xz - stones[i].xy) / stones[i].z;
-		occlusion *= 1.0 - 0.42 * (1.0 - smoothstep(0.55, 1.6, d));
-	}
-	float wall_z = 0.45 + 0.3 * sin(0.9 * xz.x);
-	float along = smoothstep(wall_x_range.x - 0.3, wall_x_range.x, xz.x)
-		* (1.0 - smoothstep(wall_x_range.y, wall_x_range.y + 0.3, xz.x));
-	occlusion *= 1.0 - 0.40 * along * (1.0 - smoothstep(0.18, 0.62, abs(xz.y - wall_z)));
-	return occlusion;
-}
-
 void fragment() {
+#ifdef SHORE_MIRROR_CLIP
 	if (outside_shore_mirror(CAMERA_VISIBLE_LAYERS, world_pos.y)) {
 		discard;
 	}
+#endif
 	// Screen derivatives can reverse the face in the main or reflected view.
 	vec3 smooth_normal = normalize(NORMAL);
 	vec3 plane = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
@@ -94,7 +79,7 @@ void fragment() {
 	float grain = value_noise(xz * 17.0, ISLET_HASH_SCALE) * 0.6 + value_noise(xz * 41.0, ISLET_HASH_SCALE) * 0.4;
 	col *= 0.955 + 0.09 * grain;
 
-	float occlusion = contact(xz);
+	float occlusion = texture(sand_contact, (xz - sand_contact_rect.xy) / sand_contact_rect.zw).r;
 	if (beach_rect.z > 0.0) {
 		vec2 local = (xz - beach_rect.xy) / beach_rect.zw;
 		occlusion *= 1.0 - 0.61 * texture(beach_contacts, local).r;
@@ -109,8 +94,8 @@ void fragment() {
 	vec2 surface = surface_history(world_pos, up, world_pos.xz);
 	float wet = max(height_wet, surface.x);
 	if (swash_width > 0.0) {
-		vec2 uv = xz / swash_width + 0.5;
-		float trail = swash_trail(uv);
+		vec2 uv = (xz - swash_center) / swash_width + 0.5;
+		float trail = all(lessThan(abs(uv - 0.5), vec2(0.5))) ? swash_trail(uv) : 0.0;
 		trail *= smoothstep(-0.24, -0.04, world_pos.y - water_clip_y);
 		col *= 1.0 - 0.36 * trail;
 		wet = max(wet, trail);
@@ -132,7 +117,13 @@ void fragment() {
 	SPECULAR = mix(0.22, 0.55, wet);
 	ALBEDO = snowy_color(ALBEDO, surface.y) * mix(1.0, mix(0.94, 1.04, grain) * occlusion, surface.y * 0.65);
 	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
+	snow_imprint(world_pos, surface.y, up, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS);
 	SPECULAR = mix(SPECULAR, 0.22, surface.y);
+	// The glossy air/water film belongs on exposed wet sand. Below the
+	// swash zone the ocean surface already supplies that reflection.
+	float submerged = smoothstep(0.12, 0.85, water_clip_y - world_pos.y);
+	ROUGHNESS = mix(ROUGHNESS, 0.86, submerged);
+	SPECULAR = mix(SPECULAR, 0.04, submerged);
 	if (scorch_rect.z > 0.0 && world_pos.y > water_clip_y) {
 		float soot = texture(scorch_map, (xz - scorch_rect.xy) / scorch_rect.zw).r;
 		if (soot > 0.0) {

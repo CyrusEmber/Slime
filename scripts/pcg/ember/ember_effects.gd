@@ -88,7 +88,20 @@ func build(profile: Dictionary, sources: Array[Dictionary]) -> void:
 				"phase": rng.randf(), "side": side})
 		total += count
 	sparks.instance_count = total
+	if total:
+		if is_inside_tree():
+			_register_sparks()
+		else:
+			ready.connect(_register_sparks, CONNECT_ONE_SHOT)
 	_animate()
+
+
+func _register_sparks() -> void:
+	var activity := preload("res://scripts/activity/runtime.gd").find(self)
+	if activity:
+		const Budget := preload("res://scripts/activity/particles.gd")
+		activity.particles.register(self, Budget.Tier.WORLD, sparks.instance_count,
+				sparks.set_visible_instance_count)
 
 
 func _add_filaments(glow: MeshInstance3D) -> void:
@@ -112,6 +125,10 @@ func _add_filaments(glow: MeshInstance3D) -> void:
 
 
 func place_sun(camera: Camera3D, direction: Vector3, daylight: bool, cover: float) -> void:
+	# Only the celestial instance belongs in the HDR sky before water refraction.
+	if haze.render_priority != Material.RENDER_PRIORITY_MIN:
+		haze.render_priority = Material.RENDER_PRIORITY_MIN
+		filaments.render_priority = Material.RENDER_PRIORITY_MIN
 	orb.visible = daylight
 	halo.visible = daylight
 	_sky_direction = direction if daylight else Vector3.UP
@@ -135,12 +152,20 @@ func _animate() -> void:
 	for material in _sun_materials:
 		material.set_shader_parameter("elapsed", elapsed)
 	var index := 0
+	var demand := 0
+	var grant := sparks.visible_instance_count
 	for stream in streams:
+		# Leave the trajectories on the same clock. A reduced allocation
+		# thins every stream instead of dropping all the final sources.
+		demand += int(stream.count)
+		var take: int = stream.count if grant < 0 else demand * grant / sparks.instance_count - index
+		if take == 0:
+			continue
 		if _sky_direction != Vector3.ZERO:
 			# Keep particles at human scale. Fade along the solar bearing, rising at night.
 			stream.end = stream.start + _sky_direction * 68.0 + Vector3.UP * 12.0
 			stream.bend = Vector3.UP * stream.lift + stream.side * 3.0
-		for j in stream.count:
+		for j in take:
 			var t := fposmod(elapsed / FLIGHT + stream.phase + float(j) / stream.count, 1.0)
 			var arc := 4 * t * (1 - t)
 			var wind: Vector3 = stream.bend + stream.side * sin(t * TAU + j)

@@ -59,6 +59,7 @@ var _foam_frequency := 0.0
 var ready := false
 var _sim := Solver.new()
 var _requests := {}
+var _water_query: RefCounted = _query_backend()
 var _sound_points := {}
 var floating: Dictionary = {}
 var floating_box: Dictionary = {}
@@ -143,7 +144,16 @@ static func support_velocity(result: Dictionary, state: Dictionary, incident := 
 func sample_fields(owner: Node3D, position: Vector2, radius: float, probe := -1) -> Dictionary:
 	var body := owner.get_instance_id()
 	var id = body if probe < 0 else probe_key(owner, probe)
-	if not _requests.has(id) and _requests.size() >= MAX_QUERY_OWNERS:
+	# Batches copy requests before handing them to the render thread. Refresh
+	# the registration in place for the same owner, including sleeping pickups.
+	var current: Variant = _requests.get(id)
+	if current != null and current.body == body:
+		var request: Dictionary = current
+		request.position = position
+		request.width = radius
+		request.frame = Engine.get_process_frames()
+		return _samples.get(id, {})
+	if current == null and _requests.size() >= MAX_QUERY_OWNERS:
 		dropped += 1
 		return {}
 	if not _probes.has(id) or _probes[id].body != body:
@@ -443,16 +453,30 @@ func follow_view(camera: Camera3D, delta: float, level: float) -> float:
 	_last_eye = eye
 	var smooth: bool = renderer.get("_ForceScaleChangeSmoothing", false) or (enabled_layers.has("LevelLod") and not terrain)
 	_height = lerpf(_height, height, 0.01 if smooth and _teleport <= 0.0 else 1.0)
+	_update_scale(_height)
+	_material.set_shader_parameter("crest_view_depth", surface - eye.y)
+	return surface
+
+
+## A wet landing already has submitted cascades centred on the support probe.
+## A dry landing can position the display without registering any probes.
+func prepare_grid(eye: Vector3, surface: float) -> void:
+	if simulation_frames == 0:
+		view_center = Vector2(eye.x, eye.z)
+		_update_scale(eye.y - surface)
+	_material.set_shader_parameter("crest_view_depth", surface - eye.y)
+	publish_grid()
+
+
+func _update_scale(height: float) -> void:
 	var maximum := reported_displacement.y
-	var distance := absf(_height + maximum * float(renderer.get("_DropDetailHeightBasedOnWaves", 0.2)))
+	var distance := absf(height + maximum * float(renderer.get("_DropDetailHeightBasedOnWaves", 0.2)))
 	var upper := INF if str(renderer._ScaleRange.y) == "Infinity" else float(renderer._ScaleRange.y)
 	var power := log(clampf(distance - 4.0, renderer._ScaleRange.x, 1.99 * upper)) / log(2.0)
 	base_scale = pow(2.0, floorf(power))
 	_altitude = power - floorf(power) if base_scale < upper * 0.99 else 0.0
 	_texel = 4.0 * base_scale / _wave_resolution
 	_far_normals = power - floorf(power) if base_scale > renderer._ScaleRange.x * 1.01 else 1.0
-	_material.set_shader_parameter("crest_view_depth", surface - eye.y)
-	return surface
 
 
 # Sampling and physics track the live eye. Only move the display grid when
@@ -711,7 +735,8 @@ func start(surface: ShaderMaterial, host: Node) -> void:
 		var bed := texture.get_image()
 		bed.convert(Image.FORMAT_RGBAF)
 		var pixels := bed.get_data().to_vector4_array()
-		_sim.maps.DepthLod = {"center": Vector2.ZERO, "width": width, "pixels": pixels}
+		var center: Vector2 = surface.get_shader_parameter("crest_bed_center")
+		_sim.maps.DepthLod = {"center": center, "width": width, "pixels": pixels}
 		capacity += pixels.size()
 	if has_emitter:
 		var foam_pixels := PackedVector4Array()
@@ -771,13 +796,14 @@ func _publish(textures: Array[RID]) -> void:
 	if not _sim.shallow.solver.state.is_empty():
 		_shallow_state.texture_rd_rid = _sim.shallow.solver.state[0]
 		swash_history.texture_rd_rid = _sim.shallow.incoming
+		_material.set_shader_parameter("swash_scroll", swash_history)
 		_material.set_shader_parameter("shallow_state", _shallow_state)
 		_material.set_shader_parameter("shallow_width", _sim.maps.DepthLod.width)
 	if not _sim.reach.is_empty():
 		var reach := _sim.reach
 		_material.set_shader_parameter("shallow_reach", Vector3(reach.center.x, reach.center.y, reach.width))
 	ready = true
-	print("CREST_LIVE ", sample_name, " ", enabled_layers)
+	print_verbose("CREST_LIVE ", sample_name, " ", enabled_layers)
 
 
 func append_district_bed(bed: Dictionary) -> void:
@@ -838,6 +864,14 @@ static func batch_due(previous: float, now: float, period: float) -> bool:
 	return floori((now + 1e-8) / period) > floori((previous + 1e-8) / period)
 
 
+static func _query_backend() -> RefCounted:
+	if Solver.NATIVE_BYTES != 192 or OS.get_environment("SLIME_NATIVE_WATER_QUERIES") == "0":
+		return null
+	if ClassDB.class_exists(&"SlimeWaterQuery"):
+		return ClassDB.instantiate(&"SlimeWaterQuery")
+	return null
+
+
 func _query_batch() -> Dictionary:
 	# Advance shared time only on an actual submission. A deadline crossed
 	# during background integration remains due for every owner in that tier.
@@ -846,22 +880,31 @@ func _query_batch() -> Dictionary:
 		due[period] = batch_due(_last_batch_time, _time, period)
 	var batch := {}
 	var local_count := 0
-	for id in _requests:
-		var request: Dictionary = _requests[id]
-		var center_only := _local_bodies.has(request.body)
-		if center_only:
-			var period: float = _local_bodies[request.body].period
-			if request.probe >= 0 or (not due[period] and _samples.has(id)):
-				continue
-			local_count += 1
-		batch[id] = request.duplicate()
-		batch[id].center_only = center_only
-	if not _sound_points.is_empty() and batch_due(_last_batch_time, _time, 0.1):
-		for id in _sound_points.keys():
-			if _time > _sound_points[id].expires:
-				_forget(id)
-			elif batch.size() < MAX_QUERY_OWNERS:
-				batch[id] = _sound_points[id].duplicate()
+	var sound_due := not _sound_points.is_empty() and batch_due(_last_batch_time, _time, 0.1)
+	if _water_query:
+		var assembled: Array = _water_query.assemble(_requests, _local_bodies, _samples, due,
+				_sound_points, sound_due, _time, MAX_QUERY_OWNERS)
+		batch = assembled[0]
+		local_count = assembled[1]
+		for id in assembled[2]:
+			_forget(id)
+	else:
+		for id in _requests:
+			var request: Dictionary = _requests[id]
+			var center_only := _local_bodies.has(request.body)
+			if center_only:
+				var period: float = _local_bodies[request.body].period
+				if request.probe >= 0 or (not due[period] and _samples.has(id)):
+					continue
+				local_count += 1
+			batch[id] = request.duplicate()
+			batch[id].center_only = center_only
+		if sound_due:
+			for id in _sound_points.keys():
+				if _time > _sound_points[id].expires:
+					_forget(id)
+				elif batch.size() < MAX_QUERY_OWNERS:
+					batch[id] = _sound_points[id].duplicate()
 	_last_batch_time = _time
 	if local_count > 0:
 		local_batches += 1
@@ -910,7 +953,9 @@ func follow_beach(bed: Dictionary) -> void:
 	var half_size: Vector2 = Vector2.ONE * bed.width * 0.5
 	var mainland := Rect2(bed.center - half_size, half_size * 2.0)
 	var origin := Vector2.ZERO
-	if mainland.has_point(view_center):
+	var island_center: Vector2 = _sim.maps.DepthLod.center
+	var island := Rect2(island_center - Vector2.ONE * width * 0.5, Vector2.ONE * width)
+	if mainland.has_point(view_center) or (island.has_point(view_center) and view_center.x < -width * 0.25):
 		# Snap on whole cells. Keep a broad overlap before moving the patch again.
 		origin = beach_center
 		var offset := (view_center - origin).abs()
@@ -956,6 +1001,17 @@ func step(delta: float, field: Node, interval := 1) -> bool:
 		published_frames += 1
 	simulation_frames += 1
 	var batch := _query_batch()
+	var requests := _query_positions(batch)
+	dropped += maxi(0, active.size() - Solver.MAX_SPHERES)
+	RenderingServer.call_on_render_thread(_step.bind(view_center, base_scale, _altitude, shadow_view, _deferred_time,
+			active.slice(0, Solver.MAX_SPHERES), requests, batch, tick, publish))
+	_deferred_time = 0.0
+	return publish
+
+
+func _query_positions(batch: Dictionary) -> PackedVector4Array:
+	if _water_query:
+		return _water_query.pack(batch, _time, _texel, _max_slice)
 	var requests := PackedVector4Array()
 	for id in batch:
 		var request: Dictionary = batch[id]
@@ -966,11 +1022,7 @@ func step(delta: float, field: Node, interval := 1) -> bool:
 		if not request.center_only:
 			requests.append(Vector4(at.x + 0.1, at.y, minimum, request.width))
 			requests.append(Vector4(at.x, at.y + 0.1, minimum, request.width))
-	dropped += maxi(0, active.size() - Solver.MAX_SPHERES)
-	RenderingServer.call_on_render_thread(_step.bind(view_center, base_scale, _altitude, shadow_view, _deferred_time,
-			active.slice(0, Solver.MAX_SPHERES), requests, batch, tick, publish))
-	_deferred_time = 0.0
-	return publish
+	return requests
 
 
 func _step(center: Vector2, scale: float, altitude: float, view: PackedVector4Array, delta: float,
@@ -986,6 +1038,14 @@ func _step(center: Vector2, scale: float, altitude: float, view: PackedVector4Ar
 func _receive(bytes: PackedByteArray, batch: Dictionary, tick: int, serial: int, positions: int) -> void:
 	if _readback_id - serial >= MAX_READBACKS or bytes.size() != positions * Solver.NATIVE_BYTES:
 		return
+	var fields := _decode_queries(bytes, batch, tick)
+	if not fields.is_empty():
+		_accept.call_deferred(fields)
+
+
+func _decode_queries(bytes: PackedByteArray, batch: Dictionary, tick: int) -> Dictionary:
+	if _water_query:
+		return _water_query.decode(bytes, batch, tick, Data.ORDER, Data.WAVES)
 	var values := bytes.to_float32_array()
 	var offset := 0
 	var fields := {}
@@ -1011,12 +1071,15 @@ func _receive(bytes: PackedByteArray, batch: Dictionary, tick: int, serial: int,
 		result.normal = normal
 		result.slope = -Vector2(normal.x, normal.z) / maxf(0.00001, absf(normal.y))
 		offset += 3 * (Solver.NATIVE_BYTES >> 2)
-	_accept.call_deferred(fields)
+	return fields
 
 
 # Query.cs compares consecutive displacement results for the same query segment.
 func _accept(fields: Dictionary) -> void:
 	if _closed:
+		return
+	if _water_query:
+		rejected += _water_query.accept(fields, _probes, _samples, _time)
 		return
 	for id in fields:
 		var result: Dictionary = fields[id]

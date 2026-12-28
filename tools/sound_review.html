@@ -164,11 +164,17 @@ async function load(){
 function choose(button,entries){
  for(const tab of $('nav').children)tab.setAttribute('aria-pressed',tab===button)
  const mix=button.textContent==='实机混音'
+ const version={'界面操作':'弹弹 V1','小铃铛 V2':'小铃铛 V2','软弹 V3':'软弹 V3'}[button.textContent]
+ const ui=Boolean(version)
  const walk=button.textContent==='树林到海边'
  const wind=button.textContent==='林间风声'||button.textContent==='海岛风声实录'||walk
  const swim=button.textContent==='水面划动'||button.textContent==='游泳实录'
- $('header small').textContent=wind?'海岛环境':swim?'水形态':'原始史莱姆'
+ $('header small').textContent=ui?'主菜单与设置':wind?'海岛环境':swim?'水形态':'原始史莱姆'
  $('#hint').textContent=mix?'蠕动 → 起跳 → 落地。默认对比第三轮同场录音，动作时间略有差异。':'单独试听动作素材。只列出改动过的版本，起跳和落地原版取第一个变体。'
+ const prefix=version+' · '
+ const action=label=>label.replace(/^(弹弹 V1|小铃铛 V2|软弹 V3) · /,'')
+ const paired=ui&&entries.some(e=>e.label.startsWith(prefix))
+ if(ui)$('#hint').textContent=paired?`在 A 选择操作，B 会跟随切换到${version}。按 B 单听新版，空格连听两版。`:'选择操作后按空格连听。这里播放原始素材，游戏内音量由界面混音控制。'
  if(wind)$('#hint').textContent=button.textContent==='林间风声'
   ?'14 秒立体声循环。林缘风声先起，枝叶沙沙声稍后跟上。'
   :'海岛实机录音。微风逐渐增强，再减弱至无风。取消音量匹配可听游戏原始电平。'
@@ -177,14 +183,23 @@ function choose(button,entries){
   ?'7 秒循环素材。实机中划水声的音量和音高随游速变化。'
   :'向右游，再向左游回。留意第 4 秒和第 8 秒松开方向键后的轻微水声。'
  sides.forEach((side,i)=>{
-  side.select.replaceChildren(...entries.map(e=>new Option(e.label,e.url)))
-  side.select.selectedIndex=i?entries.length-1:(mix||button.textContent==='游泳实录')?Math.max(0,entries.length-2):0
+  const options=paired?entries.filter(e=>e.label.startsWith(prefix)===Boolean(i)):entries
+  side.select.replaceChildren(...options.map(e=>new Option(e.label,e.url)))
+  side.select.selectedIndex=paired?0:i?entries.length-1:(mix||button.textContent==='游泳实录')?Math.max(0,entries.length-2):0
+  side.select.onchange=()=>{
+   if(paired){
+    const other=sides[1-i].select
+    const label=action(side.select.selectedOptions[0].text)
+    const match=[...other.options].find(o=>action(o.text)===label)
+    if(match)other.value=match.value
+   }
+   load()
+  }
  })
  load()
 }
 sides.forEach((side,i)=>{
  side.button.onclick=()=>play([i])
- side.select.onchange=load
 })
 $('#both').onclick=()=>play([0,1])
 $('#stop').onclick=stop
@@ -206,7 +221,7 @@ fetch('/api/sfx').then(r=>r.json()).then(catalog=>{
  }
  function selectFromLink(){
   const requested={'#wind':'林间风声','#island':'海岛风声实录','#walk':'树林到海边',
-                   '#stroke':'水面划动','#swim':'游泳实录'}[location.hash]
+                   '#stroke':'水面划动','#swim':'游泳实录','#ui':'界面操作','#cute':'小铃铛 V2','#gel':'软弹 V3'}[location.hash]
   const first=[...$('nav').children].find(b=>!b.disabled&&b.textContent===requested)||$('nav button:enabled')
   if(first)first.click()
   else $('#error').textContent='本机还没有可对比的音效版本。'

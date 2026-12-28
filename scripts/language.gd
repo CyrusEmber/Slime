@@ -32,11 +32,11 @@ func set_language(locale: String, persist := true) -> void:
 
 func toggle() -> void:
 	set_language(DEFAULT if TranslationServer.get_locale() == "en" else "en")
+	load("res://data/GameAudio.tres").play_ui(self, "ui_accept")
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo \
-			and (event.keycode == KEY_F10 or event.physical_keycode == KEY_F10):
+	if preload("res://scripts/player_bindings.gd").pressed(event, &"language_toggle"):
 		toggle()
 		get_viewport().set_input_as_handled()
 
@@ -44,7 +44,7 @@ func _input(event: InputEvent) -> void:
 func add_switch(parent: Control) -> void:
 	var button := Button.new()
 	button.name = "LanguageSwitch"
-	button.text = "中文 / EN   F10"
+	button.text = "中文 / EN   " + preload("res://scripts/player_bindings.gd").key_name(&"language_toggle")
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(toggle)
 	parent.add_child(button)

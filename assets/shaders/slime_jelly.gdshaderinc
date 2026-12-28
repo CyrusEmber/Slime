@@ -39,6 +39,7 @@ uniform float slime_ssr_enabled = 0.0;
 uniform sampler2D rest_positions : repeat_disable, filter_nearest;
 
 uniform bool use_cage_skin = false;
+uniform float small_gel_roundness = 0.0;
 uniform sampler2D cage_positions : filter_nearest, repeat_disable;
 uniform sampler2D cage_faces : filter_nearest, repeat_disable;
 uniform vec3 face_center;
@@ -48,10 +49,14 @@ uniform vec2 face_forward = vec2(0.0, 1.0);
 varying vec3 rest_position;
 
 // Only the latest hit drives the skin. Detached drops have their own lifetime.
+uniform float impact_wave = 1.0;
 uniform vec4 impact_profile = vec4(0.0); // pounce, block, hurt, counter
 uniform vec3 impact_axis = vec3(0.0, 1.0, 0.0);
 uniform vec3 impact_response = vec3(0.0); // compression, radial and recoil speeds in m/s
 uniform float impact_age = 0.0;
+uniform float pickup_squash = 0.0;
+uniform float cargo_sag = 0.0;
+uniform float cargo_landing = 0.0;
 varying vec3 impact_band;
 varying vec3 expression_point;
 
@@ -101,7 +106,7 @@ void impact_skin(inout vec3 point, inout vec3 normal, out vec3 band) {
 			+ 0.42 * impact_profile.x;
 	float edge = r - front - 0.15 * pressure;
 	float ridge = dot(impact_profile, vec4(0.115, 0.095, 0.062, 0.085)) * gel_bell(edge / 0.17);
-	ridge *= 1.0 + 0.55 * pressure + 0.25 * max(spring, 0.0);
+	ridge *= impact_wave * (1.0 + 0.55 * pressure + 0.25 * max(spring, 0.0));
 	float slope = -2.0 * (hollow * r / (width * width) + ridge * edge / (0.17 * 0.17));
 	point += normal * radius * fade * (hollow + ridge);
 	normal = normalize(normal - (n * facing - impact_axis) * slope * fade / max(r, 0.01));
@@ -131,9 +136,17 @@ void vertex() {
 		rest_position = normalize(VERTEX);
 		int id = int(CUSTOM0.x);
 		VERTEX = cage_position(id);
-		// Keep the expression attached to the cage as the visible skin buckles.
-		expression_point = VERTEX;
 		NORMAL = cage_normal(id, VERTEX);
+		if (small_gel_roundness > 0.0) {
+			// Soften isolated bumps on tiny cages. Release the skin during a squeeze.
+			vec3 axes = max(face_extent, vec3(0.001));
+			float aspect = min(min(axes.x, axes.y), axes.z) / max(max(axes.x, axes.y), axes.z);
+			float blend = small_gel_roundness * smoothstep(0.65, 0.9, aspect);
+			vec3 radial = normalize((VERTEX - face_center) / axes);
+			VERTEX = mix(VERTEX, face_center + axes * radial, blend);
+			NORMAL = normalize(mix(NORMAL, normalize(radial / axes), blend));
+		}
+		expression_point = VERTEX;
 		if (any(greaterThan(impact_profile, vec4(0.0)))) {
 			impact_skin(VERTEX, NORMAL, impact_band);
 		}
@@ -144,6 +157,30 @@ void vertex() {
 	NORMAL = normalize(NORMAL);
 	VERTEX += NORMAL * (0.016 * retained_water.x);
 #endif
+	if (cargo_sag > 0.0 || cargo_landing > 0.0) {
+		// Like the large cage's belly drive, widen lower slices and leave the crown free.
+		float radius = max(face_extent.y, 0.001);
+		float depth = clamp((face_center.y - VERTEX.y) / radius, 0.0, 1.0);
+		// Translate the crown intact. Compression increases toward the planted base.
+		float spread = cargo_sag + 0.55 * cargo_landing;
+		float width = 1.0 + spread * depth * depth;
+		VERTEX.y -= radius * cargo_landing * (1.0 - depth * depth);
+		vec2 offset = VERTEX.xz - face_center.xz;
+		VERTEX.xz = face_center.xz + offset * width;
+		// Inverse transpose of the depth-dependent stretch.
+		NORMAL.xz /= width;
+		NORMAL.y += dot(NORMAL.xz, offset) * (2.0 * spread * depth / radius);
+		NORMAL.y /= 1.0 - 2.0 * cargo_landing * depth;
+		NORMAL = normalize(NORMAL);
+	}
+	if (pickup_squash != 0.0) {
+		float height = 1.0 - pickup_squash;
+		float width = inversesqrt(height);
+		vec3 stretch = vec3(width, height, width);
+		vec3 base = face_center - vec3(0.0, face_extent.y, 0.0);
+		VERTEX = base + (VERTEX - base) * stretch;
+		NORMAL = normalize(NORMAL / stretch);
+	}
 }
 
 float rounded_box(vec2 point, vec2 half_size, float radius) {
@@ -243,9 +280,6 @@ float gel_wisp(vec3 origin, vec3 ray, float exit_distance, vec3 center, vec3 hal
 #endif
 
 void fragment() {
-#ifdef SLIME_BODY_ONLY
-	ALPHA = 1.0;
-#endif
 	vec3 normal = normalize(NORMAL);
 	float facing = clamp(dot(normal, VIEW), 0.0, 1.0);
 	// The part of the shell turning into the floor changes as the slime rolls.
@@ -401,7 +435,14 @@ void fragment() {
 			vec3 dye = carried_colors[i].rgb;
 			float shade = 1.0;
 			float density;
-			if (carried_tiles[i] < 0) {
+			if (carried_tiles[i] == -2) {
+				vec2 axis = vec2(0.86, 0.51);
+				float stem = length(p - axis * clamp(dot(p, axis), -1.13, 1.13));
+				vec2 fork = p + vec2(0.14, 0.08);
+				fork.y -= clamp(fork.y, 0.0, 0.82);
+				density = 1.0 - smoothstep(0.11, 0.27, min(stem, length(fork) + 0.06));
+				shade = 1.5 - stem * 0.55;
+			} else if (carried_tiles[i] < 0) {
 				// Isometric cube with a softly bevelled silhouette and three lit faces.
 				float edge = max(abs(p.x), dot(abs(p), vec2(0.5, 0.866)));
 				float top = smoothstep(-0.08, 0.08, p.y - abs(p.x) * 0.577);
@@ -422,7 +463,7 @@ void fragment() {
 			float coverage = max(density, wake) * (0.87 - 0.4 * fresnel);
 			if (coverage > 0.001) {
 				// Keep the grinding tool legible through the translucent fruit.
-				float layer = carried_tiles[i] < 0 ? -1.0 / along : along;
+				float layer = carried_tiles[i] == -1 ? -1.0 / along : along;
 				float visible = layer < cargo_depth ? coverage : coverage * (1.0 - cargo_coverage);
 				float combined = cargo_coverage + coverage * (1.0 - cargo_coverage);
 				cargo_tint = mix(cargo_tint, dye * shade, visible / combined);
@@ -500,9 +541,6 @@ void fragment() {
 	// Opaque features retain their exact deformed mesh positions and depth.
 	if (clear_shell && max(face.a, max(cargo_coverage, covered)) < 0.01) { discard; }
 	ALBEDO = mix(mix(body_color, cargo_tint, cargo_coverage), face.rgb * 0.88, face.a);
-	// Forward+ composites these gel surfaces after the SSS pass. Writing
-	// SSS_STRENGTH here enabled separate-specular pipelines scene-wide
-	// without contributing to the transparent result. Fire used zero.
 	EMISSION = base_color.rgb * (0.055 + 0.07 * fresnel) * (1.0 - face.a);
 	EMISSION += internal_light * (1.0 - face.a) * (1.0 - cargo_coverage);
 	if (carried_count > 0 && cargo_sphere.w > 0.0) {
@@ -595,7 +633,7 @@ void fragment() {
 		float edge = impact_band.x;
 		float clean = 1.0 - max(face.a, max(cargo_coverage, covered));
 		float sheen = 0.28 + 0.72 * smoothstep(-0.4, 0.88, (view_to_world * normal).y);
-		float amount = impact_band.z * clean * sheen * (1.0 - frost);
+		float amount = impact_wave * impact_band.z * clean * sheen * (1.0 - frost);
 		float crest = 0.88 * gel_bell(edge / 0.075) + 0.32 * gel_bell(edge / 0.155);
 		float line = gel_bell((edge - 0.235) / 0.044);
 		float shadow = gel_bell((edge + 0.12) / 0.09);

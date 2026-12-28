@@ -2,6 +2,7 @@ extends "res://scripts/pcg/valley_kit.gd"
 
 ## Local north is the exit. The ridge uses the valley's rock batches.
 ## Every interior module is an evaluated Blender mesh in the shared kit.
+const LabStone := preload("res://scripts/render/lab_stone.gd")
 const KIT: MeshLibrary = preload("res://assets/models/ember_lab.res")
 const SLUICE_WALL := 6.3
 const GATE_ANGLE := PI / 12
@@ -12,6 +13,7 @@ const BENCH := Vector3(-3.7, FLOOR, 0.92)
 const VESSEL := Vector3(0, FLOOR, 7)
 const HALF_WIDTH := 5.6
 const PORTAL := 1.88
+const INLET_RADIUS := 0.66
 const SPRING := 1.46
 const GLASS := ["phial", "flask", "jar", "culture_bell", "rolled_lip", "retort_glass"]
 
@@ -43,7 +45,11 @@ const CONTACTS := {
 }
 
 var modules := {}
+var surface_maps: LabStone
+var _surface: ArrayMesh
 var _room := Transform3D.IDENTITY
+var _flight_faces := PackedVector3Array()
+var _flight_camera := PackedVector3Array()
 
 
 func carve(site: Dictionary, field: Field, physics: bool) -> void:
@@ -54,10 +60,13 @@ func carve(site: Dictionary, field: Field, physics: bool) -> void:
 	frame = Transform3D(site.frame.basis, Vector3.UP * (base - center.y))
 	_room = frame
 	weather_cover.append(frame * AABB(Vector3(-11, -1, -13), Vector3(22, 6, 27)))
-	_ridge()
+	if site.get("buried", false):
+		_excavate(field, center)
+	else:
+		_ridge()
 	_chamber()
 	_portal()
-	_ruined_flight()
+	_ruined_flight(site.get("buried", false))
 	_sluice()
 	_workbench()
 	_waterline(field, center)
@@ -115,6 +124,64 @@ func _glass_contacts() -> void:
 					previous[i-1], row[i], previous[i]]))
 		previous = row
 	_camera_pass[&"culture_bell"] = faces
+
+
+## The height field carries the stair and the water channel. Restore the
+## original hillside as a second walkable surface over the excavated cells.
+func _excavate(field: Field, center: Vector3) -> void:
+	var skin := SurfaceTool.new()
+	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const ROW := 29
+	for z in range(-10, 17):
+		for x in range(-14, 15):
+			var offset := frame.basis * Vector3(x, 0, z)
+			var point := center + offset
+			var at := Vector2(point.x, point.z)
+			var y := field.height(at, true)
+			var sample := Field.nearest(at)
+			skin.set_color(Color(0, field.vegetation[sample], field.beds[sample].w, 0))
+			var margin := maxf(absf(x) - 12, z - 14)
+			# Bury the edge in untouched ground. Leave clearance for the
+			# collapsed arch where the stairs break through the slope.
+			var top := maxf(y, field.water_level + 5.65)
+			offset.y = lerpf(top, y - 0.4, smoothstep(0, 2, margin)) - center.y
+			if z == -9:
+				offset.y = lerpf(field.water_level + 5.12, y, smoothstep(2, 4, absf(x))) - center.y
+			elif z == -10:
+				# Fold the outer strip down into the bank. Keep the lintel
+				# above the stairs and behind the broken stone face.
+				offset.y = lerpf(field.water_level + 4.95, field.height(at) - 0.55,
+						smoothstep(2, 4, absf(x))) - center.y
+				offset += frame.basis.z * (1.24 * (1 - smoothstep(2, 4, absf(x))))
+			skin.add_vertex(offset)
+			if x < 14 and z < 16:
+				var k := (z + 10) * ROW + x + 14
+				for index: int in [k, k + 1, k + ROW, k + 1, k + ROW + 1, k + ROW]:
+					skin.add_index(index)
+	skin.generate_normals()
+	_surface = skin.commit()
+	# Inner retaining walls end behind the natural banks of the stair.
+	_box(Vector3(0, 4.94, 2.5), Vector3(21, 0.35, 20.8), STONE)
+	_box(Vector3(0, 2, 12.6), Vector3(21, 6, 1.2), COOL)
+	for side: int in [-1, 1]:
+		_box(Vector3(side * 10.1, 2, 3), Vector3(1, 6, 20), COOL)
+		_box(Vector3(side * 6.3, 2, -6.1), Vector3(8, 6, 3.8), STONE)
+		for i in 4:
+			_rock(Vector3(side * 2.65, 3.65, -5 - i), Vector3(1.6, 3, 2), COOL)
+	# Overlapping broken stone and exposed roots at the vault spring.
+	for i in range(-4, 5):
+		var x := i * 0.64
+		var crown := 5.16 - 0.084 * x * x
+		var turn := Basis(Vector3.UP, i * 1.7)
+		_piece("crag%d" % ((i + 4) % 4), Vector3(x, crown, -8.62), Vector3(1.55, 1.14, 1.74), turn)
+		if absi(i) >= 2:
+			_piece("ivy%d" % (absi(i) % 3), Vector3(x, crown - 0.15, -9.18), Vector3.ONE * 1.25, turn)
+	for side: int in [-1, 1]:
+		for i in 5:
+			var turn := Basis(Vector3.UP, side * i * 1.2)
+			_piece("crag%d" % (i % 4), Vector3(side * (2.36 + 0.21 * i), 3.42, -8.4 - i * 0.6),
+					Vector3(1.8, 2.85 - 0.36 * i, 1.8), turn)
+			_piece("fern%d" % (i % 3), Vector3(side * 2.14, 2.81, -8.8 - i * 0.59), Vector3.ONE, turn)
 
 
 func _ridge() -> void:
@@ -201,20 +268,7 @@ func _bond(x: float, z: float, width: float, bottom: float, height: float, depth
 
 
 func _flagstones() -> void:
-	# Cut the paving courses to the two banks. The middle span carries
-	# the player above the transverse reach without interrupting its bed.
-	const DECK_HALF := 1.72
-	_piece("backing", Vector3(0, -0.104, Field.CROSSING_Z), Vector3(2 * DECK_HALF, 0.208, 4.6),
-			Basis.IDENTITY, true)
-	# Bevel both submerged shoulders down to the bed. A vertical collider
-	# under the coping traps the primitive body when it leaves the water.
-	for edge: float in [Field.INLET_X, Field.OUTLET_X]:
-		var start := signf(edge) * DECK_HALF
-		var drop := 0.51 if edge < 0 else 0.37
-		var tilt := Basis(Vector3.BACK, atan(-drop / (edge - start)))
-		var mid := Vector3((edge + start) * 0.5, -drop * 0.5, Field.CROSSING_Z)
-		var length := Vector2(edge - start, drop).length()
-		_piece("backing", mid - tilt.y * 0.08, Vector3(length, 0.16, 4.6), tilt, true)
+	# The transverse course stays open, including its collision surface.
 	for row in 24:
 		var z := 11.66 - row * 0.68
 		if z < 0:
@@ -230,20 +284,24 @@ func _flagstones() -> void:
 			_pave_course(Field.OUTLET_X + 0.36, 6, z, row)
 		var start := Field.INLET_X + 0.52 if left else -6.0
 		var end := Field.OUTLET_X - 0.36 if right else 6.0
-		_pave_course(-2.3 if crossing else start, 2.3 if crossing else end, z, row)
+		if not crossing:
+			_pave_course(start, end, z, row)
 
 
 func _pave_course(start: float, end: float, z: float, row: int) -> void:
 	var count := maxi(1, roundi((end - start) / 1.06))
 	var unit := (end - start) / count
+	var grade := Field.NEST_RISE / Field.NEST_RUN if z < 0 else 0.0
+	var tilt := Basis(Vector3.RIGHT, atan(grade))
+	var center := Vector3((start + end) * 0.5, -z * grade, z)
+	# One mortar bed per span. Its top clears the terrain, below the stone crowns.
+	var depth := 0.68 / tilt.y.y
+	_piece("backing", center - tilt.y * 0.18, Vector3(end - start, 0.40, depth), tilt)
 	for col in count + row % 2:
 		var w := unit * (0.5 if row % 2 and col in [0, count] else 1.0)
-		var grade := Field.NEST_RISE / Field.NEST_RUN
-		var at := Vector3(start + w * 0.5, maxf(0, -z * grade), z)
-		var tilt := Basis(Vector3.RIGHT, atan(grade)) if z < 0 else Basis.IDENTITY
-		_piece(_variant("floor", 4), at, Vector3(w / 1.05, 1.32, 1.018),
+		var at := Vector3(start + w * 0.5, center.y, z)
+		_piece(_variant("floor", 4), at, Vector3((w - 0.014) / 1.06, 1.32, (depth - 0.014) / 0.70),
 				tilt * Basis(Vector3.UP, PI * (col % 2)), false, _patina())
-		_piece("backing", at - Vector3.UP * 0.20, Vector3(w, 0.40, 0.74 if z < 0 else 0.68), tilt)
 		start += w
 
 
@@ -289,7 +347,7 @@ func _chamber() -> void:
 
 func _inlet() -> void:
 	# A recessed, barred intake cut through the west wall.
-	const R := 0.66
+	const R := INLET_RADIUS
 	for side: int in [-1, 1]:
 		var extent := 12.0 - Field.INLET_Z if side < 0 else Field.INLET_Z + 4.0
 		_bond(side * (extent + R) / 2, 0, extent - R, -0.5, 5.4, 0.5)
@@ -360,10 +418,24 @@ func _debris(at: Vector3, size: float) -> void:
 		_piece(_variant("rubble", 5), at, Vector3.ONE * size, turn, false, _patina())
 
 
-func _ruined_flight() -> void:
+func _ruined_flight(buried: bool) -> void:
+	var first := {}
+	for id: String in modules:
+		first[id] = modules[id].poses.size()
 	# Irregular step nosings sit over the existing continuous support grade.
 	const COUNT := 14
 	var depth := Field.NEST_RUN / COUNT
+	const TOP_OFFSET := 0.016
+	if playable:
+		# Project low orbits onto the line joining the stair nosings. Using
+		# individual risers as walls would retract the eye on every step.
+		var lip := Vector3.UP * (Field.NEST_RISE / COUNT + TOP_OFFSET)
+		var left := lip + Vector3.LEFT * 1.74
+		var right := lip + Vector3.RIGHT * 1.74
+		var climb := Vector3(0, Field.NEST_RISE, -Field.NEST_RUN)
+		_flight_camera = frame * PackedVector3Array([
+			left, right, left + climb, right, right + climb, left + climb,
+		])
 	# A low transverse arch overlaps the crest in the view from the vessel.
 	var spring := Field.NEST_RISE * 0.34 + 1.45
 	for i in range(-3, 4):
@@ -381,7 +453,7 @@ func _ruined_flight() -> void:
 				Vector3.ONE * (0.55 + 0.17 * absf(i)))
 	for i in COUNT:
 		var run := (i + 0.5) * depth
-		var top := Field.NEST_RISE * (run + 0.5 * depth) / Field.NEST_RUN + 0.016
+		var top := Field.NEST_RISE * (run + 0.5 * depth) / Field.NEST_RUN + TOP_OFFSET
 		if i > 6:
 			for side: int in [-1, 1]:
 				var turn := Basis(Vector3.UP, _random.randf_range(-1, 1))
@@ -409,6 +481,33 @@ func _ruined_flight() -> void:
 				_piece(_variant("fern", 3), at, Vector3.ONE * _random.randf_range(0.48, 1.15))
 			else:
 				_debris(at, _random.randf_range(0.25, 1.24))
+
+	if buried:
+		# Carry the broken vault beyond the crest. Its underside masks the
+		# solar disc during the climb, then frames the skyline on the way out.
+		for i in range(-3, 4):
+			var x := i * 0.65
+			var crown := Field.NEST_RISE + 1.42 - 0.045 * x * x
+			var at := Vector3(x, crown, -Field.NEST_RUN - 1.38)
+			_piece("stone%d" % ((i + 4) % 5), at, Vector3(0.83, 1.96, 4.58), Basis.IDENTITY, true)
+			_piece("crag%d" % ((i + 3) % 4), at + Vector3(0, 0.43, 0.21),
+					Vector3(1.5, 1.08, 1.8), Basis(Vector3.UP, i * 1.7))
+			if absi(i) >= 2:
+				_piece("ivy%d" % (absi(i) % 3), at + Vector3(0, 0.14, -0.92))
+
+	# Use the actual chipped nosings and arch, never their collision ramp.
+	# The walking passage underneath the transverse arch must stay open.
+	if playable:
+		for id: String in modules:
+			if not (id.begins_with("step") or id.begins_with("stone") or id.begins_with("crag")):
+				continue
+			var group: Dictionary = modules[id]
+			var mesh_faces: PackedVector3Array = group.mesh.get_faces()
+			for i in range(first.get(id, 0), group.poses.size()):
+				var faces: PackedVector3Array = group.poses[i] * mesh_faces
+				_flight_faces.append_array(faces)
+				if id.begins_with("crag"):
+					_flight_camera.append_array(faces)
 
 
 func _sluice() -> void:
@@ -466,15 +565,66 @@ func _workbench() -> void:
 	frame = _room
 
 
+## Closed structural boxes share their edges. Inset wall panels left slits
+## between vault courses and omitted the horizontal courses altogether.
+func _occlusion_faces() -> PackedVector3Array:
+	var faces := _flight_faces.duplicate()
+	for group: Dictionary in [_groups[MASONRY + "_box"], modules.backing]:
+		var box: PackedVector3Array = group.mesh.get_faces()
+		for pose: Transform3D in group.poses:
+			faces.append_array(pose * box)
+	return faces
+
+
 func finish(host: Node3D, library: RefCounted) -> void:
 	super(host, library)
-	var stone := ShaderMaterial.new()
-	stone.shader = preload("res://assets/shaders/environment/ember_lab.gdshader")
-	stone.set_shader_parameter("limestone", preload("res://assets/textures/chapel_stone.res"))
-	stone.set_shader_parameter("flight", Vector2(Field.NEST_RUN, Field.NEST_RISE))
-	stone.set_shader_parameter("room_inverse", (host.global_transform * _room).affine_inverse())
-	var plaster := stone.duplicate() as ShaderMaterial
-	plaster.set_shader_parameter("lime_render", true)
+	if _surface:
+		var slope := MeshInstance3D.new()
+		slope.name = "Overburden"
+		slope.mesh = _surface
+		slope.material_override = library.get_material("valley_ground")
+		slope.layers |= preload("res://scripts/environment/island_props.gd").SHORE_MASK
+		host.add_child(slope)
+		if playable:
+			_attach_chunks(host, [_surface.get_faces()], PhysicsLayers.SOLID_WORLD)
+			# Only the buried variant has continuous overburden. Stay behind
+			# the cross drain, clear of both side openings and below the vault.
+			var shelter := Node3D.new()
+			shelter.name = "VaultSunShelter"
+			shelter.transform = _room
+			var rear := 11.7
+			var half_span := minf(-Field.INLET_X, Field.OUTLET_X)
+			# The follow camera settles below the opening shot after respawn.
+			# Keep the same ceiling and wall margins down to the walkable floor.
+			shelter.set_meta(&"bounds", AABB(Vector3(-half_span, FLOOR, Field.CROSSING_Z),
+					Vector3(2.0 * half_span, 2.4 - FLOOR, rear - Field.CROSSING_Z)))
+			shelter.add_to_group(&"sun_shelters")
+			host.add_child(shelter)
+	if playable:
+		# The walking ramp runs below the chipped treads and side rubble.
+		# Only the camera needs their visible silhouettes.
+		_attach_chunks(host, [_flight_camera], PhysicsLayers.CAMERA_BLOCKER)
+		# Conservative extents include the broken arch and the barred openings.
+		var room_view := preload("res://scripts/render/room_openings.gd").new()
+		# The wide vaulted chamber showed no net color-list gain at 4K.
+		# Continue using these openings for shadow and probe decisions.
+		room_view.cull_exterior = false
+		room_view.passages.append(AABB(Vector3(-PORTAL - 0.5, -0.5, -0.5),
+				Vector3(2 * PORTAL + 1.0, SPRING + PORTAL + 1.0, 1.1)))
+		room_view.passages.append(AABB(Vector3(-6.5, -0.5, Field.INLET_Z - INLET_RADIUS),
+				Vector3(1.5, 1.6, 2.0 * INLET_RADIUS)))
+		room_view.passages.append(AABB(Vector3(GATE_X - 1.0, -0.5, DRAIN_Z - 1.5), Vector3(2, 4, 3)))
+		room_view.attach(host, _room, AABB(Vector3(-HALF_WIDTH, -0.5, 0), Vector3(HALF_WIDTH * 2, 4.55, 12)))
+		var proxy := preload("res://scripts/pcg/world_occlusion.gd").new()
+		proxy.faces = _occlusion_faces()
+		proxy.attach(host, "LaboratoryOcclusion")
+	if not surface_maps:
+		surface_maps = LabStone.new()
+		surface_maps.prepare()
+	surface_maps.attach(host, Vector2(Field.NEST_RUN, Field.NEST_RISE),
+			(host.global_transform * _room).affine_inverse())
+	var stone := surface_maps.stone
+	var plaster := surface_maps.plaster
 	var glass := House.glazing()
 	glass.albedo_color = Color(0.75, 0.83, 0.82, 0.26)
 	glass.vertex_color_use_as_albedo = true
@@ -493,7 +643,8 @@ func finish(host: Node3D, library: RefCounted) -> void:
 		node.name = "Lab_" + id
 		node.visibility_range_end = 46.0
 		node.visibility_range_end_margin = 5.0
-		if id in GLASS:
+		# The uninterrupted mortar spans already cast the floor shadow.
+		if id in GLASS or id.begins_with("floor"):
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		host.add_child(node)
 	_bounce(host, Vector3(0.38, 2.64, -Field.NEST_RUN * 0.45), 5.5, 8.0)
@@ -507,8 +658,16 @@ func _bounce(host: Node3D, point: Vector3, energy: float, reach: float) -> void:
 	light.position = _room * point
 	light.light_color = EMBER
 	light.light_energy = energy
-	light.shadow_enabled = energy > 2.0
-	light.light_size = 0.27
+	if energy > 2.0:
+		# Playable views allocate shadows through the shared viewport budget.
+		light.shadow_enabled = not playable
+		if playable:
+			light.add_to_group(&"room_shadow_candidates")
+			light.set_meta(&"pending_depth_cache", true)
+		else:
+			light.shadow_caster_mask = (1 << 20) - 1
+	# Use filtered point shadows for the bounce lights inside the vault.
+	light.light_size = 0.0
 	light.omni_range = reach
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 20.0

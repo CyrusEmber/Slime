@@ -9,9 +9,15 @@ const Motion := preload("res://scripts/ai/action_motion.gd")
 const TREE := preload("res://scripts/ai/meadow.tres")
 const Recipes := preload("res://scripts/environment/prop_recipes.gd")
 const FLAT := Vector3(1, 0, 1)
+const SOCIAL := [&"greet", &"accompany"]
+const PURSUIT := [&"hunt", &"search"]
+const SHELTER := [&"withdraw", &"tuck"]
+const Schedule := preload("res://scripts/activity/schedule.gd")
+const ActorLOD := preload("res://scripts/ai/actor_lod.gd")
+const Queries := preload("res://scripts/activity/physics_batch.gd")
 
 var brain: BTPlayer
-var lod := preload("res://scripts/ai/actor_lod.gd").new()
+var lod := ActorLOD.new()
 var _player_center := Vector3.INF
 var _pose_travel := 0.0
 var _pose_turn := 0.0
@@ -23,8 +29,15 @@ var pursuit: Motion
 var _last_seen: Vector3
 var pose := Pose.new()
 var _recipe: Dictionary
+var _predator_id: String
+var _alert_range: float
+var _safe_range: float
+var _speed: float
+var _reaction: StringName
+var _rest_action: StringName
 var _terrain: Node3D
 var _query := PhysicsShapeQueryParameters3D.new()
+var _excluded_body := RID()
 var _rng := RandomNumberGenerator.new()
 var _home: Vector3
 var _target: Vector3
@@ -48,6 +61,10 @@ var _social_left := 0.0
 var _cooldown := 0.0
 var _signal := Vector3.INF
 var _visitor := Vector3.INF
+var reuse_conditions := OS.get_environment("SLIME_ANIMAL_REUSE") != "0"
+var _chosen_social: StringName
+var _chosen_action: StringName
+var _chosen_flags := -1
 var locomotion := Motion.new()
 var _aim := Vector3.ZERO
 var _pace := 0.0
@@ -78,6 +95,12 @@ func _init_species(species: String, recipes: Dictionary, placement: int) -> void
 	name = species
 	var recipe: Dictionary = recipes[species]
 	_recipe = recipe
+	_predator_id = recipe.get("predator", "")
+	_alert_range = recipe.alert_m
+	_safe_range = recipe.safe_m
+	_speed = recipe.speed
+	_reaction = recipe.reaction
+	_rest_action = recipe.rest
 	_radius = recipe.radius
 	for id: String in recipes:
 		if id != species:
@@ -100,6 +123,7 @@ func _init_species(species: String, recipes: Dictionary, placement: int) -> void
 		_probe_height = clearance.radius
 	_query.collision_mask = PhysicsLayers.WORLD
 	encounter.attach(self, Encounter.Kind.ANIMAL, 0.32)
+	lod.identity = hash([species, placement])
 	add_child(lod)
 	brain = Brain.attach(self, TREE, self)
 
@@ -123,12 +147,12 @@ func bind_behaviors(branch: Branch) -> void:
 
 func _clear(at: Vector3) -> bool:
 	# Stay on the dry terrace and test the animal's width against solid props.
-	if not _ground.is_valid() and absf(_terrain.height_at(at.x, at.z) - _home.y) > 0.04:
-		return false
 	var lift := 0.045
 	if _ground.is_valid():
 		# Clearance above the height map on sloping verges.
 		lift += 0.21 * _query.shape.radius
+	elif absf(_terrain.height_at(at.x, at.z) - _home.y) > 0.04:
+		return false
 	_query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * (_probe_height + lift))
 	return get_world_3d().direct_space_state.intersect_shape(_query, 1).is_empty()
 
@@ -138,28 +162,30 @@ func _spot() -> Vector3:
 			* _rng.randf_range(_range * 0.3, _range)
 
 
-func sense(center: Vector3, locations: Dictionary[String, Vector3], delta := 0.0) -> void:
-	_player_center = get_parent_node_3d().to_global(center) if center.is_finite() and get_parent_node_3d() else center
+func sense(center: Vector3, locations: Dictionary[String, Vector3], delta := 0.0,
+		observers: Encounter.Observers = null) -> void:
+	var parent := get_parent_node_3d()
+	_player_center = parent.to_global(center) if center.is_finite() and parent else center
 	_threat = center
-	if _social in [&"greet", &"accompany"]:
+	if _social in SOCIAL:
 		_focus = locations.get(_friend, Vector3.INF)
 		if position.distance_to(_focus) > (3.6 if _social == &"greet" else 4.5):
 			_social = &""
-	_predator = locations.get(_recipe.get("predator", ""), Vector3.INF)
+	_predator = locations.get(_predator_id, Vector3.INF)
 	_visitor = Vector3.INF
 	if delta > 0.0 and is_visible_in_tree():
-		encounter.sense(delta, true, not lod.near)
+		encounter.sense(delta, true, not lod.near, observers)
 		if encounter.interested():
-			_visitor = get_parent_node_3d().to_local(encounter.target.global_position)
+			_visitor = parent.to_local(encounter.target.global_position)
 		if encounter.threat.is_finite():
-			var visitor := get_parent_node_3d().to_local(encounter.threat)
+			var visitor := parent.to_local(encounter.threat)
 			# Keep the two nearest threats for the existing escape bisector.
 			if position.distance_squared_to(_threat) > position.distance_squared_to(_predator):
 				_threat = _closer(_threat, visitor)
 			else:
 				_predator = _closer(_predator, visitor)
-	_signal = _closer(_predator, _threat)
-	if position.distance_to(_signal) >= float(_recipe.alert_m):
+	_signal = _closer(_predator, _threat) if _predator.is_finite() else _threat
+	if position.distance_to(_signal) >= _alert_range:
 		_signal = Vector3.INF
 
 
@@ -170,23 +196,36 @@ func _closer(a: Vector3, b: Vector3) -> Vector3:
 ## Read all direct threats before sharing warnings. Never forward a relayed alarm.
 static func step_group(animals: Dictionary, locations: Dictionary[String, Vector3],
 		center: Vector3, body: RID, delta: float) -> void:
-	for animal in animals.values():
-		animal.sense(center, locations, delta)
-	for animal in animals.values():
-		animal._encounter(animals, delta)
+	var members := animals.values()
+	if members.is_empty():
+		return
+	var view := Schedule.capture(members[0].get_viewport())
+	var observers: Encounter.Observers = members[0].encounter.begin_batch() if members.size() > 1 else null
+	for animal in members:
+		animal.sense(center, locations, delta, observers)
+	var nearest := closest_peers(members)
+	for i in members.size():
+		members[i]._encounter(animals, members, delta, nearest[i] if not nearest.is_empty() else -2)
 	for id: String in animals:
 		var animal: Node3D = animals[id]
-		animal.step(delta, body, locations)
+		animal.step(delta, body, locations, view)
 		if animal.visible:
 			locations[id] = animal.position
 
 
-func _encounter(animals: Dictionary, delta: float) -> void:
+static func closest_peers(members: Array) -> PackedInt32Array:
+	var query := Queries.native
+	if members.size() >= 3 and query and query.has_method(&"nearest_peers"):
+		return query.nearest_peers(members, 4.5)
+	return PackedInt32Array()
+
+
+func _encounter(animals: Dictionary, members: Array, delta: float, peer := -2) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
-	if not visible or _signal.is_finite() or ai.current == _recipe.reaction:
+	if not visible or _signal.is_finite() or ai.current == _reaction:
 		return
-	var friend: Node3D = animals.get(_friend)
-	if _social in [&"greet", &"accompany"]:
+	if _social in SOCIAL:
+		var friend: Node3D = animals.get(_friend)
 		if not friend or not friend.visible:
 			_social = &""
 		elif friend._signal.is_finite():
@@ -198,15 +237,22 @@ func _encounter(animals: Dictionary, delta: float) -> void:
 			# One follower only. The larger partner keeps its own destination.
 			_begin(&"accompany", friend.position, 2.6)
 			return
+	# Only a greeting can be interrupted by a new warning during cooldown.
+	if _cooldown > 0.0 and _social != &"greet":
+		return
 	var nearest: Node3D
 	var best := 4.5
-	for other: Node3D in animals.values():
-		if other == self or not other.visible:
-			continue
-		var gap := position.distance_to(other.position)
-		if gap < best:
-			nearest = other
-			best = gap
+	if peer >= 0:
+		nearest = members[peer]
+		best = position.distance_to(nearest.position)
+	elif peer == -2:
+		for other: Node3D in members:
+			if other == self or not other.visible:
+				continue
+			var gap := position.distance_to(other.position)
+			if gap < best:
+				nearest = other
+				best = gap
 	if not nearest:
 		return
 	if nearest._signal.is_finite() and name != &"red_fox" and _social != &"warned" \
@@ -234,7 +280,7 @@ func _respond(_delta: float) -> void:
 			_social_left = 0.0
 		else:
 			_aim = offset.limit_length(offset.length() - 0.95)
-			_pace = _recipe.speed
+			_pace = _speed
 		return
 	_aim = offset
 
@@ -245,22 +291,26 @@ func _accompany(_delta: float) -> void:
 	_aim = offset
 	if room > 0.04:
 		_aim = offset.limit_length(room)
-		_pace = _recipe.speed * smoothstep(0.0, 0.72, room)
+		_pace = _speed * smoothstep(0.0, 0.72, room)
 
 
 func _crowded(at: Vector3) -> bool:
 	for id: String in _locations:
-		if not _clearance.has(id):
+		var clearance: float = _clearance.get(id, 0.0)
+		if clearance <= 0.0:
 			continue
-		var gap := at.distance_to(_locations[id])
+		var other := _locations[id]
+		var gap := at.distance_to(other)
 		# Allow an animal to move away if the rabbit just entered its space.
-		if gap < _clearance[id] and (not visible or gap <= position.distance_to(_locations[id])):
+		if gap < clearance and (not visible or gap <= position.distance_to(other)):
 			return true
 	return false
 
 
-func step(delta: float, body: RID, locations: Dictionary[String, Vector3]) -> void:
-	_query.exclude = [body]
+func step(delta: float, body: RID, locations: Dictionary[String, Vector3], view: Schedule.View = null) -> void:
+	if body != _excluded_body:
+		_excluded_body = body
+		_query.exclude = [body]
 	_locations = locations
 	if not visible:
 		# Try several candidates before deferring placement in a crowded habitat.
@@ -278,47 +328,74 @@ func step(delta: float, body: RID, locations: Dictionary[String, Vector3]) -> vo
 		if not visible:
 			return
 	_other = _predator
-	if position.distance_squared_to(_predator) < position.distance_squared_to(_threat):
+	if _predator.is_finite() and position.distance_squared_to(_predator) < position.distance_squared_to(_threat):
 		_other = _threat
 		_threat = _predator
 	_distance = position.distance_to(_threat)
 	# Only the first approach interrupts a routine. Danger always preempts observation.
-	var nearby := _distance < float(_recipe.safe_m)
-	if not nearby or _alert():
+	var nearby := _distance < _safe_range
+	var danger := _alert()
+	if not nearby or danger:
 		_look_left = 0.0
 	elif not _noticed:
 		_look_left = 0.65
 	_noticed = nearby
-	if _alert() or _social_left <= 0.0:
+	if danger or _social_left <= 0.0:
 		_social = &""
 	var previous := position
 	var facing := rotation.y
 	_aim = Vector3.ZERO
 	_pace = 0.0
-	var urgent := _alert() or ai.current in [&"hunt", &"search"]
-	var decide := lod.begin(delta, _player_center, urgent)
-	# Keep the hunting fox's prey eligibility live, even during a quiet patrol.
-	var routine: bool = _social == &"" and _look_left <= 0.0 and not _visitor.is_finite() \
-			and pursuit == null and ai.current == (_recipe.rest if _pause > 0.0 else &"roam")
-	lod.tick_tree(brain, ai, delta, decide or not routine)
+	var urgent := danger or ai.current in PURSUIT
+	var quiet := not pursuit and _social == &"" and not nearby and not _visitor.is_finite() \
+			and not _signal.is_finite() and (ai.current == &"roam" or ai.current == _rest_action)
+	var mode := ActorLOD.Mode.PAUSABLE if quiet else ActorLOD.Mode.ACTIVE
+	var decide := lod.begin(delta, _player_center, urgent, view, mode)
+	if lod.level == Schedule.Level.DORMANT:
+		_pose_travel = 0.0
+		_pose_turn = 0.0
+		return
+	# Only reaction has a variable bonus. For a calm non-hunter the
+	# winning leaf is stable while all its eligibility inputs are stable.
+	# A moving focus is still read by the action on every physics step.
+	if urgent or pursuit:
+		_chosen_flags = -1
+		lod.tick_tree(brain, ai, delta, true)
+	elif reuse_conditions:
+		var flags := int(_look_left > 0.0) | (int(_visitor.is_finite()) << 1) | (int(_pause > 0.0) << 2)
+		var changed := flags != _chosen_flags or _social != _chosen_social or ai.current != _chosen_action
+		_chosen_flags = flags
+		_chosen_social = _social
+		# No threat, social cue, visitor, pause or hunt leaves only roam.
+		# Respect live score edits and keep the normal BT update and signals.
+		if decide and flags == 0 and _social == &"" and ai.current == &"roam" and ai.selected:
+			var score: float = ai.selected.score.call()
+			ai.reuse_once = score > 0.0 and is_finite(score)
+		lod.tick_tree(brain, ai, delta, decide or changed)
+		_chosen_action = ai.current
+	else:
+		var routine: bool = _social == &"" and _look_left <= 0.0 and not _visitor.is_finite() \
+				and ai.current == (_rest_action if _pause > 0.0 else &"roam")
+		lod.tick_tree(brain, ai, delta, decide or not routine)
 	var planted := _pace == 0.0 and _pause > 0.0
 	var braking := 0.0
-	if ai.current in [&"hunt", &"search"]:
+	if ai.current in PURSUIT:
 		locomotion.cancel()
 	else:
 		if pursuit:
 			pursuit.cancel()
-		if _social in [&"greet", &"accompany"] and ai.current != _social:
+		if _social in SOCIAL and ai.current != _social:
 			_social = &""
 		if planted:
-			braking = clampf(locomotion.speed / float(_recipe.speed), 0.0, 1.0)
+			braking = clampf(locomotion.speed / _speed, 0.0, 1.0)
 		_move(delta, planted)
 	_social_left = maxf(0.0, _social_left - delta)
-	_pose_travel += ((position - previous) * FLAT).length()
-	_pose_turn += angle_difference(facing, rotation.y)
 	if lod.sleeping:
 		_pose_travel = 0.0
 		_pose_turn = 0.0
+		return
+	_pose_travel += ((position - previous) * FLAT).length()
+	_pose_turn += angle_difference(facing, rotation.y)
 	if not lod.pose_due:
 		return
 	delta = lod.pose_delta
@@ -337,11 +414,11 @@ func step(delta: float, body: RID, locations: Dictionary[String, Vector3]) -> vo
 
 
 func _alert() -> bool:
-	return _distance < float(_recipe.safe_m if ai.current == _recipe.reaction else _recipe.alert_m)
+	return _distance < (_safe_range if ai.current == _reaction else _alert_range)
 
 
 func _danger_bonus() -> float:
-	return 20.0 * (1.0 - _distance / float(_recipe.safe_m))
+	return 20.0 * (1.0 - _distance / _safe_range)
 
 
 func _observe(delta: float) -> void:
@@ -355,15 +432,15 @@ func _notice(_delta: float) -> void:
 
 func _react(delta: float) -> void:
 	_pause = 0.55
-	if _recipe.reaction in ["tuck", "withdraw"]:
+	if _reaction in SHELTER:
 		return
 	var away := ((position - _threat) * FLAT).normalized()
 	if away.is_zero_approx():
 		away = Vector3.RIGHT
 	# Bisect the two escape directions. Opposing approaches leave two lateral exits.
-	_pace = float(_recipe.speed) * 2.6
+	_pace = _speed * 2.6
 	var distance := _pace * delta
-	if position.distance_to(_other) < float(_recipe.safe_m):
+	if position.distance_to(_other) < _safe_range:
 		var bisector := away + ((position - _other) * FLAT).normalized()
 		if bisector.is_zero_approx():
 			var lateral := away.cross(Vector3.UP)
@@ -381,7 +458,7 @@ func _react(delta: float) -> void:
 func _escape_route(direction: Vector3, distance: float) -> bool:
 	if not _landing(direction * distance).is_finite():
 		return false
-	_aim = direction * float(_recipe.safe_m)
+	_aim = direction * _safe_range
 	return true
 
 
@@ -446,27 +523,43 @@ func _rest(delta: float) -> void:
 
 func _roam(_delta: float) -> void:
 	_aim = (_target - position) * FLAT
-	if _aim.length() <= 0.08:
+	var distance := _aim.length()
+	if distance <= 0.08:
 		_aim = Vector3.ZERO
 		_pause = _rng.randf_range(0.85, 2.2)
 	else:
-		var room := _aim.length() - 0.08
-		_pace = minf(_recipe.speed, sqrt(10.0 * float(_recipe.speed) * room))
+		var room := distance - 0.08
+		_pace = minf(_speed, sqrt(10.0 * _speed * room))
 
 
 func _move(delta: float, planted: bool) -> void:
 	var fleeing := ai.current == &"flee"
-	var pace: float = _recipe.speed
-	var acceleration := pace * (16.0 if fleeing else (9.0 if _pace == 0.0 else 5.0))
-	var goal := _aim if not _aim.is_zero_approx() else basis.z
-	locomotion.heading = rotation.y
-	if ai.current in [&"withdraw", &"tuck"] or (fleeing and _pace == 0.0):
+	var facing := rotation.y
+	locomotion.heading = facing
+	if ai.current in SHELTER or (fleeing and _pace == 0.0):
 		locomotion.cancel()
 		return
+	var goal := _aim if not _aim.is_zero_approx() else basis.z
+	# A planted animal can still turn to look, or be finishing a brake.
+	if planted and locomotion.phase == Motion.Phase.IDLE and locomotion.speed == 0.0 \
+			and locomotion.turn_speed == 0.0 and atan2(goal.x, goal.z) == facing:
+		return
+	var acceleration := _speed * (16.0 if fleeing else (9.0 if _pace == 0.0 else 5.0))
 	var drive := locomotion.travel(ai.current, _pace > 0.0, 0.0 if fleeing else 0.16, delta)
-	var step := locomotion.steer(goal, _pace * drive, acceleration, 15.0 if fleeing else 7.4,
-			delta, 0.068 if fleeing else 0.12)
-	rotation.y = locomotion.heading
+	var turn_rate := 15.0 if fleeing else 7.4
+	var ramp := 0.068 if fleeing else 0.12
+	var step: Vector3
+	if Queries.simulation:
+		var proposal: PackedFloat64Array = Queries.simulation.animal_steer(goal, facing, locomotion.speed,
+				locomotion.turn_speed, _pace * drive, acceleration, turn_rate, delta, ramp)
+		locomotion.heading = proposal[0]
+		locomotion.speed = proposal[1]
+		locomotion.turn_speed = proposal[2]
+		step = Vector3(proposal[3], 0.0, proposal[4])
+	else:
+		step = locomotion.steer(goal, _pace * drive, acceleration, turn_rate, delta, ramp)
+	if facing != locomotion.heading:
+		rotation.y = locomotion.heading
 	if planted or step.is_zero_approx():
 		return
 	# Avoid stepping into a threat while turning around, or sliding a curled animal.
@@ -483,7 +576,7 @@ func _move(delta: float, planted: bool) -> void:
 
 func _toward_threat(step: Vector3, threat: Vector3) -> bool:
 	var distance := position.distance_to(threat)
-	return distance < float(_recipe.safe_m) and (position + step).distance_to(threat) < distance
+	return distance < _safe_range and (position + step).distance_to(threat) < distance
 
 
 func _commit(step: Vector3) -> bool:

@@ -18,7 +18,7 @@ func _tick(delta: float) -> Status:
 		"Watch":
 			camp.watch(person, delta)
 		"Break":
-			camp.take_break(person)
+			camp.take_break(person, delta)
 		"Patrol":
 			camp.walk_route(person, delta)
 		_:

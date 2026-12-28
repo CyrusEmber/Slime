@@ -30,20 +30,29 @@ vec4 surface_offset(ivec3 p){
 }
 void main(){
 	ivec3 p=ivec3(gl_GlobalInvocationID);
-	// FoamLod keeps its own resolution and snapped origin.
+	// Keep native cascade grids. Nearest replication onto the wave grid
+	// creates plateaus and steep jumps before the surface's linear lookup.
+	if(all(lessThan(p,imageSize(flow_map)))){
+		imageStore(flow_map,p,cfg[2].w>0.0?read_field(2,p):vec4(0));
+	}
 	if(all(lessThan(p,imageSize(foam_map)))){
 		imageStore(foam_map,p,cfg[5].w>0.0?read_field(5,p):vec4(0));
 	}
 	if(any(greaterThanEqual(p,imageSize(shape)))) return;
+	imageStore(shape,p,surface_offset(p));
+	// Constant fields use a single texel per slice. Only its owning lane
+	// writes it, preserving the same half-float conversion and filtering.
+	bool write_a=all(lessThan(p,imageSize(absorption)));
+	bool write_s=all(lessThan(p,imageSize(scattering)));
+	bool write_paint=all(lessThan(p,imageSize(albedo)));
+	if(!write_a && !write_s && !write_paint) return;
 	vec4 grid=cfg[11+4*15+p.z];
-	vec4 offset=surface_offset(p);
 	vec2 at=grid.xy+(vec2(p.xy)+0.5)*grid.z-0.5*grid.w;
-	imageStore(shape,p,offset);
 	vec2 shadow=at_world(10,at,p.z).xy;
-	imageStore(absorption,p,vec4(at_world(6,at,p.z).rgb,shadow.x));
-	imageStore(scattering,p,vec4(at_world(7,at,p.z).rgb,shadow.y));
+	if(write_a) imageStore(absorption,p,vec4(at_world(6,at,p.z).rgb,shadow.x));
+	if(write_s) imageStore(scattering,p,vec4(at_world(7,at,p.z).rgb,shadow.y));
+	if(!write_paint) return;
 	vec4 paint=at_world(9,at,p.z);
 	if(at_world(8,at,p.z).x>=0.5) paint.a=-1.0;
 	imageStore(albedo,p,paint);
-	imageStore(flow_map,p,at_world(2,at,p.z));
 }

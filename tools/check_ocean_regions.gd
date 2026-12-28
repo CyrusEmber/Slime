@@ -1,5 +1,7 @@
 extends SceneTree
 ## Run with capture.py --fixed-fps 60 --script res://tools/check_ocean_regions.gd
+const CrestData := preload("res://scripts/environment/crest_data.gd")
+
 var failed := false
 
 
@@ -37,6 +39,10 @@ func _run() -> void:
 			break
 	_check(regions.districts.size() == 30 and regions.presets.size() == 31, "Missing districts")
 	_check(not regions.visible and sea.get_parent().visible, "Kingdom has the ocean without F3 fixtures")
+	var flow_side: int = sea.crest_preview._sim.config.layers[CrestData.FLOW].size_px
+	var flow_map: Texture2DArrayRD = sea.crest_preview.flow
+	_check(flow_map.get_width() == flow_side and flow_map.get_height() == flow_side,
+			"FlowLod must reach the material at its own resolution")
 	_check(is_instance_valid(regions.helm), "Missing controllable boat")
 	var boat: RigidBody3D = regions.helm
 	var river_state: RID = sea.river.solver.state[0]
@@ -161,6 +167,29 @@ func _run() -> void:
 		await physics_frame
 	_check(player.body.body_center().distance_to(player.checkpoint) < 3.0, "Home")
 	_check(not regions.visible, "No F3 test geometry on return")
+	# The stretched west beach crosses the old x=-64 bed edge and the valley tile.
+	player.spawn("primitive", Vector3(-72.51, 3.34, 43.31))
+	var west := PackedVector2Array()
+	for anchor in [Vector2(-65, 30), Vector2(-68, 26), Vector2(-73, 18), Vector2(-79, 8)]:
+		var closest := Vector2.INF
+		for point: Vector2 in island._coastline:
+			if point.distance_squared_to(anchor) < closest.distance_squared_to(anchor):
+				closest = point
+		west.append(closest)
+	var depths := {}
+	var speed := 0.0
+	for frame in 150:
+		await physics_frame
+		for k in west.size():
+			var point := west[k]
+			var q: Dictionary = sea.crest_preview.sample_fields(regions, point, 0.125, 970 + k)
+			if frame > 60 and not q.is_empty():
+				depths[k] = q.DepthLod.x
+				speed = maxf(speed, Vector2(q.FlowLod.x, q.FlowLod.y).length())
+	print("WEST depths ", depths, " peak speed ", speed)
+	for k in west.size():
+		_check(absf(depths.get(k, INF)) < 0.05, "West island waterline %d" % k)
+	_check(speed > 0.0, "West island shallow flow")
 	print("OCEAN_REGIONS_PASS ", not failed)
 	quit(int(failed))
 

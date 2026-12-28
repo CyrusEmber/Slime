@@ -80,7 +80,7 @@ vec3 sun_shafts(vec3 eye, vec3 ray, float level, vec3 extinction, vec3 scatter, 
 }
 
 WaterFog water_fog(vec3 eye, vec3 receiver, float eye_depth, float lod) {
-#ifdef ISLAND_SUBMERGED
+#ifdef ISLAND_UNIFORM_FIELDS
 	vec3 scatter = texelFetch(crest_scattering, ivec3(0), 0).rgb * _Crest_ExtinctionMultiplier;
 	vec3 extinction = texelFetch(crest_absorption, ivec3(0), 0).rgb * _Crest_ExtinctionMultiplier + scatter;
 	float shadow = 0.0;

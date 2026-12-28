@@ -76,13 +76,13 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = Palette.build(15)
 	var top := _bar(PRESET_TOP_LEFT, Vector2(16, 16))
-	_button(top, "P  区域编辑", back.emit)
+	_button(top, "{key.toggle_regions}  区域编辑", back.emit)
 	var title := Label.new()
 	title.text = "王国城市"
 	Palette.title(title, 18)
 	top.add_child(title)
 	var hint := Label.new()
-	hint.text = "拖动旋转   ·   滚轮缩放   ·   ← → 切换地点"
+	hint.text = "{key.orbit_tour}旋转   ·   {key.zoom_in} / {key.zoom_out}缩放   ·   {key.previous_stop} {key.next_stop} 切换地点"
 	top.add_child(hint)
 	var row := _bar(PRESET_CENTER_BOTTOM, Vector2(0, -16))
 	for area in VIEWS:
@@ -226,18 +226,19 @@ func _step(direction: int) -> void:
 
 
 func handle_key(key: Key) -> bool:
-	if key in [KEY_LEFT, KEY_RIGHT]:
-		_step(-1 if key == KEY_LEFT else 1)
+	var keys := preload("res://scripts/player_bindings.gd").active
+	if key in [keys.previous_stop, keys.next_stop]:
+		_step(-1 if key == keys.previous_stop else 1)
 		return true
 	return false
 
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
+		if event.is_action("orbit_tour"):
 			_dragging = event.pressed
-		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			var factor := 0.88 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.14
+		if event.is_action_pressed("zoom_in") or event.is_action_pressed("zoom_out"):
+			var factor := 0.88 if event.is_action_pressed("zoom_in") else 1.14
 			if _lens_fov > 0.0:
 				_lens_fov = clampf(_lens_fov * factor, 30.0, 90.0)
 			else:

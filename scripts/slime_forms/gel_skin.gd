@@ -5,9 +5,37 @@ const SKIN := preload("res://assets/models/slime_soft.obj")
 const BODY := preload("res://assets/shaders/slime_jelly_body.gdshader")
 const REFLECTIVE := preload("res://assets/shaders/slime_jelly_water.gdshader")
 
+# Keep one weak candidate. A live skin owns the immutable mesh and its
+# adjacency. A replacement never inherits materials, bounds or positions.
+class Binding:
+	var mesh: ArrayMesh
+	var adjacency: ImageTexture
+	var directions := PackedVector3Array()
+	var indices: PackedInt32Array
+
+	func invalidate() -> void:
+		directions.clear()
+
+	func matches(points: PackedVector3Array, faces: PackedInt32Array) -> bool:
+		if points.size() != directions.size() or faces != indices:
+			return false
+		for i in points.size():
+			if directions[i].distance_squared_to(points[i].normalized()) > 1.0e-12:
+				return false
+		return true
+
+
+static var _recent: WeakRef
+var _binding: Binding
 var _body: SoftBody3D
 var _positions: Image
 var _stream: ImageTexture
+var _batch_surface := false
+
+
+func _init() -> void:
+	# Coarse occluders can cover open stairs. Keep normal depth testing against the actual geometry.
+	ignore_occlusion_culling = true
 
 
 static func _bound_mesh(visual: Array, support: PackedFloat32Array) -> ArrayMesh:
@@ -30,10 +58,10 @@ static func warm_surface(material: ShaderMaterial) -> Dictionary:
 	return surface
 
 
-func bind(body: SoftBody3D, material: ShaderMaterial) -> void:
-	var surface := body.mesh.surface_get_arrays(0)
-	var points: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
-	var faces: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+static func _binding_for(points: PackedVector3Array, faces: PackedInt32Array) -> Binding:
+	var previous: Binding = _recent.get_ref() if _recent else null
+	if previous and previous.matches(points, faces):
+		return previous
 	var lookup := {}
 	for i in points.size():
 		lookup[_direction(points[i])] = i
@@ -50,19 +78,45 @@ func bind(body: SoftBody3D, material: ShaderMaterial) -> void:
 					break
 		if id < 0:
 			push_error("Unbound player skin vertex %s" % v)
-			return
+			return null
 		support.append(id)
-	var bound := _bound_mesh(visual, support)
+	var result := Binding.new()
+	result.mesh = _bound_mesh(visual, support)
+	result.adjacency = _adjacency(points.size(), faces)
+	result.indices = faces
+	for point in points:
+		result.directions.append(point.normalized())
+	SKIN.changed.connect(result.invalidate)
+	_recent = weakref(result)
+	return result
+
+
+func bind(body: SoftBody3D, material: ShaderMaterial, spawn_center: Vector3) -> void:
+	var surface: Array = body.initial_surface()
+	var points: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var faces: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	_binding = _binding_for(points, faces)
+	if not _binding:
+		return
 	_body = body
+	_batch_surface = body.has_method(&"write_skin_positions") and OS.get_environment("SLIME_POINT_BATCH") != "0"
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	_positions = Image.create(points.size(), 1, false, Image.FORMAT_RGBF)
+	# The first draw can precede both _process and Jolt's first world-space
+	# update. The cage mesh already contains the correct volume-scaled rest pose.
+	var bounds := AABB(spawn_center + points[0], Vector3.ZERO)
+	for i in points.size():
+		var p := spawn_center + points[i]
+		bounds = bounds.expand(p)
+		_positions.set_pixel(i, 0, Color(p.x, p.y, p.z))
+	_set_bounds(bounds, material)
 	_stream = ImageTexture.create_from_image(_positions)
 	material.set_shader_parameter("cage_positions", _stream)
-	material.set_shader_parameter("cage_faces", _adjacency(points.size(), faces))
+	material.set_shader_parameter("cage_faces", _binding.adjacency)
 	material.set_shader_parameter("use_cage_skin", true)
 	material_override = material
-	mesh = bound
+	mesh = _binding.mesh
 	body.visible = false
 
 
@@ -88,18 +142,24 @@ static func _adjacency(count: int, indices: PackedInt32Array) -> ImageTexture:
 
 
 func _process(_delta: float) -> void:
-	if not _body:
+	if not _body or not _body._initialized:
 		return
 	# Read the completed Jolt step, after physics_frame and before drawing.
-	var bounds := AABB(_body.get_point_transform(0), Vector3.ZERO)
-	for i in _positions.get_width():
-		var p := _body.get_point_transform(i)
-		bounds = bounds.expand(p)
-		_positions.set_pixel(i, 0, Color(p.x, p.y, p.z))
+	var bounds: AABB
+	if _batch_surface:
+		bounds = _body.write_skin_positions(_positions)
+	else:
+		bounds = AABB(_body.get_point_transform(0), Vector3.ZERO)
+		for i in _positions.get_width():
+			var p := _body.get_point_transform(i)
+			bounds = bounds.expand(p)
+			_positions.set_pixel(i, 0, Color(p.x, p.y, p.z))
+	_set_bounds(bounds, material_override as ShaderMaterial)
+	_stream.update(_positions)
+
+
+func _set_bounds(bounds: AABB, material: ShaderMaterial) -> void:
 	custom_aabb = bounds.grow(0.02)
-	# Match the face to this rendered step, including takeoff and landing squash.
-	var material := material_override as ShaderMaterial
 	material.set_shader_parameter("face_center", bounds.get_center())
 	material.set_shader_parameter("face_extent", bounds.size * 0.5)
 	material.set_shader_parameter("face_forward", Vector2(sin(_body.face_yaw), cos(_body.face_yaw)))
-	_stream.update(_positions)

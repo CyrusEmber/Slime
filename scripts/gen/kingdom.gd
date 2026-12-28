@@ -28,10 +28,13 @@ var _dusk := -1.0
 var ray_shadows: RayShadows
 var paving: Array[Transform3D] = []
 var paving_batch: MultiMeshInstance3D
+var paving_cuts: Array[MultiMeshInstance3D] = []
 var encounters: Node3D
 var static_cache: RefCounted
 var prepared: RefCounted
 var recipe_hit := false
+var planting_hit := false
+var _mount_contacts: Callable
 
 
 func build_site(site: Dictionary, library: RefCounted, weather: WeatherState, playable: bool) -> void:
@@ -42,7 +45,13 @@ func build_site(site: Dictionary, library: RefCounted, weather: WeatherState, pl
 	preview(center, site.seed, library, weather, site.full_size, playable)
 	if playable:
 		var bag: Node3D = get_parent().course.resources
-		Life.install(_ground, bag, _motion.workers)
+		# Reserve the actual streets, including the arch and the bridge approach.
+		var roads: Array[Rect2] = []
+		for path in [Surface.APPROACH, Surface.HIGH_STREET, Surface.INN_LANE,
+				Surface.CART_LANE, Surface.MILL_PATH, Surface.CAMP_PATH]:
+			for j in range(1, path.size()):
+				roads.append(Rect2(path[j - 1], path[j] - path[j - 1]).abs().grow(1.5))
+		Life.install(_ground, bag, _motion.workers, null, roads)
 		if _courtyard_motion:
 			Life.install(_ground.get_node("Courtyard"), bag, _courtyard_motion.workers, null, _court_landings)
 
@@ -85,14 +94,23 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 		kit.populate_people = playable
 		kit.build(seed_value, full_size and playable)
 		tick = LoadTimes.mark("city.build", tick)
+	var planting_start := Time.get_ticks_usec()
+	planting_hit = preload("res://scripts/gen/capital_recipe.gd").plant(kit, parcel, library,
+			prepared.planting_cache if prepared else null)
 	prepared = null
+	tick = LoadTimes.mark("city.planting", planting_start)
 	if full_size and playable:
 		var scheduler := get_parent().get_node_or_null("WorldLoad")
 		if scheduler:
 			static_cache = preload("res://scripts/gen/kingdom_cache.gd").new(scheduler.cache_folder, seed_value)
 			kit.static_cache = static_cache
 	if playable:
-		_build_solids(_ground, kit.solid_chunks())
+		_mount_contacts = library.get_meta(&"city_contacts", Callable())
+		var solids := kit.solid_chunks()
+		_ground.set_meta(&"resident_floor", preload("res://scripts/pcg/resident_navigation.gd").ground(
+				solids, Rect2(-22.0, Surface.THRESHOLD, 44.0, Surface.BRIDGE_START - Surface.THRESHOLD),
+				Surface.STREET, [], [Surface.CRYPT_DECK]))
+		_build_solids(_ground, solids)
 		if not kit.ramps.is_empty():
 			var ramps := _build_solids(_ground, flight_chunks(kit.ramps))
 			ramps.name = "Walkways"
@@ -103,7 +121,7 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 			stairs.add_to_group("stair_flights")
 	_forge = kit.forge
 	tick = LoadTimes.mark("city.solids", tick)
-	kit.attach(_ground)
+	kit.attach_streamed(_ground, library, get_parent().get_node_or_null("WorldLoad") if playable else null)
 	tick = LoadTimes.mark("city.attach", tick)
 	Forest.attach_town(_ground, kit.trees, library, playable)
 	tick = LoadTimes.mark("city.trees", tick)
@@ -113,9 +131,14 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 		_add_light(point, true)
 	if parcel:
 		_attach_courtyard(parcel, library, playable)
+	_mount_contacts = Callable()
 	_update_lamps()
 	tick = LoadTimes.mark("city.courtyard", tick)
 	Surface.bind(_ground, library)
+	if full_size and playable and OS.get_environment("SLIME_BUILDING_PROXY") == "1":
+		_cluster(_ground, kit)
+		if parcel:
+			_cluster(_ground.get_node("Courtyard"), parcel)
 	_motion = kit.motion
 	_motion.bind(_ground)
 	tick = LoadTimes.mark("city.bind", tick)
@@ -124,8 +147,19 @@ func preview(center: Vector3, seed_value: int, library: RefCounted, weather: Wea
 		paving = kit.paving
 		paving_batch = _ground.get_node("outpost_masonry_paving")
 		paving_batch.layers |= RayShadows.PAVING
+		for batch in _ground.get_children():
+			if batch is MultiMeshInstance3D and batch.name.begins_with("outpost_masonry_paving_cut_"):
+				batch.layers |= RayShadows.PAVING
+				paving_cuts.append(batch)
 	for cover in kit.weather_cover:
 		weather_cover.append(global_transform * cover)
+
+
+static func _cluster(layer: Node3D, kit: Surface) -> void:
+	const Proxy := preload("res://scripts/render/building_hlod.gd")
+	Proxy.attach(layer, Proxy.prepare(kit.houses))
+	if layer.has_node("Buildings"):
+		Proxy.attach(layer.get_node("Buildings"), Proxy.prepare(kit.buildings.models))
 
 
 func _attach_courtyard(parcel: Commoners.Parcel, library: RefCounted, playable: bool) -> void:
@@ -134,7 +168,7 @@ func _attach_courtyard(parcel: Commoners.Parcel, library: RefCounted, playable: 
 	layer.position = Surface.COURT_CENTER
 	_ground.add_child(layer)
 	parcel.connect_to_city()
-	parcel.attach(layer)
+	parcel.attach_streamed(layer, library, get_parent().get_node_or_null("WorldLoad") if playable else null)
 	Forest.attach_town(layer, parcel.trees, library, playable)
 	Surface.bind(layer, library)
 	_court_landings = parcel.landings
@@ -147,7 +181,10 @@ func _attach_courtyard(parcel: Commoners.Parcel, library: RefCounted, playable: 
 	for cover in parcel.weather_cover:
 		weather_cover.append(layer.global_transform * cover)
 	if playable:
-		_build_solids(layer, parcel.solid_chunks())
+		var solids := parcel.solid_chunks()
+		layer.set_meta(&"resident_floor", preload("res://scripts/pcg/resident_navigation.gd").ground(
+				solids, Rect2(-Surface.COURT_HALF, Surface.COURT_HALF * 2.0), 0.0))
+		_build_solids(layer, solids)
 		_build_solids(layer, flight_chunks(parcel.stairs)).add_to_group("stair_flights")
 		_build_solids(layer, flight_chunks(parcel.ramps)).add_to_group("grip_ramps")
 
@@ -199,6 +236,10 @@ func _build_solids(layer: Node3D, chunks: Array[PackedVector3Array]) -> StaticBo
 	var body := StaticBody3D.new()
 	body.collision_layer = PhysicsLayers.SOLID_WORLD
 	body.name = layer.name + "Collision"
+	if _mount_contacts.is_valid():
+		_mount_contacts.call(body, layer.transform, chunks)
+		add_child(body)
+		return body
 	add_child(body)
 	for faces in chunks:
 		var shape := ConcavePolygonShape3D.new()

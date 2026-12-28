@@ -5,6 +5,12 @@ const OpticalLayers := preload("res://scripts/environment/optical_layers.gd")
 const Contacts := preload("res://scripts/environment/crest_contacts.gd")
 const RING_TICKS := 48
 const PARTICLES := 11200
+const Budget := preload("res://scripts/activity/particles.gd")
+
+var _budget: Budget
+var _field_ticket: Budget.Claim
+var _contact_ticket: Budget.Claim
+var _field_mask := 0
 
 var _water: MeshInstance3D
 var _surface: ShaderMaterial
@@ -13,6 +19,7 @@ var _exposure: RefCounted
 var _rain: MultiMeshInstance3D
 var _snow: MultiMeshInstance3D
 var _runoff: MeshInstance3D
+var _impacts := preload("res://scripts/render/rain_impacts.gd").new()
 var _camera: Camera3D
 var _level := 0.0
 var _rainfall := PackedFloat32Array()
@@ -32,6 +39,15 @@ func setup(island: Node3D, exposure: RefCounted, weather_seed: int) -> void:
 	process_priority = 150
 	_rain = _field("Rain")
 	_snow = _field("Snow")
+	_impacts.name = "RainImpacts"
+	add_child(_impacts)
+	_impacts.setup(island, _camera, _rain.material_override)
+	var activity := preload("res://scripts/activity/runtime.gd").find(self)
+	if activity:
+		_budget = activity.particles
+		_contact_ticket = _budget.register(self, Budget.Tier.CONTACT, 0, _apply_contacts)
+		_field_ticket = _budget.register(self, Budget.Tier.WEATHER, 0, _apply_field)
+	OpticalLayers.register_air(_impacts, true)
 	var village := island.get_node_or_null("WestTerrace/Outpost")
 	if village and not village.drip_edges.is_empty():
 		_build_runoff(village)
@@ -60,12 +76,14 @@ func _build_runoff(village: Node3D) -> void:
 	_runoff.material_override = material
 	add_child(_runoff)
 	_runoff.global_transform = village.global_transform
-	OpticalLayers.register_air(_runoff)
+	OpticalLayers.register_air(_runoff, true)
 
 
 func set_exposure(exposure: RefCounted) -> void:
 	_exposure = exposure
 	_exposure.bind(_rain.material_override)
+	_exposure.bind(_impacts.material_override)
+	_impacts.refresh(exposure)
 	_exposure.bind(_snow.material_override)
 	if _surface:
 		_exposure.bind(_surface)
@@ -87,7 +105,7 @@ func _field(label: String) -> MultiMeshInstance3D:
 	material.set_shader_parameter("frozen", label == "Snow")
 	node.material_override = material
 	add_child(node)
-	OpticalLayers.register_air(node)
+	OpticalLayers.register_air(node, true)
 	return node
 
 
@@ -124,13 +142,38 @@ func publish(state: RefCounted, streak_speed: float) -> void:
 		_surface.set_shader_parameter("rain_history", _rainfall)
 		_surface.set_shader_parameter("rain_tick", _tick)
 	_update_field(_rain, intensity, state.rain_time, state, streak_speed)
+	_impacts.enable(intensity > 0.0)
+	if _impacts.visible:
+		_impacts.material_override.set_shader_parameter("wind", state.wind())
+		_impacts.material_override.set_shader_parameter("fall_rate", streak_speed)
 	if _runoff:
 		_runoff.visible = intensity > 0.0
 		if _runoff.visible:
 			_runoff.material_override.set_shader_parameter("fall_phase", state.rain_time * streak_speed)
 	_update_field(_snow, state.air.snow, state.time, state)
+	if _budget:
+		var mask := int(_rain.visible) | (int(_snow.visible) << 1)
+		if mask != _field_mask:
+			_field_mask = mask
+			var previous := _field_ticket.granted
+			_budget.resize_pair(_contact_ticket, _impacts.multimesh.instance_count if _rain.visible else 0,
+					_field_ticket, PARTICLES * (int(_rain.visible) + int(_snow.visible)))
+			if previous == _field_ticket.granted:
+				_apply_field(previous)
 	# Retained snow still needs the local water height once precipitation stops.
 	set_process(_rain.visible or _snow.visible or (_river_bank and state.cover > 0.0))
+
+
+func _apply_contacts(count: int) -> void:
+	_impacts.multimesh.visible_instance_count = count
+
+
+func _apply_field(count: int) -> void:
+	# The first 4000 stable IDs of each field are the near band. Keep those
+	# first and reduce the far band evenly during sleet. Never restart time.
+	var rain_count := count / 2 if _field_mask == 3 else (count if _field_mask == 1 else 0)
+	_rain.multimesh.visible_instance_count = rain_count
+	_snow.multimesh.visible_instance_count = count - rain_count
 
 
 func _update_field(node: MultiMeshInstance3D, amount: float, phase: float, state: RefCounted, rate := 1.0) -> void:
@@ -151,6 +194,7 @@ func _process(_delta: float) -> void:
 	var active := []
 	if _rain.visible:
 		active.append(_rain.material_override)
+		active.append(_impacts.material_override)
 	if _snow.visible:
 		active.append(_snow.material_override)
 	if _river_bank:

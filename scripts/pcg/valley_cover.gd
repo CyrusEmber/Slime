@@ -39,6 +39,7 @@ var _library: RefCounted
 var _prepared := {}
 var _prepared_meadow := {}
 var _clearance: Clearance
+var reef_tiles := {}
 var _rock_sources := {}
 var _rock_texture: ImageTexture
 
@@ -113,6 +114,9 @@ func sync(plan: RefCounted, cells: Dictionary, library: RefCounted, physics: boo
 		for id: int in host.get_meta("habitats"):
 			habitats[id] = habitats.get(id, 0) + host.get_meta("habitats")[id]
 	if rebuilt:
+		# Taper individual blades near roots instead of removing 0.8 m cells.
+		for at: Vector2 in _candidates:
+			shrubs.append(Vector3(at.x, at.y, 0.36))
 		_rock_texture.set_image(_clearance.meadow_image(shrubs))
 	_resolve_fungi(cells)
 
@@ -196,14 +200,21 @@ func _refresh_rocks(plan: RefCounted, dirty: Dictionary) -> void:
 	if not changed and _clearance:
 		return
 	_clearance = Clearance.new()
+	var faces := PackedVector3Array()
 	for id in Flora.STONES:
 		var mesh: ArrayMesh = _recipes[id].mesh
 		var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var triangles := mesh.get_faces()
 		for key: Vector2i in _rock_sources:
 			var corner := Plan.cell_bounds(key).position
 			for pose: Transform3D in _rock_sources[key][id]:
 				var transform := pose.translated(Vector3(corner.x, 0, corner.y))
 				_clearance.stamp(vertices, transform)
+				var bounds := transform * mesh.get_aabb()
+				var level: float = plan.valley.field.water_level
+				if bounds.position.y <= level + 1.0 and bounds.end.y >= level - 2.0:
+					faces.append_array(transform * triangles)
+	reef_tiles = preload("res://scripts/environment/reef_bed.gd").build(faces)
 
 
 func placements(world: Plan, key: Vector2i, corner: Vector2, masks: Array[Dictionary], kinds: Dictionary,
@@ -514,10 +525,16 @@ func _cell(world: Plan, host: Node3D, key: Vector2i, corner: Vector2, masks: Arr
 				body.collision_layer = PhysicsLayers.SOLID_WORLD
 				body.set_meta(&"surface_material", &"rock" if id in Flora.STONES else &"wood")
 				body.transform = Transform3D(pose.basis.orthonormalized(), pose.origin)
-				var shape := CollisionShape3D.new()
-				shape.shape = recipe.solid
-				shape.scale = pose.basis.get_scale()
-				body.add_child(shape)
+				if _library.has_meta(&"compact_contacts"):
+					var owner_id := body.create_shape_owner(body)
+					var scale_basis := Basis.from_scale(pose.basis.get_scale())
+					body.shape_owner_set_transform(owner_id, Transform3D(scale_basis, Vector3.ZERO))
+					body.shape_owner_add_shape(owner_id, recipe.solid)
+				else:
+					var shape := CollisionShape3D.new()
+					shape.shape = recipe.solid
+					shape.scale = pose.basis.get_scale()
+					body.add_child(shape)
 				host.add_child(body)
 	if Batch.attach_trees(host, trees, _library, physics, preload("res://scripts/environment/island_props.gd").SHORE_MASK) \
 			and physics and not trees.is_empty() and RenderingServer.get_rendering_device():
@@ -648,8 +665,6 @@ func _prepare_blades() -> void:
 	var rows := MEADOW_TILE * 10
 	var quarter := (rows * rows) >> 2
 	_positions.resize(rows * rows)
-	var roots := PackedByteArray()
-	roots.resize(ROOT_SIZE * ROOT_SIZE)
 	var step := float(MEADOW_TILE) / MEADOW_STEPS
 	_floor_instances.instance_count = rows * rows
 	_shadow_instances = MultiMesh.new()
@@ -681,6 +696,13 @@ func _prepare_blades() -> void:
 			if group < 2:
 				_shadow_instances.set_instance_transform(original, pose)
 				_shadow_instances.set_instance_custom_data(original, sample)
+	_build_contacts(quarter)
+	_bind_blades()
+
+
+func _build_contacts(quarter: int) -> void:
+	var roots := PackedByteArray()
+	roots.resize(ROOT_SIZE * ROOT_SIZE)
 	_contacts.resize(1)
 	var stamped := 0
 	for count in [3, 4]:
@@ -690,6 +712,9 @@ func _prepare_blades() -> void:
 		var shadow := Image.create_from_data(ROOT_SIZE, ROOT_SIZE, false, Image.FORMAT_R8, roots)
 		shadow.generate_mipmaps()
 		_contacts.append(ImageTexture.create_from_image(shadow))
+
+
+func _bind_blades() -> void:
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
 	_clumps = NoiseTexture2D.new()
@@ -742,15 +767,16 @@ func set_grass_quality(quality: int) -> void:
 	_shadow_instances.visible_instance_count = _shadow_instances.instance_count if _quality == 2 else 0
 	# Keep the original constant UV scale in both full-coverage shaders.
 	for material: ShaderMaterial in [_meadow_material, _library.get_material("valley_ground")]:
+		var source: Shader = _library.vegetation_shader(material.shader, false)
+		var dry := source != material.shader
 		if low and not _patch_shaders.has(material):
-			_base_shaders[material] = material.shader
+			_base_shaders[material] = source
 			var shader := Shader.new()
-			shader.code = "#define MEADOW_ROOT_PERIOD %d.0\n" % (MEADOW_TILE * PATCH_TILES) + material.shader.code
+			shader.code = "#define MEADOW_ROOT_PERIOD %d.0\n" % (MEADOW_TILE * PATCH_TILES) + source.code
 			_patch_shaders[material] = shader
-		if low:
-			material.shader = _patch_shaders[material]
-		elif was_low:
-			material.shader = _base_shaders[material]
+		if low or was_low:
+			var target: Shader = _patch_shaders[material] if low else _base_shaders[material]
+			material.shader = _library.vegetation_shader(target, dry)
 		material.set_shader_parameter("root_shadow", _contacts[_quality])
 
 
@@ -783,8 +809,7 @@ func _attach_meadow(host: Node3D, tiles: Array[Dictionary]) -> void:
 		batch.layers |= preload("res://scripts/environment/island_props.gd").SHORE_MASK
 		batch.set_instance_shader_parameter("terrain_layer", tile.index)
 		batch.position = Vector3(tile.offset.x, 0, tile.offset.y)
-		batch.custom_aabb = AABB(Vector3(0, tile.low - 0.3, 0),
-				Vector3(MEADOW_TILE, tile.high - tile.low + 2.1, MEADOW_TILE))
+		batch.custom_aabb = tile.bounds
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch.extra_cull_margin = 1.6
 		batch.visibility_range_end = 36.0
@@ -798,9 +823,17 @@ func _attach_meadow(host: Node3D, tiles: Array[Dictionary]) -> void:
 		shadow.custom_aabb = batch.custom_aabb
 		shadow.extra_cull_margin = batch.extra_cull_margin
 		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		# Root reach (11 m) plus tile half-diagonal and slope allowance.
-		shadow.visibility_range_end = 25.0
+		shadow.visibility_range_end = _blade_shadow_range(tile.bounds)
 		batch.add_child(shadow)
+
+
+static func _blade_shadow_range(bounds: AABB) -> float:
+	# Godot measures from the AABB centre. meadow.gdshader rejects roots
+	# at 11 m before wind. A half-cell diagonal on the steepest accepted
+	# grade plus burial is < 0.42 m (0.4 * sqrt(2) * 0.69 + 0.018).
+	var extent := bounds.size * 0.5
+	extent.y += 0.42
+	return minf(25.0, 11.01 + extent.length())
 
 
 static func _meadow_tiles(world: Plan, corner: Vector2,
@@ -918,7 +951,13 @@ static func _meadow_tile(world: Plan, corner: Vector2, offset: Vector2, masks: A
 		return {}
 	var tile := Vector2i((corner + offset - Plan.BOUNDS.position) / MEADOW_TILE)
 	var index := tile.y * (Plan.COUNT * Plan.CELL / MEADOW_TILE) + tile.x
-	return {"offset": offset, "grid": grid, "low": low, "high": high, "index": index}
+	# The blade shader rejects zero-alpha cells before wind or bending.
+	# Bound whole occupied cells on the CPU, keeping the original height
+	# allowance and the separate wind margin for both colour and shadow.
+	var cells := grid.get_used_rect()
+	var bounds := AABB(Vector3(cells.position.x * step, low - 0.3, cells.position.y * step),
+			Vector3(cells.size.x * step, high - low + 2.1, cells.size.y * step))
+	return {"offset": offset, "grid": grid, "bounds": bounds, "index": index}
 
 
 static func _thicket_layout(at: Vector2) -> int:
@@ -934,17 +973,19 @@ func _attach_mesh(host: Node3D, id: String, poses: Array[Transform3D], physics: 
 	if recipe.grass:
 		data.resize(poses.size())
 		data.fill(Color(0, 0, 1, 0))
-	var material := _grass if recipe.grass else _material
 	if id == "thicket":
-		material = _library.get_material("beach_frond")
 		# Negative custom.x hides just the flowers in the shared crown batch.
 		for pose in poses:
 			var at := corner + Vector2(pose.origin.x, pose.origin.z)
 			data.append(Color(_thicket_layout(at), 0, 0, 0))
+	var mesh := _instances_for(id, poses, data)
+	var material := _grass if recipe.grass else _material
+	if id == "thicket":
+		material = _library.get_material("beach_frond")
 	elif id == "hedge" and RenderingServer.get_rendering_device():
 		# The shoreline pass only registers this variant on a rendering device.
 		material = _library.get_material("valley_shrub")
-	var mesh := Batch.build(recipe.mesh, material, poses, PackedColorArray(), data)
+	mesh.material_override = material
 	mesh.name = id.capitalize()
 	mesh.layers |= preload("res://scripts/environment/island_props.gd").SHORE_MASK
 	mesh.extra_cull_margin = 0.25
@@ -954,10 +995,20 @@ func _attach_mesh(host: Node3D, id: String, poses: Array[Transform3D], physics: 
 	host.add_child(mesh)
 
 
+func _instances_for(id: String, poses: Array[Transform3D], data: PackedColorArray) -> MultiMeshInstance3D:
+	return Batch.build(_recipes[id].mesh, null, poses, PackedColorArray(), data)
+
+
 static func _excluded(at: Vector2, species: String, masks: Array[Dictionary]) -> bool:
 	var kind := "grove" if species in TREES else ("rocks" if species in Flora.STONES else "flowers")
 	for mask in masks:
 		if mask.has("plot"):
+			if species == "grass":
+				# Woodland fungi keep their single planted cell clear.
+				var step := float(MEADOW_TILE) / MEADOW_STEPS
+				if mask.get("fungi", false) and (at / step).floor() == (Vector2(mask.plot) / step).floor():
+					return true
+				continue
 			var clearance := 0.8 if kind == "flowers" else 2.5
 			if mask.get("fungi", false) and kind == "grove":
 				clearance = 1.35
@@ -987,6 +1038,57 @@ static func _near_lane(field: Field, at: Vector2, radius: float) -> bool:
 
 
 ## Search from the first accessible junction, then follow the survey lines.
+## A separate stream leaves fruit, wildlife and road layouts unchanged.
+func firewood(plan: RefCounted, cells: Dictionary) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	var world: Plan = plan.valley
+	if not world.mainland:
+		return result
+	var fork: Vector2 = world.routes.access[world.mainland.cave.id]
+	var rng := world.stream("fallen_branches")
+	var offset := rng.randf() * TAU
+	for ring in range(3, 11):
+		for step in 32:
+			var at := fork + Vector2.from_angle(offset + step * TAU / 32.0) * ring
+			if _branch_clear(plan, cells, fork, at, result, 2.2):
+				result.append(at)
+				if result.size() == 3:
+					break
+		if result.size() == 3:
+			break
+	for line in world.routes.roads:
+		for i in range(1, line.size() - 1, 4):
+			var side: Vector2 = line[i - 1].direction_to(line[i + 1]).orthogonal()
+			var at: Vector2 = line[i] + side * (2.7 if rng.randf() < 0.5 else -2.7)
+			if at.distance_to(fork) < 12.0 or not Field.RECT.has_point(at) or not under_crown(cells, at):
+				continue
+			if _branch_clear(plan, cells, line[i], at, result, 15.0):
+				result.append(at)
+				if result.size() == 24:
+					return result
+	return result
+
+
+func _branch_clear(plan: RefCounted, cells: Dictionary, road: Vector2, at: Vector2,
+		placed: Array[Vector2], gap: float) -> bool:
+	if not Field.RECT.has_point(at) or rock_at(at) or not _can_grow(plan, harvest, road, at, 1.65):
+		return false
+	for other in placed:
+		if at.distance_squared_to(other) < gap * gap:
+			return false
+	var key := Plan.cell_at(at)
+	for z in range(key.y - 1, key.y + 2):
+		for x in range(key.x - 1, key.x + 2):
+			var cell: Node3D = cells.get(Vector2i(x, z))
+			if not cell or not cell.has_node("Cover"):
+				continue
+			for obstacle: Vector3 in cell.get_node("Cover").get_meta("wildlife_obstacles"):
+				var point := Vector2(obstacle.x, obstacle.y)
+				if point.distance_to(Geometry2D.get_closest_point_to_segment(point, road, at)) < obstacle.z + 0.45:
+					return false
+	return true
+
+
 ## Only accept dry, gentle verges with an unobstructed walk from the lane.
 static func forage(plan: RefCounted) -> Dictionary:
 	var world: Plan = plan.valley

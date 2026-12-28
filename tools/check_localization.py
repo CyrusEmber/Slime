@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ("zh_CN", "en")
-FORMAT = re.compile(r"%%|%[-+0#]*\d*(?:\.\d+)?[sdioxXfegGc]|\{\w+\}|%")
+FORMAT = re.compile(r"%%|%[-+0#]*\d*(?:\.\d+)?[sdioxXfegGc]|\{(?:key\.)?\w+\}|%")
 CJK = re.compile(r"[\u3400-\u9fff]")
 LITERAL = r"""(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')"""
 # Zero-based positions of display arguments in the project's UI helpers.
@@ -28,9 +28,10 @@ DISPLAY = re.compile(
 TOKEN = re.compile(rf'&?{LITERAL}|#.*|\\\n|\n|\w+|[^\s]')
 FIELDS = re.compile(r'^\s*(label|description|category|display_name)\s*=\s*(' + LITERAL + ')', re.M)
 PRESET = re.compile(r'"(?:text|tooltip_text)"\s*:\s*(' + LITERAL + ')')
-NEUTRAL = {"中文 / EN   F10", "Crest 5.10", "Pierson-Moskowitz", "SSIL", "+ SDFGI", "%.1f dB",
+NEUTRAL = {"中文 / EN   ", "Crest 5.10", "Pierson-Moskowitz", "SSIL", "+ SDFGI", "%.1f dB",
            "%.1f N", "3D  %d×%d  ·  %d%%", "Crest", "M", "S"}
 UI_TABLES = {
+    "world_guide.gd": ("GROUPS", "FILTERS"),
     "build_menu.gd": ("TITLES", "USES"),
     "build_sites.gd": ("NEST_HINT",),
     "crest_panel.gd": ("PAGES", "CHANNELS"),
@@ -39,6 +40,7 @@ UI_TABLES = {
     "poi_regions.gd": ("MODES", "KINDS"),
     "poi_editor.gd": ("ANIMAL_NAMES",),
     "slime_physics_menu.gd": ("BODY_PARAMETERS", "JUMP_PARAMETERS"),
+    "volume_motion_editor.gd": ("ROWS",),
     "weather_panel.gd": ("LABELS",),
     "waypost_mesh.gd": ("TITLES",),
     "slime_gm.gd": ("FORMS",),
@@ -228,6 +230,8 @@ def script_keys(source, filename=""):
         positions["_button"] = (0,)
     elif re.search(r"^func _button\([^,]+,\s*(?:id|key):", source, re.M):
         positions["_button"] = (2,)
+    if filename == "volume_motion_editor.gd":
+        positions["_button"] = (2,)
     if filename == "slime_force_debug.gd":
         positions.update(_text=(2,), _row=(1,))
     if re.search(r"^func _slider\(title:", source, re.M):
@@ -288,6 +292,8 @@ def table_keys(source, filename):
         if filename == "slime_physics_menu.gd":
             # Each row contains a label, numeric limits, a preset or unit, and help.
             table = [(row[0], row[5]) for row in table.values()]
+        if filename == "volume_motion_editor.gd":
+            table = [row[0] for row in table.values()]
         for key in messages(table):
             yield line, key
 

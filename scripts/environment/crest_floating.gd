@@ -3,6 +3,7 @@ extends RefCounted
 # A body uses zero-based buoyancy probes, one longitudinal sample and hull sockets.
 const LENGTH_PROBE := 900
 const HULL_PROBE_BASE := 1000
+const Queries := preload("res://scripts/activity/physics_batch.gd")
 
 var fraction := 0.0
 var surface_lift := 0.0
@@ -12,6 +13,22 @@ var _local_height := 0.0
 var _previous_velocity := Vector3.ZERO
 var _last_position := Vector3.INF
 var _return_tick := -1
+
+
+## The prefab defines probe geometry and weights. Runtime tuning changes
+## lift and drag only. Keep the original division order and double precision.
+class ProbeLayout:
+	var offsets := PackedVector3Array()
+	var shares := PackedFloat64Array()
+	var weight := 0.0
+
+	func _init(probes: Array) -> void:
+		for probe in probes:
+			weight += probe._Weight
+		for probe in probes:
+			var p = probe._Position
+			offsets.append(Vector3(p.x / 5.0, p.y, -p.z / 12.0))
+			shares.append(probe._Weight / weight if weight > 0.0 else 0.0)
 
 
 static func settings(source: Dictionary) -> Dictionary:
@@ -30,6 +47,8 @@ static func settings(source: Dictionary) -> Dictionary:
 		return {}
 	var state := source.duplicate(true)
 	state._MaximumBuoyancyForce = float(cap)
+	if not probes.is_empty():
+		state.probe_layout = ProbeLayout.new(probes)
 	return state
 
 
@@ -40,7 +59,8 @@ static func drag(axes: Basis, relative: Vector3, factors: Dictionary) -> Vector3
 
 
 static func slime_acceleration(state: Dictionary, surface: Dictionary, center: Vector3,
-		level: float, velocity: Vector3, lift_limit := INF) -> Vector3:
+		level: float, velocity: Vector3, lift_limit := INF,
+		buoyancy_scale := 1.0, drag_scale := 1.0) -> Vector3:
 	if not surface.valid or state.is_empty():
 		return Vector3.ZERO
 	# FloatingObject.cs simple model. Both depth and bottom offset are in metres.
@@ -48,14 +68,18 @@ static func slime_acceleration(state: Dictionary, surface: Dictionary, center: V
 	if depth <= 0.0:
 		return Vector3.ZERO
 	var lift := minf(state._MaximumBuoyancyForce, state._BuoyancyForceStrength * depth * depth * depth)
-	return Vector3.UP * minf(lift, lift_limit) + drag(Basis.IDENTITY, velocity - surface.get("support_velocity", surface.surface_velocity), state._Drag)
+	return Vector3.UP * minf(lift * buoyancy_scale, lift_limit) \
+			+ drag(Basis.IDENTITY, velocity - surface.get("support_velocity", surface.surface_velocity), state._Drag) * drag_scale
 
 
 func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: float,
-		density: float, field: Node, gravity: float, passive := false) -> bool:
+		density: float, field: Node, gravity: float, passive := false,
+		rest: RefCounted = null, delta := 0.0, pickup := false) -> bool:
 	var preview = field.sea.crest_preview
 	surface_lift = 0.0
 	if not preview.ready:
+		if rest:
+			rest.reset(body)
 		return false
 	var state: Dictionary = preview.floating
 	var pose := collider.global_transform
@@ -86,6 +110,16 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 	elif was_local:
 		_return_tick = Engine.get_physics_frames()
 	flow_velocity = flow_velocity.lerp(main.surface_velocity, blend) if main.valid else Vector3.ZERO
+	# Keep requesting the centre probe while asleep. A new wave or a return
+	# to detailed probes must restore full forces on this very update.
+	if rest:
+		if using_local_samples and field.level + _local_height > pose.origin.y \
+				and is_equal_approx(_local_height, main.height) and flow_velocity.is_equal_approx(main.surface_velocity):
+			if rest.settled(body, pose, field.level + main.height, main.surface_velocity, delta):
+				surface_lift = main.height
+				return true
+		else:
+			rest.reset(body)
 	if main.valid:
 		surface_lift = main.height
 		if not using_local_samples:
@@ -105,29 +139,39 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 	if using_local_samples:
 		return _support_center(body, axes, field.level + _local_height - pose.origin.y,
 				dims.y, state, gravity, mass_scale * area_scale)
-	var weight := 0.0
-	for probe in probes:
-		weight += probe._Weight
-	for i in probes.size():
-		var p: Dictionary = probes[i]._Position
-		var local := Vector3(p.x / 5.0, p.y, -p.z / 12.0) * dims
-		var share: float = probes[i]._Weight / weight if weight > 0.0 else 0.0
-		var point := pose.origin + axes * local
-		var at := Vector2(point.x, point.z)
-		var sample: Dictionary = preview.sample_fields(body, at, dims.x * 0.5, i)
-		if waiting or sample.is_empty() or sample.ClipLod.x >= 0.5 or sample.DepthLod.x + sample.AnimatedWavesLod.y <= 0.0:
-			continue
-		var height: float = sample.AnimatedWavesLod.y
-		var difference: float = field.level + height - point.y
-		if difference <= 0.0:
-			continue
-		wet = true
-		if weight <= 0:
-			continue
-		immersion += share * clampf(difference / dims.y, 0.0, 1.0)
-		var force: float = state._BuoyancyForceStrength * share * 1000.0 * gravity * difference
-		var lift := minf(force, state._MaximumBuoyancyForce) * mass_scale * area_scale
-		body.apply_force(Vector3.UP * lift, point - body.global_position)
+	var layout: ProbeLayout = state.get("probe_layout")
+	if not layout:
+		layout = ProbeLayout.new(probes)
+	var offsets := layout.offsets
+	var shares := layout.shares
+	var result: Array
+	if pickup and Queries.simulation and not waiting and layout.weight > 0.0:
+		result = Queries.simulation.pickup_probes(body, Transform3D(axes, pose.origin), dims,
+				offsets, shares, preview._requests, preview._samples, state, field.level,
+				gravity, mass_scale, area_scale)
+	if not result.is_empty():
+		wet = result[0]
+		immersion = result[1]
+	else:
+		for i in probes.size():
+			var local := offsets[i] * dims
+			var point := pose.origin + axes * local
+			var at := Vector2(point.x, point.z)
+			var sample: Dictionary = preview.sample_fields(body, at, dims.x * 0.5, i)
+			if waiting or sample.is_empty() or sample.ClipLod.x >= 0.5 or sample.DepthLod.x + sample.AnimatedWavesLod.y <= 0.0:
+				continue
+			var height: float = sample.AnimatedWavesLod.y
+			var difference: float = field.level + height - point.y
+			if difference <= 0.0:
+				continue
+			wet = true
+			if layout.weight <= 0:
+				continue
+			var share := shares[i]
+			immersion += share * clampf(difference / dims.y, 0.0, 1.0)
+			var force: float = state._BuoyancyForceStrength * share * 1000.0 * gravity * difference
+			var lift := minf(force, state._MaximumBuoyancyForce) * mass_scale * area_scale
+			body.apply_force(Vector3.UP * lift, point - body.global_position)
 	# Register the detailed probes first. Support the body only once while
 	# their first readback is in flight.
 	if waiting:

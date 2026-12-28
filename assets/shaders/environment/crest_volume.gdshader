@@ -21,6 +21,7 @@ uniform vec3 sun_direction;
 uniform vec3 sun_radiance;
 uniform sampler2D bed_height : filter_linear, repeat_disable;
 uniform float water_extent;
+uniform vec2 crest_bed_center = vec2(0.0);
 varying vec3 caustic_delta;
 uniform float _Crest_Anisotropy;
 uniform float _Crest_AmbientTerm;
@@ -50,23 +51,26 @@ void fragment() {
 	if (height < 0.0) { radius = max(0.002, radius * 0.25); }
 	bool immersed = crest_underwater_enabled && height <= 0.0;
 	if (meniscus_pass ? abs(height) > radius : (!immersed && optical_count == 0)) { discard; }
-	// The deep surface resolves the same camera-side segment and replaces
-	// the volume at full alpha over sky. Keep all opaque receivers and edges.
-	if (covered_sky_slope > 0.0 && immersed) {
-		vec3 ray = near_world - CAMERA_POSITION_WORLD;
-		if (ray.y > covered_sky_slope * length(ray) && textureLod(scene_depth, SCREEN_UV, 0.0).r == 0.0) {
-			discard;
-		}
-	}
-	if (sample_lod(crest_albedo, p, c).a < -0.5) { discard; }
+	// Leave the meniscus and every depth receiver (including gel) intact.
+	vec3 ray = near_world - CAMERA_POSITION_WORLD;
+	bool covered = covered_sky_slope > 0.0 && height < -radius &&
+			ray.y > covered_sky_slope * length(ray) && textureLod(scene_depth, SCREEN_UV, 0.0).r == 0.0;
+	if (covered && crest_view_depth > 2.0) { discard; }
+	if (!covered && sample_lod(crest_albedo, p, c).a < -0.5) { discard; }
 	caustic_delta = vec3(0.0);
 	ALBEDO = vec3(1.0);
 	ALPHA = 1.0;
 	OpticalRay path = optical_ray(SCREEN_UV);
-	if (!meniscus_pass) {
+	if (!meniscus_pass && !covered) {
 		trace_optics(path, -near_view.z/near_view.w, 1e6, immersed, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
 	}
-	if (!meniscus_pass && !immersed) {
+	if (covered) {
+		// A shallow wave can leave isolated MSAA samples uncovered. Keep
+		// the far-water scattering colour there instead of exposing raw sky.
+		vec3 scatter = texelFetch(crest_scattering, ivec3(0), 0).rgb * _Crest_ExtinctionMultiplier;
+		vec3 extinction = texelFetch(crest_absorption, ivec3(0), 0).rgb * _Crest_ExtinctionMultiplier + scatter;
+		EMISSION = volume_light(extinction, scatter, 0.0, -normalize(ray), sun_direction, _Crest_SunBoost);
+	} else if (!meniscus_pass && !immersed) {
 		if (all(equal(path.uv, SCREEN_UV)) && all(equal(path.light, vec3(0.0)))) { discard; }
 		EMISSION = path.light + path.weight * textureLod(scene_color, path.uv, 0.0).rgb;
 	} else if (!meniscus_pass) {
@@ -104,7 +108,7 @@ void fragment() {
 			float shadow = sample_lod(crest_absorption, eye, volume_cascade(0.0)).a;
 			float opacity = 1.0;
 			if (!_Crest_RefractionEnabled && water_extent > 0.0) {
-				float bed = textureLod(bed_height, eye / water_extent + 0.5, 0.0).r;
+				float bed = textureLod(bed_height, (eye - crest_bed_center) / water_extent + 0.5, 0.0).r;
 				opacity = volume_opacity(extinction, (water_level - bed) * 0.25).r;
 			}
 			vec3 view = normalize(CAMERA_POSITION_WORLD - near_world);

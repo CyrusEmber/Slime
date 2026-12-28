@@ -32,11 +32,19 @@ vec3 impact_seed(vec2 p) {
 }
 
 // Both the spray and the expanding ring start at the same point and time.
+global uniform float RAIN_GRID;
+const float RAIN_RATE = 1.8;
+
+// The approaching bead targets the next event. Its signed age reaches zero at impact.
+vec3 rain_event(vec2 cell, float ahead, out vec3 hit) {
+	float cycle = weather_precipitation.z * RAIN_RATE + impact_seed(cell).z;
+	hit = impact_seed(cell + (floor(cycle) + ahead) * 0.19);
+	return vec3(0.22 + 0.56 * hit.xy, fract(cycle) - ahead);
+}
+
 vec3 drop_impact(vec2 grid, out vec3 hit) {
-	vec3 seed = impact_seed(floor(grid));
-	float cycle = weather_precipitation.z * 1.8 + seed.z;
-	hit = impact_seed(floor(grid) + floor(cycle) * 0.19);
-	return vec3(fract(grid) - 0.22 - 0.56 * hit.xy, fract(cycle));
+	vec3 event = rain_event(floor(grid), 0.0, hit);
+	return vec3(fract(grid) - event.xy, event.z);
 }
 
 float drop_splash(vec3 p, float up) {

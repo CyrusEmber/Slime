@@ -10,6 +10,7 @@ var parts: Dictionary[String, MeshInstance3D] = {}
 var locomotion: Quadruped
 var _model: Model
 var _stride: float
+var _paw_reach: float
 var _head_size: float
 var _phase := 0.0
 var _time := 0.0
@@ -49,8 +50,11 @@ func assemble(species: String, recipe: Dictionary, placement_seed: int) -> void:
 		parts[id] = piece
 		top = maxf(top, piece.position.y + piece.mesh.get_aabb().end.y)
 	var jitter: float = recipe.shape.scale_jitter
-	var size := float(recipe.shape.height) / top * rng.randf_range(1.0 - jitter, 1.0 + jitter)
+	var variation := rng.randf_range(1.0 - jitter, 1.0 + jitter)
+	var size := float(recipe.shape.height) / top * variation
 	scale = Vector3.ONE * size
+	_paw_reach = float(recipe.radius) * 0.53 * variation
+	add_to_group(&"surface_walkers")
 	_stride = float(recipe.get("stride", 0.0)) * size
 	var profile: Dictionary = recipe.get("gait", recipe.get("quadruped"))
 	locomotion = Quadruped.new(parts, profile, _model.leg_meshes, size, _stride)
@@ -72,6 +76,19 @@ func assemble(species: String, recipe: Dictionary, placement_seed: int) -> void:
 	if parts.has("tail"):
 		parts.tail.scale.z = rng.randf_range(0.92, 1.08)
 	_time = rng.randf_range(0.0, TAU)
+	set_meta(&"coat_height", size * top * 0.65)
+	preload("res://scripts/environment/survival_finish.gd").mark(self, "animal_coat")
+
+
+func surface_contacts(field: Node) -> void:
+	var shape: int = field.Shape.PAW
+	if _species == "fawn":
+		shape = field.Shape.HOOF
+	elif _species == "hen":
+		shape = field.Shape.TALON
+	for leg in locomotion.legs:
+		var sole := leg.rig.to_global(leg.rig.get_bone_pose(2) * leg.sole)
+		field.stamp(sole, _paw_reach, leg.support, shape)
 
 
 func _attach(child: String, parent: String) -> void:

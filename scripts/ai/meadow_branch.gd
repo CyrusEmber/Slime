@@ -17,7 +17,7 @@ func _setup() -> void:
 		if leaf.act.is_null():
 			continue
 		var action := leaf.action if leaf.species_action == &"" else leaf.species_action
-		ai.register(action, leaf.value, _run.bind(leaf), leaf.condition)
+		ai.register(action, leaf.value, _run.bind(leaf), leaf.condition, leaf)
 	_leaves.clear()
 
 

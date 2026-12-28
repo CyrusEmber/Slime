@@ -28,35 +28,35 @@ msgstr "A rigid body that floats when empty."
 msgid "A soft body of clear, unspecialized gel."
 msgstr "A soft body of clear, unspecialized gel."
 
-msgid "1  Start pad"
-msgstr "1  Start pad"
+msgid "{key.station_1}  Start pad"
+msgstr "{key.station_1}  Start pad"
 
-msgid "2  Drop ledge"
-msgstr "2  Drop ledge"
+msgid "{key.station_2}  Drop ledge"
+msgstr "{key.station_2}  Drop ledge"
 
-msgid "3  Low wall"
-msgstr "3  Low wall"
+msgid "{key.station_3}  Low wall"
+msgstr "{key.station_3}  Low wall"
 
-msgid "4  Squeeze slot"
-msgstr "4  Squeeze slot"
+msgid "{key.station_4}  Squeeze slot"
+msgstr "{key.station_4}  Squeeze slot"
 
-msgid "5  Crawl tunnel"
-msgstr "5  Crawl tunnel"
+msgid "{key.station_5}  Crawl tunnel"
+msgstr "{key.station_5}  Crawl tunnel"
 
-msgid "6  Downhill slope"
-msgstr "6  Downhill slope"
+msgid "{key.station_6}  Downhill slope"
+msgstr "{key.station_6}  Downhill slope"
 
-msgid "7  Step"
-msgstr "7  Step"
+msgid "{key.station_7}  Step"
+msgstr "{key.station_7}  Step"
 
-msgid "8  Uphill ramp"
-msgstr "8  Uphill ramp"
+msgid "{key.station_8}  Uphill ramp"
+msgstr "{key.station_8}  Uphill ramp"
 
 msgid "负责计算碰撞和软体形变的物理后端。\nJolt 的软体模拟通常更稳定，切换引擎需要重启游戏。"
 msgstr "Physics backend for collisions and soft body deformation.\nJolt usually gives more stable soft bodies. Changing engines requires restarting the game."
 
-msgid "\nBring lake clay back to the kiln   |   G Use kiln"
-msgstr "\nBring lake clay back to the kiln   |   G Use kiln"
+msgid "\nBring lake clay back to the kiln   |   {key.cargo_collect} Use kiln"
+msgstr "\nBring lake clay back to the kiln   |   {key.cargo_collect} Use kiln"
 
 msgid "\nCarrying %s"
 msgstr "\nCarrying %s"
@@ -67,11 +67,11 @@ msgstr "\nEmpty"
 msgid "      Nutrition   %d"
 msgstr "      Nutrition   %d"
 
-msgid "   Space Jump"
-msgstr "   Space Jump"
+msgid "   {key.jump} Jump"
+msgstr "   {key.jump} Jump"
 
-msgid "   Space Jump   Ctrl Squeeze / Dive"
-msgstr "   Space Jump   Ctrl Squeeze / Dive"
+msgid "   {key.jump} Jump   {key.crawl} Squeeze / Dive"
+msgstr "   {key.jump} Jump   {key.crawl} Squeeze / Dive"
 
 msgid "   ·   Gel %.1f s"
 msgstr "   ·   Gel %.1f s"
@@ -79,8 +79,8 @@ msgstr "   ·   Gel %.1f s"
 msgid "   ·   Ready"
 msgstr "   ·   Ready"
 
-msgid "  %d   %s"
-msgstr "  %d   %s"
+msgid "  %s   %s"
+msgstr "  %s   %s"
 
 msgid "  /  Aim at open space"
 msgstr "  /  Aim at open space"
@@ -109,8 +109,8 @@ msgstr "%.1f m"
 msgid "%d local / %d imported (read-only)"
 msgstr "%d local / %d imported (read-only)"
 
-msgid "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat"
-msgstr "%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat"
+msgid "%s   |   {key.movement} Move%s   {key.switch_form} Switch   {key.cargo_collect} Carry   {key.cargo_release} Release   {key.cargo_eat} Eat"
+msgstr "%s   |   {key.movement} Move%s   {key.switch_form} Switch   {key.cargo_collect} Carry   {key.cargo_release} Release   {key.cargo_eat} Eat"
 
 msgid "%s   ·   Need %s"
 msgstr "%s   ·   Need %s"
@@ -136,14 +136,14 @@ msgstr "*.wav,*.ogg,*.mp3 ; Audio files"
 msgid "100% uses Beach strength 0.5 and River strength 0.3. Does not affect shoreline foam."
 msgstr "100% uses Beach strength 0.5 and River strength 0.3. Does not affect shoreline foam."
 
-msgid "9  /  Start forms and kiln"
-msgstr "9  /  Start forms and kiln"
+msgid "{key.go_to_den}  /  Start forms and kiln"
+msgstr "{key.go_to_den}  /  Start forms and kiln"
 
-msgid "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look"
-msgstr "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look"
+msgid "{key.go_to_den}  West terrace  /  Forms, backpack & kiln\n{key.weather_panel}  Weather     {key.preview_shore}  Shore     {key.preview_slime}  Slime drop\n{key.end_first_log}  End-first log     {key.broadside_log}  Broadside log\n{key.wake}  Wake     {key.density}  Slime density     {key.camera_view}  Camera\n{key.reset_playground}  Reset island     {key.show_help}  Hide controls\n{key.movement}  Move   Mouse  Look"
+msgstr "{key.go_to_den}  West terrace  /  Forms, backpack & kiln\n{key.weather_panel}  Weather     {key.preview_shore}  Shore     {key.preview_slime}  Slime drop\n{key.end_first_log}  End-first log     {key.broadside_log}  Broadside log\n{key.wake}  Wake     {key.density}  Slime density     {key.camera_view}  Camera\n{key.reset_playground}  Reset island     {key.show_help}  Hide controls\n{key.movement}  Move   Mouse  Look"
 
-msgid "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look\nE  Swallow   Q  Spit where you look   8  Drop trial"
-msgstr "9  West terrace  /  Forms, backpack & kiln\nT  Weather     1  Shore     2  Slime drop\n3  End-first log     4  Broadside log\n5  Wake     6  Slime density     7  Camera\nR  Reset island     F1  Hide controls\nWASD  Move   Mouse  Look\nE  Swallow   Q  Spit where you look   8  Drop trial"
+msgid "{key.go_to_den}  West terrace  /  Forms, backpack & kiln\n{key.weather_panel}  Weather     {key.preview_shore}  Shore     {key.preview_slime}  Slime drop\n{key.end_first_log}  End-first log     {key.broadside_log}  Broadside log\n{key.wake}  Wake     {key.density}  Slime density     {key.camera_view}  Camera\n{key.reset_playground}  Reset island     {key.show_help}  Hide controls\n{key.movement}  Move   Mouse  Look\n{key.cargo_collect}  Swallow   {key.cargo_release}  Spit where you look   {key.drop_trial}  Drop trial"
+msgstr "{key.go_to_den}  West terrace  /  Forms, backpack & kiln\n{key.weather_panel}  Weather     {key.preview_shore}  Shore     {key.preview_slime}  Slime drop\n{key.end_first_log}  End-first log     {key.broadside_log}  Broadside log\n{key.wake}  Wake     {key.density}  Slime density     {key.camera_view}  Camera\n{key.reset_playground}  Reset island     {key.show_help}  Hide controls\n{key.movement}  Move   Mouse  Look\n{key.cargo_collect}  Swallow   {key.cargo_release}  Spit where you look   {key.drop_trial}  Drop trial"
 
 msgid "A %.2f%%　B %.2f%%　空地 %d%%"
 msgstr "A %.2f%%  B %.2f%%  Empty %d%%"
@@ -313,6 +313,9 @@ msgstr "Food required"
 msgid "Build"
 msgstr "Build"
 
+msgid "Unlocked · %s"
+msgstr "Unlocked · %s"
+
 msgid "Build a gel nest first"
 msgstr "Build a gel nest first"
 
@@ -327,6 +330,15 @@ msgstr "CONTAINER"
 
 msgid "Camera"
 msgstr "Camera"
+
+msgid "Branches %d/%d"
+msgstr "Branches %d/%d"
+
+msgid "{key.cargo_collect}  Put out campfire"
+msgstr "{key.cargo_collect}  Put out campfire"
+
+msgid "{key.cargo_collect}  Rekindle campfire"
+msgstr "{key.cargo_collect}  Rekindle campfire"
 
 msgid "Campfire"
 msgstr "Campfire"
@@ -370,8 +382,8 @@ msgstr "Clamp"
 msgid "Clear"
 msgstr "Clear"
 
-msgid "Click / Enter   Place\nEsc / M / Right click   Close"
-msgstr "Click / Enter   Place\nEsc / M / Right click   Close"
+msgid "{key.place_building} to place   ·   {key.cancel_building} to cancel"
+msgstr "{key.place_building} to place   ·   {key.cancel_building} to cancel"
 
 msgid "Clip surface"
 msgstr "Clip surface"
@@ -439,8 +451,8 @@ msgstr "Crops in the way"
 msgid "Crushed sunberries. Leave the pulp in the bowl or mix it with flour."
 msgstr "Crushed sunberries. Leave the pulp in the bowl or mix it with flour."
 
-msgid "Ctrl  /  Tunnel"
-msgstr "Ctrl  /  Tunnel"
+msgid "{key.crawl}  /  Tunnel"
+msgstr "{key.crawl}  /  Tunnel"
 
 msgid "Cube"
 msgstr "Cube"
@@ -499,8 +511,8 @@ msgstr "Disable dynamic soft shadows for manual soft size."
 msgid "Downhill"
 msgstr "Downhill"
 
-msgid "Drive boat · WASD"
-msgstr "Drive boat · WASD"
+msgid "Drive boat · {key.movement}"
+msgstr "Drive boat · {key.movement}"
 
 msgid "Drizzle"
 msgstr "Drizzle"
@@ -514,8 +526,8 @@ msgstr "Dynamic soft"
 msgid "Dynamic waves"
 msgstr "Dynamic waves"
 
-msgid "E  Collect the fired shell"
-msgstr "E  Collect the fired shell"
+msgid "{key.cargo_collect}  Collect the fired shell"
+msgstr "{key.cargo_collect}  Collect the fired shell"
 
 msgid "Easing"
 msgstr "Easing"
@@ -541,26 +553,26 @@ msgstr "Energy"
 msgid "Environment"
 msgstr "Environment"
 
-msgid "F3  Slime Physics"
-msgstr "F3  Slime Physics"
+msgid "{key.physics_menu}  Slime Physics"
+msgstr "{key.physics_menu}  Slime Physics"
 
-msgid "F7   区域编辑"
-msgstr "F7   Regions"
+msgid "{key.region_editor}   区域编辑"
+msgstr "{key.region_editor}   Regions"
 
-msgid "F7   开始试玩"
-msgstr "F7   Play"
+msgid "{key.region_editor}   开始试玩"
+msgstr "{key.region_editor}   Play"
 
-msgid "F7 试玩当前布局　·　重开项目恢复王国地图"
-msgstr "F7 Play · Restart for kingdom map"
+msgid "{key.region_editor} 试玩当前布局　·　重开项目恢复王国地图"
+msgstr "{key.region_editor} Play · Restart for kingdom map"
 
 msgid "FOOD"
 msgstr "FOOD"
 
-msgid "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s"
-msgstr "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s"
+msgid "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s\nVRAM  %.1f   Peak  %.1f MiB\nTex  %.1f   Buf  %.1f MiB"
+msgstr "FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s\nVRAM  %.1f   Peak  %.1f MiB\nTex  %.1f   Buf  %.1f MiB"
 
-msgid "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --"
-msgstr "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --"
+msgid "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --\nVRAM  --   Peak  -- MiB\nTex  --   Buf  -- MiB"
+msgstr "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --\nVRAM  --   Peak  -- MiB\nTex  --   Buf  -- MiB"
 
 msgid "FRUIT"
 msgstr "FRUIT"
@@ -724,8 +736,17 @@ msgstr "Ground wheat. Tumble it together with berry pulp in water form."
 msgid "Gusts"
 msgstr "Gusts"
 
-msgid "H stores an item. Y takes it back."
-msgstr "H stores an item. Y takes it back."
+msgid "Press {key.cargo_collect} to open storage. Click to store or retrieve."
+msgstr "Press {key.cargo_collect} to open storage. Click to store or retrieve."
+
+msgid "Store   %s"
+msgstr "Store   %s"
+
+msgid "Retrieve   %s"
+msgstr "Retrieve   %s"
+
+msgid "{key.close_storage}   Cancel"
+msgstr "{key.close_storage}   Cancel"
 
 msgid "Show overhead text on characters and objects."
 msgstr "Show overhead text on characters and objects."
@@ -757,8 +778,8 @@ msgstr "Height"
 msgid "Hold"
 msgstr "Hold"
 
-msgid "Hold and release Space to test changes."
-msgstr "Hold and release Space to test changes."
+msgid "Hold and release {key.jump} to test changes."
+msgstr "Hold and release {key.jump} to test changes."
 
 msgid "Home"
 msgstr "Home"
@@ -988,8 +1009,8 @@ msgstr "Mycelium + Mushroom"
 msgid "Mycelium Bed"
 msgstr "Mycelium Bed"
 
-msgid "N  重抽"
-msgstr "N  Reroll"
+msgid "{key.reroll_regions}  重抽"
+msgstr "{key.reroll_regions}  Reroll"
 
 msgid "Nap mat"
 msgstr "Nap mat"
@@ -1060,14 +1081,14 @@ msgstr "Overload"
 msgid "Overview"
 msgstr "Overview"
 
-msgid "P   区域编辑"
-msgstr "P   Regions"
+msgid "{key.toggle_regions}   区域编辑"
+msgstr "{key.toggle_regions}   Regions"
 
-msgid "P  区域编辑"
-msgstr "P  Regions"
+msgid "{key.toggle_regions}  区域编辑"
+msgstr "{key.toggle_regions}  Regions"
 
-msgid "P  返回"
-msgstr "P  Back"
+msgid "{key.toggle_regions}  返回"
+msgstr "{key.toggle_regions}  Back"
 
 msgid "Pause"
 msgstr "Pause"
@@ -1105,20 +1126,17 @@ msgstr "Planar   0 Off   1 On   2 Eco when still"
 msgid "Plant at the den to establish a mushroom bed that regrows after harvest."
 msgstr "Plant at the den to establish a mushroom bed that regrows after harvest."
 
-msgid "Point at ground"
-msgstr "Point at ground"
-
 msgid "Presets"
 msgstr "Presets"
 
-msgid "Press E to harvest. Mushrooms regrow."
-msgstr "Press E to harvest. Mushrooms regrow."
+msgid "Press {key.cargo_collect} to harvest. Mushrooms regrow."
+msgstr "Press {key.cargo_collect} to harvest. Mushrooms regrow."
 
-msgid "Press L nearby to toggle the fire."
-msgstr "Press L nearby to toggle the fire."
+msgid "Press {key.cargo_collect} nearby to toggle the fire."
+msgstr "Press {key.cargo_collect} nearby to toggle the fire."
 
-msgid "Press V to leave food for young slimes."
-msgstr "Press V to leave food for young slimes."
+msgid "Press {key.cargo_collect} to leave food for young slimes."
+msgstr "Press {key.cargo_collect} to leave food for young slimes."
 
 msgid "Pressure Coefficient"
 msgstr "Pressure Coefficient"
@@ -1167,9 +1185,6 @@ msgstr "Ramp"
 
 msgid "Reach the lakebed as stone or rock"
 msgstr "Reach the lakebed as stone or rock"
-
-msgid "Ready to place"
-msgstr "Ready to place"
 
 msgid "Record"
 msgstr "Record"
@@ -1231,8 +1246,8 @@ msgstr "Resume"
 msgid "Resume automatic weather"
 msgstr "Resume automatic weather"
 
-msgid "Return to the kiln  /  G Fire clay"
-msgstr "Return to the kiln  /  G Fire clay"
+msgid "Return to the kiln  /  {key.cargo_collect} Fire clay"
+msgstr "Return to the kiln  /  {key.cargo_collect} Fire clay"
 
 msgid "River"
 msgstr "River"
@@ -1435,8 +1450,8 @@ msgstr "Spectrum"
 msgid "Sphere"
 msgstr "Sphere"
 
-msgid "Split here and unlock upgrades."
-msgstr "Split here and unlock upgrades."
+msgid "Press {key.cargo_collect} here to split. Unlocks upgrades."
+msgstr "Press {key.cargo_collect} here to split. Unlocks upgrades."
 
 msgid "Spring"
 msgstr "Spring"
@@ -1525,8 +1540,8 @@ msgstr "The bowl is full"
 msgid "The twin seals of the flooded aqueduct are stamped into this bronze disc."
 msgstr "The twin seals of the flooded aqueduct are stamped into this bronze disc."
 
-msgid "Through the gap to clay  /  E Collect"
-msgstr "Through the gap to clay  /  E Collect"
+msgid "Through the gap to clay  /  {key.cargo_collect} Collect"
+msgstr "Through the gap to clay  /  {key.cargo_collect} Collect"
 
 msgid "Time  ·  %02d:%02d"
 msgstr "Time  ·  %02d:%02d"
@@ -1564,8 +1579,8 @@ msgstr "Unlock this form at the den."
 msgid "Up drag"
 msgstr "Up drag"
 
-msgid "Upgrade a placed bowl and keep its food."
-msgstr "Upgrade a placed bowl and keep its food."
+msgid "Upgrade a bowl and keep its food. Press {key.cargo_collect} to feed."
+msgstr "Upgrade a bowl and keep its food. Press {key.cargo_collect} to feed."
 
 msgid "Use island wind"
 msgstr "Use island wind"
@@ -1588,8 +1603,8 @@ msgstr "Visibility limit"
 msgid "Volume"
 msgstr "Volume"
 
-msgid "WASD  Move    Space  Jump    Ctrl  Squeeze / dive\nZ  Toggle anchor crawl    Shift  Roll\nF  Form    E  Take    Q  Release    C  Eat\nB  Backpack    G  Kiln    T  Weather\n9  Den    0  Fall test    R  Reset to shore    F1  Hide"
-msgstr "WASD  Move    Space  Jump    Ctrl  Squeeze / dive\nZ  Toggle anchor crawl    Shift  Roll\nF  Form    E  Take    Q  Release    C  Eat\nB  Backpack    G  Kiln    T  Weather\n9  Den    0  Fall test    R  Reset to shore    F1  Hide"
+msgid "{key.movement}  Move    {key.jump}  Jump    {key.crawl}  Squeeze / dive\n{key.anchor_crawl}  Toggle anchor crawl    {key.roll}  Roll\n{key.switch_form}  Form    {key.cargo_collect}  Take    {key.cargo_release}  Release    {key.cargo_eat}  Eat\n{key.inventory_toggle}  Backpack / Guide    {key.build_toggle}  Build    {key.map_toggle}  Map    {key.weather_panel}  Weather\n{key.go_to_den}  Den    {key.fall_test}  Fall test    {key.reset_playground}  Reset to shore    {key.show_help}  Hide"
+msgstr "{key.movement}  Move    {key.jump}  Jump    {key.crawl}  Squeeze / dive\n{key.anchor_crawl}  Toggle anchor crawl    {key.roll}  Roll\n{key.switch_form}  Form    {key.cargo_collect}  Take    {key.cargo_release}  Release    {key.cargo_eat}  Eat\n{key.inventory_toggle}  Backpack / Guide    {key.build_toggle}  Build    {key.map_toggle}  Map    {key.weather_panel}  Weather\n{key.go_to_den}  Den    {key.fall_test}  Fall test    {key.reset_playground}  Reset to shore    {key.show_help}  Hide"
 
 msgid "Bowl not empty"
 msgstr "Bowl not empty"
@@ -1597,8 +1612,8 @@ msgstr "Bowl not empty"
 msgid "Water"
 msgstr "Water"
 
-msgid "Water  /  Ctrl"
-msgstr "Water  /  Ctrl"
+msgid "Water  /  {key.crawl}"
+msgstr "Water  /  {key.crawl}"
 
 msgid "Water %.1f"
 msgstr "Water %.1f"
@@ -1672,14 +1687,20 @@ msgstr "Wind · Water override"
 msgid "Wind · km/h"
 msgstr "Wind · km/h"
 
+msgid "A dry branch that catches fire easily."
+msgstr "A dry branch that catches fire easily."
+
+msgid "Branch"
+msgstr "Branch"
+
 msgid "Wood"
 msgstr "Wood"
 
 msgid "Yaw"
 msgstr "Yaw"
 
-msgid "Your volume   %d → %d      New slime   %d\n%s     X  Split     N  Later"
-msgstr "Your volume   %d → %d      New slime   %d\n%s     X  Split     N  Later"
+msgid "Your volume   %d → %d      New slime   %d\n%s     {key.cargo_collect}  Split     {key.split_later}  Later"
+msgstr "Your volume   %d → %d      New slime   %d\n%s     {key.cargo_collect}  Split     {key.split_later}  Later"
 
 msgid "↑ 北    %d 米"
 msgstr "↑ North    %d m"
@@ -1801,17 +1822,17 @@ msgstr "yes"
 msgid "no"
 msgstr "no"
 
-msgid "WASD / Arrows  Crawl     Shift + Move  Roll"
-msgstr "WASD / Arrows  Crawl     Shift + Move  Roll"
+msgid "{key.movement} / {key.alternates}  Crawl     {key.roll} + Move  Roll"
+msgstr "{key.movement} / {key.alternates}  Crawl     {key.roll} + Move  Roll"
 
-msgid "Ctrl + Move  Squeeze     R  Reset"
-msgstr "Ctrl + Move  Squeeze     R  Reset"
+msgid "{key.crawl} + Move  Squeeze     {key.reset_playground}  Reset"
+msgstr "{key.crawl} + Move  Squeeze     {key.reset_playground}  Reset"
 
-msgid "Mouse  Look     Esc  Release cursor"
-msgstr "Mouse  Look     Esc  Release cursor"
+msgid "Mouse  Look     {key.close_menu}  Release cursor"
+msgstr "Mouse  Look     {key.close_menu}  Release cursor"
 
-msgid "1  Start   2  Drop   3  Wall   4  Slot   5  Tunnel   6  Slope   7  Step   8  Ramp"
-msgstr "1  Start   2  Drop   3  Wall   4  Slot   5  Tunnel   6  Slope   7  Step   8  Ramp"
+msgid "{key.station_1}  Start   {key.station_2}  Drop   {key.station_3}  Wall   {key.station_4}  Slot   {key.station_5}  Tunnel   {key.station_6}  Slope   {key.station_7}  Step   {key.station_8}  Ramp"
+msgstr "{key.station_1}  Start   {key.station_2}  Drop   {key.station_3}  Wall   {key.station_4}  Slot   {key.station_5}  Tunnel   {key.station_6}  Slope   {key.station_7}  Step   {key.station_8}  Ramp"
 
 msgid "Brace"
 msgstr "Brace"
@@ -2131,8 +2152,8 @@ msgstr "Rock form"
 msgid "岩石落地"
 msgstr "Rock landing"
 
-msgid "左键圈选　·　滚轮缩放　·　中键平移　·　P 返回"
-msgstr "Drag to draw · Scroll to zoom · Middle drag to pan · P Back"
+msgid "{key.region_select}圈选　·　{key.zoom_in} / {key.zoom_out}缩放　·　{key.region_pan}平移　·　{key.toggle_regions} 返回"
+msgstr "{key.region_select} to draw · {key.zoom_in} / {key.zoom_out} to zoom · {key.region_pan} to pan · {key.toggle_regions} Back"
 
 msgid "已保存到本机。"
 msgstr "Saved locally."
@@ -2173,8 +2194,8 @@ msgstr "Market street"
 msgid "布局无效，已保留当前地图"
 msgstr "Invalid layout. Map unchanged."
 
-msgid "平衡档和高档保留 30 米日影，并为附近 2 或 4 盏王国灯具投影。低档只保留 18 米日影。"
-msgstr "Balanced and High keep sun shadows to 30 m and shadows from 2 or 4 nearby lights. Low keeps only sun shadows to 18 m."
+msgid "Balanced and High keep sun shadows to 30 m and up to 2 or 4 local shadows. Low keeps sun shadows to 18 m and one indoor shadow."
+msgstr "Balanced and High keep sun shadows to 30 m and up to 2 or 4 local shadows. Low keeps sun shadows to 18 m and one indoor shadow."
 
 msgid "废弃哨塔"
 msgstr "Abandoned watchtower"
@@ -2227,11 +2248,11 @@ msgstr "Grip used"
 msgid "拌制培养基"
 msgstr "Mix substrate"
 
-msgid "拖动圈选新区域　·　单击选中　·　P 返回"
-msgstr "Drag to draw · Click to select · P Back"
+msgid "{key.region_select}拖动圈选新区域　·　单击选中　·　{key.toggle_regions} 返回"
+msgstr "{key.region_select} to draw · Click to select · {key.toggle_regions} Back"
 
-msgid "拖动旋转   ·   滚轮缩放   ·   ← → 切换地点"
-msgstr "Drag to orbit   ·   Scroll to zoom   ·   ← → Change location"
+msgid "{key.orbit_tour}旋转   ·   {key.zoom_in} / {key.zoom_out}缩放   ·   {key.previous_stop} {key.next_stop} 切换地点"
+msgstr "{key.orbit_tour} to orbit   ·   {key.zoom_in} / {key.zoom_out} to zoom   ·   {key.previous_stop} {key.next_stop} Change location"
 
 msgid "拖动调整岛屿时间，暂停时也可调整。"
 msgstr "Drag to change the time, even while paused."
@@ -2314,8 +2335,8 @@ msgstr "Denoise on"
 msgid "昼夜倍速，1× 为 24 分钟一天。"
 msgstr "Day speed. One day lasts 24 minutes at 1×."
 
-msgid "显示软体受力、抓地上限和最近 5 秒曲线。关闭 F3 后仍显示。"
-msgstr "Show forces, grip limits and five seconds of history, even after closing F3."
+msgid "显示软体受力、抓地上限和最近 5 秒曲线。关闭 {key.physics_menu} 后仍显示。"
+msgstr "Show forces, grip limits and five seconds of history, even after closing {key.physics_menu}."
 
 msgid "晾衣巷"
 msgstr "Laundry lane"
@@ -2608,8 +2629,8 @@ msgstr "Body on fire"
 msgid "载入草稿"
 msgstr "Load draft"
 
-msgid "输入 0 到 2147483647 的整数，按回车应用"
-msgstr "Enter an integer from 0 to 2147483647 and press Enter."
+msgid "输入 0 到 2147483647 的整数，按{key.confirm}应用"
+msgstr "Enter an integer from 0 to 2147483647 and press {key.confirm}."
 
 msgid "边缘密度"
 msgstr "Edge density"
@@ -2797,8 +2818,8 @@ msgstr "Cancel"
 msgid "Save failed. Check available disk space and permissions."
 msgstr "Save failed. Check available disk space and permissions."
 
-msgid "Autosave failed. Open the journal with F9 to retry."
-msgstr "Autosave failed. Open the journal with F9 to retry."
+msgid "Autosave failed. Open the journal with {key.journal_toggle} to retry."
+msgstr "Autosave failed. Open the journal with {key.journal_toggle} to retry."
 
 msgid "Shoo!"
 msgstr "Shoo!"
@@ -2914,8 +2935,8 @@ msgstr "Change forms at the home station"
 msgid "Leave"
 msgstr "Leave"
 
-msgid "E   Leave"
-msgstr "E   Leave"
+msgid "{key.cargo_collect}   Leave"
+msgstr "{key.cargo_collect}   Leave"
 
 msgid "Learned"
 msgstr "Learned"
@@ -2926,11 +2947,11 @@ msgstr "Material   %s    %d / 1"
 msgid "Volume   %d → %d     Cost   %d"
 msgstr "Volume   %d → %d     Cost   %d"
 
-msgid "E   Evolve"
-msgstr "E   Evolve"
+msgid "{key.cargo_collect}   Evolve"
+msgstr "{key.cargo_collect}   Evolve"
 
-msgid "E   Change form"
-msgstr "E   Change form"
+msgid "{key.cargo_collect}   Change form"
+msgstr "{key.cargo_collect}   Change form"
 
 msgid "Open sealed pods with resonance."
 msgstr "Open sealed pods with resonance."
@@ -3027,3 +3048,204 @@ msgstr "Raccoon"
 
 msgid "Range centre   X %.1f   Z %.1f"
 msgstr "Range centre   X %.1f   Z %.1f"
+
+msgid "Slime World Guide"
+msgstr "Slime World Guide"
+
+msgid "Pick up an item to add it here."
+msgstr "Pick up an item to add it here."
+
+msgid "{key.inventory_toggle}  /  {key.close_menu}"
+msgstr "Close  {key.inventory_toggle} / {key.close_menu}"
+
+msgid "Pick up"
+msgstr "Pick up"
+
+msgid "All items"
+msgstr "All items"
+
+msgid "Food & drink"
+msgstr "Food & drink"
+
+msgid "Crops"
+msgstr "Crops"
+
+msgid "Materials"
+msgstr "Materials"
+
+msgid "Equipment"
+msgstr "Equipment"
+
+msgid "Treasures"
+msgstr "Treasures"
+
+msgid "All"
+msgstr "All"
+
+msgid "Discovered"
+msgstr "Discovered"
+
+msgid "Undiscovered"
+msgstr "Undiscovered"
+
+msgid "No matching entries"
+msgstr "No matching entries"
+
+msgid "Discovered   %d / %d"
+msgstr "Discovered   %d / %d"
+
+msgid "Volume tuning"
+msgstr "Volume tuning"
+
+msgid "Pounce & guard"
+msgstr "Pounce & guard"
+
+msgid "Pounce charge (s)"
+msgstr "Pounce charge (s)"
+
+msgid "Pounce range"
+msgstr "Pounce range"
+
+msgid "Pounce damage"
+msgstr "Pounce damage"
+
+msgid "Pounce wave"
+msgstr "Pounce wave"
+
+msgid "Guard wave"
+msgstr "Guard wave"
+
+msgid "Live preview · Waves only affect visuals."
+msgstr "Live preview · Waves only affect visuals."
+
+msgid "Movement & jump"
+msgstr "Movement & jump"
+
+msgid "Start response"
+msgstr "Start response"
+
+msgid "Turn response"
+msgstr "Turn response"
+
+msgid "Braking"
+msgstr "Braking"
+
+msgid "Ground speed"
+msgstr "Ground speed"
+
+msgid "Charge time (s)"
+msgstr "Charge time (s)"
+
+msgid "Charged height"
+msgstr "Charged height"
+
+msgid "Run-up distance"
+msgstr "Run-up distance"
+
+msgid "Air steering"
+msgstr "Air steering"
+
+msgid "Live preview · Tap height stays the same at every size."
+msgstr "Live preview · Tap height stays the same at every size."
+
+msgid "Save settings"
+msgstr "Save settings"
+
+msgid "Load preset"
+msgstr "Load preset"
+
+msgid "Undo preset"
+msgstr "Undo preset"
+
+msgid "Preview user://activity_preview.json next physics step. Does not change saves."
+msgstr "Preview user://activity_preview.json next physics step. Does not change saves."
+
+msgid "Preset queued."
+msgstr "Preset queued."
+
+msgid "Preset rollback queued."
+msgstr "Preset rollback queued."
+
+msgid "No previous preset."
+msgstr "No previous preset."
+
+msgid "Check the preset file."
+msgstr "Check the preset file."
+
+msgid "Fixed quality"
+msgstr "Fixed quality"
+
+msgid "Dynamic resolution"
+msgstr "Dynamic resolution"
+
+msgid "Auto anti-aliasing"
+msgstr "Auto anti-aliasing"
+
+msgid "Auto quality"
+msgstr "Auto quality"
+
+msgid "FSR 2.2  Fixed"
+msgstr "FSR 2.2  Fixed"
+
+msgid "FSR 2.2 + Auto"
+msgstr "FSR 2.2 + Auto"
+
+msgid "Auto targets 60 FPS using 3D scale or MSAA. Changing either manually locks both. FSR 2.2 starts on the next world load at up to 75% scale."
+msgstr "Auto targets 60 FPS using 3D scale or MSAA. Changing either manually locks both. FSR 2.2 starts on the next world load at up to 75% scale."
+
+msgid "FSR 2.2 will start on the next world load."
+msgstr "FSR 2.2 will start on the next world load."
+
+msgid "Sampled %d steps   ·   AI visits by level"
+msgstr "Sampled %d steps   ·   AI visits by level"
+
+msgid "Due %d    Selected %d (%d outside schedule)"
+msgstr "Due %d    Selected %d (%d outside schedule)"
+
+msgid "Urgent %d    Wakes %d    Longest gap %d steps    Poses due %d"
+msgstr "Urgent %d    Wakes %d    Longest gap %d steps    Poses due %d"
+
+msgid "AI scheduling %.3f ms/step    Selection + action %.3f ms/step"
+msgstr "AI scheduling %.3f ms/step    Selection + action %.3f ms/step"
+
+msgid "Crops %d/%d updates    Batches %d"
+msgstr "Crops %d/%d updates    Batches %d"
+
+msgid "Pickup candidates %d    Habitat visits %d"
+msgstr "Pickup candidates %d    Habitat visits %d"
+
+msgid "Backpack"
+msgstr "Backpack"
+
+msgid "World guide"
+msgstr "World guide"
+
+msgid "Left click"
+msgstr "Left click"
+
+msgid "Right click"
+msgstr "Right click"
+
+msgid "Middle click"
+msgstr "Middle click"
+
+msgid "Wheel up"
+msgstr "Wheel up"
+
+msgid "Wheel down"
+msgstr "Wheel down"
+
+msgid "Wheel left"
+msgstr "Wheel left"
+
+msgid "Wheel right"
+msgstr "Wheel right"
+
+msgid "Mouse 4"
+msgstr "Mouse 4"
+
+msgid "Mouse 5"
+msgstr "Mouse 5"
+
+msgid "Unbound"
+msgstr "Unbound"

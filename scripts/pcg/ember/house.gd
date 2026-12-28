@@ -19,6 +19,23 @@ var trade: String
 var passage_soffit := Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
 var _interior: Array[AABB] = []
+var _room_size := Vector3.ZERO
+var _passages: Array[AABB] = []
+
+
+func _opening(center: Vector2, size: Vector2) -> void:
+	var start := center - size * 0.5
+	_passages.append(frame * AABB(Vector3(start.x, start.y, -0.2), Vector3(size.x, size.y, 0.2)))
+
+
+func attach(parent: Node3D, materials: RefCounted, glass: Material) -> void:
+	super(parent, materials, glass)
+	# Shells, open sheds and circular structures have no proven closed volume.
+	if _room_size != Vector3.ZERO:
+		var room_view := preload("res://scripts/render/room_openings.gd").new()
+		room_view.passages = _passages.duplicate()
+		var origin := Vector3(-_room_size.x / 2, 0, -_room_size.z / 2)
+		room_view.attach(parent, pose, AABB(origin, _room_size))
 
 
 func build(plan: Plan, lot: String, tint: Color, covering: Color) -> void:
@@ -42,6 +59,7 @@ func build(plan: Plan, lot: String, tint: Color, covering: Color) -> void:
 	var w := plan.width
 	var d := plan.depth
 	var h := plan.height
+	_room_size = Vector3(w, h, d)
 	for item in plan.furniture:
 		_interior.append(item.box)
 	if plan.partition.has_volume():
@@ -150,6 +168,7 @@ func _band(left: float, right: float, low: float, high: float, centers: Array, s
 		_panel(a, b, opening.y + opening.z, high)
 		var arched := style in ["merchant", "corner", "loft", "stone", "baker"] and high - opening.y > 1.32
 		var y := opening.y + opening.z/2
+		_opening(Vector2(x, y), Vector2(LIGHT.x, opening.z))
 		var size := Vector3(1, opening.z / LIGHT.y, 1)
 		add("arched_light" if arched else "cross_light", Vector3(x, y, 0), size)
 		if shutters and minf(x - left, right - x) >= 0.76:
@@ -168,6 +187,7 @@ func _wall(span: float, h: float, face: int) -> void:
 	var bay := frame.inverse() * passage_soffit
 	var covered := bay.y > 0 and bay.z > 0 and absf(bay.x) < half
 	if face == 0:
+		_opening(Vector2(0, 1.15), Vector2(1.88, 2.3))
 		for side: int in [-1, 1]:
 			var x := (half - 0.555) * side
 			var lights := [x] if half >= 2.43 else []

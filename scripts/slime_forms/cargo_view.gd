@@ -20,8 +20,20 @@ static func prepare_lods(entries: Array) -> void:
 
 static func _indices(importer: ImporterMesh, count: int) -> Dictionary:
 	importer.generate_lods(60.0, 0.0, [])
+	# Dense piles have several accurate intermediate levels before the old
+	# 4 mm switch. Use the importer's measured errors for these levels.
 	var budgets := [8192, 1536, 192]
 	var lods := {}
+	if count >= 100000 * 3:
+		for i in importer.get_surface_lod_count(0):
+			var error := importer.get_surface_lod_size(0, i)
+			if error >= 0.004:
+				break
+			var indices := importer.get_surface_lod_indices(0, i)
+			if indices.size() < 8192 * 3:
+				break
+			lods[maxf(0.0015, error)] = indices
+			count = indices.size()
 	for tier in budgets.size():
 		var best := PackedInt32Array()
 		for i in importer.get_surface_lod_count(0):
@@ -60,6 +72,8 @@ static func pickup_mesh(kind: String, spec: Dictionary) -> Mesh:
 			mesh.surface_set_material(0, surface)
 		return mesh
 	var shape: String = spec.get("shape", kind)
+	if shape == "branch":
+		return preload("res://scripts/slime_forms/hearth_mesh.gd").new().kindling()
 	var radius: float = spec.radius_m
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(spec.color)

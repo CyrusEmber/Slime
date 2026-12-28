@@ -69,37 +69,42 @@ func setup(parent: Node) -> void:
 		source.voice.max_distance = 16.0
 
 
-func _beach(field: Field, at: Vector2, level: float) -> Vector2:
+func _beach(field: Field, at: Vector2, level: float, island: Node3D = null) -> Vector2:
+	var height := func(p: Vector2) -> float:
+		return island.height_at(p.x, p.y) if island else field.height(p)
 	# Intersect short radial transects with the wet edge. Sample just below
 	# still water so both the advancing front and drainage are measurable.
 	var target := level - 0.055
-	var dry := field.height(at) > target
+	var dry: bool = height.call(at) > target
 	var best := Vector2.INF
 	var distance := REACH
 	for i in 12:
 		var direction := Vector2.from_angle(i * TAU / 12.0)
 		for step in range(1, ceili(distance) + 1):
 			var b := at + direction * step
-			if (field.height(b) > target) == dry:
+			if (height.call(b) > target) == dry:
 				continue
 			var a := b - direction
-			if absf(field.height(b) - field.height(a)) > 0.65:
+			if absf(height.call(b) - height.call(a)) > 0.65:
 				break
 			for j in 5:
 				var mid := (a + b) * 0.5
-				if (field.height(mid) > target) == dry:
+				if (height.call(mid) > target) == dry:
 					a = mid
 				else:
 					b = mid
 			var edge := (a + b) * 0.5
-			if at.distance_to(edge) < distance and absf(field.ocean_margin(edge)) < 2.0:
+			# Reject the island's inner lake and the valley's inland lakes.
+			var outer: bool = island.coast_radius_ratio(edge.x, edge.y) >= 1.0 if island \
+					else absf(field.ocean_margin(edge)) < 2.0
+			if at.distance_to(edge) < distance and outer:
 				distance = at.distance_to(edge)
 				best = edge
 			break
 	return best
 
 
-func _locate(region: Node3D, at: Vector2, level: float) -> void:
+func _locate(region: Node3D, at: Vector2, level: float, island: Node3D = null) -> void:
 	var field: Field = region.world.field
 	var nearest := Vector2.INF
 	var best := REACH * REACH
@@ -109,7 +114,14 @@ func _locate(region: Node3D, at: Vector2, level: float) -> void:
 			nearest = p
 			best = d
 	pile.move(nearest)
-	sand.move(_beach(field, at, level) if absf(field.ocean_margin(at)) < REACH + 3.0 else Vector2.INF)
+	var edge := Vector2.INF
+	if Field.RECT.has_point(at) and absf(field.ocean_margin(at)) < REACH + 3.0:
+		edge = _beach(field, at, level)
+	if island:
+		var beach := _beach(field, at, level, island)
+		if beach.is_finite() and (not edge.is_finite() or at.distance_to(beach) < at.distance_to(edge)):
+			edge = beach
+	sand.move(edge)
 
 
 func _listen(source: Source, level: float) -> void:
@@ -140,9 +152,10 @@ func _release() -> void:
 	_last = Vector2.INF
 
 
-func advance(terrain: Node3D, at: Vector3, level: float, delta: float) -> void:
+func advance(terrain: Node3D, at: Vector3, level: float, delta: float, coast_distance: float) -> void:
 	var point := Vector2(at.x, at.z)
-	if not Field.RECT.has_point(point) or absf(at.y - level) > REACH or not terrain.valley_region:
+	var near_island := coast_distance < REACH + 3.0
+	if (not near_island and not Field.RECT.has_point(point)) or absf(at.y - level) > REACH or not terrain.valley_region:
 		_release()
 		return
 	if not is_instance_valid(_sea):
@@ -152,7 +165,7 @@ func advance(terrain: Node3D, at: Vector3, level: float, delta: float) -> void:
 	var preview: Preview = _sea.crest_preview
 	# Teleports can move the listener before the camera publishes its new bed.
 	var offset := (point - preview.beach_center).abs()
-	if not preview.ready or preview.beach_center == Vector2.ZERO or maxf(offset.x, offset.y) + REACH > 64.0:
+	if not preview.ready or maxf(offset.x, offset.y) + REACH > 64.0:
 		_release()
 		return
 	if _preview != preview or _origin != preview.beach_center or point.distance_squared_to(_last) > REACH * REACH:
@@ -164,6 +177,6 @@ func advance(terrain: Node3D, at: Vector3, level: float, delta: float) -> void:
 	if _search <= 0.0 and point.distance_squared_to(_last) > 2.25:
 		_last = point
 		_search = 0.2
-		_locate(terrain.valley_region, point, level)
+		_locate(terrain.valley_region, point, level, terrain if near_island else null)
 	_listen(pile, level)
 	_listen(sand, level)

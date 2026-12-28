@@ -12,7 +12,7 @@ uniform float surface_water = -1.0;
 // leading and trailing edges of each ripple, including the initial crown.
 vec2 rain_wave(vec2 p, float pixel, float pool) {
 	vec3 hit;
-	vec3 drop = drop_impact(p * 3.4, hit);
+	vec3 drop = drop_impact(p * RAIN_GRID, hit);
 	if (hit.z > weather_precipitation.x) { return vec2(0.0); }
 	float t = drop.z;
 	float r = length(drop.xy);
@@ -27,6 +27,11 @@ vec2 rain_wave(vec2 p, float pixel, float pool) {
 	float fade = (1.0 - smoothstep(0.05, 0.92, t)) * (1.0 - smoothstep(0.004, 0.023, pixel));
 	return drop.xy / max(r, 0.001) * wave * fade * (0.24 + 0.39 * pool + 0.68 * crown);
 }
+
+#ifdef PUDDLE_RECEIVER
+#include "res://assets/shaders/environment/puddle_contacts.gdshaderinc"
+#include "res://assets/shaders/environment/snow_tracks.gdshaderinc"
+#endif
 
 void rain_film(vec3 p, vec3 anchor, float exposure, vec2 history, float retention, float elevation, mat3 view_rotation,
 		inout vec3 normal, inout vec3 color, inout float rough, inout float spec) {
@@ -53,6 +58,17 @@ void rain_film(vec3 p, vec3 anchor, float exposure, vec2 history, float retentio
 		}
 		pool *= 1.0 - smoothstep(0.05, 0.095, pixel);
 		n = mix(n, vec3(0.0, 1.0, 0.0), pool * 0.86);
+#ifdef PUDDLE_RECEIVER
+		float coverage = pool;
+#ifdef WEATHER_SOLID
+		coverage *= step(0.5, paving_data.x);
+#endif
+		if (puddle_active && coverage > 0.001 && pixel < 0.045) {
+			vec3 wake = puddle_response(p, pixel) * coverage * (1.0 - smoothstep(0.018, 0.045, pixel));
+			n.xz += wake.xy;
+			color += vec3(0.18) * wake.z;
+		}
+#endif
 		if (weather_precipitation.x * exposure > 0.0 && pixel < 0.023) {
 			n.xz += rain_wave(anchor.xz, pixel, pool) * smoothstep(0.74, 0.96, n.y) * impact_strength * saturation;
 		}

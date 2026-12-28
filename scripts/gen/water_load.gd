@@ -11,7 +11,7 @@ class Terrain extends "res://scripts/environment/islet_graybox.gd":
 		var island := super.height_at(x, z)
 		if field and field.RECT.has_point(Vector2(x, z)):
 			var h := field.height(Vector2(x, z))
-			return h if island <= RINGS.back()[1] else maxf(island, h)
+			return h if island <= bed_floor() else maxf(island, h)
 		return island
 
 
@@ -26,6 +26,43 @@ class BedJob:
 	var cache_hit := false
 	var terrain_seed := 0
 
+	# Eager tests need a complete bed before the next physics frame. Detached
+	# samplers share only the read-only field and write disjoint row blocks.
+	func sample_strips() -> Image:
+		var side := roundi(extent.x / 0.125)
+		var strips: Array[PackedFloat32Array] = []
+		strips.resize(mini(8, side))
+		var job := WorkerThreadPool.add_group_task(_strip.bind(strips, side), strips.size(),
+				-1, false, "Eager bed")
+		WorkerThreadPool.wait_for_group_task_completion(job)
+		var pixels := PackedFloat32Array()
+		for strip in strips:
+			pixels.append_array(strip)
+		return Image.create_from_data(side, side, false, Image.FORMAT_RF, pixels.to_byte_array())
+
+	func _strip(index: int, strips: Array[PackedFloat32Array], side: int) -> void:
+		var terrain := _sampler()
+		var center := terrain.bed_center()
+		var first := side * index / strips.size()
+		var end := side * (index + 1) / strips.size()
+		var pixels := PackedFloat32Array()
+		pixels.resize(side * (end - first))
+		for row in range(first, end):
+			var z := ((row + 0.5) / side - 0.5) * extent.y + center.y
+			for col in side:
+				var x := ((col + 0.5) / side - 0.5) * extent.x + center.x
+				pixels[(row - first) * side + col] = terrain.height_at(x, z)
+		strips[index] = pixels
+		terrain.free()
+
+	func _sampler() -> Terrain:
+		var terrain := Terrain.new()
+		terrain._stretch = stretch
+		terrain._terrace = terrace
+		terrain._island_scale = island_scale
+		terrain.field = field
+		return terrain
+
 	func run() -> Image:
 		var start := Time.get_ticks_msec()
 		# Cache the original bed only. Reef overlays still run after Crest reads it.
@@ -35,7 +72,7 @@ class BedJob:
 			source = field.heights.to_byte_array()
 		# Bump this revision when the sampling or shoreline equations change.
 		var cache := preload("res://scripts/gen/world_cache.gd").new(cache_folder, "bed",
-				[1, terrain_seed, extent, side, Image.FORMAT_RF, stretch, terrace, island_scale,
+				[3, terrain_seed, extent, side, Image.FORMAT_RF, stretch, terrace, island_scale,
 				Terrain.RINGS, Terrain.ORIGIN, Terrain.RADII, Terrain.LAKE_RADII,
 				Terrain.TERRACE_OFFSET, Terrain.TERRACE_HALF, Field.ORIGIN, Field.PITCH], source)
 		var pixels := cache.read(side * side * 4)
@@ -43,11 +80,7 @@ class BedJob:
 			cache_hit = true
 			elapsed_ms = Time.get_ticks_msec() - start
 			return Image.create_from_data(side, side, false, Image.FORMAT_RF, pixels)
-		var terrain := Terrain.new()
-		terrain._stretch = stretch
-		terrain._terrace = terrace
-		terrain._island_scale = island_scale
-		terrain.field = field
+		var terrain := _sampler()
 		var image := terrain.bed_image(extent)
 		terrain.free()
 		if not cache_folder.is_empty():
@@ -165,7 +198,7 @@ func _publish(image: Image) -> void:
 	# Crest takes the unmodified depth snapshot before the visual reef overlay.
 	bed_ready.emit()
 	if not reefs.is_empty():
-		get_parent().rasterize_bed(texture, reefs, _job.extent.x)
+		get_parent().rasterize_bed(texture, reefs, _job.extent.x, get_parent().bed_center())
 		reefs.clear()
 	published_ms = Time.get_ticks_msec()
 	_job.field = null

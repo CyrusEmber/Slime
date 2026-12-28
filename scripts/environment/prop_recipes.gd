@@ -19,6 +19,7 @@ const PARTS_BY_KIND := {
 }
 
 var _variants: Dictionary[String, Array] = {}
+var native_grass := false
 var _beach: BeachParts
 var _oak: OakParts
 var _furniture: FurnitureParts
@@ -28,6 +29,19 @@ static func variant_seed(id: String, seed_number: int, index: int) -> int:
 	return ("%s|%d|%d" % [id, seed_number, index]).hash()
 
 
+# Keep the source's exact alpha at every mip, including the smallest levels.
+static func card_coverage(image: Image) -> Image:
+	if image.get_format() != Image.FORMAT_RGBA8:
+		image.convert(Image.FORMAT_RGBA8)
+	var rgba := image.get_data()
+	var alpha := PackedByteArray()
+	alpha.resize(rgba.size() >> 2)
+	for i in alpha.size():
+		alpha[i] = rgba[4 * i + 3]
+	return Image.create_from_data(image.get_width(), image.get_height(), image.has_mipmaps(),
+			Image.FORMAT_R8, alpha)
+
+
 func load_config(library: MaterialLibrary, path := CONFIG_PATH, forest := false) -> bool:
 	return configure(JSON.parse_string(FileAccess.get_file_as_string(path)), library, forest)
 
@@ -35,11 +49,16 @@ func load_config(library: MaterialLibrary, path := CONFIG_PATH, forest := false)
 func configure(entries: Variant, library: MaterialLibrary, forest := false) -> bool:
 	if not entries is Dictionary:
 		return _invalid("<table>", "expected an object")
+	var key := &"forest_cache" if forest else &"island_prop_cache"
+	var cache: Dictionary = library.get_meta(key, {})
+	var reuse: bool = cache.get("entries") == entries and cache.get("native_grass") == native_grass
 	for id: String in entries:
 		if not _validate(id, entries[id], library):
 			return false
 		if forest and (entries[id].kind != "tree" or entries[id].shape.type != id):
 			return _invalid(id, "expected a matching forest species")
+		if reuse:
+			continue
 		if entries[id].has("adult_variant") and _oak == null:
 			var oak := OakParts.new()
 			if not oak.load_parts():
@@ -65,30 +84,48 @@ func configure(entries: Variant, library: MaterialLibrary, forest := false) -> b
 			if forest and entry.shape.type == "pine":
 				foliage.set_shader_parameter(&"pine_aspect", entry.shape.get("needle_aspect", 0.57))
 			if not foliage.has_meta(&"needle_atlas"):
-				var atlas := preload("res://scripts/environment/woodland_crown.gd").needle_atlas()
+				var atlas: Texture2D = cache.get("needles")
+				if not atlas:
+					var image := preload("res://scripts/environment/woodland_crown.gd").needle_atlas()
+					atlas = ImageTexture.create_from_image(image)
+					cache.pine_mask = ImageTexture.create_from_image(card_coverage(image))
+					cache.needles = atlas
 				foliage.set_shader_parameter(&"pine_needles", atlas)
+				foliage.set_shader_parameter(&"pine_mask", cache.pine_mask)
 				foliage.set_meta(&"needle_atlas", atlas)
 		elif entry.kind == "tree" and entry.shape.type == "willow":
 			var foliage := library.get_material(entry.materials.crown)
 			if not foliage.has_meta(&"willow_atlas"):
-				var image := preload("res://scripts/environment/woodland_crown.gd").willow_atlas()
-				var atlas := ImageTexture.create_from_image(image)
+				var atlas: Texture2D = cache.get("willow")
+				if not atlas:
+					var image := preload("res://scripts/environment/woodland_crown.gd").willow_atlas()
+					atlas = ImageTexture.create_from_image(image)
+					cache.willow_mask = ImageTexture.create_from_image(card_coverage(image))
+					cache.willow = atlas
 				foliage.set_shader_parameter(&"willow_sprays", atlas)
+				foliage.set_shader_parameter(&"willow_mask", cache.willow_mask)
 				foliage.set_meta(&"willow_atlas", atlas)
 		elif entry.kind == "tree" and entry.shape.type == "oak":
 			var foliage := library.get_material(entry.materials.crown)
+			if not foliage.get_shader_parameter(&"oak_mask"):
+				if not cache.has("oak_mask"):
+					cache.oak_mask = ImageTexture.create_from_image(card_coverage(OakParts.SPRAYS.get_image()))
+				foliage.set_shader_parameter(&"oak_mask", cache.oak_mask)
 			foliage.set_shader_parameter(&"oak_sprays", OakParts.SPRAYS)
 			foliage.set_shader_parameter(&"oak_leaf_detail", OakParts.LEAF_DETAIL)
 			foliage.set_shader_parameter(&"oak_lobes", OakParts.LOBES)
 			foliage.set_shader_parameter(&"oak_lobes_detail", OakParts.LOBES_DETAIL)
+		if reuse:
+			continue
 		for index in int(entry["variant_count"]):
 			var seed_value := variant_seed(id, int(entry["seed"]), index)
 			var meshes: Dictionary
 			if entry.kind == "furniture":
 				meshes = _furniture.build(entry, seed_value, index)
 			elif entry.get("adult_variant", -1) == index:
-				meshes = _oak.build(entry, seed_value, index)
+				meshes = _oak.build(entry, seed_value, index, forest)
 			else:
+				_beach.native_grass = native_grass
 				meshes = _beach.build_variant(entry, seed_value, index, forest)
 			if forest:
 				var cards := preload("res://scripts/environment/tree_cards.gd").new()
@@ -104,7 +141,16 @@ func configure(entries: Variant, library: MaterialLibrary, forest := false) -> b
 						"material_id": entry["materials"][part]})
 			recipe_variants.append(parts)
 		variants[id] = recipe_variants
-	_variants = variants
+	# Keep a pristine template. Mounting trees adds contact shapes to mesh metadata.
+	if reuse:
+		_variants = cache.variants.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)
+	else:
+		_variants = variants
+		if library.has_meta(key):
+			cache.native_grass = native_grass
+			cache.entries = entries.duplicate(true)
+			cache.variants = variants.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)
+	cache.hit = reuse
 	return true
 
 

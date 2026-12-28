@@ -17,8 +17,8 @@ func attach(island: Node, camera: Camera3D) -> bool:
 	if not island.get("course") or not island.course.colony:
 		return false
 	_city = island.course.colony.kingdom
-	_hero = island.get_node_or_null("WestTerrace/Hero1")
-	if not _city or not _hero:
+	_hero = island.get_node_or_null("WestTerrace/Hero1") if island.pilgrim_armor else null
+	if not _city:
 		return false
 	var dynamic := {}
 	for joint in _city._motion.joints:
@@ -102,11 +102,11 @@ func advance(sun: DirectionalLight3D, env: Environment) -> void:
 	for node in _flames:
 		transforms.append(node.global_transform)
 	var city := _city.global_position
-	var knight := _hero.to_global(Vector3.UP*0.76)
+	var knight := _hero.to_global(Vector3.UP*0.76) if _hero else Vector3.ZERO
 	var dir := sun.global_basis.z.normalized()
 	var key := sun.light_color.srgb_to_linear() * sun.light_energy
 	var fill := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy
-	var data := PackedFloat32Array([city.x,city.y,city.z,0, knight.x,knight.y,knight.z,0,
+	var data := PackedFloat32Array([city.x,city.y,city.z,0, knight.x,knight.y,knight.z,float(_hero != null),
 			dir.x,dir.y,dir.z,0, key.r,key.g,key.b,0, fill.r,fill.g,fill.b,0])
 	RenderingServer.call_on_render_thread(effect.update_frame.bind(transforms,data.to_byte_array()))
 

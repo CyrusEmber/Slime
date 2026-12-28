@@ -1,0 +1,15 @@
+{
+  "trees": {
+    "ancient_oak": {"radius": 2.3, "height": 10.5, "variants": ["fork", "lean", "broad"], "supports": ["arch", "fork", "limbs"]},
+    "beech": {"radius": 0.65, "height": 9.5, "variants": ["column", "swept", "double"], "supports": ["stem", "limbs"]},
+    "chestnut": {"radius": 0.8, "height": 8.4, "variants": ["twist", "crook", "low"], "supports": ["stem", "limbs"]}
+  },
+  "animals": {
+    "red_squirrel": {"radius": 0.29, "height": 0.64, "stride": 0.61, "source": "res://assets/models/demo_high/red_squirrel.res", "actions": ["carry", "climb", "look_down", "leap", "dig", "cache", "eat"]},
+    "wild_boar": {"radius": 0.58, "height": 1.15, "stride": 1.15, "actions": ["root", "paw", "lower", "charge", "skid", "stagger"]},
+    "brown_bear": {"radius": 0.74, "height": 2.45, "stride": 1.58, "actions": ["walk", "sit", "sniff", "scratch", "warn", "swipe", "dash", "sleep"]}
+  },
+  "monsters": {
+    "root_sprite": {"radius": 0.43, "height": 1.4, "stride": 0.58, "actions": ["rooted", "blink", "uproot", "waddle", "reach", "bind", "settle", "flee"]}
+  }
+}

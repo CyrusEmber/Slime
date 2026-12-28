@@ -90,13 +90,12 @@ func attach_player(player: SoftBody3D, spawn: Vector3) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	match event.physical_keycode:
-		KEY_E:
-			_swallow_requested = true
-		KEY_Q:
-			_spit_requested = true
-		_:
-			return
+	if event.is_action_pressed("cargo_collect"):
+		_swallow_requested = true
+	elif event.is_action_pressed("cargo_release"):
+		_spit_requested = true
+	else:
+		return
 	get_viewport().set_input_as_handled()
 
 

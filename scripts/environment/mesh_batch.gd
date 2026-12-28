@@ -5,6 +5,71 @@ const PropRecipes = preload("res://scripts/environment/prop_recipes.gd")
 const TREES := "res://data/mainland_trees.json"
 
 
+## Slots address ordered placements inside each mesh/material group. On a hit
+## transforms and instance channels still come from the current recipe.
+class PropCells:
+	const Grid := preload("res://scripts/gen/island_collision.gd")
+	const Cache := preload("res://scripts/gen/world_cache.gd")
+	const REVISION := 1
+	var hit := false
+	var groups: Array[Array] = []
+
+	func prepare(rows: Array[PackedVector2Array], origin: Vector2, folder: String) -> void:
+		var count := 0
+		for row in rows:
+			count += row.size()
+		var cache := Cache.new(folder, "island-props", [REVISION, Grid.SHORE_CELL, origin, rows])
+		var slots := cache.read(count * 4).to_int32_array()
+		hit = not slots.is_empty() and _unpack(rows, slots)
+		if hit:
+			return
+		slots.clear()
+		for row in rows:
+			var cells := {}
+			for point in row:
+				var key := Grid.cell(point - origin)
+				if not cells.has(key):
+					cells[key] = cells.size()
+				slots.append(cells[key])
+		_unpack(rows, slots)
+		if not folder.is_empty():
+			cache.store(slots.to_byte_array())
+
+	func _unpack(rows: Array[PackedVector2Array], slots: PackedInt32Array) -> bool:
+		groups.clear()
+		var cursor := 0
+		for row in rows:
+			var cells: Array[Array] = []
+			for i in row.size():
+				var slot := slots[cursor]
+				cursor += 1
+				if slot < 0 or slot > cells.size():
+					return false
+				if slot == cells.size():
+					cells.append([])
+				cells[slot].append(i)
+			groups.append(cells)
+		return true
+
+	static func subset(source: Dictionary, indices: Array) -> Dictionary:
+		if indices.size() == source.transforms.size():
+			return source
+		var group := source.duplicate()
+		var poses: Array[Transform3D] = []
+		var tints := PackedColorArray()
+		var custom := PackedColorArray()
+		for i: int in indices:
+			poses.append(source.transforms[i])
+			if not source.tints.is_empty():
+				tints.append(source.tints[i])
+			if not source.custom_data.is_empty():
+				custom.append(source.custom_data[i])
+		group.transforms = poses
+		group.tints = tints
+		group.custom_data = custom
+		return group
+
+
 ## One pool per material library, shared by terrain cells, POIs and sites.
 static func tree_recipes(library: MaterialLibrary) -> PropRecipes:
 	if library.has_meta(&"mainland_trees"):
@@ -18,7 +83,7 @@ static func tree_recipes(library: MaterialLibrary) -> PropRecipes:
 
 ## Only the rigid wood gets a collider. Foliage moves independently.
 static func attach_trees(host: Node3D, samples: Array[Dictionary], library: MaterialLibrary,
-		physics: bool, extra_layers := 0) -> bool:
+		physics: bool, extra_layers := 0, queue_draw := Callable()) -> bool:
 	if samples.is_empty():
 		return true
 	var recipes := tree_recipes(library)
@@ -29,12 +94,14 @@ static func attach_trees(host: Node3D, samples: Array[Dictionary], library: Mate
 		return false
 	var trees := Node3D.new()
 	trees.name = "Trees"
+	if physics:
+		trees.set_meta(&"trunk_contacts", true)
 	host.add_child(trees)
 	for group in groups:
-		var batch := build_group(group)
-		batch.layers |= extra_layers
-		batch.extra_cull_margin = 0.25
-		trees.add_child(batch)
+		if queue_draw.is_valid():
+			queue_draw.call(group, _draw_tree.bind(trees, extra_layers))
+		else:
+			_draw_tree(group, trees, extra_layers)
 		if not physics or group.lod_role != "trunk":
 			continue
 		var proxy: ArrayMesh = group.levels.back()
@@ -50,6 +117,14 @@ static func attach_trees(host: Node3D, samples: Array[Dictionary], library: Mate
 			body.collision_layer = PhysicsLayers.SOLID_WORLD
 			body.set_meta(&"surface_material", &"wood")
 			body.transform = Transform3D(pose.basis.orthonormalized(), pose.origin)
+			if library.has_meta(&"compact_contacts"):
+				var owner_id := body.create_shape_owner(body)
+				var size := pose.basis.get_scale()
+				body.shape_owner_set_transform(owner_id, Transform3D(Basis.from_scale(size), center * size))
+				for shape in contacts:
+					body.shape_owner_add_shape(owner_id, shape)
+				trees.add_child(body)
+				continue
 			for shape in contacts:
 				var collider := CollisionShape3D.new()
 				collider.shape = shape
@@ -58,6 +133,13 @@ static func attach_trees(host: Node3D, samples: Array[Dictionary], library: Mate
 				body.add_child(collider)
 			trees.add_child(body)
 	return true
+
+
+static func _draw_tree(group: Dictionary, trees: Node3D, extra_layers: int) -> void:
+	var batch := build_group(group)
+	batch.layers |= extra_layers
+	batch.extra_cull_margin = 0.25
+	trees.add_child(batch)
 
 
 ## Keep each triangle intact and avoid one tall Jolt bound over the entire tree.

@@ -23,6 +23,9 @@ var _spark: MeshInstance3D
 var _light := OmniLight3D.new()
 var _crackle: AudioStreamPlayer3D
 var _phase := 0.0
+var _age := 0.0
+var _plume := ShaderMaterial.new()
+var _coal: StandardMaterial3D
 var _blocked := false
 var _from := Vector3.INF
 var _to := Vector3.INF
@@ -69,14 +72,15 @@ func restore(constructed: bool, burning: bool) -> void:
 	_fire.visible = lit
 	_spark.hide()
 	_phase = 0.0
+	_age = 0.0
 	_blocked = false
 	_from = Vector3.INF
 	_to = Vector3.INF
 
 
 func _physics_process(delta: float) -> void:
-	if lit or _crackle.playing:
-		Sounds.fade_loop(_crackle, float(lit), delta / 0.18)
+	if lit or _crackle.volume_linear > 0.0:
+		Sounds.fade_loop(_crackle, float(lit), delta / 0.18, true)
 	if _family._body_frame == Engine.get_physics_frames():
 		return
 	var body: Node3D = _family.player.body
@@ -111,8 +115,13 @@ func _advance(delta: float, rid: RID) -> void:
 	if _phase < previous or delta >= PERIOD:
 		previous = 0.0
 		_blocked = false
-	_fire.scale.y = 1.0 + 0.08 * sin(_phase * TAU * 3.0)
-	_light.light_energy = 1.3 + 0.18 * sin(_phase * TAU * 4.0)
+	_age += delta
+	var rise := smoothstep(0.0, 0.92, _age)
+	var pulse := 1.0 + 0.11 * sin(_age * 17.0) + 0.07 * sin(_age * 23.6)
+	_plume.set_shader_parameter("fire_time", _age)
+	_plume.set_shader_parameter("burn", (0.14 + 0.69 * rise) * pulse)
+	_coal.emission_energy_multiplier = (0.48 + 1.1 * rise) * pulse
+	_light.light_energy = (0.16 + 1.32 * rise) * pulse
 	_from = Vector3.INF
 	_spark.hide()
 	if _blocked or previous >= FLIGHT:
@@ -135,38 +144,39 @@ func _build_view(palette: Dictionary) -> void:
 	add_child(_fire)
 	_logs.hide()
 	_fire.hide()
-	var stone := _material(palette.stone_tint)
-	var wood := _material("392a25")
-	var outer := _material(palette.fire_outer, true)
+	const Hearth := preload("res://scripts/slime_forms/hearth_mesh.gd")
+	var pit := MeshInstance3D.new()
+	pit.mesh = Hearth.new().pit()
+	add_child(pit)
+	var timber := MeshInstance3D.new()
+	timber.mesh = Hearth.new().logs()
+	_logs.add_child(timber)
+	var volume := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	volume.mesh = box
+	volume.position.y = 0.58
+	volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_plume.shader = preload("res://assets/shaders/hearth_fire.gdshader")
+	var flames := load("res://scripts/slime_forms/flames.gd") as GDScript
+	_plume.set_shader_parameter("fire_noise", flames.fire_noise())
+	_plume.set_shader_parameter("fire_bake", flames.fire_bake())
+	volume.material_override = _plume
+	preload("res://scripts/environment/optical_layers.gd").register_air(volume, true)
+	_fire.add_child(volume)
+	_coal = _material("ff5414", true)
+	var embers := MeshInstance3D.new()
+	embers.mesh = Hearth.new().embers()
+	embers.material_override = _coal
+	embers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fire.add_child(embers)
 	var inner := _material(palette.fire_inner, true)
-	for index in 10:
-		var angle := index * TAU / 10.0
-		var rock := _ball(self, Vector3(0.44, 0.06, 0).rotated(Vector3.UP, angle), 0.14, stone)
-		rock.scale = Vector3(0.86, 0.75, 1.05)
-		rock.rotation.y = angle
-	for side: float in [-1.0, 1.0]:
-		var log_mesh := CylinderMesh.new()
-		log_mesh.top_radius = 0.075
-		log_mesh.bottom_radius = 0.075
-		log_mesh.height = 0.7
-		log_mesh.radial_segments = 8
-		log_mesh.material = wood
-		var timber := MeshInstance3D.new()
-		timber.mesh = log_mesh
-		timber.position.y = 0.13 + side * 0.05
-		timber.rotation = Vector3(PI / 2, side * 0.8, 0)
-		_logs.add_child(timber)
-		var tongue := _ball(_fire, Vector3(side * 0.11, 0.39, 0), 0.16, outer)
-		tongue.scale.y = 1.78
-		tongue.rotation.z = side * 0.26
-	_ball(_fire, Vector3.UP * 0.45, 0.18, outer).scale.y = 1.95
-	_ball(_fire, Vector3(0, 0.32, 0), 0.205, inner).scale = Vector3(0.85, 1.2, 1.1)
 	_light.position.y = 0.62
 	_light.light_color = Color(palette.fire_inner)
 	_light.omni_range = 2.6
 	_fire.add_child(_light)
 	preload("res://scripts/environment/weather_wind.gd").add_smoke(_fire, Vector3.UP * 0.62)
-	_spark = _ball(self, Vector3.ZERO, SPARK_RADIUS, inner)
+	_spark = _ball(self, Vector3.ZERO, 0.016, inner)
 	_spark.hide()
 
 

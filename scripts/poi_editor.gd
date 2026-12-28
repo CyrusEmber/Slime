@@ -85,8 +85,8 @@ func setup(island: Node3D) -> void:
 		get_parent().add_child(_opener)
 		_opener.theme = theme
 		_opener.position = Vector2(18, 18)
-		_button(_opener, "P   区域编辑", toggle)
-		_button(_opener, "F7   开始试玩", start_play)
+		_button(_opener, "{key.toggle_regions}   区域编辑", toggle)
+		_button(_opener, "{key.region_editor}   开始试玩", start_play)
 
 
 func _working_view() -> Dictionary:
@@ -106,6 +106,8 @@ func _trial() -> void:
 
 
 func _toggle_mainland() -> void:
+	if _island.is_pcg_entry():
+		return
 	var data := plan.draft()
 	if plan.valley.mainland:
 		data.valley.erase("mode")
@@ -119,10 +121,11 @@ func _toggle_mainland() -> void:
 func _prepare_plan(next: Rules) -> bool:
 	if not next.valley or not next.valley.mainland:
 		return true
+	next.capital_island = _island.is_pcg_entry()
 	var activate := Callable()
 	if next == plan:
 		activate = _island.sync_landmarks
-	if next.generate(_island.height_at, _island._environment_settings.water.level, activate):
+	if _island.generate_plan(next, _island._environment_settings.water.level, activate):
 		return true
 	_message(next.valley.mainland.error)
 	return false
@@ -166,6 +169,12 @@ func _load_plan(path: String, success: String) -> void:
 	if not loaded.read_file(path):
 		_message("文件不存在或布局无效，已保留当前地图")
 		return
+	if _island.is_pcg_entry() and loaded.valley and not loaded.valley.mainland:
+		var data := loaded.draft()
+		data.valley.mode = "mainland"
+		if not loaded.parse(data):
+			_message("布局无效，已保留当前地图")
+			return
 	if not _prepare_plan(loaded):
 		return
 	if loaded.valley != plan.valley and (_island.has_node("Water/Sea") or (loaded.valley and loaded.valley.mainland)):
@@ -181,23 +190,24 @@ func _load_plan(path: String, success: String) -> void:
 
 
 func handle_key(key: Key) -> bool:
+	var keys := preload("res://scripts/player_bindings.gd").active
 	if _tour and _tour.visible:
-		if key in [KEY_P, KEY_ESCAPE]:
+		if key in [keys.toggle_regions, keys.close_menu]:
 			_exit_tour()
 			return true
-		if key in [KEY_1, KEY_2, KEY_3, KEY_4]:
+		if key in keys.region_views:
 			_exit_tour(false)
 			return false
 		return _tour.handle_key(key)
-	if key == KEY_P or (visible and key == KEY_ESCAPE):
+	if key == keys.toggle_regions or (visible and key == keys.close_menu):
 		toggle()
 		return true
 	if not visible:
 		return false
-	if key == KEY_N:
+	if key == keys.reroll_regions:
 		_reroll()
 		return true
-	if key in [KEY_1, KEY_2, KEY_3, KEY_4]:
+	if key in keys.region_views:
 		toggle()
 	return false
 
@@ -270,7 +280,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _start.is_finite():
 		_end = event.position
 		queue_redraw()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	elif event is InputEventMouseButton and event.is_action("region_select"):
 		accept_event()
 		if event.pressed:
 			_start = event.position
@@ -285,16 +295,15 @@ func _gui_input(event: InputEvent) -> void:
 func _navigate(event: InputEvent) -> bool:
 	if _start.is_finite():
 		return false
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
+	if event is InputEventMouseButton and event.is_action("region_pan"):
 		_panning = event.pressed
 		return true
 	if event is InputEventMouseMotion and _panning:
 		_pan(_world(event.position - event.relative) - _world(event.position))
 		return true
-	if event is InputEventMouseButton and event.pressed and event.button_index in [
-			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+	if event.is_action_pressed("zoom_in") or event.is_action_pressed("zoom_out"):
 		var anchor := _world(event.position)
-		_map.span = clampf(_map.span * (0.8 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.25), 22, ValleyMap.FIT)
+		_map.span = clampf(_map.span * (0.8 if event.is_action_pressed("zoom_in") else 1.25), 22, ValleyMap.FIT)
 		_layout()
 		_pan(anchor - _world(event.position))
 		return true
@@ -535,8 +544,8 @@ func _controls() -> void:
 	var title := _label(row, "区域编辑", Palette.TEXT)
 	Palette.title(title, 21)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
-	_button(row, "P  返回", toggle)
-	_button(_fields, "F7   开始试玩", start_play)
+	_button(row, "{key.toggle_regions}  返回", toggle)
+	_button(_fields, "{key.region_editor}   开始试玩", start_play)
 	if plan.valley:
 		row = _row()
 		_button(row, "全图", _view.bind(Rules.Valley.BOUNDS.get_center(), ValleyMap.FIT))
@@ -562,7 +571,8 @@ func _controls() -> void:
 			_show_animals = enabled
 			_animal_rows()
 			queue_redraw())
-		_button(_fields, "切换到河谷" if plan.valley.mainland else "生成大陆", _toggle_mainland)
+		if not _island.is_pcg_entry():
+			_button(_fields, "切换到河谷" if plan.valley.mainland else "生成大陆", _toggle_mainland)
 		_terrain_controls()
 	row = _row()
 	var title_seed := "区域种子" if plan.valley else "种子"
@@ -572,7 +582,7 @@ func _controls() -> void:
 		plan.world_seed = (plan.world_seed + 1) % (Rules.MAX_DRAFT_INT + 1)
 		_refresh())
 	_fields.add_child(HSeparator.new())
-	_message("左键圈选　·　滚轮缩放　·　中键平移　·　P 返回" if plan.valley else "拖动圈选新区域　·　单击选中　·　P 返回")
+	_message("{key.region_select}圈选　·　{key.zoom_in} / {key.zoom_out}缩放　·　{key.region_pan}平移　·　{key.toggle_regions} 返回" if plan.valley else "{key.region_select}拖动圈选新区域　·　单击选中　·　{key.toggle_regions} 返回")
 	if selected >= 0:
 		_zone_controls(plan.regions[selected])
 	else:
@@ -584,7 +594,7 @@ func _controls() -> void:
 		_message("已保存本地草稿" if plan.save_file(Rules.DRAFT) else "写入草稿失败")
 	).theme_type_variation = "Primary"
 	_button(row, "载入草稿", _load_plan.bind(Rules.DRAFT, "已载入本地草稿"))
-	_label(_fields, "F7 试玩当前布局　·　重开项目恢复王国地图")
+	_label(_fields, "{key.region_editor} 试玩当前布局　·　重开项目恢复王国地图")
 
 
 func _terrain_controls() -> void:
@@ -597,10 +607,14 @@ func _terrain_controls() -> void:
 	field.size_flags_horizontal = SIZE_EXPAND_FILL
 	field.select_all_on_focus = true
 	field.text_submitted.connect(_apply_terrain)
+	field.gui_input.connect(func(event: InputEvent):
+		if event.is_action_pressed("confirm") and not event.is_action("ui_text_submit"):
+			field.accept_event()
+			_apply_terrain(field.text))
 	row.add_child(field)
 	var apply := _button(row, "重建地形", func(): _apply_terrain(field.text))
 	apply.tooltip_text = "重建地形、河流和道路，保留区域设置。保存草稿后才会写入文件。"
-	field.tooltip_text = "输入 0 到 2147483647 的整数，按回车应用"
+	field.tooltip_text = "输入 0 到 2147483647 的整数，按{key.confirm}应用"
 
 
 func _zone_controls(zone: Dictionary) -> void:
@@ -636,9 +650,9 @@ func _zone_controls(zone: Dictionary) -> void:
 		plan.lock(zone)
 		_reshape = false
 		_refresh())
-	_button(row, "N  重抽", _reroll, locked or zone.mode == "exclude")
+	_button(row, "{key.reroll_regions}  重抽", _reroll, locked or zone.mode == "exclude")
 	_focus_button = _button(row, "近看", _focus)
-	_trial_button = _button(_fields, "在此试玩", _trial) if plan.valley else null
+	_trial_button = _button(_fields, "在此试玩", _trial) if plan.valley and not _island.is_pcg_entry() else null
 	if _trial_button:
 		_trial_button.theme_type_variation = "Primary"
 	_describe(zone)

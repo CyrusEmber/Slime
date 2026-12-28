@@ -190,13 +190,20 @@ func _tile(parent: Node3D, field: Field, offset: Vector2i, playable: bool) -> vo
 	parent.add_child(tile)
 	if playable:
 		if data.top > field.water_level + 2.0:
-			var proxy := preload("res://scripts/pcg/world_occlusion.gd").new()
-			proxy.terrain(points, ROW, field.water_level)
-			proxy.attach(tile, "MountainOcclusion")
-		var shape := HeightMapShape3D.new()
-		shape.map_width = ROW
-		shape.map_depth = ROW
-		shape.map_data = data.heights
+			if data.get("water") != field.water_level:
+				data.proxy = preload("res://scripts/pcg/world_occlusion.gd").new()
+				data.proxy.terrain(points, ROW, field.water_level)
+				data.water = field.water_level
+			data.proxy.attach(tile, "MountainOcclusion")
+		# The batch fixture retains prepared tile data across identical surveys.
+		# A scene may edit the live shape, so compare against the original samples.
+		var shape: HeightMapShape3D = data.get("surface")
+		if not shape or shape.map_width != ROW or shape.map_depth != ROW or shape.map_data != data.heights:
+			shape = HeightMapShape3D.new()
+			shape.map_width = ROW
+			shape.map_depth = ROW
+			shape.map_data = data.heights
+			data.surface = shape
 		var collision := CollisionShape3D.new()
 		collision.shape = shape
 		collision.scale = Vector3.ONE * Field.PITCH

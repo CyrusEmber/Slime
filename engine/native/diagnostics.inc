@@ -19,11 +19,19 @@ SlimeTiming mSlimeTiming;
 
 // Commands enter at pre-step, accumulators stay with the owning soft job.
 struct PlayerMotion {
-	struct Element {
-		Vec3 grad[3]; // Gradients of the three non-origin shape functions.
-		float lambda = 0;
+	// One lane per independent tetrahedron. Columns are laid out for SIMD.
+	struct Batch {
+		uint id[4][4]; // [corner][lane]
+		Vec4 grad[3][3];
+		Vec4 volume;
+		Vec4 min_six;
+		Vec4 lambda;
 	};
-	Array<Element> elements;
+	Array<Batch> batches;
+	uint fem_cells = 0; // Exclude padding lanes.
+	bool verify_fem = false;
+	int fem_checks = 0; // Negative on first failed reference check.
+	Array<Vec4> particles; // xyz and inverse mass
 	float young = 0;
 	Array<Vec3> targets;
 	Vec3 side = Vec3::sZero();

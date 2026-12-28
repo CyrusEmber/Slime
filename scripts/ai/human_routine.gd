@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Queries := preload("res://scripts/activity/physics_batch.gd")
+
 ## Local time is shared. A day on duty is divided into staggered meal and rest
 ## periods so that at least one member of a patrol stays on watch.
 static func period(hour: float) -> StringName:
@@ -37,12 +39,11 @@ static func walkable(host: Node3D, start: Vector3, target: Vector3) -> Vector3:
 	var a := host.to_global(start)
 	var b := host.to_global(target)
 	var ahead := a.direction_to(b) * 0.28
-	for height in [0.42, 1.24]:
-		var lift: Vector3 = Vector3.UP * height
-		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(a + lift, b + ahead + lift, PhysicsLayers.WORLD)).is_empty():
-			return Vector3.INF
-	var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
-			b + Vector3.UP * 0.26, b - Vector3.UP * 0.32, PhysicsLayers.WORLD))
-	if floor_hit.is_empty() or floor_hit.normal.y < 0.72:
+	var low := Vector3.UP * 0.42
+	var high := Vector3.UP * 1.24
+	var floor_hit := Queries.first_hit(space, PackedVector3Array([
+			a + low, b + ahead + low, a + high, b + ahead + high,
+			b + Vector3.UP * 0.26, b - Vector3.UP * 0.32]), PhysicsLayers.WORLD)
+	if floor_hit.is_empty() or floor_hit.index != 2 or floor_hit.normal.y < 0.72:
 		return Vector3.INF
 	return host.to_local(floor_hit.position)

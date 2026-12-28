@@ -5,9 +5,14 @@ const ISLAND_PATH := "res://data/island_water/settings.json"
 const DEFAULT_PATH := "res://data/crest510/settings.json"
 const ORDER := ["DepthLod", "LevelLod", "FlowLod", "DynamicWavesLod", "AnimatedWavesLod",
 	"FoamLod", "AbsorptionLod", "ScatteringLod", "ClipLod", "AlbedoLod", "ShadowLod"]
+const FLOW := 2
 const DYNAMIC := 3
 const WAVES := 4
 const FOAM := 5
+const ABSORPTION := 6
+const SCATTERING := 7
+const CLIP := 8
+const ALBEDO := 9
 const SHADOW := 10
 const PERSISTENT := [DYNAMIC, FOAM, SHADOW]
 const MAX_SLICES := 15

@@ -1,0 +1,17 @@
+{
+  "biome": "volcano",
+  "source": "res://assets/models/biomes/volcano/builder.gd",
+  "trees": {
+    "volcanic_black_pine": {"zone":"rim", "variants":["windswept","spire","crooked"], "layer":"ground", "radius":1.95, "height":5.8, "anchor":"root", "yield":"wood"},
+    "dragon_tree": {"zone":"shelf", "variants":["fork","fan","tiered"], "layer":"ground", "radius":2.35, "height":4.5, "anchor":"root", "yield":"resin"},
+    "charred_snag": {"zone":"burn", "variants":["bolt","split","hook"], "layer":"ground", "radius":1.75, "height":4.4, "anchor":"root", "yield":"charcoal"}
+  },
+  "animals": {
+    "rock_lizard": {"zone":"shelf", "layer":"ground", "radius":0.55, "height":0.4, "anchor":"feet", "stride":0.36, "actions":["bask","taste","scurry","scale","slip"]},
+    "black_scorpion": {"zone":"burn", "layer":"ground", "radius":0.65, "height":0.8, "anchor":"feet", "stride":0.29, "actions":["walk","threaten","clamp","sting","burrow"]},
+    "cave_bat": {"zone":"cave", "layer":"ceiling", "radius":1.35, "height":2.4, "anchor":"claws", "actions":["hang","unfold","launch","circle","skim","reattach"]}
+  },
+  "monsters": {
+    "spark_spirit": {"zone":"thermal", "layer":"air", "radius":1.35, "height":2.5, "anchor":"core", "actions":["bob","orbit","gather","dive","rebound","fall","dark","rekindle"]}
+  }
+}

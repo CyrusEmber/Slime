@@ -6,13 +6,9 @@ signal pounced
 
 const SKIN := 0.029
 const FACE_TURN_RATE := TAU * 2.0
-const STRIDE_HZ := 3.0
 const STRIDE_TURN_TIME := 0.06
-const SWAY_OMEGA := 12.0
-const SWAY_DAMPING := 0.32
 const SWAY_STIFFNESS := 15500.0
 const CORNER_DAMPING := 0.19
-const CORNER_SHEAR_GAIN := 0.72
 const CORNER_RELEASE_RATE := 1.5
 const BELLY_ALIGNMENT_TIME := 0.05
 const GROUND_COMPLIANCE := 0.8
@@ -34,9 +30,11 @@ const TAP_EXTENSION := 0.18
 const FULL_EXTENSION := 0.12
 const PUSH_TIME := 0.10
 const RECOVER_TIME := 0.15
-const JUMP_INPUT_BUFFER := 0.8
-const POUNCE_TAP := 3.4
-const POUNCE_FULL := 7.0
+# Measured dry walking cruise (m/s) at 20-point volume intervals, divided
+# by the project speed multiplier. The soft contact response is non-linear.
+const WALK_CRUISE := [1.305, 1.577, 1.475, 1.312, 1.186, 1.084, 1.087, 1.264, 1.182]
+const POUNCE_SHEAR := 0.20
+const POUNCE_COMPRESSION := 0.023
 const LOW_OBSTACLE_HEIGHT := 0.10
 const STEP_EXTENSION := 0.21
 const STEP_SPEED := 2.4
@@ -65,6 +63,11 @@ var _stride := 0.0
 var _stride_load := 1.0
 var _last_travel := Vector3.ZERO
 var _corner_load := 0.0
+var sway_frequency_scale := 1.0
+var belly_load := 0.0
+var ground_motion := {"start": 1.0, "turn": 1.0, "brake": 1.0, "speed": 1.0}
+var stride_size := 0.0
+var short_stride := 0.0
 var _sway := Vector3.ZERO
 var _sway_speed := Vector3.ZERO
 var _effort := 0.0
@@ -74,6 +77,12 @@ var _swim_phase := 0.0
 var _swim_effort := 0.0
 var last_jump_frame := -1000
 var _jump_load := 0.0
+var _takeoff_y := 0.0
+var _takeoff_xz := Vector3.ZERO
+var _run_up := false
+var _adjust_launch := false
+var _steering := false
+var _launch_dir := Vector3.ZERO
 var _rider_load := 0.0
 var _rider_tick := -1
 var _rider_squash := 0.0
@@ -84,6 +93,7 @@ var _push_time := -1.0
 var _extension := 0.0
 var _support_wait := 0.0
 var _jump_queued := false
+var _creep_correction := 0.0
 var _pounce_held := false
 var _pounce_aim := Vector3.ZERO
 var _push_direction := Vector3.ZERO
@@ -133,6 +143,10 @@ func jump_charge_fraction() -> float:
 	return _jump_charge if _jump_charging else 0.0
 
 
+func pounce_charge_fraction() -> float:
+	return jump_charge_fraction() if _pounce_held else 0.0
+
+
 func cancel_jump_charge() -> void:
 	_pounce_held = false
 	_pounce_aim = Vector3.ZERO
@@ -144,10 +158,13 @@ func cancel_jump_charge() -> void:
 
 func aim_pounce(forward: Vector3, held: bool) -> void:
 	if _pounce_aim.is_zero_approx():
-		if not held or _jump_charging or _jump_queued or _push_time >= 0.0 or not _has_jump_support():
+		if not held or _jump_charging or _jump_queued or _push_time >= 0.0:
+			return
+		# A stride can momentarily lift the belly. Only load once support returns.
+		if _stride <= 0.0 and not _has_jump_support():
 			return
 		_jump_queued = true
-		_support_wait = 0.15
+		_support_wait = motion_tuning.jump_input_buffer if _stride > 0.0 else motion_tuning.pounce_buffer
 	_pounce_held = held
 	_pounce_aim = forward
 
@@ -166,9 +183,11 @@ func _launch_jump() -> void:
 			_push_direction = _pounce_aim
 		# Redirect the loaded jump along the ground. Only the supported
 		# release adds traction, never the airborne recovery.
-		var kick := lerpf(POUNCE_TAP, POUNCE_FULL, _jump_load)
+		# Scale launch energy, leaving floor friction and carried mass in control of travel.
+		var scale_speed := sqrt(float(ground_motion.get("pounce_range", 1.0)))
+		var kick := lerpf(motion_tuning.pounce_tap, motion_tuning.pounce_full, _jump_load) * scale_speed
 		var speed := _velocity.dot(_push_direction)
-		var gain := clampf(POUNCE_FULL - speed, 0.0, kick)
+		var gain := clampf(motion_tuning.pounce_full * scale_speed - speed, 0.0, kick)
 		var impulse := _limit_wall_push(_push_direction * gain) if gain > 0.0 else Vector3.ZERO
 		apply_central_impulse(impulse * (total_mass - _cargo_mass))
 		# A shallower preload keeps the stroke low and reduces friction loss.
@@ -181,15 +200,49 @@ func _launch_jump() -> void:
 	# A tap starts from rest, so it needs a longer reach than a loaded spring.
 	_extension = lerpf(TAP_EXTENSION, FULL_EXTENSION, _jump_load)
 	if not _push_direction.is_zero_approx():
-		_extension *= 0.5
+		# Keep taps low. A loaded stroke needs clearance for the rebound
+		# before the belly meets the floor and loses horizontal momentum.
+		_extension *= 0.5 + 1.5 * _jump_load
 	_push_time = 0.0
-	_jump_restitution = 0.5
+	_jump_restitution = 0.5 * motion_tuning.landing_bounce
+	_adjust_launch = _push_direction.is_zero_approx() and ground_motion.has("charge") and not touches_water()
+	_steering = false
+	if _adjust_launch:
+		_takeoff_xz = _center.slide(Vector3.UP)
+		_launch_dir = _movement_direction() if _run_up else Vector3.ZERO
+		_jump_restitution = minf(1.0, clampf(0.5 - 0.35 * stride_size, 0.15, 0.85) * motion_tuning.landing_bounce)
+
+
+func _jump_flight(vel: Vector3, dir: Vector3, delta: float) -> void:
+	if _adjust_launch and _push_time >= PUSH_TIME + 0.033 + 0.033 * belly_load:
+		# Correct the remaining rise once, after the belly has delivered its stroke.
+		_adjust_launch = false
+		var load := smoothstep(0.05, 1.0, _jump_load)
+		var height := lerpf(motion_tuning.tap_height, motion_tuning.jump_height * float(ground_motion.height), load)
+		var rise := maxf(0.0, _takeoff_y + height - _center.y)
+		var up := sqrt(2.0 * GRAVITY * rise) + 0.5 * GRAVITY * delta
+		var correction := Vector3.UP * (up - vel.y)
+		if _run_up and not _launch_dir.is_zero_approx() and load > 0.0:
+			var flight := (up + sqrt(2.0 * GRAVITY * height)) / GRAVITY
+			var travelled := (_center - _takeoff_xz).dot(_launch_dir)
+			var speed := (0.43 * float(ground_motion.distance) - travelled) / flight
+			correction += _launch_dir * (speed - vel.dot(_launch_dir)) * load
+		apply_central_impulse(correction * (total_mass - _cargo_mass))
+		_steering = true
+	if _steering:
+		if _on_ground and vel.y <= 0.0:
+			_steering = false
+		elif not dir.is_zero_approx() and not dir.is_equal_approx(_launch_dir):
+			_launch_dir = Vector3.ZERO
+			var change := dir * target_speed - vel.slide(Vector3.UP)
+			apply_central_impulse(change.limit_length(motion_tuning.air_steering * ground_motion.air * delta) * (total_mass - _cargo_mass))
 
 
 func _handle_jump(vertical_speed: float, delta: float) -> bool:
 	if Input.is_action_just_pressed("jump") and _pounce_aim.is_zero_approx():
+		_run_up = _stride > 0.0 and Input.is_action_pressed("roll")
 		# A full running hop can stay airborne longer than a walking step.
-		_support_wait = JUMP_INPUT_BUFFER
+		_support_wait = motion_tuning.jump_input_buffer
 		_jump_load = 0.0
 		_jump_queued = true
 	if not _jump_charging and not _jump_queued:
@@ -200,11 +253,12 @@ func _handle_jump(vertical_speed: float, delta: float) -> bool:
 	if _push_time >= 0.0 or settling or not _has_jump_support():
 		if _support_wait > 0.0:
 			_support_wait = maxf(0.0, _support_wait - delta)
-			return _jump_charging or _stride > 0.0
+			return _jump_charging or _stride > 0.0 or _pounce_held
 		cancel_jump_charge()
 		return false
 
 	if not _jump_charging:
+		_takeoff_y = _center.y
 		_jump_charge = 0.0
 		_jump_load = 0.0
 	var held := Input.is_action_pressed("jump") and not Input.is_action_just_released("jump")
@@ -213,10 +267,15 @@ func _handle_jump(vertical_speed: float, delta: float) -> bool:
 	if held:
 		_jump_charging = true
 		_jump_queued = false
-		_jump_charge = minf(_jump_charge + delta / jump_charge_time, 1.0)
+		var duration := jump_charge_time
+		if not _pounce_aim.is_zero_approx():
+			duration = ground_motion.get("pounce_charge", duration)
+		elif ground_motion.has("charge"):
+			duration *= float(ground_motion.charge) / 0.65
+		_jump_charge = minf(_jump_charge + delta / duration, 1.0)
 		var fraction := pow(_jump_charge, jump_charge_exponent * 0.5)
 		_jump_load = smoothstep(0.0, 1.0, fraction)
-		_support_wait = 0.10
+		_support_wait = motion_tuning.contact_grace
 		return true
 
 	_launch_jump()
@@ -289,6 +348,11 @@ func _control(vel: Vector3, delta: float) -> void:
 	var width := 1.0
 	var height := 1.0
 	var confined := gap < 1.0 or roof or squeeze or partial
+	if confined or wet or bracing or _stepping_over or not _pounce_aim.is_zero_approx():
+		_adjust_launch = false
+		_steering = false
+	elif _adjust_launch or _steering:
+		_jump_flight(vel, dir, delta)
 	# Buoyancy unloads the contact patch. Keep the shore drive until clear of the water.
 	var wading := wet and _on_ground
 	var swimming := wet and not (wading or confined or jumping)
@@ -318,8 +382,14 @@ func _control(vel: Vector3, delta: float) -> void:
 	# A hop may lift the belly clear during recovery.
 	var stepping: bool = moving and not (confined or wet or jumping) and (
 			on_stairs or sample.supported or _stride > 0.0)
+	var creeping: bool = moving and _pounce_held and _jump_charging and _on_ground \
+			and sample.supported and not (confined or wet)
+	if not creeping:
+		_creep_correction = 0.0
 	if can_turn and not squeeze:
-		_turn_belly(dir, delta, stepping and not on_stairs and _stride > 0.0)
+		_turn_belly(dir, delta, (stepping or creeping) and not on_stairs and _stride > 0.0,
+				motion_tuning.pounce_turn if creeping else (
+				ground_motion.turn * motion_tuning.turn_response if stepping and not on_stairs else 1.0))
 	var running := stepping and Input.is_action_pressed("roll")
 	# Keep the same ramp through the airborne part of a running stroke.
 	if not running:
@@ -333,7 +403,7 @@ func _control(vel: Vector3, delta: float) -> void:
 		_swim_phase = 0.0
 		_swim_effort = 0.0
 		_shear = 0.0
-	if not stepping:
+	if not (stepping or creeping):
 		_phase = TAU * 0.1
 		_stride = 0.0
 		_shear = move_toward(_shear, 0.0, 4.0 * delta)
@@ -354,6 +424,8 @@ func _control(vel: Vector3, delta: float) -> void:
 		width = lerpf(1.0, 1.22, strength)
 	elif jumping:
 		var load_fraction := _jump_load
+		if _pounce_aim.is_zero_approx() and _push_direction.is_zero_approx():
+			load_fraction *= 1.0 - 0.35 * belly_load
 		if not _pounce_aim.is_zero_approx():
 			load_fraction *= 0.55
 		var reach := 1.0
@@ -373,7 +445,19 @@ func _control(vel: Vector3, delta: float) -> void:
 			var loaded := 0.36 * smoothstep(0.025, PUSH_TIME, _push_time)
 			var recovery := smoothstep(PUSH_TIME, PUSH_TIME + RECOVER_TIME, _push_time)
 			_shear = lerpf(tap, loaded, _jump_load) * (1.0 - recovery)
+		if not _push_direction.is_zero_approx():
+			# The loaded kick already supplies forward motion. A second belly sweep
+			# can fold the floor contact patch during the first few ticks.
+			_shear *= 1.0 - smoothstep(0.0, 0.55, _jump_load)
 		compression = JUMP_BELLY * load_fraction
+		if creeping:
+			# Keep the preload while the belly grips and recovers at walking cadence.
+			_phase = fmod(_phase + delta * TAU * motion_tuning.stride_hz, TAU)
+			_stride = minf(1.0, _stride + delta * 3.5 * motion_tuning.pounce_start)
+			var stroke := _stride * _stride_load * minf(1.0, motion_tuning.pounce_walk_percent / 50.0)
+			_drive_charge(dir, vel, delta)
+			_shear = POUNCE_SHEAR * stroke * sin(_phase)
+			compression += POUNCE_COMPRESSION * stroke * cos(_phase + TAU / 6.0)
 		width = 1.0 / sqrt(height)
 	elif swimming:
 		var level := float(_water.level)
@@ -386,7 +470,12 @@ func _control(vel: Vector3, delta: float) -> void:
 	elif stepping:
 		# Hold the running reach near maximum extension until landing.
 		# Switching to Shift in flight must never rewind the stroke.
-		var next_phase := _phase + delta * TAU * STRIDE_HZ
+		var cadence: float = 1.0 if on_stairs else ground_motion.speed
+		if not on_stairs and stride_size < 0.0:
+			cadence += 0.3 * _effort * stride_size * stride_size
+		if not on_stairs:
+			cadence *= lerpf(motion_tuning.walk_speed, motion_tuning.run_speed, _effort)
+		var next_phase := _phase + delta * TAU * motion_tuning.stride_hz * cadence
 		if not sample.supported and _phase <= PUSH_PHASE:
 			var hold := RUN_REACH_PHASE if running else PUSH_PHASE
 			next_phase = maxf(_phase, minf(next_phase, hold))
@@ -394,8 +483,18 @@ func _control(vel: Vector3, delta: float) -> void:
 			# Landing damping must not cancel the next active takeoff.
 			_absorb_left = 0.0
 		_phase = fmod(next_phase, TAU)
-		_stride = minf(1.0, _stride + delta * 8.5)
+		var start_rate: float = 1.0 if on_stairs else ground_motion.start * motion_tuning.start_response
+		_stride = minf(1.0, _stride + delta * 8.5 * start_rate)
 		var reach := sin(_phase)
+		# Recover lost travel from a shorter belly or a softer contact patch.
+		# Running already has a longer stroke; limit its extra reach.
+		if not on_stairs:
+			var small := pow(maxf(0.0, -stride_size), 2.0)
+			var large := maxf(0.0, stride_size)
+			reach *= 1.0 + small * lerpf(0.78, 0.68, _effort) + large * lerpf(0.5, 0.18, _effort)
+			reach *= (1.0 - 0.5 * short_stride) * motion_tuning.stride_reach
+			if sample.supported and not bracing and _belly_up.y > 0.995:
+				_assist_stride(dir, vel, delta)
 		_shear = -lerpf(0.36, 0.53, _effort) * _stride * reach * _stride_load
 		# Shorten the uphill walking stroke. A full forward reach pushes a
 		# loaded contact patch downhill before the first backward sweep.
@@ -421,6 +520,8 @@ func _control(vel: Vector3, delta: float) -> void:
 		_jump_restitution = 0.0
 	# Allow a tap's reach, but never snap straight out of a deep Ctrl squeeze.
 	var blend := TAP_EXTENSION if _push_time >= 0.0 else squeeze_blend_rate * delta
+	if _guard_impact > 0.0 and not (confined or wet or jumping):
+		blend = maxf(blend, 6.0 * delta)
 	if _stepping_over and vel.y >= 0.0:
 		# Ease the switch from a loaded walking stroke to the step.
 		blend = lerpf(0.14, TAP_EXTENSION, smoothstep(0.45, 0.65, vel.y))
@@ -466,15 +567,66 @@ func _control(vel: Vector3, delta: float) -> void:
 	elif not jumping:
 		var supported: bool = sample.supported and not (confined or wet or on_stairs or bracing)
 		_update_ground_yield(supported, moving, delta)
-	var compression_scale := (1.0 - _rider_squash) * (1.0 - _ground_yield)
+	# Redirect large resting bodies' compression to the lower slices. The native
+	# belly drive widens each slice in proportion to its depth, leaving the crown free.
+	var lower := _ground_yield * belly_load
+	var compression_scale := (1.0 - _rider_squash) * (1.0 - (_ground_yield - lower))
+	var belly := _belly + minf(lower, maxf(0.0, 0.30 - _belly))
 	cage.set_drive(_side, _width / sqrt(compression_scale), _height * compression_scale,
-			_shear, _belly, 0.0, belly_start, ground_normal, _belly_up, rest_height)
+			_shear, belly, 0.0, belly_start, ground_normal, _belly_up, rest_height)
+	if not (moving or wet or confined or jumping or bracing or on_stairs) and not motion_sample.is_empty():
+		_adjust_braking(vel, delta)
 	var pressure := minf(CONFINED_PRESSURE, _configured_pressure) if gap < 1.0 or roof else _configured_pressure
 	pressure_coefficient = move_toward(pressure_coefficient, pressure, PRESSURE_CHANGE_RATE * delta)
 	if confined or wading:
-		_handle_movement(dir, vel, squeeze_speed if squeeze or gap < 1.0 else target_speed, roof)
+		var speed := squeeze_speed if squeeze or gap < 1.0 else target_speed
+		_handle_movement(dir, vel, speed * motion_tuning.guard_speed if guarding else speed, roof)
 	_absorb_rebound(vel, delta)
 	_sway_gel(dir, vel, delta, not (confined or wet or jumping or on_stairs or bracing))
+
+
+func _drive_charge(dir: Vector3, velocity: Vector3, delta: float) -> void:
+	# Dry level cruise reference in m/s. Compensate for contact losses without
+	# storing a burst of speed when pressing against a wall.
+	var sample := (stride_size + 1.0) * 4.0
+	var index := mini(floori(sample), WALK_CRUISE.size() - 2)
+	var walk := lerpf(WALK_CRUISE[index], WALK_CRUISE[index + 1], sample - index)
+	walk *= motion_tuning.walk_speed * ground_motion.speed * motion_tuning.stride_hz / 3.0
+	var target := walk * motion_tuning.pounce_walk_percent * 0.01 * _stride * _stride_load
+	var error := target - velocity.dot(dir)
+	_creep_correction = clampf(_creep_correction + error * delta * 8.0, -0.2, 0.2)
+	var push := clampf(error + _creep_correction, -12.0 * delta, 12.0 * delta)
+	apply_central_impulse(_limit_wall_push(dir * push) * (total_mass - _cargo_mass))
+
+
+func _assist_stride(dir: Vector3, velocity: Vector3, delta: float) -> void:
+	# Limit traction to the portion of the stroke lost to a very short or soft belly.
+	var effort := _effort * _effort if stride_size > 0.0 else _effort
+	var strength := maxf(short_stride, absf(stride_size) * effort * 0.2)
+	if strength <= 0.0:
+		return
+	var speed_limit: float = target_speed * ground_motion.speed * lerpf(0.55, 0.92, _effort)
+	var room := speed_limit - velocity.dot(dir)
+	if room > 0.0:
+		var push := minf(room, 12.0 * strength * delta * _stride * _stride_load)
+		apply_central_impulse(_limit_wall_push(dir * push) * (total_mass - _cargo_mass))
+
+
+func _adjust_braking(velocity: Vector3, delta: float) -> void:
+	if ground_motion.brake * motion_tuning.braking == 1.0 or not motion_sample.supported or _belly_up.y < 0.995:
+		return
+	var travel := velocity.slide(Vector3.UP)
+	var speed := travel.length()
+	if speed < 0.05:
+		return
+	# Small bodies actively brake on contact. Large ones retain part of the
+	# momentum just lost to friction. Never reverse or launch from rest.
+	var direction := travel / speed
+	var loss := maxf(0.0, -direction.dot(motion_sample.floor_friction)) * delta
+	if ground_motion.brake * motion_tuning.braking > 1.0:
+		loss = maxf(loss, movement_brake_accel * delta * (total_mass - _cargo_mass))
+	var correction := minf(loss, total_mass * speed) * (1.0 - float(ground_motion.brake) * motion_tuning.braking)
+	apply_central_impulse(direction * correction)
 
 
 func _update_ground_yield(supported: bool, moving: bool, delta: float) -> void:
@@ -490,7 +642,7 @@ func _update_ground_yield(supported: bool, moving: bool, delta: float) -> void:
 			# axes in set_drive preserves the target volume.
 			var span := body_extent(Vector3.UP) + _center.y - _lowest_point.y
 			var strain := maxf(0.0, 1.0 - span / _rest_diameter)
-			target = minf(GROUND_YIELD_LIMIT, GROUND_COMPLIANCE * strain)
+			target = minf(GROUND_YIELD_LIMIT, GROUND_COMPLIANCE * strain) + belly_load * 0.10
 		# Hand over to the existing slope pose by its first ten-degree sample.
 		target *= smoothstep(cos(deg_to_rad(10.0)), 1.0, _belly_up.y)
 	_ground_yield = lerpf(_ground_yield, target, 1.0 - exp(-delta / GROUND_YIELD_TIME))
@@ -517,13 +669,14 @@ func _sway_gel(dir: Vector3, vel: Vector3, delta: float, enabled: bool) -> void:
 		_corner_load = maxf(_corner_load, smoothstep(0.1, 1.0, lateral))
 		_sway_speed += lost.limit_length(24.0 * delta)
 	_last_travel = travel if not dir.is_zero_approx() or speed > 0.35 else Vector3.ZERO
-	var damping := lerpf(SWAY_DAMPING, CORNER_DAMPING, _corner_load)
-	_sway_speed -= (_sway * SWAY_OMEGA + 2.0 * damping * _sway_speed) * SWAY_OMEGA * delta
+	var damping := lerpf(motion_tuning.sway_damping, CORNER_DAMPING, _corner_load)
+	var omega := motion_tuning.sway_omega * sway_frequency_scale
+	_sway_speed -= (_sway * omega + 2.0 * damping * _sway_speed) * omega * delta
 	_sway += _sway_speed * delta
 	if _sway.length_squared() < 0.000001:
 		return
 	var shear := (_sway / _rest_diameter).limit_length(0.08)
-	_apply_sway(shear * (1.0 + CORNER_SHEAR_GAIN * _corner_load))
+	_apply_sway(shear * (1.0 + motion_tuning.corner_shear_gain * _corner_load))
 
 
 func _apply_sway(shear: Vector3) -> void:
@@ -558,12 +711,12 @@ func _apply_sway(shear: Vector3) -> void:
 			apply_force(i, (lateral * r.y + vertical * r.dot(shear)) * (gain * w))
 
 
-func _turn_belly(dir: Vector3, delta: float, mid_stride: bool) -> void:
+func _turn_belly(dir: Vector3, delta: float, mid_stride: bool, response := 1.0) -> void:
 	var side := Vector3.UP.cross(dir).normalized()
 	if mid_stride:
 		# Blend the stroke vector, including its length. Opposite inputs unload
 		# through zero instead of sweeping a loaded belly sideways.
-		var weight := 1.0 - exp(-delta / STRIDE_TURN_TIME)
+		var weight := 1.0 - exp(-delta * response / STRIDE_TURN_TIME)
 		var stroke := (_side * _stride_load).lerp(side, weight)
 		_stride_load = stroke.length()
 		if not stroke.is_zero_approx():
@@ -628,7 +781,7 @@ func _swim_stroke(moving: bool, delta: float) -> float:
 		_swim_phase = 0.0
 		return 0.0
 	# Enter late in recovery so the belly reaches forward before the first kick.
-	_swim_phase = fmod(_swim_phase + SWIM_HZ * delta, 1.0)
+	_swim_phase = fmod(_swim_phase + SWIM_HZ * motion_tuning.swim_speed * delta, 1.0)
 	var t := fposmod(_swim_phase - 0.15, 1.0)
 	var kick := smoothstep(0.0, KICK_FRACTION, t)
 	var recover := smoothstep(KICK_FRACTION, 1.0, t)

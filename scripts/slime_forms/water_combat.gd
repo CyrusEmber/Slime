@@ -124,6 +124,7 @@ func _pounce_contacts(delta: float) -> void:
 		return
 	var speed := target.closing_speed(velocity, hit.normal)
 	var damage := target.impact_damage(_primitive.total_mass, speed, hit.normal)
+	damage *= float(_primitive.ground_motion.get("pounce_damage", 1.0))
 	if damage <= 0.0:
 		return
 	var ray := PhysicsRayQueryParameters3D.create(center, hit.point, PhysicsLayers.WORLD, [_player.body.body_rid()])

@@ -5,15 +5,24 @@ const Shallows := preload("res://scripts/environment/island_shallows.gd")
 const Data := preload("res://scripts/environment/crest_data.gd")
 const FFT := preload("res://assets/shaders/environment/crest_fft.glsl")
 const FIELDS := preload("res://assets/shaders/environment/crest_fields.glsl")
+signal impacts(samples: PackedByteArray, origin: Vector2)
+
+const IMPACT_SIDE := 32
 const MAX_SPHERES := 64
 const MAX_INPUTS := 64
 const INPUT_STRIDE := 6
 const MAX_QUERIES := 4096
+const BEACH_INPUT := -5
+const BEACH_BLEND := -6
+const SURVEY_FETCH := -7
 
 var config: Data
 var buffer_bytes := 0
 var fft_dispatches := 0
 var profile_gpu := false
+# Measure the whole submission without splitting compute lists at stage boundaries.
+var profile_gpu_total := false
+var schedule_foam := true
 var _advanced_shallows := 0.0
 var frame := 0
 var time := 0.0
@@ -24,12 +33,20 @@ var _inputs: Array = []
 var _rd: RenderingDevice
 var _buffers: Array[RID] = []
 var _programs: Array[Array] = []
+var _field_pipelines: Dictionary[int, RID] = {}
 var _before := PackedVector4Array()
 var _wake_tiles := 0
 var _scale := 0.0
 var _pending := false
 var _requests := PackedVector4Array()
 var _map_capacity := 1
+var _fetch_side := 0
+var _reefs := {}
+var _reef_dirty := false
+var _impact_due := 0.0
+var _impact_read := false
+var _impact_pending := false
+var _fetch_key := Vector3.INF
 var _shared := false
 var _textures: Array[RID] = []
 var _static_maps_uploaded := false
@@ -50,6 +67,11 @@ var shallow_shore_share := 0.0
 var lake := Vector4.ZERO
 var _river_rect := Vector4.ZERO
 var _shore_level := INF
+var _shore_bindings: Array[RDUniform] = []
+var _shore_scratch := RID()
+var _shore_set := RID()
+var _shore_bytes := 0
+var _shore_last_use := 0.0
 
 
 func _program(file: RDShaderFile, buffers: Array, images := []) -> bool:
@@ -129,7 +151,23 @@ func _program(file: RDShaderFile, buffers: Array, images := []) -> bool:
 				blank.add_id(texture)
 				bindings.append(blank)
 	var uniforms := _rd.uniform_set_create(bindings, shader, 0)
+	if file == FIELDS and _shore_bytes > 0:
+		_shore_bindings = bindings
 	_programs.append([shader, pipeline, uniforms])
+	if file == FIELDS and pipeline.is_valid() and uniforms.is_valid():
+		# FIELD_PASS in crest_fields.glsl. All variants share the same descriptor set.
+		for key in [0, Data.DYNAMIC, Data.WAVES, BEACH_INPUT, BEACH_BLEND]:
+			if key < 0:
+				if not _beach or shallow.is_river():
+					continue
+			elif not config.layers[key]._Enabled:
+				continue
+			var variant := RDPipelineSpecializationConstant.new()
+			variant.constant_id = 0
+			variant.value = key
+			var specialized := _rd.compute_pipeline_create(shader, [variant])
+			if specialized.is_valid():
+				_field_pipelines[key] = specialized
 	return pipeline.is_valid() and uniforms.is_valid()
 
 
@@ -157,10 +195,12 @@ func start(data: Data, map_capacity := 1, shared := false, use_wake_tiles := tru
 			maps.DepthLod.width if _beach else 0.0):
 		return false
 	_map_capacity = maxi(1, map_capacity)
+	# Reserve the tail after all current and future district beds. One sample
+	# per 2 m, extending 64 m beyond the mainland on each side.
+	if _beach and data.source_path == Data.ISLAND_PATH and not beds.is_empty() and beds[0].get("valley", false):
+		_fetch_side = ceili(beds[0].width / 2.0) + 65
 	var scratch := 1
 	_wake_tiles = 0
-	if _shared and maps.has("DepthLod"):
-		scratch = 2 * maps.DepthLod.pixels.size()
 	# Each cascade only reads its coarser neighbour before publishing its own sum.
 	if _separate_dynamic():
 		var side: int = config.layers[Data.WAVES].size_px
@@ -172,11 +212,16 @@ func start(data: Data, map_capacity := 1, shared := false, use_wake_tiles := tru
 	for layer in config.layers:
 		if layer._Enabled and layer._Blur:
 			scratch = maxi(scratch, mini(4, config.slices) * layer.size_px * layer.size_px)
+	if _shared and maps.has("DepthLod"):
+		var shore_texels: int = 2 * maps.DepthLod.pixels.size()
+		if shore_texels > scratch:
+			_shore_bytes = shore_texels * 16
 	var fft_texels := config.fft_texels()
 	if config.local_fft:
 		fft_texels += config.local_fft.fft_texels()
 	var counts := [424 + 4 * MAX_SPHERES + INPUT_STRIDE * MAX_INPUTS + 14 + 2 * 1024, config.texels, config.history_texels + _wake_tiles,
-			fft_texels, 12 * MAX_QUERIES, _map_capacity, scratch]
+			fft_texels, 12 * MAX_QUERIES, _map_capacity + _fetch_side * _fetch_side
+			+ (2 * IMPACT_SIDE * IMPACT_SIDE if _beach else 0), scratch]
 	for count in counts:
 		var bytes := maxi(1, count) * 16
 		var buffer := _rd.storage_buffer_create(bytes)
@@ -196,12 +241,23 @@ func create_surface() -> Array[RID]:
 	format.array_layers = config.slices
 	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
-	for i in 6:
+	# The two optical alpha channels carry shadow data. Paint alpha also
+	# carries the clip mask. Keep all cascade layers even for uniform colours.
+	var shadows: bool = config.layers[Data.SHADOW]._Enabled
+	var layers := [Data.WAVES, Data.ABSORPTION, Data.SCATTERING, Data.ALBEDO, Data.FLOW, Data.FOAM]
+	for i in layers.size():
+		var layer := config.layers[layers[i]]
+		var spatial: bool = layer._Enabled or (i in [1, 2] and shadows) or (i == 3 and config.layers[Data.CLIP]._Enabled)
+		format.width = config.layers[Data.WAVES].size_px if spatial or i == 0 else 1
+		format.height = format.width
 		if i in [1, 2] and config.layers[Data.SHADOW]._Enabled:
 			format.usage_bits |= RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
 		else:
 			format.usage_bits &= ~RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
 		if i == 4:
+			var flow := config.layers[Data.FLOW]
+			format.width = flow.size_px if flow._Enabled else 1
+			format.height = format.width
 			format.format = RenderingDevice.DATA_FORMAT_R16G16_SFLOAT
 		elif i == 5:
 			var foam := config.layers[Data.FOAM]
@@ -224,6 +280,7 @@ func update_valley_bed(bed: Dictionary) -> void:
 		push_error("Crest valley bed layout changed during a regional edit")
 		return
 	beds[0] = bed
+	_fetch_key = Vector3.INF
 	if beach_center != Vector2.ZERO:
 		shallow._reset = true
 	if _static_maps_uploaded:
@@ -281,11 +338,31 @@ func _precision(i: int, layer: Dictionary) -> float:
 	return 0.0 if mode == 200 else -1.0
 
 
+func update_reefs(tiles: Dictionary) -> void:
+	_reef_dirty = _reef_dirty or not tiles.is_empty() or not _reefs.is_empty()
+	_reefs = tiles
+
+
 func move_beach(origin: Vector2) -> void:
 	if beach_center != origin:
 		beach_center = origin
+		_reef_dirty = _reef_dirty or not _reefs.is_empty()
 		shallow.solver.set_mainland(origin != Vector2.ZERO)
 		shallow._reset = true
+
+
+## Upload the static reef patch independently of stepping the shallow solver.
+func prepare_reef_bed() -> bool:
+	if not _reef_dirty or not _beach or shallow.is_river():
+		return true
+	var side := int(sqrt(maps.DepthLod.pixels.size()))
+	var image := preload("res://scripts/environment/reef_bed.gd").patch(_reefs, beach_center, side)
+	if _rd.texture_update(shallow._bed, 0, image.get_data()) != OK:
+		push_error("Crest reef upload failed")
+		return false
+	_reef_dirty = false
+	shallow._reset = true
+	return true
 
 
 func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4Array:
@@ -388,7 +465,7 @@ func _parameters(center: Vector2, scale: float, spheres: Array) -> PackedVector4
 		params.append(Vector4(start, float(bed.get("valley", false)), bed.get("bottom", 0.0), 0))
 		start += bed.pixels.size()
 	# Beach can move without shifting DepthLod or its distance transform.
-	params.append(Vector4(beach_center.x, beach_center.y, 0, 0))
+	params.append(Vector4(beach_center.x, beach_center.y, _map_capacity, _fetch_side))
 	for i in Data.ORDER.size():
 		params[389 + i].z = params.size()
 		for item in _inputs:
@@ -428,6 +505,11 @@ func _bind(list: int, program: int) -> void:
 	_rd.compute_list_bind_uniform_set(list, _programs[program][2], 0)
 
 
+func _bind_field(list: int, key: int) -> void:
+	_rd.compute_list_bind_compute_pipeline(list, _field_pipelines.get(key, _programs[1][1]))
+	_rd.compute_list_bind_uniform_set(list, _programs[1][2], 0)
+
+
 func _dispatch(list: int, push: PackedByteArray, x: int, y: int, z: int) -> void:
 	_rd.compute_list_set_push_constant(list, push, push.size())
 	_rd.compute_list_dispatch(list, x, y, z)
@@ -464,7 +546,36 @@ func _foam_prewarm(params: PackedVector4Array, push: PackedByteArray) -> int:
 	return 1
 
 
+func _release_shore() -> void:
+	if not _shore_scratch.is_valid():
+		return
+	_rd.free_rid(_shore_scratch) # Invalidates the dependent uniform set.
+	_shore_scratch = RID()
+	_shore_set = RID()
+	buffer_bytes -= _shore_bytes
+
+
+func _prepare_shore() -> bool:
+	_shore_last_use = time
+	if not _shore_bytes or _shore_set.is_valid():
+		return true
+	_shore_scratch = _rd.storage_buffer_create(_shore_bytes)
+	if not _shore_scratch.is_valid():
+		return false
+	buffer_bytes += _shore_bytes
+	# The ordinary field set still points to the smaller wake/blur buffer.
+	_shore_bindings[6].clear_ids()
+	_shore_bindings[6].add_id(_shore_scratch)
+	_shore_set = _rd.uniform_set_create(_shore_bindings, _programs[1][0], 0)
+	if not _shore_set.is_valid():
+		_release_shore()
+		return false
+	return true
+
+
 func _shore_distance(list: int, push: PackedByteArray, side: int) -> void:
+	if _shore_set.is_valid():
+		_rd.compute_list_bind_uniform_set(list, _shore_set, 0)
 	var groups := ceili(side / 8.0)
 	push.encode_s32(8, 5)
 	_dispatch(list, push, groups, groups, 1)
@@ -485,6 +596,8 @@ func _shore_distance(list: int, push: PackedByteArray, side: int) -> void:
 	push.encode_s32(8, 7)
 	push.encode_s32(12, source)
 	_dispatch(list, push, groups, groups, 1)
+	if _shore_set.is_valid():
+		_rd.compute_list_bind_uniform_set(list, _programs[1][2], 0)
 
 
 # Godot requires timestamps outside active compute lists. Only split lists
@@ -513,6 +626,12 @@ func advance_background(delta: float) -> void:
 		_rd.capture_timestamp("Water/Publish")
 
 
+func _receive_impacts(bytes: PackedByteArray, origin: Vector2) -> void:
+	_impact_pending = false
+	if origin == beach_center:
+		impacts.emit(bytes, origin)
+
+
 func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4Array,
 		spheres := [], blend := 0.0, view := PackedVector4Array(), publish := true) -> bool:
 	if not _rd or _pending or delta < 0 or scale <= 0 or spheres.size() > MAX_SPHERES or requests.size() > MAX_QUERIES:
@@ -525,6 +644,13 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 	var params := _parameters(center, scale, spheres)
 	if params.is_empty():
 		return false
+	var rebuild_shore := _shared and params[378].w > 0 and _shore_level != level + params[364].x
+	if rebuild_shore:
+		if not _prepare_shore():
+			return false
+	elif _shore_scratch.is_valid() and time - _shore_last_use >= 0.5:
+		# Keep the jump-flood storage through a continuous water-level edit.
+		_release_shore()
 	var view_index := 0
 	if view.size() == 7:
 		view_index = params.size()
@@ -532,7 +658,7 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 	var extra_index := params.size()
 	if config.local_fft:
 		params.append_array(config.local_fft.fft_parameters())
-	if profile_gpu:
+	if profile_gpu or profile_gpu_total:
 		_rd.capture_timestamp("Water/Begin")
 	var shallow_delta := maxf(0.0, delta - _advanced_shallows)
 	if _river_rect.z > 0.0:
@@ -541,6 +667,8 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 		_rd.capture_timestamp("Water/River")
 	params[375].w = 2.0 if _beach and shallow.is_river() else float(_beach)
 	if _beach:
+		if not prepare_reef_bed():
+			return false
 		params[377].w = float(shallow.prepare(level + params[364].x, true, shallow_delta))
 	_write(0, params)
 	_requests = requests.duplicate()
@@ -582,9 +710,17 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 			0, visibility_extent, view_index, float(config.swell.get("_Mode") == 3)]).to_byte_array())
 	push.resize(112)
 	var prewarm := _foam_prewarm(params, push)
-	if _shared and params[378].w > 0 and _shore_level != level + params[364].x:
+	if rebuild_shore:
 		_shore_level = level + params[364].x
 		_shore_distance(list, push.duplicate(), int(params[378].w))
+	# Speed selects between cached fetch lengths in the wave pass.
+	var fetch_key := Vector3(params[341].x, params[341].y, level + params[364].x)
+	if _fetch_side > 0 and fetch_key != _fetch_key:
+		var survey := push.duplicate()
+		survey.encode_s32(8, SURVEY_FETCH)
+		var groups := ceili(_fetch_side / 8.0)
+		_dispatch(list, survey, groups, groups, 1)
+		_fetch_key = fetch_key
 	var counts := PackedInt32Array()
 	for i in config.layers.size():
 		counts.append(config.steps(i, delta) if i in Data.PERSISTENT and config.layers[i]._Enabled else 1)
@@ -593,10 +729,18 @@ func submit(delta: float, center: Vector2, scale: float, requests: PackedVector4
 	if _shared and publish:
 		_bind(list, 2)
 		var side: int = config.layers[Data.WAVES].size_px
+		var flow := config.layers[Data.FLOW]
+		if flow._Enabled:
+			side = maxi(side, flow.size_px)
 		var groups := ceili(maxi(side, foam.size_px if foam._Enabled else 1) / 8.0)
 		_rd.compute_list_dispatch(list, groups, groups, config.slices)
 	_rd.compute_list_end()
-	if profile_gpu:
+	if _impact_read:
+		_impact_read = false
+		var offset := (_map_capacity + _fetch_side * _fetch_side) * 16
+		_impact_pending = _rd.buffer_get_data_async(_buffers[5], _receive_impacts.bind(beach_center),
+				offset, IMPACT_SIDE * IMPACT_SIDE * 32) == OK
+	if profile_gpu or profile_gpu_total:
 		_rd.capture_timestamp("Water/Publish")
 	if not _shared:
 		_rd.submit()
@@ -614,10 +758,12 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 			continue
 		var persistent := i in Data.PERSISTENT
 		var count := counts[i]
-		# Between 30 Hz foam updates an unchanged grid needs no reprojection.
-		# The history and the query field already contain the same values.
-		if not publish and i == Data.FOAM and count == 0 and prewarm == 0 and not layer._Blur \
-				and not maps.has("FoamLod") and _inputs.is_empty() and shift == 0:
+		# A held foam grid has no transport or injection. Preserve the existing
+		# fetch refresh on publication. surveyFetch addresses XY only, not cascades.
+		if i == Data.FOAM and count == 0 and prewarm == 0 and not layer._Blur \
+				and not maps.has("FoamLod") and _inputs.is_empty() and shift == 0 \
+				and (not publish or (schedule_foam and not layer.fresh and config.source_path == Data.ISLAND_PATH \
+				and params[363 + i].y <= 0.0)):
 			var same_grid := true
 			for s in config.slices:
 				var index := 11 + Data.MAX_SLICES * i + s
@@ -625,6 +771,12 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 					same_grid = false
 					break
 			if same_grid:
+				if publish and _fetch_side > 0:
+					push.encode_s32(0, i)
+					push.encode_s32(4, -1)
+					push.encode_s32(8, SURVEY_FETCH)
+					var side := ceili(layer.size_px / 8.0)
+					_dispatch(list, push, side, side, 1)
 				if profile_gpu:
 					list = _profile_boundary(Data.ORDER[i])
 				continue
@@ -649,9 +801,11 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 			push.encode_float(68, prewarm if i == Data.FOAM and step == 0 else 0)
 			push.encode_float(80, layer.elapsed + maxf(0, count - step - 1) * dt)
 			if i == Data.WAVES:
+				_bind_field(list, i)
 				for slice in range(config.slices - 1, -1, -1):
 					push.encode_s32(4, slice)
 					_dispatch(list, push, groups, groups, 1)
+				_bind(list, 1)
 				if params[389 + Data.WAVES].w > 0:
 					push.encode_s32(4, -1)
 					push.encode_s32(8, -1)
@@ -662,7 +816,8 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 					# Beach consumes incident waves before the separate Wakes contribution.
 					var tiles := ceili(params[378].w / 8.0)
 					push.encode_s32(4, -1)
-					push.encode_s32(8, -5)
+					push.encode_s32(8, BEACH_INPUT)
+					_bind_field(list, BEACH_INPUT)
 					_dispatch(list, push, tiles, tiles, 1)
 					_rd.compute_list_end()
 					if profile_gpu:
@@ -672,8 +827,16 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 						_rd.capture_timestamp("Water/Beach")
 					list = _rd.compute_list_begin()
 					_bind(list, 1)
-					push.encode_s32(8, -6)
+					if _shared and (_fetch_side and beach_center != Vector2.ZERO or not _reefs.is_empty()) and not _impact_pending \
+							and time >= _impact_due and impacts.has_connections() and params[377].w > 0.0:
+						_impact_due = time + 1.0 / 15.0
+						_impact_read = true
+						push.encode_s32(8, -8)
+						_dispatch(list, push, IMPACT_SIDE / 8, IMPACT_SIDE / 8, 1)
+					push.encode_s32(8, BEACH_BLEND)
+					_bind_field(list, BEACH_BLEND)
 					_dispatch(list, push, groups, groups, config.slices)
+					_bind(list, 1)
 					if profile_gpu:
 						list = _profile_boundary("BeachBlend")
 				if _separate_dynamic():
@@ -685,6 +848,10 @@ func _dispatch_layers(list: int, push: PackedByteArray, params: PackedVector4Arr
 					for slice in range(config.slices - 1, -1, -1):
 						push.encode_s32(4, slice)
 						_dispatch(list, push, groups, groups, 1)
+			elif i == 0 or i == Data.DYNAMIC:
+				_bind_field(list, i)
+				_dispatch(list, push, groups, groups, config.slices)
+				_bind(list, 1)
 			else:
 				_dispatch(list, push, groups, groups, config.slices)
 			if layer._Blur and scale < 32.0 and step + 1 == maxi(1, count):
@@ -738,6 +905,13 @@ func close() -> void:
 		return
 	if _pending:
 		fetch()
+	_release_shore()
+	_shore_bindings.clear()
+	_shore_bytes = 0
+	_shore_level = INF
+	for pipeline in _field_pipelines.values():
+		_rd.free_rid(pipeline)
+	_field_pipelines.clear()
 	for program in _programs:
 		for i in [2, 1, 0]:
 			if i != 2 or _rd.uniform_set_is_valid(program[i]):

@@ -66,6 +66,7 @@ var _camera_was_processing_input: bool
 var _showing_jump := false
 var _player: Node3D
 var _gm: Node
+var _motion_page: PanelContainer
 var _section := "slime"
 var profile_path := "user://slime_physics.cfg"
 
@@ -173,9 +174,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if not _overlay.visible and (get_tree().paused or (_gm == null and not is_instance_valid(_slime))):
 		return
-	var toggle: bool = event is InputEventKey and event.is_pressed() and not event.is_echo() \
-			and (event.keycode == KEY_F3 or event.physical_keycode == KEY_F3)
-	if not toggle and not (_overlay.visible and event.is_action_pressed("ui_cancel")):
+	var toggle: bool = preload("res://scripts/player_bindings.gd").pressed(event, &"physics_menu")
+	if not toggle and not (_overlay.visible and event.is_action_pressed("close_menu")):
 		if _overlay.visible and _gm != null and event.is_action("jump"):
 			# Space still reaches the Input action without activating the focused button.
 			get_viewport().set_input_as_handled()
@@ -213,6 +213,8 @@ func _open() -> void:
 	_show_page(false)
 
 func _show_page(show_jump: bool) -> void:
+	if _motion_page:
+		_motion_page.hide()
 	_showing_jump = show_jump
 	_physics_page.visible = not show_jump
 	_jump_page.visible = show_jump

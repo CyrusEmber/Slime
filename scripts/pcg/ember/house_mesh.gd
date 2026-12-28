@@ -16,6 +16,7 @@ var frame := Transform3D.IDENTITY
 var pose := Transform3D.IDENTITY
 var unit_scale := Vector3.ONE
 var id: String
+var prepared_mesh: ArrayMesh
 
 
 class Batch:
@@ -151,7 +152,7 @@ func _distant_face(_part: String, _finish: String) -> bool:
 	return false
 
 
-func attach(parent: Node3D, materials: RefCounted, glass: Material) -> void:
+func build_geometry() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for family: String in groups:
 		var batch: Batch = groups[family]
@@ -161,8 +162,17 @@ func attach(parent: Node3D, materials: RefCounted, glass: Material) -> void:
 		if not batch.distant.is_empty() and batch.distant.size() < batch.far.size():
 			lods[0.12] = batch.distant
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, batch.arrays(), [], lods)
+	return mesh
+
+
+func attach(parent: Node3D, materials: RefCounted, glass: Material) -> void:
+	var mesh := prepared_mesh if prepared_mesh else build_geometry()
+	prepared_mesh = null
+	var surface := 0
+	for family: String in groups:
 		var material: Material = glass if family == GLASS else materials.get_material(family)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+		mesh.surface_set_material(surface, material)
+		surface += 1
 	var node := MeshInstance3D.new()
 	node.name = "House_" + id
 	node.mesh = mesh

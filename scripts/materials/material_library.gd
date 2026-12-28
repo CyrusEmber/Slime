@@ -16,6 +16,7 @@ const FILM_KEYS := ["absorption", "film_strength", "film_roughness", "film_specu
 		"puddle_retention", "runoff_strength", "droplet_retention", "impact_strength"]
 
 var _materials: Dictionary[String, ShaderMaterial] = {}
+var _dry_shaders: Dictionary[Shader, Shader] = {}
 var responses := {}
 
 
@@ -115,8 +116,24 @@ func configure(entries: Variant, material_ids: Array[String] = []) -> bool:
 		profiles[id] = profile
 		materials[id] = material
 	_materials = materials
+	_dry_shaders.clear()
 	responses = profiles
 	return true
+
+
+## Cache by source so the low and full meadow contact periods stay distinct.
+## Keep the material itself (textures, instance bindings and live uniforms).
+func vegetation_shader(source: Shader, dry: bool) -> Shader:
+	var original: Shader = _dry_shaders.find_key(source)
+	if not dry:
+		return original if original else source
+	if original:
+		return source
+	if not _dry_shaders.has(source):
+		var variant := Shader.new()
+		variant.code = "#define DRY_VEGETATION\n" + source.code
+		_dry_shaders[source] = variant
+	return _dry_shaders[source]
 
 
 ## A separate shader can share a finish without changing the shader on

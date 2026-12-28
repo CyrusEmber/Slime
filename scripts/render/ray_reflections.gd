@@ -35,7 +35,7 @@ void main() {
 	vec3 pos = (frame.camera * vec4(view.xyz/view.w,1.0)).xyz;
 	vec3 town = pos-frame.city.xyz;
 	vec3 local = pos-frame.knight.xyz;
-	bool plate = dot(local,local)<1.6;
+	bool plate = frame.knight.w > 0.0 && dot(local,local)<1.6;
 	bool road = abs(town.x)<24.0 && abs(town.z)<22.0 && town.y>-0.3 && town.y<4.0;
 	if (!plate && !road) return;
 	vec3 n = normalize(mat3(frame.camera)*(packed_surface.rgb*2.0-1.0));

@@ -1,11 +1,15 @@
-// Insert after Jolt generates the skin edges, before Optimize remaps them.
-// Explicit volume assets use their own edges, without surface shear diagonals.
+// Explicit tetrahedra supply all their own edges. Only regular surfaces and
+// center-fan cages need Jolt's skin constraints before Optimize remaps them.
 extern bool slime_is_cage(ObjectID);
 extern bool slime_is_player(ObjectID);
 extern bool slime_topology(ObjectID, PackedVector3Array &, PackedInt32Array &, PackedInt32Array &, PackedInt32Array &);
 PackedVector3Array points;
 PackedInt32Array cells, surface, opposite;
-if (slime_topology(get_instance_id(), points, cells, surface, opposite)) {
+const bool explicit_volume = slime_topology(get_instance_id(), points, cells, surface, opposite);
+if (!explicit_volume) {
+	settings->CreateConstraints(&vertex_attrib, 1, JPH::SoftBodySharedSettings::EBendType::None);
+}
+if (explicit_volume) {
 	if (surface.size() != int(physics_vertices.size()) || opposite.size() != int(physics_faces.size())) {
 		delete settings;
 		ERR_FAIL_V_MSG(nullptr, "Slime cage boundary changed after binding.");
@@ -26,8 +30,10 @@ if (slime_topology(get_instance_id(), points, cells, surface, opposite)) {
 					float(p.y-body_position.GetY()), float(p.z-body_position.GetZ())));
 		}
 	}
-	settings->mEdgeConstraints.clear();
 	HashSet<Vector2i> edges;
+	edges.reserve(cells.size() / 2);
+	settings->mEdgeConstraints.reserve(cells.size() / 2);
+	settings->mVolumeConstraints.reserve(cells.size() / 4);
 	for (int i = 0; i < cells.size(); i += 4) {
 		auto v = [&](int j) { return ids[cells[i+j]]; };
 		settings->mVolumeConstraints.emplace_back(v(0), v(1), v(2), v(3), 1e-7f);

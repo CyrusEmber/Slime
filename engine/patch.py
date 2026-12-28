@@ -3,6 +3,10 @@ import argparse
 import os
 from pathlib import Path
 from sun_shadows.patch import apply_sun
+from sun_shadows.shelter import apply_shelter
+from gel_pass import apply_gel
+from local_shadows.patch import apply_local
+from local_shadows.visibility import apply_visibility
 
 base = Path(__file__).resolve().parent
 root = base / ".build/godot-4.7.2-stable"
@@ -10,7 +14,12 @@ physics = root / "thirdparty/jolt_physics/Jolt/Physics"
 soft = physics / "SoftBody"
 system = physics / "PhysicsSystem.cpp"
 adapter = root / "modules/jolt_physics/objects/jolt_soft_body_3d.cpp"
+soft_node = root / "scene/3d/physics/soft_body_3d.cpp"
 space = root / "modules/jolt_physics/spaces/jolt_space_3d.cpp"
+viewport = root / "servers/rendering/renderer_viewport.cpp"
+forward = viewport.parent / "renderer_rd/forward_clustered/render_forward_clustered.cpp"
+temporal = "../modules/slime_jolt/slime_temporal.h"
+air_view = "../modules/slime_jolt/slime_air_view.h"
 
 
 def include(name, folder=physics):
@@ -28,6 +37,44 @@ serial_dispatch = """for (uint i = inThreadIndex; i < num_soft_bodies; i += ioCo
 
 
 changes = [
+    # ClearAir keeps the opaque depth and clears colour before blending the
+    # attachments. Fall back if the viewport ever needs an opaque colour copy.
+    (forward, '#include "servers/rendering/renderer_rd/framebuffer_cache_rd.h"', include(air_view, forward.parent) + "\n"),
+    (forward, "\t\t\t_render_list_with_draw_list(&render_list_params, opaque_framebuffer, ",
+     """			if (depth_pre_pass && !is_reflection_probe && !use_msaa && !using_motion_pass &&
+					!using_separate_specular && !using_ssr && !using_ssil && !scene_state.used_screen_texture &&
+					rb_data.is_valid() && rb->get_view_count() == 1 && SlimeAirView::clear_color_only(rb->get_render_target())) {
+				render_list_params.element_count = 0;
+			}
+"""),
+    # The default FSR2 adapter leaves reset_accumulation false even on a cut.
+    # Keys are per-target and only exist for viewports that opt in.
+    (viewport, '#include "core/config/project_settings.h"', include(temporal, viewport.parent) + "\n"),
+    (forward, '#include "core/config/project_settings.h"', include(temporal, forward.parent) + "\n"),
+    (viewport, "\tviewport->camera = p_camera;",
+     "\tif (viewport->camera != p_camera) {\n\t\tSlimeTemporal::cut(viewport->render_target);\n\t}\n"),
+    (viewport, "\tviewport->scenario = p_scenario;",
+     "\tif (viewport->scenario != p_scenario) {\n\t\tSlimeTemporal::cut(viewport->render_target);\n\t}\n"),
+    (forward, "\t\t\t\tfsr2_effect->upscale(params);",
+     "\t\t\t\tparams.reset_accumulation = SlimeTemporal::consume(rb->get_render_target(), prev_transform, cur_transform,\n"
+     "\t\t\t\t\t\tMath::abs(prev_proj[1][1] - cur_proj[1][1]) > 0.12f * Math::abs(cur_proj[1][1]));\n"),
+    # The probe capture cube owns its six face views. RD frees those dependencies
+    # when the atlas drops the cube on resize or world teardown.
+    (root / "servers/rendering/renderer_rd/storage_rd/light_storage.cpp",
+     "\tRD::get_singleton()->free_rid(p_reflection_atlas->depth_buffer);",
+     "\tif (p_reflection_atlas->color_buffer.is_valid()) {\n"
+     "\t\tRD::get_singleton()->free_rid(p_reflection_atlas->color_buffer);\n"
+     "\t\tp_reflection_atlas->color_buffer = RID();\n"
+     "\t}\n\n"),
+    # MovieWriter advances the dummy driver after AudioServer::update() clears
+    # the built-in counter. Read that exact interval on the next process frame.
+    (root / "servers/audio/audio_server.cpp",
+     '\tClassDB::bind_method(D_METHOD("set_bus_count", "amount"), &AudioServer::set_bus_count);',
+     '#ifdef DEBUG_ENABLED\n'
+     '\tClassDB::bind_static_method("AudioServer", D_METHOD("_slime_mix_usec"), +[]() -> uint64_t {\n'
+     '\t\treturn AudioServer::get_singleton()->prof_time.get();\n'
+     '\t});\n'
+     '#endif\n'),
     # After driver shutdown there is no next mix to retire fading or paused streams.
     (root / "servers/audio/audio_server.cpp",
      "\tfor (int i = 0; i < buses.size(); i++) {\n\t\tmemdelete(buses[i]);\n\t}\n\n\tbuses.clear();",
@@ -107,6 +154,21 @@ changes = [
     } mCage;
 
     """),
+    (soft_node, "\t\tif (owned_mesh != mesh_rid) {",
+     """		extern bool slime_claim_surface(ObjectID, RID);
+		if (slime_claim_surface(get_instance_id(), mesh_rid)) {
+			owned_mesh = mesh_rid;
+		}
+"""),
+    # Godot sets the project radius on detach only. Apply it to the first
+    # player creation too, so there is no need to detach and build it again.
+    (adapter, "\tjolt_settings->mSettings = shared_settings;",
+     """	extern bool slime_uses_project_radius(ObjectID);
+	if (shared_settings->mSlimeCage && slime_uses_project_radius(get_instance_id())) {
+		jolt_settings->mVertexRadius = JoltProjectSettings::soft_body_point_radius;
+		jolt_settings->mMakeRotationIdentity = true;
+	}
+"""),
     (adapter, "_apply_environmental_forces(p_step);", include("controls.inc", adapter.parent) + "\n\t"),
     (soft / "SoftBodySharedSettings.h", "friend class SoftBodyMotionProperties;",
      "friend class SlimeContactGroup;\n\t"),
@@ -129,14 +191,42 @@ changes = [
     """),
     (soft / "SoftBodyMotionProperties.h", "friend class SoftBodyManifold;",
      "friend class SlimeContactGroup;\n\t"),
-    (adapter, "float multiplier = 1.0f - shrinking_factor;",
-     include("cage.inc", adapter.parent) + '\n\t'),
     (system, "JPH_NAMESPACE_BEGIN", '#include <Jolt/Physics/SoftBody/SoftBodyUpdateContext.h>\n'),
     (system, "static const Color cColorSoftBodyPrepare", include("contact.inc") + "\n\n"),
     (system, "// Sort to get a deterministic update order\n\t\tQuickSort(active_bodies.begin(), active_bodies.end());",
      "SlimeContactGroup::Wake(active_bodies, mBodyManager, *this, ioContext->mStepDeltaTime);\n\t\t"),
     (system, "// We're ready to collide the first soft body",
      "SlimeContactGroup::Prepare(ioContext->mSoftBodyUpdateContexts, ioContext->mNumSoftBodies, *this);\n\t"),
+    (system, "// Create finalize job\n\tioStep->mSoftBodyFinalize",
+     """const bool single_cage = ioContext->mNumSoftBodies == 1 && ioContext->mSoftBodyUpdateContexts[0].mSlimeLeader == 0;
+	if (single_cage)
+		num_soft_body_jobs = SlimeContactGroup::QueryJobs(ioContext->mSoftBodyUpdateContexts[0], num_soft_body_jobs);
+
+	"""),
+    (system, "// Create collision jobs\n\tioStep->mSoftBodyCollide",
+     """// A single broad-phase item has no parallel work. Keep the normal
+	// simulate/finalize barrier and release its handles in one queue operation.
+	if (single_cage)
+	{
+		JobSoftBodyCollide(ioContext);
+		JobHandle::sRemoveDependencies(ioStep->mSoftBodySimulate, num_soft_body_jobs);
+		return;
+	}
+
+	"""),
+    (physics / "Collision/Shape/MeshShape.cpp",
+     "// Scale the bounding boxes of this node\n\t\t\tVec4 bounds_min_x, bounds_min_y, bounds_min_z, bounds_max_x, bounds_max_y, bounds_max_z;\n"
+     "\t\t\tAABox4Scale(mScale, inBoundsMinX, inBoundsMinY, inBoundsMinZ, inBoundsMaxX, inBoundsMaxY, inBoundsMaxZ, "
+     "bounds_min_x, bounds_min_y, bounds_min_z, bounds_max_x, bounds_max_y, bounds_max_z);\n\n\t\t\t// Get distance to vertex",
+     """// Static world triangles normally have unit scale. Keep Jolt's
+			// distance, traversal order and tie handling exactly the same.
+			if (mScale == Vec3::sReplicate(1.0f))
+			{
+				Vec4 distances = AABox4DistanceSqToPoint(mLocalPosition, inBoundsMinX, inBoundsMinY, inBoundsMinZ, inBoundsMaxX, inBoundsMaxY, inBoundsMaxZ);
+				return SortReverseAndStore(distances, mClosestDistanceSq, ioProperties, &mDistanceStack[inStackTop]);
+			}
+
+			"""),
     (system, "// Keep running partial updates until everything has been updated",
      "SlimeContactGroup::Dispatch(ioContext->mSoftBodyUpdateContexts, num_soft_bodies, "
      "*this, inThreadIndex, ioContext->GetMaxConcurrency());\n\n\t"),
@@ -155,6 +245,15 @@ changes = [
 
 def apply(reverse):
     sources = {}
+    # Early builds used the header rewritten by apply_gel. Remove every copy
+    # there before installing the include at its independent anchor.
+    sources[forward] = forward.read_bytes().replace((include(air_view, forward.parent) + "\n").encode(), b"")
+    # Older players generated a complete set of surface springs before the
+    # explicit tetrahedron branch discarded them. Upgrade that insertion too.
+    cage_include = include("cage.inc", adapter.parent)
+    create_skin = "settings->CreateConstraints(&vertex_attrib, 1, JPH::SoftBodySharedSettings::EBendType::None);"
+    sources[adapter] = adapter.read_bytes().replace(
+        (create_skin + "\n\t" + cage_include).encode(), create_skin.encode())
     solver = soft / "SoftBodyMotionProperties.cpp"
     # Upgrade both the contact response and its force readout in existing builds.
     sources[solver] = solver.read_bytes().replace(
@@ -180,6 +279,26 @@ def apply(reverse):
         elif h+a not in src:
             src = src.replace(a, h+a)
         sources[file] = src
+    for path, original, optimized in (
+        (adapter, create_skin, cage_include),
+        (soft_node, "RenderingServerTypes::SurfaceData surface_data = RS::get_singleton()->mesh_get_surface(mesh, surface);",
+         """RenderingServerTypes::SurfaceData surface_data;
+	extern bool slime_take_initial_buffer(RID, RenderingServerTypes::SurfaceData &);
+	if (surface != 0 || !slime_take_initial_buffer(mesh, surface_data)) {
+		surface_data = RS::get_singleton()->mesh_get_surface(mesh, surface);
+	}"""),
+        (adapter, "const Array mesh_data = rendering->mesh_surface_get_arrays(mesh, 0);",
+         """extern Array slime_rest_surface(ObjectID, RID, bool);
+	Array mesh_data = slime_rest_surface(get_instance_id(), mesh, true);
+	if (mesh_data.is_empty()) {
+		mesh_data = rendering->mesh_surface_get_arrays(mesh, 0);
+	}"""),
+    ):
+        stock, fast = original.encode(), optimized.encode()
+        content = sources[path]
+        if content.count(stock) + content.count(fast) != 1:
+            raise ValueError(f"Check soft body initialization in {path.name}")
+        sources[path] = content.replace(fast, stock) if reverse else content.replace(stock, fast)
     # Only the walking stroke has an uphill shear axis. Keep the original
     # no-slip clamp and material friction, including frictionless surfaces.
     friction = b"v.mVelocity -= v_tangential * min(cs.mFriction * projected_distance / (v_tangential_length * dt), 1.0f);"
@@ -227,6 +346,10 @@ def apply(reverse):
         raise ValueError("Check upstream GDScriptLanguage::finish traversal")
     sources[language] = content.replace(drain, advance) if reverse else content.replace(advance, drain)
     apply_sun(root, sources, reverse)
+    apply_gel(root, sources, reverse)
+    apply_local(root, sources, reverse)
+    apply_shelter(root, sources, reverse)
+    apply_visibility(root, sources, reverse)
     for path, src in sources.items():
         if path.read_bytes() != src:
             path.write_bytes(src)

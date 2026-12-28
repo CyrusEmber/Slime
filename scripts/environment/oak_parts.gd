@@ -66,7 +66,7 @@ func load_parts() -> bool:
 	return true
 
 
-func build(entry: Dictionary, seed_value: int, _index: int) -> Dictionary:
+func build(entry: Dictionary, seed_value: int, _index: int, forest := false) -> Dictionary:
 	_rng.seed = seed_value
 	_shoots.clear()
 	var s: Dictionary = entry.shape
@@ -75,7 +75,7 @@ func build(entry: Dictionary, seed_value: int, _index: int) -> Dictionary:
 	_span = s.span
 	_radius = s.radius
 	var lean := float(s.lean)
-	_begin(1)
+	_begin(1, forest)
 	# A straight, flared bole below the first fork. The leader loses
 	# dominance as successive lateral limbs take over the crown.
 	var spine := PackedVector3Array([
@@ -161,8 +161,21 @@ func _sweep(id: String, path: PackedVector3Array, widths: Array, twist: float) -
 	var length := 0.0
 	for i in last:
 		length += path[i].distance_to(path[i + 1])
-	_surfaces[0].set_uv2(Vector2(TIMBER.oak.tag if id in ["bark", "root"] else 2.0, length))
+	for surface in _surfaces:
+		surface.set_uv2(Vector2(TIMBER.oak.tag if id in ["bark", "root"] else 2.0, length))
 	_add(id, deform, paint, 0.76, 0.57 if id in ["bark", "limb", "root"] else 0.14)
+
+
+func _proxy_stem(vertices: PackedVector3Array) -> PackedVector3Array:
+	# The upper shoots supply the last 12% of the oak's height. Replace them
+	# with the tapered tip of the leader, keeping every lower fork anchored.
+	var proxy := vertices.duplicate()
+	var points: PackedVector3Array = _parts.bark.vertices
+	for i in range(points.size() - 1, -1, -1):
+		if points[i].y < 1.0:
+			break
+		proxy[i].y = _height
+	return proxy
 
 
 func _roots(spine: PackedVector3Array) -> void:
@@ -319,7 +332,8 @@ func _emit_lobe(a: PackedVector3Array, b: PackedVector3Array, light: float, nois
 	var value := light * lerpf(0.64, 1.08, sun) * _rng.randf_range(0.86, 1.1)
 	var paint := func(p: Vector3) -> Color:
 		return Color.WHITE * value * lerpf(0.65, 1.17, smoothstep(-0.75, 0.85, p.y))
-	_surfaces[0].set_uv2(Vector2(2.45 + 0.48 * sun, 4))
+	for surface in _surfaces:
+		surface.set_uv2(Vector2(2.45 + 0.48 * sun, 4))
 	_add("lobe", deform, paint, 1.0, -1.0, normal)
 
 
@@ -333,7 +347,8 @@ func _emit_oak_leaf(spray: Spray, exposure: float) -> void:
 		return base + axes * p * size
 	var paint := func(_p: Vector3) -> Color:
 		return spray.tint * 1.05
-	_surfaces[0].set_uv2(Vector2(2.0 + exposure, 5))
+	for surface in _surfaces:
+		surface.set_uv2(Vector2(2.0 + exposure, 5))
 	_add("oak_leaf", deform, paint, 0.86)
 
 
@@ -392,5 +407,6 @@ func _emit_spray(spray: Spray, exposure: float, narrow: bool) -> void:
 		return spray.point(p, narrow)
 	var paint := func(_p: Vector3) -> Color:
 		return spray.tint
-	_surfaces[0].set_uv2(Vector2(2.0 + exposure, spray.tile))
+	for surface in _surfaces:
+		surface.set_uv2(Vector2(2.0 + exposure, spray.tile))
 	_add("fork" if narrow else "blade", leaf, paint, 1.0, -1.0, puff)

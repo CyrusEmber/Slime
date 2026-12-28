@@ -5,6 +5,9 @@
 screenshots/
 /docs/performance/water/runs/
 /docs/performance/history/
+/docs/performance/limits/
+/docs/performance/water/*.translation
+/docs/performance/water/*.csv.import
 *.mp4
 /docs/diorama-reviews/
 /*.unitypackage

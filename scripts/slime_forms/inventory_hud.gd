@@ -5,25 +5,36 @@ const Sounds := preload("res://data/GameAudio.tres")
 const UI := preload("res://scripts/gm_theme.gd")
 const TEXT := UI.TEXT
 const ACCENT := UI.GOLD
+const VOLUME_COLORS := {
+	"primitive": Color("edf3f5"),
+	"water": Color("51baff"),
+	"ice": Color("a4edff"),
+	"fire": Color("ff8045"),
+	"stone": Color("daa875"),
+	"rock": Color("b9b6b3"),
+	"resonance": ACCENT,
+}
 
 var _player: Node3D
 var _resources: Node3D
 var _energy: ProgressBar
-var _energy_value: Label
+var _energy_fill := UI.box(ACCENT)
 var _menu := HBoxContainer.new()
+var _guide := preload("res://scripts/slime_forms/world_guide.gd").new()
 var _grid := GridContainer.new()
 var _bag_title := Label.new()
 var _summary: Label
 var _summary_text: Callable
 var _space_title := Label.new()
 var _veil := ColorRect.new()
+var _tabs := HBoxContainer.new()
+var _guide_loaded := false
 var _slots: Array[Slot] = []
 var _space_grid: GridContainer
 var _space_slots: Array[Slot] = []
 var _game_hud: CanvasLayer
 var _hud_was_visible := false
 var _markers: Array[Label3D] = []
-var _energy_card: PanelContainer
 var _previous_mouse_mode: Input.MouseMode
 # Empty until the first manual move. Instance IDs distinguish identical pickups.
 var _layout: Array[int] = []
@@ -47,18 +58,62 @@ func _ready() -> void:
 	set_process(false)
 	_build_energy()
 	_build_inventory()
+	add_child(_guide)
 	var anchor := Control.new()
 	anchor.theme = UI.build(16)
 	add_child(anchor)
+	_build_tabs(anchor)
 	anchor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	anchor.hide()
-	_menu.visibility_changed.connect(func(): anchor.visible = _menu.visible)
+	_veil.visibility_changed.connect(func(): anchor.visible = _veil.visible)
 	get_node("/root/Language").add_switch(anchor)
 	_player.form_changed.connect(_update_form)
 	_resources.inventory_changed.connect(_update_inventory)
 	_resources.capacity_changed.connect(_refresh_energy)
 	_update_form(_player.form_id, _player.body)
+
+
+func _build_tabs(anchor: Control) -> void:
+	_tabs.name = "InventoryTabs"
+	anchor.add_child(_tabs)
+	_tabs.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_tabs.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_tabs.pivot_offset_ratio = Vector2(0.5, 0)
+	for title in ["Backpack", "World guide"]:
+		var button := Button.new()
+		button.text = title
+		button.custom_minimum_size = Vector2(138, 40)
+		button.toggle_mode = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(_select_tab.bind(title == "World guide"))
+		_tabs.add_child(button)
+	_size_tabs()
+	anchor.resized.connect(_size_tabs)
+
+
+func _size_tabs() -> void:
+	var zoom := minf(get_viewport().get_visible_rect().size.y / 900.0, 2.5)
+	_tabs.scale = Vector2.ONE * zoom
+	_tabs.position.y = roundf(16 * zoom)
+
+
+func _select_tab(guide: bool) -> void:
+	if get_viewport().gui_is_dragging():
+		get_viewport().gui_cancel_drag()
+	_details.hide()
+	_menu.visible = _veil.visible and not guide
+	_guide.visible = _veil.visible and guide
+	if _guide.visible and not _guide_loaded:
+		_guide.open(_resources)
+		_guide_loaded = true
+	for button: Button in _tabs.get_children():
+		button.set_pressed_no_signal(button.get_index() == int(guide))
+		button.add_theme_color_override("font_pressed_color", ACCENT)
+	for title in [_bag_title, _space_title, _summary]:
+		if title:
+			title.visible = _menu.visible and (title != _space_title or _space_grid != null)
+	set_process(_menu.visible and _summary_text.is_valid())
 
 
 func bind_summary(source: Callable) -> void:
@@ -82,12 +137,12 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if get_tree().paused and not _menu.visible:
+	if get_tree().paused and not _veil.visible:
 		return
 	if event.is_action_pressed("inventory_toggle") or (
-			_menu.visible and event.is_action_pressed("ui_cancel")):
+			_veil.visible and event.is_action_pressed("close_menu")):
 		get_viewport().set_input_as_handled()
-		_set_inventory_open(not _menu.visible)
+		_set_inventory_open(not _veil.visible)
 
 
 func close_game_menu() -> void:
@@ -95,12 +150,8 @@ func close_game_menu() -> void:
 
 
 func _set_inventory_open(open: bool, audible := true) -> void:
-	if audible and open != _menu.visible:
+	if audible and open != _veil.visible:
 		Sounds.play_ui(self, "pack_open" if open else "pack_close")
-	if not open:
-		if get_viewport().gui_is_dragging():
-			get_viewport().gui_cancel_drag()
-		_details.hide()
 	if open:
 		get_tree().call_group(&"open_game_menu", "close_game_menu")
 		add_to_group(&"open_game_menu")
@@ -108,10 +159,10 @@ func _set_inventory_open(open: bool, audible := true) -> void:
 	else:
 		remove_from_group(&"open_game_menu")
 		remove_from_group(&"audio_focus_menu")
-	_menu.visible = open
 	_veil.visible = open
-	set_process(open and _summary_text.is_valid())
-	_energy_card.visible = not open
+	_guide_loaded = false
+	_select_tab(false)
+	_energy.visible = not open
 	if open:
 		_hud_was_visible = _game_hud != null and _game_hud.visible
 		if _hud_was_visible:
@@ -133,6 +184,7 @@ func _set_inventory_open(open: bool, audible := true) -> void:
 
 
 func _update_form(form: String, _body: Node3D) -> void:
+	_energy_fill.bg_color = VOLUME_COLORS.get(form, ACCENT)
 	for slot in _slots:
 		slot.background = _player.profiles[form].inventory_color
 	_update_inventory(_resources.inventory_summary())
@@ -142,7 +194,6 @@ func _update_form(form: String, _body: Node3D) -> void:
 func _refresh_energy() -> void:
 	_energy.max_value = roundi(float(_resources.settings.maximum_volume) * 100.0)
 	_energy.value = roundi(_player.volume_ratio * 100.0)
-	_energy_value.text = "%d / %d" % [int(_energy.value), int(_energy.max_value)]
 
 
 func _update_inventory(summary: Dictionary) -> void:
@@ -288,30 +339,13 @@ func _build_details() -> void:
 
 
 func _build_energy() -> void:
-	var card := _panel()
-	_energy_card = card
-	add_child(card)
-	card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 6)
-	card.add_child(content)
-	var heading := HBoxContainer.new()
-	content.add_child(heading)
-	var title := _label("Energy" if _resources.food_override.is_empty() else "Volume", 16)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
-	_energy_value = _label("", 16)
-	_energy_value.name = "EnergyValue"
-	heading.add_child(_energy_value)
 	_energy = ProgressBar.new()
 	_energy.name = "EnergyBar"
 	_energy.show_percentage = false
-	_energy.custom_minimum_size.y = 10
-	_energy.add_theme_stylebox_override("background", UI.box(UI.LINE, 0, 0, 3))
-	_energy.add_theme_stylebox_override("fill", UI.box(ACCENT, 0, 0, 3))
-	content.add_child(_energy)
+	_energy.add_theme_stylebox_override("fill", _energy_fill)
+	_energy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_energy)
+	_energy.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 
 
 func _build_inventory() -> void:
@@ -378,7 +412,7 @@ func _zoom() -> float:
 
 
 func _fit_titles() -> void:
-	_space_title.visible = _space_grid != null
+	_space_title.visible = _space_grid != null and not _guide.visible
 	for title in [_bag_title, _space_title]:
 		var grid := _grid if title == _bag_title else _space_grid
 		if grid:
@@ -388,22 +422,27 @@ func _fit_titles() -> void:
 func _size_grid() -> void:
 	var zoom := _zoom()
 	if _summary:
-		_summary.position.y = 16 * zoom
+		_summary.position.y = 64 * _tabs.scale.y
 		_summary.add_theme_font_size_override("font_size", roundi(16 * zoom))
 		_summary.add_theme_stylebox_override("normal", UI.frame(roundi(20 * zoom), roundi(9 * zoom), true))
 		_summary.reset_size()
 	for title in [_bag_title, _space_title]:
 		UI.title(title, roundi(24 * zoom))
 	_fit_titles()
-	_energy_card.offset_left = 20 * zoom
-	_energy_card.offset_right = 270 * zoom
-	_energy_card.offset_top = -98 * zoom
-	_energy_card.offset_bottom = -20 * zoom
-	_energy.custom_minimum_size.y = 7 * zoom
-	for panel in [_energy_card, _details]:
-		panel.add_theme_stylebox_override("panel", UI.frame(roundi(16 * zoom), roundi(10 * zoom), true))
-		for label in panel.find_children("*", "Label", true, false):
-			label.add_theme_font_size_override("font_size", roundi(label.get_meta("base_px") * zoom))
+	var margin := roundf(24 * zoom)
+	var radius := roundi(3 * zoom)
+	_energy.offset_left = margin
+	_energy.offset_right = margin + roundf(218 * zoom)
+	_energy.offset_top = -margin - 2 * radius
+	_energy.offset_bottom = -margin
+	var track := UI.box(Color(UI.INK, 0.65), 0, 0, radius)
+	track.shadow_color = Color(UI.INK, 0.35)
+	track.shadow_size = roundi(2 * zoom)
+	_energy.add_theme_stylebox_override("background", track)
+	_energy_fill.set_corner_radius_all(radius)
+	_details.add_theme_stylebox_override("panel", UI.frame(roundi(16 * zoom), roundi(10 * zoom), true))
+	for label in _details.find_children("*", "Label", true, false):
+		label.add_theme_font_size_override("font_size", roundi(label.get_meta("base_px") * zoom))
 	var viewport := get_viewport().get_visible_rect().size
 	var side := roundf(minf(viewport.x, viewport.y) * 0.12)
 	if _space_grid:

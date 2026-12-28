@@ -36,6 +36,21 @@ func _init(value: int) -> void:
 	meadow_patches.frequency = 0.25
 
 
+## Publish a successful edit without replacing the live atlas or its terrain.
+func accept_survey(next: RefCounted) -> void:
+	mainland = next.mainland
+	sites = next.sites
+	routes = next.routes
+	_inputs = next._inputs
+	revision = next.revision
+	field.heights = next.field.heights
+	field.track = next.field.track
+	field.wear = next.field.wear
+	field.paving = next.field.paving
+	field.beds = next.field.beds
+	field._graded = next.field._graded
+
+
 func richness(at: Vector2) -> float:
 	return smoothstep(-0.45, 0.45, _richness.get_noise_2d(at.x, at.y))
 
@@ -100,6 +115,11 @@ func generate(plan: RefCounted, height: Callable) -> void:
 		_inputs = geographic.duplicate(true)
 		sites.clear()
 		field.reset_grades()
+		if mainland and plan.capital_island:
+			for building: Dictionary in plan.buildings:
+				if building.get("full_size", false):
+					field.open_bay(Routes.island_approach(building))
+					break
 		for zone in requests:
 			var result: Dictionary = plan.results[zone.id]
 			var site := _locate(zone, result.kind, plan)

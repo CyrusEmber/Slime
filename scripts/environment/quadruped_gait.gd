@@ -48,8 +48,8 @@ func _init(parts: Dictionary, profile: Dictionary, cache: Dictionary, size: floa
 	_step = minf(stride / (2.0 * beats), _center.y * size * 0.51 / (beats - 1))
 
 
-func _rest(leg: Leg, at: Vector3, yaw: float, ground: Callable) -> Vector3:
-	var point := at + ((leg.pivot + leg.sole) * _size).rotated(Vector3.UP, yaw)
+func _rest(leg: Leg, at: Vector3, facing: Basis, ground: Callable) -> Vector3:
+	var point := at + facing * (leg.rest * _size)
 	if ground.is_valid():
 		var y: float = ground.call(Vector2(point.x, point.z), 0.04)
 		if is_finite(y):
@@ -58,18 +58,19 @@ func _rest(leg: Leg, at: Vector3, yaw: float, ground: Callable) -> Vector3:
 
 
 func _reset(at: Vector3, yaw: float, ground: Callable) -> void:
+	var facing := Basis(Vector3.UP, yaw)
 	for leg in legs:
-		leg.anchor = _rest(leg, at, yaw, ground)
+		leg.anchor = _rest(leg, at, facing, ground)
 		leg.yaw = yaw
 	_swing = false
 	_at_rest = true
 	_initialized = true
 
 
-func _needs_step(at: Vector3, yaw: float) -> bool:
+func _needs_step(at: Vector3, yaw: float, facing: Basis) -> bool:
 	for i: int in _groups[_group]:
 		var leg := legs[i]
-		var offset := _rest(leg, at, yaw, Callable()) - leg.anchor
+		var offset := at + facing * (leg.rest * _size) - leg.anchor
 		if (offset * FLAT).length() > 0.009 or absf(angle_difference(leg.yaw, yaw)) > 0.04:
 			return true
 	return false
@@ -89,7 +90,6 @@ func advance(delta: float, previous: Vector3, at: Vector3, facing: float, turn: 
 		hop_phase: float) -> Transform3D:
 	if not _initialized:
 		_reset(previous, facing - turn, ground)
-	var travel := (at - previous) * FLAT
 	# On a tight pivot three long support intervals would drag a short leg
 	# across the ground. Change support patterns only between steps.
 	if not _swing and pattern in ["crawl", "amble", "scurry"]:
@@ -98,6 +98,11 @@ func advance(delta: float, previous: Vector3, at: Vector3, facing: float, turn: 
 			_pivoting = pivot
 			_groups = DIAGONALS if pivot else GROUPS.get(pattern, DIAGONALS)
 			_group = 1 if turn > 0.0 else 0
+	if Leg.Queries.gait and Leg.Queries.simulation and delta > 0.0:
+		return Leg.Queries.gait.gait_step(self, delta, previous, at, facing, turn, body, ground,
+				bound, curl, fore, hop_phase)
+	var travel := (at - previous) * FLAT
+	var heading := Basis(Vector3.UP, facing)
 	var turn_step := 0.21 if _pivoting and pattern == "crawl" else (0.28 if _pivoting else 0.52)
 	var rate := (travel.length() / _step + absf(turn) / turn_step) / delta
 	var moving := rate > 0.04
@@ -111,7 +116,7 @@ func advance(delta: float, previous: Vector3, at: Vector3, facing: float, turn: 
 		var free := smoothstep(0.04, 0.35, bound)
 		var reach := travel.normalized() * (_step * 0.45 * smoothstep(PI * 0.5, PI * 0.8, hop_phase))
 		for leg in legs:
-			leg.anchor = leg.anchor.lerp(_rest(leg, at + reach, facing, ground), free)
+			leg.anchor = leg.anchor.lerp(_rest(leg, at + reach, heading, ground), free)
 			leg.yaw = lerp_angle(leg.yaw, facing, free)
 	elif bound > 0.0 or curl > 0.0:
 		# Release all support while airborne or tucked away.
@@ -123,7 +128,7 @@ func advance(delta: float, previous: Vector3, at: Vector3, facing: float, turn: 
 		_at_rest = not moving
 		if not moving:
 			for i in _groups.size():
-				if _needs_step(at, facing):
+				if _needs_step(at, facing, heading):
 					_at_rest = false
 					break
 				_group = (_group + 1) % _groups.size()
@@ -141,23 +146,32 @@ func advance(delta: float, previous: Vector3, at: Vector3, facing: float, turn: 
 	if pattern == "hop":
 		var pitch := Basis(Vector3.RIGHT, -0.26 * bound * cos(hop_phase))
 		body *= Transform3D(pitch, _center - pitch * _center)
+	# Swinging feet share a predicted body pose, but sample terrain independently.
+	var landing: Vector3
+	var yaw: float
+	var landing_basis: Basis
+	var t: float
+	var arc: float
+	if _swing:
+		var lead := _duration * (1.0 + 0.44 * (_groups.size() - 1) - _progress) / delta
+		yaw = facing + clampf(turn * lead, -0.4, 0.4)
+		landing_basis = Basis(Vector3.UP, yaw)
+		landing = at + (travel * lead).limit_length(_step * (_groups.size() - 1))
+		var margin := 0.12 if pattern == "crawl" or pattern == "scurry" else 0.04
+		t = smoothstep(margin, 1.0 - margin, _progress)
+		arc = sin(PI * _progress)
+	var inverse := Basis(Vector3.UP, -facing)
 	for i in legs.size():
 		var leg := legs[i]
 		var lift := 0.0
 		if _swing and i in _groups[_group]:
-			# Predict the middle of the next support phase. The remaining
-			# swing time decreases so a steady walk has a fixed landing point.
-			var lead := _duration * (1.0 + 0.44 * (_groups.size() - 1) - _progress) / delta
-			var yaw := facing + clampf(turn * lead, -0.4, 0.4)
-			var goal := _rest(leg, at + (travel * lead).limit_length(_step * (_groups.size() - 1)), yaw, ground)
-			var margin := 0.12 if pattern in ["crawl", "scurry"] else 0.04
-			var t := smoothstep(margin, 1.0 - margin, _progress)
+			var goal := _rest(leg, landing, landing_basis, ground)
 			leg.anchor = leg.takeoff.lerp(goal, t)
 			leg.yaw = lerp_angle(leg.takeoff_yaw, yaw, t)
 			var effort := smoothstep(0.0, 0.5 * _step, goal.distance_to(leg.takeoff))
-			lift = sin(PI * _progress) * leg.pivot.y * lerpf(0.045, _lift, effort)
+			lift = arc * leg.pivot.y * lerpf(0.045, _lift, effort)
 		var release := maxf(curl, fore if leg.front else 0.0)
-		_place(leg, at, facing, body, lift, bound, hop_phase, release)
+		_place(leg, at, facing, inverse, body, lift, bound, hop_phase, release)
 	if _swing and _progress >= 1.0:
 		_swing = false
 		_group = (_group + 1) % _groups.size()
@@ -212,11 +226,11 @@ func _transfer_weight(delta: float, body: Transform3D, rate: float, turn: float)
 	return body * Transform3D(rotation, _center - rotation * _center + _shift)
 
 
-func _place(leg: Leg, at: Vector3, facing: float, body: Transform3D, lift: float,
+func _place(leg: Leg, at: Vector3, facing: float, inverse: Basis, body: Transform3D, lift: float,
 		bound: float, hop_phase: float, release: float) -> void:
-	var local := (leg.anchor - at).rotated(Vector3.UP, -facing) / _size
+	var local := inverse * (leg.anchor - at) / _size
 	# Yield at extreme turns rather than crossing the legs or stretching the skin.
-	var rest := leg.pivot + leg.sole
+	var rest := leg.rest
 	var reach := leg.pivot.y * 0.45
 	var offset := (local - rest) * FLAT
 	if offset.length_squared() > reach * reach or local.x * signf(rest.x) < 0.035:
@@ -233,4 +247,6 @@ func _place(leg: Leg, at: Vector3, facing: float, body: Transform3D, lift: float
 	else:
 		local.z += (0.24 if leg.front else -0.24) * leg.pivot.y * bound
 	var twist := clampf(angle_difference(facing, leg.yaw), -0.52, 0.52)
+	leg.support = (1.0 - release) * (1.0 - smoothstep(0.04, 0.55, bound)) * (
+			1.0 - smoothstep(0.01, _lift, lift / leg.pivot.y))
 	leg.solve(body * leg.pivot - leg.pivot, local - leg.pivot, twist, release)

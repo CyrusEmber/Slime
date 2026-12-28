@@ -1,9 +1,15 @@
 extends GridContainer
 
 ## Gameplay viewport only. Keep the HUD and the window at their native size.
+signal timing_changed
+
+const Quality := preload("res://scripts/render/frame_quality.gd")
+
 const Rig := preload("res://scripts/render/islet_sunset.gd")
 const Sounds := preload("res://data/GameAudio.tres")
 const SCALES := [1.0, 0.75, 2.0 / 3.0, 0.5]
+# Higher Godot values reduce the FSR sharpening strength on transparent edges.
+const TEMPORAL_SHARPNESS := 1.25
 const FILTER_SETTING := "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"
 const PROFILE := "user://slime_graphics.cfg"
 
@@ -21,6 +27,15 @@ var _slime_ssr := OptionButton.new()
 var _wet_ssr := OptionButton.new()
 var _original_scale: float
 var _original_msaa: Viewport.MSAA
+var _original_mode: Viewport.Scaling3DMode
+var _original_sharpness: float
+var _quality := OptionButton.new()
+var _quality_hint: String
+var _history: RefCounted
+var _loaded_temporal := false
+var _fixed := true
+var _measurable := false
+var policy := Quality.new()
 
 
 func setup(rig: Rig) -> void:
@@ -30,9 +45,13 @@ func setup(rig: Rig) -> void:
 	var view := get_viewport()
 	_original_scale = view.scaling_3d_scale
 	_original_msaa = view.msaa_3d
+	_original_mode = view.scaling_3d_mode
+	_original_sharpness = view.fsr_sharpness
+	_measurable = RenderingServer.get_rendering_device() != null
+	_fixed = _fixed_quality()
 	_option(_scale, "RenderScale", "内部渲染分辨率。仅缩放 3D 画面，界面保持清晰。")
 	_option(_msaa, "MSAA", "多重采样抗锯齿。降低采样数可以减轻显卡负担。")
-	_option(_shadows, "Shadows", "平衡档和高档保留 30 米日影，并为附近 2 或 4 盏王国灯具投影。低档只保留 18 米日影。")
+	_option(_shadows, "Shadows", "Balanced and High keep sun shadows to 30 m and up to 2 or 4 local shadows. Low keeps sun shadows to 18 m and one indoor shadow.")
 	_option(_sun_denoise, "SunDenoise", "累积多帧日影，减少半影颗粒。独立于 TAA，会增加显卡开销。")
 	_sun_denoise.add_item("日影降噪 关")
 	_sun_denoise.add_item("日影降噪 开")
@@ -61,6 +80,17 @@ func setup(rig: Rig) -> void:
 	_grass.add_item("Grass  Low")
 	_grass.add_item("Grass  Medium")
 	_grass.add_item("Grass  High")
+	_option(_quality, "QualityMode", "Auto targets 60 FPS using 3D scale or MSAA. Changing either manually locks both. FSR 2.2 starts on the next world load at up to 75% scale.")
+	_quality_hint = _quality.tooltip_text
+	_quality.add_item("Fixed quality")
+	_quality.add_item("Dynamic resolution")
+	_quality.add_item("Auto anti-aliasing")
+	_quality.add_item("Auto quality")
+	_quality.add_item("FSR 2.2  Fixed")
+	_quality.add_item("FSR 2.2 + Auto")
+	_quality.disabled = _fixed or not _measurable
+	_quality.set_item_disabled(Quality.Mode.TEMPORAL, not _supports_temporal())
+	_quality.set_item_disabled(Quality.Mode.TEMPORAL_AUTO, not _supports_temporal())
 	if not preload("res://scripts/render/lamp_visibility.gd").supported():
 		_ray.disabled = true
 		_ray.tooltip_text = "当前设备或图形后端不支持硬件光追管线。"
@@ -84,6 +114,79 @@ func setup(rig: Rig) -> void:
 	_restore(config, _slime_ssr, 0)
 	_restore(config, _wet_ssr, 1)
 	_restore(config, _grass, Rig.Grass.HIGH)
+	var saved: Variant = config.get_value("graphics", "QualityMode", Quality.Mode.MANUAL)
+	var choice := Quality.Mode.MANUAL
+	if saved is int and saved >= 0 and saved < _quality.item_count:
+		choice = saved as Quality.Mode
+	if choice in [Quality.Mode.TEMPORAL, Quality.Mode.TEMPORAL_AUTO]:
+		if not _supports_temporal():
+			_scale.select(0)
+			choice = Quality.Mode.MANUAL
+		elif not _fixed:
+			_loaded_temporal = true
+	_quality.select(Quality.Mode.MANUAL if _quality.disabled else choice)
+	_set_policy()
+
+
+func _fixed_quality() -> bool:
+	# Captures and scripted benchmarks always honor the reference settings.
+	# A dedicated graphics test may opt in using its own disposable profile.
+	var test_profile := OS.is_debug_build() and profile_path != PROFILE \
+			and "--test-quality" in OS.get_cmdline_user_args()
+	return not Engine.get_write_movie_path().is_empty() or "--fixed-quality" in OS.get_cmdline_user_args() \
+			or (not test_profile and (get_tree().get_script() != null or OS.get_environment("SLIME_AUTOMATION") == "1"))
+
+
+func _supports_temporal() -> bool:
+	return _measurable and ClassDB.class_exists(&"SlimeTemporal") \
+			and RenderingServer.get_current_rendering_method() == "forward_plus"
+
+
+func _set_policy() -> void:
+	var choice := _quality.selected
+	# The first FSR2 draw can compile pipelines for several seconds. Only opt
+	# in before the loading curtain lifts, never on an in-game pressure spike.
+	var pending := choice in [Quality.Mode.TEMPORAL, Quality.Mode.TEMPORAL_AUTO] and not _loaded_temporal
+	_quality.tooltip_text = "FSR 2.2 will start on the next world load." if pending else _quality_hint
+	if pending:
+		choice = Quality.Mode.MANUAL
+	var view := get_viewport()
+	policy.configure(choice, SCALES[_scale.selected], _msaa.selected, int(view.get_visible_rect().size.y),
+			_supports_temporal(), _fixed or not _measurable)
+	if policy.temporal:
+		if not _history:
+			_history = ClassDB.instantiate(&"SlimeTemporal")
+			_history.attach(view.get_viewport_rid())
+		view.fsr_sharpness = TEMPORAL_SHARPNESS
+		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+	else:
+		_history = null
+		view.scaling_3d_mode = _original_mode
+		view.fsr_sharpness = _original_sharpness
+	_present()
+	timing_changed.emit()
+
+
+func _present() -> void:
+	var view := get_viewport()
+	view.scaling_3d_scale = policy.scale()
+	view.msaa_3d = policy.samples()
+	if _history:
+		_history.invalidate()
+
+
+func advance(gpu_ms: float) -> void:
+	if policy.sample(gpu_ms):
+		_present()
+		if not policy.automatic:
+			timing_changed.emit()
+
+
+func cut(_center: Vector3) -> void:
+	if _history:
+		_history.invalidate()
+	if policy.automatic:
+		policy.forget_load()
 
 
 func _option(button: OptionButton, id: String, hint: String) -> void:
@@ -100,6 +203,8 @@ func _update_sizes() -> void:
 	for i in SCALES.size():
 		var pixels := Vector2i(size * float(SCALES[i]))
 		_scale.set_item_text(i, "3D  %d×%d  ·  %d%%" % [pixels.x, pixels.y, roundi(SCALES[i] * 100)])
+	if policy.mode != Quality.Mode.MANUAL:
+		_set_policy()
 
 
 static func saved_slime_ssr(path := PROFILE) -> bool:
@@ -142,10 +247,16 @@ func _apply(button: OptionButton) -> void:
 
 
 func _change(_index: int, button: OptionButton) -> void:
-	_apply(button)
+	if button == _msaa or button == _scale:
+		_quality.select(Quality.Mode.MANUAL)
+		_set_policy()
+	elif button == _quality:
+		_set_policy()
+	else:
+		_apply(button)
 	Sounds.play_ui(self, "ui_select")
 	var config := ConfigFile.new()
-	for option: OptionButton in [_scale, _msaa, _shadows, _sun_denoise, _indirect, _ray, _slime_ssr, _wet_ssr, _grass]:
+	for option: OptionButton in [_scale, _msaa, _shadows, _sun_denoise, _indirect, _ray, _slime_ssr, _wet_ssr, _grass, _quality]:
 		config.set_value("graphics", option.name, option.selected)
 	if config.save(profile_path) != OK:
 		push_warning("Could not save graphics settings. Changes apply to this session only.")
@@ -153,8 +264,11 @@ func _change(_index: int, button: OptionButton) -> void:
 
 func _exit_tree() -> void:
 	_sun_history = null
+	_history = null
 	# The shadow filter belongs to the rendering server, not the directional light.
 	if _rig != null:
 		RenderingServer.directional_soft_shadow_filter_set_quality(ProjectSettings.get_setting(FILTER_SETTING))
+		get_viewport().scaling_3d_mode = _original_mode
+		get_viewport().fsr_sharpness = _original_sharpness
 		get_viewport().scaling_3d_scale = _original_scale
 		get_viewport().msaa_3d = _original_msaa

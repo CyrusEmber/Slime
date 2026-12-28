@@ -153,7 +153,7 @@ func load_latest(bare: bool, cloth: Fabric, dressed := true) -> bool:
 				return false
 	if dressed:
 		light_visor(coif, 0)
-	print("Hero1 assembly ", version, " ", digest, " batched=", selected.batched, " meshes=", count, " necklace=", chain.get_child_count())
+	print_verbose("Hero1 assembly ", version, " ", digest, " batched=", selected.batched, " meshes=", count, " necklace=", chain.get_child_count())
 	if bare:
 		chain.free()
 		return true

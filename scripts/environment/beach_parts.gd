@@ -34,9 +34,13 @@ const ROCK_OPTIONS := {
 	"edge_chips": [0, 1],
 }
 
+const TREE_ROOT_COUNT := 5
+
 var _parts: Dictionary
 var _rng := RandomNumberGenerator.new()
+var native_grass := false
 var _surfaces: Array[SurfaceTool] = []
+var _forest_wood := false
 var _part_ranges := {}
 var _vertex_count := 0
 var _saturation := 1.0
@@ -202,7 +206,10 @@ static func _is_number(value: Variant) -> bool:
 	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and is_finite(value)
 
 
-func _begin(levels: int) -> void:
+func _begin(levels: int, forest_wood := false) -> void:
+	_forest_wood = forest_wood
+	if forest_wood:
+		levels += 2
 	_surfaces.clear()
 	_part_ranges = {}
 	_vertex_count = 0
@@ -218,6 +225,11 @@ func _commit(tangents := false) -> Array[ArrayMesh]:
 		if tangents:
 			surface.generate_tangents()
 		meshes.append(surface.commit())
+	if _forest_wood:
+		# Keep the source level used for collisions intact.
+		var far: ArrayMesh = meshes.pop_back()
+		var mid: ArrayMesh = meshes.pop_back()
+		meshes.back().set_meta(&"forest_trunks", [mid, far])
 	if not _part_ranges.is_empty():
 		meshes[0].set_meta(&"part_ranges", _part_ranges)
 	return meshes
@@ -232,7 +244,8 @@ func build_variant(entry: Dictionary, seed_value: int, index: int, forest: bool)
 	_saturation = entry.shape.get("saturation", 1.0)
 	if entry.kind == "stone":
 		return {"body": ShoreRock.new().build(_parts.rock, entry.shape, seed_value)}
-	_begin(1 if entry.kind == "shell" else 3)
+	var indexed: bool = native_grass and entry.kind == "grass"
+	_begin(1 if indexed or entry.kind == "shell" else 3, forest and entry.kind == "tree")
 	match entry.kind:
 		"tree":
 			return _tree(entry.shape, forest)
@@ -254,6 +267,11 @@ func build_variant(entry: Dictionary, seed_value: int, index: int, forest: bool)
 					_daisy(entry.shape, heading + 2.39996 * i, i)
 		"palm":
 			return _palm(entry.shape)
+	if indexed:
+		var mesh := preload("res://scripts/render/grass_indices.gd").commit(_surfaces[0], _parts, _part_ranges, _vertex_count)
+		if not mesh.has_meta(&"part_ranges"):
+			mesh.set_meta(&"part_ranges", _part_ranges)
+		return {"body": [mesh] as Array[ArrayMesh]}
 	return {"body": _commit()}
 
 
@@ -312,13 +330,71 @@ func _add(id: String, deform: Callable, paint: Callable, smoothness: float, grai
 			_part_ranges[id] = []
 		_part_ranges[id].append(Vector2i(_vertex_count, indices.size()))
 		_vertex_count += indices.size()
-	for level in range(2 if samples else 0, _surfaces.size()):
+	var levels := _surfaces.size()
+	if _forest_wood:
+		levels -= 2
+		# Beach trees reuse the root tube for forks after the five ground roots.
+		# Adult oak has separate limb, branch and twig templates. Both grow bottom up.
+		var limb := -1
+		if id == "limb":
+			limb = _part_ranges[id].size() - 1
+		elif id == "root" and not template.get("axial", false):
+			limb = _part_ranges[id].size() - 1 - TREE_ROOT_COUNT
+		if id == "bark" or (limb >= 0 and limb < 4):
+			if not template.has("trunks"):
+				template.trunks = [_trunk_indices(template, id, false), _trunk_indices(template, id, true)]
+			var proxy := _proxy_stem(vertices) if id == "bark" else vertices
+			for tier in (2 if limb < 2 else 1):
+				_emit(_surfaces[levels + tier], template.trunks[tier], proxy, uvs, colors, leaf,
+						normals, PackedVector3Array(), smoothness, false)
+	for level in range(2 if samples else 0, levels):
 		var selected: PackedInt32Array = indices if level == 0 else template.lods[level - 1]
 		if level > 0 and id == "fibres":
 			var count: int = _parts.fibres.strand_count
 			selected = selected.slice(0, roundi(count * grain) * (selected.size() / count))
 		_emit(_surfaces[level], selected, vertices, uvs, colors, leaf, normals,
 				faces if level == 0 else PackedVector3Array(), smoothness, id == "daisy")
+
+
+func _proxy_stem(vertices: PackedVector3Array) -> PackedVector3Array:
+	return vertices
+
+
+# Reuse the deformed template rings, including the collar and both branch ends.
+# The beach templates append separate bark flakes and rootlets after the main tube.
+static func _trunk_indices(template: Dictionary, id: String, far: bool) -> PackedInt32Array:
+	var axial: bool = template.get("axial", false)
+	var points: PackedVector3Array = template.vertices
+	var axis := 0 if not axial and id == "root" else 1
+	var sides := 1
+	while sides < points.size() and points[sides][axis] == points[0][axis]:
+		sides += 1
+	var last := 0
+	while (last + 1) * sides < points.size() and points[last * sides][axis] < 1.0:
+		last += 1
+	# Preserve the flared base and sample both bends of the original stem.
+	# At distance a single tapered segment connects each low fork to the crown.
+	var rows := [0.0, 1.0] if far else [0.0, 0.5, 1.0]
+	var radial := 3 if far else 4
+	if id == "bark":
+		rows = [0.0, 0.2, 0.67, 1.0] if far else [0.0, 0.12, 0.25, 0.42, 0.6, 0.78, 1.0]
+		radial = 4 if far else 6
+	var rings := PackedInt32Array()
+	for t: float in rows:
+		rings.append(roundi(t * last) * sides)
+	var count := mini(sides, radial)
+	var indices := PackedInt32Array()
+	for row in range(1, rings.size()):
+		for i in count:
+			var a := roundi(float(i * sides) / count)
+			var b := roundi(float((i + 1) * sides) / count) % sides
+			if not axial:
+				var swap := a
+				a = b
+				b = swap
+			indices.append_array(PackedInt32Array([rings[row - 1] + a, rings[row - 1] + b,
+					rings[row] + a, rings[row] + a, rings[row - 1] + b, rings[row] + b]))
+	return indices
 
 
 func _emit(surface: SurfaceTool, indices: PackedInt32Array, vertices: PackedVector3Array,
@@ -387,8 +463,8 @@ func _tree(s: Dictionary, forest: bool) -> Dictionary:
 	_add("bark", stem, bark, 0.64, 0.72)
 	for surface in _surfaces:
 		surface.set_uv2(Vector2(style.tag, radius * 3.0))
-	for i in 5:
-		var turn := Basis(Vector3.UP, i * TAU / 5 + _rng.randf_range(-0.32, 0.32))
+	for i in TREE_ROOT_COUNT:
+		var turn := Basis(Vector3.UP, i * TAU / TREE_ROOT_COUNT + _rng.randf_range(-0.32, 0.32))
 		var size: Vector3 = style.roots * radius
 		size.x *= _rng.randf_range(2.7, 4.1)
 		if s.type == "shore_pine":

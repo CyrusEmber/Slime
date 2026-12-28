@@ -5,22 +5,29 @@ signal grass_quality_changed(quality: int)
 enum Shadows { OFF, LOW, BALANCED, HIGH }
 enum Grass { LOW, MEDIUM, HIGH }
 
-const LOCAL_LIMITS := [0, 0, 2, 4]
+const LOCAL_LIMITS := [0, 1, 2, 4]
 const GEL_LAYER := 1 << 17
+# The engine reads this per-view flag above the 20 geometry layers.
+const SHELTERED_VIEW := 1 << 20
+const SCENE_LAYERS := SHELTERED_VIEW - 1
 const Ember := preload("res://scripts/pcg/ember/ember_effects.gd")
 const ReflectionScene := preload("res://scripts/render/reflection_scene.gd")
 const WetPlayer := preload("res://scripts/render/wet_player.gd")
 const StreetRipples := preload("res://scripts/render/street_ripples.gd")
 const StreetProbe := preload("res://scripts/render/street_probe.gd")
+const RoomOpenings := preload("res://scripts/render/room_openings.gd")
 var _ember: Ember
 var _west := Vector3.ZERO
 var _daylight := false
 var _street_probe: StreetProbe
 var _street_probe_requested := false
 var _street_ripples: StreetRipples
+var _idle_buffers: IdleBuffers
 var _wet_player: WetPlayer
 var _wet_player_requested := false
 var _shadow_limit := 4
+var activity: RefCounted
+var visibility := preload("res://scripts/render/room_visibility.gd").new()
 var grass_quality := Grass.HIGH:
 	set(value):
 		if grass_quality != value:
@@ -30,8 +37,11 @@ var _reflect_requested := false
 var _reflections: ReflectionScene
 var _night := 0.0
 var _gel: MeshInstance3D
+var shadow_subject: Node3D
 var _gel_layers := 0
 var _gel_probe: ReflectionProbe
+var _probe_room: RoomOpenings
+var _probe_revision := 0
 var _probe_age := 0.0
 var _probe_frames := 0
 var _probe_hour := 0.0
@@ -54,6 +64,7 @@ var _rain_intensity := 0.0
 var _grade: ShaderMaterial
 var _environment: Environment
 var _sun: DirectionalLight3D
+var _sheltered_camera: Camera3D
 var _camera: Camera3D
 var _water_level: float
 
@@ -103,6 +114,7 @@ func configure(settings: Dictionary, animate: bool, fall_rate: float) -> void:
 	_environment.volumetric_fog_temporal_reprojection_enabled = false
 
 	_sun = DirectionalLight3D.new()
+	_sun.shadow_caster_mask = SCENE_LAYERS
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 30.0
 
@@ -112,7 +124,7 @@ func configure(settings: Dictionary, animate: bool, fall_rate: float) -> void:
 	_grade.set_shader_parameter("rain_phase", _rain_phase)
 	_apply_weather(settings)
 	_apply_day(settings, 18.0)
-	_sun.light_energy = _base_key
+	_set_sun_energy(_base_key)
 	_sun.light_color = _base_color
 	_environment.ambient_light_energy = _base_fill
 
@@ -136,16 +148,32 @@ func configure(settings: Dictionary, animate: bool, fall_rate: float) -> void:
 		set_process(false)
 
 
-func _process(delta: float) -> void:
+## Apply the landing camera's lighting before the first paused world submission.
+## A sheltered view uses a different opaque pipeline from the outdoor view.
+func prepare_entry_view() -> bool:
+	_sync_camera_lighting(0.0)
+	if _shadow_limit > 0:
+		_update_local_shadows()
+	return is_instance_valid(_sheltered_camera)
+
+
+func _sync_camera_lighting(delta: float) -> void:
+	if visibility.enabled:
+		visibility.update(get_viewport(), get_viewport().get_camera_3d())
+	_update_shelter()
 	_position_ember()
 	_update_gel_probe(delta)
 	_update_gel_focus()
-	if _street_ripples:
-		_street_ripples.advance(delta)
+
+
+func _process(delta: float) -> void:
+	_sync_camera_lighting(delta)
 	if _wet_player:
 		_wet_player.advance(_environment.ssr_enabled, _wet_player_requested)
 		if _street_probe:
 			_street_probe.advance(_street_probe_requested and _wet_player.enabled, _last_hour, _last_light)
+	if _idle_buffers and is_instance_valid(_camera) and _camera.current:
+		_idle_buffers.advance(delta, _wet_player, _environment)
 	if _shadow_limit > 0:
 		_update_local_shadows()
 	if _reflect_requested and not _reflections and is_instance_valid(_camera):
@@ -160,27 +188,97 @@ func _process(delta: float) -> void:
 			_reflections.advance(_sun, _environment)
 
 
-func _update_local_shadows() -> void:
+func _update_shelter() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if not camera or camera.projection != Camera3D.PROJECTION_PERSPECTIVE \
+			or camera.cull_mask & ~SCENE_LAYERS:
+		_set_sheltered_camera(null)
+		return
+	var eye := camera.get_camera_transform().origin
+	for node in get_tree().get_nodes_in_group(&"sun_shelters"):
+		var shelter := node as Node3D
+		if shelter.get_viewport() != get_viewport() or not shelter.is_visible_in_tree():
+			continue
+		var bounds: AABB = shelter.get_meta(&"bounds")
+		var point := shelter.to_local(eye)
+		if bounds.has_point(point):
+			# Restore light over the last metre toward the stairs. The smaller
+			# margins keep the follow camera fully sheltered beside the rear wall.
+			var low := (point - bounds.position) / Vector3(0.5, 0.12, 1.0)
+			var high := (bounds.end - point) / Vector3(0.5, 0.2, 0.2)
+			var depth := low.min(high)
+			var exposure := 1.0 - smoothstep(0.0, 1.0, depth[depth.min_axis_index()])
+			_set_sheltered_camera(camera, roundi(exposure * 127.0))
+			return
+	_set_sheltered_camera(null)
+
+
+func _set_sheltered_camera(camera: Camera3D, exposure := 0) -> void:
+	# Keep the public mask unchanged. Mirrors copying it must not inherit the flag.
+	if is_instance_valid(_sheltered_camera) and _sheltered_camera != camera:
+		RenderingServer.camera_set_cull_mask(_sheltered_camera.get_camera_rid(), _sheltered_camera.cull_mask)
+	_sheltered_camera = camera
+	if camera:
+		var mask := camera.cull_mask | SHELTERED_VIEW | (exposure << 21)
+		RenderingServer.camera_set_cull_mask(camera.get_camera_rid(), mask)
+
+
+func _update_local_shadows(quality_changed := false) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var candidates: Array[OmniLight3D] = []
 	var selected: Array[OmniLight3D] = []
 	var weights := PackedFloat32Array()
-	for node in get_tree().get_nodes_in_group(&"kingdom_shadow_candidates"):
+	var lamps := get_tree().get_nodes_in_group(&"room_shadow_candidates")
+	# Low reserves one room shadow. Include outdoor lamps on a quality
+	# change as well, so previously selected fixtures release their slots.
+	if quality_changed or _shadow_limit > 1:
+		lamps.append_array(get_tree().get_nodes_in_group(&"kingdom_shadow_candidates"))
+	if lamps.is_empty():
+		return
+	var center: Vector3 = shadow_subject.body_center() if is_instance_valid(shadow_subject) else Vector3.INF
+	var interior: RoomOpenings
+	var checked_room := false
+	var enclosed := false
+	var room_box := AABB()
+	for node in lamps:
 		var lamp := node as OmniLight3D
 		if not lamp or lamp.get_viewport() != get_viewport():
 			continue
 		candidates.append(lamp)
 		if not camera or not _shadow_limit or not lamp.is_visible_in_tree() or lamp.light_energy <= 0.0:
 			continue
+		var room := lamp.is_in_group(&"room_shadow_candidates")
+		if _shadow_limit == 1 and not room:
+			continue
 		var offset := lamp.global_position - camera.global_position
 		var cutoff := lamp.distance_fade_shadow + lamp.distance_fade_length
+		if lamp.distance_fade_enabled:
+			cutoff = minf(cutoff, lamp.distance_fade_begin + lamp.distance_fade_length)
 		if offset.length_squared() >= cutoff * cutoff or offset.dot(camera.global_basis.z) > lamp.omni_range:
 			continue
+		# Do this lazily. Most views have no nearby town lamps. The room
+		# test never changes the direct light, camera layers or probe mask.
+		if not room:
+			if not checked_room:
+				checked_room = true
+				interior = RoomOpenings.at(get_viewport(), camera.get_camera_transform().origin)
+				enclosed = interior != null and not interior.sees_opening(camera)
+				if enclosed:
+					room_box = interior.world_bounds()
+			if enclosed and not room_box.grow(lamp.omni_range + camera.near).has_point(lamp.global_position):
+				continue
 		# Prefer lights covering more of the view. Incumbents retain a slot
 		# through small camera movements at the boundary between two lamps.
 		var score := lamp.light_energy * lamp.omni_range * lamp.omni_range / maxf(0.01, offset.length_squared())
 		if lamp.shadow_enabled:
 			score *= 1.18
+		# Keep the original ranking within each tier. Inside a shelter first
+		# protect room lighting, then the lights reaching the player's body.
+		score = score / (1.0 + score)
+		if center.is_finite() and lamp.global_position.distance_to(center) <= lamp.omni_range + 0.5:
+			score += 1.0
+		if camera == _sheltered_camera and room:
+			score += 2.0
 		var slot := 0
 		while slot < weights.size() and weights[slot] >= score:
 			slot += 1
@@ -195,6 +293,14 @@ func _update_local_shadows() -> void:
 		if lamp.shadow_enabled and lamp not in selected:
 			lamp.shadow_enabled = false
 	for lamp in selected:
+		# Keep the live shadow from the first frame. Only defer moving a
+		# fixture into the static depth cache, never a player's projection.
+		if lamp.has_meta(&"pending_depth_cache") and (not activity or activity.allow(&"shadow_cache")):
+			lamp.remove_meta(&"pending_depth_cache")
+			if lamp.shadow_caster_mask == 0xffffffff:
+				lamp.shadow_caster_mask = SCENE_LAYERS
+			if activity:
+				activity.complete(&"shadow_cache")
 		if not lamp.shadow_enabled:
 			lamp.shadow_enabled = true
 
@@ -217,14 +323,16 @@ func set_slime_ssr(enabled: bool) -> void:
 		island.set_slime_ssr(enabled)
 
 
-func setup_wet_player(island: Node) -> void:
+func setup_wet_player(island: Node) -> StreetRipples:
+	if RenderingServer.get_rendering_device():
+		_street_ripples = StreetRipples.new()
+		_street_ripples.setup(island)
 	if RenderingServer.get_rendering_device() and island.course.colony.kingdom:
 		if not island.course.colony.kingdom.paving.is_empty():
-			_street_ripples = StreetRipples.new()
-			_street_ripples.setup(island.course.colony.kingdom, island.course.player_state)
 			_street_probe = StreetProbe.new(island.course.colony.kingdom, island.course.player_state)
 		_wet_player = WetPlayer.new()
 		_wet_player.setup(island, _camera)
+	return _street_ripples
 
 
 func set_wet_surface_ssr(enabled: bool, include_player := true, include_probe := false) -> void:
@@ -249,6 +357,7 @@ func track_gel(skin: MeshInstance3D) -> void:
 		_gel_probe.queue_free()
 		_gel_probe = null
 	_gel = skin
+	_probe_room = null
 	_clear_gel_focus()
 
 
@@ -263,6 +372,13 @@ func _update_gel_probe(delta: float) -> void:
 	var center = material.get_shader_parameter("face_center")
 	if not center is Vector3 or not center.is_finite():
 		return
+	if _gel_probe:
+		_probe_age += delta
+		_probe_frames += 1
+		# UPDATE_ONCE spreads faces and roughness filtering across frames.
+		if _probe_frames < 16:
+			return
+	var capture_room: RoomOpenings = RoomOpenings.at(get_viewport(), center)
 	if not _gel_probe:
 		_gel_layers = _gel.layers
 		_gel.layers = GEL_LAYER
@@ -277,14 +393,19 @@ func _update_gel_probe(delta: float) -> void:
 		_gel_probe.enable_shadows = false
 		add_child(_gel_probe)
 	else:
-		_probe_age += delta
-		_probe_frames += 1
-		# UPDATE_ONCE spreads faces and roughness filtering across frames.
-		# Allow one cycle to finish before invalidating it on a jump.
 		var moved := _gel_probe.global_position.distance_squared_to(center) > 0.36 * 0.36
 		var relit := absf(_probe_hour - _last_hour) > 0.25 or _probe_weather.distance_to(_last_light) > 0.10
-		if _probe_frames < 16 or (_probe_age < 1.0 and not moved and not relit):
+		if _probe_age < 1.0 and not moved and not relit and capture_room == _probe_room \
+				and (not capture_room or capture_room.revision == _probe_revision):
 			return
+		# Only a periodic refresh can wait. A cut, change of light or
+		# opening must reach this probe on its original frame.
+		var critical := moved or relit or capture_room != _probe_room \
+				or (capture_room != null and capture_room.revision != _probe_revision)
+		if activity and not activity.allow(&"probe", critical):
+			return
+	_probe_room = capture_room
+	_probe_revision = capture_room.revision if capture_room else 0
 	# Indirect specular occlusion in Forward+ attenuates the night capture.
 	_gel_probe.intensity = lerpf(3.0, 5.6, _night)
 	_gel_probe.global_position = center
@@ -341,7 +462,7 @@ func set_indirect_light(enabled: bool) -> void:
 
 func set_shadows(quality: Shadows) -> void:
 	_shadow_limit = LOCAL_LIMITS[quality]
-	_update_local_shadows()
+	_update_local_shadows(true)
 	_sun.shadow_enabled = quality != Shadows.OFF
 	if not _profile.is_empty():
 		_publish_clouds()
@@ -388,6 +509,13 @@ func _apply_weather(settings: Dictionary) -> void:
 func track_camera(camera: Camera3D, water_level: float) -> void:
 	_camera = camera
 	_water_level = water_level
+	if camera and RenderingServer.get_rendering_device():
+		if not camera.compositor:
+			camera.compositor = Compositor.new()
+		var effects := camera.compositor.compositor_effects
+		_idle_buffers = IdleBuffers.new()
+		effects.append(_idle_buffers)
+		camera.compositor.compositor_effects = effects
 
 
 func set_ember(layer: Node3D, west: Vector3) -> void:
@@ -401,6 +529,7 @@ func set_ember(layer: Node3D, west: Vector3) -> void:
 		add_child(_ember)
 		_ember.build({"corona_radius": 1.0, "corona_center": Vector3.ZERO}, [])
 	_west = west.normalized()
+	_environment.sky.set_meta(&"island_ember", weakref(_ember))
 	if _last_hour >= 0:
 		_apply_day(_profile, _last_hour)
 		_publish_clouds()
@@ -495,6 +624,8 @@ func _publish_clouds() -> void:
 
 
 func _exit_tree() -> void:
+	visibility.clear()
+	_set_sheltered_camera(null)
 	if _street_probe:
 		_street_probe.clear()
 	_clear_gel_focus()
@@ -504,6 +635,16 @@ func _exit_tree() -> void:
 		RenderingServer.call_on_render_thread(_wet_player.release)
 	set_slime_ssr(false)
 	RenderingServer.global_shader_parameter_set(&"island_clouds", Vector4.ZERO)
+
+
+func _set_sun_energy(energy: float) -> void:
+	# A dark key still supplies the sky direction. Exclude it from scene lighting
+	# and cascade rendering without touching the player's shadow settings.
+	var mode := DirectionalLight3D.SKY_MODE_SKY_ONLY if energy == 0.0 \
+			else DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
+	if _sun.sky_mode != mode:
+		_sun.sky_mode = mode
+	_sun.light_energy = energy
 
 
 func sample(state: RefCounted, hour := 18.0) -> void:
@@ -536,7 +677,7 @@ func sample(state: RefCounted, hour := 18.0) -> void:
 	if changed or pulse != _last_pulse or pulse > 0.0:
 		# Crest temporarily scales these values between pre- and post-draw.
 		# Compose over the current blend, including on the final frame.
-		_sun.light_energy = _base_key + 1.85 * pulse
+		_set_sun_energy(_base_key + 1.85 * pulse)
 		_sun.light_color = _base_color.lerp(Color("e1ecff"), pulse)
 		_environment.ambient_light_energy = _base_fill + 0.62 * pulse
 	if pulse != _last_pulse or pulse > 0.0:
@@ -557,3 +698,50 @@ func sample(state: RefCounted, hour := 18.0) -> void:
 		cloud_phase = phase
 		sky_material.set_shader_parameter("cloud_phase", cloud_phase)
 		_publish_clouds()
+
+
+# Keep allocations through brief crossings. Only request a render callback on expiry.
+class IdleBuffers extends CompositorEffect:
+	const GRACE := 2.0
+	var _wet := 0.0
+	var _ssr := 0.0
+	var _gi := 0.0
+	var _expired: Array[StringName] = []
+
+	func _init() -> void:
+		effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
+		enabled = false
+
+	func advance(delta: float, wet: WetPlayer, env: Environment) -> void:
+		var expired: Array[StringName] = []
+		if wet and wet.enabled:
+			_wet = GRACE
+		elif _wet > 0.0:
+			_wet -= delta
+			if _wet <= 0.0:
+				wet.target.size = Vector2i(2, 2)
+				expired.append(&"wet_street")
+		if env.ssr_enabled:
+			_ssr = GRACE
+		elif _ssr > 0.0:
+			_ssr -= delta
+			if _ssr <= 0.0:
+				expired.append(&"rb_ssr")
+		if env.sdfgi_enabled:
+			_gi = GRACE
+		elif _gi > 0.0:
+			_gi -= delta
+			if _gi <= 0.0:
+				# Forward+ shares these outputs with VoxelGI, unused by this rig.
+				expired.append(&"rbgi")
+		if not expired.is_empty():
+			RenderingServer.call_on_render_thread(set.bind("_expired", expired))
+			enabled = true
+		elif enabled:
+			enabled = false
+
+	func _render_callback(_type: int, data: RenderData) -> void:
+		var buffers := data.get_render_scene_buffers() as RenderSceneBuffersRD
+		if buffers:
+			for context in _expired:
+				buffers.clear_context(context)

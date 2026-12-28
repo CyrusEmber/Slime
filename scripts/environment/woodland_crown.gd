@@ -223,7 +223,7 @@ static func willow_atlas() -> Image:
 	return image
 
 
-static func needle_atlas() -> Texture2D:
+static func needle_atlas() -> Image:
 	var image := Image.create_empty(512, 256, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0.5, 0.5, 0.76, 0))
 	var rng := RandomNumberGenerator.new()
@@ -244,7 +244,7 @@ static func needle_atlas() -> Texture2D:
 				var tint := Color(0.5 - dir.y * 0.21, 0.5 + dir.x * 0.16, 0.49 + 0.39 * u + 0.11 * t)
 				_stroke(image, start + ray * u, dir * rng.randf_range(11, 26), tint)
 	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	return image
 
 
 static func _stroke(image: Image, start: Vector2, ray: Vector2, tint: Color) -> void:

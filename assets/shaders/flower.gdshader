@@ -8,7 +8,7 @@ uniform float rim_amount  = 0.16;
 void fragment() {
 	// five petals sitting on top of a thin stem
 	vec2  cuv    = (UV - vec2(0.5, 0.80)) * vec2(2.4, 2.0);
-	float ang    = atan(cuv.y, cuv.x);
+	float ang    = all(equal(cuv, vec2(0.0))) ? 0.0 : atan(cuv.y, cuv.x);
 	float rad    = length(cuv);
 	float petals = 0.40 + 0.17 * cos(ang * 5.0);
 	float head   = 1.0 - smoothstep(petals - 0.03, petals + 0.03, rad);
@@ -29,7 +29,7 @@ void fragment() {
 	col *= 1.0 - 0.16 * smoothstep(petals - 0.10, petals, rad) * head;
 
 	// thin rim light on the outer petals, no specular
-	col += petal_color * pow(1.0 - max(dot(NORMAL, normalize(VIEW)), 0.0), 3.0) * rim_amount;
+	col += petal_color * pow(1.0 - clamp(dot(NORMAL, normalize(VIEW)), 0.0, 1.0), 3.0) * rim_amount;
 
 	ALBEDO    = col;
 	ROUGHNESS = 0.95;

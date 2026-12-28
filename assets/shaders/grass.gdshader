@@ -22,7 +22,7 @@ void vertex() {
 void fragment() {
 	// blade silhouette: wide at the root, needle at the tip
 	float half_w = abs(UV.x - 0.5) * 2.0;
-	float taper  = mix(1.0, 0.14, pow(UV.y, 1.35));
+	float taper  = mix(1.0, 0.14, pow(clamp(UV.y, 0.0, 1.0), 1.35));
 	float edge   = half_w / taper;
 	float a      = 1.0 - smoothstep(1.0 - alpha_feather, 1.0, edge);
 	if (a < 0.5) { discard; }

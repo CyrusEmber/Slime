@@ -1,12 +1,15 @@
 extends AudioStreamPlayer
 ## One non-looping score per F5 session. The island owns all wind and surf.
-enum Cue { BIRTH, LEAVING, WANDER, QUIET }
+enum Cue { BIRTH, LEAVING, WANDER, QUIET, REVEAL, THEME }
 
 const BIRTH := preload("res://assets/music/birth.ogg")
+const THEME := preload("res://assets/music/slime_theme.ogg")
+const THEME_BEAT := 60.0 / 112.0
 const COOLDOWN := 900.0
 const GAIN := 0.54
 
 var cue := Cue.BIRTH
+var awaiting_exit := false
 var score: Dictionary
 var ensemble := AudioStreamSynchronized.new()
 var stars := false
@@ -71,6 +74,31 @@ func duck() -> void:
 	_danger = 2.5
 
 
+func allows_vista() -> bool:
+	return cue in [Cue.REVEAL, Cue.THEME] and _danger <= 0.0
+
+
+func leave_cave() -> void:
+	if not awaiting_exit:
+		return
+	awaiting_exit = false
+	cooldown = 0.0
+	if playing:
+		cue = Cue.REVEAL
+	else:
+		_theme()
+
+
+func _theme() -> void:
+	stop()
+	cue = Cue.THEME
+	stream = THEME
+	volume_linear = GAIN
+	_fade = 1.0
+	_jump_at = -1.0
+	play()
+
+
 func end_life() -> void:
 	stop()
 	cue = Cue.QUIET
@@ -79,6 +107,12 @@ func end_life() -> void:
 
 
 func _finish() -> void:
+	if cue == Cue.REVEAL:
+		_theme()
+		return
+	if cue == Cue.THEME:
+		_wander()
+		return
 	if cue == Cue.WANDER:
 		cooldown = COOLDOWN
 		_origin = _point
@@ -101,11 +135,10 @@ func _wander() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not OS.is_debug_build() or not event is InputEventKey or not event.pressed or event.echo:
 		return
-	var key: Key = event.keycode if event.keycode else event.physical_keycode
-	if key == KEY_F4:
+	if event.is_action_pressed("music_stars"):
 		stars = not stars
 		_sample = 0.0
-	elif key == KEY_F2:
+	elif event.is_action_pressed("music_reset"):
 		cooldown = 0.0
 		discovered = false
 		if event.shift_pressed:
@@ -166,11 +199,16 @@ func observe(delta: float, at: Vector3, speed: float, coast: float, trees: float
 		_visible = _coast and not discovered and not _deep and _sees_ocean(island, level)
 		_arrange(rain)
 
-	if cue in [Cue.BIRTH, Cue.QUIET] and _moving >= 3.0 and _point.distance_to(_origin) >= 7.0:
+	if not awaiting_exit and cue in [Cue.BIRTH, Cue.QUIET] and _moving >= 3.0 and _point.distance_to(_origin) >= 7.0:
 		if cue == Cue.QUIET:
 			_wander()
 		elif get_playback_position() >= 10.0:
 			cue = Cue.LEAVING
+	if cue == Cue.REVEAL:
+		volume_linear = move_toward(volume_linear, 0.0, delta * GAIN / 0.22)
+		if volume_linear == 0.0:
+			_theme()
+		return
 	if cue == Cue.LEAVING:
 		if _danger > 0.0 or _point.distance_to(_origin) < 4.0:
 			cue = Cue.BIRTH

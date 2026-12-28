@@ -2,9 +2,11 @@ extends "res://scripts/pcg/croft_resident.gd"
 
 ## Distances along the shop lane are measured from the counter toward the porch.
 const Guard := preload("res://scripts/pcg/croft_guard.gd")
+const ActorLOD := preload("res://scripts/ai/actor_lod.gd")
 const Routine := preload("res://scripts/ai/human_routine.gd")
 const Motion := preload("res://scripts/ai/action_motion.gd")
 const Encounter := preload("res://scripts/ai/encounter.gd")
+const NightRoute := preload("res://scripts/ai/night_route.gd")
 const MEETING := Vector3(0.18, 0, 4.0)
 const WELL := Vector3(-0.83, 0, 6.0)
 
@@ -12,6 +14,7 @@ var encounter := Encounter.new()
 var travel := Motion.new()
 var lane := Curve3D.new()
 var guard: Guard
+var night: NightRoute
 var _along := 0.0
 var _well := 0.0
 var _end := 0.0
@@ -27,9 +30,9 @@ var _chat := false
 var _caption := ""
 
 
-func open(library: RefCounted, patrol: Guard, counter: Vector3) -> void:
+func open(library: RefCounted, patrol: Guard, counter: Vector3, scheduler: Node = null) -> void:
 	guard = patrol
-	setup(library, true)
+	setup(library, true, scheduler)
 	encounter.attach(self, Encounter.Kind.HUMAN, 1.41)
 	position = counter
 	lane.add_point(counter)
@@ -37,7 +40,7 @@ func open(library: RefCounted, patrol: Guard, counter: Vector3) -> void:
 	_well = lane.get_baked_length()
 	lane.add_point(MEETING)
 	_end = lane.get_baked_length()
-	threatened.connect(func(): report(lane.sample_baked(_along)))
+	threatened.connect(func(): report(position if night and night.along > 0 else lane.sample_baked(_along)))
 	ai.register(&"report", func(): return 100.0, _seek_guard, func(): return _report > 0)
 	ai.register(&"shelter", func(): return 90.0, _shelter, func(): return guard.alarm > 0)
 	ai.register(&"investigate", func(): return 60.0, _search, func(): return _listen > 0)
@@ -87,13 +90,13 @@ func step(delta: float, hour: float, visit: bool, chat: bool, reply: bool, cente
 	gait.resting = false
 	var routine := not changed and _report <= 0.0 and _listen <= 0.0 and guard.alarm <= 0.0 \
 			and not chat and ai.current in [&"work", &"visit", &"rest", &"meal"]
-	if lod.begin(delta, center, not routine):
+	if lod.begin(delta, center, not routine, null, ActorLOD.Mode.ACTIVE):
 		lod.decide(ai, delta)
 	else:
 		ai.execute(delta)
 	sign.text = _caption
 	encounter.visible = not gait.resting
-	animate(delta, before, false, 0.0)
+	animate(delta, before, gait.resting, 0.0)
 
 
 func _face(offset: Vector3, delta: float) -> void:
@@ -104,6 +107,9 @@ func _face(offset: Vector3, delta: float) -> void:
 func _go(stop: float, delta: float, urgent := false) -> bool:
 	if not recoil.is_zero_approx():
 		travel.cancel()
+		return false
+	if night and night.along > 0.0:
+		night.advance(self, delta, false, 2.65)
 		return false
 	var distance := absf(stop - _along)
 	var speed := 2.65 if urgent else 1.58
@@ -165,7 +171,10 @@ func _meal(delta: float) -> void:
 
 
 func _rest(delta: float) -> void:
-	if _go(0.0, delta):
-		_face(Vector3.LEFT, delta)
+	if not night or (night.along == 0.0 and not _go(_well, delta)):
+		return
+	night.advance(self, delta, true, 2.65)
+	if night.asleep:
+		sleeping_pose = night.bed
 		gait.resting = true
 		_caption = tr("Zzz")

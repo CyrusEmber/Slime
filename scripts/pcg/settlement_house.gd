@@ -69,6 +69,7 @@ func assemble(plan: Room, lot: String, seed_value: int, tint: Color, side: int) 
 			door = Vector2(1.99, 2.11)
 		"hall":
 			door = Vector2(2.0, 2.67)
+	_room_size = Vector3(room.width, room.height, room.depth)
 	_floor()
 	for face in 4:
 		var turn := Basis(Vector3.UP, face * PI / 2)
@@ -116,6 +117,7 @@ func _elevation(face: int, span: float, h: float) -> void:
 	if blank and style in ["wing", "hall"]:
 		# Shared jambs line up at z = -12.83 in capital metres.
 		var center := (0.48 if style == "hall" else -0.53) * (1 if face == 1 else -1)
+		_opening(Vector2(center, 1.105), Vector2(1.6, 2.21))
 		_panel(-half, center - 0.8, 0, belt)
 		_panel(center + 0.8, half, 0, belt)
 		_panel(center - 0.8, center + 0.8, 2.21, belt)
@@ -127,6 +129,7 @@ func _elevation(face: int, span: float, h: float) -> void:
 	elif style == "kitchen" and face == 1:
 		# Water crawls below the wall-mounted pantry. The site owns its shelves.
 		var gap := Room.PANTRY_GAP
+		_opening(Vector2(0, gap.y / 2), gap)
 		for side: int in [-1, 1]:
 			var edge := side * gap.x / 2
 			_panel(minf(edge, half*side), maxf(edge, half*side), 0, h)
@@ -183,6 +186,7 @@ func _elevation(face: int, span: float, h: float) -> void:
 
 
 func _entrance(span: float, h: float) -> void:
+	_opening(Vector2(0, door.y / 2), door)
 	var available := (span - door.x) / 2
 	var offset := (span + door.x) / 4
 	match style:
@@ -294,6 +298,7 @@ func _strip(left: float, right: float, low: float, high: float, centers: Array, 
 		_panel(a, b, low, y - size.y/2)
 		_panel(a, b, y + size.y/2, high)
 		var opening := Vector2.ONE if light == "rose_light" else LIGHT
+		_opening(Vector2(x, y), size)
 		var scale := size / opening
 		add(light, Vector3(x, y, 0), Vector3(scale.x, scale.y, 1), render if light == "rose_light" else accent)
 		start = b

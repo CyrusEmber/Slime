@@ -30,7 +30,7 @@ func _init(route: Node3D) -> void:
 			_camps[_key(node.global_position)] = node
 	for plot in crops.plots:
 		if not plot.cultivated:
-			_plots[plot.id + _key(plot.at)] = plot
+			_plots[plot.identity] = plot
 	if family.kingdom:
 		_smithy = family.kingdom.get_node_or_null("Smithy")
 		_depths = family.kingdom.encounters
@@ -75,7 +75,7 @@ func capture() -> Dictionary:
 		loose.append(row)
 	var plots := {}
 	for key in _plots:
-		var plot: Dictionary = _plots[key]
+		var plot: RefCounted = _plots[key]
 		var items := []
 		for item in plot.items:
 			if is_instance_valid(item) and item.freeze and index.has(item):
@@ -96,7 +96,8 @@ func capture() -> Dictionary:
 		if is_instance_valid(item) and index.has(item):
 			meals.append(index[item])
 	return {
-		"loose": loose, "plots": plots, "quota": crops.quotas.map(func(q): return q.wait),
+		"loose": loose, "outdoor_wood": true, "plots": plots, "quota": crops.quotas.map(func(q): return q.wait),
+		"branches": course.tree_impacts.remaining(),
 		"visited": bag.visited.keys(), "opening": island.opening.responded,
 		"weather": Weather.capture(island.weather), "camps": camps, "sites": _sites(index),
 		"look": [course.camera._orbit_yaw, course.camera._orbit_pitch],
@@ -108,8 +109,12 @@ func capture() -> Dictionary:
 
 func _sites(index: Dictionary) -> Dictionary:
 	var sites := {}
-	for id in _places:
-		var host: Node = _places[id]
+	var region: Node = island.valley_region
+	if not region:
+		return sites
+	for site in region.places:
+		var id := str(site)
+		var host: Node = region.places[site]
 		var mill := host.get_node_or_null("Threshing")
 		var craft := host.get_node_or_null("Workshop")
 		if mill:
@@ -122,6 +127,24 @@ func _sites(index: Dictionary) -> Dictionary:
 		elif craft:
 			sites[id] = {"kind": craft.kind, "progress": craft.progress, "remaining": craft.remaining,
 					"away": craft.away, "spent": craft.spent, "item": index.get(craft.reward, -1)}
+	# Worker nodes can leave the scene even between save and restore. Use the
+	# same schema and the same loose-item row table as a resident worker.
+	if region.production:
+		for site in region.production._pending:
+			var job: RefCounted = region.production.detached(site)
+			if not job:
+				continue
+			var state: Dictionary = job.state
+			if job.kind == "mill":
+				var stock := {}
+				for kind in state.stock:
+					var pair: Array = state.stock[kind]
+					stock[kind] = [index.get(pair[0], -1), pair[1]]
+				sites[str(site)] = {"kind": "mill", "stock": stock, "travel": state.travel,
+						"rest": state.rest, "grinding": job.left, "item": index.get(state.harvest, -1)}
+			else:
+				sites[str(site)] = {"kind": job.kind, "progress": state.progress, "remaining": job.left,
+						"away": state.away, "spent": state.spent, "item": index.get(job.item, -1)}
 	return sites
 
 
@@ -141,6 +164,7 @@ static func _index(value: Variant, size: int, optional := false) -> bool:
 
 func valid(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("loose") is Array or not data.get("plots") is Dictionary \
+			or not data.get("outdoor_wood", false) is bool \
 			or not data.get("sites") is Dictionary or not data.get("camps") is Dictionary \
 			or not data.get("visited") is Array or not data.get("opening") is bool \
 			or not data.get("drain") is bool or not data.get("meals") is Array \
@@ -148,6 +172,11 @@ func valid(data: Variant) -> bool:
 			or not _numbers(data.get("look"), 2) or not _numbers(data.get("checkpoint"), 3) \
 			or not _numbers(data.get("quota"), crops.quotas.size()) or not Weather.valid(island.weather, data.get("weather")):
 		return false
+	if not data.get("branches", {}) is Dictionary:
+		return false
+	for key in data.get("branches", {}):
+		if not key is String or not _numbers([data.branches[key]], 1) or data.branches[key] < 0:
+			return false
 	for key in data.visited:
 		if not key is String:
 			return false
@@ -218,12 +247,13 @@ func restore(data: Dictionary) -> void:
 	course.camera._orbit_yaw = data.look[0]
 	course.camera._orbit_pitch = data.look[1]
 	island.opening.responded = data.opening
+	course.tree_impacts.restore(data.get("branches", {}))
 	for key in data.visited:
 		bag.visited[key] = true
 	Weather.restore(island.weather, data.weather)
-	var loose := _restore_loose(data.loose)
+	var loose := _restore_loose(data.loose, not data.get("outdoor_wood", false))
 	for key in _plots:
-		var plot: Dictionary = _plots[key]
+		var plot: RefCounted = _plots[key]
 		plot.items.clear()
 		var row: Dictionary = data.plots.get(key, {"items": [], "wait": 0.0})
 		for i in row.items:
@@ -231,7 +261,7 @@ func restore(data: Dictionary) -> void:
 		plot.duration = plot.period
 		plot.wait = row.wait
 		crops._show_harvest(plot)
-		crops._update(plot, 0.0)
+		crops._restore(plot)
 	for i in crops.quotas.size():
 		crops.quotas[i].wait = data.quota[i]
 	for i in data.meals:
@@ -254,12 +284,13 @@ func restore(data: Dictionary) -> void:
 			_restore_camp(_camps[key], data.camps[key])
 
 
-func _restore_loose(rows: Array) -> Array:
+func _restore_loose(rows: Array, keep_new_wood: bool) -> Array:
 	var skip := _excluded()
 	# Reuse generated pickups by kind. Keep dedicated home and kiln objects intact.
 	var pool := {}
 	for item in bag.loose.duplicate():
-		if skip.has(item):
+		# Earlier saves have no outdoor supply. Retain the generated pieces once.
+		if skip.has(item) or (keep_new_wood and item.has_meta(&"outdoor_wood")):
 			continue
 		bag.loose.erase(item)
 		if not pool.has(item.kind):
@@ -304,11 +335,20 @@ func _restore_camp(camp: Node, row: Dictionary) -> void:
 
 
 func _restore_sites(sites: Dictionary, loose: Array) -> void:
+	var region: Node = island.valley_region
+	if not region:
+		return
 	for id in sites:
-		if not _places.has(id):
+		if not id is String or not id.is_valid_int() or str(int(id)) != id:
 			continue
-		var host: Node = _places[id]
+		var site := int(id)
 		var row: Dictionary = sites[id]
+		if region.production and region.production.detached(site):
+			region.production.restore_detached(site, row, loose)
+			continue
+		if not region.places.has(site):
+			continue
+		var host: Node = region.places[site]
 		var item: Node = loose[int(row.item)] if row.item >= 0 else null
 		var mill := host.get_node_or_null("Threshing")
 		var craft := host.get_node_or_null("Workshop")

@@ -62,6 +62,8 @@ func _run() -> void:
 		for fps in [30, 60]:
 			_beach(slope, fps, false)
 			_beach(slope, fps, true)
+	# An incident trough alone must not extract water from a closed shelf.
+	_beach(0.2, 60, false, true)
 	_beach(0.2, 60, true, true)
 	_channel()
 	_check_tile_reset()
@@ -118,6 +120,33 @@ func _check_tile_reset() -> void:
 	rd.free_rid(source)
 
 
+func _check_mainland_flow(adapter: Adapter) -> void:
+	adapter.solver.prepare_flow(adapter.incoming)
+	_sync()
+	var data := rd.texture_get_data(adapter.solver.flow, 0).to_float32_array()
+	if data.size() < SIDE * SIDE * 4:
+		push_error("Missing mainland flow layer")
+		failed = true
+		return
+	var peak := 0.0
+	for x in range(1, SIDE - 1):
+		var i := 4 * (SIDE / 2 * SIDE + x)
+		var flow := Vector2(data[i + 1], data[i + 2])
+		# The published components live on the east and north faces. A
+		# shoreline face can still carry water from its wet neighbour.
+		var dry_x := data[i] < 0.001 and data[i + 4] < 0.001
+		var dry_z := data[i] < 0.001 and data[i + 4 * SIDE] < 0.001
+		if not flow.is_finite() or (dry_x and flow.x != 0.0) or (dry_z and flow.y != 0.0):
+			push_error("Invalid or dry-face current at column %d" % x)
+			failed = true
+			return
+		peak = maxf(peak, flow.length())
+	print("MAINLAND peak current=", peak)
+	if peak <= 0.0:
+		push_error("Missing current during mainland run-up and drainage")
+		failed = true
+
+
 func _beach(slope: float, fps: int, forced: bool, mainland := false) -> void:
 	var adapter := Adapter.new()
 	adapter.solver.track_balance = true
@@ -159,6 +188,8 @@ func _beach(slope: float, fps: int, forced: bool, mainland := false) -> void:
 			break
 		if metrics.front > before:
 			peak_front_time = duration
+		if mainland and forced and block in [1, 19]:
+			_check_mainland_flow(adapter)
 		if block == 19:
 			var flags := rd.buffer_get_data(solver._activity).to_int32_array()
 			var tiles := (SIDE / 8) * (SIDE / 8)
@@ -174,6 +205,15 @@ func _beach(slope: float, fps: int, forced: bool, mainland := false) -> void:
 				break
 			for x in SIDE:
 				var i := 4 * (SIDE / 2 * SIDE + x)
+				# The rendered trough must follow the wet gauge used by _observe.
+				if mainland and forced and x == SIDE / 2 - 8:
+					print("MAINLAND trough gauge=", metrics.trace.back(), " surface=", display[i])
+					if display[i] >= 0.0 or display[i] <= pixels[x].x:
+						push_error("Expected a submerged gauge with surface below still water")
+						failed = true
+				if mainland and display[i] < -2.0:
+					push_error("Empty height escaped into the surface at column %d" % x)
+					failed = true
 				if not is_finite(display[i]) or not is_equal_approx(display[i + 1], pixels[x].x + 2.0) \
 						or display[i + 2] != 0 or display[i + 3] != raw[i + 3]:
 					push_error("Invalid beach output at column %d" % x)
@@ -183,7 +223,7 @@ func _beach(slope: float, fps: int, forced: bool, mainland := false) -> void:
 	var budget := Vector4.ZERO
 	for i in range(0, ledger.size(), 4):
 		budget += Vector4(ledger[i],ledger[i+1],ledger[i+2],ledger[i+3]) * DX * DX
-	if mainland:
+	if mainland and forced:
 		var trace: Array = metrics.trace
 		if trace.is_empty() or trace.max() <= 0.0 or trace.back() >= 0.0:
 			push_error("Expected mainland run-up followed by a trough below still water")
@@ -197,6 +237,7 @@ func _beach(slope: float, fps: int, forced: bool, mainland := false) -> void:
 	if steps != (1200 if forced else 400) or not budget.is_finite():
 		failed = true
 	if not forced and (metrics.drift >= 0.0001 or metrics.speed >= 0.0001 or budget != Vector4.ZERO):
+		push_error("Closed shelf moved without a positive incident wave")
 		failed = true
 	if forced and metrics.front <= 0.0:
 		failed = true

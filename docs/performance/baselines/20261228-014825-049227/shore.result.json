@@ -1,0 +1,68 @@
+{
+  "time": "2026-12-28T01:48:25+08:00",
+  "commit": "b548e986ea5dda642fd6da35fab991b4141ee1a1",
+  "dirty": true,
+  "case": "shore",
+  "baseline": true,
+  "id": "20261228-014825-049227",
+  "machine": "e9f680fb1e377e9daac2",
+  "env": [
+    "Godot Engine v4.7.2.stable.mono.custom_build.ed1daf0bf (2026-08-17 01:18:38 UTC)",
+    "Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5070",
+    [
+      3840,
+      2160
+    ],
+    "13th Gen Intel(R) Core(TM) i9-13900KF"
+  ],
+  "samples": [
+    {
+      "帧 P50": 13.59,
+      "帧 P95": 20.06,
+      "帧 P99": 21.81,
+      "GPU 均值": 11.5,
+      "valley chia0 P95": 20.32,
+      "valley chia1 P95": 20.06,
+      "valley chia2 P95": 19.87,
+      "显存峰值 MiB": 2100.279,
+      "末帧纹理 MiB": 1601.083,
+      "末帧缓冲区 MiB": 470.103
+    },
+    {
+      "帧 P50": 13.75,
+      "帧 P95": 19.93,
+      "帧 P99": 21.21,
+      "GPU 均值": 11.64,
+      "valley chia0 P95": 19.93,
+      "valley chia1 P95": 20.82,
+      "valley chia2 P95": 19.46,
+      "显存峰值 MiB": 2100.279,
+      "末帧纹理 MiB": 1601.083,
+      "末帧缓冲区 MiB": 470.103
+    },
+    {
+      "帧 P50": 13.63,
+      "帧 P95": 19.98,
+      "帧 P99": 21.31,
+      "GPU 均值": 11.53,
+      "valley chia0 P95": 19.65,
+      "valley chia1 P95": 20.19,
+      "valley chia2 P95": 19.98,
+      "显存峰值 MiB": 2100.279,
+      "末帧纹理 MiB": 1601.083,
+      "末帧缓冲区 MiB": 470.118
+    }
+  ],
+  "values": {
+    "帧 P50": 13.63,
+    "帧 P95": 19.98,
+    "帧 P99": 21.31,
+    "GPU 均值": 11.53,
+    "valley chia0 P95": 19.93,
+    "valley chia1 P95": 20.19,
+    "valley chia2 P95": 19.87,
+    "显存峰值 MiB": 2100.279,
+    "末帧纹理 MiB": 1601.083,
+    "末帧缓冲区 MiB": 470.103
+  }
+}

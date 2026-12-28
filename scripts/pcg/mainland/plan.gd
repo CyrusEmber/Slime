@@ -2,18 +2,25 @@ extends RefCounted
 
 const PROVIDER := "res://scripts/pcg/ember/ember_landmarks.gd"
 const Field := preload("res://scripts/pcg/valley_field.gd")
+const Routes := preload("res://scripts/pcg/valley_routes.gd")
+const Hinterland := preload("res://scripts/pcg/mainland/hinterland.gd")
 const TYPES := ["chapel", "cathedral", "cave"]
 const CAVE_HALF := Vector2(12, 15)
 const ATTEMPTS := 2048
+const COAST_TRIALS := 24000
+const COAST_DEPTH := int(Field.SOURCE_Z) - 26
+const COAST_SURVEY := COAST_TRIALS + Field.WIDTH * COAST_DEPTH
 const NEAR_CLEARANCE := 90
 
 var provider: Script
 var accepted := {}
+var island_bay := false
 var error := ""
 var profile := {}
 var churches: Array[Dictionary] = []
 var lots: Array[Dictionary] = []
 var canopy_clearance: Array[Rect2] = []
+var hinterland: Hinterland
 var cave := {}
 var rejected := {}
 var _seed: int
@@ -37,6 +44,11 @@ func resolve_provider(terrain: int) -> bool:
 	return true
 
 
+## Legacy landmark providers do not extend the valley beyond its island.
+func uses_hinterland() -> bool:
+	return not provider or provider.has_method("describe_mainland")
+
+
 func survey(world: RefCounted, plan: RefCounted) -> bool:
 	var capitals := []
 	for building: Dictionary in plan.buildings:
@@ -45,7 +57,13 @@ func survey(world: RefCounted, plan: RefCounted) -> bool:
 	if capitals.size() != 1:
 		return _fail("capital", "expected one full-size kingdom")
 	var capital: Dictionary = capitals[0]
-	var description: Variant = provider.call("describe", capital.duplicate(true))
+	var description: Variant
+	if uses_hinterland():
+		hinterland = Hinterland.new()
+		hinterland.generate(world.stream("mainland/rings"), world.field)
+		description = provider.call("describe_mainland", capital.duplicate(true), hinterland.center)
+	else:
+		description = provider.call("describe", capital.duplicate(true))
 	if not description is Dictionary:
 		return _fail("capital", "missing v1 descriptor")
 	profile = description
@@ -70,14 +88,19 @@ func survey(world: RefCounted, plan: RefCounted) -> bool:
 			if not half.is_finite() or half.x <= 0 or half.y <= 0 or half.length() > Field.WIDTH or not door.is_finite() \
 					or absf(door.x) > half.x or door.z <= 0 or door.z > half.y + 0.01 or absf(door.y) > 0.1:
 				return _fail(kind, "invalid v1 door or lot")
-		var site := _choose(world, plan, kind, half, door, capital.center)
+		var site := _choose(world, plan, kind, half, door, profile.get("rings", capital.center))
 		if site.is_empty():
 			return _fail(kind, "survey exhausted %s" % str(rejected))
 		lots.append(site)
-		world.field.grade_site(site.bounds.get_center(), site.bounds.size * 0.5, site.frame.origin.y, 6.0, 0.46)
+		if kind == "cave" and profile.has("rings"):
+			site.buried = true
+			_grade_exit(world.field, site)
+		else:
+			world.field.grade_site(site.bounds.get_center(), site.bounds.size * 0.5, site.frame.origin.y, 6.0, 0.46)
 		if kind == "cave":
 			cave = site
-			world.field.cut_nest(site.frame)
+			if not site.get("buried", false):
+				world.field.cut_nest(site.frame)
 		else:
 			churches.append({"kind": kind, "frame": site.frame, "seed": site.seed, "id": -site.id})
 	return true
@@ -94,11 +117,27 @@ func _choose(world: RefCounted, plan: RefCounted, kind: String, half: Vector2, d
 	var id := trial_id(kind)
 	var detail: int = world.stream("mainland/detail/" + kind).randi()
 	rejected[kind] = {}
-	for attempt in ATTEMPTS:
+	var hillside := kind == "cave" and profile.has("rings")
+	var isolated := PackedVector2Array()
+	for attempt in (ATTEMPTS * 60 if hillside else ATTEMPTS):
 		var p := (Field.RECT.position + Field.RECT.size * Vector2(rng.randf(), rng.randf())).round()
+		if hillside and attempt >= COAST_TRIALS and attempt < COAST_SURVEY:
+			# Exhaust the narrow coastal strip once before falling back to
+			# inland sites. Sparse random draws can miss a viable saddle.
+			var index := attempt - COAST_TRIALS
+			p = Field.ORIGIN + Vector2(index % Field.WIDTH, 1 + floori(float(index) / Field.WIDTH))
 		var y := field.height(p)
 		var origin := Vector3(p.x, y, p.y)
-		if y < field.water_level + 0.55 or y > field.water_level + (2.0 if kind == "cave" else 8.0):
+		if hillside:
+			# Prefer the seaward side of the watershed, farthest from the
+			# inland capital. Keep the original survey for constrained drafts.
+			if attempt < COAST_SURVEY and (p.y > COAST_DEPTH or field.ocean_margin(p) > 38):
+				continue
+			if y < field.water_level + 6.5 or p.y > Field.WIDTH * 0.5:
+				_reject(kind, "shallow cover")
+				continue
+			origin.y = field.water_level + 2.35
+		elif y < field.water_level + 0.55 or y > field.water_level + (2.0 if kind == "cave" else 8.0):
 			_reject(kind, "elevation")
 			continue
 		if kind == "cave":
@@ -114,7 +153,7 @@ func _choose(world: RefCounted, plan: RefCounted, kind: String, half: Vector2, d
 		var solid := Rect2(p - size, size * 2)
 		var outward := Vector2(front.x, front.z)
 		var threshold := Vector2(edge.x, edge.z)
-		var approach := threshold + outward * 4
+		var approach := threshold + outward * (7 if hillside else 4)
 		while solid.grow(3.0).has_point(approach):
 			approach += outward * 2
 		var bounds := solid.expand(approach).grow(2.0)
@@ -122,15 +161,55 @@ func _choose(world: RefCounted, plan: RefCounted, kind: String, half: Vector2, d
 				or lots.any(func(other): return bounds.grow(10).intersects(other.bounds)):
 			_reject(kind, "reservation")
 			continue
-		if not field.dry_lot(bounds) or not _level(field, bounds, y):
+		if hillside:
+			# A narrow spit beside the source lake can be dry on the axis
+			# but leave no room to connect the fork to the road network.
+			var verge := 7.0 if attempt < COAST_TRIALS else 4.0
+			if attempt < COAST_SURVEY and not field.dry_lot(Rect2(approach, Vector2.ZERO).grow(verge)):
+				continue
+			var rise := field.height(approach) - field.water_level
+			if field.height(approach + outward * 5) <= field.water_level + 0.65 or rise < 0.9 or rise > 4.2 \
+					or field.height(threshold) > field.water_level + 5.5 or not _sheltered(field, frame):
+				_reject(kind, "hillside")
+				continue
+		elif not field.dry_lot(bounds) or not _level(field, bounds, y):
 			_reject(kind, "water or relief")
 			continue
 		if kind == "cave" and not _vista(field, edge, city, world.sites + plan.buildings):
 			_reject(kind, "sightline")
 			continue
-		return {"id": id, "kind": kind, "seed": detail, "frame": frame, "bounds": bounds,
+		var candidate := {"id": id, "kind": kind, "seed": detail, "frame": frame, "bounds": bounds,
 				"solid": solid, "door": threshold, "at": approach, "attempt": attempt}
+		if hillside:
+			var nearby := false
+			for failed in isolated:
+				if failed.distance_squared_to(approach) < 36:
+					nearby = true
+					break
+			if nearby:
+				continue
+			if not _connected(world, plan, candidate):
+				isolated.append(approach)
+				_reject(kind, "isolated shore")
+				continue
+		return candidate
 	return {}
+
+
+static func _grade_exit(field: Field, site: Dictionary) -> void:
+	var apron := Rect2(site.at, Vector2.ZERO).expand(site.door).grow(5)
+	field.grade_site(apron.get_center(), apron.size * 0.5, site.frame.origin.y, 7.0)
+	field.cut_nest(site.frame, true)
+
+
+func _connected(world: RefCounted, plan: RefCounted, candidate: Dictionary) -> bool:
+	var trial: Field = world.field.for_survey()
+	trial.heights = world.field.heights.duplicate()
+	_grade_exit(trial, candidate)
+	var places: Array[Dictionary] = world.sites.duplicate()
+	places.append_array(lots)
+	places.append(candidate)
+	return Routes.new().reaches_fork(trial, places, plan.buildings, candidate.at)
 
 
 func _reject(kind: String, reason: String) -> void:
@@ -145,23 +224,49 @@ static func _level(field: Field, bounds: Rect2, y: float) -> bool:
 	return true
 
 
+static func _sheltered(field: Field, frame: Transform3D) -> bool:
+	for x in [-10, -5, 0, 5, 10]:
+		for z in [-4, 0, 6, 13]:
+			var point := frame * Vector3(x, 0, z)
+			if field.height(Vector2(point.x, point.z)) < field.water_level + 5.65:
+				return false
+	return true
+
+
 func _vista(field: Field, lip: Vector3, city: Vector3, places: Array) -> bool:
 	var eye := lip + Vector3.UP * 1.5
-	var target: Vector3 = profile.corona_center
-	var distance := eye.distance_to(target)
-	if distance < profile.corona_radius or atan2(target.y - eye.y, Vector2(target.x - eye.x, target.z - eye.z).length()) \
-			+ asin(profile.corona_radius / distance) > deg_to_rad(24.0):
-		return false
-	for point: Vector3 in [target - Vector3.UP * profile.corona_radius, profile.skyline[0]]:
+	var targets := PackedVector3Array([profile.skyline[0]])
+	if hinterland:
+		# At dusk the moving disc shares the tower bearing. Its lower limb
+		# must clear the cathedral, so the tower controls terrain clearance.
+		var offset := targets[0] - eye
+		var elevation := atan2(offset.y, Vector2(offset.x, offset.z).length())
+		if elevation >= deg_to_rad(21.0 - preload("res://scripts/pcg/ember/ember_effects.gd").ANGULAR_RADIUS):
+			return false
+	else:
+		var target: Vector3 = profile.corona_center
+		var distance := eye.distance_to(target)
+		if distance < profile.corona_radius or atan2(target.y - eye.y, Vector2(target.x - eye.x, target.z - eye.z).length()) \
+				+ asin(profile.corona_radius / distance) > deg_to_rad(24.0):
+			return false
+		targets.append(target - Vector3.UP * profile.corona_radius)
+	for point: Vector3 in targets:
 		for i in range(1, ceili(eye.distance_to(point))):
 			var sample := eye.move_toward(point, i)
 			var at := Vector2(sample.x, sample.z)
+			if hinterland and at.y >= Hinterland.START:
+				if hinterland.height(at) >= sample.y - 0.4:
+					return false
+				continue
+			# The graded apron replaces the first metres beyond the lip.
+			if hinterland and i <= 10:
+				continue
 			if field.height(at) >= sample.y - 0.4:
 				return false
 			# A ray can just miss a tower or a roof, yet still lose the city
 			# outline behind a settlement. Reserve its projected width too.
 			for place: Dictionary in places:
-				if place.get("full_size", false) or place.kind == "ruins":
+				if place.get("full_size", false) or place.kind == "ruins" or (hinterland and sample.y > field.water_level + 30):
 					continue
 				var margin := lerpf(2.0, 12.0, minf(1, i / eye.distance_to(point)))
 				if place.bounds.grow(margin).has_point(at):
@@ -218,6 +323,15 @@ func connect_lots(world: RefCounted) -> bool:
 func obscures_capital(pose: Transform3D, crown: AABB) -> bool:
 	var local := _view_from_lip * pose
 	var distance := -_roofline.position.z
+	if hinterland:
+		# Preserve the inner terraces under the crossing, including crowns
+		# rooted outside the narrow reservation beside the road.
+		var bounds := local * crown
+		var spread := maxf(0, -bounds.position.z) / distance
+		var half_width := 3.5 + spread * 300.0
+		return bounds.position.z < 0 and bounds.end.z > -distance \
+				and bounds.end.y >= maxf(0, -bounds.end.z) * 0.025 \
+				and bounds.end.x >= -half_width and bounds.position.x <= half_width
 	if -local.origin.z < NEAR_CLEARANCE or -local.origin.z >= distance:
 		return false
 	var box := local * crown

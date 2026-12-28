@@ -10,7 +10,7 @@ func _ready() -> void:
 	if material == null or slime.mesh == null or slime.mesh.get_surface_count() == 0:
 		set_physics_process(false)
 		return
-	var vertices: PackedVector3Array = slime.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var vertices: PackedVector3Array = slime.initial_surface()[Mesh.ARRAY_VERTEX]
 	for position in vertices:
 		radius = maxf(radius, position.length())
 	material.set_shader_parameter("body_radius", radius)

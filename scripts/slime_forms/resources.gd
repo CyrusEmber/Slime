@@ -7,6 +7,9 @@ signal swallowed(at: Vector3, digested: bool)
 signal injured
 signal died
 
+const Schedule := preload("res://scripts/activity/schedule.gd")
+const Queries := preload("res://scripts/activity/physics_batch.gd")
+const Spatial := preload("res://scripts/activity/spatial_index.gd")
 const CargoPhysics := preload("res://scripts/slime_forms/cargo_physics.gd")
 const CargoView := preload("res://scripts/slime_forms/cargo_view.gd")
 const ItemTable := preload("res://scripts/slime_forms/item_table.gd")
@@ -20,7 +23,7 @@ const PICK_SOUNDS := {
 	"grain": "pick_grain", "chia_seed": "pick_grain",
 	"oats": "pick_grain", "oatcake": "pick_grain", "mill_amber": "pick_stone",
 	"mushroom": "pick_fungus", "mycelium": "pick_fungus",
-	"stone": "pick_stone", "clay": "pick_clay",
+	"stone": "pick_stone", "clay": "pick_clay", "wood": "pick_grain",
 	"pine_resin": "pick_grain", "glazed_ring": "pick_clay", "native_copper": "pick_stone",
 	"river_pearl": "pick_stone", "lock_token": "pick_stone",
 }
@@ -30,8 +33,8 @@ const RECIPE_SOUNDS := {
 
 class Pickup extends RigidBody3D:
 	const CELL_SIZE := 4.0
-	var _cells: Dictionary
-	var _cell := Vector2i.MAX
+	var _index: Spatial
+	var handle := 0
 
 	var kind: String
 	var cultivated := false
@@ -50,45 +53,36 @@ class Pickup extends RigidBody3D:
 	var displaced: float
 	var color: Color
 	var motion: RefCounted
-	var water_motion: RefCounted
+	var water_motion: RigidWater
 	var wet_time := 0.0
 
-	static func cell_for(at: Vector3) -> Vector2i:
-		return Vector2i(floori(at.x / CELL_SIZE), floori(at.z / CELL_SIZE))
-
-	func track(cells: Dictionary) -> void:
-		_cells = cells
+	func track(index: Spatial) -> void:
+		_index = index
+		handle = index.insert(self, position, radius)
 		set_notify_local_transform(true)
-		_relocate()
 
 	func _notification(what: int) -> void:
-		if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and _cell != Vector2i.MAX:
-			_relocate()
-
-	func _relocate() -> void:
-		var next := cell_for(position)
-		if next == _cell:
-			return
-		_unlink()
-		_cell = next
-		if not _cells.has(next):
-			_cells[next] = {}
-		_cells[next][self] = true
-
-	func _unlink() -> void:
-		if _cell != Vector2i.MAX:
-			_cells[_cell].erase(self)
-			if _cells[_cell].is_empty():
-				_cells.erase(_cell)
-			_cell = Vector2i.MAX
+		if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and handle:
+			_index.relocate(handle, position)
 
 	func _exit_tree() -> void:
-		_unlink()
+		if water_motion:
+			water_motion.clear_rest()
+		if handle:
+			_index.remove(handle)
+			handle = 0
 
 var oil_reaction: OilReaction
 var outing: RefCounted
+var colony: Node3D
 var _body_frame := -1
-var hydrate: Dictionary = {}
+var _dry := RigidWater.DryPickups.new()
+var hydrate: Dictionary = {}:
+	set(value):
+		hydrate = value
+		_dry.samples.clear()
+		for item in loose:
+			_set_water_policy(item)
 var eat_target: Pickup
 var _target_carried := false
 var terrain: Node3D
@@ -97,25 +91,55 @@ var settings: Dictionary
 var carried: Array[Pickup] = []
 var space_bag: Array[Pickup] = []
 var loose: Array[Pickup] = []
-var _pickup_cells := {}
+var environment := preload("res://scripts/activity/environment.gd").new()
+const Activity := preload("res://scripts/activity/runtime.gd")
+var _activity: Activity
+var _pickup_index := Spatial.new(Pickup.CELL_SIZE)
+var _candidates := PackedInt64Array()
+var _sample_items: Array[Pickup] = []
+# Indices into this sample, never dense spatial rows (which can swap on removal).
+var _in_reach := PackedInt32Array()
+var _in_light := PackedInt32Array()
+var _distances := PackedFloat64Array()
+var _light_distances := PackedFloat64Array()
+var _sample_center := Vector3.INF
+var _sample_transform: Transform3D
+var _sample_revision := -1
+var _sample_reach := -1.0
+var _sample_tick := -1
 var water: Dictionary
 var show_backpack := false
 var in_settlement := false
 var visited := {}
+var discover_buildings: Callable
+var pickup_hint := preload("res://scripts/slime_forms/pickup_prompt.gd").new()
+var pickup_card := preload("res://scripts/slime_forms/pickup_card.gd").new()
+var _pickup_light := preload("res://scripts/slime_forms/pickup_light.gd").new()
 var processing: RefCounted
 var food_override := ""
 var _damage := FallDamage.new()
+var kilns: Array[Node3D] = []
+var resonance: Node3D
 var guard: Node
 var feedback := preload("res://scripts/slime_forms/hit_feedback.gd").new()
 var _revive: Timer
 var _cargo_material: ShaderMaterial
+var _pulse: Tween
+var _release_count := 0
 var _meshes: Dictionary = {}
 
 
 func setup(owner_player: Node3D, water_config: Dictionary, items := {}) -> void:
+	_activity = Activity.find(self) as Activity
 	add_child(feedback)
+	var prompts := CanvasLayer.new()
+	prompts.layer = 1
+	add_child(prompts)
+	prompts.add_child(pickup_hint)
+	prompts.add_child(pickup_card)
 	player = owner_player
 	water = water_config
+	_pickup_light.water_level = water.get("level", -INF)
 	settings = JSON.parse_string(FileAccess.get_file_as_string(SettingsPath))
 	settings.types = ItemTable.course_items() if items.is_empty() else items
 	if items.has("oil_fruit"):
@@ -169,19 +193,27 @@ func add_item(kind: String, at: Vector3) -> Pickup:
 	item.cargo_tile = visual.mesh.get_meta("cargo_tile", 0)
 	# The low piles are only a few centimetres high. Avoid redrawing every kernel
 	# and filament into each shadow cascade. They still receive terrain shadows.
-	if item.cargo_tile > 0:
+	if item.cargo_tile > 0 or item.shape == "branch":
 		item.rest_offset = maxf(0.0, item.radius - visual.mesh.get_aabb().size.y * 0.5)
 	if not is_zero_approx(item.rest_offset):
 		visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	item.add_child(visual)
-	item.tree_entered.connect(item.track.bind(_pickup_cells))
+	preload("res://scripts/environment/survival_finish.gd").mark(item, "pickup_body")
+	item.tree_entered.connect(item.track.bind(_pickup_index))
 	add_child(item)
 	if not water.is_empty():
 		item.water_motion = RigidWater.new()
 		item.water_motion.passive = true
 		item.water_motion.configure(item, collider, water, spec.buoyancy_density, 3.0, null)
+		_set_water_policy(item)
 	loose.append(item)
 	return item
+
+
+func _set_water_policy(item: Pickup) -> void:
+	if item.water_motion:
+		var exempt: bool = not is_zero_approx(item.rest_offset) or (not hydrate.is_empty() and hydrate.inputs.has(item.kind))
+		item.water_motion.dry_pickups = null if exempt else _dry
 
 
 func take_damage(amount: float) -> void:
@@ -215,34 +247,25 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("cargo_collect"):
 		if player.station and player.station.interact():
 			at_station = true
-		else:
-			collect_nearest()
+		elif not get_tree().has_group(&"open_game_menu"):
+			if colony and colony.preview:
+				colony._use_core()
+			elif _interact_nearby():
+				pickup_hint.confirm()
 	if not at_station:
 		if Input.is_action_just_pressed("cargo_release") and not carried.is_empty():
 			release_last()
 		if Input.is_action_just_pressed("cargo_eat"):
 			eat_resource()
 	var ready: Array[Pickup] = []
-	for item in loose:
-		# Fruit still attached to a plant and other fixed sockets cannot float
-		# or soak. Released items resume water queries on this same tick.
-		if item.freeze:
-			continue
-		if not is_zero_approx(item.rest_offset):
-			# Keep a released pile resting on the bottom of its rolling sphere.
-			var view := item.get_child(1) as MeshInstance3D
-			view.global_basis = Basis.IDENTITY
-			view.global_position = item.global_position - Vector3.UP * item.rest_offset
-		if item.water_motion != null and item.water_motion.pickup_touches_water():
-			item.water_motion.step(delta)
-		if not hydrate.is_empty() and hydrate.inputs.has(item.kind):
-			item.wet_time = item.wet_time + delta if _wet_seed(item) else 0.0
-			var progress := clampf(item.wet_time / hydrate.required_work, 0.0, 1.0)
-			var seed := item.get_child(1) as MeshInstance3D
-			seed.scale = Vector3.ONE * lerpf(1.0, 1.6, progress)
-			seed.global_position += Vector3.UP * item.rest_offset * progress
-			if item.wet_time + 0.000001 >= hydrate.required_work:
-				ready.append(item)
+	# Rebuild after input, so a pickup released above is processed this step.
+	var moving := _dry.select(loose)
+	var water_view := _dry.view
+	if Queries.pickups and not moving.is_empty():
+		Queries.pickups.pickup_step(loose, moving, water_view, delta, _step_pickup.bind(delta, water_view, ready))
+	else:
+		for index in moving:
+			_step_pickup(loose[index], delta, water_view, ready)
 	for seed in ready:
 		if seed in loose and not seed.is_queued_for_deletion() and _wet_seed(seed):
 			loose.erase(seed)
@@ -259,8 +282,118 @@ func _physics_process(delta: float) -> void:
 	if processing != null:
 		processing.step(delta)
 	if _cargo_material != null:
-		CargoView.draw(_cargo_material, player.body, carried, show_backpack, player.volume_ratio,
+		CargoView.draw(_cargo_material, player.body, carried, show_backpack, player.body_volume_ratio,
 				settings.cargo_sway, delta)
+	var target := _update_pickup_hint()
+	var sample := observe_environment()
+	var lights := _light_candidates(sample.center)
+	_pickup_light.step(delta, sample.center, lights, target, _light_distances)
+
+
+func _step_pickup(item: Pickup, delta: float, water_view: RigidWater.PickupBatch, ready: Array[Pickup]) -> void:
+	if not is_zero_approx(item.rest_offset):
+		# Keep a released pile resting on the bottom of its rolling sphere.
+		var view := item.get_child(1) as MeshInstance3D
+		var pose := Transform3D(Basis.IDENTITY, item.global_position - Vector3.UP * item.rest_offset)
+		if not item.sleeping or item.wet_time > 0.0 or not view.global_transform.is_equal_approx(pose):
+			view.global_transform = pose
+	if item.water_motion != null and item.water_motion.pickup_touches_water(water_view):
+		item.water_motion.step(delta, true)
+	if not hydrate.is_empty() and hydrate.inputs.has(item.kind):
+		item.wet_time = item.wet_time + delta if _wet_seed(item) else 0.0
+		var progress := clampf(item.wet_time / hydrate.required_work, 0.0, 1.0)
+		var seed := item.get_child(1) as MeshInstance3D
+		seed.scale = Vector3.ONE * lerpf(1.0, 1.6, progress)
+		seed.global_position += Vector3.UP * item.rest_offset * progress
+		if item.wet_time + 0.000001 >= hydrate.required_work:
+			ready.append(item)
+
+
+func observe_environment() -> Dictionary:
+	var body: Node3D = player.body if is_instance_valid(player) else null
+	var center: Vector3 = body.body_center() if is_instance_valid(body) else Vector3.INF
+	return environment.observe(self, body, center, water.get("level", -INF))
+
+
+## Share only geometry within the current step. Consumers must recheck loose
+## membership, interaction rules and raycasts after every ownership change.
+func _sample_pickups(center: Vector3) -> void:
+	var reach := float(settings.reach_m)
+	var tick := Engine.get_physics_frames()
+	if _sample_tick == tick and _sample_revision == _pickup_index.revision and _sample_center == center \
+			and _sample_transform == global_transform and _sample_reach == reach:
+		return
+	var meter := _activity.audit.pickups if _activity and _activity.audit else null
+	var start := Time.get_ticks_usec() if meter else 0
+	for i in _in_light:
+		var previous := _pickup_index.slot(_candidates[i])
+		if previous >= 0:
+			_pickup_index.levels[previous] = Schedule.Level.DORMANT
+			_pickup_index.due_ticks[previous] = -1
+	_sample_tick = tick
+	_sample_center = center
+	_sample_transform = global_transform
+	_sample_revision = _pickup_index.revision
+	_sample_reach = reach
+	var inverse := _sample_transform.affine_inverse()
+	var axes := inverse.basis.transposed()
+	var extent := Vector3(axes.x.length(), 0.0, axes.z.length()) * maxf(reach, _pickup_light.RANGE)
+	_pickup_index.collect(inverse * center, extent, _candidates)
+	_in_reach.clear()
+	_in_light.clear()
+	_sample_items.resize(_candidates.size())
+	_distances.resize(_candidates.size())
+	for i in _candidates.size():
+		var row := _pickup_index.slot(_candidates[i])
+		_sample_items[i] = _pickup_index.members[row]
+		var at := _sample_transform * _pickup_index.positions[row]
+		var squared := center.distance_squared_to(at)
+		_distances[i] = squared
+		if squared <= reach * reach:
+			_in_reach.append(i)
+		if squared < _pickup_light.RANGE * _pickup_light.RANGE:
+			_in_light.append(i)
+			_pickup_index.levels[row] = Schedule.Level.FULL
+			_pickup_index.due_ticks[row] = tick
+	if meter:
+		meter.schedule_us += Time.get_ticks_usec() - start
+		meter.visits += _candidates.size()
+		meter.batches += 1
+		meter.due += _in_light.size()
+
+
+func prepare_pickup_lights(landing: Vector3) -> void:
+	# Populate the first draw without advancing the pulse or sampling physics.
+	var nearby := _light_candidates(landing)
+	_pickup_light.step(0.0, landing, nearby, null, _light_distances)
+
+
+func _light_candidates(center: Vector3) -> Array[Pickup]:
+	_sample_pickups(center)
+	var nearby: Array[Pickup] = []
+	_light_distances.clear()
+	for i in _in_light:
+		var item := _sample_items[i]
+		if item in loose:
+			nearby.append(item)
+			_light_distances.append(_distances[i])
+	return nearby
+
+
+func _update_pickup_hint() -> Pickup:
+	if get_tree().has_group(&"open_game_menu") or (player.station and player.station.nearby()) \
+			or (colony and colony.preview):
+		pickup_hint.dismiss()
+		return null
+	pickup_hint.active = false
+	var item := reachable_pickup()
+	if not item:
+		return null
+	var binding := preload("res://scripts/player_bindings.gd").key_name(&"cargo_collect")
+	if not binding.is_empty():
+		pickup_hint.present(tr(item_label(item.kind)), binding,
+				item.global_position + Vector3.UP * (item.radius + 0.24))
+	return item
 
 
 func _over_water(at: Vector3) -> bool:
@@ -352,26 +485,122 @@ func _remove_inputs(items: Array) -> void:
 		item.queue_free()
 
 
+func _interact_nearby() -> bool:
+	# Return true only for pickups so facility use doesn't animate the pickup key.
+	var item := reachable_pickup()
+	if item:
+		return _collect(item)
+	if colony and colony.first_fire and colony.first_fire.use_nearby(player.body.body_center()):
+		return false
+	if is_instance_valid(resonance) and resonance.interact():
+		return false
+	var nearest: Node3D
+	var distance := INF
+	var center: Vector3 = player.body.body_center()
+	for kiln in kilns:
+		var d: float = kiln.reach_distance(center)
+		if d < distance:
+			nearest = kiln
+			distance = d
+	if colony and colony.garden.interact(distance):
+		return false
+	if nearest:
+		nearest._try_fire()
+	return false
+
+
 func collect_nearest() -> bool:
-	var item := _nearby([])
+	return _collect(_nearby([]))
+
+
+func _collect(item: Pickup) -> bool:
+	if item and item.has_meta(&"wetland_carrier"):
+		return false
 	if collect_item(item):
 		return true
-	return outing != null and outing.pickup(item)
+	if outing == null or not outing.pickup(item):
+		return false
+	if item != null:
+		_discover(item.kind)
+	return true
+
+
+func _discover(kind: String) -> void:
+	var key := "item/" + kind
+	if visited.has(key):
+		return
+	visited[key] = true
+	var buildings: Array = discover_buildings.call() if discover_buildings.is_valid() else []
+	var description: String = settings.types[kind].get("description", "")
+	if not description.is_empty() or not buildings.is_empty():
+		pickup_card.present(item_label(kind), description, buildings)
 
 
 func collect_item(item: Pickup) -> bool:
-	if item == null or not loose.has(item):
+	if item == null or not loose.has(item) or item.has_meta(&"wetland_carrier"):
 		return false
 	if not _fits(item.displaced, []):
 		return false
 	var at := item.global_position
 	var cue: String = "harvest" if item.cultivated else PICK_SOUNDS.get(item.kind, "")
+	_pickup_light.clear(item.get_child(1))
+	_absorb(item)
+	if item.has_meta(&"outdoor_wood"):
+		item.remove_meta(&"kind")
 	loose.erase(item)
 	_attach(item)
 	if not cue.is_empty():
 		Sounds.play_at(self, cue, at)
 	swallowed.emit(player.body.body_center(), false)
 	return true
+
+
+func _absorb(item: Pickup) -> void:
+	if not get_viewport().get_camera_3d():
+		return
+	var source := item.get_child(1) as MeshInstance3D
+	var ghost := MeshInstance3D.new()
+	ghost.mesh = source.mesh
+	ghost.material_override = source.material_override
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ghost)
+	var start := source.global_transform
+	ghost.global_transform = start
+	# Respawn or immediate consumption may free either node mid-flight.
+	var owner_ref: WeakRef = weakref(player.body)
+	var item_ref: WeakRef = weakref(item)
+	var flight := ghost.create_tween()
+	flight.tween_method(func(t: float):
+		var body: Node3D = owner_ref.get_ref()
+		if not body or player.body != body or item_ref.get_ref() not in carried:
+			ghost.queue_free()
+			return
+		var pos := start.origin.lerp(body.body_center(), t * t)
+		pos.y += sin(PI * t) * 0.15
+		ghost.global_transform = Transform3D(start.basis.scaled(Vector3.ONE * (1.0 - 0.88 * t * t)), pos)
+	, 0.0, 1.0, 0.23)
+	flight.tween_callback(ghost.queue_free)
+	flight.tween_callback(_rebound.bind(owner_ref, _release_count))
+
+
+func _rebound(owner_ref: WeakRef, releases_at_pickup: int) -> void:
+	# A later heavy release owns the pulse, even if this item is still carried.
+	if releases_at_pickup != _release_count:
+		return
+	var body: Node3D = owner_ref.get_ref()
+	if not is_instance_valid(body) or player.body != body or not _cargo_material:
+		return
+	_pulse_skin(0.12, 0.44)
+
+
+func _pulse_skin(amplitude: float, duration: float) -> void:
+	if _pulse and _pulse.is_valid():
+		_pulse.kill()
+	var surface := _cargo_material
+	_pulse = player.body.create_tween()
+	_pulse.tween_method(func(t: float):
+		surface.set_shader_parameter("pickup_squash", amplitude * sin(TAU * t) * (1.0 - t))
+	, 0.0, 1.0, duration)
 
 
 func _fits(displaced: float, removed: Array) -> bool:
@@ -385,9 +614,11 @@ func _fits(displaced: float, removed: Array) -> bool:
 	return total <= volume * float(settings.capacity_ratio)
 
 
-func _attach(item: Pickup) -> void:
+func _attach(item: Pickup, restoring := false) -> void:
 	_pack(item)
 	carried.append(item)
+	if not restoring:
+		_discover(item.kind)
 	CargoPhysics.attach(item, player.body, carried.size() - 1, carry_slot_limit())
 	_update_load()
 
@@ -398,13 +629,16 @@ func restore_item(row: Dictionary, on_body: bool) -> Pickup:
 	item.mill_culture = row.get("culture", false)
 	loose.erase(item)
 	if on_body:
-		_attach(item)
+		_attach(item, true)
 	else:
 		_pack(item)
 	return item
 
 
 func _pack(item: Pickup) -> void:
+	if item.water_motion:
+		item.water_motion.clear_rest()
+	_pickup_light.clear(item.get_child(1))
 	item.cultivated = false
 	item.collect_only = false
 	item.wet_time = 0.0
@@ -573,7 +807,10 @@ func eat_resource() -> bool:
 
 func reachable_pickup() -> Pickup:
 	var item := _nearby([])
-	return item if item and _fits(item.displaced, []) else null
+	if item and item.kind == "wood" and colony and colony.first_fire \
+			and colony.first_fire.prioritize_ignition(player.body.body_center()):
+		return null
+	return item if item and (_fits(item.displaced, []) or (outing and outing.can_take(item))) else null
 
 
 ## Use the same release clearance, path and velocity for a key cue and the actual spit.
@@ -611,6 +848,11 @@ func release_last() -> bool:
 	var item: Pickup = carried.pop_back()
 	_release(item, shot.at, shot.velocity)
 	_update_load()
+	if player.form_id == "primitive" and _cargo_material and get_viewport().get_camera_3d():
+		var lift: float = player.body.release_lift(item.mass)
+		if not is_zero_approx(lift):
+			_release_count += 1
+			_pulse_skin(-lift, 0.32)
 	Sounds.play_at(self, "spit", center)
 	spat.emit(item)
 	return true
@@ -622,29 +864,28 @@ func _nearby(kinds: Array) -> Pickup:
 	var distance := reach * reach
 	var center: Vector3 = player.body.body_center()
 	var space := get_world_3d().direct_space_state
-	var local := to_local(center)
-	var extent := Vector3.ONE * reach / global_basis.get_scale().abs()
-	var first := Pickup.cell_for(local - extent)
-	var last := Pickup.cell_for(local + extent)
+	_sample_pickups(center)
+	if Queries.pickups and not _in_reach.is_empty():
+		var match_index: int = Queries.pickups.nearby_pickup(space, loose, _sample_items, _in_reach,
+				_distances, kinds, center, distance, PhysicsLayers.WORLD, player.body.body_rid())
+		return loose[match_index] if match_index >= 0 else null
 	var best_index := -1
-	for z in range(first.y, last.y + 1):
-		for x in range(first.x, last.x + 1):
-			for item: Pickup in _pickup_cells.get(Vector2i(x, z), {}):
-				if item.is_queued_for_deletion() or (not kinds.is_empty() and (item.kind not in kinds or item.collect_only)):
-					continue
-				var d := center.distance_squared_to(item.global_position)
-				if d > distance:
-					continue
-				# Storage, companions and harvesters can change ownership in this tick.
-				# Preserve the original last-in-list winner at equal distance.
-				var index := loose.find(item)
-				if index < 0 or (d == distance and index < best_index):
-					continue
-				var query := PhysicsRayQueryParameters3D.create(center, item.global_position, PhysicsLayers.WORLD, [player.body.body_rid()])
-				if space.intersect_ray(query).is_empty():
-					distance = d
-					best_index = index
-					nearest = item
+	for i in _in_reach:
+		var d := _distances[i]
+		if d > distance:
+			continue
+		var item := _sample_items[i]
+		if item.is_queued_for_deletion() or (not kinds.is_empty() and (item.kind not in kinds or item.collect_only)):
+			continue
+		# Preserve the last-in-loose winner, independent of swap deletion.
+		var index := loose.find(item)
+		if index < 0 or (d == distance and index < best_index):
+			continue
+		var query := PhysicsRayQueryParameters3D.create(center, item.global_position, PhysicsLayers.WORLD, [player.body.body_rid()])
+		if space.intersect_ray(query).is_empty():
+			distance = d
+			best_index = index
+			nearest = item
 	return nearest
 
 
@@ -692,7 +933,7 @@ func respawn(fatal := false) -> void:
 		_release(item, spot, Vector3.UP + direction)
 	_damage.reset()
 	_update_load()
-	player.volume_ratio = settings.default_volume
+	player.volume_ratio = colony.settings.player_revive_volume if fatal and colony else settings.default_volume
 	player.spawn(player.form_id, player.checkpoint)
 
 

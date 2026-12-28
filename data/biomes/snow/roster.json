@@ -1,0 +1,15 @@
+{
+  "trees": {
+    "spruce": {"band": "edge", "variants": ["skirt", "spire", "lean"], "radius": 2.4, "height": 7.6, "contact": "shed"},
+    "fir": {"band": "bench", "variants": ["column", "fan", "fork"], "radius": 2.4, "height": 8.5, "contact": "dry"},
+    "dwarf_pine": {"band": "windward", "variants": ["crook", "bow", "split"], "radius": 2.4, "height": 2.8, "contact": "lee"}
+  },
+  "animals": {
+    "arctic_fox": {"radius": 1.6, "height": 1.6, "stride": 0.79, "hip": 0.31, "actions": ["listen", "trot", "leap", "dive", "emerge", "shake", "curl"]},
+    "ibex": {"radius": 1.7, "height": 2.2, "stride": 1.1, "hip": 0.56, "actions": ["test", "leap", "scrape", "back_up", "butt", "spar"]},
+    "snow_wolf": {"radius": 1.8, "height": 1.9, "stride": 1.25, "hip": 0.62, "actions": ["scent", "stalk", "growl", "howl", "flank", "pounce", "retreat"]}
+  },
+  "monsters": {
+    "snowball_spirit": {"radius": 1.4, "height": 3.2, "actions": ["shiver", "hop", "curl", "roll", "collect", "break", "regroup"]}
+  }
+}

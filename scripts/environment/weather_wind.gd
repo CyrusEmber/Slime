@@ -35,6 +35,8 @@ func setup(island: Node3D) -> void:
 	_water = island.get_node("Water")
 	_sea = island.get_node_or_null("Water/Sea")
 	_knight = island.get_node_or_null("WestTerrace/Hero1")
+	if _knight and not "wind_receiver" in _knight:
+		_knight = null
 
 
 func publish(state: RefCounted) -> void:

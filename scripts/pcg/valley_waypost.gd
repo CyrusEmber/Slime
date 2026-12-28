@@ -49,10 +49,12 @@ func spring(origin: Vector3, tip: Vector2, field: Field, physics: bool, seed_val
 	_pennant(Vector3.UP * 4.24, 1.27)
 	_standard(Vector3(-1.52, 1.93, -1.66), 0.58, WATER)
 	_standard(Vector3(1.52, 1.93, -1.66), 0.58, WATER)
-	_wood(Vector3(-1.47, 0.42, 0), Vector3(0.56, 0.12, 2.49), EDGE)
-	for side: int in [-1, 1]:
-		_wood(Vector3(-1.48, 0.21, side * 0.88), Vector3(0.51, 0.47, 0.14), BEAM)
-	_tub(Vector3(-1.18, 0, 1.42), 0.57)
+	var platform := frame
+	frame = platform.translated_local(Vector3.LEFT * 1.13).rotated_local(Vector3.UP, PI / 2)
+	var berth := sleeping_room(true)
+	frame = platform
+	pool = buildings.library()
+	samples.append(pool.place("bed", 0, berth.origin, berth.basis))
 	_barrel(Vector3(1.53, 0, -0.91))
 	_figure(Vector3(1.37, 0, 1.21), -9, PINE, Pose.DRINK, 0.96)
 	_rod(Vector3(1.75, 0.02, 1.1), Vector3(1.25, 2.16, 3.7), 0.046, OAK)
@@ -62,7 +64,7 @@ func spring(origin: Vector3, tip: Vector2, field: Field, physics: bool, seed_val
 
 func _pile(origin: Vector3, field: Field, p: Vector3) -> void:
 	var at := origin + frame * p
+	water_piles.append(Vector2(at.x, at.z))
 	var height := maxf(1.3, at.y - field.height(Vector2(at.x, at.z)) + 1.3)
 	_wood(p + Vector3.UP * (1.016 - height / 2.0), Vector3(0.186, height, 0.186), OAK)
-	water_piles.append(Vector2(at.x, at.z))
 	_round(p + Vector3.UP * 0.98, 0.274, 0.13, BRONZE)

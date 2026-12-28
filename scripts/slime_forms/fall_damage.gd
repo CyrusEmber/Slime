@@ -31,7 +31,7 @@ func needs_respawn(player: Node3D, settings: Dictionary) -> bool:
 	_fall_speed = 0.0
 	if _pending_damage > 0.0:
 		var after: float = player.volume_ratio - _pending_damage
-		if after <= float(settings.minimum_volume):
+		if after <= float(settings.minimum_volume) or is_zero_approx(after):
 			return true
 		if player.resize(after):
 			_pending_damage = 0.0

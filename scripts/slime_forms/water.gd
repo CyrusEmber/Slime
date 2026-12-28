@@ -11,6 +11,10 @@ var _slime: SoftBody3D
 var _jump_audio: RefCounted
 var _spawn_center := Vector3.ZERO
 var _lens_strength := 0.0
+var _radius_configured := false
+var _primitive_mass := 0.0
+var _cargo_weight := 0.0
+var _landing_pulse: Tween
 
 
 func setup(
@@ -22,6 +26,9 @@ func setup(
 	_slime.set_meta(&"surface_material", &"water" if profile.id == "water" else &"gel")
 	set_meta(&"surface_material", _slime.get_meta(&"surface_material"))
 	_slime.set_drive(Vector3.RIGHT, 1.0, 1.0)
+	if _slime.has_method(&"use_project_point_radius") and OS.get_environment("SLIME_REATTACH") != "1":
+		_slime.use_project_point_radius()
+		_radius_configured = true
 	var jump := _slime.get_node("JumpSound") as AudioStreamPlayer3D
 	var land := _slime.get_node("SquishSound") as AudioStreamPlayer3D
 	var elemental: bool = profile.id in ["water", "fire"]
@@ -36,17 +43,39 @@ func setup(
 		return
 	_slime.resist_folds = true
 	_slime.total_mass = float(body.mass_kg) * volume_ratio
-	_slime.simulation_precision = int(body.simulation_precision)
-	_slime.linear_stiffness = float(body.linear_stiffness)
-	_slime.pressure_coefficient = float(body.pressure)
+	if profile.id == "primitive":
+		_primitive_mass = _slime.total_mass
+		if DisplayServer.get_name() != "headless":
+			_slime.landed.connect(_settle_cargo)
+	var precision := int(body.simulation_precision)
+	var pressure := float(body.pressure)
+	# Scale from the form preset on every rebuild. Cargo and visual scale do not enter this curve.
+	var slope := float(body.get("soft_stiffness_change_per_volume", 0.0))
+	var response := clampf(1.0 + (1.0 - volume_ratio) * slope, 0.3, 1.85)
+	var spring := smoothstep(1.0, 1.8, response)
+	var spread := 1.0 - smoothstep(0.3, 1.0, response)
+	_slime.linear_stiffness = minf(float(body.linear_stiffness) * response, 1.0)
+	_slime.sway_frequency_scale = sqrt(response)
+	_slime.belly_load = spread
+	_slime.ground_motion = preload("res://scripts/slime_forms/profile.gd").ground_motion(profile, volume_ratio)
+	if not profile.get("volume_motion", {}).is_empty():
+		_slime.stride_size = clampf((volume_ratio - 1.0) / 0.8, -1.0, 1.0)
+		_slime.short_stride = 1.0 - smoothstep(0.05, 0.2, volume_ratio)
+		if volume_ratio < 0.2:
+			# The smallest tetrahedra can invert even at rest at full pressure.
+			precision = maxi(precision, 10)
+			pressure *= pow(volume_ratio / 0.2, 2.0)
+	_slime.simulation_precision = precision
+	_slime.pressure_coefficient = pressure
 	_slime.damping_coefficient = float(body.damping)
 	_slime.drag_coefficient = float(body.drag)
 	_slime.relative_density = float(body.relative_density)
-	_slime.landing_restitution = float(body.landing_restitution)
+	var rebound := float(body.landing_restitution)
+	_slime.landing_restitution = lerpf(rebound, maxf(rebound, 0.72), spring) * (1.0 - 0.6 * spread)
 	_slime.landing_absorb_time = float(body.landing_absorb_s)
 	var water_settings := water.duplicate()
 	if not water_settings.is_empty():
-		water_settings["pressure"] = float(body.pressure)
+		water_settings["pressure"] = pressure
 		water_settings["drag"] = float(body.water_drag)
 		water_settings["buoyancy_gain"] = float(body.buoyancy_gain)
 	if profile.id == "water" and water.has("width") and water.has("entry_z") and water.has("ramp_end_z"):
@@ -71,6 +100,9 @@ func setup(
 		add_child(flames)
 	material.set_shader_parameter("base_color", Color("e63812") if profile.id == "fire" else Color(surface.color))
 	material.set_shader_parameter("roughness", float(surface.get("roughness", 0.09)))
+	material.set_shader_parameter("small_gel_roundness", 0.85 * spring)
+	if _primitive_mass > 0.0:
+		material.set_shader_parameter("cargo_landing", 0.0)
 	_slime.set_surface_override_material(0, material)
 	# A clear lens is represented once in the camera's optical list. The
 	# soft body still owns collision, simulation and the material state.
@@ -110,9 +142,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	# Godot 4.7.2 Jolt copies the configured point radius when leaving a space.
-	# Reattach before the first simulation step.
-	if ProjectSettings.get_setting_with_override("physics/3d/physics_engine") == "Jolt Physics":
+	# Older players copy the configured point radius only on detach.
+	if not _radius_configured and ProjectSettings.get_setting_with_override("physics/3d/physics_engine") == "Jolt Physics":
 		var rid := _slime.get_physics_rid()
 		var space := PhysicsServer3D.soft_body_get_space(rid)
 		PhysicsServer3D.soft_body_set_space(rid, RID())
@@ -121,7 +152,7 @@ func _ready() -> void:
 		var skin := preload("res://scripts/slime_forms/gel_skin.gd").new()
 		skin.name = "GelSkin"
 		add_child(skin)
-		skin.bind(_slime, body_surface_material())
+		skin.bind(_slime, body_surface_material(), _spawn_center)
 
 
 func body_center() -> Vector3:
@@ -162,6 +193,33 @@ func body_collision_mask() -> int:
 func set_cargo_load(mass_kg: float) -> void:
 	# The inventory occupies space inside the existing envelope.
 	_slime.set_cargo_load(mass_kg, 0.0, 0.0)
+	if _primitive_mass > 0.0:
+		# Keep the visual load independent of the cage and the transient pickup pulse.
+		_cargo_weight = clampf(0.5 * mass_kg / _primitive_mass, 0.0, 1.0)
+		var sag: float = 0.60 * _cargo_weight * (1.0 - _slime.belly_load)
+		body_surface_material().set_shader_parameter("cargo_sag", sag)
+		if _cargo_weight == 0.0 and _landing_pulse and _landing_pulse.is_valid():
+			_landing_pulse.kill()
+			body_surface_material().set_shader_parameter("cargo_landing", 0.0)
+
+
+func release_lift(mass_kg: float) -> float:
+	# A stone springs an empty body higher than one still carrying a stack.
+	var weight := smoothstep(0.10, 0.30, mass_kg / _primitive_mass)
+	return 0.19 * weight * _primitive_mass / _slime.total_mass
+
+
+func _settle_cargo(speed: float) -> void:
+	var amount := _cargo_weight * smoothstep(1.0, 4.5, speed)
+	if amount <= 0.0:
+		return
+	if _landing_pulse and _landing_pulse.is_valid():
+		_landing_pulse.kill()
+	var surface := body_surface_material()
+	var key := ^"shader_parameter/cargo_landing"
+	_landing_pulse = create_tween()
+	_landing_pulse.tween_property(surface, key, 0.26 * amount, 0.065).set_trans(Tween.TRANS_SINE)
+	_landing_pulse.tween_property(surface, key, 0.0, 0.14 + 0.22 * amount).set_trans(Tween.TRANS_SINE)
 
 
 func loaded_buoyancy_density() -> float:
@@ -182,6 +240,10 @@ func body_surface_material() -> ShaderMaterial:
 
 func rider_charge() -> float:
 	return _slime.jump_charge_fraction()
+
+
+func pounce_charge_fraction() -> float:
+	return _slime.pounce_charge_fraction()
 
 
 func rider_push_active() -> bool:

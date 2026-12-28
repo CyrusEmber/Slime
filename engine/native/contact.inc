@@ -7,6 +7,11 @@ class SlimeContactGroup {
 		return c.mMotionProperties->GetVertices().size() > Context::cVertexCollisionBatch;
 	}
 
+	static uint QueryBatch(uint jobs) {
+		// Give fast workers a second chance to pick up triangle-heavy ranges.
+		return jobs > 4 ? Context::cVertexCollisionBatch / 2 : Context::cVertexCollisionBatch;
+	}
+
 	static bool Allowed(const Context &a, const Context &b, const PhysicsSystem &world) {
 		const Body &x = *a.mBody, &y = *b.mBody;
 		return world.GetObjectLayerPairFilter().ShouldCollide(x.GetObjectLayer(), y.GetObjectLayer())
@@ -85,6 +90,14 @@ class SlimeContactGroup {
 	}
 
 public:
+	static int QueryJobs(const Context &c, int maximum) {
+		if (!SplitQuery(c))
+			return 1;
+		const uint size = uint(c.mMotionProperties->GetVertices().size());
+		const uint batch = QueryBatch(maximum);
+		return min(maximum, int((size + batch - 1) / batch));
+	}
+
 	// Called before contexts are allocated. Only the prepare job writes
 	// the active set. Never activate from inside a broad phase callback.
 	static void Wake(BodyIDVector &active, BodyManager &manager, const PhysicsSystem &world, float dt) {
@@ -168,7 +181,7 @@ public:
 				continue;
 			auto &m = *c.mMotionProperties;
 			const uint vertices = uint(m.GetVertices().size());
-			constexpr uint batch = Context::cVertexCollisionBatch;
+			const uint batch = QueryBatch(jobs);
 			while (c.mNextCollisionVertex.load(memory_order_relaxed) < vertices) {
 				uint offset = c.mNextCollisionVertex.fetch_add(batch, memory_order_relaxed);
 				if (offset >= vertices)
@@ -251,18 +264,25 @@ public:
 			for (auto *c : group) {
 				auto &m = *c->mMotionProperties;
 				c->mNextIteration.store(step + 1, memory_order_relaxed);
+				uint64 iteration_start = probing ? SlimeTiming::now() : 0;
 				m.StartNextIteration(*c);
-				if (!m.mSlimePlayer.elements.empty()) {
-					SolvePlayerFEM(m, c->mSubStepDeltaTime);
+				uint64 solve_start = probing ? SlimeTiming::now() : 0;
+				if (!m.mSlimePlayer.batches.empty()) {
+					SolvePlayerFEM(m, c->mSubStepDeltaTime, timing, solve_start);
 				} else {
 					for (uint g = 0; g < m.GetSettings()->mUpdateGroups.size(); ++g)
 						m.ProcessGroup(*c, g);
 				}
+				uint64 drive_start = probing ? SlimeTiming::now() : 0;
 				if (!m.mSlimePlayer.targets.empty())
 					DrivePlayer(m, *c, steps);
 				else
 					BalanceActuation(m, c->mSubStepDeltaTime);
 				if (probing) {
+					uint64 drive_end = SlimeTiming::now();
+					timing.iteration += solve_start - iteration_start;
+					(m.mSlimePlayer.batches.empty() ? timing.process_group : timing.fem) += drive_start - solve_start;
+					(m.mSlimePlayer.targets.empty() ? timing.balance : timing.drive) += drive_end - drive_start;
 					m.mSlimeTrace.push_back(step);
 					m.mSlimeTrace.push_back(++order);
 				}

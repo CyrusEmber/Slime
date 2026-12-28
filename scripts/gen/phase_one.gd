@@ -50,8 +50,13 @@ func _ready() -> void:
 
 func _start_course(route: Dictionary, spawn: Vector3, origin := Vector3.ZERO) -> void:
 	player_state = Player.new()
+	player_state.body_volume_scale = route.get("player_body_volume_scale", 1.0)
+	player_state.soft_stiffness_change_per_volume = route.get("soft_stiffness_change_per_volume", 0.0)
+	player_state.volume_motion = route.get("volume_motion", {})
+	player_state.volume_ratio = route.get("player_start_volume", 1.0)
 	var tick := Time.get_ticks_usec()
-	if not player_state.setup(config.forms, {} if slot_fixture else route.lake, config.switch):
+	if not player_state.setup(config.forms, {} if slot_fixture else route.lake, config.switch,
+			route.get("form_cache")):
 		return
 	tick = LoadTimes.mark("player.forms", tick)
 	add_child(player_state)
@@ -94,11 +99,11 @@ func _update_status() -> void:
 		_status.text = "Phase 1 complete"
 		return
 	var id := player_state.form_id
-	var movement: String = {"water": "   Space Jump   Ctrl Squeeze / Dive", "stone": "   Space Jump"}.get(id, "")
-	_status.text = tr("%s   |   WASD Move%s   F Switch   E Carry   Q Release   C Eat") % [
+	var movement: String = {"water": "   {key.jump} Jump   {key.crawl} Squeeze / Dive", "stone": "   {key.jump} Jump"}.get(id, "")
+	_status.text = tr("%s   |   {key.movement} Move%s   {key.switch_form} Switch   {key.cargo_collect} Carry   {key.cargo_release} Release   {key.cargo_eat} Eat") % [
 		tr(player_state.profiles[id].display_name), tr(movement) if not movement.is_empty() else ""]
 	if not _den.is_empty():
-		_status.text += tr("\nBring lake clay back to the kiln   |   G Use kiln")
+		_status.text += tr("\nBring lake clay back to the kiln   |   {key.cargo_collect} Use kiln")
 		return
 	if _at_exit:
 		var remaining := PackedStringArray()
@@ -160,11 +165,10 @@ func _add_den(origin: Vector3) -> void:
 	add_child(kiln)
 	for point: Array in _den.clay:
 		resources.add_item(_den.kiln.ingredient, origin + _vector(point))
-	var marker := Label3D.new()
+	var marker := preload("res://scripts/overhead_text.gd").new()
 	marker.text = "Lake clay"
 	marker.position = origin + _vector(_den.clay.front()).lerp(_vector(_den.clay.back()), 0.5)
 	marker.position.y += 0.38
-	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.pixel_size = 0.003
 	marker.visibility_range_end = 4.0
 	add_child(marker)

@@ -32,6 +32,7 @@ var _plan: PoiRegions
 var _ramp: Rect2
 var _campfire: Rect2
 var _preview: Node3D
+var _draw_jobs: Array[Dictionary] = []
 var _preview_index := 0
 var _preview_buildings: Array[Dictionary] = []
 
@@ -55,6 +56,7 @@ func build(host: Node3D, environment: Dictionary, library: MaterialLibrary, layo
 			push_error("Duplicate island prop recipe '%s'" % id)
 			return false
 	entries.merge(beach)
+	_recipes.native_grass = not layout.is_empty() and OS.get_environment("SLIME_GRASS_INDEX") != "0"
 	if not _recipes.configure(entries, library):
 		return false
 	BeachPatch.bind_textures(library, _level)
@@ -106,19 +108,24 @@ func build(host: Node3D, environment: Dictionary, library: MaterialLibrary, layo
 		if _plan and not _attach("NaturalPOI", _plan.samples):
 			ready = false
 		if not ready or not _attach("HabitatEdges", _habitat_edges(layout.habitats)):
+			_draw_jobs.clear()
 			_regions.free()
 			_lod.free()
 			return false
 		host.add_child(_regions)
 	if ready:
+		await _publish_props(layout.get("scheduler"))
 		var sand := library.get_material("islet_sand")
 		BeachPatch.ground_contacts(sand, samples, _recipes)
 		BeachPatch.bake_contacts(sand, inland.contacts, "inland")
+	else:
+		_draw_jobs.clear()
 	return ready
 
 
 func preview_regions(plan: PoiRegions) -> void:
-	plan.generate(_host.height_at, _level)
+	if not _host.generate_plan(plan, _level):
+		return
 	if _host.has_method("sync_valley"):
 		_host.sync_valley(plan)
 	if _preview == null:
@@ -157,6 +164,7 @@ func preview_regions(plan: PoiRegions) -> void:
 		preview_cover_changed.emit(_settlement_cover)
 	_regions = _preview
 	_attach("NaturalPOI", plan.samples)
+	_publish_props(null)
 	_regions = _host
 
 
@@ -190,7 +198,8 @@ func _attach(label: String, samples: Array[Dictionary], submerged := false) -> b
 				_plants.add_plant(sample.transform, definition.shape, definition.kind == "palm")
 	if not _attach_groups(label, groups, submerged):
 		return false
-	return trees.is_empty() or MeshBatch.attach_trees(_regions.get_node(label), trees, _library, _collision != null, SHORE_MASK)
+	return trees.is_empty() or MeshBatch.attach_trees(_regions.get_node(label), trees, _library,
+			_collision != null, SHORE_MASK, _queue_draw)
 
 
 func _attach_groups(label: String, groups: Array[Dictionary], submerged := false) -> bool:
@@ -221,25 +230,7 @@ func _attach_groups(label: String, groups: Array[Dictionary], submerged := false
 			group.has_custom_data = true
 		elif interactive:
 			group.has_custom_data = true
-		var node := MeshBatch.build_group(group)
-		var shingle: bool = label == "Strandline" and group.lod_role in ["stone", "shell"]
-		var cover: bool = shingle or group.lod_role in ["understory", "deadwood"]
-		if not submerged and not cover and group.lod_role != "grass":
-			node.layers |= SHORE_MASK
-		var short_grass: bool = group.lod_role == "grass" and (_collision != null or label in ["Meadow", "NaturalPOI"])
-		if cover or short_grass or (submerged and group.lod_group != "shelf"):
-			# Cull small ground cover against the main view. Large shelves still cast shadows.
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		region.add_child(node)
-		if submerged:
-			node.set_instance_shader_parameter(&"weather_submerged", 1.0)
-		elif group.lod_role in ["grass", "trunk", "crown"]:
-			node.extra_cull_margin = 0.24
-		var batch := _lod.track(node.multimesh, group, node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-		if interactive:
-			var joint := _plants.bind_batch(batch, group.lod_role, group.material)
-			if group.lod_role == "crown":
-				node.set_instance_shader_parameter(&"crown_joint", joint)
+		_queue_draw(group, _attach_visual.bind(region, submerged, interactive))
 		if interactive and group.lod_role == "trunk":
 			# Each palm can fall independently. Share the local proxy mesh.
 			var trunk := ConcavePolygonShape3D.new()
@@ -261,12 +252,68 @@ func _attach_groups(label: String, groups: Array[Dictionary], submerged := false
 				var collider := CollisionShape3D.new()
 				collider.name = label if solid_count == 0 else "%s_%d" % [label, solid_count]
 				collider.shape = shape
+				if group.lod_role == "stone":
+					collider.set_meta(&"rain_bounds", placement * proxy_mesh.get_aabb())
 				collider.set_meta(&"surface_material", &"wood" if group.lod_role == "deadwood" else &"rock")
 				_collision.add_child(collider)
 				solid_count += 1
 	if not reef.is_empty():
 		_host.include_reef_bed(reef)
 	return true
+
+
+func _queue_draw(group: Dictionary, draw: Callable) -> void:
+	_draw_jobs.append({"group": group, "draw": draw})
+
+
+func _publish_props(scheduler: Node) -> void:
+	var rows: Array[PackedVector2Array] = []
+	for job in _draw_jobs:
+		var points := PackedVector2Array()
+		for pose: Transform3D in job.group.transforms:
+			points.append(Vector2(pose.origin.x, pose.origin.z))
+		rows.append(points)
+	var cells := MeshBatch.PropCells.new()
+	if scheduler:
+		scheduler.dispatch(&"prop_cells", cells.prepare.bind(rows, _host.ORIGIN, scheduler.cache_folder))
+		await scheduler.take(&"prop_cells")
+		_lod.cache_hit = cells.hit
+	else:
+		cells.prepare(rows, _host.ORIGIN, "")
+	var start := Time.get_ticks_usec()
+	for i in _draw_jobs.size():
+		var job := _draw_jobs[i]
+		for indices: Array in cells.groups[i]:
+			job.draw.call(MeshBatch.PropCells.subset(job.group, indices))
+			if scheduler and scheduler.batch_due(start):
+				await scheduler.phase(&"prop_cells")
+				start = Time.get_ticks_usec()
+	_draw_jobs.clear()
+
+
+func _attach_visual(group: Dictionary, region: Node3D, submerged: bool, interactive: bool) -> void:
+	var label := str(region.name)
+	var node := MeshBatch.build_group(group)
+	if group.lod_role == "understory":
+		preload("res://scripts/environment/survival_finish.gd").mark(node, "harvest")
+	var shingle: bool = label == "Strandline" and group.lod_role in ["stone", "shell"]
+	var cover: bool = shingle or group.lod_role in ["understory", "deadwood"]
+	if not submerged and not cover and group.lod_role != "grass":
+		node.layers |= SHORE_MASK
+	var short_grass: bool = group.lod_role == "grass" and (_collision != null or label in ["Meadow", "NaturalPOI"])
+	if cover or short_grass or (submerged and group.lod_group != "shelf"):
+		# Small ground cover does not cast shadows. Large shelves still cast shadows.
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	region.add_child(node)
+	if submerged:
+		node.set_instance_shader_parameter(&"weather_submerged", 1.0)
+	elif group.lod_role in ["grass", "trunk", "crown"]:
+		node.extra_cull_margin = 0.24
+	var batch := _lod.track(node, group)
+	if interactive:
+		var joint := _plants.bind_batch(batch, group.lod_role, group.material)
+		if group.lod_role == "crown":
+			node.set_instance_shader_parameter(&"crown_joint", joint)
 
 
 func _stream(salt: int) -> RandomNumberGenerator:

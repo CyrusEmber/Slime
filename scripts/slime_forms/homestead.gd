@@ -14,7 +14,7 @@ var nutrition := 0
 var meal_kind := ""
 var storage: Array = []
 var crops := Crops.new()
-var bed: Dictionary = {}
+var bed: Crops.Plot
 var _colony: Node3D
 var _bag: Node3D
 var _structures: Dictionary
@@ -23,6 +23,7 @@ var _bed: Vector3
 var _tint := Color.WHITE
 var _meal_mesh: Mesh
 var _shown_home := []
+var storage_menu := preload("res://scripts/slime_forms/storage_menu.gd").new()
 
 
 func setup(colony: Node3D, origin: Vector3, den: Vector3, bowl: Vector3) -> void:
@@ -37,6 +38,7 @@ func setup(colony: Node3D, origin: Vector3, den: Vector3, bowl: Vector3) -> void
 	_view.setup(den, bowl, _bed, _structures)
 	crops.setup(colony.catalog, _bag, _view, colony.foraging, origin)
 	add_child(sites)
+	add_child(storage_menu)
 
 
 func build(id: String) -> bool:
@@ -60,6 +62,7 @@ func build(id: String) -> bool:
 		return false
 	if rule.behavior == "bed":
 		bed = crops.plant_plot(rule, _bed, false)
+	sites.facility_built()
 	_colony._notify(id.capitalize() + "   ·   Ready")
 	Sounds.play_at(self, "build", _bed if rule.behavior == "bed" else _colony._den)
 	return true
@@ -120,7 +123,7 @@ func serve(item: RigidBody3D, site: Dictionary) -> void:
 	food_deposited.emit(item)
 
 
-func restore_bed(at: Vector3, state: Dictionary) -> Dictionary:
+func restore_bed(at: Vector3, state: Dictionary) -> Crops.Plot:
 	return crops.plant_plot(_structures.mycelium_bed, at, false, state)
 
 
@@ -145,11 +148,66 @@ func _at_original_den() -> bool:
 	return _colony.player.body.body_center().distance_to(_colony._den) <= _colony.settings.den_reach_m
 
 
+func interact(nearest := INF) -> bool:
+	var candidates := sites.placed.duplicate()
+	if _at_original_den():
+		candidates.append({"id": "gel_nest", "at": _colony._den})
+	if installed.has("storage_sac"):
+		candidates.append({"id": "storage_sac", "at": _view._sac.global_position, "storage": storage})
+	if _colony.bowl_ready or _bag.carried.any(func(item): return item.kind == "fired_shell"):
+		candidates.append({"id": "bowl", "at": _colony._bowl})
+	var fire: Node3D = _colony.campfire
+	if fire:
+		candidates.append({"id": "campfire", "at": fire.global_position, "node": fire})
+	var center: Vector3 = _colony.player.body.body_center()
+	var target := {}
+	for site in candidates:
+		var distance := center.distance_to(site.at)
+		if distance >= nearest:
+			continue
+		match site.id:
+			"gel_nest", "storage_sac":
+				if distance > _colony.settings.den_reach_m:
+					continue
+			"bowl", "nutrient_pool":
+				if distance > _colony.settings.bowl_reach_m:
+					continue
+			"campfire":
+				if not site.node.in_reach(center):
+					continue
+			_:
+				continue
+		nearest = distance
+		target = site
+	if target.is_empty():
+		return false
+	match target.id:
+		"storage_sac":
+			storage_menu.open(target)
+		"gel_nest":
+			_colony._use_core()
+		"campfire":
+			target.node.toggle()
+		_:
+			_colony._use_bowl()
+	return true
+
+
+func _transfer(sac: Dictionary, take: bool) -> void:
+	if take:
+		if not _bag.retrieve_last(sac.storage):
+			_colony._notify("Sac empty or bag full")
+	elif not _bag.store_last(sac.storage, _structures.storage_sac.capacity):
+		_colony._notify("Bag empty or sac full")
+	if sac.has("node"):
+		sac.node.scale = Vector3.ONE * (0.85 + sac.storage.size() * 0.08)
+
+
 func step(delta: float) -> void:
 	if not crops.mill_culture and has_sample() and _colony.at_den():
 		crops.mill_culture = true
 	crops.step(delta)
-	if _colony.preview:
+	if _colony.preview or storage_menu.visible:
 		return
 	var center: Vector3 = _colony.player.body.body_center()
 	if Input.is_action_just_pressed("campfire_toggle"):
@@ -164,12 +222,7 @@ func step(delta: float) -> void:
 	if near and installed.has("storage_sac") and not sac.is_empty() and center.distance_to(_view._sac.global_position) < center.distance_to(sac.at):
 		sac = {}
 	if not sac.is_empty() and (Input.is_action_just_pressed("nest_use") or Input.is_action_just_pressed("nest_take")):
-		if Input.is_action_just_pressed("nest_use"):
-			if not _bag.store_last(sac.storage, _structures.storage_sac.capacity):
-				_colony._notify("Bag empty or sac full")
-		elif not _bag.retrieve_last(sac.storage):
-			_colony._notify("Sac empty or bag full")
-		sac.node.scale = Vector3.ONE * (0.85 + sac.storage.size() * 0.08)
+		_transfer(sac, Input.is_action_just_pressed("nest_take"))
 	elif near:
 		if Input.is_action_just_pressed("nest_use"):
 			if not installed.has("gel_nest"):

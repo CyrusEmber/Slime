@@ -2,6 +2,7 @@ extends "res://scripts/environment/islet_graybox.gd"
 
 const Preset := preload("res://scripts/gen/preset.gd")
 const SlimeWaterShader := preload("res://assets/shaders/slime_jelly_water.gdshader")
+const GEL_PRIORITY := Material.RENDER_PRIORITY_MIN + 1
 const GelSkin := preload("res://scripts/slime_forms/gel_skin.gd")
 const FollowCamera = preload("res://scripts/camera_follow.gd")
 const RenderRig := preload("res://scripts/render/islet_sunset.gd")
@@ -9,7 +10,7 @@ const IslandWeather := preload("res://scripts/environment/island_weather.gd")
 const SlimeCargo := preload("res://scripts/slime_cargo.gd")
 const ValleyRegion := preload("res://scripts/pcg/valley_region.gd")
 const Mainland := preload("res://scripts/pcg/mainland/plan.gd")
-const OPENING_PITCH := 2.0
+const Laboratory := preload("res://scripts/pcg/mainland/nest.gd")
 
 var camera_settings: Dictionary
 var camera: Camera3D
@@ -26,8 +27,11 @@ var _poi_editor: Control
 var _editor_view := {}
 var _slime_ssr_enabled := false
 var playable := false
+# Keep the full assembly available for focused model and streaming checks.
+var pilgrim_armor := false
 var entry_folder := ""
 var world_load: CanvasLayer
+var activity := preload("res://scripts/activity/runtime.gd").new()
 var pcg_plan: IslandProps.PoiRegions
 var valley_region: ValleyRegion
 var trial_region := -1
@@ -35,7 +39,12 @@ var _chapel_return := {}
 var opening := preload("res://scripts/pcg/mainland/opening.gd").new()
 @export var weather_preset := ""
 
+func is_pcg_entry() -> bool:
+	return scene_file_path == "res://scenes/pcg_test.tscn"
+
+
 func _ready() -> void:
+	activity.attach(self)
 	# Scripted checks and trials use direct construction unless a fixture
 	# explicitly supplies its own isolated slot directory.
 	if playable and trial_region == -1 and DisplayServer.get_name() != "headless":
@@ -44,6 +53,7 @@ func _ready() -> void:
 		if not entry_folder.is_empty():
 			world_load = preload("res://scripts/gen/world_load.gd").new()
 			world_load.name = "WorldLoad"
+			world_load.activity = activity
 			add_child(world_load)
 			world_load.open(entry_folder)
 			await world_load.chosen
@@ -59,8 +69,17 @@ func _ready() -> void:
 			push_error("Cannot load the kingdom world")
 			get_tree().quit(1)
 			return
+		if playable:
+			var draft := pcg_plan.draft()
+			draft.valley.mode = "mainland"
+			if not pcg_plan.parse(draft):
+				push_error("Cannot load the laboratory mainland")
+				get_tree().quit(1)
+				return
 	if pcg_plan.valley:
 		var mainland := pcg_plan.valley.mainland
+		if mainland and is_pcg_entry():
+			pcg_plan.capital_island = true
 		if mainland and not mainland.resolve_provider(pcg_plan.valley.terrain_seed):
 			push_error(mainland.error)
 			get_tree().quit(1)
@@ -68,13 +87,13 @@ func _ready() -> void:
 		if world_load:
 			world_load.prepare(pcg_plan.valley, environment.water.level)
 		else:
-			pcg_plan.valley.prepare(environment.water.level)
+			pcg_plan.valley.prepare(environment.water.level, build_cache.folder if build_cache else "")
 	var layout := {}
 	if playable:
 		if DisplayServer.get_name() != "headless":
 			preload("res://data/GameAudio.tres").load_mix()
 		_create_course(environment)
-		if not course.prepare_survival():
+		if not course.prepare_survival(build_cache.actors if build_cache else null):
 			return
 		layout = course.survival_layout()
 		if world_load:
@@ -95,9 +114,8 @@ func _ready() -> void:
 			water_load.cache_folder = world_load.cache_folder
 			layout.scheduler = world_load
 	if not await build_environment(environment, layout):
-		return
-	if playable and pcg_plan.valley and pcg_plan.valley.mainland and not pcg_plan.valley.mainland.error.is_empty():
-		push_error(pcg_plan.valley.mainland.error)
+		if pcg_plan.valley and pcg_plan.valley.mainland and not pcg_plan.valley.mainland.error.is_empty():
+			push_error(pcg_plan.valley.mainland.error)
 		get_tree().quit(1)
 		return
 	_start_rig(environment)
@@ -108,9 +126,7 @@ func _ready() -> void:
 		if RenderingServer.get_rendering_device():
 			# Crest Main and Wakes sample the meniscus at this near plane.
 			camera.near = 0.3
-		camera.shoulder_offset = 0.0
-		camera.look_height = 0.0
-		camera.critically_damped = true
+		camera.configure_play()
 		add_child(camera)
 		camera.make_current()
 		var spawn := Vector3.INF
@@ -139,7 +155,7 @@ func _ready() -> void:
 					break
 		elif pcg_plan.valley and pcg_plan.valley.mainland:
 			var nest: Transform3D = pcg_plan.valley.mainland.cave.frame
-			spawn = nest * Vector3(0, 0, 7)
+			spawn = nest * Laboratory.VESSEL
 			spawn.y = height_at(spawn.x, spawn.z) + 0.85
 			focus = nest * Vector3(0, 0, -15)
 		if world_load:
@@ -148,17 +164,24 @@ func _ready() -> void:
 		await course.start(camera, true, spawn)
 		if world_load:
 			# Overlap nearby reads with the capital. The journal rechecks the actual slot.
-			world_load.models.update(world_load.landing, world_load.landing)
+			world_load.models.update(world_load.landing, world_load.landing, null, world_load._frame_deadline())
 		if is_chapel_trial():
 			course.player_state.water_learned = true
 		if focus.is_finite():
 			camera.arrive(spawn, focus)
 			if trial_region == -1 and pcg_plan.valley.mainland:
-				camera._orbit_pitch = deg_to_rad(OPENING_PITCH) - camera._base_elevation()
+				camera.face_exit()
 				camera.frame_opening(spawn)
+				var room: Transform3D = pcg_plan.valley.mainland.cave.frame
+				room.origin.y = pcg_plan.valley.field.water_level + 0.26 + Laboratory.FLOOR
+				course.colony.setup_first_fire(room, camera)
+				course.player_state.spawned.connect(_face_exit.bind(spawn, focus))
 		course.player_state.form_changed.connect(_bind_slime_ssr)
 		_bind_slime_ssr(course.player_state.form_id, course.player_state.body)
 		course.get_node("CourseAudio").start_music()
+		if trial_region == -1 and pcg_plan.valley and pcg_plan.valley.mainland:
+			opening.arm(course.get_node("CourseAudio/Music"))
+			course.resources.injured.connect(camera.take_over_vista)
 		_spawn_driftwood(environment)
 	else:
 		camera = Camera3D.new()
@@ -181,6 +204,18 @@ func _ready() -> void:
 				city.name = "Kingdom%d" % site.region_id
 				if world_load and site.full_size:
 					city.prepared = await world_load.take_capital(site)
+				elif build_cache and site.full_size:
+					const Capital := preload("res://scripts/gen/capital_recipe.gd")
+					var recipe: Capital
+					if build_cache.take_capital.is_valid():
+						recipe = build_cache.take_capital.call(site)
+					if not recipe:
+						recipe = Capital.new()
+						recipe.prepare(Capital.Commoners.new(), build_cache.folder, site.seed,
+								site.get("courtyard", false), _bridge_drop(site))
+					city.prepared = recipe
+					city.static_cache = preload("res://scripts/gen/kingdom_cache.gd").new(build_cache.folder, site.seed)
+					recipe.kit.static_cache = city.static_cache
 				add_child(city)
 				city.build_site(site, _material_library, weather.state, true)
 				if site.full_size:
@@ -195,8 +230,17 @@ func _ready() -> void:
 	if playable and trial_region == -1 and pcg_plan.valley and pcg_plan.valley.mainland:
 		# The initial crawl takes about 20 seconds at 1 game minute per second.
 		weather.set_day_minute(17 * 60 + 40)
+		if pcg_plan.valley.mainland.hinterland:
+			var dragon := preload("res://scripts/environment/mainland_dragon.gd").new()
+			add_child(dragon)
+			dragon.setup(pcg_plan.valley, course)
 	if playable:
-		_weather_rig.setup_wet_player(self)
+		var ripples = _weather_rig.setup_wet_player(self)
+		if RenderingServer.get_rendering_device():
+			var contacts := preload("res://scripts/environment/surface_contacts.gd").new()
+			contacts.name = "SurfaceContacts"
+			contacts.bind(_material_library, ripples)
+			add_child(contacts)
 		if water_load:
 			water_load.publish_if_finished()
 		if world_load:
@@ -211,26 +255,69 @@ func _ready() -> void:
 				_editor_view = {}
 
 
+## Only returning to the original vessel resets the view. Preserve the
+## current clock, resonance state, alternate checkpoints and GM arrivals.
+func _face_exit(at: Vector3, vessel: Vector3, focus: Vector3) -> void:
+	if at.is_equal_approx(vessel):
+		camera.arrive(at, focus)
+		camera.face_exit()
+
+
+## Preserve the eager sampler's island/valley boundary. Only cache the pristine
+## bed, before the scene stamps its own reefs into the texture.
+func bed_image(size: Vector2) -> Image:
+	if not build_cache:
+		return super(size)
+	build_cache.bed_hit = false
+	if not pcg_plan or not pcg_plan.valley or not pcg_plan.valley.field \
+			or bed_center().y + size.y * 0.5 >= Mainland.Hinterland.START:
+		return super(size)
+	var field := pcg_plan.valley.field
+	var key := [size, _island_scale, _stretch, _terrace, field.heights]
+	if build_cache.bed_inputs == key:
+		build_cache.bed_hit = true
+		var side := roundi(size.x / 0.125)
+		return Image.create_from_data(side, side, false, Image.FORMAT_RF, build_cache.bed_pixels)
+	var job := preload("res://scripts/gen/water_load.gd").BedJob.new()
+	job.stretch = _stretch
+	job.terrace = _terrace
+	job.island_scale = _island_scale
+	job.field = field
+	job.extent = size
+	var image := job.sample_strips()
+	build_cache.bed_inputs = key.duplicate(true)
+	build_cache.bed_pixels = image.get_data()
+	return image
+
+
 func height_at(x: float, z: float) -> float:
 	var island := super.height_at(x, z)
+	if z >= Mainland.Hinterland.START and pcg_plan and pcg_plan.valley:
+		var land := pcg_plan.valley.mainland
+		if land and land.hinterland:
+			return land.hinterland.height(Vector2(x, z))
 	if x < -32 and z >= 0 and pcg_plan and pcg_plan.valley and pcg_plan.valley.field:
 		var point := Vector2(x, z)
 		var field := pcg_plan.valley.field
 		if field.RECT.has_point(point):
 			# Height outside the last ring is a sentinel, not a second floor.
 			var h := field.height(point)
-			return h if island <= RINGS.back()[1] else maxf(island, h)
+			return h if island <= bed_floor() else maxf(island, h)
 	return island
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if playable and is_chapel_trial() and Input.is_action_just_pressed("switch_form"):
 		var player_state = course.player_state
 		player_state.pending_form = "water" if player_state.form_id == "primitive" else "primitive"
-	if not playable or trial_region != -1 or opening.responded or not opening.layer:
+	if not playable or trial_region != -1 or not opening.layer or (opening.responded and not opening.music):
 		return
 	var state = course.player_state
 	if state.form_id not in ["primitive", "water"] or not is_instance_valid(state.body):
+		return
+	if opening.music:
+		opening.departure(camera, state.body, delta)
+	if opening.responded:
 		return
 	var material: ShaderMaterial = state.body.body_surface_material()
 	var core: Variant = material.get_shader_parameter("cargo_sphere")
@@ -298,6 +385,7 @@ func _start_rig(environment: Dictionary) -> void:
 	var look := RenderRig.weather_profile(_render_settings, weather_preset)
 	var rain: Dictionary = environment["water"].get("rain", {})
 	_weather_rig = RenderRig.new()
+	_weather_rig.activity = activity
 	_weather_rig.name = "WeatherRig"
 	add_child(_weather_rig)
 	_weather_rig.configure(look, playable, float(rain.get("streak_speed", 1.0)))
@@ -334,6 +422,7 @@ static func create_player_slime() -> SoftBody3D:
 	var material := slime.get_surface_override_material(0) as ShaderMaterial
 	var base_color: Color = material.get_shader_parameter("base_color")
 	material.shader = SlimeWaterShader
+	material.render_priority = GEL_PRIORITY
 	material.set_shader_parameter("base_color", base_color)
 	return slime
 
@@ -376,13 +465,18 @@ func _bind_slime_ssr(id: String, body: Node3D) -> void:
 	if id in ["primitive", "water"] and is_instance_valid(body):
 		var material: ShaderMaterial = body.body_surface_material()
 		var selected := _gel_shader()
+		if world_load:
+			world_load.note_variant(selected)
 		if material.shader != selected:
 			# Retain live skin, cargo, impact and weather uniforms on the same material.
 			material.shader = selected
 		material.set_shader_parameter("slime_ssr_enabled", float(_slime_ssr_enabled))
+		# The custom Forward+ renderer publishes this priority before Crest.
+		material.render_priority = GEL_PRIORITY if _slime_ssr_enabled else 0
 		if _slime_ssr_enabled:
 			skin = body.get_node_or_null("GelSkin")
 	if is_instance_valid(_weather_rig):
+		_weather_rig.shadow_subject = body
 		_weather_rig.track_gel(skin)
 
 
@@ -412,7 +506,7 @@ func _spawn_driftwood(environment: Dictionary) -> void:
 	push_error("Could not find water deep enough for the driftwood near its anchor.")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7:
+	if preload("res://scripts/player_bindings.gd").pressed(event, &"region_editor"):
 		get_viewport().set_input_as_handled()
 		if playable:
 			open_region_editor()
@@ -423,9 +517,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _poi_editor.handle_key(event.keycode):
 			get_viewport().set_input_as_handled()
 			return
-		var views := {KEY_1: "hero", KEY_2: "beach_props", KEY_3: "palm_detail", KEY_4: "shore_side"}
+		var views := ["hero", "beach_props", "palm_detail", "shore_side"]
+		var index: int = preload("res://scripts/player_bindings.gd").active.region_views.find(event.keycode)
 		for shot: Dictionary in camera_settings.shots:
-			if shot.name == views.get(event.keycode):
+			if index >= 0 and index < views.size() and shot.name == views[index]:
 				aim_camera(shot)
 				get_viewport().set_input_as_handled()
 				return
@@ -461,18 +556,18 @@ func _prepare_chapel(plan: IslandProps.PoiRegions, source: IslandProps.PoiRegion
 		return false
 	var draft := source.draft()
 	draft.valley.mode = "mainland"
-	return plan.parse(draft) and plan.generate(height_at, _environment_settings.water.level)
+	return plan.parse(draft) and generate_plan(plan, _environment_settings.water.level)
 
 
 func switch_pcg(plan: IslandProps.PoiRegions, play: bool, trial := -1, view := {}) -> void:
-	if restart_pending:
+	if restart_pending or (trial != -1 and is_pcg_entry()):
 		return
 	if playable and course.has_node("SurvivalJournal"):
 		var journal := course.get_node("SurvivalJournal")
 		if journal.choosing:
 			return
 		if not journal.save():
-			course.colony._notify("Autosave failed. Open the journal with F9 to retry.", 6.0)
+			course.colony._notify("Autosave failed. Open the journal with {key.journal_toggle} to retry.", 6.0)
 			return
 	restart_pending = true
 	_switch_pcg.call_deferred(plan, play, trial, view)

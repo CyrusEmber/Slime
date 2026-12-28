@@ -4,7 +4,6 @@ extends "res://scripts/pcg/ember/commoners_plan.gd"
 ## overlap and accessory rules as the capital, with different reserved routes.
 const PANTRY_GAP := Vector2(2.24, 0.62)
 const CONTENTS := {
-	"croft": ["bed", "table", "chest"],
 	"lodge": ["bed", "bench", "chest"],
 	"longhouse": ["table", "bed", "bench", "chest"],
 	"pottery": ["bench", "bed", "table"],
@@ -33,6 +32,17 @@ func furnish(library: Furniture, seed_value: int, kind: String, size: Vector3) -
 	var rear := -depth / 2 + 0.2
 	var side := 1 if _seed % 2 else -1
 	match role:
+		"croft":
+			_aisle(rear)
+			# Two rows of beds flanking the aisle. The rear pair also
+			# support the staggered watch's upper bunks.
+			for row in 3:
+				level = FLOOR + (1.18 if row == 2 else 0.0)
+				for wall in [-1, 1]:
+					var z := 0.93 if row == 1 else -0.93
+					if not _place("bed", wall * (half - 0.56), z, PI if wall < 0 else 0.0):
+						return false
+			level = FLOOR
 		"kitchen":
 			# Supplies are frozen at 0.79 m. The resident stands at the front
 			# of the worktop. Keep the whole lateral Water opening clear.
@@ -45,10 +55,12 @@ func furnish(library: Furniture, seed_value: int, kind: String, size: Vector3) -
 			# across the back and keep the centre clear up to its leading edge.
 			var asset := "deck_chest"
 			if role == "deck":
-				asset = ["chair", "deck_chest", "deck_desk"][_seed % 3]
-			var thickness := _pool.mesh(asset, _choice(asset)).get_aabb().size.x
+				# Across the street-facing rooms the rear wall fits a full bed.
+				asset = "bed" if width > depth else ["chair", "deck_chest", "deck_desk"][_seed % 3]
+			var width_scale := 0.58 if asset == "bed" else 1.0
+			var thickness := _pool.mesh(asset, _choice(asset)).get_aabb().size.x * width_scale
 			_aisle(rear + thickness + 0.08)
-			if not _place(asset, 0, rear + thickness / 2 + 0.046, PI / 2):
+			if not _place(asset, 0, rear + thickness / 2 + 0.046, PI / 2, width_scale):
 				return false
 		"smithy", "saw_hall", "forge", "sail_loft", "drying_house":
 			level = 0.0
@@ -118,11 +130,12 @@ func _choice(asset: String) -> int:
 	return hash([_seed, asset, furniture.size()])
 
 
-func _place(asset: String, x: float, z: float, yaw: float) -> bool:
+func _place(asset: String, x: float, z: float, yaw: float, width_scale := 1.0) -> bool:
 	var choice := _choice(asset)
 	var bounds := _pool.mesh(asset, choice).get_aabb()
 	var center := Vector3(x, level + bounds.size.y / 2, z)
-	var item := _pool.place(asset, choice, center, Basis(Vector3.UP, yaw))
+	var basis := Basis(Vector3.UP, yaw).scaled_local(Vector3(width_scale, 1, 1))
+	var item := _pool.place(asset, choice, center, basis)
 	item.side = 1 if x >= 0 else -1
 	if not _fits(item.box, width / 2 - 0.2, item.side):
 		return false

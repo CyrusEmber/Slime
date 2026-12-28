@@ -12,10 +12,72 @@ var blade: Node3D
 var rope: Node3D
 
 var progress := 0.0
-var remaining := 0.0
+var _production: RefCounted
+var _site: int
+var _job: RefCounted
+var remaining := 0.0:
+	get:
+		return _job.left if _job else remaining
+	set(value):
+		if _job:
+			_production.cancel(_job, self)
+			_job = null
+		if _production and (remaining > 0) != (value > 0):
+			_production.working(_site, self, value > 0)
+		remaining = value
 var reward: Resources.Pickup
 var spent := false
 var away := 0.0
+
+
+func bind_production(service: RefCounted, site: int) -> void:
+	_production = service
+	_site = site
+	_job = service.bind_worker(site, kind, self)
+	if _job and not _job.state.is_empty():
+		progress = _job.state.progress
+		away = _job.state.away
+		spent = _job.state.spent
+		reward = _job.item if is_instance_valid(_job.item) else null
+		if kind == "timber":
+			moving.get_parent_node_3d().position = LOG_START + Vector3.FORWARD * progress
+			moving.rotation.x = -progress / 0.32
+			_blade()
+		else:
+			_door()
+		_job.state = {}
+	if not _job and remaining > 0:
+		service.working(_site, self, true)
+
+
+func _exit_tree() -> void:
+	# A detached work site must still account for a consumed input even
+	# when only one job exists. Do not require a warm batch for this case.
+	if remaining > 0 and not _job and _production and _production.active():
+		_transfer(Vector3.INF, true)
+	if _job:
+		_production.detach(_job, self, {"progress": progress, "away": away, "spent": spent})
+
+
+func _transfer(center: Vector3, unloading := false) -> void:
+	var pot := kind == "pottery"
+	var at := Vector3(0, 0.41, 0.72) if pot else Vector3(0.26, 0.5, -0.34)
+	_job = _production.transfer(_site, kind, self, "glazed_ring" if pot else "pine_resin",
+			to_global(at), remaining, center, unloading)
+
+
+func resume_production(job: RefCounted) -> void:
+	if job != _job:
+		return
+	_job = null
+	remaining = job.left
+	if job.finished:
+		reward = job.item if is_instance_valid(job.item) else null
+		spent = true
+	if kind == "pottery":
+		_door()
+	elif kind == "timber":
+		_blade()
 
 
 func setup(site: String, library: RefCounted, inventory: Resources) -> void:
@@ -56,6 +118,13 @@ func _saw(fixed: Kit, part: Kit, library: RefCounted) -> void:
 		var shape := CylinderShape3D.new()
 		shape.height = 1.63
 		shape.radius = 0.32
+		# Reserve the whole stroke, independent of the log's current position.
+		var host := get_parent()
+		if host.has_meta(&"resident_floor"):
+			var size := Vector3(shape.height, shape.radius * 2, STROKE + shape.radius * 2)
+			var box := transform * AABB(LOG_START + Vector3.FORWARD * STROKE * 0.5 - size * 0.5, size)
+			host.get_meta(&"resident_floor").holes.append(Rect2(
+					Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)))
 		collider.shape = shape
 		collider.rotation.z = PI / 2
 		body.add_child(collider)
@@ -76,11 +145,15 @@ func _saw(fixed: Kit, part: Kit, library: RefCounted) -> void:
 	saw.finish(blade, library)
 
 
+func _blade() -> void:
+	blade.position.y = 1.03 - 0.59 * sin(PI * remaining)
+	blade.position.x = 0.16 * sin(TAU * 4 * remaining)
+
+
 func _push(p: Vector3, delta: float) -> void:
 	if remaining > 0:
 		remaining = maxf(0.0, remaining - delta)
-		blade.position.y = 1.03 - 0.59 * sin(PI * remaining)
-		blade.position.x = 0.16 * sin(TAU * 4 * remaining)
+		_blade()
 		if remaining == 0:
 			_drop("pine_resin", Vector3(0.26, 0.5, -0.34))
 		return
@@ -112,6 +185,8 @@ func _kiln(fixed: Kit, part: Kit) -> void:
 
 
 func accepts_clay(at: Vector3, velocity: Vector3) -> bool:
+	if not is_inside_tree():
+		return false
 	var p := to_local(at)
 	return not spent and remaining <= 0 and p.z >= 0 and p.z <= 1.35 and absf(p.x) <= 0.64 \
 			and p.y <= 1.2 and p.y >= 0 and global_basis.z.dot(velocity) < 0
@@ -125,11 +200,15 @@ func _fire_clay(item: Resources.Pickup) -> void:
 	remaining = 2.5
 
 
+func _door() -> void:
+	moving.position.y = 1.29 - 0.86 * clampf(minf(remaining, 2.5 - remaining) * 3, 0, 1)
+
+
 func _fire_pot(delta: float) -> void:
 	if remaining <= 0:
 		return
 	remaining = maxf(0, remaining - delta)
-	moving.position.y = 1.29 - 0.86 * clampf(minf(remaining, 2.5 - remaining) * 3, 0, 1)
+	_door()
 	if remaining == 0:
 		_drop("glazed_ring", Vector3(0, 0.41, 0.72))
 
@@ -225,9 +304,10 @@ func _drop(id: String, at: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not is_instance_valid(bag.player.body):
+	if _job or not is_instance_valid(bag.player.body):
 		return
-	var p := to_local(bag.player.body.body_center())
+	var center: Vector3 = bag.player.body.body_center()
+	var p := to_local(center)
 	var far := p.length_squared() > 36
 	if spent:
 		var waiting := is_instance_valid(reward) and reward in bag.loose
@@ -265,3 +345,6 @@ func _physics_process(delta: float) -> void:
 			_haul(p)
 		"ruins":
 			_unlock(p)
+	# A single attached station is cheaper in place. Actual unload always transfers.
+	if remaining > 0.0 and far and _production and _production.batching:
+		_transfer(center)

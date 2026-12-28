@@ -4,11 +4,48 @@ const Files := preload("res://addons/hero1_export/files.gd")
 var preassembled := false
 
 
+## The job owns the world pose, hurtbox and route. Only the local limb
+## animation is borrowed from a town resident.
+class Resident extends Node3D:
+	const Parts := preload("res://scripts/gen/kingdom_parts.gd")
+	const Motion := preload("res://scripts/gen/kingdom_motion.gd")
+	var _motion: Motion
+	var _job: Motion.Worker
+
+	func dress(job: Motion.Worker, library: RefCounted) -> void:
+		_job = job
+		var parts := Parts.new()
+		parts.populate_people = true
+		# Cancel the assembly's scale here so the resident keeps its usual size.
+		parts._figure(Vector3.ZERO, 0.0, Parts.COOL, Parts.Pose.SHOP, 1.0 / scale.y)
+		parts.attach(self)
+		Parts.bind(self, library)
+		_motion = parts.motion
+		_motion.bind(self)
+
+	func set_pose_sleeping(sleeping: bool) -> void:
+		set_process(not sleeping)
+		_motion.workers[0].next_pose = 0.0
+
+	func _process(delta: float) -> void:
+		var pose := _motion.workers[0]
+		pose.activity = _job.activity
+		pose.moving = _job.moving
+		pose.feet = _job.feet
+		pose.pose_interval = _job.pose_interval
+		_motion.advance(delta, 0.0)
+
+
 class Anchor extends Node3D:
 	var presentation: RefCounted
 	var wind_receiver: Node:
 		get:
 			return presentation.visual.wind_receiver if presentation and presentation.visual else null
+
+
+func _init() -> void:
+	# Reserve space for the assembly and clothing until their GLTF readers finish.
+	staging_bytes = Vector2i(32, 32) * 1024 * 1024
 
 
 func decode() -> Dictionary:

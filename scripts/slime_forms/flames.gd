@@ -2,6 +2,7 @@ extends Node3D
 
 const Optics := preload("res://scripts/environment/optical_layers.gd")
 const Water := preload("res://scripts/environment/crest_contacts.gd")
+const Budget := preload("res://scripts/activity/particles.gd")
 
 ## Shared tileable density field. Every body owns its materials and clock.
 static var _noise: NoiseTexture3D
@@ -22,6 +23,10 @@ var _steam: GPUParticles3D
 var _mist: ShaderMaterial
 var _bubbles: ShaderMaterial
 var _sparks := GPUParticles3D.new()
+var _budget: Budget
+var _spark_ticket: Budget.Claim
+var _bubble_ticket: Budget.Claim
+var _steam_ticket: Budget.Claim
 var _time := 0.0
 var _lean := Vector2.ZERO
 var _wind := Vector3.ZERO
@@ -44,6 +49,17 @@ static func _load_bake() -> ImageTexture3D:
 		push_error("Could not create fire volume")
 		return null
 	return texture
+
+
+func _ready() -> void:
+	var activity := preload("res://scripts/activity/runtime.gd").find(self)
+	if activity:
+		_budget = activity.particles
+		_spark_ticket = _budget.register(_sparks, Budget.Tier.LOCAL, _sparks.amount)
+
+
+static func _share(ticket: Budget.Claim) -> float:
+	return ticket.granted / float(ticket.demand) if ticket else 1.0
 
 
 func setup(gel: ShaderMaterial, radius: float) -> void:
@@ -93,7 +109,7 @@ static func setup_plume(volume: MeshInstance3D, plume: ShaderMaterial) -> void:
 	volume.material_override = plume
 	volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	volume.visible = false
-	Optics.register_air(volume)
+	Optics.register_air(volume, true)
 
 
 func set_weather_wind(velocity: Vector3) -> void:
@@ -162,7 +178,7 @@ func _setup_steam() -> void:
 	_steam.lifetime = 1.06
 	_steam.local_coords = false
 	_steam.emitting = false
-	Optics.register_air(_steam)
+	Optics.register_air(_steam, true)
 	add_child(_steam)
 
 	# World-space particles keep rising after the body moves away.
@@ -190,6 +206,11 @@ func _setup_steam() -> void:
 	# Keep released particles alive when the player changes form.
 	_boiling.top_level = true
 	get_parent().get_parent().add_child(_boiling)
+	if _budget:
+		# Bubble particles can outlive the fire body. Hold that reservation
+		# through their tail. Resizing a live GPU pool would erase the effect.
+		_bubble_ticket = _budget.register(_boiling, Budget.Tier.LOCAL, _boiling.amount)
+		_steam_ticket = _budget.register(_steam, Budget.Tier.LOCAL, _steam.amount)
 
 
 func optical_field(view: Transform3D) -> PackedVector4Array:
@@ -215,7 +236,7 @@ func _boil(extent: Vector3) -> void:
 	if _boiling:
 		_boiling.global_position = global_position
 		_boiling.emitting = _submerged > 0.01
-		_boiling.amount_ratio = _submerged
+		_boiling.amount_ratio = _submerged * _share(_bubble_ticket)
 		_bubbles.set_shader_parameter("emitter", Vector4(global_position.x, global_position.y, global_position.z, _radius))
 		_bubbles.set_shader_parameter("extent", extent)
 	contacts.boiling.clear()
@@ -225,7 +246,7 @@ func _boil(extent: Vector3) -> void:
 			_steam.emitting = false
 		return
 	_steam.position.y = level - global_position.y
-	_steam.amount_ratio = strength
+	_steam.amount_ratio = strength * _share(_steam_ticket)
 	_steam.emitting = true
 	# Alternating vertical impulses let the wave solver propagate the disturbance.
 	for i in 5:
@@ -276,7 +297,7 @@ func _process(delta: float) -> void:
 		_steam.visible = exposed
 	_sparks.position.y = extent.y * 0.78
 	_sparks.visible = exposed
-	_sparks.amount_ratio = _heat * _heat * (1.0 - _submerged / maxf(_heat, 0.001))
+	_sparks.amount_ratio = _heat * _heat * (1.0 - _submerged / maxf(_heat, 0.001)) * _share(_spark_ticket)
 	var pulse := 1.0 + 0.07 * sin(_time * 16.0) + 0.05 * sin(_time * 23.0)
 	for material in [_gel, _plume]:
 		material.set_shader_parameter("fire_origin", global_position)

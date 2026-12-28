@@ -29,6 +29,11 @@ static func _numbers(values: Variant, count: int) -> bool:
 	return true
 
 
+static func _valid_deposit(value: Variant) -> bool:
+	# Older saves predate the fourth field, absorbed water.
+	return _numbers(value, 4) or _numbers(value, 3)
+
+
 static func valid(weather: Node, data: Variant) -> bool:
 	if not data is Dictionary or not data.get("air") is Dictionary \
 			or data.air.size() != WeatherState.LIMITS.size() or WeatherState.invalid_field(data.air) != "" \
@@ -53,11 +58,11 @@ static func valid(weather: Node, data: Variant) -> bool:
 		if not row.get("rng") is String or not row.rng.is_valid_int():
 			return false
 	var surfaces: Variant = data.get("surfaces")
-	if not surfaces is Dictionary or not _numbers(surfaces.get("reference"), 3) \
+	if not surfaces is Dictionary or not _valid_deposit(surfaces.get("reference")) \
 			or not _numbers([surfaces.get("sheen")], 1) or not surfaces.get("fixed") is Dictionary:
 		return false
 	for sample in surfaces.fixed.values():
-		if not _numbers(sample, 3):
+		if not _valid_deposit(sample):
 			return false
 	return true
 

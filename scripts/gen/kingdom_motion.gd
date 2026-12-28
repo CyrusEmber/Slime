@@ -4,6 +4,7 @@ extends RefCounted
 ## pieces after generation. A hand and its tool always share the same pivot.
 enum Action { SAILS, LOOK, OFFER, SIP, STRIKE, LOAD, WALK, BOOT, LEG, GRAZE, FLICK, CAT, TAIL }
 
+const Pool := preload("res://scripts/activity/pose_pool.gd")
 const STRIDE := 0.52
 const STEPS := 6
 const STEP_TIME := 0.43
@@ -16,8 +17,16 @@ const STANCE := 0.124
 var joints: Array[Joint] = []
 var time := 0.0
 var rotation := 0.0
+var awaiting_batches := false
+var awaiting_workers := false
 var workers: Array[Worker] = []
 var worker: Worker
+var _loose: Array[Joint] = []
+var _people: Array[Parts] = []
+var _phases: Dictionary[float, Pool.Slot] = {}
+var shared_strides := 0
+var stationary_skips := 0
+var sampled := 0
 
 
 ## The actor writes a local pose. The batch retains the existing geometry
@@ -28,12 +37,26 @@ class Worker:
 	var body := Transform3D.IDENTITY
 	var activity := &"work"
 	var feet := 0.0
+	var boots: Array[Transform3D] = []
 	var moving := false
 	var character: Node3D
 	var pose_interval := 0.0
 	var pose_sleeping := false
 	var next_pose := 0.0
 	var update_pose := true
+	var detail: Pool.Slot
+	var priority := Pool.Priority.ASLEEP
+	var requested := 0
+	var next_gesture := 0.0
+
+
+class Parts:
+	var actor: Worker
+	var lower: Array[Joint] = []
+	var upper: Array[Joint] = []
+	var standard := false
+	var initialized := false
+	var last_activity := &""
 
 
 func begin_worker(frame: Transform3D, role: StringName) -> void:
@@ -81,27 +104,185 @@ func pivot(action: Action, frame: Transform3D, at: Vector3, offset := 0.0, paren
 	return joint
 
 
-func bind(surface: Node3D) -> void:
+## Split only the render copy, after cache lookup and district partitioning.
+## Remap the remaining joints too when a material is shared with a windmill.
+func extract_workers(groups: Dictionary) -> Dictionary:
+	var moving := {}
+	var required := {}
 	for joint in joints:
+		for piece in joint.pieces:
+			moving.get_or_add(piece.group, {})[piece.index] = piece
+			if joint.worker:
+				required.get_or_add(piece.group, {})[piece.index] = true
+	var residents := {}
+	for key: String in required:
+		var source: Dictionary = groups[key]
+		var id := "Residents_" + key
+		var fixed := _empty_batch(source)
+		var people := _empty_batch(source)
+		for i in source.poses.size():
+			var worker_slot: bool = required[key].has(i)
+			var dest := people if worker_slot else fixed
+			var piece: Piece = moving[key].get(i)
+			if piece:
+				piece.group = id if worker_slot else key
+				piece.index = dest.poses.size()
+			dest.poses.append(source.poses[i])
+			dest.tints.append(source.tints[i])
+			if source.has("custom_data") and i < source.custom_data.size():
+				dest.custom_data.append(source.custom_data[i])
+		residents[id] = people
+		if fixed.poses.is_empty():
+			groups.erase(key)
+		else:
+			groups[key] = fixed
+	awaiting_workers = not residents.is_empty()
+	return residents
+
+
+static func _empty_batch(source: Dictionary) -> Dictionary:
+	return {"mesh": source.mesh, "family": source.family, "poses": [] as Array[Transform3D],
+			"tints": PackedColorArray(), "custom_data": PackedColorArray()}
+
+
+func bind(surface: Node3D, workers_only := false) -> void:
+	if workers_only:
+		awaiting_workers = false
+	else:
+		awaiting_batches = false
+	for joint in joints:
+		if (workers_only and not joint.worker) or (joint.worker and awaiting_workers):
+			continue
 		for piece in joint.pieces:
 			var batch := surface.get_node(piece.group) as MultiMeshInstance3D
 			piece.mesh = batch.multimesh
+	_partition()
+
+
+## Compile each worker's hierarchy after every streamed bind, including recipes
+## restored from disk. Keep unowned blades, animals and custom gaits independent.
+func _partition() -> void:
+	_people.clear()
+	_loose.clear()
+	_phases.clear()
+	var mapped := {}
+	for actor in workers:
+		var parts := Parts.new()
+		parts.actor = actor
+		if actor.detail:
+			actor.detail.stationary = false
+		actor.next_pose = 0.0
+		mapped[actor] = parts
+		_people.append(parts)
+	for joint in joints:
+		if not joint.worker:
+			_loose.append(joint)
+			continue
+		var parts: Parts = mapped[joint.worker]
+		if joint.action in [Action.WALK, Action.BOOT, Action.LEG]:
+			parts.lower.append(joint)
+		else:
+			parts.upper.append(joint)
+	for parts in _people:
+		var line := parts.lower
+		parts.standard = line.size() == 5 and line[0].action == Action.WALK \
+				and line[1].action == Action.BOOT and line[1].offset == -1.0 \
+				and line[2].action == Action.LEG and line[2].offset == -1.0 \
+				and line[3].action == Action.BOOT and line[3].offset == 1.0 \
+				and line[4].action == Action.LEG and line[4].offset == 1.0
 
 
 func advance(delta: float, wind_speed: float) -> void:
+	if awaiting_batches:
+		return
 	time += delta
 	# Integrate the hub angle so a wind change cannot jump the blades.
 	rotation = fposmod(rotation + delta * clampf(wind_speed * 0.2, 0.0, 1.22), TAU)
-	for actor in workers:
-		actor.update_pose = not actor.pose_sleeping and (actor.pose_interval == 0.0 or time >= actor.next_pose)
-		if actor.update_pose:
-			actor.next_pose = time + actor.pose_interval
-	for joint in joints:
-		if joint.worker and not joint.worker.update_pose:
-			continue
+	if not workers.is_empty() and _people.is_empty():
+		_partition()
+	for joint in (joints if workers.is_empty() else _loose):
 		joint.pose = joint.rest * _motion(joint)
 		if joint.parent:
 			joint.pose = joint.parent.pose * joint.pose
+		for piece in joint.pieces:
+			piece.mesh.set_instance_transform(piece.index, joint.pose * piece.local)
+	if awaiting_workers or _people.is_empty():
+		return
+	_phases.clear()
+	for parts in _people:
+		var actor := parts.actor
+		actor.update_pose = not actor.pose_sleeping and (actor.pose_interval == 0.0 or time >= actor.next_pose)
+		if not actor.update_pose:
+			continue
+		actor.next_pose = time + actor.pose_interval
+		var seat := actor.detail
+		var independent := actor.priority == Pool.Priority.CRITICAL
+		var reduced := not seat and actor.priority > Pool.Priority.ASLEEP and actor.priority < Pool.Priority.NEAR
+		var old_root := parts.lower[0].pose if reduced and parts.standard else Transform3D.IDENTITY
+		if seat and seat.stationary and not independent and not actor.moving and actor.body == seat.body:
+			stationary_skips += 1
+		else:
+			actor.boots.clear()
+			var stride: Pool.Slot
+			if seat:
+				seat.stationary = not actor.moving and not independent
+				seat.body = actor.body
+				if actor.moving and parts.standard and not independent:
+					stride = _stride(actor.feet, seat)
+			_lower(parts, stride)
+		# Only background gestures can yield a slot. Keep every root, foot
+		# contact, near or urgent presentation at the original cadence.
+		if reduced and parts.standard:
+			if parts.initialized and time < actor.next_gesture and not actor.moving \
+					and old_root == parts.lower[0].pose and actor.activity == parts.last_activity:
+				continue
+			actor.next_gesture = time + actor.pose_interval * 2.0
+			parts.last_activity = actor.activity
+		for joint in parts.upper:
+			var pose := joint.rest * _motion(joint)
+			if joint.parent:
+				pose = joint.parent.pose * pose
+			if parts.initialized and joint.pose == pose:
+				continue
+			joint.pose = pose
+			for piece in joint.pieces:
+				piece.mesh.set_instance_transform(piece.index, joint.pose * piece.local)
+		parts.initialized = true
+
+
+func _stride(phase: float, seat: Pool.Slot) -> Pool.Slot:
+	var previous: Pool.Slot = _phases.get(phase)
+	if previous:
+		shared_strides += 1
+		return previous
+	# Exact phase, this rig version and this advance only. Both shins
+	# reuse the corresponding boot solution, never a rounded phase.
+	var clock := time
+	time = phase
+	var left := _walk(Action.BOOT, -1.0)
+	var right := _walk(Action.BOOT, 1.0)
+	time = clock
+	if seat.gait.is_empty():
+		seat.gait.resize(4)
+	seat.gait[0] = left
+	seat.gait[1] = _shin(left.basis, left.origin)
+	seat.gait[2] = right
+	seat.gait[3] = _shin(right.basis, right.origin)
+	_phases[phase] = seat
+	sampled += 1
+	return seat
+
+
+func _lower(parts: Parts, stride: Pool.Slot) -> void:
+	var i := 0
+	for joint in parts.lower:
+		var motion := stride.gait[i - 1] if stride and i else _motion(joint)
+		i += 1
+		joint.pose = joint.rest * motion
+		if joint.parent:
+			joint.pose = joint.parent.pose * joint.pose
+		if joint.action == Action.BOOT:
+			parts.actor.boots.append(joint.pose)
 		for piece in joint.pieces:
 			piece.mesh.set_instance_transform(piece.index, joint.pose * piece.local)
 
@@ -213,6 +394,10 @@ func _walk(action: Action, side: float) -> Transform3D:
 		ankle = (toe.x - Vector3.RIGHT) * (side * STANCE) + Vector3.UP * lift
 	if action == Action.BOOT:
 		return Transform3D(toe, ankle)
+	return _shin(toe, ankle)
+
+
+static func _shin(toe: Basis, ankle: Vector3) -> Transform3D:
 	var shin := toe.inverse() * (Vector3.UP * 0.41 - ankle)
 	var tilt := Basis(Quaternion(Vector3.UP, shin.normalized()))
 	return Transform3D(tilt.scaled_local(Vector3(1, shin.length() / 0.41, 1)), Vector3.ZERO)

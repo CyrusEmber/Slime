@@ -27,5 +27,5 @@ void fragment() {
 	// Lower the radiance too. Fading a white HDR core alone can still clip after tonemapping.
 	vec3 channel = reduced_flash ? vec3(0.77, 0.90, 1.12) : vec3(3.6, 4.3, 5.0);
 	ALBEDO = mix(vec3(0.13, 0.33, 0.91), channel, core);
-	ALPHA = sqrt(pulse * COLOR.g) * min(1.0, core + 1.42 * glow);
+	ALPHA = sqrt(max(pulse * COLOR.g, 0.0)) * min(1.0, core + 1.42 * glow);
 }

@@ -596,6 +596,7 @@ func _blob(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInsta
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
 	part.material_override = mat
+	preload("res://scripts/environment/survival_finish.gd").paint(part, "camp_gel", tint)
 	part.position = at
 	part.scale = size
 	parent.add_child(part)

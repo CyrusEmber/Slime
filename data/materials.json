@@ -107,6 +107,33 @@
       "puddle_retention": 0.52, "runoff_strength": 0.68, "droplet_retention": 0.24, "impact_strength": 0.67
     }
   },
+  "animal_coat": {
+    "shader": "res://assets/shaders/environment/animal_coat.gdshader",
+    "uniforms": { "roughness_dry": 0.78 },
+    "response": {
+      "wet_darkening": 0.22, "roughness_wet": 0.46, "drying_rate": 0.125, "snow_retention": 0.36, "snow_slope": 46,
+      "absorption": 0.0, "film_strength": 0.3, "film_roughness": 0.2, "film_specular": 0.45,
+      "puddle_retention": 0.0, "runoff_strength": 0.0, "droplet_retention": 0.2, "impact_strength": 0.0
+    }
+  },
+  "pickup_body": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 1.00 },
+    "response": {
+      "wet_darkening": 0.18, "roughness_wet": 0.24, "drying_rate": 0.15, "snow_retention": 0.4, "snow_slope": 55,
+      "absorption": 0.0, "film_strength": 0.3, "film_roughness": 0.2, "film_specular": 0.45,
+      "puddle_retention": 0.0, "runoff_strength": 0.0, "droplet_retention": 0.2, "impact_strength": 0.0
+    }
+  },
+  "camp_gel": {
+    "shader": "res://assets/shaders/environment/weather_solid.gdshader",
+    "uniforms": { "roughness_dry": 0.46 },
+    "response": {
+      "wet_darkening": 0.16, "roughness_wet": 0.09, "drying_rate": 0.32, "snow_retention": 0.31, "snow_slope": 49,
+      "absorption": 0.0, "film_strength": 0.3, "film_roughness": 0.2, "film_specular": 0.45,
+      "puddle_retention": 0.0, "runoff_strength": 0.0, "droplet_retention": 0.2, "impact_strength": 0.0
+    }
+  },
   "island_stone": {
     "shader": "res://assets/shaders/environment/weather_solid.gdshader",
     "uniforms": { "roughness_dry": 1.0 },

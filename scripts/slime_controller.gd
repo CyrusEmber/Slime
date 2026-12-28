@@ -15,6 +15,8 @@ const BEND_GAIN := 100.0
 const BEND_CAP := 140.0
 const GRAVITY := 9.81
 
+static var motion_tuning := preload("res://data/SlimeMotion.tres")
+
 @export var target_speed: float = 2.2
 @export var accel: float = 30.0
 @export var movement_brake_accel := -1.0
@@ -47,6 +49,7 @@ var _lowest_point := Vector3.INF
 var _points := PackedVector3Array()
 var _prev_points := PackedVector3Array()
 var _sample_frame := -1
+var _batch_surface := false
 var _on_ground := false
 var _was_on_ground := false
 var _ground_hit: Dictionary = {}
@@ -89,6 +92,7 @@ func _ready() -> void:
 		var settings := get_node_or_null("/root/WaterSettings")
 		if settings != null:
 			_water = settings.water
+	_batch_surface = has_method(&"sample_surface") and OS.get_environment("SLIME_POINT_BATCH") != "0"
 	_cache_surface_weights()
 	if not _water.is_empty():
 		pressure_coefficient = float(_water.get("pressure", pressure_coefficient))
@@ -108,10 +112,16 @@ func set_spawn_velocity(velocity: Vector3) -> void:
 func body_velocity() -> Vector3:
 	return _velocity
 
+## Only for initial attachment. A simulated mesh can already be in world space.
+func initial_surface() -> Array:
+	var arrays: Array = call(&"get_rest_surface") if has_method(&"get_rest_surface") else []
+	return mesh.surface_get_arrays(0) if arrays.is_empty() else arrays
+
+
 func _cache_surface_weights() -> void:
 	if mesh == null:
 		return
-	var arrays := mesh.surface_get_arrays(0)
+	var arrays := initial_surface()
 	var verts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
 	_areas.resize(verts.size())
@@ -129,7 +139,13 @@ func _cache_surface_weights() -> void:
 		signed_volume += verts[a].dot((verts[b] - verts[a]).cross(verts[c] - verts[a])) / 6.0
 	_volume = absf(signed_volume)
 	if resist_folds:
-		_cache_crawl_neighbors(arrays)
+		var ring: Dictionary = call(&"get_rest_neighbors") if _batch_surface and has_method(&"get_rest_neighbors") else {}
+		if ring.is_empty():
+			_cache_crawl_neighbors(arrays)
+		else:
+			_crawl_vertices = ring.vertices
+			_crawl_neighbors = ring.neighbors
+			_hinges = ring.hinges
 		_bend_impulses.resize(verts.size())
 		_rest_diameter = pow(6.0 * _volume / PI, 1.0 / 3.0)
 		_squeeze_room = 1.0
@@ -169,6 +185,8 @@ func apply_cargo_impact(at: Vector3, reaction_velocity: Vector3) -> void:
 
 func body_extent(direction: Vector3) -> float:
 	_sample_points()
+	if _batch_surface:
+		return call(&"surface_extent", _points, _center, direction)
 	var extent := 0.0
 	for point in _points:
 		extent = maxf(extent, (point - _center).dot(direction))
@@ -246,7 +264,7 @@ func _step_water(vel: Vector3, diving: bool, entry_step := 0.0) -> Vector3:
 	if not water_enabled or _water.is_empty():
 		return Vector3.ZERO
 	if not is_instance_valid(water_sampler) or not "crest_preview" in water_sampler or not water_sampler.crest_preview:
-		if DisplayServer.get_name() == "headless":
+		if (_water.has("flat_water_drag") or DisplayServer.get_name() == "headless") and touches_water():
 			_step_flat_buoyancy(vel, diving)
 		return Vector3.ZERO
 	var at := Vector2(_center.x, _center.z)
@@ -254,13 +272,19 @@ func _step_water(vel: Vector3, diving: bool, entry_step := 0.0) -> Vector3:
 	if box.is_empty():
 		return Vector3.ZERO
 	var water: Dictionary = water_sampler.sample(self, at, box._ObjectWidth * 0.5)
+	# Sampling refreshes contacts for this tick, even on a dry bank.
+	if not touches_water():
+		return Vector3.ZERO
 	var floating := preload("res://scripts/environment/crest_floating.gd")
 	# During a dive lift can balance gravity, but cannot cancel the dive input.
 	var lift_limit := float(ProjectSettings.get_setting("physics/3d/default_gravity")) if diving else INF
-	var acceleration := floating.slime_acceleration(box, water, _center, float(_water.level), vel, lift_limit)
+	var acceleration := floating.slime_acceleration(box, water, _center, float(_water.level), vel, lift_limit,
+			motion_tuning.buoyancy, motion_tuning.water_drag)
 	water_force = acceleration * total_mass
 	if diving and water.valid:
-		water_force.y -= (total_mass - _cargo_mass) * float(_water.dive_accel_mps2)
+		water_force.y -= (total_mass - _cargo_mass) * float(_water.dive_accel_mps2) * motion_tuning.dive_speed
+	if water_force == Vector3.ZERO:
+		return water.get("support_velocity", water.get("surface_velocity", Vector3.ZERO))
 	if entry_step > 0.0:
 		# Jolt's vertex force uses the previous step, which can be zero on load.
 		apply_central_impulse(water_force * entry_step)
@@ -270,7 +294,7 @@ func _step_water(vel: Vector3, diving: bool, entry_step := 0.0) -> Vector3:
 	return water.get("support_velocity", water.get("surface_velocity", Vector3.ZERO))
 
 
-# Headless physics fixtures have no GPU surface to sample.
+# The course lake is a plane in both renderers. Headless fixtures also use this fallback.
 func _step_flat_buoyancy(vel: Vector3, diving: bool) -> void:
 	var displaced := _volume + _cargo_volume
 	var ratio := buoyancy_density() * _volume
@@ -282,10 +306,12 @@ func _step_flat_buoyancy(vel: Vector3, diving: bool) -> void:
 		return
 	var mass := total_mass - _cargo_mass
 	var wet_mass := mass / ratio * displaced * fraction
-	var lift := GRAVITY * wet_mass * float(_water.get("buoyancy_gain", 1.0))
-	var drag := float(_water.get("drag", 1.8)) * wet_mass
-	var dive := mass * float(_water.dive_accel_mps2) if diving else 0.0
+	var lift := GRAVITY * wet_mass * motion_tuning.buoyancy * float(_water.get("buoyancy_gain", 1.0))
+	var drag := float(_water.get("flat_water_drag", _water.get("drag", 1.8))) * wet_mass * motion_tuning.water_drag
+	var dive := mass * float(_water.dive_accel_mps2) * motion_tuning.dive_speed if diving else 0.0
 	water_force = Vector3.UP * (lift - dive) - vel * drag
+	if water_force == Vector3.ZERO:
+		return
 	var bias := water_force / float(_points.size())
 	for i in _points.size():
 		apply_force(i, bias)
@@ -606,6 +632,13 @@ func _sample_points() -> void:
 	_prev_points = _points
 	_points = buffer
 	var n := point_count()
+	if _batch_surface and n > 0:
+		var result: Array = call(&"sample_surface")
+		if not result.is_empty():
+			_points = result[0]
+			_center = result[1]
+			_lowest_point = result[2]
+			return
 	_points.resize(n)
 
 	var sum := Vector3.ZERO

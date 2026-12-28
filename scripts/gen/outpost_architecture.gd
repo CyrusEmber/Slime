@@ -26,6 +26,12 @@ var weather_cover: Array[AABB] = []
 var drip_edges: Array[PackedVector3Array] = []
 var curtain: Array[AABB] = []
 var _groups := {}
+## The cut stone is immutable after upload. PrimitiveMesh lazily creates its
+## surface, so builders on different workers retain their own primitives.
+const STONE_REVISION := 1
+static var _stone_lock := Mutex.new()
+static var _stone_ref: WeakRef
+static var _stone_revision := -1
 var _shapes := {}
 var _random := RandomNumberGenerator.new()
 var _glow := StandardMaterial3D.new()
@@ -38,7 +44,7 @@ func _init() -> void:
 	_glow.emission = EMBER
 	_glow.emission_energy_multiplier = 1.55
 	_shapes.box = BoxMesh.new()
-	_shapes.block = _cut_stone()
+	_shapes.block = _stone_module()
 	var gable := PrismMesh.new()
 	gable.size = Vector3.ONE
 	_shapes.gable = gable
@@ -50,6 +56,19 @@ func _init() -> void:
 		piece.bottom_radius = 0.5
 		piece.top_radius = {"shaft": 0.5, "spire": 0.012, "cap": 0.31, "bell": 0.22}[shape]
 		_shapes[shape] = piece
+
+
+static func _stone_module(revision := STONE_REVISION) -> ArrayMesh:
+	_stone_lock.lock()
+	var result: ArrayMesh
+	if _stone_ref and revision == _stone_revision:
+		result = _stone_ref.get_ref()
+	if not result:
+		result = _cut_stone()
+		_stone_ref = weakref(result)
+		_stone_revision = revision
+	_stone_lock.unlock()
+	return result
 
 
 ## Chamfer the arrises on the masonry module so the grazing light picks out individual stones.
@@ -130,6 +149,7 @@ func _attach_buildings(host: Node3D) -> void:
 
 
 static func attach_batches(host: Node3D, batches: Dictionary, glow: Material) -> void:
+	var activity := preload("res://scripts/activity/runtime.gd").find(host)
 	for key: String in batches:
 		var group: Dictionary = batches[key]
 		var material := glow if group.family == LAMP else null
@@ -137,6 +157,8 @@ static func attach_batches(host: Node3D, batches: Dictionary, glow: Material) ->
 		if not custom.is_empty():
 			custom.resize(group.poses.size())
 		var batch := Batch.build(group.mesh, material, group.poses, group.tints, custom)
+		if activity:
+			activity.residency.batch(batch.multimesh)
 		batch.name = key
 		batch.set_meta("surface", group.family)
 		if group.family == LAMP:

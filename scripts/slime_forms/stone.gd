@@ -13,6 +13,7 @@ const MIN_IMPACT_SPEED := 0.2
 
 var _collider: CollisionShape3D
 var _control: Dictionary
+var ground_motion: Dictionary
 var _water: Dictionary
 var _buoyancy: RefCounted
 var _underwater := false
@@ -106,6 +107,7 @@ func setup(profile: Dictionary, center: Vector3, velocity: Vector3,
 	set_meta(&"surface_material", &"ice" if profile.id == "ice" else &"rock")
 	collision_layer = int(body_config.collision_layer)
 	_control = profile.control
+	ground_motion = preload("res://scripts/slime_forms/profile.gd").ground_motion(profile, volume_ratio)
 	_water = water
 	_relative_density = body_config.relative_density
 	_water_drag = body_config.water_drag
@@ -237,6 +239,10 @@ func _roll(delta: float, underwater: bool) -> void:
 		input = Vector2.ZERO
 	var tangent_velocity := linear_velocity.slide(_support_normal)
 	var braking := float(_control.braking_mps2) * delta
+	var steering_rate := float(_control.steering_mps2)
+	if not underwater:
+		braking *= ground_motion.brake
+		steering_rate *= ground_motion.turn
 	if input.is_zero_approx():
 		apply_central_impulse(-tangent_velocity.limit_length(braking) * _dry_mass)
 		return
@@ -251,11 +257,14 @@ func _roll(delta: float, underwater: bool) -> void:
 	if underwater:
 		speed *= float(_control.underwater_speed_ratio)
 		acceleration = float(_control.underwater_acceleration_mps2)
+	else:
+		speed *= ground_motion.speed
+		acceleration *= ground_motion.start
 
 	var along := tangent_velocity.dot(direction)
 	var drive := direction * clampf(speed - along, -braking, acceleration * delta)
 	var lateral_velocity := tangent_velocity - along * direction
-	var steering := -lateral_velocity.limit_length(float(_control.steering_mps2) * delta)
+	var steering := -lateral_velocity.limit_length(steering_rate * delta)
 	apply_central_impulse((drive + steering) * _dry_mass)
 
 

@@ -3,6 +3,7 @@ extends CanvasLayer
 const Slot := preload("res://scripts/slime_forms/survival_slot.gd")
 const Snapshot := preload("res://scripts/slime_forms/survival_snapshot.gd")
 const UI := preload("res://scripts/gm_theme.gd")
+const Sounds := preload("res://data/GameAudio.tres")
 const LocalizedText := preload("res://scripts/localized_text.gd")
 const INTERVAL := 60.0
 const STAGES := ["01    Settle in", "02    Raise a colony", "03    Bring technology home"]
@@ -36,6 +37,7 @@ var _marks: Array[Label] = []
 var _waiting_water: Node
 var _waiting_models: Node
 var _wait_start := 0
+var _world_drawn := false
 
 
 func setup(folder: String, scheduler: CanvasLayer = null) -> void:
@@ -65,7 +67,7 @@ func setup(folder: String, scheduler: CanvasLayer = null) -> void:
 
 
 func enter(selected: Slot, data: Dictionary) -> bool:
-	if not choosing or _waiting_water or _waiting_models:
+	if not choosing or not menu or _waiting_water or _waiting_models:
 		return false
 	slot = selected
 	if data.is_empty():
@@ -86,10 +88,31 @@ func enter(selected: Slot, data: Dictionary) -> bool:
 		water.request_support(at, snapshot.player.body)
 	if _waiting_water or _waiting_models:
 		_wait_start = Time.get_ticks_msec()
-		menu.process_mode = Node.PROCESS_MODE_DISABLED
+		menu.busy()
 		return true
-	_resume_game()
+	_prepare_game()
 	return true
+
+
+func _prepare_game() -> void:
+	if DisplayServer.get_name() == "headless":
+		_resume_game()
+		return
+	var island := snapshot.course.get_parent()
+	var wet := false
+	if island.water_load and island.water_load.support_frame >= 0:
+		var sea := island.get_node("Water/Sea")
+		sea.prepare_waterline()
+		wet = sea.contacts.wet
+	var rig: Node = island._weather_rig
+	var sheltered: bool = rig.prepare_entry_view()
+	if sheltered and not wet:
+		var host := island.get_node_or_null("Water/Sea")
+		if host and host.has_method(&"warm_air_view"):
+			host.warm_air_view()
+	await menu.draw_world_behind_loading(sheltered, wet)
+	# Let the next paused physics batch absorb the GPU wait before handoff.
+	_world_drawn = true
 
 
 func _resume_game() -> void:
@@ -109,13 +132,21 @@ func _resume_game() -> void:
 
 
 func _process(delta: float) -> void:
+	if _world_drawn:
+		_world_drawn = false
+		# Finish this paused idle pass before enabling gameplay. Otherwise
+		# only nodes after the journal consume the loading frame's delta.
+		_resume_game.call_deferred()
+		return
 	if _waiting_water or _waiting_models:
 		if _waiting_models and _waiting_models.entry_ready():
 			_waiting_models = null
 		if _waiting_water and _waiting_water.support_ready(_waiting_models == null):
 			_waiting_water = null
+		elif _waiting_water and not _waiting_water.support_renewals:
+			menu.advance_water()
 		if not _waiting_models and not _waiting_water:
-			_resume_game()
+			_prepare_game()
 		elif Time.get_ticks_msec() - _wait_start > 30000:
 			# Restore touched the in-memory world. Reopen a clean selector
 			# without autosaving a partially restored slot.
@@ -132,7 +163,7 @@ func _process(delta: float) -> void:
 	if _elapsed >= INTERVAL:
 		_elapsed = 0.0
 		if not save():
-			snapshot.family._notify("Autosave failed. Open the journal with F9 to retry.", 6.0)
+			snapshot.family._notify("Autosave failed. Open the journal with {key.journal_toggle} to retry.", 6.0)
 
 
 func _notification(what: int) -> void:
@@ -155,8 +186,7 @@ func save(replace := false) -> bool:
 func _input(event: InputEvent) -> void:
 	if choosing or not event is InputEventKey or not event.pressed or event.echo:
 		return
-	var key: Key = event.keycode if event.keycode else event.physical_keycode
-	if key == KEY_F9 or (visible and key == KEY_ESCAPE):
+	if event.is_action_pressed("journal_toggle") or (visible and event.is_action_pressed("close_menu")):
 		get_viewport().set_input_as_handled()
 		if visible:
 			_close()
@@ -171,9 +201,11 @@ func _open() -> void:
 	get_tree().paused = true
 	show()
 	_choices()
+	Sounds.play_ui(self, "ui_open")
 
 
 func _close() -> void:
+	Sounds.play_ui(self, "ui_close")
 	hide()
 	get_tree().paused = false
 	Input.mouse_mode = _previous
@@ -190,6 +222,7 @@ func _return_to_menu() -> void:
 
 func _manual() -> void:
 	if save():
+		Sounds.play_ui(self, "ui_accept")
 		_message.text = "Saved"
 		_message.add_theme_color_override("font_color", UI.MINT)
 	else:
@@ -197,6 +230,7 @@ func _manual() -> void:
 
 
 func _failed() -> void:
+	Sounds.play_ui(self, "ui_deny")
 	_message.text = "Save failed. Check available disk space and permissions."
 	_message.add_theme_color_override("font_color", Color("ffbc89"))
 

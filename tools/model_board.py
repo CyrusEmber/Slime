@@ -107,7 +107,25 @@ SFX = {
                  ('V1 · 同场重录', 'output/swim-v2/old.wav'),
                  ('V2 · 跟随蹬水', 'output/swim-v2/new.wav'),
                  ('V3 · 轻声滑行', 'output/swim-v3/new.wav')],
+    '界面操作': [('打开菜单', 'assets/audio/ui_open.wav'),
+                 ('切换选项 · 调整滑块', 'assets/audio/ui_select.wav'),
+                 ('确认操作', 'assets/audio/ui_accept.wav'),
+                 ('操作失败', 'assets/audio/ui_deny.wav'),
+                 ('返回上级', 'assets/audio/ui_close.wav'),
+                 ('弹弹 V1 · 打开菜单', 'output/ui-bounce-v1/ui_open.wav'),
+                 ('弹弹 V1 · 切换选项 · 调整滑块', 'output/ui-bounce-v1/ui_select.wav'),
+                 ('弹弹 V1 · 确认操作', 'output/ui-bounce-v1/ui_accept.wav'),
+                 ('弹弹 V1 · 操作失败', 'output/ui-bounce-v1/ui_deny.wav'),
+                 ('弹弹 V1 · 返回上级', 'output/ui-bounce-v1/ui_close.wav')],
 }
+SFX['小铃铛 V2'] = SFX['界面操作'][:5] + [
+    ('小铃铛 V2 · ' + label, path.replace('assets/audio/', 'output/ui-cute-v2/'))
+    for label, path in SFX['界面操作'][:5]
+]
+SFX['软弹 V3'] = SFX['界面操作'][5:] + [
+    ('软弹 V3 · ' + label, path.replace('assets/audio/', 'output/ui-gel-v3/'))
+    for label, path in SFX['界面操作'][:5]
+]
 SFX_FILES = {f'/sfx/{group}/{index}': path
              for group, entries in enumerate(SFX.values())
              for index, (_, path) in enumerate(entries)}

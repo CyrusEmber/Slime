@@ -20,8 +20,8 @@ func _physics_process(delta: float) -> void:
 	text = "\n".join([
 		tr("Speed   %.2f m/s     Height   %.2f m") % [speed, center.y],
 		tr("Grounded   %s") % (tr("yes") if _slime.is_grounded() else tr("no")),
-		tr("WASD / Arrows  Crawl     Shift + Move  Roll"),
-		tr("Ctrl + Move  Squeeze     R  Reset"),
-		tr("Mouse  Look     Esc  Release cursor"),
-		tr("1  Start   2  Drop   3  Wall   4  Slot   5  Tunnel   6  Slope   7  Step   8  Ramp"),
+		tr("{key.movement} / {key.alternates}  Crawl     {key.roll} + Move  Roll"),
+		tr("{key.crawl} + Move  Squeeze     {key.reset_playground}  Reset"),
+		tr("Mouse  Look     {key.close_menu}  Release cursor"),
+		tr("{key.station_1}  Start   {key.station_2}  Drop   {key.station_3}  Wall   {key.station_4}  Slot   {key.station_5}  Tunnel   {key.station_6}  Slope   {key.station_7}  Step   {key.station_8}  Ramp"),
 	])

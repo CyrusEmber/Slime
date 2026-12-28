@@ -16,6 +16,7 @@ const MAX_DRAFT_INT := 2147483647
 
 var world_seed := 2485
 var valley: Valley
+var capital_island := false
 var regions: Array[Dictionary] = []
 var results := {}
 var samples: Array[Dictionary] = []
@@ -179,35 +180,49 @@ func _roll(zone: Dictionary) -> Dictionary:
 	return {"kind": kind, "draw": draw, "seed": rng.randi(), "count": 0, "blocked": ""}
 
 
+func _reject(reason: String) -> bool:
+	var land := valley.mainland
+	land.error = reason
+	if not land.accepted.is_empty():
+		capital_island = land.island_bay
+		parse(land.accepted)
+	return false
+
+
 func generate(height: Callable, water: float, activate := Callable()) -> bool:
 	# Stage the entire revision. A rejected edit must never dirty the live bed.
 	if valley and valley.mainland:
 		if not valley.mainland.resolve_provider(valley.terrain_seed):
-			return false
+			return _reject(valley.mainland.error)
 		var draft_data := draft()
-		if valley.mainland.accepted == draft_data and valley.field and is_equal_approx(valley.field.water_level, water):
+		var prepared := valley.field != null and is_equal_approx(valley.field.water_level, water)
+		if prepared and valley.routes and valley.mainland.accepted == draft_data \
+				and valley.mainland.island_bay == capital_island:
 			valley.mainland.error = ""
 			return true
 		var candidate: RefCounted = get_script().new()
 		if not candidate.parse(draft_data):
-			valley.mainland.error = "mainland seed=%d site=draft: invalid input" % valley.terrain_seed
-			if not valley.mainland.accepted.is_empty():
-				parse(valley.mainland.accepted)
-			return false
+			return _reject("mainland seed=%d site=draft: invalid input" % valley.terrain_seed)
 		var next: Valley = candidate.valley
 		next.mainland.provider = valley.mainland.provider
+		candidate.capital_island = capital_island
 		next.mainland.resolve_provider(next.terrain_seed)
 		next.revision = valley.revision
+		if prepared:
+			next.field = valley.field if valley.mainland.accepted.is_empty() else valley.field.for_survey()
 		candidate._generate(height, water)
 		if next.mainland.error.is_empty() and activate.is_valid() and not activate.call(next):
 			next.mainland.error = "mainland seed=%d site=landmarks: rebuild rejected" % next.terrain_seed
 		if not next.mainland.error.is_empty():
-			valley.mainland.error = next.mainland.error
-			if not valley.mainland.accepted.is_empty():
-				parse(valley.mainland.accepted)
-			return false
+			if next.field == valley.field:
+				next.field.reset_grades()
+			return _reject(next.mainland.error)
 		next.mainland.accepted = draft_data
-		valley = next
+		next.mainland.island_bay = capital_island
+		if prepared and next.field != valley.field:
+			valley.accept_survey(next)
+		else:
+			valley = next
 		results = candidate.results
 		buildings = candidate.buildings
 		exclusions = candidate.exclusions
@@ -235,7 +250,10 @@ func _generate(height: Callable, water: float) -> void:
 			if zone.mode != "exclude" and result.kind in SETTLEMENTS and (zone.locked >= 0) == locked:
 				_building(zone, result, height, water)
 	if valley:
-		valley.generate(self, height)
+		var route_height := height
+		if valley.mainland:
+			route_height = func(x, z): return maxf(height.call(x, z), valley.field.height(Vector2(x, z)))
+		valley.generate(self, route_height)
 		if valley.mainland and not valley.mainland.error.is_empty():
 			return
 	for zone in regions:
@@ -309,6 +327,10 @@ func _building(zone: Dictionary, result: Dictionary, height: Callable, water: fl
 func masked(p: Vector2, kind := "") -> bool:
 	if valley and valley.reserved(p, kind == "flowers"):
 		return true
+	return masked_by_sites(p, kind)
+
+
+func masked_by_sites(p: Vector2, kind := "") -> bool:
 	for site in buildings:
 		if site.bounds.grow(0.45).has_point(p):
 			return true
@@ -371,12 +393,9 @@ func _scatter(zone: Dictionary, result: Dictionary, height: Callable, water: flo
 			if not contains(zone, p) or masked(p, result.kind):
 				continue
 			var y := float(height.call(p.x, p.y))
-			# During F7 staging the host still owns the outgoing bed. Keep the
-			# island's own sample only where the mainland field is submerged.
+			# Only the island can overlap the candidate mainland.
 			if valley and valley.mainland and valley.field.RECT.has_point(p):
-				var elevation := valley.field.height(p)
-				if elevation > water or valley.field.height(p, true) > water:
-					y = elevation
+				y = maxf(y, valley.field.height(p))
 			if y <= water + 0.13:
 				continue
 			if asset == "palm" and valley and valley.field.RECT.has_point(p) and valley.field.height(p) > water:

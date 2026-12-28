@@ -4,6 +4,19 @@ render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 
 // Unity Water.shadergraph properties are populated at runtime from the package.
 uniform bool air_active;
+uniform bool outer_active;
+uniform mat3 outer_axes;
+uniform sampler2D outer_sky : filter_linear, repeat_disable;
+
+vec2 outer_uv(vec3 ray) {
+	vec3 local_ray = outer_axes * ray;
+	float side = length(local_ray.xy);
+	float axis = -local_ray.z;
+	float edge = atan(0.5 * sqrt(3.0));
+	float scale = side <= 0.5 * sqrt(3.0) * axis ? 1.0 / (sqrt(3.0) * axis) :
+			(0.5 + 0.5 * (atan(side, axis) - edge) / (PI - edge)) / max(side, 0.000001);
+	return vec2(0.5) + local_ray.xy * vec2(0.5,-0.5) * scale;
+}
 uniform sampler2D air_color : filter_linear, repeat_disable;
 uniform vec4 fire_foam = vec4(0.0); // Centre XZ, body radius, contact heat.
 uniform sampler2DArray crest_foam_map : filter_linear, repeat_disable;
@@ -31,6 +44,7 @@ uniform sampler2D bed_height : filter_linear, repeat_disable;
 uniform sampler2D scene_color : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float water_extent;
+uniform vec2 crest_bed_center = vec2(0.0);
 uniform float crest_far_normals;
 uniform float crest_normal_far_distance = 80.0;
 uniform float _Crest_Fresnel;
@@ -123,7 +137,9 @@ uniform float _Crest_PlanarReflectionsDistortion;
 uniform sampler2DArray crest_displacement : filter_linear, repeat_disable;
 uniform float crest_mesh_density;
 uniform sampler2D shallow_state : filter_linear, repeat_disable;
+uniform sampler2DArray swash_scroll : filter_linear, repeat_disable;
 uniform float shallow_width = 0.0;
+uniform vec2 shallow_center = vec2(0.0);
 uniform float shallow_shore_share = 0.0;
 uniform vec3 shallow_reach = vec3(0.0);
 uniform vec4 crest_lake = vec4(0.0);
@@ -132,16 +148,31 @@ uniform float water_level;
 varying vec3 level_normal;
 varying vec3 mesh_cascade;
 varying vec2 rest_xz;
+varying vec2 surface_flow;
+varying vec4 swash_offsets;
+varying vec2 swash_blend;
 varying vec3 displaced;
 
 #include "res://assets/shaders/environment/crest_geometry.gdshaderinc"
-
 void vertex() {
-uniform vec2 shallow_center = vec2(0.0);
 	vec2 origin;
 	vec3 tile, up;
 	displaced = displace_vertex(VERTEX.xz, UV, UV2.x, CAMERA_POSITION_WORLD.xz, origin, tile, up);
 	rest_xz = origin;
+	// Crest Surface/Vertex.hlsl samples Flow at the undisplaced vertex on slice0.
+	surface_flow = sample_lod(crest_flow, origin, vec3(tile.x, 0.0, tile.z)).xy;
+	swash_offsets = vec4(0.0);
+	swash_blend = vec2(0.0);
+	if (shallow_width > 0.0 && shallow_center != vec2(0.0)) {
+		vec2 uv = (origin - shallow_center) / shallow_width;
+		float edge = max(abs(uv.x), abs(uv.y));
+		if (edge < 0.5) {
+			vec4 a = textureLod(swash_scroll, vec3(uv + 0.5, 0.0), 0.0);
+			vec4 b = textureLod(swash_scroll, vec3(uv + 0.5, 1.0), 0.0);
+			swash_offsets = vec4(a.xz, b.gb);
+			swash_blend = vec2(smoothstep(0.0, 0.75, a.w) * (1.0 - smoothstep(0.45, 0.5, edge)), b.a);
+		}
+	}
 	mesh_cascade = tile;
 	level_normal = up;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(displaced, 1.0)).xyz;
@@ -234,13 +265,17 @@ void fragment() {
 	// The host selects this variant only below the waterline mask's deep cutoff.
 	bool underwater = true;
 #else
+#ifdef ISLAND_ABOVE_WATER
+	bool underwater = false;
+#else
 	bool underwater = crest_submerged(near_view, INV_VIEW_MATRIX);
+#endif
 #endif
 	vec3 c = mesh_cascade;
 	c.x = round(c.x);
 	float lake = crest_lake.z > 0.0 ? 1.0 - smoothstep(1.0, 1.2,
 			length((rest_xz - crest_lake.xy) / crest_lake.zw)) : 0.0;
-#ifdef ISLAND_SUBMERGED
+#ifdef ISLAND_UNIFORM_FIELDS
 	vec4 paint = vec4(0.0);
 #else
 	vec4 paint = sample_lod(crest_albedo, rest_xz, c);
@@ -257,16 +292,17 @@ void fragment() {
 	}
 	float density = _Crest_FoamEnabled ? sample_lod(crest_foam_map, rest_xz, c).r : 0.0;
 	// FlowLod and Flow.hlsl use two staggered one-second cycles.
-	vec2 flow = sample_lod(crest_flow, rest_xz, c).xy;
+	vec2 flow = surface_flow;
 	// With no current, both phases address the same water. Keep the dual
 	// samples across flow boundaries where their texture footprints differ.
-	bool still = all(equal(abs(flow) + fwidth(flow), vec2(0.0)));
+	bool still = all(equal(abs(flow) + fwidth(flow), vec2(0.0))) && swash_blend.x == 0.0;
 	vec2 flow_phase = fract(vec2(crest_time, crest_time + 0.5));
 	float weight0 = 1.0 - abs(2.0 * flow_phase.x - 1.0);
-	vec2 first = rest_xz - flow * flow_phase.x;
-	vec2 second = rest_xz - flow * flow_phase.y;
+	weight0 = mix(weight0, swash_blend.y, swash_blend.x);
+	vec2 first = rest_xz - mix(flow * flow_phase.x, swash_offsets.xy, swash_blend.x);
+	vec2 second = rest_xz - mix(flow * flow_phase.y, swash_offsets.zw, swash_blend.x);
 	float normal_alpha = c.y * (c.x > crest_last_pair ? crest_far_normals : 1.0);
-#ifdef ISLAND_SUBMERGED
+#ifdef ISLAND_UNIFORM_FIELDS
 	// Without local colour fields or shadows the publisher fills every slice
 	// with the same half-precision material coefficients.
 	vec4 a = texelFetch(crest_absorption, ivec3(0), 0);
@@ -287,8 +323,8 @@ void fragment() {
 	vec3 n = level_normal;
 	n.xz += detail.xy;
 	if (_Crest_NormalMapEnabled) {
-		vec2 p0 = first + flow * 0.5;
-		vec2 p1 = second + flow * 0.5;
+		vec2 p0 = first + flow * (0.5 * (1.0 - swash_blend.x));
+		vec2 p1 = second + flow * (0.5 * (1.0 - swash_blend.x));
 		vec2 norm;
 		if (-VERTEX.z > crest_normal_far_distance) {
 			norm = normal_pair(mix(p0, p1, weight0), c.z);
@@ -364,6 +400,8 @@ void fragment() {
 	vec3 extinction = a.rgb + s.rgb;
 	vec2 uv = SCREEN_UV;
 	OpticalRay far_ray = optical_ray(uv);
+	bool outside = false;
+	float outer_mix = 0.0;
 	float path = 0.0;
 	vec3 color = vec3(0.0);
 	// Total internal reflection has no transmitted scene. Always keep the
@@ -402,12 +440,40 @@ void fragment() {
 				optical_depth(uv, INV_PROJECTION_MATRIX) < -VERTEX.z) {
 			uv = SCREEN_UV;
 		}
-		far_ray.uv = uv;
-		far_ray.visited = near_ray.visited;
-		far_ray.bends = near_ray.bends;
-		trace_optics(far_ray, -VERTEX.z, 1e6, !underwater, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
-		uv = far_ray.uv;
-		color = far_ray.weight * textureLod(scene_color, uv, 0.0).rgb;
+		// Keep the validated finite projection as the fallback. Only the sky
+		// and distant solar mesh can replace it with an angular sample.
+		// In reversed-Z perspective 1/depth = z * inv_proj[2].w + 1/far,
+		// so depth >= far/2 requires just one multiply and compare.
+		float inv_far = INV_PROJECTION_MATRIX[3].w;
+		if (underwater && strength > 0.0 && PROJECTION_MATRIX[3].w == 0.0 &&
+				hit.w <= 2.0 * inv_far && clearance == 1.0) {
+			vec4 sky = PROJECTION_MATRIX * VIEW_MATRIX * vec4(ray, 0.0);
+			vec2 at = sky.xy / max(sky.w, 0.00001) * 0.5 + 0.5 + (near_ray.uv - SCREEN_UV);
+			if (sky.w > 0.00001 && all(greaterThanEqual(at, vec2(0.0))) && all(lessThanEqual(at, vec2(1.0)))) {
+				if (textureLod(scene_depth, at, 0.0).r * INV_PROJECTION_MATRIX[2].w <= inv_far) {
+					uv = at;
+					// Fade the difference in cloud detail before the screen runs out.
+					vec2 border = min(at, 1.0 - at);
+					if (outer_active) {
+						outer_mix = 1.0 - smoothstep(0.0, 0.085, min(border.x, border.y));
+					}
+				}
+			} else if (outer_active) {
+				outside = true;
+				color = textureLod(outer_sky, outer_uv(ray), 0.0).rgb;
+			}
+		}
+		if (!outside) {
+			far_ray.uv = uv;
+			far_ray.visited = near_ray.visited;
+			far_ray.bends = near_ray.bends;
+			trace_optics(far_ray, -VERTEX.z, 1e6, !underwater, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
+			uv = far_ray.uv;
+			color = far_ray.weight * textureLod(scene_color, uv, 0.0).rgb;
+			if (outer_mix > 0.0) {
+				color = mix(color, far_ray.weight * textureLod(outer_sky, outer_uv(ray), 0.0).rgb, outer_mix);
+			}
+		}
 	}
 	if (!underwater) {
 		float depth = textureLod(scene_depth, uv, 0.0).r;
@@ -497,7 +563,7 @@ void fragment() {
 	additional_volume = _Crest_DirectTermAdditional * mix(vec3(1.0), amount, _Crest_AdditionalLightsBlend);
 	vec3 lighting = volume_light(extinction, s.rgb, a.a, direction, sun_direction, boost);
 	if (underwater) {
-		if (air_active && fr.x > 0.0) {
+		if (air_active && fr.x > 0.0 && !outside) {
 			vec4 effect = textureLod(air_color, uv, 0.0);
 			color = color * (1.0 - effect.a) + far_ray.weight * effect.rgb;
 		}
@@ -508,7 +574,7 @@ void fragment() {
 		additional_volume *= opacity;
 		color = mix(color, lighting, opacity) + far_ray.light;
 		if (lake > 0.0) {
-			float bed = texture(bed_height, rest_xz / water_extent + 0.5).r;
+			float bed = texture(bed_height, (rest_xz - crest_bed_center) / water_extent + 0.5).r;
 			float column = max(0.0, water_level - bed);
 			vec3 tint = mix(vec3(0.09, 0.50, 0.31), vec3(0.016, 0.27, 0.18), sat(column / 1.35));
 			float blend = lake * (1.0 - exp(-2.3 * column));
@@ -541,7 +607,7 @@ void fragment() {
 		EMISSION += vec3(0.24, 0.30, 0.34) * glint * (1.0 - foam.x);
 	}
 	if (_Crest_FoamBioluminescenceEnabled) {
-		float bed = texture(bed_height, displaced.xz / water_extent + 0.5).r;
+		float bed = texture(bed_height, (displaced.xz - crest_bed_center) / water_extent + 0.5).r;
 		EMISSION += ALPHA * ALPHA * ALPHA * foam_emission(density, foam, displaced.y - bed, sample_lod(crest_displacement, rest_xz, c).w);
 	}
 	if (_Crest_AlbedoEnabled) {

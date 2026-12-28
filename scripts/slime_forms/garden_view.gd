@@ -1,5 +1,6 @@
 extends Node3D
 
+const Survival := preload("res://scripts/environment/survival_finish.gd")
 const Harvest := preload("res://scripts/environment/harvest_lod.gd")
 const SOIL := Color("79503b")
 const SOIL_RADII := Vector3(0.54, 0.08, 0.46)
@@ -10,6 +11,15 @@ var _bed := Node3D.new()
 var _sac := Node3D.new()
 var _liquid: MeshInstance3D
 var _contents: Array[MeshInstance3D] = []
+var _detail := Harvest.Batch.new(self)
+
+
+func _ready() -> void:
+	set_process(not _detail.members.is_empty())
+
+
+func _process(_delta: float) -> void:
+	_detail.update(get_viewport().get_camera_3d())
 
 
 func setup(den: Vector3, bowl: Vector3, bed: Vector3, structures: Dictionary) -> void:
@@ -47,14 +57,24 @@ func setup(den: Vector3, bowl: Vector3, bed: Vector3, structures: Dictionary) ->
 		thread.rotation.y = TAU * i / 7.0 + 0.25
 
 
-func patch(plant: Dictionary, at: Vector3, title: String) -> Node3D:
+func _wild_angle(at: Vector3) -> float:
+	return (hash(Vector2(at.x, at.z)) % 360) * TAU / 360.0
+
+
+func patch(plant: Dictionary, at: Vector3, title: String, wild := false) -> Node3D:
 	var plot := Node3D.new()
 	plot.position = at
 	add_child(plot)
 	plot.set_meta("model_id", plant.model_id)
 	var crop := Harvest.new()
 	crop.setup_model(plant.plant_model)
+	Survival.mark(crop.base, "harvest")
+	for item in crop.items:
+		Survival.mark(item, "harvest")
+	crop.batch = _detail
 	plot.add_child(crop)
+	if wild:
+		crop.rotation.y = _wild_angle(at)
 	if plant.shape == "bush":
 		# Only the real fruit can be eaten, collected or claimed by the rabbit.
 		crop.name = "Bush"
@@ -62,16 +82,17 @@ func patch(plant: Dictionary, at: Vector3, title: String) -> Node3D:
 		for socket in crop.items:
 			socket.hide()
 		return plot
-	_shape(plot, Vector3.ZERO, SOIL_RADII, SOIL)
 	crop.name = "Heads"
-	# The growing plants occupy the back of the mound. The front holds the loose yield.
 	crop.scale = Vector3.ONE * (0.24 if plant.shape == "cluster" else 0.32)
-	crop.position = Vector3(0, 0.025, -SOIL_RADII.z * 0.5)
-	var sign := Label3D.new()
+	if wild:
+		crop.position.y = -0.015
+	else:
+		_shape(plot, Vector3.ZERO, SOIL_RADII, SOIL)
+		crop.position = Vector3(0, 0.025, -SOIL_RADII.z * 0.5)
+	var sign := preload("res://scripts/overhead_text.gd").new()
 	sign.name = "Harvest"
 	sign.text = title
 	sign.position.y = maxf(0.93, crop.base.mesh.get_aabb().end.y * crop.scale.y + 0.14)
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign.pixel_size = 0.003
 	sign.visibility_range_end = 8.5
 	plot.add_child(sign)
@@ -83,10 +104,15 @@ func _soil_height(at: Vector3) -> float:
 	return SOIL_RADII.y * sqrt(maxf(0.0, 1.0 - unit.x * unit.x - unit.z * unit.z))
 
 
-func seat_pickup(pickup: Node3D, at: Vector3) -> void:
-	# The soil supports the mesh. Only the interaction anchor stays at picking height.
+func seat_pickup(pickup: Node3D, at: Vector3, ground := Callable()) -> void:
+	# Move only the mesh. The interaction anchor stays at picking height.
 	var view := pickup.get_child(1) as MeshInstance3D
 	var offset := pickup.position - at
+	if ground.is_valid():
+		var foot := Vector2(offset.x, 0.18).rotated(-_wild_angle(at))
+		var y: float = ground.call(Vector2(at.x, at.z) + foot)
+		view.position = Vector3(foot.x, y - at.y - view.mesh.get_aabb().position.y, foot.y) - offset
+		return
 	view.position.z = SOIL_RADII.z * 0.27
 	offset.z += view.position.z
 	view.position.y = _soil_height(offset) - offset.y - view.mesh.get_aabb().position.y
@@ -116,7 +142,7 @@ func update_home(installed: Dictionary, storage: Array, points: int, limit: int,
 	_sac.scale = Vector3.ONE * (0.85 + storage.size() * 0.08)
 	_liquid.visible = points > 0
 	_liquid.scale = Vector3(0.34, 0.045 + 0.14 * points / limit, 0.34)
-	_liquid.material_override.albedo_color = tint
+	Survival.tint(_liquid, tint)
 	while _contents.size() > storage.size():
 		_contents.pop_back().queue_free()
 	for i in storage.size():
@@ -126,7 +152,7 @@ func update_home(installed: Dictionary, storage: Array, points: int, limit: int,
 			part.position = Vector3(0.18, 0.3 + 0.07 * i, 0).rotated(Vector3.UP, i * TAU / 3.0)
 			_sac.add_child(part)
 			_contents.append(part)
-		_contents[i].mesh = storage[i].get_child(1).mesh
+		Survival.display(_contents[i], storage[i].get_child(1).mesh)
 		_contents[i].visible = not storage[i].visible
 
 
@@ -147,5 +173,7 @@ func _shape(host: Node3D, at: Vector3, radii: Vector3, tint: Color) -> MeshInsta
 	model.material_override = surface
 	model.position = at
 	model.scale = radii
+	if tint.a >= 1.0:
+		Survival.paint(model, "outpost_masonry" if tint == SOIL else "camp_gel", tint)
 	host.add_child(model)
 	return model

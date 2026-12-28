@@ -10,6 +10,7 @@ const LoadTimes := preload("res://scripts/gen/load_times.gd")
 const Capital := preload("res://scripts/gen/capital_recipe.gd")
 const Cargo := preload("res://scripts/slime_forms/cargo_view.gd")
 const Batch := preload("res://scripts/environment/mesh_batch.gd")
+const Cards := preload("res://scripts/render/crown_impostors.gd")
 const LOADING_BATCH_USEC := 50000
 const PREFETCH_SECONDS := 3.0
 const BATCH_USEC := 2000
@@ -38,9 +39,22 @@ var _capital_id := -1
 var _warm_thread := Thread.new()
 var _warm_material: ShaderMaterial
 var warm_ms := -1
+var warm_enabled := true
+var warm_misses := 0
+var _planned_shader: Shader
 var _warm_started_ms := 0
 var models := ModelStream.new()
 var _queued := {}
+var _actors := {}
+var _setup: Array[Callable] = []
+var _navigation: Array[Callable] = []
+var _view_queued := false
+var activity: RefCounted:
+	set(value):
+		activity = value
+		models.activity = value
+var _budget_frame := -1
+var _deadline := 0
 var _landmarks := {}
 var deferred_landmarks := 0
 var _player: Node
@@ -94,14 +108,24 @@ func enter(slot: Slot, data: Dictionary) -> bool:
 
 
 func warm_player(shader: Shader) -> void:
-	if not RenderingServer.get_rendering_device() or _warm_thread.is_started():
+	if not warm_enabled or not shader or not RenderingServer.get_rendering_device() or _warm_thread.is_started():
 		return
+	_planned_shader = shader
 	_warm_started_ms = Time.get_ticks_msec()
 	_warm_material = ShaderMaterial.new()
 	_warm_material.shader = shader
 	var surface := preload("res://scripts/slime_forms/gel_skin.gd").warm_surface(_warm_material)
 	if _warm_thread.start(_prepare_surface.bind(surface)) != OK:
 		_warm_material = null
+		_planned_shader = null
+
+
+## A different preset, absent renderer or failed warmup is a normal miss.
+## The caller always binds the current live shader, even while a worker runs.
+func note_variant(shader: Shader) -> void:
+	_collect_warmup()
+	if shader != _planned_shader or warm_ms < 0:
+		warm_misses += 1
 
 
 static func _prepare_surface(surface: Dictionary) -> int:
@@ -136,10 +160,16 @@ func batch_due(start_usec: int, now_usec := Time.get_ticks_usec()) -> bool:
 func prepare(valley: Plan, level: float) -> void:
 	_tree_materials = Batch.MaterialLibrary.new()
 	if _tree_materials.load_config(Batch.MaterialLibrary.CONFIG_PATH, ["beach_bark", "beach_frond"]):
-		dispatch(&"trees", Batch.tree_recipes.bind(_tree_materials))
+		dispatch(&"trees", _prepare_trees.bind(_tree_materials, Cards.enabled()))
 	# Only prepare() writes the field. Course setup can proceed independently.
 	if _terrain.start(valley.prepare.bind(level, cache_folder)) != OK:
 		valley.prepare(level, cache_folder)
+
+
+static func _prepare_trees(library: Batch.MaterialLibrary, impostors: bool) -> void:
+	var recipes := Batch.tree_recipes(library)
+	if impostors:
+		Cards.prepare(recipes, library.get_material("beach_frond"))
 
 
 func publish_trees(library: RefCounted) -> void:
@@ -149,10 +179,15 @@ func publish_trees(library: RefCounted) -> void:
 	if _tree_materials.has_meta(&"mainland_trees") and not library.has_meta(&"mainland_trees"):
 		var foliage := _tree_materials.get_material("beach_frond")
 		var target: ShaderMaterial = library.get_material("beach_frond")
-		for key in [&"pine_needles", &"oak_sprays", &"oak_leaf_detail", &"oak_lobes", &"oak_lobes_detail"]:
+		for key in [&"pine_needles", &"willow_sprays", &"oak_sprays", &"oak_leaf_detail", &"oak_lobes",
+				&"oak_lobes_detail", &"pine_mask", &"willow_mask", &"oak_mask", &"pine_aspect"]:
 			target.set_shader_parameter(key, foliage.get_shader_parameter(key))
-		if foliage.has_meta(&"needle_atlas"):
-			target.set_meta(&"needle_atlas", foliage.get_meta(&"needle_atlas"))
+		for key in [&"needle_atlas", &"willow_atlas"]:
+			if foliage.has_meta(key):
+				target.set_meta(key, foliage.get_meta(key))
+		if foliage.has_meta(Cards.KEY):
+			var cards: Cards = foliage.get_meta(Cards.KEY)
+			cards.publish(target)
 		library.set_meta(&"mainland_trees", _tree_materials.get_meta(&"mainland_trees"))
 	_tree_materials = null
 
@@ -249,10 +284,57 @@ func near_landing(center: Vector2) -> bool:
 
 
 func queue_detail(center: Vector2, commit: Callable) -> void:
-	if near_landing(center):
-		commit.call()
-	else:
-		_queued[center] = commit
+	_queued[center] = commit
+
+
+## One deadline per process frame. Loading can wait for another frame, gameplay
+## keeps unfinished work in its original queue. A single submission is atomic.
+func _frame_deadline() -> int:
+	if activity:
+		return activity.deadline()
+	var frame := Engine.get_process_frames()
+	if frame != _budget_frame:
+		_budget_frame = frame
+		_deadline = Time.get_ticks_usec() + BATCH_USEC
+	return _deadline
+
+
+func queue_setup(job: Callable) -> void:
+	_setup.append(job)
+	if _player and not is_physics_processing():
+		set_process(true)
+
+
+func queue_actor(anchor: Node3D, commit: Callable, radius := 0.0) -> void:
+	_actors[anchor] = {"commit": commit, "radius": radius}
+	if _player and not is_physics_processing():
+		set_process(true)
+
+
+func _allowed(channel: StringName, deadline: int) -> bool:
+	return activity.allow(channel, false, deadline) if activity else Time.get_ticks_usec() < deadline
+
+
+func _show_actors(at: Vector3, ahead: Vector3, deadline: int) -> bool:
+	var camera := get_viewport().get_camera_3d() if _player and not get_tree().paused else null
+	for actor in _actors.keys():
+		if not is_instance_valid(actor) or not actor.is_inside_tree():
+			_actors.erase(actor)
+			continue
+		var point: Vector3 = actor.global_position
+		var radius: float = _actors[actor].radius
+		if point.distance_to(at) > ModelStream.SHOW + radius and point.distance_to(ahead) > ModelStream.READ + radius \
+				and (not camera or point.distance_to(camera.global_position) > ModelStream.IN_VIEW + radius):
+			continue
+		if not _allowed(&"actors", deadline):
+			return false
+		var commit: Callable = _actors[actor].commit
+		_actors.erase(actor)
+		if commit.is_valid():
+			commit.call()
+			if activity:
+				activity.complete(&"actors")
+	return true
 
 
 func queue_landmark(host: Node3D, bounds: AABB, commit: Callable) -> void:
@@ -260,11 +342,15 @@ func queue_landmark(host: Node3D, bounds: AABB, commit: Callable) -> void:
 	_landmarks[host] = {"bounds": bounds, "commit": commit}
 
 
-func _show_landmarks(here: Vector2, ahead: Vector2) -> void:
+func _show_landmarks(here: Vector2, ahead: Vector2, deadline := 0) -> bool:
+	if not deadline:
+		deadline = _frame_deadline()
 	if _landmarks.is_empty():
-		return
+		return true
 	var camera := get_viewport().get_camera_3d()
-	var planes := camera.get_frustum() if camera else []
+	var planes: Array[Plane] = []
+	if camera:
+		planes = camera.get_frustum()
 	for host in _landmarks.keys():
 		if not is_instance_valid(host):
 			_landmarks.erase(host)
@@ -277,8 +363,13 @@ func _show_landmarks(here: Vector2, ahead: Vector2) -> void:
 				visible_now = false
 				break
 		if visible_now or here.distance_to(at) <= NEAR or ahead.distance_to(at) <= AHEAD:
+			if not _allowed(&"landmark", deadline):
+				return false
 			_landmarks.erase(host)
 			item.commit.call()
+			if activity:
+				activity.complete(&"landmark")
+	return true
 
 
 func register_model(anchor: Node3D, path: String, radius := 0.0) -> ModelStream.Ticket:
@@ -294,8 +385,62 @@ func register_visual(anchor: Node3D, reader: ModelStream.Reader, radius := 0.0) 
 	return ticket
 
 
+func queue_navigation(poll: Callable) -> void:
+	_navigation.append(poll)
+
+
+func _run_setup(deadline: int) -> bool:
+	while not _setup.is_empty():
+		if not _allowed(&"setup", deadline):
+			return false
+		var job: Callable = _setup.pop_front()
+		if job.is_valid():
+			job.call()
+			if activity:
+				activity.complete(&"setup")
+	for job in _navigation.duplicate():
+		if not _allowed(&"navigation", deadline):
+			break
+		if not job.is_valid() or job.call():
+			_navigation.erase(job)
+		if activity:
+			activity.complete(&"navigation")
+	return _navigation.is_empty()
+
+
 func entry_ready() -> bool:
-	return models.update(landing, landing)
+	var deadline := _frame_deadline()
+	if not _run_setup(deadline):
+		return false
+	var here := Vector2(landing.x, landing.z)
+	var ready := models.update(landing, landing, null, deadline)
+	if not _show_actors(landing, landing, deadline) or not _commit_nearby(here, here, deadline) or not ready:
+		return false
+	# All landing batches now exist. Populate their view caches before the
+	# loading page reveals the world, using the same deadline as mounting.
+	if _player and not _view_queued and RenderingServer.get_rendering_device():
+		var island := get_parent()
+		var sea := island.get_node_or_null("Water/Sea")
+		if sea and not sea.crest_preview.ready:
+			# Flush pending texture creation even at a dry landing. No wave
+			# step or support query is needed for this rendering dependency.
+			menu.advance_water()
+			return false
+		# FIFO order matters even if this batch spans multiple frames.
+		queue_setup(island.course.camera.prepare_entry.bind(landing))
+		queue_setup(island.course.resources.prepare_pickup_lights.bind(landing))
+		if island.valley_region and island.valley_region.wildlife:
+			queue_setup(island.valley_region.wildlife.prepare_visibility.bind(landing))
+		var contacts := island.get_node_or_null("SurfaceContacts")
+		if contacts:
+			queue_setup(contacts.prepare_presentation)
+		_view_queued = true
+		for controller in get_tree().get_nodes_in_group(&"entry_lod"):
+			if island.is_ancestor_of(controller) and controller.is_processing():
+				queue_setup(controller.update_detail)
+		if sea:
+			queue_setup(sea.prepare_presentation)
+	return _run_setup(deadline)
 
 
 func track(player: Node, at: Vector3) -> void:
@@ -306,9 +451,8 @@ func track(player: Node, at: Vector3) -> void:
 	if regions:
 		regions.ensure_near(at)
 	_last = Vector2(at.x, at.z)
-	_commit_nearby(_last, _last)
-	# FollowCamera and Jolt publish their first world poses on the first
-	# unpaused physics tick. Until then only the validated landing is usable.
+
+	# Keep streaming anchored to the landing until Jolt publishes the live body.
 	set_physics_process(true)
 
 
@@ -320,22 +464,32 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_collect_warmup()
+	if (not _setup.is_empty() or not _navigation.is_empty()) and not _run_setup(_frame_deadline()):
+		return
 	if get_tree().paused or not _player or not is_instance_valid(_player.body):
 		return
 	var at: Vector3 = _player.body.body_center()
 	var here := Vector2(at.x, at.z)
 	var velocity := (here - _last) / maxf(delta, 0.001)
 	_last = here
-	var motion := (velocity * PREFETCH_SECONDS).limit_length(Plan.CELL)
-	models.update(at, at + Vector3(motion.x, 0.0, motion.y), get_viewport().get_camera_3d())
-	_commit_nearby(here, here + motion)
-	if _queued.is_empty() and _landmarks.is_empty() and models.tickets.is_empty():
+	var predicted := models.predict(velocity, delta)
+	var motion := Vector2.ZERO
+	if velocity.length() * delta <= ModelStream.RELEASE and (not activity or not activity.residency.pressure):
+		motion = (velocity * PREFETCH_SECONDS).limit_length(Plan.CELL)
+	var deadline := _frame_deadline()
+	var ahead := at + Vector3(motion.x, 0.0, motion.y)
+	models.update(at, at + Vector3(predicted.x, 0.0, predicted.y), get_viewport().get_camera_3d(), deadline)
+	_show_actors(at, ahead, deadline)
+	_commit_nearby(here, here + motion, deadline)
+	if _setup.is_empty() and _actors.is_empty() and _queued.is_empty() and _landmarks.is_empty() and models.tickets.is_empty():
 		set_process(false)
 
 
-func _commit_nearby(here: Vector2, ahead: Vector2) -> void:
-	_show_landmarks(here, ahead)
-	var deadline := Time.get_ticks_usec() + BATCH_USEC
+func _commit_nearby(here: Vector2, ahead: Vector2, deadline := 0) -> bool:
+	if not deadline:
+		deadline = _frame_deadline()
+	if not _show_landmarks(here, ahead, deadline):
+		return false
 	var candidates: Array[Vector2] = []
 	for center: Vector2 in _queued:
 		if center.distance_to(here) <= NEAR or center.distance_to(ahead) <= AHEAD:
@@ -347,13 +501,16 @@ func _commit_nearby(here: Vector2, ahead: Vector2) -> void:
 			return urgent_a
 		return a.distance_squared_to(ahead) < b.distance_squared_to(ahead))
 	for center in candidates:
-		if center.distance_to(here) > NEAR and Time.get_ticks_usec() >= deadline:
-			break
+		if not _allowed(&"detail", deadline):
+			return false
 		var commit: Callable = _queued[center]
 		_queued.erase(center)
 		if commit.is_valid():
 			commit.call()
 			committed += 1
+			if activity:
+				activity.complete(&"detail")
+	return true
 
 
 func _exit_tree() -> void:
@@ -362,6 +519,9 @@ func _exit_tree() -> void:
 			job.wait_to_finish()
 	_jobs.clear()
 	_collect_warmup(true)
+	_setup.clear()
+	_navigation.clear()
+	_actors.clear()
 	_landmarks.clear()
 	_queued.clear()
 	models.close()

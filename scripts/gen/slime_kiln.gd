@@ -1,12 +1,14 @@
 extends Node3D
 
+const Overhead := preload("res://scripts/overhead_text.gd")
+
 const Sounds := preload("res://data/GameAudio.tres")
 
 var _settings: Dictionary
 var _resources: Node3D
 var _flames: Array[MeshInstance3D] = []
 var _light: OmniLight3D
-var _prompt: Label3D
+var _prompt: Overhead
 var _finished: RigidBody3D
 var _remaining := 0.0
 var _fire_time := 0.0
@@ -20,6 +22,12 @@ func setup(settings: Dictionary, resources: Node3D, built_in := false) -> void:
 	add_to_group(&"weather_flames")
 	_settings = settings
 	_resources = resources
+	resources.kilns.append(self)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_resources):
+		_resources.kilns.erase(self)
 
 
 func emit_heat(field: RefCounted) -> void:
@@ -34,9 +42,8 @@ func _ready() -> void:
 		_build_hearth()
 	Sounds.hearth(self, Vector3(0.0, 0.26, 0.54))
 	preload("res://scripts/environment/weather_wind.gd").add_smoke(self, Vector3(0.14, 1.44, -0.06))
-	_prompt = Label3D.new()
+	_prompt = Overhead.new()
 	_prompt.position.y = 1.83
-	_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_prompt.pixel_size = 0.003
 	_prompt.font_size = 40
 	_prompt.outline_size = 10
@@ -61,6 +68,11 @@ func _make_shell() -> void:
 			_settings.output, to_global(Vector3(offset[0], offset[1], offset[2])))
 
 
+func reach_distance(center: Vector3) -> float:
+	var distance := center.distance_to(to_global(Vector3(0.0, 0.5, 0.35)))
+	return distance if distance <= float(_settings.reach_m) else INF
+
+
 func _physics_process(delta: float) -> void:
 	if not _built_in:
 		_update_fire(delta)
@@ -72,7 +84,7 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(_finished) and _finished not in _resources.loose:
 		_finished = null
 	var center: Vector3 = _resources.player.body.body_center()
-	var nearby := center.distance_to(to_global(Vector3(0.0, 0.5, 0.35))) <= float(_settings.reach_m)
+	var nearby := is_finite(reach_distance(center))
 	if nearby and Input.is_action_just_pressed("den_interact"):
 		_try_fire()
 	if not nearby:

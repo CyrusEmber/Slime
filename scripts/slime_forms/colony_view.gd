@@ -1,5 +1,8 @@
 extends Node3D
 
+const Overhead := preload("res://scripts/overhead_text.gd")
+const Budget := preload("res://scripts/activity/particles.gd")
+
 const UI := preload("res://scripts/gm_theme.gd")
 
 var hud := CanvasLayer.new()
@@ -7,8 +10,10 @@ var _hint := Label.new()
 var _nest := Node3D.new()
 var _bowl := Node3D.new()
 var _meal: MeshInstance3D
-var _sign: Label3D
+var _sign: Overhead
 var _drips: CPUParticles3D
+var _budget: Budget
+var _drops: Budget.Claim
 var _spread := 0.0
 
 
@@ -30,10 +35,12 @@ func setup(at: Vector3, bag: Node3D) -> void:
 	rim.mesh = bag.pickup_mesh("fired_shell")
 	rim.position = Vector3.UP * 0.1
 	rim.scale = Vector3(0.365, 0.17, 0.365) / float(bag.settings.types.fired_shell.radius_m)
+	preload("res://scripts/environment/survival_finish.gd").paint(rim, "outpost_masonry",
+			Color(bag.settings.types.fired_shell.color))
 	_bowl.add_child(rim)
 	_meal = MeshInstance3D.new()
 	_meal.position = Vector3.UP * 0.21
-	_meal.mesh = bag.pickup_mesh("berry")
+	preload("res://scripts/environment/survival_finish.gd").display(_meal, bag.pickup_mesh("berry"))
 	_bowl.add_child(_meal)
 	_sign = _marker(_nest, Vector3.UP * 0.68, "", 8.0)
 	hud.layer = 1
@@ -61,16 +68,15 @@ func _fit_hud() -> void:
 func show_meal(pool: bool, nutrition: int, food: Mesh) -> void:
 	_meal.visible = not pool and nutrition > 0
 	if _meal.visible and _meal.mesh != food:
-		_meal.mesh = food
+		preload("res://scripts/environment/survival_finish.gd").display(_meal, food)
 	if pool and _sign.text != "Fully grown":
 		_sign.text = ""
 
 
-func _marker(host: Node3D, at: Vector3, text: String, reach: float) -> Label3D:
-	var label := Label3D.new()
+func _marker(host: Node3D, at: Vector3, text: String, reach: float) -> Overhead:
+	var label := Overhead.new()
 	label.position = at
 	label.text = text
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.font_size = 34
 	label.pixel_size = 0.003
 	label.visibility_range_end = reach
@@ -85,6 +91,7 @@ func _add_part(host: Node3D, shape: PrimitiveMesh, at: Vector3, color: Color) ->
 	shape.material = material
 	model.mesh = shape
 	model.position = at
+	preload("res://scripts/environment/survival_finish.gd").paint(model, "outpost_masonry", color)
 	host.add_child(model)
 	return model
 
@@ -92,6 +99,8 @@ func _add_part(host: Node3D, shape: PrimitiveMesh, at: Vector3, color: Color) ->
 func draw_water(player: Node3D, immersed: bool) -> void:
 	if _drips and (player.form_id != "primitive" or immersed or player.water_amount <= 0.0):
 		_drips.emitting = false
+		if _drops and _drops.demand:
+			_budget.resize(_drops, 0)
 	if player.form_id not in ["primitive", "water"]:
 		return
 	var fill: float = player.water_amount / player.evolution.capacity
@@ -112,16 +121,29 @@ func draw_water(player: Node3D, immersed: bool) -> void:
 		_drips.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		_drips.emission_sphere_radius = 0.16
 		var drop := SphereMesh.new()
-		drop.radius = 0.032
-		drop.height = 0.085
-		var wet := StandardMaterial3D.new()
-		wet.albedo_color = Color("78bfeb")
-		wet.roughness = 0.1
+		_drips.scale_amount_min = 0.36
+		_drips.randomness = 0.65
+		drop.radius = 0.019
+		drop.height = 0.052
+		drop.radial_segments = 12
+		drop.rings = 6
+		var wet := ShaderMaterial.new()
+		wet.shader = preload("res://assets/shaders/environment/rock_droplet.gdshader")
 		drop.material = wet
 		_drips.mesh = drop
 		add_child(_drips)
+		var activity := preload("res://scripts/activity/runtime.gd").find(self)
+		if activity:
+			_budget = activity.particles
+			_drops = _budget.register(_drips, Budget.Tier.LOCAL, 0)
 	_drips.global_position = player.body.body_center() - player.body.body_velocity().normalized() * 0.4 - Vector3.UP * 0.18
 	var count := 1 if digesting else 5
+	if _drops:
+		_budget.resize(_drops, count)
+		count = _drops.granted
+		if not count:
+			_drips.emitting = false
+			return
 	if _drips.amount != count:
 		_drips.amount = count
 	_drips.emitting = true
@@ -138,6 +160,8 @@ func draw_core(material: ShaderMaterial, center: Vector3, volume: float, mature:
 
 ## Hide the world label only when a nearer companion covers its text.
 func clear_faces(residents: Array) -> void:
+	if not _sign.label:
+		return
 	var alpha := 1.0 if _label_clear(residents) else 0.0
 	if _sign.modulate.a != alpha:
 		_sign.modulate.a = alpha

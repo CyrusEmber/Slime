@@ -8,8 +8,6 @@ var view := SubViewport.new()
 var coast := Coast.new()
 var family := Family.new()
 var _camera := Camera3D.new()
-var _parent_view: Viewport
-var _disabled := false
 
 
 func _ready() -> void:
@@ -23,9 +21,6 @@ func _ready() -> void:
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	add_child(view)
 	texture = view.get_texture()
-	_parent_view = get_viewport()
-	_disabled = _parent_view.disable_3d
-	_parent_view.disable_3d = true
 	view.add_child(_camera)
 	_camera.position = Coast.CENTER + Vector3(-1.03, 1.03, 3.66)
 	_camera.rotation.x = -0.056
@@ -45,11 +40,6 @@ func _ready() -> void:
 	shade.material = fade
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-
-func _exit_tree() -> void:
-	if is_instance_valid(_parent_view):
-		_parent_view.disable_3d = _disabled
 
 
 func _fit() -> void:

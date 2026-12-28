@@ -18,6 +18,7 @@ func setup(colony: Node3D, camp: Node3D, origin: Vector3) -> void:
 	_camp = camp
 	_player = colony.player
 	_bag = colony.resources
+	_bag.resonance = self
 	colony.garden.food_deposited.connect(_deliver)
 	_hearth = camp.global_position + Vector3(0, 0.5, -2.9)
 	var point: Array = colony.settings.resonance.pod
@@ -64,7 +65,7 @@ func _glow(tint: Color) -> StandardMaterial3D:
 func _decorate(id: String, body: Node3D) -> void:
 	if id != "resonance":
 		return
-	var radius: float = _player.profiles[id].body.radius_m * pow(_player.volume_ratio, 1.0 / 3.0)
+	var radius: float = _player.body_radius(id, _player.volume_ratio)
 	for tilt in [-0.7, 0.7]:
 		var hoop := MeshInstance3D.new()
 		var ring := TorusMesh.new()
@@ -84,8 +85,12 @@ func _physics_process(delta: float) -> void:
 	var home: bool = _colony.at_den()
 	if home:
 		_deliver()
-	if not Input.is_action_just_pressed("use_resonance"):
-		return
+	if Input.is_action_just_pressed("use_resonance"):
+		interact(true)
+
+
+func interact(explicit := false) -> bool:
+	var home: bool = _colony.at_den()
 	var center: Vector3 = _player.body.body_center()
 	if not has_plans:
 		var local := _camp.to_local(center)
@@ -93,11 +98,15 @@ func _physics_process(delta: float) -> void:
 				and _camp.plans_available and center.distance_to(_hearth) <= 1.85:
 			has_plans = true
 			_replace_spent_clay()
+			return true
 	elif not unlocked:
-		if home:
+		if home and (explicit or _bag.inventory_summary().counts.has("clay")):
 			_craft()
+			return true
 	elif _player.form_id == "resonance" and _cooldown <= 0 and center.distance_to(pod.global_position) < 1.7:
 		_harvest_pod()
+		return true
+	return false
 
 
 func _deliver(deposit: RigidBody3D = null) -> bool:

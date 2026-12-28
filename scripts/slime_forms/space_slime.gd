@@ -46,8 +46,7 @@ func setup(player: Node3D, _water_level: float, ocean: ShaderMaterial = null) ->
 
 
 func _anchor(center: Vector3) -> Vector3:
-	var profile: Dictionary = _player.profiles[_player.form_id]
-	var radius := float(profile.body.radius_m) * pow(_player.volume_ratio, 1.0 / 3.0)
+	var radius: float = _player.body_radius(_player.form_id, _player.volume_ratio)
 	# Keep the current side. Inside this band only the height needs correcting.
 	var side := global_position - center
 	side.y = 0.0

@@ -10,15 +10,47 @@ const FORMS := {
 }
 
 const ActorLOD := preload("res://scripts/ai/actor_lod.gd")
+const Runtime := preload("res://scripts/activity/runtime.gd")
+
+
+class ActivityStats extends Label:
+	var service: Runtime
+
+	func _get_tooltip(_at: Vector2) -> String:
+		if not service or not service.audit:
+			return tr(tooltip_text)
+		var sample := service.audit
+		var steps := maxi(1, Engine.get_physics_frames() - sample.start)
+		var ai := sample.routine
+		return "\n".join([
+			tr("Sampled %d steps   ·   AI visits by level") % steps,
+			"L0 %d    L1 %d    L2 %d    L3 %d    L4 %d" % Array(ai.levels),
+			tr("Due %d    Selected %d (%d outside schedule)") % [ai.due, ai.delivered, ai.extra],
+			tr("Urgent %d    Wakes %d    Longest gap %d steps    Poses due %d") % [
+					ai.urgent, ai.wakes, ai.max_gap, sample.pose.due],
+			tr("AI scheduling %.3f ms/step    Selection + action %.3f ms/step") % [
+					ai.schedule_us * 0.001 / steps, ai.run_us * 0.001 / steps],
+			tr("Crops %d/%d updates    Batches %d") % [
+					sample.growth.delivered, sample.growth.due, sample.growth.batches],
+			tr("Pickup candidates %d    Habitat visits %d") % [sample.pickups.visits, sample.habitats.visits],
+		])
+
+	func observe() -> void:
+		if service:
+			service.watch(&"gm", is_visible_in_tree())
+
 
 var _culling: Button
 var _proxies: Button
-var _ai_stats := Label.new()
+var _ai_stats := ActivityStats.new()
 var _ai_tick := 0
+const Graphics := preload("res://scripts/render/game_graphics.gd")
+var _graphics: Graphics
 var _performance := Label.new()
 var _sample_start_usec := 0
 var _cpu_ms := 0.0
 var _gpu_ms := 0.0
+var _vram := preload("res://scripts/render/vram_monitor.gd").new()
 var _frames := 0
 var _menu: CanvasLayer
 var _player: Node3D
@@ -80,7 +112,7 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_performance.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_performance.add_theme_color_override("font_color", GMTheme.MUTED)
 	_performance.add_theme_stylebox_override("normal", GMTheme.box(GMTheme.INK, 10, 5, 4))
-	LocalizedText.bind_text(_performance, "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --")
+	LocalizedText.bind_text(_performance, "FPS  --     Frame  -- ms\nPhysics  -- ms\nCPU Render  -- ms\nGPU Render  -- ms\nXYZ  --  --  --\nView  --°  (0° = -Z)\nTime  --:--     Weather  --\nVRAM  --   Peak  -- MiB\nTex  --   Buf  -- MiB")
 	_performance.visible = DisplayServer.get_name() != "headless"
 	menu.add_child(_performance)
 	_performance.visibility_changed.connect(_sync_diagnostics)
@@ -93,13 +125,17 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_tools.get_node("Crawl").toggle_mode = true
 	_button(content.get_node("Header"), "WeatherPanel", "Weather…", _toggle_weather)
 	_button(content.get_node("Header"), "AudioPanel", "Audio…", _open_audio)
+	if not player.volume_motion.is_empty():
+		menu._motion_page = preload("res://scripts/volume_motion_editor.gd").new()
+		menu._overlay.add_child(menu._motion_page)
+		menu._motion_page.setup(menu, player)
+		_button(content.get_node("Header"), "MotionPanel", "Volume tuning", menu._motion_page.open)
 	_regions = _island.get_node_or_null("OceanRegions")
 	_button(_tools, "WaterPanel", "Water", _toggle_water).add_theme_color_override("font_color", GMTheme.BLUE)
 	_button(_tools, "HUD", "HUD", _toggle_hud)
 	_debug = _button(_tools, "Debug", "Debug", _sync_overhead_text)
 	_debug.toggle_mode = true
 	_debug.tooltip_text = "Show overhead text on characters and objects."
-	_watch_overhead_text.call_deferred()
 	var forces := preload("res://scripts/slime_force_debug.gd").new()
 	forces.name = "ForceDebug"
 	forces.player = player
@@ -108,11 +144,11 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	menu.move_child(forces, menu.get_node("Overlay").get_index())
 	var toggle := _button(_tools, "Forces", "Forces", func(): forces.visible = not forces.visible)
 	toggle.toggle_mode = true
-	toggle.tooltip_text = "显示软体受力、抓地上限和最近 5 秒曲线。关闭 F3 后仍显示。"
+	toggle.tooltip_text = "显示软体受力、抓地上限和最近 5 秒曲线。关闭 {key.physics_menu} 后仍显示。"
 	_button(_tools, "VSync", "VSync", _toggle_vsync).tooltip_text = "切换垂直同步，本次运行生效。"
 	if _island.has_method("open_region_editor"):
-		_button(_tools, "RegionEditor", "F7   区域编辑", _open_region_editor)
-	if _island.has_method("toggle_chapel_trial"):
+		_button(_tools, "RegionEditor", "{key.region_editor}   区域编辑", _open_region_editor)
+	if _island.has_method("toggle_chapel_trial") and not _island.is_pcg_entry():
 		if _island.is_chapel_trial():
 			_button(_tools, "ChapelTrial", "Leave chapel", _chapel_trial)
 		else:
@@ -139,9 +175,14 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_button(bar, "ResetPressure", "Reset", _reset_pressure).size_flags_horizontal = Control.SIZE_SHRINK_END
 	for property in menu._body_fields:
 		menu._body_fields[property].value_changed.connect(_preview.bind(property))
-	var graphics := preload("res://scripts/render/game_graphics.gd").new()
-	_insert(content, graphics, 3)
-	graphics.setup(_island.get_node("WeatherRig"))
+	_graphics = Graphics.new()
+	_insert(content, _graphics, 3)
+	_graphics.timing_changed.connect(_sync_diagnostics)
+	player.spawned.connect(_graphics.cut)
+	_graphics.setup(_island.get_node("WeatherRig"))
+	var load_preset := _button(_graphics, "LoadActivity", "Load preset", _activity_preset.bind(false))
+	load_preset.tooltip_text = "Preview user://activity_preview.json next physics step. Does not change saves."
+	_button(_graphics, "UndoActivity", "Undo preset", _activity_preset.bind(true))
 	var weather_row := HBoxContainer.new()
 	_insert(content, weather_row, 3)
 	_condition.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -166,6 +207,9 @@ func setup(menu: CanvasLayer, player: Node3D) -> void:
 	_insert(content, diagnostics, 3)
 	_ai_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	diagnostics.add_child(_ai_stats)
+	_ai_stats.service = Runtime.find(_island) as Runtime
+	_ai_stats.visibility_changed.connect(_ai_stats.observe)
+	_ai_stats.observe()
 	_culling = _button(diagnostics, "Occlusion", "Occlusion On", _toggle_occlusion)
 	_proxies = _button(diagnostics, "Occluders", "Show occluders", _toggle_proxies)
 	_proxies.tooltip_text = "Cyan terrain and orange structures. Hide the overlay before profiling."
@@ -208,14 +252,16 @@ func _add_day_controls(content: VBoxContainer) -> void:
 func _sync_diagnostics() -> void:
 	if not is_inside_tree():
 		return
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), _performance.is_visible_in_tree())
+	var needed := _performance.is_visible_in_tree() or (_graphics and _graphics.policy.automatic)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), needed)
 	_sample_start_usec = 0
 	_frames = 0
 	_cpu_ms = 0.0
 	_gpu_ms = 0.0
 
 
-func _sample_performance() -> void:
+func _sample_performance(gpu_ms: float) -> void:
+	_vram.sample()
 	# The player HUD can join the tree before the weather rig during loading.
 	if not _island.weather:
 		return
@@ -225,7 +271,7 @@ func _sample_performance() -> void:
 		return
 	var viewport := get_viewport().get_viewport_rid()
 	_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(viewport)
-	_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+	_gpu_ms += gpu_ms
 	_frames += 1
 	var elapsed_usec := now - _sample_start_usec
 	if elapsed_usec < 250_000:
@@ -240,13 +286,14 @@ func _sample_performance() -> void:
 	var weather: IslandWeather = _island.weather
 	var minute := _day_minute(weather)
 	LocalizedText.bind_text(_performance,
-		"FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s", [
+		"FPS  %d     Frame  %.2f ms\nPhysics  %.2f ms\nCPU Render  %.2f ms\nGPU Render  %s ms\nXYZ  %.2f  %.2f  %.2f\nView  %d°  (0° = -Z)\nTime  %02d:%02d     Weather  %s\nVRAM  %.1f   Peak  %.1f MiB\nTex  %.1f   Buf  %.1f MiB", [
 		roundi(1000.0 / frame_ms), frame_ms,
 		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 		_cpu_ms / _frames,
 		"%.2f" % (_gpu_ms / _frames) if _gpu_ms > 0.0 else "--",
 		center.x, center.y, center.z, heading,
 		floori(minute / 60.0), minute % 60, _weather_key(weather),
+		_vram.texture_mib + _vram.buffer_mib, _vram.peak_mib, _vram.texture_mib, _vram.buffer_mib,
 	])
 	_sample_start_usec = now
 	_cpu_ms = 0.0
@@ -269,6 +316,8 @@ func _fit() -> void:
 	_day_label.custom_minimum_size.x = px * 7
 	_day_pause.custom_minimum_size.x = px * 6
 	GMTheme.panel(_menu.get_node("%JumpPage"), px)
+	if _menu._motion_page:
+		_menu._motion_page.fit(px)
 	_menu._engine.custom_minimum_size.x = px * 9
 	_menu._engine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var engine_label := _menu._engine.get_parent().get_node("Label") as Label
@@ -300,6 +349,21 @@ func _button(row: Control, id: String, title: String, action: Callable) -> Butto
 	button.pressed.connect(action)
 	row.add_child(button)
 	return button
+
+
+func _activity_preset(undo: bool) -> void:
+	var service := Runtime.find(_island) as Runtime
+	if not service:
+		return
+	var accepted := service.undo() if undo else service.reload_file()
+	if accepted:
+		_menu._status.text = "Preset rollback queued." if undo else "Preset queued."
+	elif undo:
+		_menu._status.text = "No previous preset."
+	else:
+		_menu._status.text = "Check the preset file."
+		push_warning("activity_preview.json · %s" % service.error_field)
+	_menu._status.show()
 
 
 func _sync_occlusion() -> void:
@@ -394,8 +458,14 @@ func _process(_delta: float) -> void:
 		if Engine.get_physics_frames() - _ai_tick >= 15:
 			_refresh_ai()
 		_sync_weather()
-	if _performance.is_visible_in_tree():
-		_sample_performance()
+	var visible := _performance.is_visible_in_tree()
+	var automatic := _graphics and _graphics.policy.automatic and not get_tree().paused
+	if visible or automatic:
+		var gpu_ms := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+		if automatic:
+			_graphics.advance(gpu_ms)
+		if visible:
+			_sample_performance(gpu_ms)
 
 
 func _change_burn(value: float) -> void:
@@ -500,7 +570,7 @@ func _build_ocean(page: ScrollContainer) -> void:
 	var actions := HBoxContainer.new()
 	_ocean.add_child(actions)
 	_button(actions, "Travel", "Go", _travel).theme_type_variation = "Primary"
-	_helm_button = _button(actions, "Helm", "Drive boat · WASD", _helm)
+	_helm_button = _button(actions, "Helm", "Drive boat · {key.movement}", _helm)
 	_helm_button.disabled = not _regions.presets.has("Boat")
 	_ocean.add_child(HSeparator.new())
 	var caption := Label.new()
@@ -579,13 +649,13 @@ func _chapel_trial() -> void:
 func _travel() -> void:
 	_resume_game()
 	_regions.travel(_places.get_item_metadata(_places.selected))
-	_helm_button.text = "Drive boat · WASD"
+	_helm_button.text = "Drive boat · {key.movement}"
 
 
 func _helm() -> void:
 	_resume_game()
 	_regions.drive(not _regions.driving)
-	_helm_button.text = "Leave helm" if _regions.driving else "Drive boat · WASD"
+	_helm_button.text = "Leave helm" if _regions.driving else "Drive boat · {key.movement}"
 
 
 func _apply_water() -> void:
@@ -666,35 +736,15 @@ func _toggle_weather() -> void:
 	_weather_panel.visible = not _weather_panel.visible
 
 
-func _watch_overhead_text() -> void:
-	get_tree().node_added.connect(_on_node_added)
-	_sync_overhead_text()
-
-
-func _on_node_added(node: Node) -> void:
-	if node is Label3D:
-		# Some generators configure the billboard after adding it to the tree.
-		_sync_label.call_deferred(node)
-
-
 func _sync_overhead_text() -> void:
-	for label: Label3D in _island.find_children("*", "Label3D", true, false):
-		_sync_label(label)
-
-
-func _sync_label(label: Label3D) -> void:
-	if not is_instance_valid(label) or not _island.is_ancestor_of(label):
-		return
-	# Leave lettering on physical signs alone. Keep visibility under gameplay control.
-	if label.billboard == BaseMaterial3D.BILLBOARD_DISABLED:
-		return
+	const Overhead := preload("res://scripts/overhead_text.gd")
 	if _debug.button_pressed:
-		if label.has_meta(&"overhead_layers"):
-			label.layers = label.get_meta(&"overhead_layers")
-			label.remove_meta(&"overhead_layers")
-	elif label.layers != 0:
-		label.set_meta(&"overhead_layers", label.layers)
-		label.layers = 0
+		_island.set_meta(Overhead.ENABLED, true)
+	else:
+		_island.remove_meta(Overhead.ENABLED)
+	for anchor in get_tree().get_nodes_in_group(Overhead.GROUP):
+		if _island.is_ancestor_of(anchor):
+			anchor.request_debug(_island)
 
 
 func _toggle_hud() -> void:

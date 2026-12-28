@@ -5,6 +5,8 @@ const Figures = preload("res://scripts/gen/depths_figures.gd")
 const Brain = preload("res://scripts/ai/island_brain.gd")
 const Routine := preload("res://scripts/ai/human_routine.gd")
 const TREE = preload("res://scripts/ai/depths.tres")
+const NightRoute := preload("res://scripts/ai/night_route.gd")
+const Furniture := preload("res://scripts/environment/furniture.gd")
 const Sounds = preload("res://data/GameAudio.tres")
 const SILK_DRAG := 40.0
 const TRAITS := {
@@ -13,6 +15,31 @@ const TRAITS := {
 	"spider": {"fear": "fire", "prey": "water", "speed": 1.65, "reach": 1.12},
 	"guard": {"fear": "stone", "prey": "fire", "speed": 1.28, "reach": 1.15},
 }
+
+class PrisonGuard extends "res://scripts/slime_forms/impact_target.gd":
+	var startled := 0.0
+
+	func _init() -> void:
+		collision_layer = PhysicsLayers.TARGET
+		collision_mask = PhysicsLayers.NONE
+		monitoring = false
+		var hitbox := CollisionShape3D.new()
+		var shape := CapsuleShape3D.new()
+		shape.radius = 0.32
+		shape.height = 1.6
+		hitbox.shape = shape
+		hitbox.position.y = 0.8
+		add_child(hitbox)
+		add_solid(hitbox, 5.0, &"metal")
+		# Preserve the open lane for the stone charge at the bars.
+		set_solid(false)
+
+	func water_hit(amount: int, direction: Vector3) -> void:
+		impact_hit(amount, direction)
+
+	func impact_hit(_amount: float, _direction: Vector3) -> void:
+		startled = 2.0
+
 
 var form := ""
 var actors: Array[Dictionary] = []
@@ -56,6 +83,28 @@ func setup(points: Dictionary, depths: Node3D, bag: Node3D, ram_speed: float) ->
 	_spawn("mud", "drain", Vector2(-0.48, 1.42), 3)
 	_spawn("spider", "cellar", Vector2(-0.45, 1.17), 4)
 	_spawn("guard", "prison", Vector2(-0.64, -1.34), 5)
+	_guard_bunk(actors.back())
+
+
+func _guard_bunk(guard: Dictionary) -> void:
+	# The cell bench is behind the locked bars. Keep the ram lane open.
+	var pool := Furniture.new()
+	if not pool.load_config():
+		push_error("Missing prison bed recipe")
+		return
+	var at := to_local(_sites.prison) + Vector3(-2.35, 0, -2.12)
+	var bed := pool.place("bed", 0, at + Vector3.UP * 0.235, Basis.IDENTITY)
+	pool.attach(self, [bed])
+	var solid := StaticBody3D.new()
+	solid.collision_layer = PhysicsLayers.SOLID_WORLD
+	add_child(solid)
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(pool.contacts([bed])[0])
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	solid.add_child(collider)
+	var pose := NightRoute.sleeping_pose(Transform3D(Basis.IDENTITY, bed.box.get_center()))
+	guard.night = NightRoute.new(Transform3D.IDENTITY, [to_local(guard.home), at + Vector3.RIGHT * 0.92], pose)
 
 
 func _barrier(gate: StaticBody3D, width: float, bottom: float, top: float) -> void:
@@ -105,7 +154,7 @@ func _web(gate: StaticBody3D) -> void:
 
 
 func _spawn(kind: String, site: String, offset: Vector2, index: int) -> void:
-	var actor := Node3D.new()
+	var actor: Node3D = PrisonGuard.new() if kind == "guard" else Node3D.new()
 	actor.set_meta(&"impact_material", {"rat": &"soft", "mud": &"soft", "guard": &"metal"}.get(kind, &"hard"))
 	actor.name = kind.capitalize() + str(index)
 	add_child(actor)
@@ -189,6 +238,14 @@ func _physics_process(delta: float) -> void:
 		actor.sees = not cleared.has(actor.site) and absf(d.y) < 1.45 and d.length() < 4.25 and (
 				_clear(node.global_position + Vector3.UP*.36, _center))
 		var urgent: bool = actor.sees or actor.windup > 0 or actor.get("recoil", 0.0) > 0.0 or actor.state in ["hunt", "flee"]
+		var route: NightRoute = actor.get("night")
+		if node is PrisonGuard:
+			node.collision_layer = PhysicsLayers.NONE if cleared.has(actor.site) else PhysicsLayers.TARGET
+			node.startled = maxf(0.0, node.startled - delta)
+			urgent = urgent or node.startled > 0
+		if route and (urgent or cleared.has(actor.site)):
+			route.along = 0.0
+			route.asleep = false
 		var decide: bool = actor.lod.begin(delta, _center, urgent)
 		if actor.get("recoil", 0.0) > 0.0:
 			var speed: float = actor.recoil
@@ -198,15 +255,20 @@ func _physics_process(delta: float) -> void:
 			actor.lod.decide(actor.brain, delta)
 		else:
 			return_home(actor, delta)
+		if route:
+			node.pose_hurtbox(route.asleep, route.bed)
+			actor.model.transform = node.transform.affine_inverse() * route.bed if route.asleep else Transform3D.IDENTITY
+			if route.asleep:
+				for leg in actor.legs:
+					leg.rotation.x = 0.0
+				continue
 		if not actor.lod.pose_due:
 			continue
 		var stride := sin(_clock * 12.0 + actor.phase)
 		var moving: bool = actor.state in ["hunt","flee","return"]
 		actor.model.position.y = absf(stride) * (.055 if moving else .012)
 		actor.model.rotation.x = -0.34 if actor.windup > 0 else 0.0
-		if actor.state == "rest":
-			actor.model.rotation.x = 0.24 + 0.035 * sin(_clock * 1.8)
-		elif actor.state == "meal":
+		if actor.state == "meal":
 			actor.model.rotation.x = 0.13 * (1.0 + sin(_clock * 3.5))
 		for i in actor.legs.size():
 			actor.legs[i].rotation.x = stride * .32 * (1 if i%2 else -1) if moving else 0.0
@@ -275,8 +337,17 @@ func hunt(actor: Dictionary, delta: float) -> void:
 func return_home(actor: Dictionary, delta: float) -> void:
 	actor.windup = 0.0
 	actor.state = "return" if actor.node.global_position.distance_to(actor.home) > .04 else "idle"
-	if actor.kind == "guard" and actor.state == "idle" and not cleared.has(actor.site):
-		actor.state = Routine.duty(_bag.terrain.weather.hour(), 0, 1)
+	if actor.has("night") and not cleared.has(actor.site):
+		var route: NightRoute = actor.night
+		var duty := Routine.duty(_bag.terrain.weather.hour(), 0, 1)
+		if actor.node.startled > 0:
+			duty = &"patrol"
+		if route.along > 0 or (actor.state == "idle" and duty == &"rest"):
+			route.advance(actor.node, delta, duty == &"rest", actor.speed)
+			actor.state = "rest" if route.asleep else "return"
+			return
+		if actor.state == "idle":
+			actor.state = duty
 		if actor.state == &"patrol":
 			actor.node.rotation.y = sin(_clock * 0.62) * 0.84
 	_move(actor, actor.home, delta * actor.speed)

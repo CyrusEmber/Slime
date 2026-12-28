@@ -173,7 +173,7 @@ func _process(delta: float) -> void:
 
 func _refresh() -> void:
 	if selected.is_empty():
-		_action.text = "E   Leave"
+		_action.text = "{key.cargo_collect}   Leave"
 		_action.add_theme_stylebox_override("normal", UI.box(GOLD, 0, 0, 5))
 		return
 	quote = _player.form_quote(selected)
@@ -187,5 +187,5 @@ func _refresh() -> void:
 	var current: int = roundi(_player.volume_ratio * 100)
 	_volume.text = tr("Volume   %d → %d     Cost   %d") % [current, roundi(quote.after * 100), quote.cost]
 	var reason: String = _error if _error_time > 0 else quote.reason
-	_action.text = reason if not reason.is_empty() else ("E   Evolve" if quote.first else "E   Change form")
+	_action.text = reason if not reason.is_empty() else ("{key.cargo_collect}   Evolve" if quote.first else "{key.cargo_collect}   Change form")
 	_action.add_theme_stylebox_override("normal", UI.box(GOLD if reason.is_empty() else Color("f6be9a"), 0, 0, 5))

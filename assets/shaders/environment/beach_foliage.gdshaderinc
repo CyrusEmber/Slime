@@ -31,6 +31,9 @@ varying vec2 leaf_anchor;
 
 #ifdef TREE_FOLIAGE
 #include "res://assets/shaders/environment/canopy_light.gdshaderinc"
+uniform sampler2D pine_mask : filter_linear_mipmap, repeat_disable;
+uniform sampler2D oak_mask : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D willow_mask : filter_linear_mipmap_anisotropic, repeat_disable;
 varying flat vec3 card_view;
 varying flat float card_width;
 
@@ -46,8 +49,11 @@ void vertex() {
 #ifdef TREE_FOLIAGE
 	// UV2.x = 4 for canopy cards, 5 for thicket socket cards.
 	card_width = UV2.x > 3.5 ? CUSTOM0.w : 0.0;
+#ifndef CANOPY_CARDS_ONLY
 	if (card_width > 0.0) {
+#endif
 		vec3 center = CUSTOM0.xyz;
+		center += trunk_recoil(MODEL_MATRIX, center);
 		bool socket_card = UV2.x > 4.5 && INSTANCE_CUSTOM.x >= 0.0;
 		if (socket_card) { center += thicket_sway(MODEL_MATRIX, center); }
 		card_view = (MODELVIEW_MATRIX * vec4(center, 1.0)).xyz;
@@ -93,7 +99,11 @@ void vertex() {
 		// Tree placements use a uniform scale. Rotate back without a per-vertex inverse.
 		VERTEX = center + transpose(mat3(MODELVIEW_MATRIX)) * (vec3(offset, 0.0) + shift)
 				* card_width / length(MODEL_MATRIX[0].xyz);
+#endif
+#ifndef CANOPY_CARDS_ONLY
+#ifdef TREE_FOLIAGE
 	} else {
+	VERTEX += trunk_recoil(MODEL_MATRIX, VERTEX);
 	bool blossom = UV2.x < -0.5;
 	// A single bit selects the alternate position for this whole blossom.
 	if (blossom && INSTANCE_CUSTOM.x >= 0.0 && (int(INSTANCE_CUSTOM.x) & int(CUSTOM0.w)) != 0) {
@@ -149,29 +159,45 @@ void vertex() {
 #ifdef TREE_FOLIAGE
 	}
 #endif
+#endif
 }
 
 void fragment() {
 #ifdef TREE_FOLIAGE
+#ifndef CANOPY_CARDS_ONLY
 	if (card_width > 0.0) {
+#endif
 		// Interpolation can put tile 6 just below 6. Modulo would select the transparent atlas edge.
 		float tile = round(UV2.y);
 		vec2 atlas = vec2((UV.x + mod(tile, 2.0)) * 0.5, UV.y);
 		bool willow = tile >= 2.0 && tile <= 3.0 && UV2.x < 4.5;
-		vec4 spray = willow ? texture(willow_sprays, atlas, -0.4) :
-				(tile >= 6.0 ? texture(pine_needles, atlas) : texture(oak_sprays, atlas * vec2(1.0, 2.0/3.0)));
-		float mask = spray.a;
+		float mask = willow ? texture(willow_mask, atlas, -0.4).r :
+				(tile >= 6.0 ? texture(pine_mask, atlas).r : texture(oak_mask, atlas * vec2(1.0, 2.0/3.0)).r);
+		// Sample before the cutout so derivatives match the original willow atlas.
+		float pigment = 1.0;
+		if (willow && !IN_SHADOW_PASS) { pigment = texture(willow_sprays, atlas, -0.4).r; }
 		vec3 pos = (INV_VIEW_MATRIX * vec4(card_view, 1.0)).xyz;
 		if (mask < (willow ? 0.34 : 0.50) || outside_shore_mirror(CAMERA_VISIBLE_LAYERS, pos.y)) { discard; }
-		if (!FRONT_FACING) { NORMAL = -NORMAL; }
-		LIGHT_VERTEX = card_view;
-		vec2 wet = surface_history(pos, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y), pos.xz);
-		vec3 tint = COLOR.rgb * mix(albedo_scale_dry, albedo_scale_wet, wet.x);
-		if (willow) { tint *= 0.46 + spray.r * 0.78; }
-		ALBEDO = snowy_color(tint, wet.y) * cloud_transmission(pos);
-		ROUGHNESS = mix(roughness_dry, roughness_wet, wet.x);
-		SPECULAR = 0.0;
-		rain_film(pos, pos, 1.0, wet, 1.0, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
+		if (!IN_SHADOW_PASS) {
+			if (!FRONT_FACING) { NORMAL = -NORMAL; }
+			LIGHT_VERTEX = card_view;
+#ifdef DRY_VEGETATION
+			vec2 wet = vec2(0.0);
+#else
+			vec2 wet = surface_history(pos, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y), pos.xz);
+#endif
+			vec3 tint = COLOR.rgb * mix(albedo_scale_dry, albedo_scale_wet, wet.x);
+			if (willow) { tint *= 0.46 + pigment * 0.78; }
+			ALBEDO = snowy_color(tint, wet.y) * cloud_transmission(pos);
+			ROUGHNESS = mix(roughness_dry, roughness_wet, wet.x);
+			SPECULAR = 0.0;
+#ifndef DRY_VEGETATION
+			rain_film(pos, pos, 1.0, wet, 1.0, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
+#endif
+		}
+#endif
+#ifndef CANOPY_CARDS_ONLY
+#ifdef TREE_FOLIAGE
 	} else {
 #endif
 	// Blender exports length and width coordinates for each individual leaflet.
@@ -245,51 +271,60 @@ void fragment() {
 	if (outside_shore_mirror(CAMERA_VISIBLE_LAYERS, p.y)) {
 		discard;
 	}
-	vec2 surface = surface_history(p, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y), leaf_anchor);
-	ALBEDO = base * mix(albedo_scale_dry, albedo_scale_wet, surface.x);
-	BACKLIGHT = base * (distant_crown ? 0.2 : (0.24 + 0.32 * edge) * blade);
-	if (UV2.x > 1.5 && UV2.y < 7.5) {
-		BACKLIGHT = base * vec3(1.65, 1.44, 0.86) * transmission;
-	}
-	ROUGHNESS = mix(roughness_dry, roughness_wet, surface.x);
-	SPECULAR = mix(0.14, 0.38, surface.x);
-	if (condition > 1.5) {
-		// Consume the outer leaflets first, leaving a narrow glowing rim.
-		float rim = crown_rim(burn_back, leaf_reach, UV.x);
-		if (burn_back > 0.0 && rim < 0.0) { discard; }
-		float ash = dot(base, vec3(0.21, 0.72, 0.07));
-		float amount = condition > 2.5 ? 1.0 : fire_progress;
-		ALBEDO = mix(ALBEDO, mix(base, vec3(ash), 0.90) * 0.12, amount);
-		BACKLIGHT *= 1.0 - amount;
-		ROUGHNESS = mix(ROUGHNESS, 0.98, amount);
-		if (condition < 2.5) {
-			float ember = (0.12 + edge * 0.65 + ash) * mix(0.32, 1.0, is_grass);
-			ember += (1.0 - smoothstep(0.0, 0.07, rim)) * step(0.001, burn_back) * 1.8;
-			EMISSION = vec3(1.0, 0.11, 0.003) * ember * amount;
+	// Burned edges affect coverage in both the colour and depth passes.
+	float rim = condition > 1.5 ? crown_rim(burn_back, leaf_reach, UV.x) : 0.0;
+	if (burn_back > 0.0 && rim < 0.0) { discard; }
+	if (!IN_SHADOW_PASS) {
+#ifdef DRY_VEGETATION
+		vec2 surface = vec2(0.0);
+#else
+		vec2 surface = surface_history(p, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y), leaf_anchor);
+#endif
+		ALBEDO = base * mix(albedo_scale_dry, albedo_scale_wet, surface.x);
+		BACKLIGHT = base * (distant_crown ? 0.2 : (0.24 + 0.32 * edge) * blade);
+		if (UV2.x > 1.5 && UV2.y < 7.5) {
+			BACKLIGHT = base * vec3(1.65, 1.44, 0.86) * transmission;
 		}
-	} else if (condition > 0.5) {
-		float root = 1.0 - smoothstep(0.04, 0.16, blade_height);
-		ALBEDO = base * mix(0.71, 0.47, root);
-		BACKLIGHT *= 0.48;
-		float glaze = rain_sheen * weather_exposure(p);
-		ROUGHNESS = mix(0.42, 0.22, max(root, glaze));
-		ALBEDO *= 1.0 - 0.16 * glaze;
-		SPECULAR = 0.66;
-	}
-	// Leave the basal colour and glints readable, including after a short shower.
-	if (condition < 1.5) {
-		float frost = surface.y * mix(1.0, smoothstep(0.10, 0.23, blade_height), is_grass);
-		ALBEDO = snowy_color(ALBEDO, frost);
-		BACKLIGHT *= 1.0 - frost;
-		ROUGHNESS = mix(ROUGHNESS, 0.89, frost);
-	}
-	float sunlight = cloud_transmission(p);
-	ALBEDO *= sunlight;
-	BACKLIGHT *= sunlight;
-	if (!distant_crown && condition < 1.5) {
-		rain_film(p, p, 1.0, surface, 1.0, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
+		ROUGHNESS = mix(roughness_dry, roughness_wet, surface.x);
+		SPECULAR = mix(0.14, 0.38, surface.x);
+		if (condition > 1.5) {
+			float ash = dot(base, vec3(0.21, 0.72, 0.07));
+			float amount = condition > 2.5 ? 1.0 : fire_progress;
+			ALBEDO = mix(ALBEDO, mix(base, vec3(ash), 0.90) * 0.12, amount);
+			BACKLIGHT *= 1.0 - amount;
+			ROUGHNESS = mix(ROUGHNESS, 0.98, amount);
+			if (condition < 2.5) {
+				float ember = (0.12 + edge * 0.65 + ash) * mix(0.32, 1.0, is_grass);
+				ember += (1.0 - smoothstep(0.0, 0.07, rim)) * step(0.001, burn_back) * 1.8;
+				EMISSION = vec3(1.0, 0.11, 0.003) * ember * amount;
+			}
+		} else if (condition > 0.5) {
+			float root = 1.0 - smoothstep(0.04, 0.16, blade_height);
+			ALBEDO = base * mix(0.71, 0.47, root);
+			BACKLIGHT *= 0.48;
+			float glaze = rain_sheen * weather_exposure(p);
+			ROUGHNESS = mix(0.42, 0.22, max(root, glaze));
+			ALBEDO *= 1.0 - 0.16 * glaze;
+			SPECULAR = 0.66;
+		}
+		// Leave the basal colour and glints readable, including after a short shower.
+		if (condition < 1.5) {
+			float frost = surface.y * mix(1.0, smoothstep(0.10, 0.23, blade_height), is_grass);
+			ALBEDO = snowy_color(ALBEDO, frost);
+			BACKLIGHT *= 1.0 - frost;
+			ROUGHNESS = mix(ROUGHNESS, 0.89, frost);
+		}
+		float sunlight = cloud_transmission(p);
+		ALBEDO *= sunlight;
+		BACKLIGHT *= sunlight;
+#ifndef DRY_VEGETATION
+		if (!distant_crown && condition < 1.5) {
+			rain_film(p, p, 1.0, surface, 1.0, 0.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
+		}
+#endif
 	}
 #ifdef TREE_FOLIAGE
 	}
+#endif
 #endif
 }

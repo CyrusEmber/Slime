@@ -188,7 +188,7 @@ func _mesh(row: Dictionary, parent: Node3D, pose: Transform3D) -> void:
 				push_error("Empty island FBX")
 				return
 			pose.basis = pose.basis.scaled(Vector3.ONE * float(row.mesh.scale))
-			print("CREST_FBX ", mesh.get_aabb(), " world=", pose * mesh.get_aabb())
+			print_verbose("CREST_FBX ", mesh.get_aabb(), " world=", pose * mesh.get_aabb())
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.name = row.name

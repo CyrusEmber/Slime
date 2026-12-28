@@ -3,16 +3,17 @@ extends CanvasLayer
 const UI := preload("res://scripts/gm_theme.gd")
 const Sounds := preload("res://data/GameAudio.tres")
 const LocalizedText := preload("res://scripts/localized_text.gd")
+const Keys := preload("res://scripts/player_bindings.gd")
 const IDS := ["campfire", "gel_nest", "storage_sac", "mycelium_bed", "bowl", "nutrient_pool", "spring_pad", "nap_mat"]
 const TITLES := ["Campfire", "Gel nest", "Storage sac", "Mushroom bed", "Feeding bowl", "Nutrient pool", "Bounce pad", "Nap mat"]
 
 const USES := {
-	"campfire": "Press L nearby to toggle the fire.",
-	"gel_nest": "Split here and unlock upgrades.",
-	"storage_sac": "H stores an item. Y takes it back.",
-	"mycelium_bed": "Press E to harvest. Mushrooms regrow.",
-	"bowl": "Press V to leave food for young slimes.",
-	"nutrient_pool": "Upgrade a placed bowl and keep its food.",
+	"campfire": "Press {key.cargo_collect} nearby to toggle the fire.",
+	"gel_nest": "Press {key.cargo_collect} here to split. Unlocks upgrades.",
+	"storage_sac": "Press {key.cargo_collect} to open storage. Click to store or retrieve.",
+	"mycelium_bed": "Press {key.cargo_collect} to harvest. Mushrooms regrow.",
+	"bowl": "Press {key.cargo_collect} to leave food for young slimes.",
+	"nutrient_pool": "Upgrade a bowl and keep its food. Press {key.cargo_collect} to feed.",
 	"spring_pad": "Let young slimes bounce within 6 m of home.",
 	"nap_mat": "Give young slimes a nap spot within 6 m of home.",
 }
@@ -23,7 +24,7 @@ var _buttons: Array[Button] = []
 var _panel := PanelContainer.new()
 var _usage := Label.new()
 var _requirements := Label.new()
-var _status := Label.new()
+var _placement_hint := Label.new()
 var _ghost: Node3D
 var _material := StandardMaterial3D.new()
 var _cursor: Vector2
@@ -62,21 +63,30 @@ func _ready() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_choose.bind(i))
 		list.add_child(button)
-		LocalizedText.bind_text(button, "  %d   %s", [i + 1, StringName(TITLES[i])])
+		var shortcut := Keys.key_label(Keys.active.build_slots[i]) if i < Keys.active.build_slots.size() else ""
+		LocalizedText.bind_text(button, "  %s   %s", [shortcut, StringName(TITLES[i])])
 		_buttons.append(button)
 	list.add_child(HSeparator.new())
-	for label in [_usage, _requirements, _status]:
+	for label in [_usage, _requirements]:
 		list.add_child(label)
 		label.custom_minimum_size.x = 262
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_usage.custom_minimum_size.y = 48
-	_requirements.custom_minimum_size.y = 48
 	_requirements.add_theme_color_override("font_color", UI.GOLD)
-	var help := Label.new()
-	help.text = "Click / Enter   Place\nEsc / M / Right click   Close"
-	help.add_theme_color_override("font_color", UI.MUTED)
-	list.add_child(help)
+	_panel.minimum_size_changed.connect(_panel.reset_size)
+	_placement_hint.text = "{key.place_building} to place   ·   {key.cancel_building} to cancel"
+	_placement_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_placement_hint.add_theme_font_size_override("font_size", 16)
+	_placement_hint.add_theme_color_override("font_color", UI.TEXT)
+	_placement_hint.add_theme_stylebox_override("normal", UI.box(Color(UI.INK, 0.85), 14, 6, 18))
+	_placement_hint.minimum_size_changed.connect(_placement_hint.reset_size)
+	add_child(_placement_hint)
 	_fit.call_deferred()
+
+
+func refresh_recipes() -> void:
+	for i in _buttons.size():
+		_buttons[i].visible = sites.learned(IDS[i])
+	_panel.reset_size()
 
 
 func _fit() -> void:
@@ -86,6 +96,7 @@ func _fit() -> void:
 	var available := screen.y - 118.0 * zoom
 	var factor := minf(zoom, available / maxf(_panel.size.y, 1.0))
 	_panel.scale = Vector2.ONE * maxf(factor, 0.1)
+	_placement_hint.scale = Vector2.ONE * zoom
 	_panel.position = Vector2(20 * zoom, 14 * zoom + (available - _panel.size.y * _panel.scale.y) * 0.5).round()
 
 
@@ -119,6 +130,8 @@ func _toggle(audible := true) -> void:
 
 
 func _choose(index: int) -> void:
+	if index < 0 or index >= IDS.size() or not sites.learned(IDS[index]):
+		return
 	if selected != IDS[index]:
 		Sounds.play_ui(self, "ui_select")
 	selected = IDS[index]
@@ -143,21 +156,19 @@ func _choose(index: int) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = event.physical_keycode if event.physical_keycode else event.keycode
-		if key == KEY_M or (visible and key == KEY_ESCAPE):
+		if event.is_action_pressed("build_toggle") or (visible and event.is_action_pressed("close_menu")):
 			_toggle()
-		elif visible and key >= KEY_1 and key < KEY_1 + IDS.size():
-			_choose(key - KEY_1)
-		elif visible and key == KEY_ENTER:
-			_place()
+		elif visible and key in Keys.active.build_slots:
+			_choose(Keys.active.build_slots.find(key))
 		else:
 			return
 	elif visible and event is InputEventMouseMotion:
 		_cursor = event.position
 		return
 	elif visible and event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.is_action_pressed("cancel_building"):
 			_toggle()
-		elif event.button_index == MOUSE_BUTTON_LEFT and not _panel.get_global_rect().has_point(event.position):
+		elif event.is_action_pressed("place_building") and not _panel.get_global_rect().has_point(event.position):
 			_cursor = event.position
 			_place()
 		else:
@@ -185,21 +196,38 @@ func _update_preview() -> bool:
 	var camera := get_viewport().get_camera_3d()
 	var at: Vector3 = sites.ground(camera.project_ray_origin(_cursor), camera.project_ray_normal(_cursor))
 	_ghost.visible = at.is_finite() and not _panel.get_global_rect().has_point(_cursor)
-	var reason := "Point at ground"
+	_placement_hint.visible = _ghost.visible
+	var valid := false
 	if _ghost.visible:
 		if selected == "nutrient_pool":
 			var bowl: Dictionary = sites.nearest(["bowl"], at, 0.65)
 			if not bowl.is_empty():
 				at = bowl.at
 		_ghost.global_position = at
-		reason = sites.problem(selected, at)
-	var valid := reason.is_empty()
+		_position_hint(camera, at)
+		valid = sites.problem(selected, at).is_empty()
 	var tint := Color("79f6be" if valid else "ff937c")
 	_material.albedo_color = Color(tint, 0.65)
-	var requirements: String = sites.price(selected)
-	if sites.needs_nest(selected) and reason != sites.NEST_HINT:
-		requirements += "\n" + tr(sites.NEST_HINT)
-	_requirements.text = requirements
-	_status.text = "Ready to place" if valid else reason
-	_status.add_theme_color_override("font_color", tint)
+	_requirements.text = sites.price(selected)
 	return valid
+
+
+func _position_hint(camera: Camera3D, at: Vector3) -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var size := _placement_hint.size * _placement_hint.scale
+	var gap := 10.0 * _placement_hint.scale.x
+	var anchor := camera.unproject_position(at)
+	var radius: float = sites.SIZE[selected]
+	var front := camera.global_basis.z.slide(Vector3.UP).normalized()
+	var bottom := camera.unproject_position(at + front * radius)
+	var pos := Vector2(anchor.x - size.x * 0.5, bottom.y + gap)
+	if pos.y + size.y + gap > screen.y:
+		var edge := camera.unproject_position(at + camera.global_basis.x * radius)
+		var offset := absf(edge.x - anchor.x) + gap
+		pos.x = anchor.x + offset if anchor.x < screen.x * 0.5 else anchor.x - offset - size.x
+		pos.y = anchor.y - size.y
+	var panel := _panel.get_global_rect()
+	if pos.y < panel.end.y and pos.y + size.y > panel.position.y:
+		pos.x = maxf(pos.x, panel.end.x + gap)
+	var margin := Vector2.ONE * gap
+	_placement_hint.position = pos.clamp(margin, screen - size - margin).round()

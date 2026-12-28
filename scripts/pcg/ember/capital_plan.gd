@@ -7,6 +7,7 @@ const FRONTAGES := [44.0, 48.0, 32.0, 38.0, 42.0]
 const PLAZA := 164.0
 const HALF_AVENUE := 20.0
 const STREET := 14.0
+const STEP := 20.0
 const RUN := 46.0
 
 var rings: Array[Dictionary] = []
@@ -16,7 +17,7 @@ var grade := 0.0
 var radius := 0.0
 
 
-func layout(detail: int, gates := 8, widths := WIDTHS, step := 20.0) -> bool:
+func layout(detail: int, gates := 8, widths := WIDTHS, step := STEP) -> bool:
 	rings.clear()
 	if gates not in [4, 8] or widths.size() != DISTRICTS.size() or not is_finite(step) or step <= 0.65:
 		return false

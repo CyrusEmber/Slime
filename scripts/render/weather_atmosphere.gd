@@ -39,7 +39,7 @@ func setup(island: Node3D, state: RefCounted, exposure: RefCounted) -> void:
 		part.visible = false
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(part)
-		Air.register_air(part)
+		Air.register_air(part, true)
 		part.layers |= MIRROR_LAYER
 	if island.playable:
 		_sound = thunder_sample()

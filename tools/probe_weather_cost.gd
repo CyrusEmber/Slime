@@ -16,6 +16,7 @@ func _run() -> void:
 	root.mode = Window.MODE_WINDOWED
 	root.size = size
 	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	entry.get_node("Islet").pilgrim_armor = true
 	root.add_child(entry)
 	current_scene = entry
 	root.mode = Window.MODE_WINDOWED
@@ -29,7 +30,7 @@ func _run() -> void:
 		await process_frame
 	print("WX counts: ", armor.meshes.size(), " plants ", plants.plants.size(),
 			" targets ", weather.surfaces.moving.size(), " size ", root.size)
-	if root.size != size or not island.get_node("PropLod")._sun:
+	if root.size != size or not island.get_node("WeatherRig")._sun.shadow_enabled:
 		push_error("Unexpected viewport size or missing shadow caster")
 		quit(1)
 		return

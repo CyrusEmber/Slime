@@ -28,7 +28,7 @@ void vertex() {
 
 void fragment() {
 	vec3 normal = normalize(NORMAL);
-	float facing = max(dot(normal, VIEW), 0.0);
+	float facing = clamp(dot(normal, VIEW), 0.0, 1.0);
 	float rim = pow(1.0 - facing, rim_power) * rim_strength;
 	vec3 gel = mix(gel_color.rgb, rim_color.rgb, rim);
 	// Fixed mottling in the gel volume travels with the soft core.

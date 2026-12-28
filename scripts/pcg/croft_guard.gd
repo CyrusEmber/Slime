@@ -6,6 +6,10 @@ const POST := Vector3(-2.0, 0, 3.5)
 const PORCH := Vector3(0, 0, 2.75)
 const SEARCH := Vector3(0, 0, 0.5)
 
+var night: NightRoute
+var late_shift := false
+var paired_watch := false
+var _retiring := false
 var alarm := 0.0
 var destination := SEARCH
 
@@ -40,6 +44,16 @@ func audible(at: Vector3, listener: Vector3, reach: float) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
+func _struck(body: Resident) -> void:
+	# Direct contact needs no witness or audible call. Leave an active
+	# pursuit's destination and sight-based alarm renewal alone.
+	if _inside:
+		return
+	destination = to_local(_player.body.body_center())
+	destination.y = body.position.y
+	alarm = 9.0
+
+
 func heard_call(at: Vector3, incident := SEARCH) -> bool:
 	var body: Resident = people[0].body
 	if body.rest > 0 or not body.can_process() or not audible(at, body.position, 3.5):
@@ -62,12 +76,32 @@ func _physics_process(delta: float) -> void:
 	_update_people(delta)
 
 
+func _duty(hour: float, shift: int) -> StringName:
+	if not night:
+		return super(hour, shift)
+	# Allow time to return to the post before the second watch leaves.
+	var off_shift := (hour >= 1.75 and hour < 5.75) if late_shift else (hour >= 21 or hour < 1.25)
+	if not paired_watch:
+		off_shift = super(hour, shift) == &"rest"
+	_retiring = off_shift and alarm <= 0
+	if _retiring or night.along > 0:
+		return &"rest"
+	return &"patrol" if Routine.period(hour) == &"rest" else super(hour, shift)
+
+
+func take_break(person: Dictionary, delta: float) -> void:
+	if not night or person.duty == &"meal":
+		super(person, delta)
+		return
+	_walk_to_bed(person, night, delta, _retiring)
+
+
 func _patrol_interrupted() -> bool:
 	return alarm > 0
 
 
 func _on_duty(_body: Resident) -> bool:
-	return true
+	return not night or night.along == 0
 
 
 func alert(person: Dictionary, delta: float) -> void:
@@ -80,7 +114,7 @@ func can_watch(person: Dictionary) -> bool:
 
 
 func can_pause(person: Dictionary) -> bool:
-	return alarm <= 0.0 and super(person)
+	return (night != null and night.along > 0) or (alarm <= 0.0 and super(person))
 
 
 func walk_route(person: Dictionary, delta: float) -> void:
@@ -88,7 +122,7 @@ func walk_route(person: Dictionary, delta: float) -> void:
 	if alarm > 0:
 		_move(person, destination, RUN_SPEED, delta)
 		if person.body.position.is_equal_approx(destination):
-			person.anim.stop()
+			_stop(person)
 		return
 	if person.wait > 0:
 		person.wait -= delta
@@ -96,7 +130,7 @@ func walk_route(person: Dictionary, delta: float) -> void:
 	var goal: Vector3 = person.path[person.index]
 	_move(person, goal, 1.2, delta)
 	if person.body.position.is_equal_approx(goal):
-		person.anim.stop()
+		_stop(person)
 		person.erase("target")
 		person.index = 1 - person.index
 		person.wait = 2.5

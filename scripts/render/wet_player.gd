@@ -220,18 +220,14 @@ func _create_target() -> void:
 	_source.material_override.shader = MASK
 	_source.material_override.set_shader_parameter("gel", true)
 	target.add_child(_source)
-	var pavement := MultiMeshInstance3D.new()
-	var blocks := MultiMesh.new()
-	blocks.transform_format = MultiMesh.TRANSFORM_3D
-	blocks.mesh = _city.paving_batch.multimesh.mesh
-	blocks.instance_count = _city.paving.size()
-	for i in blocks.instance_count:
-		blocks.set_instance_transform(i, _city.paving[i])
-	pavement.multimesh = blocks
-	pavement.transform = _city.global_transform
-	pavement.material_override = ShaderMaterial.new()
-	pavement.material_override.shader = MASK
-	target.add_child(pavement)
+	var mask := ShaderMaterial.new()
+	mask.shader = MASK
+	for batch in [_city.paving_batch] + _city.paving_cuts:
+		var pavement := MultiMeshInstance3D.new()
+		pavement.multimesh = batch.multimesh
+		pavement.transform = batch.global_transform
+		pavement.material_override = mask
+		target.add_child(pavement)
 
 
 func advance(scene_enabled: bool, include_player: bool) -> void:

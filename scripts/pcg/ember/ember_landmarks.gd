@@ -1,10 +1,12 @@
 extends Node3D
 
 const Church = preload("res://scripts/pcg/ember/church.gd")
+const Rings = preload("res://scripts/pcg/ember/capital_rings.gd")
 const Effects = preload("res://scripts/pcg/ember/ember_effects.gd")
 const OFFSET := Vector3(0, 36, -12)
 const RADIUS := 7.5
 
+var hinterland: RefCounted
 var weather_cover: Array[AABB] = []
 var sources: Array[Dictionary] = []
 var offerings := PackedVector3Array()
@@ -13,6 +15,24 @@ var _batch: Node3D
 var _effects: Effects
 var _origin: Vector3
 var _settlement: Array[AABB] = []
+var prepared: Churches
+
+
+class Churches extends Church:
+	var lights: Array[Dictionary] = []
+
+	func _init(profile: Dictionary, sites: Array[Dictionary], furniture: RefCounted = null) -> void:
+		super()
+		buildings.pool = furniture
+		var origin: Vector3 = profile.corona_center - OFFSET
+		lights.append(capital(origin, profile.seed))
+		for site in sites:
+			var first := trees.size()
+			lights.append(external(site))
+			var half: Vector2 = profile.lots[site.kind].half_xz
+			var bounds: AABB = site.frame * AABB(Vector3(-half.x, 0, -half.y), Vector3(half.x, 0, half.y) * 2)
+			for i in range(first, trees.size()):
+				trees[i].pad = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z).grow(1.0)
 
 
 static func describe(capital: Dictionary) -> Dictionary:
@@ -21,6 +41,19 @@ static func describe(capital: Dictionary) -> Dictionary:
 	var origin: Vector3 = capital.center + Vector3.UP * Church.LIFT
 	return {"version": 1, "skyline": Church.skyline(origin), "corona_center": origin + OFFSET,
 			"corona_radius": RADIUS, "lots": Church.lots(), "seed": capital.seed}
+
+
+static func describe_mainland(capital: Dictionary, center: Vector3) -> Dictionary:
+	var profile := describe(capital)
+	profile.rings = center
+	profile.skyline = _towers(center)
+	return profile
+
+
+static func _towers(center: Vector3) -> PackedVector3Array:
+	var plaza := center + Vector3.UP * Rings.Plan.WIDTHS.size() * Rings.Plan.STEP
+	return PackedVector3Array([plaza + Vector3.UP * Rings.HEIGHT,
+			plaza + Vector3(-33, 163, -105), plaza + Vector3(33, 163, -105)])
 
 
 func preview_center(raw: Vector3) -> Vector3:
@@ -33,12 +66,30 @@ func rebuild(profile: Dictionary, sites: Array[Dictionary], library: RefCounted,
 	if not diagnostic.is_empty():
 		push_warning("EmberLandmarks: " + diagnostic)
 		return false
-	var kit := Church.new()
+	var tick := Time.get_ticks_usec()
+	var kit := prepared if prepared else Churches.new(profile, sites)
+	prepared = null
+	var next := kit.lights
 	var origin: Vector3 = profile.corona_center - OFFSET
-	var next: Array[Dictionary] = [kit.capital(origin, profile.seed)]
-	for site in sites:
-		next.append(kit.external(site))
 	var batch := Node3D.new()
+	kit.TreeSpacing.new().place(kit, library)
+	if profile.has("rings"):
+		if hinterland:
+			hinterland.attach(batch, library, playable)
+		var rings := Rings.new()
+		var cache: Rings.Template = library.get_meta(&"ring_cache") if library.has_meta(&"ring_cache") else null
+		if not rings.prepare(profile.seed, cache):
+			batch.free()
+			return false
+		var city := Node3D.new()
+		city.name = "FiveRingCapital"
+		city.position = profile.rings
+		city.rotation.y = PI
+		batch.add_child(city)
+		rings.attach(city)
+		Church.bind(city, library)
+		if playable:
+			rings.attach_city_contacts(city, library.has_meta(&"compact_contacts"))
 	kit.attach(batch)
 	preload("res://scripts/pcg/forest_hlod.gd").attach_town(batch, kit.trees, library, playable)
 	Church.bind(batch, library)
@@ -62,13 +113,18 @@ func rebuild(profile: Dictionary, sites: Array[Dictionary], library: RefCounted,
 		var body := StaticBody3D.new()
 		body.collision_layer = PhysicsLayers.SOLID_WORLD
 		batch.add_child(body)
-		for faces in kit.solid_chunks():
-			var shape := ConcavePolygonShape3D.new()
-			shape.backface_collision = true
-			shape.set_faces(faces)
-			var collider := CollisionShape3D.new()
-			collider.shape = shape
-			body.add_child(collider)
+		var chunks := kit.solid_chunks()
+		var mount: Callable = library.get_meta(&"city_contacts", Callable())
+		if mount.is_valid():
+			mount.call(body, Transform3D.IDENTITY, chunks)
+		else:
+			for faces in chunks:
+				var shape := ConcavePolygonShape3D.new()
+				shape.backface_collision = true
+				shape.set_faces(faces)
+				var collider := CollisionShape3D.new()
+				collider.shape = shape
+				body.add_child(collider)
 	var effects := Effects.new()
 	batch.add_child(effects)
 	effects.build(profile, next)
@@ -89,6 +145,7 @@ func rebuild(profile: Dictionary, sites: Array[Dictionary], library: RefCounted,
 		if site.kind == "chapel":
 			offerings.append(site.frame * Church.OFFERING)
 	add_child(batch)
+	preload("res://scripts/gen/load_times.gd").mark("mainland.mount", tick)
 	return true
 
 
@@ -121,6 +178,10 @@ static func _validate(profile: Dictionary, sites: Array[Dictionary], library: Re
 			or profile.lots != Church.lots() or not profile.get("skyline") is PackedVector3Array:
 		return "invalid v1 descriptor, call describe again"
 	var targets := Church.skyline(profile.corona_center - OFFSET)
+	if profile.has("rings"):
+		if not profile.rings is Vector3 or not profile.rings.is_finite():
+			return "invalid capital position"
+		targets = _towers(profile.rings)
 	if profile.skyline.size() != targets.size():
 		return "invalid skyline length"
 	for i in targets.size():

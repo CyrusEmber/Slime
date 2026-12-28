@@ -3,25 +3,34 @@ extends Node3D
 ## One coordinator per generated place. All report positions stay in this
 ## place's frame. The selector, memory and movement belong to each worker.
 const Routine := preload("res://scripts/ai/human_routine.gd")
+const Schedule := preload("res://scripts/activity/schedule.gd")
+const ActorLOD := preload("res://scripts/ai/actor_lod.gd")
 const Motion := preload("res://scripts/ai/action_motion.gd")
 const Encounter := preload("res://scripts/ai/encounter.gd")
 const Selector := preload("res://scripts/ai/utility_selector.gd")
 const Rig := preload("res://scripts/gen/kingdom_motion.gd")
+const PosePool := preload("res://scripts/activity/pose_pool.gd")
 const Watch := preload("res://scripts/ai/settlement_watch.gd")
 const WORKER_RADIUS := 0.26
+const WORKER_HEIGHT := 1.58
+const TURN_SPEED := 5.5
+const ARRIVAL := 0.04
+const NightRoute := preload("res://scripts/ai/night_route.gd")
 
 
 class Worker extends "res://scripts/slime_forms/impact_target.gd":
 	signal attacked(person: Worker)
 	var ai := Selector.new()
-	var lod := preload("res://scripts/ai/actor_lod.gd").new()
+	var lod := ActorLOD.new()
 	var motion := Motion.new()
-	var sign := Label3D.new()
+	var sign := preload("res://scripts/overhead_text.gd").new()
 	var caption := ""
 	var encounter := Encounter.new()
 	var rig: Rig.Worker
 	var home: Vector3
 	var seat: Vector3
+	var night: NightRoute
+	var bed_arrival: Transform3D
 	var focus: Vector3
 	var facing := 0.0
 	var chat := 0.0
@@ -36,6 +45,17 @@ class Worker extends "res://scripts/slime_forms/impact_target.gd":
 	var clock := 0.0
 	var period := &"work"
 
+	func surface_contacts(field: Node) -> void:
+		if night and night.asleep:
+			return
+		if rig.character:
+			for side in [-1, 1]:
+				field.boot(rig.character.global_transform.translated_local(
+						Vector3(side * Rig.STANCE, 0.08, 0.0)))
+			return
+		for boot in rig.boots:
+			field.boot(get_parent_node_3d().global_transform * boot)
+
 	func water_hit(amount: int, direction: Vector3) -> void:
 		impact_hit(amount, direction)
 
@@ -45,12 +65,18 @@ class Worker extends "res://scripts/slime_forms/impact_target.gd":
 
 var workers: Array[Worker] = []
 var guard: Node3D
+var watch_route: NightRoute
+var _housing := preload("res://scripts/ai/settlement_housing.gd").new()
+var _navigation_folder := ""
+var housing_ready := false
+var reuse_rest := OS.get_environment("SLIME_WORKER_REST") != "0"
 var _neighbors: Node3D
 var _bag: Node3D
 var _next_pair := 0.0
 var _body_frame := -1
 var _post_pending := false
 var _seats_pending := true
+var _poses: PosePool
 var _landings: Array[Rect2] = []
 
 
@@ -66,11 +92,21 @@ static func install(host: Node3D, bag: Node3D, rigs: Array, neighbors: Node3D = 
 
 
 func setup(bag: Node3D, rigs: Array, neighbors: Node3D) -> void:
+	var service := preload("res://scripts/activity/runtime.gd").find(self)
+	if service:
+		_poses = service.poses
 	_bag = bag
 	_neighbors = neighbors
 	for rig in rigs:
 		_add_worker(rig)
 	_post_pending = not neighbors and workers.size() > 1 and is_equal_approx(global_basis.get_scale().x, 1.0)
+	var scheduler: Node = bag.terrain.get_node_or_null("WorldLoad")
+	_navigation_folder = scheduler.cache_folder if scheduler else bag.terrain.get_meta(&"resident_cache_folder", "")
+	if scheduler:
+		scheduler.queue_setup(_prepare_site.bind(scheduler))
+	else:
+		_prepare_site.call_deferred(null)
+	set_process(false)
 	_bag.swallowed.connect(_eat)
 	_bag.spat.connect(_spit)
 	_bag.player.form_changed.connect(_body_changed)
@@ -82,8 +118,10 @@ func _add_worker(rig: Rig.Worker) -> void:
 	person.name = String(rig.role).capitalize() + str(workers.size())
 	add_child(person)
 	workers.append(person)
+	person.lod.identity = hash([rig.role, rig.frame.origin])
 	person.add_child(person.lod)
 	person.rig = rig
+	person.add_to_group(&"surface_walkers")
 	person.position = rig.frame.origin
 	person.home = person.position
 	person.seat = person.home
@@ -93,11 +131,11 @@ func _add_worker(rig: Rig.Worker) -> void:
 	person.collision_mask = PhysicsLayers.NONE
 	person.monitoring = false
 	var shape := CapsuleShape3D.new()
-	shape.height = 1.58
+	shape.height = WORKER_HEIGHT
 	shape.radius = WORKER_RADIUS
 	var box := CollisionShape3D.new()
 	box.shape = shape
-	box.position.y = 0.79
+	box.position.y = WORKER_HEIGHT * 0.5
 	person.add_child(box)
 	person.add_solid(box, 4.0, &"wood")
 	if rig.character:
@@ -107,7 +145,6 @@ func _add_worker(rig: Rig.Worker) -> void:
 	person.attacked.connect(_threat)
 	var sign := person.sign
 	person.add_child(sign)
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign.position.y = 1.99
 	sign.font_size = 46
 	sign.pixel_size = 0.0034
@@ -160,6 +197,11 @@ func _station() -> void:
 			guard.name = "Watch"
 			add_child(guard)
 			guard.post(_bag.terrain.course.colony, [start, end])
+			if watch_route:
+				watch_route.lane.set_point_position(0, start)
+				guard.night = watch_route
+				guard.paired_watch = true
+				guard.late_shift = true
 			return
 
 
@@ -199,6 +241,10 @@ func _threat(victim: Worker) -> void:
 			person.focus = victim.position
 			person.checking = 0.0
 			person.calling = 8.0
+			if _poses and not person.rig.character:
+				_poses.assign(person.rig, PosePool.Priority.CRITICAL)
+				person.rig.pose_sleeping = false
+				person.rig.next_pose = 0.0
 
 
 func _end_chat(person: Worker) -> void:
@@ -233,47 +279,118 @@ func _meet() -> void:
 			return
 
 
-func _physics_process(delta: float) -> void:
+func _prepare_site(scheduler: Node) -> void:
 	if _seats_pending:
 		_choose_seats()
 	if _post_pending:
 		_station()
+
+	_housing.setup(self, _navigation_folder)
+	if scheduler:
+		scheduler.queue_navigation(_finish_housing)
+	else:
+		set_process(true)
+
+
+func _finish_housing() -> bool:
+	housing_ready = _housing.poll()
+	return housing_ready
+
+
+func _process(_delta: float) -> void:
+	if _finish_housing():
+		set_process(false)
+
+
+func _exit_tree() -> void:
+	for person in workers:
+		if is_instance_valid(person):
+			_set_pose_sleeping(person.rig, false)
+			if _poses:
+				_poses.release(person.rig)
+	_housing.close()
+
+
+func _set_pose_sleeping(rig: Rig.Worker, sleeping: bool) -> void:
+	if not sleeping:
+		rig.next_pose = 0.0
+	rig.pose_sleeping = sleeping
+	if is_instance_valid(rig.character) and rig.character.has_method(&"set_pose_sleeping"):
+		rig.character.set_pose_sleeping(sleeping)
+
+
+func _physics_process(delta: float) -> void:
 	var hour: float = _bag.terrain.weather.hour()
 	_next_pair -= delta
 	if _next_pair <= 0.0 and hour >= 13 and hour < 17:
 		_meet()
 		_next_pair = 5.0
 	var center: Vector3 = _bag.player.body.body_center()
+	var local_center := to_local(center)
+	var view := Schedule.capture(get_viewport())
+	# Four staggered starts span less than the shortest daily period.
+	var period := Routine.period(fposmod(hour, 24.0))
+	var staggered := period != Routine.period(fposmod(hour + 0.055 * 3, 24.0))
 	for p in workers:
 		if not p.can_process():
+			if _poses and p.rig.detail:
+				_poses.release(p.rig)
 			continue
 		p.clock += delta
 		p.cooldown = maxf(0.0, p.cooldown - delta)
-		p.period = Routine.period(fposmod(hour + 0.055 * (p.get_index() % 4), 24.0))
+		p.period = Routine.period(fposmod(hour + 0.055 * (p.get_index() % 4), 24.0)) if staggered else period
 		if p.chat > 0 and (p.period != &"work" or not p.partner.can_process()):
 			_end_chat(p)
 		var quiet := p.calling <= 0 and p.checking <= 0 and p.evacuated <= 0 and p.chat <= 0
 		var routine := quiet and p.ai.current == p.period and p.recoil.is_zero_approx()
-		var reuse := not p.lod.begin(delta, center, not routine)
+		var commuting := p.night != null and (p.night.along > 0 or p.period == &"rest")
+		var mode := ActorLOD.Mode.ACTIVE if commuting else ActorLOD.Mode.PAUSABLE
+		var reuse := not p.lod.begin(delta, center, not routine, view, mode)
 		p.rig.pose_interval = p.lod.pose_interval
-		if p.rig.pose_sleeping and not p.lod.sleeping:
-			p.rig.next_pose = 0.0
-		p.rig.pose_sleeping = p.lod.sleeping
-		if reuse and p.motion.phase == Motion.Phase.IDLE and p.rig.role != &"COURIER" \
-				and is_equal_approx(p.rotation.y, p.facing) and p.walk_velocity.is_zero_approx():
+		if p.rig.pose_sleeping != p.lod.sleeping:
+			_set_pose_sleeping(p.rig, p.lod.sleeping)
+		if _poses and not p.rig.character:
+			var rank := PosePool.Priority.NEAR - p.lod.visual_level if routine or p.lod.sleeping else PosePool.Priority.CRITICAL
+			if rank != p.rig.priority or (not p.rig.detail and rank and p.rig.requested != _poses.generation):
+				_poses.assign(p.rig, rank)
+		if p.lod.level == Schedule.Level.DORMANT:
+			p.walk_velocity = Vector3.ZERO
 			continue
+		if reuse:
+			if commuting:
+				# The first motionless step publishes zero velocity and the bed
+				# hitbox. Preserve selection, recoil, wake and external movement.
+				if reuse_rest and routine and p.night.asleep and p.period == &"rest" \
+						and p.walk_velocity == Vector3.ZERO and p.transform == p.bed_arrival:
+					continue
+			elif p.motion.phase == Motion.Phase.IDLE and p.rig.role != &"COURIER" and p.walk_velocity.is_zero_approx():
+				var yaw := p.rotation.y
+				if is_equal_approx(yaw, p.facing):
+					continue
+				# Returning from bed can leave the same orientation a full turn
+				# away. Only skip a turn if the value written to Node3D is identical.
+				if reuse_rest and routine and p.walk_velocity == Vector3.ZERO \
+						and (p.destination - p.position).slide(Vector3.UP).length() <= ARRIVAL:
+					var next := p.rotation
+					next.y = rotate_toward(yaw, p.facing, delta * TURN_SPEED)
+					if next.y == yaw:
+						continue
 		p.turn = p.facing
 		var before := p.position
 		if not reuse:
 			p.caption = ""
 			p.destination = p.position
+			# The four interrupt timers are clear and exactly one daily leaf
+			# matches the period. Still run it for couriers and live captions.
+			if routine:
+				p.ai.reuse_once = true
 			p.lod.decide(p.ai, delta)
 			# Clearing the label before choosing the same caption queues a mesh rebuild every tick.
 			if p.sign.text != p.caption:
 				p.sign.text = p.caption
 		elif p.rig.role == &"COURIER":
 			_daily(delta, p)
-		_move(p, delta)
+		_move(p, delta, local_center)
 		_pose(p, before, delta)
 
 
@@ -297,7 +414,8 @@ func _daily(_delta: float, p: Worker) -> void:
 	if p.period == &"meal":
 		p.caption = tr("Meal break")
 	elif p.period == &"rest":
-		p.caption = tr("Zzz")
+		if p.night and p.night.asleep:
+			p.caption = tr("Zzz")
 	elif p.rig.role == &"COURIER":
 		var end := p.home + p.rig.frame.basis.z * Rig.STRIDE * Rig.STEPS
 		p.destination = end if fmod(p.clock, 8.0) < 4.0 else p.home
@@ -334,13 +452,43 @@ func _shelter(delta: float, p: Worker) -> void:
 	_look(p, p.focus)
 
 
-func _move(p: Worker, delta: float) -> void:
+## Wait before crossing the player's space. Always allow a step away.
+func _crosses_player(p: Worker, offset: Vector3, local_center: Vector3) -> bool:
+	var gap := local_center - p.position
+	if gap.dot(offset) <= 0.0:
+		return false
+	var player = _bag.player
+	var radius: float = player.body_radius(player.form_id, player.volume_ratio) / global_basis.x.length()
+	if gap.y < -radius or gap.y > WORKER_HEIGHT + radius:
+		return false
+	var closest := Geometry3D.get_closest_point_to_segment(gap, Vector3.ZERO, offset)
+	var clearance := WORKER_RADIUS + radius + 0.15
+	return gap.slide(Vector3.UP).distance_squared_to(closest) < clearance * clearance
+
+
+func _move(p: Worker, delta: float, local_center: Vector3) -> void:
+	if p.night and (p.ai.current == &"rest" or p.night.along > 0):
+		if p.recoil.is_zero_approx():
+			if reuse_rest and p.night.asleep and p.ai.current == &"rest" and p.transform == p.bed_arrival:
+				return
+			p.night.advance(p, delta, p.ai.current == &"rest", 2.5 if p.calling > 0 else 1.38)
+			if p.night.asleep:
+				p.bed_arrival = p.transform
+		return
 	var offset := (p.destination - p.position).slide(Vector3.UP)
+	if offset == Vector3.ZERO and p.motion.phase == Motion.Phase.IDLE and p.rotation.y == p.turn:
+		return
+	if offset.length_squared() > ARRIVAL * ARRIVAL and p.ai.current in [&"work", &"meal"] \
+			and _crosses_player(p, offset, local_center):
+		offset = Vector3.ZERO
+		if p.rig.role == &"COURIER" and p.ai.current == &"work":
+			# Resume the interrupted leg instead of reversing while waiting.
+			p.clock -= delta
 	var urgent := p.ai.current == &"report"
-	var drive := p.motion.travel(p.ai.current, offset.length() > 0.04, 0.0 if urgent else 0.14, delta)
+	var drive := p.motion.travel(p.ai.current, offset.length() > ARRIVAL, 0.0 if urgent else 0.14, delta)
 	if drive > 0.0:
 		_look(p, p.destination)
-	p.rotation.y = rotate_toward(p.rotation.y, p.turn, delta * 5.5)
+	p.rotation.y = rotate_toward(p.rotation.y, p.turn, delta * TURN_SPEED)
 	if drive <= 0 or not p.recoil.is_zero_approx() or p.rig.character:
 		return
 	var pace := 2.5 if urgent else 1.38
@@ -361,15 +509,22 @@ func _pose(p: Worker, before: Vector3, delta: float) -> void:
 	rig.activity = p.ai.current
 	rig.moving = distance > 0.00001
 	rig.feet = 2.0 * Rig.STEP_TIME + fposmod(rig.feet + distance * Rig.STEP_TIME / Rig.STRIDE, 2.0 * Rig.STEP_TIME)
-	p.encounter.visible = p.period != &"rest" or p.ai.current != &"rest"
-	if rig.pose_sleeping:
+	if p.night:
+		p.encounter.visible = not p.night.asleep
+		p.pose_hurtbox(p.night.asleep, p.night.bed)
+		p.set_solid(not p.night.asleep and not p.rig.character)
+		p.sign.position = p.transform.affine_inverse() * (p.night.bed * Vector3(0, 1.36, 0.4)) \
+				if p.night.asleep else Vector3.UP * 1.99
+	else:
+		p.encounter.visible = p.period != &"rest" or p.ai.current != &"rest"
+	if rig.pose_sleeping and not rig.character:
 		return
 	var scale_factor := rig.frame.basis.get_scale()
 	var pose := Transform3D(p.basis.scaled_local(scale_factor), p.position)
-	if rig.activity == &"rest":
-		pose.basis *= Basis(Vector3.RIGHT, 0.13)
+	if p.night and p.night.asleep:
+		pose = p.night.bed.scaled_local(scale_factor)
 	if rig.activity == &"talk" and not p.sign.text.is_empty():
 		pose.basis *= Basis(Vector3.RIGHT, 0.045 * sin(p.clock * 5.0))
 	rig.body = rig.frame.affine_inverse() * pose
 	if rig.character:
-		rig.character.rotation.y = p.rotation.y
+		rig.character.transform = pose

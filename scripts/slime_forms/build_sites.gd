@@ -14,13 +14,77 @@ var family: Node3D
 var bag: Node3D
 var placed: Array[Dictionary] = []
 var menu := Menu.new()
+var mini_map := preload("res://scripts/slime_forms/mini_map.gd").new()
 
 
 func _ready() -> void:
 	garden = get_parent()
 	family = garden._colony
 	bag = family.resources
+	bag.discover_buildings = learn_recipes
 	add_child(menu)
+	mini_map.bag = bag
+	var layer := CanvasLayer.new()
+	layer.layer = 8
+	add_child(layer)
+	layer.add_child(mini_map)
+	learn_recipes()
+
+
+func learned(id: String) -> bool:
+	return bag.visited.has("build/" + id)
+
+
+func _built(id: String) -> bool:
+	if id == "bowl" and (family.bowl_ready or placed.any(func(site): return site.id == "nutrient_pool")):
+		return true
+	return garden.installed.has(id) or placed.any(func(site): return site.id == id)
+
+
+func _can_learn(id: String) -> bool:
+	for kind in costs(id):
+		if not bag.visited.has("item/" + kind):
+			return false
+	for need in garden._structures.get(id, {}).get("prerequisites", []):
+		if not _built(need):
+			return false
+	return true
+
+
+func learn_recipes() -> Array:
+	var titles := []
+	for i in Menu.IDS.size():
+		var id: String = Menu.IDS[i]
+		if not learned(id) and _can_learn(id):
+			bag.visited["build/" + id] = true
+			titles.append(Menu.TITLES[i])
+	if not titles.is_empty():
+		menu.refresh_recipes()
+	return titles
+
+
+func facility_built() -> void:
+	var titles := learn_recipes()
+	if not titles.is_empty():
+		bag.pickup_card.present("", "", titles)
+
+
+func restore_recipes() -> void:
+	# Older saves may contain crafted materials without a pickup record.
+	var stores := [bag.carried, bag.space_bag, garden.storage, family.outing.cargo]
+	for site in placed:
+		stores.append(site.storage)
+	for items in stores:
+		for item in items:
+			if item != null:
+				bag.visited["item/" + item.kind] = true
+	for id in Menu.IDS:
+		if _built(id) and not learned(id):
+			bag.visited["build/" + id] = true
+			for kind in costs(id):
+				bag.visited["item/" + kind] = true
+	learn_recipes()
+	menu.refresh_recipes()
 
 
 func ground(origin: Vector3, direction: Vector3) -> Vector3:
@@ -64,7 +128,7 @@ func price(id: String) -> String:
 
 
 func needs_nest(id: String) -> bool:
-	return id in ["storage_sac", "mycelium_bed", "nutrient_pool"] and not lined()
+	return "gel_nest" in garden._structures.get(id, {}).get("prerequisites", []) and not lined()
 
 
 func model(id: String) -> Node3D:
@@ -180,7 +244,7 @@ func lined() -> bool:
 
 
 func place(id: String, point: Vector3) -> bool:
-	if not SIZE.has(id) or not problem(id, point).is_empty():
+	if not SIZE.has(id) or not learned(id) or not problem(id, point).is_empty():
 		return false
 	if id != "campfire" and not bag.consume_items(bag.select_items(costs(id))):
 		return false
@@ -192,6 +256,7 @@ func place(id: String, point: Vector3) -> bool:
 	else:
 		placed.append(site)
 	create_node(site)
+	facility_built()
 	Sounds.play_at(self, "build", site.at)
 	return true
 
@@ -222,12 +287,12 @@ func show_food(site: Dictionary) -> void:
 		var meal: MeshInstance3D = site.node.get_child(0).get_child(-1)
 		meal.visible = site.nutrition > 0
 		if meal.visible:
-			meal.mesh = site.mesh
+			preload("res://scripts/environment/survival_finish.gd").display(meal, site.mesh)
 	else:
 		var liquid: MeshInstance3D = site.node.get_child(0)
 		liquid.visible = site.nutrition > 0
 		liquid.scale = Vector3(0.34, 0.045 + 0.14 * site.nutrition / garden._structures.nutrient_pool.capacity, 0.34)
-		liquid.material_override.albedo_color = site.tint
+		preload("res://scripts/environment/survival_finish.gd").tint(liquid, site.tint)
 	family.bowl_full = garden.nutrition > 0 or placed.any(func(s): return s.nutrition > 0)
 
 

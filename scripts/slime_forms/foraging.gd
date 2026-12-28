@@ -13,6 +13,7 @@ const Motion := preload("res://scripts/ai/action_motion.gd")
 const Branch := preload("res://scripts/ai/meadow_branch.gd")
 const RABBIT_TREE := preload("res://scripts/ai/forage_rabbit.tres")
 const MeadowAnimal := preload("res://scripts/ai/meadow_animal.gd")
+const ActorLOD := preload("res://scripts/ai/actor_lod.gd")
 const ANIMALS := "res://data/meadow_animals.json"
 
 var fruit: RigidBody3D
@@ -25,7 +26,7 @@ var burrow: Vector3
 var rabbit: Vector3
 var fled := false
 var rabbit_brain: BTPlayer
-var rabbit_lod := preload("res://scripts/ai/actor_lod.gd").new()
+var rabbit_lod := ActorLOD.new()
 var rabbit_encounter := Encounter.new()
 var rabbit_ai: UtilitySelector
 var rabbit_motion := Motion.new()
@@ -61,6 +62,7 @@ func setup(bag: Node3D, config: Dictionary, origin: Vector3, den: Vector3) -> vo
 	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS))
 	_view.setup(burrow, leaf, recipes.rabbit)
 	rabbit_encounter.attach(_view._rabbit, Encounter.Kind.ANIMAL, 0.32)
+	rabbit_lod.identity = hash(["rabbit", burrow])
 	_view._rabbit.add_child(rabbit_lod)
 	rabbit_brain = Brain.attach(_view._rabbit, RABBIT_TREE, self)
 	_rabbit_spec = recipes.rabbit
@@ -147,7 +149,8 @@ func step_rabbit(delta: float, center: Vector3, adult: bool) -> void:
 	_player_distance = center.distance_to(rabbit + Vector3.UP * 0.32)
 	rabbit_encounter.sense(delta, rabbit != burrow, not rabbit_lod.near)
 	var waiting := rabbit == burrow and not _can_leave() and rabbit_ai.current == &"rest"
-	var decide := rabbit_lod.begin(delta, to_global(center), _chase > 0.0 or rabbit_motion.action == &"flee")
+	var decide := rabbit_lod.begin(delta, to_global(center),
+			_chase > 0.0 or rabbit_motion.action == &"flee", null, ActorLOD.Mode.ACTIVE)
 	rabbit_lod.tick_tree(rabbit_brain, rabbit_ai, delta, decide or not waiting)
 	var peek := 0.0
 	var delay := maxf(_wait, _hide_time)

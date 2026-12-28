@@ -14,6 +14,7 @@ func landmark(site: Dictionary, field: Field, physics: bool) -> void:
 			_port(site, field)
 		"ruins":
 			_floodgate(site, field)
+	_plan_housing()
 
 
 func _mine(site: Dictionary, field: Field) -> void:
@@ -120,12 +121,15 @@ func _winding_house() -> void:
 
 
 func _forge() -> void:
-	_building("forge", 4.92, 3.42, 2.86, OAK)
+	var forge_house := _building("forge", 4.92, 3.42, 2.86, OAK)
 	_cover(5.64, 4.15, 2.99)
 	for i in 8:
 		_box(Vector3(0, 3.42 - 0.135 * i, (i - 3.5) * 0.54), Vector3(5.64, 0.14, 0.64),
 				_tone(LEAD), Basis(Vector3.RIGHT, 0.2))
 	var p := Vector3(-1.39, 0, -0.65)
+	# The masonry and chimney are built outside the room's furniture list.
+	# Reserve the full hearth before choosing beds on either level.
+	forge_house.room.reserved.append(AABB(p - Vector3(0.90, 0, 0.82), Vector3(1.80, 2.48, 1.55)))
 	for side: int in [-1, 1]:
 		_box(p + Vector3(side * 0.73, 0.91, 0), Vector3(0.34, 1.88, 1.45), STONE)
 	_box(p + Vector3(0, 1.18, -0.67), Vector3(1.73, 2.48, 0.3), COBBLE)

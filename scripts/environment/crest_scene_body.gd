@@ -131,8 +131,8 @@ func _physics_process(_delta: float) -> void:
 		var move := float(control.get("_Move", 0))
 		var turn := float(control.get("_Turn", 0))
 		if player:
-			move = float(Input.is_key_pressed(KEY_W)) - float(Input.is_key_pressed(KEY_S))
-			turn = float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A))
+			move = float(Input.is_action_pressed("move_forward")) - float(Input.is_action_pressed("move_back"))
+			turn = float(Input.is_action_pressed("move_right")) - float(Input.is_action_pressed("move_left"))
 		apply_force(-axes.z * controller._ThrustPower * move * mass, Vector3.UP * controller._ForceHeightOffset)
 		var tensor := get_inverse_inertia_tensor()
 		if tensor.determinant() != 0:

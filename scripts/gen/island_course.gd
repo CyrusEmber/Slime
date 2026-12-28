@@ -1,5 +1,7 @@
 extends "res://scripts/gen/phase_one.gd"
 
+const Overhead := preload("res://scripts/overhead_text.gd")
+
 ## The west terrace shares the island's water, weather, camera and collision world.
 const Preset := preload("res://scripts/gen/preset.gd")
 const Outpost := preload("res://scripts/gen/island_outpost.gd")
@@ -9,14 +11,15 @@ var origin: Vector3
 var anchor_crawl := false
 var active := false
 var colony: Node3D
+var tree_impacts: Node
 var catalog: Dictionary
 var settlement_cover: Array[AABB] = []
 var _survival_settings: Dictionary
 var _drop_height: float
 var _water: Dictionary
 var _crossing := false
-var _entry_sign: Label3D
-var _mobility_signs: Array[Label3D] = []
+var _entry_sign: Overhead
+var _mobility_signs: Array[Overhead] = []
 
 
 func configure(settings: Dictionary, water: Dictionary,
@@ -43,8 +46,8 @@ func _ready() -> void:
 		var at := lane + _vector(drop)
 		drop.assign([at.x, at.y, at.z])
 	_sign("Stone  /  Ram", Vector3.UP * 1.22, wall)
-	_sign("Water  /  Ctrl", origin + Vector3(0, 2.22, 0), self)
-	_entry_sign = _sign("9  /  Start forms and kiln", origin + _vector(_den.spawn) + Vector3.UP, self)
+	_sign("Water  /  {key.crawl}", origin + Vector3(0, 2.22, 0), self)
+	_entry_sign = _sign("{key.go_to_den}  /  Start forms and kiln", origin + _vector(_den.spawn) + Vector3.UP, self)
 	_build_mobility_lane()
 
 
@@ -87,7 +90,7 @@ func _build_mobility_lane() -> void:
 		_take_fixture(body)
 		body.transform = Transform3D(turn, tunnel) * Transform3D(
 				body.basis, body.position - Vector3(32, 0, 0))
-	_sign("Ctrl  /  Tunnel", tunnel + Vector3.UP, self)
+	_sign("{key.crawl}  /  Tunnel", tunnel + Vector3.UP, self)
 	var ramp := fixtures.get_node("UphillRamp") as StaticBody3D
 	_take_fixture(ramp)
 	ramp.transform = Transform3D(turn, origin + Vector3(-9.8, 0, 4.7)) * Transform3D(
@@ -125,11 +128,10 @@ func toggle_crawl() -> void:
 		slime.anchor_crawl_enabled = anchor_crawl
 
 
-func _sign(title: String, at: Vector3, host: Node3D) -> Label3D:
-	var label := Label3D.new()
+func _sign(title: String, at: Vector3, host: Node3D) -> Overhead:
+	var label := Overhead.new()
 	label.text = title
 	label.position = at
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.004
 	label.visibility_range_end = 15.0
 	host.add_child(label)
@@ -137,13 +139,27 @@ func _sign(title: String, at: Vector3, host: Node3D) -> Label3D:
 	return label
 
 
-func prepare_survival() -> bool:
-	var loader := preload("res://scripts/slime_forms/survival_catalog.gd").new()
-	var tables := loader.read_tables()
-	if not loader.build(tables):
-		push_error(loader.error)
-		return false
-	catalog = loader.data
+func prepare_survival(cache: Variant = null) -> bool:
+	# The catalog is recursively frozen by the loader. Keep its pickup LODs
+	# alive across eager builds, but derive settings and placements per course.
+	const Catalog := preload("res://scripts/slime_forms/survival_catalog.gd")
+	var tables := Catalog.read_tables()
+	var shared := ""
+	if cache != null:
+		shared = FileAccess.get_file_as_string(Catalog.SHARED)
+		cache.hit = cache.get("tables") == tables and cache.get("shared") == shared
+	if cache != null and cache.hit:
+		catalog = cache.catalog
+	else:
+		var loader := Catalog.new()
+		if not loader.build(tables):
+			push_error(loader.error)
+			return false
+		catalog = loader.data
+		if cache != null:
+			cache.shared = shared
+			cache.tables = tables.duplicate(true)
+			cache.catalog = catalog
 	_survival_settings = tables.settings
 	_survival_settings.oil_reaction = catalog.oil_reaction
 	var habitats: Dictionary = catalog.habitats
@@ -210,6 +226,12 @@ func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 	var route := {"lake": _water, "resources": []}
 	if survival:
 		config.forms = ["primitive"] + config.forms + ["fire"]
+		route.player_body_volume_scale = _survival_settings.player_body_volume_scale
+		route.soft_stiffness_change_per_volume = _survival_settings.soft_stiffness_change_per_volume
+		route.volume_motion = preload("res://data/SlimeMotion.tres").volume_defaults()
+		route.player_start_volume = _survival_settings.player_start_volume
+		if get_parent().build_cache:
+			route.form_cache = get_parent().build_cache.actors.get_or_add("forms", {})
 		for sign in _mobility_signs:
 			sign.queue_free()
 		_mobility_signs.clear()
@@ -255,6 +277,9 @@ func start(follow: Camera3D, survival := false, spawn := Vector3.INF) -> void:
 		combat.whip_started.connect(_audio.impacts.begin_whip)
 		combat.setup(player_state, colony, camera, Vector3(wall.global_position.x, origin.y, origin.z))
 		resources.feedback.hit.connect(camera.shake.on_hit)
+		tree_impacts = preload("res://scripts/slime_forms/tree_impacts.gd").new()
+		tree_impacts.struck.connect(_audio.tree_hit)
+		add_child(tree_impacts)
 		tick = LoadTimes.mark("player.combat", tick)
 		var plan = get_parent().pcg_plan
 		for site in plan.buildings:
@@ -305,11 +330,24 @@ func _spawn_pilgrim(scheduler: Node = null) -> void:
 	# Keep the approach to the kiln and its output on the den side clear.
 	const Pilgrim := preload("res://scripts/gen/pilgrim_load.gd")
 	var pilgrim: Node3D
-	if scheduler:
+	if not get_parent().pilgrim_armor:
+		pilgrim = Pilgrim.Resident.new()
+	elif scheduler:
 		pilgrim = Pilgrim.Anchor.new()
 		pilgrim.presentation = scheduler.register_visual(pilgrim, Pilgrim.new())
 	else:
-		pilgrim = load("res://scripts/hero1.gd").new()
+		if get_parent().build_cache:
+			var cache: Dictionary = get_parent().build_cache.actors
+			var loader := Pilgrim.new()
+			if not cache.has("pilgrim"):
+				var data := loader.decode()
+				if data.has("fit"):
+					cache.pilgrim = data
+				pilgrim = loader.build(data)
+			else:
+				pilgrim = loader.build(cache.pilgrim)
+		else:
+			pilgrim = load("res://scripts/hero1.gd").new()
 		pilgrim.simulate_cape = true
 	pilgrim.name = "Hero1"
 	var outward := (Vector3.RIGHT + Vector3.BACK).normalized()
@@ -318,10 +356,33 @@ func _spawn_pilgrim(scheduler: Node = null) -> void:
 	pilgrim.rotation.y = -PI / 4.0
 	pilgrim.scale = Vector3.ONE * 1.30 # 1.16 m source rig to island resident height.
 	add_child(pilgrim)
+	# The western strip alongside the campfire is outside the den and kiln lanes.
+	var lodging := preload("res://scripts/pcg/valley_kit.gd").new()
+	lodging.playable = true
+	var site: Vector3 = _survival_settings.campfire_site + Vector3.LEFT * 4.0 + Vector3.BACK * 0.9
+	site.y = get_parent().height_at(site.x, site.z) + 0.06
+	lodging.frame = Transform3D(Basis(Vector3.UP, PI), site)
+	var berth := lodging.sleeping_room(false)
+	lodging.pool = lodging.buildings.library()
+	lodging.samples.append(lodging.pool.place("bed", 0, berth.origin, berth.basis))
+	var house := Node3D.new()
+	house.name = "PilgrimHouse"
+	add_child(house)
+	lodging.resident_pad = Rect2(Vector2(site.x, site.z), Vector2.ZERO).expand(
+			Vector2(pilgrim.position.x, pilgrim.position.z)).grow(3.0)
+	lodging.resident_base = pilgrim.position.y
+	lodging.finish(house, get_parent()._material_library)
+	set_meta(&"resident_floor", house.get_meta(&"resident_floor"))
+	house.remove_meta(&"resident_floor")
+	settlement_cover.append_array(lodging.weather_cover)
+	set_meta(&"indoor_bunks", {berth: 0.0})
+	set_meta(&"resident_beds", [berth])
 	var pilgrim_job := preload("res://scripts/gen/kingdom_motion.gd").Worker.new()
 	pilgrim_job.role = &"PILGRIM"
 	pilgrim_job.frame = pilgrim.transform
 	pilgrim_job.character = pilgrim
+	if pilgrim is Pilgrim.Resident:
+		pilgrim.dress(pilgrim_job, get_parent()._material_library)
 	preload("res://scripts/ai/settlement_life.gd").install(self, resources, [pilgrim_job])
 
 
@@ -386,14 +447,14 @@ func progress() -> String:
 	if not _visited_lake_bottom:
 		goals.append(tr("Sink as stone"))
 	var items: Dictionary = resources.inventory_summary().counts
-	var task := "Through the gap to clay  /  E Collect"
+	var task := "Through the gap to clay  /  {key.cargo_collect} Collect"
 	var kiln := get_node("Kiln")
 	if kiln._remaining > 0.0:
 		task = "Firing clay"
 	elif is_instance_valid(kiln._finished):
-		task = "E  Collect the fired shell"
+		task = "{key.cargo_collect}  Collect the fired shell"
 	elif items.has("clay"):
-		task = "Return to the kiln  /  G Fire clay"
+		task = "Return to the kiln  /  {key.cargo_collect} Fire clay"
 	elif items.has("fired_shell"):
 		task = "Fired shell collected"
 	var form := tr(player_state.profiles[player_state.form_id].display_name)

@@ -10,7 +10,7 @@ var menu := Menu.new()
 var _family: Node3D
 var _player: Node3D
 var _ring: MeshInstance3D
-var _marker := Label3D.new()
+var _marker := preload("res://scripts/overhead_text.gd").new()
 
 
 func setup(family: Node3D) -> void:
@@ -41,7 +41,6 @@ func setup(family: Node3D) -> void:
 	_part(core, 0.69, Color(palette.fire_inner))
 	_marker.text = "Form station"
 	_marker.position.y = 1.39
-	_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_marker.pixel_size = 0.003
 	_marker.visibility_range_end = 14
 	add_child(_marker)
@@ -55,6 +54,7 @@ func _part(mesh: PrimitiveMesh, height: float, tint: Color) -> MeshInstance3D:
 	material.albedo_color = tint
 	mesh.material = material
 	part.mesh = mesh
+	preload("res://scripts/environment/survival_finish.gd").paint(part, "outpost_masonry", tint)
 	part.position.y = height
 	add_child(part)
 	return part

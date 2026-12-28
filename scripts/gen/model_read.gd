@@ -1,6 +1,8 @@
 extends RefCounted
 ## One reusable reader per anchor. Override decode and build for fitted NPCs.
 var path: String
+# Staging allowance until the main thread can account for the mounted meshes.
+var staging_bytes := Vector2i(1048576, 1048576)
 var elapsed_ms := 0
 var _worker := Thread.new()
 var _fallback := {}

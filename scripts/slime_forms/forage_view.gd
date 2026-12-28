@@ -77,6 +77,8 @@ func _oval(host: Node3D, at: Vector3, radii: Vector3, tint: Color) -> MeshInstan
 	var part := MeshInstance3D.new()
 	part.mesh = shape
 	part.material_override = surface
+	preload("res://scripts/environment/survival_finish.gd").paint(part,
+			"herb" if tint == LEAF else "outpost_masonry", tint)
 	part.scale = radii * 2.0
 	part.position = at
 	host.add_child(part)

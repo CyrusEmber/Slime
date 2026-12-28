@@ -19,7 +19,7 @@ func _ocean_ground(pixels: PackedVector4Array) -> PackedByteArray:
 	var heights := PackedVector2Array()
 	heights.resize(pixels.size())
 	for i in pixels.size():
-		heights[i] = Vector2(pixels[i].x, 1.0)
+		heights[i] = Vector2(pixels[i].x, 1.0 if is_river() else -1e5)
 	return heights.to_byte_array()
 
 

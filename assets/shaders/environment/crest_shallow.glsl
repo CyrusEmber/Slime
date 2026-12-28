@@ -112,9 +112,9 @@ float update_height(ivec2 i,vec4 q,int index){
 		float wave=levelInput(i);
 		float weight=river()?1.0:4.0*q.w*(1.0-q.w);
 		float difference=p.level+wave-(q.x+bed(i));
-		// A two-way offshore boundary releases the trough instead of accumulating
-		// water. Leave the last shallow cells free to run up and drain by gravity.
-		pump=p.push_up*weight*(p.inputMode<0.0?weight*difference:max(0.0,difference));
+		// Crest UpdateHeight only adds incident water. Gravity and the outer
+		// drain release it without pulling the whole shelf down with a trough.
+		pump=p.push_up*weight*max(0.0,difference);
 	}
 	vec4 west=cell(i-X),south=cell(i-Z);
 	float east=cell(i+X).x,north=cell(i+Z).x;
@@ -150,8 +150,10 @@ float accelerate(ivec2 i,ivec2 d,float v,float h,float other){
 }
 
 // Beach render passes. Keep the MAC state intact for the next substep.
-// ShallowWaterSimulation.compute:34 uses positive FLT_MIN.
-const float EMPTY=1.175494351e-38;
+// Mainland troughs have signed elevations. Keep missing samples below the
+// deepest possible bed until the last expansion, never in the output texture.
+float emptyHeight(){return p.inputMode<0.0 ? -p.depth-1.0 : 1.175494351e-38;}
+float drySurface(ivec2 i){return p.inputMode<0.0 ? min(0.0,bed(i)-p.level) : 1.175494351e-38;}
 vec4 display(ivec2 i,vec4 q){
 	float sum=0.0,n=0.0;
 	if(q.x>=DRY){
@@ -166,7 +168,7 @@ float margin(ivec2 i,float h,int source){
 	float g=bed(i)-p.level;
 	bool mask=p.pass==7;
 	if(mask && h>0.0) return h+g;
-	if(!mask && h>EMPTY) return h;
+	if(!mask && h>emptyHeight()) return h;
 	float sum=0.0,n=0.0;
 	for(int z=-1;z<=1;z++) for(int x=-1;x<=1;x++){
 		ivec2 j=i+ivec2(x,z);
@@ -174,9 +176,9 @@ float margin(ivec2 i,float h,int source){
 		float a=mask?cell(j).x:heights[source+j.y*side()+j.x];
 		if(mask){
 			if(a>0.0 && a+bed(j)>bed(i)) return g;
-		}else if(a>EMPTY && a<g){sum+=a;n++;}
+		}else if(a>emptyHeight() && a<g){sum+=a;n++;}
 	}
-	return n>0.0?sum/n:EMPTY;
+	return n>0.0?sum/n:emptyHeight();
 }
 
 void main(){
@@ -225,8 +227,8 @@ void main(){
 	// The mask and all expansions keep the other three display channels intact.
 	if(COMPACT && p.pass>=7 && tile_flags[n*n+id]==1u){
 		// An eight-cell dry halo exceeds the four Beach expansion steps.
-		if(p.pass==12) imageStore(target,i,vec4(EMPTY,cell(i).yzw));
-		else heights[(p.pass==8?side()*side():0)+index]=EMPTY;
+		if(p.pass==12) imageStore(target,i,vec4(drySurface(i),cell(i).yzw));
+		else heights[(p.pass==8?side()*side():0)+index]=emptyHeight();
 		return;
 	}
 	if(p.pass==7){
@@ -237,7 +239,7 @@ void main(){
 		int plane=side()*side();
 		int source=p.pass==8?0:plane;
 		float h=margin(i,heights[source+index],source);
-		if(p.pass==12) imageStore(target,i,vec4(h,cell(i).yzw));
+		if(p.pass==12) imageStore(target,i,vec4(h==emptyHeight()?drySurface(i):h,cell(i).yzw));
 		else heights[plane-source+index]=h;
 		return;
 	}

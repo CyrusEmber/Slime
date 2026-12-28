@@ -42,6 +42,17 @@ const RIGID_CONTROL := {
 }
 
 
+static func ground_motion(profile: Dictionary, ratio: float) -> Dictionary:
+	var result := {"start": 1.0, "turn": 1.0, "brake": 1.0, "speed": 1.0}
+	var limits: Dictionary = profile.get("volume_motion", {})
+	if not limits.is_empty():
+		var endpoint: Dictionary = limits.small if ratio < 1.0 else limits.large
+		var weight := minf(absf(ratio - 1.0) / 0.8, 1.0)
+		for key in limits.standard:
+			result[key] = lerpf(limits.standard[key], endpoint[key], weight)
+	return result
+
+
 static func load_form(id: String) -> Dictionary:
 	var form := TABLE.find_form(id)
 	if form == null:

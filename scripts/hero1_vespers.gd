@@ -25,7 +25,7 @@ static func load_latest(imported := {}, offline := false) -> Node3D:
 	var state: GLTFState = GLTFState.new() if imported.is_empty() else imported.state
 	if imported.is_empty() and doc.append_from_file(path, state) != OK:
 		return null
-	print("Vespers ", selected.source, " ", selected.digest, " batched=", selected.batched)
+	print_verbose("Vespers ", selected.source, " ", selected.digest, " batched=", selected.batched)
 	# Warm the forged steel only. The crack strata and ember passes keep their own finishes.
 	for material in state.get_materials():
 		if not material is StandardMaterial3D:

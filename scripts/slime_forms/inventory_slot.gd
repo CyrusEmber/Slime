@@ -7,6 +7,7 @@ const UI := preload("res://scripts/gm_theme.gd")
 const CARGO := preload("res://assets/models/pickups/cargo.res")
 
 var is_core := false
+var icon_only := false
 var drag_group: Control
 var background := Color("365c73c4")
 var _locked := false
@@ -92,8 +93,9 @@ func _notification(what: int) -> void:
 
 func _draw() -> void:
 	draw_set_transform(size * 0.5, 0.0, size / 100.0)
-	draw_style_box(_panel, Rect2(-50, -50, 100, 100))
-	draw_rect(Rect2(-48, -48, 96, 96), Color("07132864"))
+	if not icon_only:
+		draw_style_box(_panel, Rect2(-50, -50, 100, 100))
+		draw_rect(Rect2(-48, -48, 96, 96), Color("07132864"))
 	if _locked:
 		draw_line(Vector2(-11, 11), Vector2(11, -11), UI.MUTED, 1.5, true)
 	elif kind.is_empty() and not is_core:
@@ -128,6 +130,15 @@ func _orb(tint: Color) -> void:
 
 func _material() -> void:
 	match kind:
+		"wood":
+			var stem := PackedVector2Array([Vector2(-24, 18), Vector2(1, -3), Vector2(25, -14)])
+			var fork := PackedVector2Array([Vector2(-3, 1), Vector2(-5, -15), Vector2(-1, -25)])
+			for line in [stem, fork]:
+				var width := 11.0 if line == stem else 6.0
+				draw_polyline(line, _color.darkened(0.38), width + 2.0, true)
+				draw_polyline(line, _color, width, true)
+				draw_polyline(line, _color.lightened(0.24), width * 0.28, true)
+				draw_circle(line[0], width * 0.46, _color.lightened(0.48), true, -1.0, true)
 		"stone":
 			var top := Vector2(6, -21)
 			var mid := Vector2(3, 3)

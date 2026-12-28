@@ -6,9 +6,13 @@ const CLAY := Color("a45f45")
 const STRAW := Color("e9b555")
 const SHOPKEEPER := Vector3(6.82, 0, -2.32)
 
+const NightRoute := preload("res://scripts/ai/night_route.gd")
+var _quarters: Buildings.House
 var croft_frame := Transform3D.IDENTITY
 var _preview_baker := false
 var _garden_access := AABB()
+var _tree_pad := Rect2()
+var _placing_tree := false
 
 
 func village(site: Dictionary, physics: bool) -> void:
@@ -19,6 +23,7 @@ func village(site: Dictionary, physics: bool) -> void:
 	var timber: bool = site.kind == "timber"
 	var dye := GOLD if mill else (PINE if timber else WINE)
 	var half: Vector2 = site.bounds.size / 2
+	_tree_pad = Rect2(-half, half * 2)
 	_homesteads(site.kind, half)
 	_lot(0, 0)
 	_signal(Vector3(2.55, 0, -2.55), dye)
@@ -37,7 +42,9 @@ func village(site: Dictionary, physics: bool) -> void:
 		_glaze_cistern()
 	_lot(3.95, 3.33, 0, 165)
 	_cart(mill)
+	_placing_tree = true
 	_shade_tree(half.x - 2.46, -3.7, 1.14, 0.0)
+	_placing_tree = false
 	_lot(0, 0)
 	_preview_baker = mill and not physics
 	if not mill:
@@ -51,9 +58,65 @@ func village(site: Dictionary, physics: bool) -> void:
 		"pottery":
 			_pottery()
 	_boundaries(half, site.kind)
+	if not mill:
+		_plan_housing()
+
+
+## The shop lane, grain yard and porch all join the east cottage aisle.
+## Derive the entrance and sleeping poses from this seed's furnished room.
+func house_workers(host: Node3D, mill: Node3D, croft: Node3D) -> void:
+	var life := host.get_node("DailyLife")
+	var seller: Node3D = life.workers[0]
+	var porter: Node3D = life.workers[1]
+	var miller: Node3D = mill.miller.get_node("DailyLife").workers[0]
+	var street := Vector3(0, 0, 0.1)
+	var east := Vector3(10.3, 0, 0.1)
+	var yard := Vector3(6.5, 0, 5.7)
+	var shop_exit := Vector3(east.x, 0, seller.position.z)
+	var mill_exit := host.to_local(miller.global_position)
+	var well: Vector3 = croft.transform * croft.baker.WELL
+	croft.baker.night = _bed_route(host, croft, [well, yard], 0)
+	seller.night = _bed_route(host, life, [seller.home, shop_exit, east], 1)
+	porter.night = _bed_route(host, life, [porter.home, street, east], 2)
+	miller.night = _bed_route(host, mill.miller, [mill_exit, Vector3(0, 0, mill_exit.z), street, east], 3)
+	croft.guard.paired_watch = true
+	croft.guard.night = _bed_route(host, croft.guard, [croft.transform * croft.guard.POST, yard], 4)
+	# DailyLife sets the first point to the actual patrol post. Follow the shop
+	# aisle to its exit instead of cutting diagonally across the stall.
+	life.watch_route = _bed_route(host, life, [seller.home, shop_exit, east], 5)
+
+
+func _bed_route(host: Node3D, parent: Node3D, points: Array, index: int) -> NightRoute:
+	var box: AABB = _quarters.room.furniture[index].box
+	var center := box.get_center()
+	var bed: Dictionary = _quarters.room.furniture[index]
+	var pose := NightRoute.sleeping_pose(_quarters.pose * Transform3D(bed.transform.basis, center))
+	points.append(_quarters.pose * Vector3(0, 0, _quarters.entry + 1.12))
+	points.append(_quarters.pose * Vector3(signf(center.x) * 0.42, 0, center.z))
+	return NightRoute.new(parent.global_transform.affine_inverse() * host.global_transform, points, pose)
+
+
+func _collect_solid(shape: String, family: String, layer: int, index := -1) -> void:
+	if not _placing_tree:
+		super(shape, family, layer, index)
+
+
+func _place_trees(library: RefCounted, lanes: Array) -> Array:
+	return TreeSpacing.new().place(self, library, lanes, _tree_pad)
 
 
 func finish(host: Node3D, library: RefCounted) -> void:
+	if _tree_pad.has_area():
+		var lanes := [Rect2(-1.5, _tree_pad.position.y, 3, _tree_pad.size.y),
+				Rect2(_tree_pad.position.x, -1.5, _tree_pad.size.x, 3)]
+		# A grass planter still needs its collision if the oak could not fit.
+		var planters := trees.duplicate()
+		_place_trees(library, lanes)
+		for tree in planters:
+			if tree.has("planter"):
+				var span: Vector2i = tree.planter[MASONRY + "_shaft"]
+				for i in range(span.x, span.y):
+					_collect_solid("shaft", MASONRY, PhysicsLayers.SOLID_WORLD, i)
 	# Play mounts the baker as a separate actor. Defer the preview stand-in
 	# until after the layout so its basket never changes the mill or crop seed.
 	if _preview_baker:
@@ -112,7 +175,7 @@ func _homesteads(kind: String, half: Vector2) -> void:
 			croft_frame = frame
 			_croft(4.92, 3.75, 2.42, true)
 			_lot(end - 0.33, back, 0, 183)
-			_croft(4.28, 3.64, 2.95)
+			_croft(4.28, 4.26, 2.95)
 		"timber":
 			for i in 2:
 				_lot(5.04 if i == 0 else end, -back, 0, 0)
@@ -161,6 +224,13 @@ func _croft(w: float, d: float, h: float, inhabited := false) -> void:
 	_pitch(model, 1.79, LIME, STRAW)
 	if inhabited:
 		_pantry(w / 2)
+	else:
+		_quarters = model
+		for bed in model.room.furniture.slice(0, 2):
+			var box: AABB = bed.box
+			for x in [box.position.x, box.end.x]:
+				for z in [box.position.z, box.end.z]:
+					_wood(Vector3(x, 0.87, z), Vector3(0.06, 1.68, 0.06), OAK)
 	for side: int in [-1, 1]:
 		var x := side * w/2
 		_wood(Vector3(x, h, 0), Vector3(0.56, 0.39, d + 0.65), GOLD)

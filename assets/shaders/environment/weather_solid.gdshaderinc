@@ -1,6 +1,10 @@
 #define WEATHER_SOLID
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"
 instance uniform float mobile_water : instance_index(14) = -1.0;
+#ifndef HERO1_SOLID
+#define PUDDLE_RECEIVER
+#include "res://assets/shaders/environment/street_water.gdshaderinc"
+#endif
 #include "res://assets/shaders/environment/rain_film.gdshaderinc"
 uniform float roughness_wet = 0.35;
 uniform float roughness_dry = 1.0;
@@ -15,6 +19,10 @@ uniform float plate_energy = -1.0;
 uniform bool baked_steel = false;
 uniform sampler2D steel_finish : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 rest_normal;
+#ifndef HERO1_INLAY
+varying flat vec4 plate_finish;
+varying flat float plate_metal;
+#endif
 #endif
 #ifdef HERO1_INLAY
 uniform vec4 inlay_tint : source_color = vec4(0.5255, 0.4078, 0.2549, 1.0);
@@ -23,7 +31,6 @@ instance uniform vec4 weather_tint : instance_index(13), source_color = vec4(1.0
 varying vec3 rest;
 #ifndef HERO1_SOLID
 #include "res://assets/shaders/gel_focus.gdshaderinc"
-#include "res://assets/shaders/environment/street_water.gdshaderinc"
 uniform sampler2D base_texture : source_color, hint_default_white;
 uniform sampler2D normal_texture : hint_normal;
 uniform float normal_amount = 0.0;
@@ -41,6 +48,11 @@ void vertex() {
 	rest = VERTEX;
 #ifdef HERO1_SOLID
 	rest_normal = NORMAL;
+#ifndef HERO1_INLAY
+	bool batched_plates = CUSTOM1.y < 0.0;
+	plate_finish = batched_plates ? CUSTOM0 : vec4(base_tint.rgb, roughness_dry);
+	plate_metal = batched_plates ? CUSTOM1.x : metal;
+#endif
 #endif
 #ifndef HERO1_SOLID
 	grain_coord = vec2(0.0);
@@ -85,6 +97,9 @@ void fragment() {
 	if (outside_shore_mirror(CAMERA_VISIBLE_LAYERS, p.y)) {
 		discard;
 	}
+	// The shoreline cut also runs in depth passes. Only the colour pass
+	// needs the wood, masonry and weather response below.
+	if (!IN_SHADOW_PASS) {
 #endif
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float above_water = 1.0;
@@ -94,7 +109,13 @@ void fragment() {
 	vec2 anchor = rest.xz + rest.y * vec2(0.3, 0.5);
 	vec2 surface = snow_sample(wearer_weather.xyw, p.y, up, anchor, snow_slope, snow_retention);
 	float exposed = wearer_weather.z;
-	vec3 tint = weather_tint.rgb * base_tint.rgb;
+#ifdef HERO1_INLAY
+	vec3 plate_color = base_tint.rgb;
+	float plate_metal = metal;
+#else
+	vec3 plate_color = plate_finish.rgb;
+#endif
+	vec3 tint = weather_tint.rgb * plate_color;
 #else
 	vec4 receiver = weather_receiver();
 	vec2 anchor = receiver.x >= 0.0 ? rest.xz + rest.y * vec2(0.3, 0.5) : p.xz;
@@ -140,12 +161,19 @@ void fragment() {
 	NORMAL_MAP_DEPTH = normal_amount;
 	NORMAL_MAP_DEPTH *= 1.0 - 0.76 * surface.y;
 #endif
+#if defined(HERO1_SOLID) && !defined(HERO1_INLAY)
+	float dry = plate_finish.w;
+#else
 	float dry = roughness_dry;
+#endif
 #ifdef CHAPEL_STONE
 	dry *= stone.g;
 #endif
+#ifndef HERO1_SOLID
 	METALLIC = metal;
+#endif
 #ifdef HERO1_SOLID
+	METALLIC = plate_metal;
 	if (!baked_steel) {
 		vec2 finish_uv = vec2(dot(rest, vec3(1.0, 0.37, 0.19)),
 				dot(rest, vec3(-0.23, 0.71, 0.59)));
@@ -166,7 +194,7 @@ void fragment() {
 	AO = 1.0 - 0.84 * cavity;
 	AO_LIGHT_AFFECT = 0.54 * smoothstep(0.0, 0.35, cavity);
 	// Metallic plate receives most of its indirect light through sky reflections.
-	float occluded = 0.82 * metal * cavity;
+	float occluded = 0.82 * plate_metal * cavity;
 	RADIANCE = vec4(0.0, 0.0, 0.0, occluded);
 	if (plate_polish > 0.0) {
 		if (baked_steel) {
@@ -200,7 +228,7 @@ void fragment() {
 			float sky = 1.0 - smoothstep(0.0, 0.49, abs(reflected.y - height));
 			float local = 0.08 + 0.22 * opening + 4.2 * opening * opening * opening * sky;
 			// Preserve the existing metal's warmth in the brightest grazing reflections.
-			vec3 finish = mix(vec3(1.0), base_tint.rgb / max(base_tint.r, 0.001), 0.42);
+			vec3 finish = mix(vec3(1.0), plate_color / max(plate_color.r, 0.001), 0.42);
 			float weight = 0.72 * plate_polish * (1.0 - surface.y);
 #ifdef HERO1_INLAY
 			weight *= 1.0 - gold;
@@ -229,12 +257,6 @@ void fragment() {
 	if (receiver.x < 0.0 && above_water > 0.0) {
 		float retention = street_paving == 0.0 ? 0.0 : 1.0;
 		rain_film(p, p, exposed, surface, retention, paving_data.y + relief_bias, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
-		if (paving_data.x > 0.5 && up > 0.90 && surface.x > 0.30 && surface.y < 0.2) {
-			vec2 slope = contact_wave(p.xz, street_wave_a) + contact_wave(p.xz, street_wave_b)
-					+ contact_wave(p.xz, street_wave_c);
-			float depth = (1.0 - smoothstep(0.075, 0.23, ROUGHNESS)) * surface.x;
-			NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, slope.y) * depth);
-		}
 	}
 #endif
 	vec4 local_weather = weather_receiver();
@@ -243,6 +265,11 @@ void fragment() {
 	}
 	ALBEDO = snowy_color(ALBEDO, surface.y);
 	ROUGHNESS = mix(ROUGHNESS, 0.89, surface.y);
+#ifndef HERO1_SOLID
+	if (street_paving > 0.5) {
+		snow_imprint(p, surface.y * step(0.5, paving_data.x), up, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS);
+	}
+#endif
 	METALLIC *= 1.0 - surface.y;
 	// Moving owners can carry water indoors. Only their current exposure admits new impacts.
 	EMISSION = legacy_splash ? vec3(0.44, 0.53, 0.61) * drop_splash(p, above_water * exposed * up) : vec3(0.0);
@@ -251,5 +278,8 @@ void fragment() {
 #endif
 #ifdef KINGDOM_VISIBILITY
 	EMISSION += fixture_light(p, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, ALBEDO, ROUGHNESS);
+#endif
+#ifdef SHORE_STRUCTURE
+	}
 #endif
 }

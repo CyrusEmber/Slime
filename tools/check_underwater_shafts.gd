@@ -140,12 +140,17 @@ func _measure_specialization(sea: Node, camera: Camera3D, label: String, coverag
 				samples[mode].append(ms)
 	rig.specialize_underwater = true
 	rig.skip_covered_sky = true
-	for depth in [3.6, 1.0, -1.0, 6.0, 3.6]:
+	for depth in [3.6, 1.0, -1.0, -6.0, -1.0, 6.0, 3.6]:
 		camera.global_position.y = sea.contacts.level - depth
 		for i in 10:
 			await process_frame
 		var skipping := float(rig._volume.get_shader_parameter("covered_sky_slope")) > 0
-		if (surface.shader == rig._submerged_shader) != (depth > 2.0) or skipping != (depth == 3.6):
+		var expected: Shader = rig._general_shader
+		if depth < -2.0:
+			expected = rig._above_shader
+		elif depth > 0:
+			expected = rig._submerged_shader if depth > 2.0 else rig._shallow_shader
+		if surface.shader != expected or skipping != (depth == 3.6 or depth == 1.0):
 			push_error("Unexpected shader while crossing the waterline")
 			return false
 	var general := _series(samples[0])
@@ -158,7 +163,7 @@ func _measure_specialization(sea: Node, camera: Camera3D, label: String, coverag
 		return false
 	for i in 10:
 		await process_frame
-	if not sea.crest_preview.enabled_layers.has("ShadowLod") or sea._camera._submerged_shader \
+	if not sea.crest_preview.enabled_layers.has("ShadowLod") or sea._camera._submerged_shader or sea._camera._above_shader \
 			or sea.get_parent().material_override.shader.resource_path != shader_path:
 		push_error("ShadowLod requires the general shader")
 		return false

@@ -10,9 +10,24 @@
 // serial finalize job own their respective phases.
 struct SlimeTiming {
 	uint64_t targets = 0;
+	// Non-overlapping parts of player targets, measured before Jolt's update.
+	uint64_t shape = 0;
+	uint64_t batching = 0;
+	uint64_t gradients = 0;
+	uint64_t edges = 0;
+	// Counts per body, excluding padding lanes.
+	uint64_t fem_visits = 0;
+	uint64_t fem_collapsed = 0;
 	uint64_t pairs = 0;
 	uint64_t query = 0;
 	uint64_t internal = 0;
+	// Subsets of internal, accumulated on the group leader.
+	uint64_t iteration = 0;
+	uint64_t fem = 0;
+	uint64_t fem_forward = 0;
+	uint64_t drive = 0;
+	uint64_t process_group = 0;
+	uint64_t balance = 0;
 	uint64_t contact = 0;
 	uint64_t response = 0;
 	uint64_t writeback = 0;

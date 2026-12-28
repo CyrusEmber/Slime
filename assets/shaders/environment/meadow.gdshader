@@ -294,7 +294,11 @@ void fragment() {
 	float contact = 0.25 * (1.0 - smoothstep(0.0, 0.35, h));
 	float overlap = 0.46 * shelter * (1.0 - smoothstep(0.06, 0.81, h));
 	base *= (1.0 - root_shade * contact) * (1.0 - root_shade * overlap);
+#ifdef DRY_VEGETATION
+	vec2 surface = vec2(0.0);
+#else
 	vec2 surface = surface_history(p, dot(NORMAL, up), p.xz);
+#endif
 	ALBEDO = snowy_color(base * mix(1.0, 0.95, surface.x), surface.y * smoothstep(0.1, 0.55, h));
 	ALBEDO *= cloud_transmission(p);
 	BACKLIGHT = ALBEDO * (0.12 + 0.19 * tip);

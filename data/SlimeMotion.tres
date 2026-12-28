@@ -1,0 +1,58 @@
+[gd_resource type="Resource" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/slime_motion.gd" id="1_motion"]
+[ext_resource type="Script" path="res://scripts/slime_volume_motion.gd" id="2_volume"]
+
+[sub_resource type="Resource" id="Volume_small"]
+script = ExtResource("2_volume")
+start = 1.5
+turn = 1.6
+brake = 1.4
+speed = 1
+charge = 0.4
+height = 1.25
+distance = 0.9
+air = 1.5
+pounce_charge = 0.38
+pounce_range = 0.76
+pounce_damage = 0.85
+pounce_wave = 0.7
+guard_wave = 0.65
+
+[sub_resource type="Resource" id="Volume_standard"]
+script = ExtResource("2_volume")
+start = 1
+turn = 1
+brake = 1
+speed = 1
+charge = 0.65
+height = 1
+distance = 1
+air = 1
+pounce_charge = 0.74
+pounce_range = 1.08
+pounce_damage = 1.05
+pounce_wave = 1
+guard_wave = 1
+
+[sub_resource type="Resource" id="Volume_large"]
+script = ExtResource("2_volume")
+start = 0.65
+turn = 0.55
+brake = 0.65
+speed = 1.1
+charge = 0.9
+height = 0.85
+distance = 1.2
+air = 0.6
+pounce_charge = 0.95
+pounce_range = 1.35
+pounce_damage = 1.2
+pounce_wave = 1.35
+guard_wave = 1.45
+
+[resource]
+script = ExtResource("1_motion")
+small = SubResource("Volume_small")
+standard = SubResource("Volume_standard")
+large = SubResource("Volume_large")

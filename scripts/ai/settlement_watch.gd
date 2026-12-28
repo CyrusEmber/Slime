@@ -31,13 +31,13 @@ func _move(person: Dictionary, goal: Vector3, speed: float, delta: float) -> voi
 	var here := body.position
 	goal.y = here.y
 	if here.distance_to(goal) < 0.1:
-		person.anim.stop()
+		_stop(person)
 		return
 	var step := Routine.walkable(self, here, here.move_toward(goal, speed * delta))
 	if step.is_finite():
 		_step(person, step, speed, delta)
 	else:
-		person.anim.stop()
+		_stop(person)
 		_face(person, goal - here, delta)
 
 

@@ -77,6 +77,7 @@ func _run() -> void:
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(3840,2160)
 	var entry := (load("res://scenes/play_test.tscn") as PackedScene).instantiate()
+	entry.get_node("Islet").pilgrim_armor = true
 	root.add_child(entry)
 	current_scene = entry
 	root.size = Vector2i(3840,2160)

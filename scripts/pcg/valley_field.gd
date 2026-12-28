@@ -25,8 +25,10 @@ var track := PackedFloat32Array()
 var wear := PackedFloat32Array()
 var paving := PackedFloat32Array()
 var beds := PackedVector4Array()
+var _coastal_ridge := false
 var _coast_uplift := FastNoiseLite.new()
 var _coast_detail := FastNoiseLite.new()
+var _prevailing := Vector2.RIGHT
 var lakes: Array[Vector2] = []
 var vegetation := PackedFloat32Array()
 var main := PackedFloat32Array()
@@ -39,6 +41,7 @@ var cache_hit := false
 
 
 class Strip:
+	var margins := PackedFloat32Array()
 	var heights := PackedFloat32Array()
 	var beds := PackedVector4Array()
 	var vegetation := PackedFloat32Array()
@@ -46,6 +49,7 @@ class Strip:
 
 func build(plan: RefCounted, level: float, cache_folder := "") -> void:
 	water_level = level
+	_coastal_ridge = plan.mainland != null and plan.mainland.uses_hinterland()
 	var rock: RandomNumberGenerator = plan.stream("relief")
 	var seeds := Vector3i(rock.randi(), rock.randi(), rock.randi())
 	# Keep the procedural coastline available even on a relief cache hit.
@@ -56,13 +60,17 @@ func build(plan: RefCounted, level: float, cache_folder := "") -> void:
 	_coast_detail.frequency = 0.049
 	_coast_detail.fractal_octaves = 3
 	_channels(plan.stream("drainage"))
+	# All weather routes inherit the base direction. Ignore temporary gusts and GM overrides.
+	var climate: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/render.json"))
+	_prevailing = Vector2.from_angle(deg_to_rad(climate.conditions.sunset.heading))
 	track.resize(SIDE * SIDE)
 	wear.resize(SIDE * SIDE)
 	paving.resize(SIDE * SIDE)
 	# Bump the relief revision whenever the strip algorithm changes. Grades,
 	# tracks and settlements are applied later and are never persisted here.
 	var cache := preload("res://scripts/gen/world_cache.gd").new(cache_folder, "relief",
-			[1, plan.VERSION, plan.terrain_seed, level, ORIGIN, SIDE, PITCH, seeds, main, west, east, lakes])
+			[3 if _coastal_ridge else 2, plan.VERSION, plan.terrain_seed, level, ORIGIN, SIDE, PITCH, seeds, main, west, east, lakes,
+			_prevailing])
 	const PLANE := SIDE * SIDE * 4
 	var payload := cache.read(PLANE * 6)
 	cache_hit = not payload.is_empty()
@@ -77,7 +85,11 @@ func build(plan: RefCounted, level: float, cache_folder := "") -> void:
 	var strips: Array[Strip] = []
 	for i in 16:
 		strips.append(Strip.new())
-	var job := WorkerThreadPool.add_group_task(_sample_strip.bind(strips, seeds),
+	var survey := WorkerThreadPool.add_group_task(_sample_margins.bind(strips),
+			strips.size(), 8, false, "Mainland waterline")
+	WorkerThreadPool.wait_for_group_task_completion(survey)
+	var shore := _shore_distances(strips)
+	var job := WorkerThreadPool.add_group_task(_sample_strip.bind(strips, seeds, shore),
 			strips.size(), 8, false, "Valley relief")
 	WorkerThreadPool.wait_for_group_task_completion(job)
 	heights.clear()
@@ -95,7 +107,94 @@ func build(plan: RefCounted, level: float, cache_folder := "") -> void:
 		cache.store(payload)
 
 
-func _sample_strip(index: int, strips: Array[Strip], seeds: Vector3i) -> void:
+## Survey edits share only immutable relief. Restore the original bed on a
+## private copy before grading, so rejection cannot touch the live world.
+func for_survey() -> RefCounted:
+	var copy: RefCounted = get_script().new()
+	copy.water_level = water_level
+	copy._coastal_ridge = _coastal_ridge
+	copy.cache_hit = cache_hit
+	copy.natural = natural
+	copy.vegetation = vegetation
+	copy.main = main
+	copy.west = west
+	copy.east = east
+	copy.lakes = lakes
+	copy._west_join = _west_join
+	copy._east_join = _east_join
+	copy._coast_detail = _coast_detail
+	copy._coast_uplift = _coast_uplift
+	copy._prevailing = _prevailing
+	copy.beds = beds.duplicate()
+	for i in _graded:
+		copy.beds[i].x = natural[i]
+	copy.track.resize(SIDE * SIDE)
+	copy.wear.resize(SIDE * SIDE)
+	copy.paving.resize(SIDE * SIDE)
+	# ValleyPlan resets grades before laying out sites. Foundations only read natural.
+	copy.heights = natural.duplicate()
+	return copy
+
+
+func _sample_margins(index: int, strips: Array[Strip]) -> void:
+	var first := index * SIDE / strips.size()
+	var end := (index + 1) * SIDE / strips.size()
+	var margins := PackedFloat32Array()
+	margins.resize((end - first) * SIDE)
+	for row in range(first, end):
+		for col in SIDE:
+			margins[(row - first) * SIDE + col] = ocean_margin(ORIGIN + Vector2(col, row) * PITCH)
+	strips[index].margins = margins
+
+
+## The warped ellipse field locates the waterline, but its magnitude is not a
+## distance. Seed sub-cell crossings, then sweep the whole grid across strip seams.
+func _shore_distances(strips: Array[Strip]) -> PackedFloat32Array:
+	var margins := PackedFloat32Array()
+	for strip in strips:
+		margins.append_array(strip.margins)
+	var distance := PackedFloat32Array()
+	distance.resize(SIDE * SIDE)
+	distance.fill(64.0)
+	for row in SIDE:
+		var left := 0.0
+		for col in SIDE:
+			var i := row * SIDE + col
+			var value := margins[i]
+			if col > 0 and (value < 0.0) != (left < 0.0):
+				var dx := PITCH * value / (value - left)
+				distance[i] = minf(distance[i], dx)
+				distance[i - 1] = minf(distance[i - 1], PITCH - dx)
+			var above := margins[i - SIDE] if row > 0 else value
+			if row > 0 and (value < 0.0) != (above < 0.0):
+				var dz := PITCH * value / (value - above)
+				distance[i] = minf(distance[i], dz)
+				distance[i - SIDE] = minf(distance[i - SIDE], PITCH - dz)
+			left = value
+	const DIAGONAL := PITCH * 1.41421356237
+	for step: int in [1, -1]:
+		for row in range(1, SIDE - 1):
+			var z := row if step > 0 else SIDE - 1 - row
+			var start := z * SIDE + (1 if step > 0 else SIDE - 2)
+			for i in range(start, start + step * (SIDE - 2), step):
+				var prev := i - step * SIDE
+				var axis := minf(distance[prev], distance[i - step]) + PITCH
+				var diagonal := minf(distance[prev - 1], distance[prev + 1]) + DIAGONAL
+				distance[i] = minf(distance[i], minf(axis, diagonal))
+	return distance
+
+
+## Survey a broad face along the wind axis. Upwind land shelters coves.
+func _rock_exposure(at: Vector2, high: float) -> float:
+	var upwind := ocean_margin(at - _prevailing * 12.0)
+	var downwind := ocean_margin(at + _prevailing * 12.0)
+	var facing := smoothstep(-0.45, 0.85, (downwind - upwind) / 24.0)
+	var open := 1.0 - smoothstep(-20.0, 6.0, ocean_margin(at - _prevailing * 36.0))
+	return smoothstep(0.29, 0.91, 0.58 * high + 0.42 * facing * open)
+
+
+func _sample_strip(index: int, strips: Array[Strip], seeds: Vector3i, shore: PackedFloat32Array) -> void:
+	var margins := strips[index].margins
 	var uplift := _coast_uplift
 	var ridge := FastNoiseLite.new()
 	ridge.seed = seeds.y
@@ -123,8 +222,9 @@ func _sample_strip(index: int, strips: Array[Strip], seeds: Vector3i) -> void:
 			var i := (row - first) * SIDE + col
 			var wave := uplift.get_noise_2d(x, z)
 			var grain := detail.get_noise_2d(x, z)
-			var coast := _coastal_distance(at) + wave * 17.0 + grain * 3.8
-			if coast < -42.0:
+			var coast := margins[i]
+			var metres := shore[row * SIDE + col]
+			if coast < 0.0 and metres >= 52.0:
 				elevation[i] = water_level + DEEP
 				bed[i] = Vector4(water_level + DEEP, 0, 0, 0)
 				continue
@@ -148,6 +248,10 @@ func _sample_strip(index: int, strips: Array[Strip], seeds: Vector3i) -> void:
 			var edge := minf(water, coast)
 			var woods := clampf(0.52 + 0.62 * wave + 0.24 * grain + 0.3 * smoothstep(269, 359, -x), 0, 1)
 			canopy[i] = woods
+			var high := _highland(at)
+			var rock := _rock_exposure(at, high) if metres < 24.0 else 0.0
+			# Retain the tidal basin and navigable port in the southern outlet.
+			var profile := (1.0 - smoothstep(310.0, 350.0, z)) * smoothstep(0.0, 6.0, water)
 			var h: float
 			if edge < 0:
 				var channel := maxf(-2.1, bank * 0.54)
@@ -159,7 +263,6 @@ func _sample_strip(index: int, strips: Array[Strip], seeds: Vector3i) -> void:
 				h = minf(sea, minf(channel, pool))
 				h = lerpf(edge * 0.31, h, smoothstep(0, 2.0, -edge))
 			else:
-				var high := _highland(at)
 				# Long rock folds with wooded saddles and lower foothills.
 				var crags := ridge.get_noise_2d(x + z * 0.29 + 7.0 * wave, z * 0.64)
 				var hills := high * (17.0 + high * 8.0 + crags * 10.5 + 11.0 * wave + 1.5 * grain)
@@ -167,14 +270,78 @@ func _sample_strip(index: int, strips: Array[Strip], seeds: Vector3i) -> void:
 				plain *= lerpf(0.41, 1.0, smoothstep(18, 51, at.distance_to(lakes[1])))
 				h = plain * smoothstep(-0.9, 9.0, edge) + hills * smoothstep(2.0, 29.0, edge)
 				h = lerpf(edge * 0.30, h, smoothstep(0.0, 3.4, edge))
+			if coast < 0.0:
+				# A sandy apron or a rock foot joins the same offshore shelf.
+				var sand := 0.075 * metres + 0.012 * metres * metres
+				var foot := 3.4 * (1.0 - exp(-metres * 0.33)) + 0.14 * metres
+				var depth := lerpf(sand, foot, rock * (1.0 - smoothstep(12.0, 24.0, metres)))
+				depth = lerpf(depth, -DEEP, smoothstep(24.0, 52.0, metres))
+				h = lerpf(h, maxf(DEEP, -depth), profile)
+			elif metres < 20.0:
+				var beach := metres * 0.075
+				# Vary the width of the erosion bench at the foot of the cliff.
+				var bench := 2.4 * smoothstep(-0.38, 0.42, grain)
+				var rise := metres - 0.70 * minf(bench, metres)
+				var cliff := (1.0 - exp(-rise * 0.24)) * (6.8 + 3.8 * high + 2.4 * grain)
+				var apron := lerpf(beach, cliff, rock)
+				h = lerpf(h, apron, profile * (1.0 - smoothstep(5.0, 20.0, metres)))
+			# A weathered ridge follows the northern sound between the two
+			# uplands. Keep the beach, lake beds and inland drainage intact.
+			if _coastal_ridge and coast > 0 and z < SOURCE_Z:
+				var belt := smoothstep(5, 17, metres) * (1 - smoothstep(32, 50, metres))
+				var span := smoothstep(-300, -264, x) * (1 - smoothstep(-108, -78, x))
+				var fold := (9.0 + 2.6 * wave + 0.7 * grain) * (1 - smoothstep(94, SOURCE_Z, z))
+				h = maxf(h, fold * belt * span * smoothstep(0, 8, water))
 			var border := minf(minf(x - ORIGIN.x, RECT.end.x - x), minf(z, WIDTH - z))
-			elevation[i] = water_level + lerpf(DEEP, h, smoothstep(0, 10, border))
+			# Preserve the inner shelf even where the coast approaches the map edge.
+			# Taper by offshore distance so deep contours follow the shore.
+			if coast < 0.0:
+				var outer := maxf(0.0, metres - 5.0)
+				var t := outer / maxf(PITCH, outer + border)
+				var drop := smoothstep(0.0, 1.0, t * t) * (1.0 - smoothstep(10.0, 32.0, border))
+				h = lerpf(h, DEEP, maxf(drop, 1.0 - smoothstep(0.0, PITCH, border)))
+			elevation[i] = water_level + h
 			flow *= smoothstep(0.0, 1.5, -bank) * smoothstep(0.0, 4.5, basin) * smoothstep(-9.0, 9.0, coast)
 			var sheltered := smoothstep(-5.0, 12.0, coast) * (1.0 - smoothstep(4.0, 12.0, water))
 			bed[i] = Vector4(elevation[i], flow.x, flow.y, sheltered)
 	strips[index].heights = elevation
 	strips[index].beds = bed
 	strips[index].vegetation = canopy
+
+
+## Recess the mainland shore around the island quay. The survey then finds
+## the first dry approach, keeping the original island beach and gate ramp.
+func open_bay(quay: Vector2) -> void:
+	const RADIUS := 90.0
+	var area := Rect2(quay, Vector2.ZERO).grow(RADIUS + 16.0).intersection(RECT)
+	var first := Vector2i(((area.position - ORIGIN) / PITCH).ceil())
+	var last := Vector2i(((area.end - ORIGIN) / PITCH).floor())
+	for row in range(first.y, last.y + 1):
+		for col in range(first.x, last.x + 1):
+			var i := row * SIDE + col
+			var at := ORIGIN + Vector2(col, row) * PITCH
+			var shore := at.distance_to(quay) - RADIUS + _coast_detail.get_noise_2dv(at) * 4.0
+			var shelf := water_level + maxf(-9.0, shore * 0.24)
+			var y := lerpf(minf(heights[i], shelf), heights[i], smoothstep(4.0, 12.0, shore))
+			if y < heights[i]:
+				heights[i] = y
+				beds[i].x = y
+				_graded.append(i)
+
+
+func join_inland(land: RefCounted) -> void:
+	for row in range(SIDE - 145, SIDE):
+		var z := row * PITCH
+		for col in SIDE:
+			var x := ORIGIN.x + col * PITCH
+			var i := row * SIDE + col
+			var edge: float = land.height(Vector2(x, WIDTH))
+			var blend := smoothstep(WIDTH - 72, WIDTH - 44, z)
+			var bank := maxf(heights[i], edge)
+			heights[i] = lerpf(heights[i], bank, blend)
+			heights[i] = lerpf(heights[i], edge, smoothstep(WIDTH - 12, WIDTH, z))
+			beds[i].x = heights[i]
+			_graded.append(i)
 
 
 func reset_grades() -> void:
@@ -295,16 +462,17 @@ static func drain_distance(p: Vector2) -> float:
 
 ## A continuous stair grade rises to the crest. Rejoin
 ## the original terrain at the lip, including low sites near the shore.
-func cut_nest(frame: Transform3D) -> void:
-	var center := Vector2(frame.origin.x, frame.origin.z)
+func cut_nest(frame: Transform3D, buried := false) -> void:
+	var center := ORIGIN + ((Vector2(frame.origin.x, frame.origin.z) - ORIGIN) / PITCH).round() * PITCH
 	var inverse := frame.affine_inverse()
 	for row in range(-44, 45):
 		for col in range(-44, 45):
 			var at := center + Vector2(col, row) * PITCH
+			var i := nearest(at)
 			var p := inverse * Vector3(at.x, frame.origin.y, at.y)
 			if absf(p.x) > 12 or absf(p.z) > 15:
 				continue
-			var i := nearest(at)
+			var graded := heights[i]
 			var floor_y := water_level + 0.26 + NEST_RISE * clampf(-p.z / NEST_RUN, 0, 1)
 			floor_y = lerpf(floor_y, frame.origin.y, clampf((-p.z - NEST_RUN) / (15 - NEST_RUN), 0, 1))
 			var drain := drain_distance(Vector2(p.x, p.z))
@@ -312,8 +480,19 @@ func cut_nest(frame: Transform3D) -> void:
 			var bed := lerpf(-0.24, -0.10, t)
 			# Stone coping controls the visible width. Keep a gradual bank
 			# below it so the soft body can climb out along either side.
-			var bank := lerpf(2.45, 1.92, t)
-			heights[i] = lerpf(water_level + bed, floor_y, smoothstep(0.38, bank, drain))
+			var bank := lerpf(1.25, 1.05, t)
+			var channel := lerpf(water_level + bed, floor_y, smoothstep(0.27, bank, drain))
+			# A shallow ford keeps the route out of the vessel below the road grade limit.
+			var ford := minf(floor_y, water_level - 0.12 + 0.34 * maxf(0, drain - 0.25))
+			heights[i] = lerpf(ford, channel, smoothstep(1.0, 2.6, absf(p.x)))
+			if buried:
+				# Cut only the stair throat beyond the vault. Blend its banks
+				# into the undisturbed slope, leaving the headland intact.
+				var width := lerpf(2.15, 11.0, smoothstep(-7.5, -4.5, p.z))
+				var shoulder := smoothstep(width, width + 1.0, absf(p.x))
+				var slope := lerpf(natural[i], graded, smoothstep(9, 14, -p.z))
+				slope = lerpf(slope, graded, smoothstep(10.5, 12, absf(p.x)))
+				heights[i] = lerpf(heights[i], slope, maxf(shoulder, smoothstep(13, 14, p.z)))
 			beds[i].x = heights[i]
 			_graded.append(i)
 
@@ -440,6 +619,21 @@ static func nearest(at: Vector2) -> int:
 
 ## Same upper-right to lower-left diagonal as Godot's height map, including
 ## the second triangle. Bilinear sampling would float props off the ridges.
+func ground_plane(at: Vector2) -> Plane:
+	if not RECT.has_point(at):
+		return Plane()
+	var p := (at - ORIGIN) / PITCH
+	var i := int(p.y) * SIDE + int(p.x)
+	var f := p - p.floor()
+	var dx := heights[i + 1] - heights[i]
+	var dz := heights[i + SIDE] - heights[i]
+	if f.x + f.y > 1.0:
+		var corner := heights[i + SIDE + 1]
+		dx = corner - heights[i + SIDE]
+		dz = corner - heights[i + 1]
+	return Plane(Vector3(-dx, PITCH, -dz).normalized(), Vector3(at.x, height(at), at.y))
+
+
 func height(at: Vector2, ungraded := false) -> float:
 	if not RECT.has_point(at):
 		return water_level + DEEP

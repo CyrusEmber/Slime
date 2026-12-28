@@ -47,6 +47,8 @@ var pool: Room.Furniture
 var plans := {}
 var houses: Array[House] = []
 var samples: Array[Dictionary] = []
+var indoor_bunks := {}
+var _resident_batches := {}
 var porch_contacts: Array[PackedVector3Array] = []
 var forge: Transform3D
 var lanterns := PackedVector3Array()
@@ -103,9 +105,13 @@ func build(seed_value: int, with_depths := false) -> void:
 	_watchtower()
 	if playable:
 		_undercroft()
+	_plan_housing()
 
 
 func _land() -> void:
+	_ramp_sites.clear()
+	_wheel_slots.clear()
+	_approach_outline.clear()
 	if playable:
 		# Split the deck round the ramp. The old solid plinth filled the rooms.
 		for side in [-1, 1]:
@@ -139,12 +145,20 @@ func _land() -> void:
 	_slab(Vector3(0, -0.06, 2.28), Vector3(38.75, 0.254, 13.8), Color("765c49"), CRYPT_DECK if playable else Rect2())
 	if playable:
 		_box(Vector3(CRYPT_X, 0.022, -3.885), Vector3(CRYPT_WIDTH, 0.09, 1.47), Color("765c49"))
-		# The raised setts start at the gate. Ease over the edge of the earth bed.
-		_ramp(Vector3(0, 0.068, 9.08), Vector3(0, -0.004, 10.78), 2.44)
+	# Reserve the grades first. Emit the stone after the wheel strips so
+	# only their exposed footprints are cut into the courses.
+	var foot := Vector3(0, -0.01, MILL_PATH[0].y)
+	var finish_depth := TRACK_Y - foot.y
+	if playable:
+		_ramp_sites.append(Grade.new(Vector3(0, 0.067, 9.18), foot, 2.44, finish_depth))
+		_ramp_sites.append(Grade.new(Vector3(WEST_RAMP_X, TERRACE + 0.006, -4.36),
+				Vector3(WEST_RAMP_X, 0.065, 2.64), WEST_RAMP_WIDTH, finish_depth))
 	var road := lane(APPROACH)
 	var mill := lane(MILL_PATH)
 	var camp := lane(CAMP_PATH)
 	_track(road, 2.98, [mill, camp], true)
+	for site in _ramp_sites:
+		_ramp(site.start, site.end, site.width, site.finish)
 	_track(mill, 0.828, [road])
 	_track(camp, 1.19, [road])
 	_pave(INN_LANE, 1.43)
@@ -164,8 +178,6 @@ func _land() -> void:
 	_path(Vector3(0, TERRACE - 0.01, -11.5), 40.3, 14.25, 1.55, ASH, CRYPT_OPENING if playable else Rect2())
 	if playable:
 		_stairs(Vector3(1.91, 0.095, -4.47), 1.14, TERRACE - 0.09, 12, 0.29)
-		_ramp(Vector3(WEST_RAMP_X, TERRACE + 0.006, -4.36),
-				Vector3(WEST_RAMP_X, 0.065, 2.64), WEST_RAMP_WIDTH)
 	else:
 		_stairs(Vector3(0, 0.095, -4.47), 4.85, TERRACE - 0.09, 12, 0.29)
 	for side: int in [-1, 1]:
@@ -207,17 +219,22 @@ func _grip_surface(a: Vector3, b: Vector3, width: float) -> void:
 
 
 ## One walkable face beneath the stone courses, with no lips between tiles.
-func _ramp(a: Vector3, b: Vector3, width: float) -> void:
+func _ramp(a: Vector3, b: Vector3, width: float, finish_depth := 0.0) -> void:
 	# Both the collision faces and the visible courses use city coordinates.
 	var base := frame
 	frame = Transform3D.IDENTITY
 	_grip_surface(a, b, width)
+	# Streets meet the visible finish above the structural deck. Underground
+	# flights carry no road finish and do not reserve space on the street.
+	if finish_depth > 0:
+		a.y += finish_depth
+		b.y += finish_depth
 	var tilt := Basis(Vector3.RIGHT, atan2(a.y - b.y, b.z - a.z))
 	var count := ceili(a.distance_to(b) / 0.44)
 	for i in count:
 		var p := a.lerp(b, (i + 0.5) / count)
-		_put("block", p - tilt.y * 0.07, Vector3(width, 0.14, a.distance_to(b) / count - 0.01),
-				COBBLE if i % 2 else ASH, MASONRY, tilt)
+		_road_piece("block", p - tilt.y * 0.07, Vector3(width, 0.14, a.distance_to(b) / count - 0.01),
+				COBBLE if i % 2 else ASH, tilt, _wheel_slots if finish_depth > 0 else [])
 	frame = base
 
 
@@ -627,8 +644,121 @@ func _record_home(id: String, plan: Room) -> void:
 		samples.append(sample)
 
 
+## Spare bunks belong to furnished interiors. A clear patch of pavement
+## cannot establish that a location is a room.
+func _room_bunks(room: Room, lot: String, inventory: Array[Dictionary], slots: Dictionary) -> void:
+	if not room or room.role in ["kitchen", "croft", "granary", "mill", "beacon", "studio"]:
+		return
+	var half := room.width / 2 - 0.2
+	var back := room.depth / 2 - 0.2
+	var size := Vector3(0.91, 0.47, 1.65)
+	if half < 1.64 or back < 0.86:
+		return
+	for wall: int in [-1, 1]:
+		for end: int in [-1, 1]:
+			if end == 1 and back < 1.74:
+				continue
+			var center := Vector3(wall * (half - 0.5), Room.FLOOR, end * (back - 0.86))
+			var basis := Basis(Vector3.UP, PI if wall < 0 else 0.0)
+			for lift: float in [0.0, 1.16]:
+				var low := center + Vector3.UP * lift - Vector3(size.x, 0, size.z) / 2
+				if not room._fits(AABB(low, Vector3(size.x, 1.02, size.z)), half, wall):
+					continue
+				var pose := room.pose * Transform3D(basis, center + Vector3.UP * (lift + size.y / 2))
+				var inverse := pose.affine_inverse()
+				var occupied := false
+				for point in _workstations:
+					var local := inverse * point
+					if absf(local.x) < 0.455 + 0.30 and absf(local.z) < 0.825 + 0.30:
+						occupied = true
+						break
+				if not occupied:
+					slots[pose] = {"lift": lift, "lot": lot, "inventory": inventory}
+
+
+## Finish the static recipe before collision extraction, cache writes or
+## deferred rendering. Only approved room slots can receive a bunk.
+func _plan_housing() -> void:
+	if _workstations.is_empty():
+		return
+	var slots := {}
+	for house in buildings.models:
+		_room_bunks(house.room, house.id, buildings.samples, slots)
+	for id: String in plans:
+		_room_bunks(plans[id], id, samples, slots)
+	if slots.is_empty():
+		return
+	var library := buildings.library()
+	var previous := frame
+	var demand := _workstations.duplicate()
+	if demand.size() > 1:
+		demand.append(demand.front()) # Local watch starts near the first station.
+	for point: Vector3 in demand:
+		var nearest := INF
+		var chosen := Transform3D.IDENTITY
+		for pose: Transform3D in slots:
+			var lift: float = slots[pose].lift
+			var aisle := pose.origin - Vector3.UP * (0.235 + lift) - pose.basis.x * 0.90
+			if absf(aisle.y - point.y) > 1.0:
+				continue
+			var distance := point.distance_to(aisle) + lift
+			if distance < nearest:
+				nearest = distance
+				chosen = pose
+		if not is_finite(nearest):
+			continue
+		var slot: Dictionary = slots[chosen]
+		slots.erase(chosen)
+		var sample := library.place("bed", 0, chosen.origin, chosen.basis)
+		sample.lot = slot.lot
+		slot.inventory.append(sample)
+		indoor_bunks[Transform3D(chosen.basis, sample.box.get_center())] = slot.lift
+		if slot.lift > 0:
+			frame = chosen
+			for z: float in [-0.77, 0.77]:
+				_wood(Vector3(0.02, -0.25, z), Vector3(0.94, 0.08, 0.10), OAK)
+	frame = previous
+
+
+## Worker batches share materials with the scenery, but have a shorter range.
+func _draw_groups() -> Dictionary:
+	var batches := super._draw_groups()
+	if motion.awaiting_workers:
+		batches = batches.duplicate()
+		_resident_batches = motion.extract_workers(batches)
+	return batches
+
+
+func attach_streamed(host: Node3D, library: RefCounted, scheduler: Node,
+		prefix := "", layers := 0) -> void:
+	motion.awaiting_workers = scheduler != null and not motion.workers.is_empty()
+	attach(host)
+	if not _resident_batches.is_empty():
+		var radius := 0.0
+		for worker in motion.workers:
+			radius = maxf(radius, worker.frame.origin.length())
+		scheduler.queue_actor(host, _publish_workers.bind(host, library, prefix, layers, motion,
+				_resident_batches), radius)
+		_resident_batches = {}
+
+
+static func _publish_workers(host: Node3D, library: RefCounted, prefix: String, layers: int,
+		rig: Motion, batches: Dictionary) -> void:
+	attach_batches(host, batches, null)
+	bind(host, library, prefix, layers)
+	rig.bind(host, true)
+
+
 func attach(host: Node3D) -> void:
 	super.attach(host)
+	if playable and not motion.workers.is_empty():
+		var beds: Array[Transform3D] = []
+		for inventory in [buildings.samples, samples]:
+			for item: Dictionary in inventory:
+				if item.asset == "bed":
+					beds.append(Transform3D(item.transform.basis, item.box.get_center()))
+		host.set_meta(&"resident_beds", beds)
+		host.set_meta(&"indoor_bunks", indoor_bunks)
 	if playable:
 		_occlusion.houses(buildings.models)
 		_occlusion.houses(houses)

@@ -12,6 +12,7 @@ const ValleyKey := preload("res://scripts/pcg/valley_key.gd")
 const Craft := preload("res://scripts/pcg/valley_craft.gd")
 const Landmark := preload("res://scripts/pcg/valley_landmark.gd")
 const Cover := preload("res://scripts/pcg/valley_cover.gd")
+const Biomes := preload("res://scripts/pcg/valley_biomes.gd")
 const Wildlife := preload("res://scripts/pcg/valley_wildlife.gd")
 const Life := preload("res://scripts/ai/settlement_life.gd")
 
@@ -24,8 +25,10 @@ var _route_piles := PackedVector2Array()
 var passages := {}
 var cover := Cover.new()
 var wildlife: Wildlife
+var biomes: Biomes
 var _ground := Ground.new()
 var _revision := -1
+var production: RefCounted
 var _motion := {}
 var _lamps: Array[OmniLight3D] = []
 var _bridge_cover: Array[AABB] = []
@@ -33,6 +36,8 @@ var _route_nodes: Array[Node3D] = []
 var _dusk := -1.0
 var _play_view: Viewport
 var _previous_occlusion := false
+## Optional one-shot recipes for eager construction, consumed just like worker results.
+var prepared_sites := {}
 
 
 func _apply_grass_quality(quality: int) -> void:
@@ -55,7 +60,9 @@ func _sync_occlusion(playable: bool) -> void:
 
 func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 	var island := get_parent()
-	var prepared := {}
+	var prepared := prepared_sites
+	prepared_sites = {}
+	var surfaces: RefCounted
 	if scheduler and scheduler.valley_work:
 		await scheduler.take(&"valley")
 		var work: RefCounted = scheduler.valley_work
@@ -63,6 +70,7 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 		_ground = work.ground
 		cover = work.cover
 		prepared = work.sites
+		surfaces = work.stone
 		if LoadTimes.enabled:
 			LoadTimes.totals.merge(work.times)
 	_sync_occlusion(playable)
@@ -77,6 +85,8 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 		_lamps.clear()
 		_route_nodes.clear()
 		world = plan.valley
+		set_physics_process(false)
+		production = preload("res://scripts/activity/production.gd").new(self, island.course.resources) if playable else null
 		wildlife = Wildlife.new()
 		wildlife.name = "Wildlife"
 		add_child(wildlife)
@@ -122,12 +132,8 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 			signpost.milepost(post, playable, detail)
 			_roadside(signpost, "Waypost_%d" % index, Vector3(post.at.x, world.field.height(post.at), post.at.y))
 		if world.mainland:
-			var guide := world.routes.fork_guide
-			if not guide.is_empty():
-				var board := Waypost.new()
-				board.guide(guide, playable, world.stream("fork_guide").randi())
-				_roadside(board, "ForkGuide", Vector3(guide.at.x, world.field.height(guide.at), guide.at.y))
 			var nest := preload("res://scripts/pcg/mainland/nest.gd").new()
+			nest.surface_maps = surfaces
 			var site := world.mainland.cave
 			nest.carve(site, world.field, playable)
 			_roadside(nest, "BirthCave", site.frame.origin)
@@ -158,14 +164,31 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 		if not rig.is_connected(&"grass_quality_changed", _apply_grass_quality):
 			rig.connect(&"grass_quality_changed", _apply_grass_quality)
 		_apply_grass_quality(rig.grass_quality)
+	if island.has_node("Water/Sea"):
+		island.get_node("Water/Sea").sync_reefs(true, cover.reef_tiles)
 	LoadTimes.mark("valley.cover_with_yields", cover_start)
 	wildlife.sync(island, plan, cells, cover.harvest, playable)
+	if world.mainland and (rebuild or not is_instance_valid(biomes)):
+		if is_instance_valid(biomes):
+			biomes.free()
+		biomes = Biomes.new()
+		biomes.name = "Biomes"
+		add_child(biomes)
+		biomes.populate(plan, self, playable)
 	if playable and rebuild:
 		var colony = island.course.colony
 		for at: Vector2 in cover.harvest:
 			var source: Dictionary = colony.catalog.habitats[cover.harvest[at]]
 			var point := Vector3(at.x, world.field.height(at), at.y)
-			colony.garden.crops.plant_plot(source, point, true)
+			colony.garden.crops.plant_plot(source, point, true, {}, world.field.height)
+		if world.mainland:
+			for at: Vector2 in cover.firewood(plan, cells):
+				var point := Vector3(at.x, world.field.height(at), at.y)
+				var branch: RigidBody3D = island.course.resources.add_item("wood", point)
+				branch.position.y += branch.radius + 0.025
+				branch.freeze = true
+				branch.set_meta(&"outdoor_wood", true)
+				biomes.register_branch(branch)
 	var live := {}
 	for site in world.sites:
 		live[site.id] = site
@@ -194,8 +217,10 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 			if kit is Landmark and kit.passage.size() > 0:
 				passages[site.id] = Transform3D(Basis.IDENTITY, site.origin) * kit.passage
 			if scheduler:
-				kit.defer_static = not scheduler.near_landing(Vector2(site.origin.x, site.origin.z))
+				kit.defer_static = true
 			tick = LoadTimes.mark("site.recipe." + site.kind, tick)
+			var half: Vector2 = Plan.HALF[site.kind]
+			kit.resident_pad = Rect2(-half, half * 2.0)
 			var host := _attach(kit, "%s_%d" % [site.kind.capitalize(), site.id], site.origin)
 			if kit.defer_static:
 				kit.schedule_static(host, island._material_library, scheduler)
@@ -209,25 +234,30 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 				mill.name = "Threshing"
 				host.add_child(mill)
 				mill.setup(island._material_library, island.course.resources if playable else null)
+				if production:
+					mill.bind_production(production, site.id)
 				if playable:
 					var croft := preload("res://scripts/pcg/mill_croft.gd").new()
 					croft.name = "Croft"
 					croft.transform = (kit as Village).croft_frame
 					host.add_child(croft)
 					croft.setup(island)
+					(kit as Village).house_workers(host, mill, croft)
 			elif kit.work_frame != Transform3D.IDENTITY:
 				var craft := Craft.new()
 				craft.name = "Workshop"
 				craft.transform = kit.work_frame
 				host.add_child(craft)
 				craft.setup(site.kind, island._material_library, island.course.resources if playable else null)
+				if production and site.kind in ["pottery", "timber"]:
+					craft.bind_production(production, site.id)
 			if playable:
 				for item in kit.pickups:
 					island.course.resources.add_item(item.kind, host.to_global(item.at))
 			LoadTimes.mark("site.logic." + site.kind, tick)
 		var place: Node3D = places[site.id]
-		for box: AABB in place.get_meta("cover"):
 		water_piles.append_array(place.get_meta("water_piles"))
+		for box: AABB in place.get_meta("cover"):
 			weather_cover.append(place.global_transform * box)
 	if playable and not has_node("InteractionKey"):
 		var cue := ValleyKey.new()
@@ -237,8 +267,8 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 
 
 func _roadside(kit: Kit, label: String, at: Vector3) -> void:
-	var host := _attach(kit, label, at)
 	_route_piles.append_array(kit.water_piles)
+	var host := _attach(kit, label, at)
 	_route_nodes.append(host)
 	for box in kit.weather_cover:
 		_bridge_cover.append(host.global_transform * box)
@@ -254,6 +284,7 @@ func _attach(kit: Kit, label: String, at: Vector3) -> Node3D:
 	host.name = label
 	host.position = at
 	add_child(host)
+	kit.actor_scheduler = get_parent().get_node_or_null("WorldLoad")
 	kit.finish(host, get_parent()._material_library)
 	if kit.playable:
 		Life.install(host, get_parent().course.resources, kit.motion.workers)
@@ -281,6 +312,12 @@ func _light(host: Node3D, point: Vector3, hearth: bool) -> void:
 	if not hearth:
 		_lamps.append(lamp)
 		_dusk = -1
+
+
+# Active only while a distant production order is owned by the world.
+func _physics_process(delta: float) -> void:
+	if production:
+		production.step(delta)
 
 
 func _process(delta: float) -> void:

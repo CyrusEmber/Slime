@@ -1,9 +1,14 @@
 extends Node
 ## Forward+ camera bindings for WaterReflections and UnderwaterRenderer.
 const Waterline := preload("res://scripts/environment/crest_waterline.gd")
+const SkyView := preload("res://scripts/environment/crest_sky.gd")
+const Cards := preload("res://scripts/render/crown_impostors.gd")
 const WATER_LAYER := 1 << 4
 const SPATIAL_FIELDS := ["ClipLod", "AlbedoLod", "AbsorptionLod", "ScatteringLod", "ShadowLod"]
 var shore_materials: Array[ShaderMaterial] = []
+var _shore_base: Dictionary[ShaderMaterial, Shader] = {}
+var _shore_mirror: Dictionary[ShaderMaterial, Shader] = {}
+var _clipping := false
 var _surface: ShaderMaterial
 var optics := preload("res://scripts/environment/optical_layers.gd").new()
 var _volume := ShaderMaterial.new()
@@ -32,7 +37,10 @@ var specialize_underwater := true
 var skip_covered_sky := true
 var _island_water := false
 var _general_shader: Shader
+var _above_shader: Shader
+var _shallow_shader: Shader
 var _submerged_shader: Shader
+var _sky_view: SkyView
 
 
 static func has_spatial_fields(layers: Array) -> bool:
@@ -89,8 +97,13 @@ func setup(surface: ShaderMaterial, preview: RefCounted) -> void:
 	_general_shader = surface.shader
 	if _island_water and not has_spatial_fields(preview.enabled_layers):
 		# Keep the same uniforms, textures and optical inputs on both sides of the transition.
+		var uniform_fields := "#define ISLAND_UNIFORM_FIELDS\n" + _general_shader.code
+		_above_shader = Shader.new()
+		_above_shader.code = "#define ISLAND_ABOVE_WATER\n" + uniform_fields
+		_shallow_shader = Shader.new()
+		_shallow_shader.code = uniform_fields
 		_submerged_shader = Shader.new()
-		_submerged_shader.code = "#define ISLAND_SUBMERGED\n" + _general_shader.code
+		_submerged_shader.code = "#define ISLAND_SUBMERGED\n" + uniform_fields
 	_level = surface.get_shader_parameter("water_level")
 	_volume.shader = preload("res://assets/shaders/environment/crest_volume.gdshader")
 	_volume.render_priority = -100
@@ -215,6 +228,24 @@ func _volume_ambient(environment: Environment, fill: Vector3, radiance: Vector3)
 	return fill.lerp(contribution, environment.ambient_light_sky_contribution)
 
 
+# Keep the opaque depth and shadow passes free of discard when the mirror is off.
+func set_shore_clip(active: bool) -> void:
+	if active == _clipping:
+		return
+	_clipping = active
+	if active and _shore_mirror.is_empty():
+		for material in shore_materials:
+			if not material.shader.code.contains("#ifdef SHORE_MIRROR_CLIP"):
+				continue
+			var clipped := Shader.new()
+			clipped.code = "#define SHORE_MIRROR_CLIP\n" + material.shader.code
+			_shore_base[material] = material.shader
+			_shore_mirror[material] = clipped
+	var variants := _shore_mirror if active else _shore_base
+	for material in variants:
+		material.shader = variants[material]
+
+
 func _make_mirror() -> void:
 	_target = SubViewport.new()
 	_target.use_hdr_2d = bool(_settings._HDR)
@@ -233,21 +264,29 @@ func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D
 	_multiplier = 1.0
 	if not camera:
 		return
+	var depth: float = _surface.get_shader_parameter("crest_view_depth")
+	var immersed := bool(controls.volume) and depth > 0.0
 	if _submerged_shader:
-		# Match crest_submerged's unconditional underwater branch. Shallower
-		# views still need the per-pixel near-plane test for the meniscus.
-		var deep := specialize_underwater and bool(controls.volume) \
-				and float(_surface.get_shader_parameter("crest_view_depth")) > 2.0
-		var shader := _submerged_shader if deep else _general_shader
+		# At exactly -2 the near-plane mask can still see a wave crest.
+		var shader := _general_shader
+		if depth < -2.0:
+			shader = _above_shader
+		elif specialize_underwater and immersed:
+			shader = _submerged_shader if depth > 2.0 else _shallow_shader
 		if _surface.shader != shader:
 			_surface.shader = shader
 	_surface.set_shader_parameter("crest_underwater_enabled", bool(controls.volume))
 	var slope := 0.0
-	if skip_covered_sky and _submerged_shader and _surface.shader == _submerged_shader \
+	if skip_covered_sky and _submerged_shader and immersed \
 			and camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
 		slope = controls.get("sky_slope", 0.0)
 	_volume.set_shader_parameter("covered_sky_slope", slope)
-	optics.prepare_air(self, camera, _surface, controls.volume and _surface.get_shader_parameter("crest_view_depth") > -2.0 * camera.near)
+	_volume.set_shader_parameter("crest_view_depth", depth)
+	var wet_view := bool(controls.volume) and depth > -2.0 * camera.near
+	# Within one near-plane distance of re-entry, keep an existing target briefly.
+	# This never enables the pass or allocates a target on a dry frame.
+	optics.prepare_air(self, camera, _surface, wet_view,
+			controls.volume and not wet_view and depth > -3.0 * camera.near)
 	_volume.set_shader_parameter("crest_underwater_enabled", bool(controls.volume))
 	_quad.global_position = camera.global_position
 	_line.global_position = camera.global_position
@@ -260,13 +299,31 @@ func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D
 		if value != null:
 			_volume.set_shader_parameter(key, value)
 			_meniscus.set_shader_parameter(key, value)
-	for key in ["sun_direction", "sun_radiance", "crest_soft_shadow_factor", "crest_extinction_length", "crest_center", "crest_base_scale", "crest_mesh_alpha"]:
-		_volume.set_shader_parameter(key, _surface.get_shader_parameter(key))
-		_meniscus.set_shader_parameter(key, _surface.get_shader_parameter(key))
+	# Both passes consume the same snapshot. Sun radiance is published once
+	# below, after applying the current environment multiplier.
+	for key in ["sun_direction", "crest_soft_shadow_factor", "crest_extinction_length", "crest_center", "crest_base_scale", "crest_mesh_alpha"]:
+		var shared = _surface.get_shader_parameter(key)
+		_volume.set_shader_parameter(key, shared)
+		_meniscus.set_shader_parameter(key, shared)
 	var height: float = controls.get("surface_y", _level + controls.level)
 	var environment := camera.environment if camera.environment else camera.get_world_3d().environment
 	_environment = environment
 	_sun = sun
+	var ember
+	if _island_water and controls.volume and is_instance_valid(sun) and environment and environment.sky \
+			and camera.projection == Camera3D.PROJECTION_PERSPECTIVE \
+			and depth > -2.0 * camera.near \
+			and environment.sky.has_meta(&"island_ember"):
+		ember = environment.sky.get_meta(&"island_ember").get_ref()
+	if ember:
+		if not _sky_view:
+			_sky_view = SkyView.new()
+			add_child(_sky_view)
+			_surface.set_shader_parameter("outer_sky", _sky_view.get_texture())
+		_sky_view.follow(camera, environment, ember, sun, _surface)
+	elif _sky_view:
+		_sky_view.suspend()
+	_surface.set_shader_parameter("outer_active", ember != null)
 	if environment and controls.volume and controls.environment:
 		_multiplier = environmental_multiplier(absorption, camera.global_position.y - height,
 				_volume.get_shader_parameter("_Crest_OutScatteringFactor"), controls.weight)
@@ -298,14 +355,16 @@ func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D
 			material.set_shader_parameter("crest_underwater_ambient", ambient)
 	var below := camera.global_position.y < height
 	var enabled: bool = bool(controls.mirror) and (controls.side == 0 or controls.side == (2 if below else 1))
+	if enabled and not _target:
+		_make_mirror()
+	var clip_shore := enabled and _mirror.cull_mask == preload("res://scripts/environment/island_props.gd").SHORE_MASK
+	set_shore_clip(clip_shore)
 	_surface.set_shader_parameter("reflection_active", enabled)
 	if not enabled:
 		_eco_frame = -2
 		if _target and _target.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 			_target.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
-	if not _target:
-		_make_mirror()
 	var size := camera.get_viewport().get_visible_rect().size
 	var resolution := int(_settings._Resolution)
 	var pixels := Vector2i(roundi(resolution * size.aspect()), resolution)
@@ -336,8 +395,10 @@ func update_view(camera: Camera3D, controls: Dictionary, sun: DirectionalLight3D
 	var up := pose.basis.y.bounce(Vector3.UP)
 	_mirror.global_transform = Transform3D(Basis.looking_at(forward, up), pose.origin)
 	# Clip on the same plane and frame as this reflection. Keep the viewer's half-space.
-	if _mirror.cull_mask == preload("res://scripts/environment/island_props.gd").SHORE_MASK:
+	if clip_shore:
 		var plane := Vector2(height, -1.0 if below else 1.0)
 		for material in shore_materials:
 			material.set_shader_parameter("shore_mirror_plane", plane)
+			if material.has_meta(Cards.KEY):
+				material.get_meta(Cards.KEY).uniform(&"shore_mirror_plane", plane)
 	_target.render_target_update_mode = SubViewport.UPDATE_ONCE

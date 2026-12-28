@@ -10,6 +10,7 @@ var sunset: Sunset
 var _plates: Array[ShaderMaterial] = []
 var _sky_energy := -1.0
 var _chain_asleep := false
+var _cape_asleep := false
 var _detailed := true
 var _sleeping_particles: Array[GPUParticles3D] = []
 
@@ -81,6 +82,7 @@ func set_model_detail(enabled: bool) -> void:
 
 
 func _light_armor() -> void:
+	_sync_plate_energy()
 	# Light upward-facing bevels without turning the front of the plate into a second sun.
 	var head := get_node("Visor")
 	for piece: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
@@ -102,30 +104,47 @@ func _light_armor() -> void:
 	add_child(fill)
 
 
+# Direct world entry has no model stream. Reuse the resident's visibility
+# transitions for the solver alone. Wind, root motion and the weapon remain live.
+func set_pose_sleeping(sleeping: bool) -> void:
+	if not simulate_cape or not wind_receiver or OS.get_environment("SLIME_CAPE_LOD") == "0":
+		return
+	_cape_asleep = sleeping
+	wind_receiver.cape.set_process(not sleeping or sunset != null)
+
+
 func swing_vespers(empowered := true) -> bool:
 	if not sword or sunset or not _detailed:
 		return false
 	sunset = Sunset.new(self, empowered)
+	if _cape_asleep:
+		wind_receiver.cape.set_process(true)
 	return true
 
 
 # Debug preview on the island. Shift compares the identical unlit swing.
 func _unhandled_key_input(event: InputEvent) -> void:
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
-			and event.keycode == KEY_O and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+			and event.is_action_pressed("swing_vespers") and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
 		if swing_vespers(not event.shift_pressed):
 			get_viewport().set_input_as_handled()
 
 
-func _physics_process(delta: float) -> void:
+func _sync_plate_energy() -> void:
 	if not _plates.is_empty():
 		var sky := get_world_3d().environment
 		if sky and not is_equal_approx(_sky_energy, sky.ambient_light_energy):
 			_sky_energy = sky.ambient_light_energy
 			for plate in _plates:
 				plate.set_shader_parameter("plate_energy", _sky_energy)
+
+
+func _physics_process(delta: float) -> void:
+	_sync_plate_energy()
 	if sunset and sunset.advance(delta):
 		sunset = null
+		if _cape_asleep:
+			wind_receiver.cape.set_process(false)
 	if wearable and (_detailed or sunset):
 		var camera := get_viewport().get_camera_3d()
 		var sleep := false

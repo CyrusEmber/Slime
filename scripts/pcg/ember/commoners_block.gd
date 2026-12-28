@@ -97,6 +97,7 @@ class Parcel extends Surface:
 		_court()
 		if obstruct:
 			_box(Vector3(15, 1, 0), Vector3(1, 2, 5), STONE)
+		_plan_housing()
 		if not _clear_homes(detail):
 			return false
 		# solid_chunks batches separate objects in four-metre cells. Check each

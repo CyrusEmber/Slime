@@ -11,77 +11,89 @@ extends Camera3D
 ## view snaps through the surface.
 @export var water_ramp_m := 0.5
 
-const COLLISION_MARGIN := 0.18
-const CLOSE_DISTANCE := 1.55
-const BODY_CLEARANCE := 1.15
-const RETRACT_SPEED := 16.8
-const CLOSE_TURN_RATE := 3.5 # radians per second
-const FRAME_RADIUS := 0.46
-const MAX_CRAWL_PITCH := PI * 0.38
-const SIDE_VIEW_DOT := 0.6
-const CLEARANCE_RETURN_SPEED := 12.0
+const Obstruction := preload("res://scripts/camera_obstruction.gd")
+const COLLISION_MARGIN := Obstruction.COLLISION_MARGIN
+const CLOSE_DISTANCE := Obstruction.CLOSE_DISTANCE
+const FRAME_RADIUS := Obstruction.FRAME_RADIUS
 const ORBIT_SENSITIVITY := 0.008
 const MAX_ELEVATION := PI * 4.0 / 9.0
 const MIN_ELEVATION := -MAX_ELEVATION
-const OPENING_FOV := 43.5
+const MAX_GRADE := 0.6
+const TAKEOVER_ACTIONS := [
+	&"move_left", &"move_right", &"move_forward", &"move_back",
+	&"jump", &"crawl", &"roll", &"water_marble", &"water_whip",
+]
+const Settings := preload("res://scripts/slime_camera.gd")
+const Action := preload("res://scripts/camera_action.gd")
+const Vista := preload("res://scripts/camera_vista.gd")
+const Shake := preload("res://scripts/camera_shake.gd")
 
+var tuning: Settings
+var action: Action
+var vista: Vista
+var shake: Shake
+var _obstruction: Obstruction
 var interior_weight := 0.0
 var interior_door: Node3D
-var shake := preload("res://scripts/camera_shake.gd").new()
-var _clearance := INF
-var _previous_yaw := INF
-var _previous_turn := 0.0
-var _probe := PhysicsShapeQueryParameters3D.new()
-var _buffer := PhysicsShapeQueryParameters3D.new()
+var _clearance: float:
+	get: return _obstruction.clearance
 var _previous_center := Vector3.INF
+var _previous_orbit := Vector2.ZERO
+var _settling_turn := false
 var _target: Node3D
 var _form_target := false
 var _seed_form_center := false
 var _arrival_pending := false
 var _follow_center := Vector3.ZERO
-var _squeeze_focus := Vector3.ZERO
 var _follow_velocity := Vector3.ZERO
+var _ground_grade := 0.0
+var _body_height := INF
 var sensitivity := 1.0
 var _orbit_yaw := 0.0
 var _orbit_pitch := 0.0
 var _profile_transition: Tween
-var _opening_origin := Vector3.INF
-var _opening_angles := Vector2.ZERO
-var _opening_fov := 0.0
-var _opening_weight := 0.0
+var _fire_time := 0.0
+var _fire_view := Transform3D.IDENTITY
+
+
+func _init(settings: Settings = preload("res://data/SlimeCamera.tres")) -> void:
+	tuning = settings
+	action = Action.new(settings)
+	vista = Vista.new(settings)
+	_obstruction = Obstruction.new(settings)
+	shake = Shake.new(settings)
+	add_child(shake)
+
+
+func configure_play() -> void:
+	shoulder_offset = tuning.shoulder_offset
+	look_height = tuning.look_height
+	critically_damped = tuning.critically_damped
+
+
+func face_exit() -> void:
+	_orbit_pitch = deg_to_rad(tuning.opening_pitch) - _base_elevation()
+
+
+func framing_fire() -> bool:
+	return _fire_time > 0.0
+
+
+func frame_fire(focus: Vector3, eye: Vector3) -> void:
+	_fire_view = Transform3D(Basis.IDENTITY, eye).looking_at(focus)
+	_fire_time = 2.25
 
 
 func frame_opening(point: Vector3) -> void:
-	_opening_origin = point
-	_opening_angles = Vector2(_orbit_yaw, _orbit_pitch)
-	_opening_fov = fov
-	_opening_weight = 1.0
-	fov = OPENING_FOV
+	fov = vista.begin_opening(point, Vector2(_orbit_yaw, _orbit_pitch), fov)
 
 
 func _end_opening() -> void:
-	if _opening_weight > 0.0:
-		fov = _opening_fov
-		_opening_weight = 0.0
+	take_over_vista()
+	if vista.opening_weight > 0.0:
+		fov = vista.normal_fov
+	vista.reset()
 
-
-func _update_opening(center: Vector3, delta: float) -> void:
-	var travel := Vector2(center.x - _opening_origin.x, center.z - _opening_origin.z).length()
-	var turn := Vector2(angle_difference(_opening_angles.x, _orbit_yaw), _orbit_pitch - _opening_angles.y)
-	var release := maxf(smoothstep(0.08, 4.0, travel), smoothstep(0.01, 0.55, turn.length()))
-	# A glance back at the vessel must not replay the opening zoom.
-	_opening_weight = move_toward(_opening_weight, minf(_opening_weight, 1.0 - release), delta * 2.0)
-	fov = lerpf(_opening_fov, OPENING_FOV, _opening_weight)
-
-
-func _init() -> void:
-	var sphere := SphereShape3D.new()
-	sphere.radius = COLLISION_MARGIN
-	_probe.shape = sphere
-	var wide := SphereShape3D.new()
-	wide.radius = COLLISION_MARGIN * 2.0
-	_buffer.shape = wide
-	add_child(shake)
 
 func _ready() -> void:
 	if not _form_target:
@@ -91,10 +103,11 @@ func _ready() -> void:
 
 func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
 	_end_opening()
+	action.reset()
 	shake.clear()
-	_previous_yaw = INF
-	_clearance = INF
+	_obstruction.reset()
 	_previous_center = Vector3.INF
+	_settling_turn = false
 	_target = body
 	_form_target = false
 	_seed_form_center = false
@@ -105,10 +118,11 @@ func retarget(body: SoftBody3D, spawn_center: Vector3) -> void:
 ## Align station shortcuts with the forward approach to the trials.
 func reset_orbit() -> void:
 	_end_opening()
+	action.reset()
 	shake.clear()
-	_previous_yaw = INF
-	_clearance = INF
+	_obstruction.reset()
 	_previous_center = Vector3.INF
+	_settling_turn = false
 	_orbit_yaw = 0.0
 	_orbit_pitch = 0.0
 	_follow_velocity = Vector3.ZERO
@@ -141,8 +155,8 @@ func follow_form(body: Node3D, camera_profile: Dictionary) -> void:
 		sin(azimuth) * cos(elevation), sin(elevation), cos(azimuth) * cos(elevation)
 	) * distance
 	var next_fov := float(camera_profile["fov_deg"])
-	var next_smooth := float(camera_profile["follow_rate"])
-	var duration := float(camera_profile["transition_s"])
+	var next_smooth := float(camera_profile["follow_rate"]) * (tuning.follow_percent * 0.01)
+	var duration := float(camera_profile["transition_s"]) * (tuning.transition_percent * 0.01)
 	if _profile_transition != null:
 		_profile_transition.kill()
 		_profile_transition = null
@@ -174,13 +188,15 @@ func _input(event: InputEvent) -> void:
 		return
 	if not current:
 		return
-	if event.is_action_pressed("ui_cancel") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if (vista.arc != 0.0 or _fire_time > 0.0) and _vista_input(event):
+		take_over_vista()
+	if event.is_action_pressed("close_menu") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_viewport().set_input_as_handled()
 		return
 
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if event is InputEventMouseButton and event.pressed and event.is_action_pressed("capture_camera"):
 			if get_viewport().gui_get_hovered_control() is BaseButton:
 				return
 			_capture_mouse()
@@ -200,41 +216,120 @@ func _input(event: InputEvent) -> void:
 func movement_basis() -> Basis:
 	return Basis(Vector3.UP, _orbit_yaw + atan2(offset.x, offset.z))
 
+
+func _vista_input(event: InputEvent = null) -> bool:
+	if event is InputEventMouseMotion:
+		return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not event.relative.is_zero_approx()
+	if event == null and get_tree().has_group(&"open_game_menu"):
+		return true
+	for control in TAKEOVER_ACTIONS:
+		var pressed := event.is_action_pressed(control) if event else Input.is_action_pressed(control)
+		if pressed:
+			return true
+	return false
+
+
+func vista_ready(speed: float, position: float, beat: float, delta: float) -> bool:
+	var idle := current and not _vista_input() and speed <= 0.28
+	return vista.ready_on_beat(-global_basis.z, idle, position, beat, delta)
+
+
+func take_over_vista() -> void:
+	_fire_time = 0.0
+	if vista.arc == 0.0:
+		return
+	# Only an interruption commits the visible heading to player controls.
+	_previous_orbit += Vector2(vista.turn, vista.lift)
+	_orbit_yaw = wrapf(_orbit_yaw + vista.turn, -PI, PI)
+	_orbit_pitch += vista.lift
+	vista.stop()
+
+
+func start_vista() -> void:
+	vista.start(get_world_3d().direct_space_state, _target.body_center(), _target.body_rid(),
+			global_position, movement_basis().z, _base_elevation() + _orbit_pitch, offset.length(), COLLISION_MARGIN)
+
+
 func _base_elevation() -> float:
 	return atan2(offset.y, Vector2(offset.x, offset.z).length())
+
+## Place the lens before the loading pass. Jolt may still report the old body
+## pose on restore, so use the validated landing through the first live tick.
+func prepare_entry(landing: Vector3) -> void:
+	action.reset()
+	_follow_center = landing
+	_follow_velocity = Vector3.ZERO
+	_seed_form_center = false
+	_arrival_pending = true
+	_place_camera(landing, 0.0)
+	reset_physics_interpolation()
+
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_target):
 		return
 	var c: Vector3 = _follow_center if _arrival_pending else _target.body_center()
 	_arrival_pending = false
-	if _seed_form_center:
+	# A restored soft body may publish its new position one tick after reset.
+	# Never pull the collision arm across the old map from a stale spring.
+	if _seed_form_center or (_previous_center.is_finite() and c.distance_to(_previous_center) > offset.length()):
 		_follow_center = c
 		_follow_velocity = Vector3.ZERO
 		_seed_form_center = false
+	var anchor := _terrain_anchor(c, delta)
 	var decay := exp(-smooth * delta)
 	if critically_damped:
-		var displacement := _follow_center - c
+		var displacement := _follow_center - anchor
 		var spring := _follow_velocity + smooth * displacement
-		_follow_center = c + (displacement + spring * delta) * decay
+		_follow_center = anchor + (displacement + spring * delta) * decay
 		_follow_velocity = (_follow_velocity - smooth * spring * delta) * decay
 	else:
-		_follow_center = _follow_center.lerp(c, 1.0 - decay)
+		_follow_center = _follow_center.lerp(anchor, 1.0 - decay)
+	_place_camera(c, delta)
+	if _fire_time > 0.0:
+		if _vista_input() or not current:
+			take_over_vista()
+			return
+		_fire_time = maxf(0.0, _fire_time - delta)
+		var weight := smoothstep(0.0, 0.65, 2.25 - _fire_time) * smoothstep(0.0, 0.8, _fire_time)
+		global_transform = global_transform.interpolate_with(_fire_view, weight)
+
+
+func _place_camera(c: Vector3, delta: float) -> void:
+	if vista.arc != 0.0 and (_vista_input() or not current or action.focus > 0.0):
+		take_over_vista()
+	if c.distance_squared_to(_previous_center) >= 0.25:
+		action.reset()
+	var charge := 0.0
+	if _form_target and _target.has_method(&"pounce_charge_fraction"):
+		charge = _target.pounce_charge_fraction()
+	var push := action.advance(charge, delta)
 	var elevation := _base_elevation() + _orbit_pitch
-	if _opening_weight > 0.0:
-		_update_opening(c, delta)
-		elevation += deg_to_rad(11.5) * _opening_weight
+	vista.advance(delta, elevation, action.focus)
+	elevation += vista.lift
+	if vista.opening_weight > 0.0:
+		fov = vista.update_opening(c, Vector2(_orbit_yaw, _orbit_pitch), delta)
+		elevation += deg_to_rad(tuning.opening_lift) * vista.opening_weight
 	if _form_target:
 		elevation = clampf(elevation, MIN_ELEVATION, MAX_ELEVATION)
 	var basis := movement_basis()
+	if vista.turn != 0.0:
+		basis = basis.rotated(Vector3.UP, vista.turn)
+	var requested := elevation
+	if delta > 0.0 and _ground_grade > 0.0:
+		# Keep the manual look-up range when pitching past the horizon.
+		var assist := smoothstep(-PI / 12.0, 0.0, requested)
+		elevation = lerpf(requested, maxf(requested, atan(_ground_grade)), assist)
 	var shoulder := basis.x * shoulder_offset
-	var orbit := (basis.z * cos(elevation) + Vector3.UP * sin(elevation)) * offset.length()
-	var focus_height := look_height + 0.94 * _opening_weight
+	# Shorten the requested orbit before collision, never the wall-limited radius.
+	var radius := offset.length() * (1.0 - push * (1.0 - vista.opening_weight)) + vista.extra
+	var orbit := (basis.z * cos(elevation) + Vector3.UP * sin(elevation)) * radius
+	var focus_height := look_height + tuning.opening_focus * vista.opening_weight
 	if interior_weight > 0.0:
 		# Frame the tabletop above the player as the camera crosses a doorway.
-		orbit = orbit.limit_length(lerpf(orbit.length(), 2.05, interior_weight))
-		orbit.y += 0.52 * interior_weight
-		focus_height += 0.38 * interior_weight
+		orbit = orbit.limit_length(lerpf(orbit.length(), tuning.interior_distance, interior_weight))
+		orbit.y += tuning.interior_lift * interior_weight
+		focus_height += tuning.interior_focus * interior_weight
 	var desired := _follow_center + orbit + shoulder
 	desired = _ramp_above_water(desired)
 	var pivot := c + Vector3.UP * focus_height
@@ -249,44 +344,136 @@ func _physics_process(delta: float) -> void:
 			local.x *= 1.0 - through * smoothstep(0, 0.65, local.z) * interior_weight
 			desired = interior_door.to_global(local)
 	var continuous := c.distance_squared_to(_previous_center) < 0.25
+	var manual := Vector2.ZERO
+	if continuous:
+		manual.x = angle_difference(_previous_orbit.x, _orbit_yaw)
+		manual.y = _orbit_pitch - _previous_orbit.y
+	_previous_orbit = Vector2(_orbit_yaw, _orbit_pitch)
 	var before := global_basis
-	_squeeze_focus = Vector3.ZERO
-	global_position = _clear_camera_position(c, desired, delta)
+	var rid: RID = _target.body_rid() if _form_target else _target.get_physics_rid()
+	var centered := is_zero_approx(shoulder_offset) and interior_weight == 0.0
+	var water: bool = _form_target and _target.get_meta(&"surface_material", &"") == &"water"
+	global_position = _obstruction.resolve(self, c, desired, rid, delta, movement_basis(),
+			centered, _target if water else null, Input.is_action_pressed("crawl"), manual)
+	if vista.arc != 0.0 and global_position.distance_to(desired) > COLLISION_MARGIN:
+		take_over_vista()
 	_previous_center = c
 	var look_center := _follow_center if _form_target else c
 	# During the initial drop, spring lag can push the vessel below the frame.
-	if _opening_weight > 0.0:
-		look_center.y -= maxf(0.0, look_center.y - c.y - 0.08) * _opening_weight
+	if vista.opening_weight > 0.0:
+		look_center.y -= maxf(0.0, look_center.y - c.y - 0.08) * vista.opening_weight
 	# An unchanged shoulder/height offset can exceed the whole frustum at a wall.
 	var distance := global_position.distance_to(c)
 	var framing := smoothstep(CLOSE_DISTANCE, 3.5, distance)
-	var aim := (c + _squeeze_focus).lerp(look_center + Vector3.UP * focus_height + shoulder, framing)
+	var aim := (c + _obstruction.focus_shift).lerp(look_center + Vector3.UP * focus_height + shoulder, framing)
 	if Vector2(aim.x - global_position.x, aim.z - global_position.z).length_squared() > 1e-8:
 		look_at(aim, Vector3.UP)
+		# The default framing leaves the lower 40% below the body.
+		# Ease back to centre at grazing angles, in close quarters and on arrival.
+		if _form_target:
+			var room := framing * (1.0 - vista.opening_weight) * (1.0 - interior_weight)
+			room *= 1.0 - smoothstep(0.0, FRAME_RADIUS, Vector2(shoulder_offset, look_height).length())
+			room *= smoothstep(PI / 18.0, PI / 6.0, requested)
+			rotate_object_local(Vector3.RIGHT, room * atan(tuning.framing_percent * 0.02 * tan(deg_to_rad(fov) * 0.5)))
 	if elevation < 0.0 and global_position.y > desired.y:
 		# Share blocked pitch between looking up and keeping the player in frame.
 		var blocked := -elevation - asin(clampf(-global_basis.z.y, -1.0, 1.0))
-		rotate_object_local(Vector3.RIGHT, maxf(0.0, blocked) * 0.5)
-	# The arm can still be long when it first retracts under a loft.
-	if continuous and (distance < 3.5 or _clearance < CLOSE_DISTANCE):
-		_smooth_view(before, c, delta)
+		# Reserve the lower edge of the frustum for the body even when
+		# the floor forces the eye uphill against a steep look-up input.
+		var local := to_local(c)
+		var depth := Vector2(local.y, local.z).length()
+		var margin := asin(clampf(FRAME_RADIUS / maxf(depth, FRAME_RADIUS), 0.0, 1.0))
+		var room := atan(1.0 / get_camera_projection().y.y) + atan2(local.y, -local.z) - margin
+		rotate_object_local(Vector3.RIGHT, clampf(blocked * 0.5, 0.0, maxf(room, 0.0)))
+	# Finish an interrupted turn after the arm clears a doorway. Ending
+	# at the distance boundary would apply all remaining yaw in one frame.
+	_settling_turn = continuous and (distance < 3.5 or _clearance < CLOSE_DISTANCE or _settling_turn) \
+			and _smooth_view(before, c, delta, manual)
+
+
+# Filter compression relative to the floor, never the real collision pivot.
+# Limit the correction so large jumps and ledge drops keep their normal spring.
+func _terrain_anchor(center: Vector3, delta: float) -> Vector3:
+	var elevation := _base_elevation() + _orbit_pitch
+	if not _form_target or vista.opening_weight > 0.0 or interior_weight > 0.0 \
+			or Input.is_action_pressed("crawl"):
+		_body_height = INF
+		_ground_grade = 0.0
+		return center
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(center, center + Vector3.DOWN,
+			PhysicsLayers.CAMERA_BLOCKER, [_target.body_rid()])
+	var support := space.intersect_ray(query)
+	var continuous := center.distance_squared_to(_previous_center) < 0.25
+	if support.is_empty() or support.normal.y < 0.7:
+		_body_height = INF
+		_ground_grade = move_toward(_ground_grade, 0.0, delta) if continuous else 0.0
+		return center
+	var floor_y: float = support.position.y
+	var height := center.y - floor_y
+	if not continuous or not is_finite(_body_height):
+		_body_height = height
+	_body_height = lerpf(_body_height, height, 1.0 - exp(-tuning.height_response * delta))
+	center.y += clampf(_body_height - height, -tuning.max_bob, tuning.max_bob)
+	var grade := 0.0
+	if elevation > -PI / 12.0 and elevation < atan(MAX_GRADE):
+		var span := offset.length() * cos(elevation)
+		grade = _trailing_grade(space, query, support, movement_basis().z, span)
+	var weight := 1.0 - exp(-tuning.grade_response * delta) if continuous else 1.0
+	_ground_grade = lerpf(_ground_grade, grade, weight)
+	if _ground_grade < 0.001:
+		_ground_grade = 0.0
+	return center
+
+
+# Sample from the body to the eye. Stop at a break in the surface rather
+# than extrapolating one triangle's normal across the crest or a cliff.
+func _trailing_grade(space: PhysicsDirectSpaceState3D, query: PhysicsRayQueryParameters3D,
+		support: Dictionary, back: Vector3, span: float) -> float:
+	var center := query.from
+	var floor_y: float = support.position.y
+	var uphill: bool = support.normal.dot(back) < -0.01
+	var grade := 0.0
+	var previous := floor_y
+	var step := span / 3.0
+	var rise := MAX_GRADE * step
+	for i in range(1, 4):
+		var at := center + back * (step * i)
+		query.from = Vector3(at.x, previous + rise, at.z)
+		query.to = Vector3(at.x, previous - rise, at.z)
+		var ground := space.intersect_ray(query)
+		if ground.is_empty() or ground.normal.y < 0.7:
+			break
+		previous = ground.position.y
+		# The far sample may already be flat beyond the crest. Keep its
+		# height if the near side rises, but ignore a box on a flat floor.
+		uphill = uphill or ground.normal.dot(back) < -0.01
+		if uphill:
+			grade = maxf(grade, (previous - floor_y) / (step * i))
+	return grade
 
 
 # A small slide above the player can still swing the horizon sharply. Limit
 # yaw and pitch together without rolling or letting the body leave the frame.
-func _smooth_view(before: Basis, center: Vector3, delta: float) -> void:
+func _smooth_view(before: Basis, center: Vector3, delta: float, manual: Vector2) -> bool:
 	var start := before.get_euler()
 	var end := global_basis.get_euler()
+	# The manual orbit has already happened. Smooth only the residual
+	# correction, without carrying blocked pitch through a floor or roof.
+	start.y += manual.x
+	start.x += clampf(-manual.y, minf(0.0, end.x - start.x), maxf(0.0, end.x - start.x))
 	var turn := Vector2(end.x - start.x, angle_difference(start.y, end.y))
-	var step := CLOSE_TURN_RATE * delta
+	var step := tuning.close_turn_rate * delta
 	if turn.length() <= step:
-		return
+		return false
 	var view := Basis.from_euler(start + Vector3(turn.x, turn.y, 0) * (step / turn.length()))
 	var local := view.transposed() * (center - global_position)
 	var projection := get_camera_projection()
 	if (absf(local.x) + FRAME_RADIUS) * projection.x.x <= -local.z \
 			and (absf(local.y) + FRAME_RADIUS) * projection.y.y <= -local.z:
 		global_basis = view
+		return true
+	return false
 
 
 func _ramp_above_water(position: Vector3) -> Vector3:
@@ -302,369 +489,3 @@ func _ramp_above_water(position: Vector3) -> Vector3:
 	var t := clampf((ceiling - position.y) / water_ramp_m, 0.0, 1.0)
 	position.y = lerpf(position.y, ceiling, t)
 	return position
-
-func _clear_camera_position(pivot: Vector3, desired: Vector3, delta: float) -> Vector3:
-	var query := PhysicsRayQueryParameters3D.create(pivot, desired, PhysicsLayers.CAMERA_BLOCKER)
-	var rid: RID = _target.body_rid() if _form_target else _target.get_physics_rid()
-	query.exclude = [rid]
-	var space := get_world_3d().direct_space_state
-	var hit := space.intersect_ray(query)
-	if not hit.is_empty() and desired.y < _follow_center.y and hit.normal.y > 0.7:
-		var floor_plane := Plane(hit.normal, hit.position)
-		desired = floor_plane.project(desired) + hit.normal * COLLISION_MARGIN
-		query.to = desired
-		hit = space.intersect_ray(query)
-
-	# Cast along the actual line of sight, including a margin at grazing corners.
-	# A ray still covers initial overlaps ignored by shape motion in tight gaps.
-	_probe.transform = Transform3D(Basis.IDENTITY, pivot)
-	_probe.exclude = query.exclude
-	_probe.collision_mask = PhysicsLayers.CAMERA_BLOCKER
-	var arm := desired - pivot
-	var limit := _reachable(space, arm, hit)
-	var continuous := pivot.distance_squared_to(_previous_center) < 0.25
-	# Anticipate beams and doorposts without catching a low lip under the view.
-	_buffer.transform = Transform3D(Basis.IDENTITY, pivot + Vector3.UP * COLLISION_MARGIN * 2.0)
-	_buffer.exclude = query.exclude
-	_buffer.collision_mask = PhysicsLayers.CAMERA_BLOCKER
-	limit = minf(limit, _early_limit(space, arm))
-	var turn := angle_difference(_previous_yaw, _orbit_yaw) if is_finite(_previous_yaw) else 0.0
-	# Mouse events can arrive every other physics tick. Average only the
-	# forecast so a gap does not extend the arm back toward the same post.
-	var forecast_turn := (turn + _previous_turn) * 0.5 if is_finite(_previous_yaw) else 0.0
-	_previous_turn = turn
-	_previous_yaw = _orbit_yaw
-	# Only a centred orbit keeps its heading when the arm changes length.
-	# Shoulder framing must still ease the lateral offset with the radius.
-	var steering := continuous and not is_zero_approx(forecast_turn) \
-			and is_zero_approx(shoulder_offset) and interior_weight == 0.0 \
-			and not Input.is_action_pressed("crawl")
-	if steering:
-		# A roof can constrain the whole orbit even without an active door.
-		query.to = pivot + Vector3.UP * arm.length()
-		steering = space.intersect_ray(query).is_empty()
-	if steering:
-		var forecast := _turn_clearance(space, arm, forecast_turn, delta)
-		var nearest := global_position.distance_to(pivot) - RETRACT_SPEED * delta
-		limit = minf(limit, maxf(nearest, forecast))
-	var returning := is_finite(_clearance)
-	_clearance = minf(limit, _clearance + CLEARANCE_RETURN_SPEED * delta)
-	var clear := _clearance >= arm.length()
-	var water: bool = _form_target and arm.y > 0.0 \
-			and _target.get_meta(&"surface_material", &"") == &"water"
-	var crawling := water and (Input.is_action_pressed("crawl") or returning)
-	var low := false
-	var slot := Vector3.ZERO
-	if crawling:
-		var axis := _crawl_axis(pivot)
-		low = _low_opening(space, query, axis.cross(Vector3.UP))
-		if low:
-			# Lower the arm before swinging it through the aperture.
-			slot = global_basis.x if global_basis.z.y > 0.06 else axis
-		else:
-			slot = _slot_normal(space, query, axis)
-	if clear and not returning and slot == Vector3.ZERO:
-		_clearance = INF
-		return desired
-	# A clear ray may precede the eye by several frames. Keep sweeping
-	# until the actual eye catches up, including after a slide along a jamb.
-	var reach := arm if clear else arm.normalized() * _clearance
-	if _clearance < CLOSE_DISTANCE and arm.y > 0.0:
-		reach = _landing_view(space, query, arm, reach)
-	if crawling:
-		reach = _squeeze_view(space, query, limit, reach, low, delta, slot)
-	# A manual orbit already has a safe radius. Keep its angular input
-	# independent from the linear travel budget used for automatic corrections.
-	if steering and not crawling and _clearance >= CLOSE_DISTANCE \
-			and global_position.distance_to(pivot) >= CLOSE_DISTANCE:
-		if clear:
-			_clearance = INF
-		return pivot + reach
-	var recovering := returning and water
-	if continuous and (minf(reach.length(), global_position.distance_to(pivot)) < 2.4 or recovering):
-		reach = _turn_arm(space, query, reach, delta)
-	return _resolve_travel(space, query, reach, arm, clear, continuous, delta)
-
-
-func _early_limit(space: PhysicsDirectSpaceState3D, arm: Vector3) -> float:
-	_buffer.motion = arm
-	var early := space.cast_motion(_buffer)[0] * arm.length()
-	return maxf(1.05, early + COLLISION_MARGIN)
-
-
-# Budget radial travel before the orbit reaches a post. Sample the wider
-# sweep along the requested arc. The current sightline still sets the hard limit.
-func _turn_clearance(space: PhysicsDirectSpaceState3D, arm: Vector3, turn: float,
-		delta: float) -> float:
-	var limit := arm.length()
-	var step := RETRACT_SPEED * delta
-	for ticks in [3, 6, 9, 12]:
-		var travel: float = (ticks - 3) * step
-		if travel + BODY_CLEARANCE >= limit or absf(turn) * ticks > PI * 0.5:
-			break
-		var future := arm.rotated(Vector3.UP, turn * ticks)
-		limit = minf(limit, _early_limit(space, future) + travel)
-	return limit
-
-
-func _resolve_travel(space: PhysicsDirectSpaceState3D, query: PhysicsRayQueryParameters3D,
-		reach: Vector3, arm: Vector3, clear: bool, continuous: bool, delta: float) -> Vector3:
-	var pivot := query.from
-	var result := pivot + reach
-	# When the orbit brushes an edge, retract along the last clear sightline.
-	# Discard this easing immediately on a warp or if the body moves behind cover.
-	var step := RETRACT_SPEED * delta
-	if continuous and global_position.distance_to(result) > step:
-		var previous := global_position - pivot
-		var arc := previous.angle_to(reach) * maxf(previous.length(), reach.length())
-		var travel := Vector2(arc, previous.length() - reach.length()).length()
-		var next := previous.slerp(reach, minf(1.0, step / travel))
-		# A jamb can cut off the old sightline before the new orbit is clear.
-		# Spend the step retracting while there is still room to turn.
-		_buffer.transform = _probe.transform
-		_buffer.motion = previous
-		if previous.length() > CLOSE_DISTANCE and space.cast_motion(_buffer)[0] < 1.0:
-			next = previous.limit_length(maxf(BODY_CLEARANCE, previous.length() - step))
-		query.to = pivot + next
-		if _reachable(space, next, space.intersect_ray(query)) >= next.length():
-			return query.to
-		return pivot + _slide_view(space, query, previous, reach, step)
-	if clear and reach.is_equal_approx(arm):
-		_clearance = INF
-	return result
-
-
-# Use actual travel to find the opening even when the player is looking
-# sideways. Only the camera arm changes direction, never the movement basis.
-func _crawl_axis(pivot: Vector3) -> Vector3:
-	var motion := pivot - _previous_center
-	motion.y = 0.0
-	# Ignore small deformations at rest and discontinuities on arrival.
-	if motion.length_squared() <= 0.00001 or motion.length_squared() >= 0.25:
-		return global_basis.x
-	var axis := motion.normalized().cross(Vector3.UP)
-	return -axis if axis.dot(global_basis.x) < -SIDE_VIEW_DOT else axis
-
-
-# The leading edge can pass under a wall before the centre-to-eye ray sees it.
-func _low_opening(space: PhysicsDirectSpaceState3D, query: PhysicsRayQueryParameters3D,
-		back: Vector3) -> bool:
-	var pivot := query.from
-	var above := pivot + Vector3.UP * BODY_CLEARANCE * 0.5
-	query.to = above
-	if not space.intersect_ray(query).is_empty():
-		return true
-	# Test both the leading edge of the body and the path back to the eye.
-	# A lintel can remain between them well after the centre has crossed it.
-	var span := back * (CLOSE_DISTANCE + COLLISION_MARGIN)
-	for offset: Vector3 in [-span, span]:
-		query.to = pivot + offset
-		if not space.intersect_ray(query).is_empty():
-			continue
-		query.from = above
-		query.to = above + offset
-		var low := not space.intersect_ray(query).is_empty()
-		query.from = pivot
-		if low:
-			return true
-	return false
-
-
-# A side slit has two opposing faces within the body diameter. Look for
-# them at the centre and at either end of the arm. Keep the current side
-# unless a grazing view would send the eye through a jamb.
-func _slot_normal(space: PhysicsDirectSpaceState3D, query: PhysicsRayQueryParameters3D,
-		across: Vector3) -> Vector3:
-	var pivot := query.from
-	var along := across.cross(Vector3.UP) * (CLOSE_DISTANCE - COLLISION_MARGIN)
-	for offset: Vector3 in [Vector3.ZERO, along, -along]:
-		query.from = pivot + offset
-		query.to = query.from + across * FRAME_RADIUS
-		var right := space.intersect_ray(query)
-		if right.is_empty():
-			continue
-		query.to = query.from - across * FRAME_RADIUS
-		var left := space.intersect_ray(query)
-		if left.is_empty() or left.normal.dot(right.normal) > -0.99 or absf(left.normal.y) > 0.01:
-			continue
-		var axis: Vector3 = left.normal
-		query.from = pivot
-		if absf(axis.dot(global_basis.x)) < SIDE_VIEW_DOT and offset != Vector3.ZERO:
-			return axis if axis.cross(Vector3.UP).dot(offset) < 0 else -axis
-		return axis if axis.dot(global_basis.x) >= 0.0 else -axis
-	query.from = pivot
-	return Vector3.ZERO
-
-
-# Water stretches vertically in a slit and spreads sideways on leaving it.
-# A fixed sphere around its centre misses both extremes.
-func _squeeze_view(space: PhysicsDirectSpaceState3D, query: PhysicsRayQueryParameters3D,
-		limit: float, reach: Vector3, low: bool, delta: float, slot: Vector3) -> Vector3:
-	var skin: PackedVector3Array = _target.body_surface_points()
-	if skin.is_empty():
-		return reach
-	var orbit := movement_basis()
-	if slot != Vector3.ZERO:
-		orbit = Basis(slot, Vector3.UP, slot.cross(Vector3.UP))
-	var height := 0.0
-	var foot := 0.0
-	var width := 0.0
-	for point in skin:
-		var v := point - query.from
-		height = maxf(height, absf(v.y))
-		foot = minf(foot, v.y)
-		width = maxf(width, absf(v.dot(orbit.x)))
-	# Keep tracking the flattened body for the first ticks after release.
-	if not Input.is_action_pressed("crawl") and height >= FRAME_RADIUS * 0.8 \
-			and (not low or limit >= CLOSE_DISTANCE):
-		return reach
-	if slot == Vector3.ZERO and limit >= CLOSE_DISTANCE and height <= BODY_CLEARANCE * 0.5:
-		return reach
-	var previous: PackedVector3Array = _target.body_surface_points(true)
-	var projection := get_camera_projection()
-	var spread := clampf((width - height) / FRAME_RADIUS, 0.0, 1.0)
-	var target_pitch := spread * MAX_CRAWL_PITCH
-	var current_pitch := asin(clampf(global_basis.z.y, -1.0, 1.0))
-	var pitch := 0.0 if low else move_toward(current_pitch, target_pitch, CLOSE_TURN_RATE * delta)
-	var turning := slot != Vector3.ZERO and global_basis.x.dot(slot) < cos(CLOSE_TURN_RATE * delta)
-	var minimum := CLOSE_DISTANCE + COLLISION_MARGIN if low or turning else BODY_CLEARANCE
-	# At a low opening the widest diagonal sweeps past the lens mid-turn.
-	if low and turning:
-		minimum += COLLISION_MARGIN
-	var attempts := 2 if pitch > 0.0 else 1
-	for attempt in attempts:
-		var back := orbit.z.rotated(orbit.x, -pitch) if attempt == 0 else orbit.z
-		var up := back.cross(orbit.x)
-		# The upper and lower frustum planes each require a minimum
-		# distance along the arm. Shift the focus to balance the two.
-		var top := 0.0
-		var bottom := 0.0
-		var fit := 0.0
-		for i in skin.size():
-			var v := skin[i] - query.from
-			# Include one physics tick of deformation in the fit.
-			if previous.size() == skin.size():
-				v += (skin[i] - previous[i]).limit_length(COLLISION_MARGIN)
-			var z := v.dot(back)
-			var y := v.dot(up) * projection.y.y
-			top = maxf(top, z + y)
-			bottom = maxf(bottom, z - y)
-			fit = maxf(fit, z + maxf(near, absf(v.dot(orbit.x)) * projection.x.x))
-		fit = maxf(fit, (top + bottom) * 0.5)
-		var correction := up * (top - bottom) * 0.5 / projection.y.y
-		if low:
-			# The centre bobs as the body flattens. Keep the probe above
-			# the floor instead of following the centroid into the ground.
-			correction.y = foot + 2.0 * COLLISION_MARGIN
-		var distance := maxf(minimum, fit + COLLISION_MARGIN * 0.75)
-		var candidate := back * distance + correction
-		var probe := candidate + candidate.normalized() * COLLISION_MARGIN
-		query.to = query.from + probe
-		var available := _reachable(space, probe, space.intersect_ray(query))
-		if available >= BODY_CLEARANCE and (low or available >= candidate.length() - COLLISION_MARGIN * 0.5):
-			_squeeze_focus = correction * maxf(0.0, global_basis.x.dot(orbit.x))
-			return candidate.limit_length(available)
-	return reach
-
-
-# Ease the direction around the moving body, leaving radial retraction free.
-# Keep the original collision solution if the intermediate arm hits a post.
-func _turn_arm(space: PhysicsDirectSpaceState3D, query: PhysicsRayQueryParameters3D,
-		reach: Vector3, delta: float) -> Vector3:
-	var old := global_position - _previous_center
-	var yaw := atan2(old.x, old.z)
-	var pitch := asin(clampf(old.normalized().y, -1.0, 1.0))
-	var turn := Vector2(angle_difference(yaw, atan2(reach.x, reach.z)),
-			asin(clampf(reach.normalized().y, -1.0, 1.0)) - pitch)
-	var step := CLOSE_TURN_RATE * delta
-	if turn.length() <= step:
-		return reach
-	turn = turn.limit_length(step)
-	var direction := Basis(Vector3.UP, yaw + turn.x) * Vector3.BACK.rotated(Vector3.RIGHT, -pitch - turn.y)
-	# The early obstacle probe can shorten the target below body clearance.
-	# Test the turning direction past that radius before rejecting it. A
-	# shorter target alone says nothing about the space along this arc.
-	var radius := maxf(BODY_CLEARANCE, reach.length())
-	var probe_length := maxf(BODY_CLEARANCE + COLLISION_MARGIN, radius)
-	var bounded := direction * probe_length
-	query.to = query.from + bounded
-	var available := _reachable(space, bounded, space.intersect_ray(query))
-	if available >= BODY_CLEARANCE:
-		return bounded.limit_length(minf(radius, available))
-	# A low lintel can block a simultaneous pitch and yaw correction while
-	# leaving space to move sideways. Stay inside the same angular budget.
-	var best := reach
-	var score := INF
-	for i in 8:
-		var offset_angle := turn.rotated((i + 1) * PI / 4)
-		var back := Basis(Vector3.UP, yaw + offset_angle.x) * Vector3.BACK.rotated(
-				Vector3.RIGHT, -pitch - offset_angle.y)
-		var candidate := back * probe_length
-		query.to = query.from + candidate
-		var distance := _reachable(space, candidate, space.intersect_ray(query))
-		if distance < BODY_CLEARANCE:
-			continue
-		candidate = candidate.limit_length(minf(radius, distance))
-		var cost := candidate.distance_squared_to(reach)
-		if cost < score:
-			best = candidate
-			score = cost
-	return best
-
-
-# When the arc clips a post, try a single step along the edge. Prefer progress
-# toward the new view with room to turn. If trapped, visibility takes priority.
-func _slide_view(space: PhysicsDirectSpaceState3D, query: PhysicsRayQueryParameters3D,
-		previous: Vector3, reach: Vector3, step: float) -> Vector3:
-	var best := reach
-	var score := INF
-	# A full step can overshoot a narrow gap and reverse on the next tick.
-	var right := global_basis.x * 0.25
-	var up := global_basis.y * 0.25
-	for direction: Vector3 in [-previous.normalized(), Vector3.ZERO,
-			right, -right, up, -up, global_basis.x, -global_basis.x,
-			global_basis.y, -global_basis.y, Vector3.UP, Vector3.DOWN]:
-		var candidate := previous + direction * step
-		query.to = query.from + candidate
-		var available := _reachable(space, candidate, space.intersect_ray(query))
-		candidate = candidate.limit_length(available)
-		var travel := candidate.distance_to(previous)
-		if travel > step + 0.001 or candidate.length() < BODY_CLEARANCE:
-			continue
-		var cost := candidate.distance_to(reach) + candidate.length() * 0.5
-		cost += maxf(0.0, travel - step * 0.25) * 1.5
-		if cost < score:
-			score = cost
-			best = candidate
-	return best
-
-
-# Prefer a higher pitch without changing heading. Under a lintel, try the
-# horizontal gap and finally a view along the wall, without rotating controls.
-func _landing_view(space: PhysicsDirectSpaceState3D, query: PhysicsRayQueryParameters3D,
-		arm: Vector3, reach: Vector3) -> Vector3:
-	var raised := reach
-	raised.y = sqrt(maxf(0.0, CLOSE_DISTANCE ** 2 - reach.x ** 2 - reach.z ** 2))
-	var heading := Vector3(arm.x, 0, arm.z).normalized()
-	var high := heading * 0.21 + Vector3.UP * 1.34
-	var level := heading * CLOSE_DISTANCE
-	var side := heading.cross(Vector3.UP)
-	if side.dot(global_position - query.from) < 0.0:
-		side = -side
-	var low := heading * 0.35 + Vector3.UP * 0.36
-	for candidate: Vector3 in [raised, high, level, low + side * 1.28, low - side * 1.28]:
-		query.to = query.from + candidate
-		var available := _reachable(space, candidate, space.intersect_ray(query))
-		if available > reach.length():
-			reach = candidate.normalized() * available
-		if reach.length() >= BODY_CLEARANCE:
-			break
-	return reach
-
-
-func _reachable(space: PhysicsDirectSpaceState3D, arm: Vector3, hit: Dictionary) -> float:
-	_probe.motion = arm
-	var limit := space.cast_motion(_probe)[0] * arm.length()
-	if not hit.is_empty():
-		limit = minf(limit, maxf(0.0, _probe.transform.origin.distance_to(hit.position) - COLLISION_MARGIN))
-	return limit

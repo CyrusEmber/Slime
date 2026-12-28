@@ -34,8 +34,8 @@ func _items(items: Array) -> Array:
 	return rows
 
 
-func _plot(plot: Dictionary) -> Dictionary:
-	if plot.is_empty():
+func _plot(plot: RefCounted) -> Dictionary:
+	if not plot:
 		return {}
 	var wait: float = plot.wait
 	var duration: float = plot.duration
@@ -45,7 +45,7 @@ func _plot(plot: Dictionary) -> Dictionary:
 	return {"wait": wait, "duration": duration}
 
 
-func _facility(storage: Array, food: int, tint: Color, meal: String, plot: Dictionary) -> Dictionary:
+func _facility(storage: Array, food: int, tint: Color, meal: String, plot: RefCounted) -> Dictionary:
 	return {"items": _items(storage), "food": food, "tint": tint.to_html(), "meal": meal,
 			"plot": _plot(plot)}
 
@@ -54,7 +54,7 @@ func capture() -> Dictionary:
 	var sites := []
 	for site in garden.sites.placed:
 		var row := _facility(site.storage, site.nutrition, site.tint, site.get("meal", ""),
-				site.get("plot", {}))
+				site.get("plot"))
 		row.id = site.id
 		row.at = _point(site.at)
 		row.lit = site.id == "campfire" and site.node.lit
@@ -81,6 +81,8 @@ func capture() -> Dictionary:
 		"culture": garden.crops.mill_culture,
 		"kiln": course.get_node("Kiln").firing_state(),
 		"fire": family.campfire.built, "lit": family.campfire.lit, "sites": sites,
+		"first_fire": {"physical": true, "introduced": family.first_fire.introduced,
+				"lit": family.first_fire.lit} if family.first_fire else {},
 		"installed": garden.installed.keys(),
 		"den": _facility(garden.storage, garden.nutrition, garden._tint, garden.meal_kind, garden.bed),
 		"gathered": race.gathered, "reserve": race._available(race.reserve),
@@ -133,6 +135,19 @@ func _valid_facility(row: Variant, sac: bool, dish: bool, bed: bool) -> bool:
 
 
 func valid(data: Dictionary) -> bool:
+	if data.has("first_fire"):
+		if not data.first_fire is Dictionary:
+			return false
+		var fire: Dictionary = data.first_fire
+		if not fire.is_empty() and (not fire.get("introduced") is bool or not fire.get("lit") is bool
+				or (fire.lit and not fire.introduced)):
+			return false
+		if fire.has("physical"):
+			if not fire.physical is bool or not fire.physical:
+				return false
+		elif not fire.is_empty() and (not _number(fire.get("wood"), 7) or fire.wood != int(fire.wood)
+				or (fire.introduced and fire.wood != 7)):
+			return false
 	if not _number(data.get("played", 0), 1.0e10) or not _number(data.get("saved_at", 0), 1.0e15):
 		return false
 	if data.get("version") == 2 and not data.has("world"):
@@ -264,6 +279,8 @@ func restore(data: Dictionary) -> void:
 	family.bowl_ready = data.bowl
 	garden.crops.mill_culture = data.get("culture", false)
 	family.campfire.restore(data.fire, data.lit)
+	if family.first_fire:
+		family.first_fire.load_progress(data.get("first_fire", {}), data.has("world"))
 	for id in data.installed:
 		garden.installed[id] = true
 	var den: Dictionary = data.den
@@ -294,6 +311,8 @@ func restore(data: Dictionary) -> void:
 		_storage(data.travel_cargo, family.outing.cargo)
 		for item in family.outing.cargo:
 			item.visible = true
+	# Infer discoveries only after every inventory, including travel cargo, is loaded.
+	garden.sites.restore_recipes()
 	family._warmed = data.warmed
 	family._introduced = data.introduced
 	family.foraging.restore(data.gathered, data.reserve, data.regrow, data.get("returning", false))

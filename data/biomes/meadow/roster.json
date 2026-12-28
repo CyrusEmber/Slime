@@ -1,0 +1,13 @@
+{
+  "trees": {
+    "white_oak": ["low_fork", "spreading", "windward"],
+    "apple": ["cup", "orchard", "leaning"],
+    "silver_birch": ["upright", "twin", "arching"]
+  },
+  "animals": {
+    "rabbit": ["rabbit"],
+    "red_fox": ["red_fox"],
+    "sika_deer": ["fawn", "adult"]
+  },
+  "monsters": {"bounce_mushroom": ["spotted"]}
+}

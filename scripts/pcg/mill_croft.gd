@@ -1,6 +1,7 @@
 extends Node3D
 
 const Kit := preload("res://scripts/pcg/valley_kit.gd")
+const ActorLOD := preload("res://scripts/ai/actor_lod.gd")
 const Guard := preload("res://scripts/pcg/croft_guard.gd")
 const Resident := preload("res://scripts/pcg/croft_resident.gd")
 const Mill := preload("res://scripts/pcg/valley_mill.gd")
@@ -71,9 +72,9 @@ func setup(island: Node3D) -> void:
 	add_child(guard)
 	guard.station(island.course.colony)
 	add_child(baker)
-	baker.open(island._material_library, guard, transform.affine_inverse() * Village.SHOPKEEPER)
+	baker.open(island._material_library, guard, transform.affine_inverse() * Village.SHOPKEEPER, island.world_load)
 	add_child(resident)
-	resident.setup(island._material_library)
+	resident.setup(island._material_library, false, island.world_load)
 	resident.position = TABLE
 	resident.threatened.connect(_flee)
 	encounter.attach(resident, Encounter.Kind.HUMAN, 1.41)
@@ -226,7 +227,8 @@ func _step_householder(delta: float, changed: bool) -> void:
 	_next_visit = maxf(0.0, _next_visit - delta)
 	var routine := not changed and reaction == Reaction.CALM and resident.ai.current == &"daily" \
 			and not _seen and not _can_watch() and not _can_talk() and guard.alarm <= 0
-	if resident.lod.begin(delta, to_global(_player_point), not routine):
+	# The pair share a visit and dialogue clock, even behind the mill.
+	if resident.lod.begin(delta, to_global(_player_point), not routine, null, ActorLOD.Mode.ACTIVE):
 		resident.lod.decide(resident.ai, delta)
 	else:
 		resident.ai.execute(delta)

@@ -1,9 +1,12 @@
 extends Node3D
 
 const Sounds := preload("res://data/GameAudio.tres")
+const Schedule := preload("res://scripts/activity/schedule.gd")
+const ActorLOD := preload("res://scripts/ai/actor_lod.gd")
 
 ## The gate faces the existing berry terrace. All paths are relative to the gate.
 const Architecture = preload("res://scripts/gen/outpost_architecture.gd")
+const NightRoute := preload("res://scripts/ai/night_route.gd")
 const LIGHT := Color("ffb761")
 var weather_cover: Array[AABB] = []
 var drip_edges: Array[PackedVector3Array] = []
@@ -23,18 +26,33 @@ const Brain := preload("res://scripts/ai/island_brain.gd")
 const Selector := preload("res://scripts/ai/utility_selector.gd")
 const Routine := preload("res://scripts/ai/human_routine.gd")
 const Encounter := preload("res://scripts/ai/encounter.gd")
+const PatrolRoutes := preload("res://scripts/ai/patrol_routes.gd")
 const RESIDENT_TREE := preload("res://scripts/ai/resident.tres")
 
 class Resident extends "res://scripts/slime_forms/impact_target.gd":
 	signal staggered
+	signal struck
 	# Survive three consecutive whips during the first attack windup.
 	const MAX_HEALTH := 7
 	var health: float = MAX_HEALTH
 	var rest := 0.0
+	var reaction := 0.0
+	var extra_clearance := 0
 	var brain: BTPlayer
 	var ai: Selector
-	var lod := preload("res://scripts/ai/actor_lod.gd").new()
+	var lod := ActorLOD.new()
 	var encounter := Encounter.new()
+	var skeleton: Skeleton3D
+	var feet: Array[int] = []
+
+	func surface_contacts(field: Node) -> void:
+		if not is_instance_valid(skeleton) or not skeleton.is_visible_in_tree():
+			return
+		for index in feet:
+			var ankle := skeleton.get_bone_global_rest(index).origin
+			var sole := Vector3(0.0, -ankle.y, 0.055)
+			var motion := skeleton.get_bone_global_pose(index) * skeleton.get_bone_global_rest(index).affine_inverse()
+			field.stamp(skeleton.to_global(motion * (ankle + sole)), 0.34 * global_basis.x.length())
 
 	func water_hit(amount: int, _direction: Vector3) -> void:
 		impact_hit(amount, _direction)
@@ -43,6 +61,7 @@ class Resident extends "res://scripts/slime_forms/impact_target.gd":
 		if rest > 0 or collision_layer == PhysicsLayers.NONE:
 			return
 		health = maxf(0.0, health - amount)
+		struck.emit()
 		if health == 0:
 			rest = 9.0
 			collision_layer = PhysicsLayers.NONE
@@ -71,7 +90,36 @@ var _inside := false
 var _grid := AStarGrid2D.new()
 # The croft and open-settlement guards share _person but use their own navigation.
 var _patrol_grid: AStarGrid2D
+var _direct := PatrolRoutes.new(_grid)
+var _patrol: PatrolRoutes
 var _doorways: Array[Dictionary] = []
+var prepared_camp: Camp
+var mount_contacts: Callable
+
+
+class Camp extends Architecture:
+	var plots := PackedVector3Array()
+
+	func _init(city: bool, detail: int, furniture: RefCounted = null) -> void:
+		super()
+		buildings.pool = furniture
+		_random.seed = detail
+		deck(DECK_CENTER, DECK_SIZE, city)
+		gate()
+		for side: float in [-1.0, 1.0]:
+			for row in 3:
+				var h := 3.6 if row == 1 else 2.25
+				_plot(Vector3(side * 6.45, 0, -3.4 - row * 3.9), h, row + (3 if side > 0 else 0))
+			_plot(Vector3(side * 2.45, 0, -11.2), 3.6 if side < 0 else 2.25, 6, side < 0 and not city)
+			if city:
+				_plot(Vector3(side * GATE_HOUSE_X, 0, -1.55), 4.2, 7)
+				_plot(Vector3(side * 2.45, 0, -7.7), 4.85, 8)
+		if city:
+			_plot(Vector3(0, 0, -9.5), 6.5, 9, true)
+
+	func _plot(at: Vector3, h: float, variant: int, tower := false) -> void:
+		plots.append(at)
+		house(at, h, variant, tower)
 
 
 static func footprint(origin: Vector3, gate_z: float) -> Rect2:
@@ -85,7 +133,7 @@ func setup(player: Node3D, settings: Dictionary, resources: Node3D, site: Dictio
 	_resources = resources
 	_settings = settings
 	global_position = site.gate
-	_build_camp(site.get("kind") == "city", site.get("seed", 0))
+	var kit := _build_camp(site.get("kind") == "city", site.get("seed", 0))
 	Sounds.hearth(self, _flame.position)
 	_arrow = Node3D.new()
 	_arrow.name = "FlyingArrow"
@@ -101,6 +149,17 @@ func setup(player: Node3D, settings: Dictionary, resources: Node3D, site: Dictio
 		_person(CLUB if side < 0 else BOW, [
 				Vector3(side * 4, 0, -8.7), Vector3(side * 4, 0, -1.6),
 				Vector3(side * 2.6, 0, -5), Vector3(side * 0.6, 0, -8.7)])
+	var quarters := kit.buildings.samples.filter(func(item): return item.asset == "bed")
+	for person in people:
+		var item: Dictionary = quarters[person.shift]
+		var bed := Transform3D(item.transform.basis.orthonormalized(), item.box.get_center())
+		# Beds lie across the back wall. The patrol grid stops outside the
+		# house footprint, then the private lane runs through the centre.
+		var door := bed.basis.x * -1.0
+		var rear := bed.origin.slide(Vector3.UP)
+		var porch := rear + door * 2.42
+		var pose := NightRoute.sleeping_pose(bed)
+		person.night = NightRoute.new(Transform3D.IDENTITY, [porch, rear + door * 0.87], pose)
 
 
 ## The preview and playable island share one architectural recipe, with physics only in play.
@@ -136,15 +195,15 @@ func _build_camp(city := false, detail := 0) -> Architecture:
 	var edge := floori((HALF_WIDTH - 0.6) / CELL)
 	var rear := ceili((BACK + 0.6) / CELL)
 	_patrol_grid = AStarGrid2D.new()
+	_direct = PatrolRoutes.new(_grid)
+	_patrol = PatrolRoutes.new(_patrol_grid)
 	for grid: AStarGrid2D in [_grid, _patrol_grid]:
 		grid.region = Rect2i(-edge, rear, 2 * edge + 1, -rear - 1)
 		grid.cell_size = Vector2.ONE * CELL
 		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 		grid.update()
-	var kit := Architecture.new()
-	kit._random.seed = detail
-	kit.deck(DECK_CENTER, DECK_SIZE, city)
-	kit.gate()
+	var kit := prepared_camp if prepared_camp else Camp.new(city, detail)
+	prepared_camp = null
 	_solid(DECK_CENTER, DECK_SIZE, &"wood")
 	_solid(Vector3(0, -0.12, 1.05), Vector3(2.3, 0.22, 1.3), &"wood")
 	if city:
@@ -161,15 +220,9 @@ func _build_camp(city := false, detail := 0) -> Architecture:
 		var span := HALF_WIDTH - 1.0
 		_solid(Vector3(side * (1 + span / 2), 0.63, 0), Vector3(span, 1.26, 0.22))
 		_solid(Vector3(side, 1.15, 0), Vector3(0.32, 2.3, 0.45))
-		for row in 3:
-			var h := 3.6 if row == 1 else 2.25
-			_house(kit, Vector3(side * 6.45, 0, -3.4 - row * 3.9), h, row + (3 if side > 0 else 0))
-		_house(kit, Vector3(side * 2.45, 0, -11.2), 3.6 if side < 0 else 2.25, 6, side < 0 and not city)
-		if city:
-			_house(kit, Vector3(side * Architecture.GATE_HOUSE_X, 0, -1.55), 4.2, 7)
-			_house(kit, Vector3(side * 2.45, 0, -7.7), 4.85, 8)
-	if city:
-		_house(kit, Vector3(0, 0, -9.5), 6.5, 9, true)
+	# Patrols skirt the plot. Only the shell and furniture block the player.
+	for plot in kit.plots:
+		_mark_cells(plot, Vector2(1.92, 2.3))
 	var hearth := Vector3(0, 0, -2.9)
 	_mark_cells(hearth, Vector2(0.72, 0.72))
 	_solid(hearth + Vector3.UP * 0.1, Vector3(0.72, 0.2, 0.72))
@@ -187,14 +240,20 @@ func _build_camp(city := false, detail := 0) -> Architecture:
 		var rooms := StaticBody3D.new()
 		rooms.collision_layer = PhysicsLayers.SOLID_WORLD
 		rooms.name = "BuildingCollision"
-		add_child(rooms)
-		for faces in kit.buildings.solid_chunks():
-			var shape := ConcavePolygonShape3D.new()
-			shape.backface_collision = true
-			shape.set_faces(faces)
-			var collider := CollisionShape3D.new()
-			collider.shape = shape
-			rooms.add_child(collider)
+		var chunks := kit.buildings.solid_chunks()
+		if mount_contacts.is_valid():
+			mount_contacts.call(rooms, Transform3D.IDENTITY, chunks)
+			mount_contacts = Callable()
+			add_child(rooms)
+		else:
+			add_child(rooms)
+			for faces in chunks:
+				var shape := ConcavePolygonShape3D.new()
+				shape.backface_collision = true
+				shape.set_faces(faces)
+				var collider := CollisionShape3D.new()
+				collider.shape = shape
+				rooms.add_child(collider)
 	for local in kit.weather_cover:
 		weather_cover.append(global_transform * local)
 	drip_edges.append_array(kit.drip_edges)
@@ -213,12 +272,6 @@ func _mark_cells(at: Vector3, size: Vector2, landing := false) -> void:
 				else:
 					_grid.set_point_solid(cell)
 					_patrol_grid.set_point_solid(cell)
-
-
-func _house(kit: Architecture, house: Vector3, h: float, variant: int, tower := false) -> void:
-	_mark_cells(house, Vector2(1.92, 2.3))
-	# Patrols skirt the plot. Only the cut shell and furniture block the player.
-	kit.house(house, h, variant, tower)
 
 
 ## The walled layout occupies some of the open village's patrol stops.
@@ -246,7 +299,7 @@ func _person(model: PackedScene, path: Array) -> void:
 	if _patrol_grid:
 		path = path.map(_patrol_stop)
 	var body := Resident.new()
-	body.collision_layer = PhysicsLayers.NONE
+	body.collision_layer = PhysicsLayers.TARGET
 	body.collision_mask = PhysicsLayers.NONE
 	body.monitoring = false
 	var hitbox := CollisionShape3D.new()
@@ -258,15 +311,50 @@ func _person(model: PackedScene, path: Array) -> void:
 	body.add_child(hitbox)
 	body.add_solid(hitbox, 5.0, &"metal")
 	body.set_meta(&"weapon_material", &"wood")
+	body.struck.connect(_struck.bind(body))
 	body.staggered.connect(func():
 		plans_available = true
 		Sounds.play_at(self, "stagger", body.global_position)
 	)
 	add_child(body)
 	body.position = path[0]
+	var sign := preload("res://scripts/overhead_text.gd").new()
+	body.add_child(sign)
+	sign.position.y = 2.14
+	sign.font_size = 64
+	sign.pixel_size = 0.005
+	sign.modulate = LIGHT
+	sign.text = "!"
+	sign.hide()
+	body.encounter.attach(body, Encounter.Kind.HUMAN, 1.22)
+	body.lod.identity = hash(["patrol", path])
+	body.add_child(body.lod)
+	body.brain = Brain.attach(body, RESIDENT_TREE, self)
+	var person := {"body": body, "anim": null, "bow": model == BOW, "path": path, "index": 1, "sign": sign,
+			"contact": null, "shown_health": 0, "shift": people.size(), "duty": &"patrol",
+			"state": "patrol", "wait": people.size() * 0.8, "route": [], "laps": 0}
+	body.brain.blackboard.set_var(&"person", person)
+	people.append(person)
+	var scheduler: Node = _resources.terrain.get_node_or_null("WorldLoad") if _resources.terrain else null
+	if scheduler:
+		scheduler.queue_actor(body, _mount_guard.bind(person, model))
+	else:
+		_mount_guard(person, model)
+
+
+func _mount_guard(person: Dictionary, model: PackedScene) -> void:
+	var body: Resident = person.body
 	var visual := model.instantiate() as Node3D
 	body.add_child(visual)
+	# Croft and outpost patrols can mount after the initial weather pass.
+	preload("res://scripts/environment/survival_finish.gd").mark(body, "armor_cloth")
 	var contact := Contact.new(visual, model == BOW)
+	body.skeleton = contact.skeleton
+	for bone in ["Foot.L", "Foot.R"]:
+		var index := body.skeleton.find_bone(bone)
+		if index >= 0:
+			body.feet.append(index)
+	body.add_to_group(&"surface_walkers")
 	if contact.arrow_mesh != null and _arrow.get_child_count() == 0:
 		var shaft := MeshInstance3D.new()
 		shaft.mesh = contact.arrow_mesh
@@ -277,23 +365,16 @@ func _person(model: PackedScene, path: Array) -> void:
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	for clip in [&"Walk", &"Run"]:
 		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-	var sign := Label3D.new()
-	body.add_child(sign)
-	sign.position.y = 2.14
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign.font_size = 64
-	sign.pixel_size = 0.005
-	sign.modulate = LIGHT
-	sign.text = "!"
-	sign.hide()
-	body.encounter.attach(body, Encounter.Kind.HUMAN, 1.22)
-	body.add_child(body.lod)
-	body.brain = Brain.attach(body, RESIDENT_TREE, self)
-	var person := {"body": body, "anim": player, "bow": model == BOW, "path": path, "index": 1, "sign": sign,
-			"contact": contact, "shown_health": 0, "shift": people.size(), "duty": &"patrol",
-			"state": "patrol", "wait": people.size() * 0.8, "route": [], "laps": 0}
-	body.brain.blackboard.set_var(&"person", person)
-	people.append(person)
+	person.anim = player
+	person.contact = contact
+	var route: NightRoute = person.get("night")
+	if route and route.asleep:
+		visual.transform = body.transform.affine_inverse() * route.bed
+
+
+func _stop(person: Dictionary) -> void:
+	if person.anim:
+		person.anim.stop()
 
 
 func _physics_process(delta: float) -> void:
@@ -309,32 +390,70 @@ func _physics_process(delta: float) -> void:
 	_update_people(delta)
 
 
+func _struck(body: Resident) -> void:
+	# A sentry hit beyond the gate can react without extending the combat zone.
+	if not _inside or not _on_duty(body):
+		body.reaction = _settings.calm_s
+
+
+func _duty(hour: float, shift: int) -> StringName:
+	return Routine.duty(hour, shift, people.size())
+
+
 func _update_people(delta: float) -> void:
 	_cooldown = maxf(0, _cooldown - delta)
 	var hour := 9.0
 	if _resources.terrain and _resources.terrain.weather:
 		hour = _resources.terrain.weather.hour()
+	var view := Schedule.capture(get_viewport())
+	var visitors: Encounter.Observers = people[0].body.encounter.begin_batch() if people.size() > 1 else null
 	for person in people:
-		person.duty = Routine.duty(hour, person.shift, people.size())
+		person.duty = _duty(hour, person.shift)
 		var body: Resident = person.body
 		if not body.can_process():
 			continue
-		body.collision_layer = PhysicsLayers.TARGET if body.rest <= 0 and _inside and _on_duty(body) else PhysicsLayers.NONE
+		var route: NightRoute = person.get("night")
+		var indoors := route != null and route.along > 0
+		var layer := PhysicsLayers.TARGET if body.rest <= 0 else PhysicsLayers.NONE
+		if body.collision_layer != layer:
+			body.collision_layer = layer
+		body.reaction = maxf(0.0, body.reaction - delta)
 		var before := body.global_position
-		body.encounter.visible = body.rest <= 0.0
+		body.encounter.visible = body.rest <= 0.0 and not indoors
 		var routine: bool = not _inside and body.rest <= 0.0 and person.state == "patrol" \
 				and _caster != person and body.recoil.is_zero_approx() and not _patrol_interrupted()
-		var decide := body.lod.begin(delta, _center, not routine)
-		body.encounter.sense(delta, body.encounter.visible and can_watch(person), not body.lod.near)
+		var patrol: bool = person.duty == &"patrol" and body.ai.current == &"Patrol"
+		var pause := patrol and not indoors and body.reaction <= 0 and not body.encounter.interested()
+		var mode := ActorLOD.Mode.PAUSABLE if pause else ActorLOD.Mode.ACTIVE
+		var decide := body.lod.begin(delta, _center, not routine, view, mode)
+		body.encounter.sense(delta, body.encounter.visible and can_watch(person), not body.lod.near, visitors)
 		var anim: AnimationPlayer = person.anim
 		var manual := body.lod.pose_interval > 0.0
-		if manual != (anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL):
+		if anim and manual != (anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL):
 			anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if manual \
 					else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
-		var changed: bool = body.encounter.interested() or body.ai.current not in [&"Patrol", &"Break"] \
-				or (body.ai.current == &"Break") != (person.duty != &"patrol")
-		body.lod.tick_tree(body.brain, body.ai, delta, decide or changed)
-		if manual and body.lod.pose_due:
+		if body.lod.level == Schedule.Level.DORMANT and not body.encounter.interested():
+			body.walk_velocity = Vector3.ZERO
+			continue
+		var on_patrol: bool = person.duty == &"patrol"
+		var expected := &"Patrol" if on_patrol else &"Break"
+		var changed := body.ai.current != expected or body.encounter.interested()
+		if indoors and (_inside or body.reaction > 0 or person.duty != &"rest") and body.rest <= 0:
+			_walk_to_bed(person, route, delta, false)
+		elif body.reaction > 0 and not (_inside and _on_duty(body)) \
+				and body.rest <= 0 and person.state == "patrol":
+			_stop(person)
+			person.sign.text = "!  " + body.health_text(body.health, Resident.MAX_HEALTH)
+			person.sign.show()
+			_face(person, to_local(_center) - body.position, delta)
+		else:
+			# Outside an alarm, an uninjured patrol with no visitor or break
+			# has only one eligible leaf. Respect live edits to its score.
+			if decide and routine and on_patrol and not changed and body.ai.selected:
+				var score: float = body.ai.selected.score.call()
+				body.ai.reuse_once = score > 0.0 and is_finite(score)
+			body.lod.tick_tree(body.brain, body.ai, delta, decide or changed)
+		if anim and manual and body.lod.pose_due:
 			anim.advance(body.lod.pose_delta)
 		body.walk_velocity = (body.global_position - before) / delta
 	if _inside and _resources.outing != null and _resources.outing.adult != null:
@@ -444,8 +563,11 @@ func recover(person: Dictionary, delta: float) -> void:
 	var body: Resident = person.body
 	if person.state != "rest":
 		person.state = "rest"
-		person.anim.stop()
+		_stop(person)
 		person.erase("target")
+		body.pose_hurtbox(false)
+		if person.anim:
+			person.anim.get_parent().transform = Transform3D.IDENTITY
 		body.scale = Vector3.ONE * 0.65
 		person.sign.show()
 		person.sign.text = "..."
@@ -458,10 +580,12 @@ func recover(person: Dictionary, delta: float) -> void:
 
 
 func sees_player(person: Dictionary) -> bool:
+	if not _inside:
+		return false
 	var body: Resident = person.body
 	var eye := body.global_position + Vector3.UP * 1.22
 	var radius := float(_settings.leave_m if person.state == "alert" else _settings.notice_m)
-	if not _inside or not _on_duty(body) or eye.distance_squared_to(_center) > radius * radius:
+	if not _on_duty(body) or eye.distance_squared_to(_center) > radius * radius:
 		return false
 	var query := PhysicsRayQueryParameters3D.create(eye, _center, PhysicsLayers.WORLD)
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
@@ -508,13 +632,15 @@ func alert(person: Dictionary, delta: float) -> void:
 		return
 	if distance > reach:
 		if flank.is_finite():
-			person.anim.stop()
+			_stop(person)
 			_face(person, global_basis.inverse() * offset, delta)
 		else:
 			_move(person, target, RUN_SPEED, delta)
 		return
 	_face(person, global_basis.inverse() * offset, delta)
 	var anim: AnimationPlayer = person.anim
+	if not anim:
+		return
 	if _caster.is_empty() and _cooldown <= 0:
 		_caster = person
 		_aim = _center
@@ -534,7 +660,7 @@ func rejoin(person: Dictionary, delta: float) -> void:
 	if person.state == "alert":
 		person.state = "return"
 		person.erase("target")
-		person.anim.stop()
+		_stop(person)
 		person.wait = _settings.calm_s if _inside else 0.0
 	walk_route(person, delta)
 
@@ -543,10 +669,44 @@ func can_pause(person: Dictionary) -> bool:
 	return not _inside and person.state == "patrol" and _caster != person
 
 
-func take_break(person: Dictionary) -> void:
-	person.anim.stop()
-	person.sign.text = tr("Meal break") if person.duty == &"meal" else tr("Zzz")
-	person.sign.show()
+func take_break(person: Dictionary, delta: float) -> void:
+	if person.duty == &"meal":
+		_stop(person)
+		person.sign.text = tr("Meal break")
+		person.sign.show()
+		return
+	var route: NightRoute = person.get("night")
+	if not route:
+		walk_route(person, delta)
+		return
+	var body: Resident = person.body
+	var porch := route.lane.get_point_position(0)
+	if route.along == 0.0 and body.position.distance_to(porch) > 0.06:
+		person.sign.hide()
+		if body.position.z >= 0:
+			_step(person, Vector3(0, 0, -0.75), 1.38, delta)
+		else:
+			_move(person, porch, 1.38, delta)
+		return
+	_walk_to_bed(person, route, delta, true)
+
+
+func _walk_to_bed(person: Dictionary, route: NightRoute, delta: float, retiring: bool) -> void:
+	var body: Resident = person.body
+	route.advance(body, delta, retiring, RUN_SPEED if _inside or _patrol_interrupted() else 1.38)
+	body.set_solid(not route.asleep)
+	body.encounter.visible = not route.asleep
+	body.pose_hurtbox(route.asleep, route.bed)
+	if person.anim:
+		var visual: Node3D = person.anim.get_parent()
+		visual.transform = body.transform.affine_inverse() * route.bed if route.asleep else Transform3D.IDENTITY
+	person.sign.visible = route.asleep
+	if route.asleep:
+		_stop(person)
+		person.sign.text = tr("Zzz")
+	elif person.anim and person.anim.current_animation != &"Walk":
+		person.anim.play(&"Walk")
+	person.erase("target")
 
 
 func can_watch(person: Dictionary) -> bool:
@@ -576,7 +736,7 @@ func walk_route(person: Dictionary, delta: float) -> void:
 	else:
 		_move(person, goal, speed, delta)
 	if body.position.is_equal_approx(goal):
-		person.anim.stop()
+		_stop(person)
 		person.erase("target")
 		person.index = (person.index + 1) % person.path.size()
 		person.wait = 0.6
@@ -591,14 +751,25 @@ func _cell(point: Vector3) -> Vector2i:
 			_grid.region.position, _grid.region.end - Vector2i.ONE)
 
 
+func set_passage(cell: Vector2i, open: bool) -> void:
+	_direct.set_blocked(cell, not open)
+	if _patrol:
+		_patrol.set_blocked(cell, not open)
+
+
 func _move(person: Dictionary, goal: Vector3, speed: float, delta: float) -> void:
 	var body: Resident = person.body
 	goal.y = 0
 	var target := _cell(goal)
-	if not person.has("target") or target != person.target:
+	var routes := _patrol if _patrol and person.state != "alert" else _direct
+	if not person.has("target") or target != person.target or person.get("planner") != routes \
+			or person.plan_version != routes.version or person.clearance != body.extra_clearance:
 		person.target = target
-		var grid := _patrol_grid if _patrol_grid and person.state != "alert" else _grid
-		person.route = grid.get_id_path(_cell(body.position), target, true)
+		person.planner = routes
+		person.plan_version = routes.version
+		person.clearance = body.extra_clearance
+		person.route = routes.path(_cell(body.position), target, body.extra_clearance)
+		person.arrives = not person.route.is_empty() and person.route.back() == target
 		if not person.route.is_empty():
 			person.route.pop_front()
 	var waypoint := goal
@@ -607,8 +778,9 @@ func _move(person: Dictionary, goal: Vector3, speed: float, delta: float) -> voi
 		waypoint = Vector3(pos.x, 0, pos.y)
 		if body.position.distance_to(waypoint) <= speed * delta:
 			person.route.pop_front()
-	elif _grid.is_point_solid(target):
-		person.anim.pause()
+	elif not person.arrives or _grid.is_point_solid(target):
+		if person.anim:
+			person.anim.pause()
 		return
 	_step(person, waypoint, speed, delta)
 
@@ -622,7 +794,7 @@ func _step(person: Dictionary, goal: Vector3, speed: float, delta: float) -> voi
 	body.position = body.position.move_toward(goal, speed * delta)
 	var clip := &"Run" if speed == RUN_SPEED else &"Walk"
 	var anim: AnimationPlayer = person.anim
-	if anim.current_animation != clip or not anim.is_playing():
+	if anim and (anim.current_animation != clip or not anim.is_playing()):
 		anim.play(clip, 0.1)
 
 
