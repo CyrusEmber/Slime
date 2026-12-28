@@ -13,6 +13,7 @@
 - Before visible edits follow [visual rules](docs/ai/visual.md). Models use their own capture procedure.
 - New or changed UI and player-facing text must support [live Chinese/English switching](docs/design/localization.md).
 - Godot runs → [Windows](docs/ai/windows.md). Keep checks hidden. Ask before opening visible windows.
+- Gameplay sampling → Prefer headless checks for density, distribution, pathfinding and AI. For movement and encounters use 640×360 at minimum quality by default. Check pickup readability and animal visibility at 1280×720 on low. Use 4K at production quality for art, material and lighting acceptance. Keep physics precision, simulation rate, camera FOV and generation rules unchanged. Existing test and capture contracts retain their required resolution.
 
 ## Changes
 
@@ -25,4 +26,4 @@
 
 - Keep exactly two generated scenes, `scenes/pcg_test.tscn` and `scenes/play_test.tscn`. Change `data/entries.json`, presets and generators. Never edit scene nodes by hand or add subscenes.
 - Never hand-place objects to fix a shot. Keep palette hue groups fixed. Vary lightness and saturation.
-- Preserve behavioral thresholds and resolution. Failed assertions must make the command fail. Follow local conventions and the [GDScript style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html).
+- Preserve behavioral thresholds and required verification resolutions. Failed assertions must make the command fail. Follow local conventions and the [GDScript style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html).

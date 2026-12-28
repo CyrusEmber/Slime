@@ -34,6 +34,11 @@ class PerformanceTest(unittest.TestCase):
         env, metrics = perf.parse("game", HEADER + line + "PASS_VISIT=true", "")
         self.assertEqual(env[2], [1920, 1080])
         self.assertEqual(list(metrics.values()), [21, 25, 31, 10])
+        usage = "VRAM peak_mib=2800.5 texture_mib=1900 buffer_mib=600\n"
+        _, current = perf.parse("game", HEADER + line + usage + "PASS_VISIT=true", "")
+        self.assertEqual(current["显存峰值 MiB"], 2800.5)
+        self.assertEqual(perf.increase(current, metrics), 0)
+        self.assertAlmostEqual(perf.increase(dict(current, **{"显存峰值 MiB": 3080.55}), current), .1)
         with self.assertRaises(ValueError):
             perf.parse("valley", HEADER + line + "PASS_VISIT=true", "")
         with self.assertRaises(ValueError):
@@ -68,6 +73,184 @@ class PerformanceTest(unittest.TestCase):
         world = "WORLD build_ms=400 first_ms=900 memory_mb=210 growth_mb=-3.2\nPASS_VISIT=true"
         _, values = perf.parse("world", HEADER + world, "")
         self.assertEqual(values["内存变化 MiB"], -3.2)
+
+    def test_gpu_route_requires_each_view_and_timing(self):
+        log = HEADER.replace("1920, 1080", "3840, 2160") + "".join(
+            f"GPU_ROUTE {site} frames=120 mean=12 p95=15 water=1.3 depth=2.5 opaque=3\n"
+            for site in ("spawn", "edge", "dense")) + "PASS_GPU_ROUTE=true\n"
+        _, metrics = perf.parse("gpu", log, "")
+        self.assertEqual(len(metrics), 15)
+        self.assertEqual(metrics["林缘 深度预通道"], 2.5)
+        self.assertEqual(metrics["密林 水体"], 1.3)
+        for before, after in [("3840", "1920"), ("dense", "edge"), ("120", "119"),
+                              ("water=1.3", "water=0"), ("depth=2.5", ""), ("true", "false")]:
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                perf.parse("gpu", log.replace(before, after, 1), "")
+
+    def test_check_retests_and_keeps_the_baseline(self):
+        self.run_fixture(1, [10]*3, True)
+        for number, times, ok in [(2, [11]*3, True), (3, [13]*3 + [10]*3, True),
+                                  (4, [13]*3 + [12]*3, False)]:
+            folder = self.root / perf.HISTORY / str(number)
+            folder.mkdir(parents=True)
+            with patch.object(perf, "capture", side_effect=[(ENV, {"frame": t}) for t in times]) as capture:
+                self.assertEqual(perf.record("game", folder, {"commit": "a"*40}, False, check=True), ok)
+                self.assertEqual(capture.call_count, len(times))
+            row = perf.history(self.root)[-1]
+            self.assertEqual(row["reference"], "1")
+            self.assertEqual("check_failure" in row, not ok)
+        self.assertIn("frame", row["check_failure"])
+        self.assertEqual(row["values"]["frame"], 12)
+        self.assertEqual(row["initial"][0]["frame"], 13)
+        self.assertEqual(len(list((self.root / perf.BASELINES).glob("*/*.result.json"))), 1)
+
+    def test_gpu_baseline_rejects_mid_run_edits(self):
+        folder = self.root / perf.HISTORY / "1"
+        folder.mkdir(parents=True)
+        with patch.object(perf, "gpu_inputs", side_effect=[{"shader": 1}, {"shader": 2}]), \
+                patch.object(perf, "capture", return_value=(ENV, {"frame": 10})) as capture:
+            self.assertFalse(perf.record("gpu", folder, {}, True))
+        self.assertEqual(capture.call_count, 1)
+        self.assertIn("shader", perf.history(self.root)[0]["error"])
+        self.assertFalse((self.root / perf.BASELINES).exists())
+
+    def test_faster_total_does_not_hide_a_pass_regression(self):
+        base = {"林缘 GPU 均值": 16, "林缘 深度预通道": 3.5}
+        changed = {"林缘 GPU 均值": 15, "林缘 深度预通道": 4.2}
+        with patch.object(perf, "gpu_inputs", return_value={}), \
+                patch.object(perf, "capture", side_effect=[(ENV, base)]*3 + [(ENV, changed)]*6):
+            for index in (1, 2):
+                folder = self.root / perf.HISTORY / str(index)
+                folder.mkdir(parents=True)
+                passed = perf.record("gpu", folder, {"commit": "a"*40}, index == 1, check=index == 2)
+                self.assertEqual(passed, index == 1)
+        failure = perf.history(self.root)[-1]["check_failure"]
+        self.assertIn("林缘 深度预通道", failure)
+        self.assertNotIn("GPU 均值", failure)
+
+    def test_strict_check_tightens_only_confirmed_metrics(self):
+        def run(index, first, second=None, baseline=False):
+            folder = self.root / perf.HISTORY / str(index)
+            folder.mkdir(parents=True)
+            runs = [(ENV, first)] * 3
+            if second:
+                runs += [(ENV, second)] * 3
+            with patch.object(perf, "capture", side_effect=runs) as capture:
+                ok = perf.record("game", folder, {"commit": "a"*40}, baseline, check=not baseline)
+                self.assertEqual(capture.call_count, len(runs))
+            return ok, perf.history(self.root)[-1]
+
+        old = {"frame": 100, "depth": 100, "other": 100}
+        _, base = run(1, old, baseline=True)
+        self.assertTrue(run(2, dict(old, frame=95))[0])
+        ok, row = run(3, dict(old, frame=89, depth=90), dict(old, frame=91, depth=97, other=105))
+        self.assertTrue(ok)
+        self.assertEqual(row["tightened"], {"frame": 91})
+        self.assertEqual(perf.active_limits(base)[1], dict(old, frame=91))
+        ok, row = run(4, dict(old, frame=102, depth=85), dict(old, frame=102, depth=85))
+        self.assertFalse(ok)
+        self.assertEqual(row["limits"]["frame"], 91)
+        self.assertNotIn("tightened", row)
+        self.assertEqual(perf.active_limits(base)[1], dict(old, frame=91))
+        self.assertEqual(perf.history(self.root)[0]["values"], old)
+
+    def test_same_hardware_different_computer(self):
+        with patch.object(perf, "machine_key", return_value="first"):
+            self.run_fixture(1, [10]*3, True)
+        with patch.object(perf, "machine_key", return_value="second"):
+            folder = self.root / perf.HISTORY / "2"
+            folder.mkdir(parents=True)
+            with patch.object(perf, "capture", return_value=(ENV, {"frame": 10})):
+                self.assertFalse(perf.record("game", folder, {}, False, check=True))
+            self.run_fixture(3, [20]*3, True)
+        with patch.object(perf, "machine_key", return_value="first"):
+            self.run_fixture(4, [10]*3)
+        self.assertEqual(perf.history(self.root)[-1]["reference"], "1")
+
+    def test_affected_cases(self):
+        for path, cases in [
+                ("docs/performance/README.md", ()), ("scripts/ai/actor_lod.gd", ("ai",)),
+                ("scripts/pcg/croft_guard.gd", ("ai",)), ("scripts/environment/crest_host.gd", ("water", "buoyancy")),
+                ("assets/shaders/environment/crest_fields.glsl", ("water", "buoyancy")),
+                ("scripts/pcg/forest_hlod.gd", ("valley", "gpu")),
+                ("scripts/gen/world.gd", ("game", "world")), ("project.godot", perf.CASES),
+                ("docs/performance/baselines/1/ai.result.json", perf.CASES)]:
+            self.assertEqual(perf.affected_cases([path]), cases, path)
+        self.assertEqual(perf.affected_cases(["scripts/ai/test.gd", "scripts/render/a.gd"]), ("valley", "ai", "gpu"))
+
+    def test_cache_tracks_runtime_engine_and_reference_but_ignores_docs(self):
+        exe = self.root / "godot.exe"
+        exe.write_bytes(b"test")
+        with patch.object(perf.godot_process, "game_executable", return_value=str(exe)), \
+                patch.object(perf, "git") as git:
+            git.return_value = "blob 1\tscripts/ai/a.gd\0"
+            key = perf.cache_key("tree")
+            self.assertTrue(key)
+            git.return_value += "blob 2\tdocs/notes.md\0"
+            self.assertEqual(perf.cache_key("tree"), key)
+            git.return_value += "blob 3\tdocs/performance/baselines/1/ai.result.json\0"
+            self.assertNotEqual(perf.cache_key("tree"), key)
+            git.return_value = "blob 4\tscripts/ai/a.gd\0"
+            self.assertNotEqual(perf.cache_key("tree"), key)
+            git.return_value = "blob 1\tscripts/ai/a.gd\0"
+            exe.write_bytes(b"rebuilt")
+            self.assertNotEqual(perf.cache_key("tree"), key)
+
+    def test_auto_reuses_only_matching_successful_checks(self):
+        self.run_fixture(1, [10]*3, True, case="ai")
+        with patch("sys.argv", ["performance.py", "auto", "--commit-check"]), \
+                patch.object(perf, "git", return_value="scripts/ai/a.gd"), \
+                patch.object(perf, "staged_tree", return_value="tree"), \
+                patch.object(perf, "cache_key", return_value="first") as key, \
+                patch.object(perf, "capture", return_value=(ENV, {"frame": 9})) as capture:
+            self.assertEqual(perf.main(), 0)
+            self.assertEqual(capture.call_count, 6)
+            self.assertEqual(perf.main(), 0)
+            self.assertEqual(capture.call_count, 6)
+            key.return_value = "second"
+            capture.return_value = (ENV, {"frame": 12})
+            self.assertEqual(perf.main(), 1)
+            self.assertEqual(perf.main(), 1)
+            self.assertEqual(capture.call_count, 18)
+
+    def test_commit_runs_every_case_and_only_tightens_after_full_success(self):
+        self.assertEqual(set(perf.CASES), {"game", "valley", "shore", "world", "water", "buoyancy", "ai", "gpu"})
+        for succeeds in (False, True):
+            calls = []
+
+            def run(case, folder, meta, baseline, check, pending):
+                self.assertTrue(check)
+                self.assertFalse(baseline)
+                self.assertEqual(meta["tree"], "tree")
+                calls.append(case)
+                if case == "game":
+                    pending.append(({"case": case}, "limits"))
+                return succeeds or case != "shore"
+
+            with patch("sys.argv", ["performance.py", "all", "--commit-check"]), \
+                    patch.object(perf, "git", return_value="head"), \
+                    patch.object(perf, "cache_key", return_value="key"), \
+                    patch.object(perf, "staged_tree", return_value="tree"), \
+                    patch.object(perf, "record", side_effect=run), patch.object(perf, "save_limits") as save:
+                self.assertEqual(perf.main(), int(not succeeds))
+                self.assertEqual(calls, list(perf.CASES))
+                self.assertEqual(save.call_count, int(succeeds))
+
+    def test_staged_check_rejects_worktree_only_inputs(self):
+        for outputs in [("tools/profile_ai_lod.gd", ""), ("", "assets/extra.tres")]:
+            with patch.object(perf, "git", side_effect=outputs), self.assertRaises(SystemExit):
+                perf.staged_tree()
+
+    def test_check_rejects_unmatched_hardware_and_partial_retest(self):
+        self.run_fixture(1, [10]*3, True)
+        for number, runs in [(2, [(ENV + ["other"], {"frame": 10})]*3),
+                             (3, [(ENV, {"frame": 14})]*3 + [(ENV, {"other": 1})]*3)]:
+            folder = self.root / perf.HISTORY / str(number)
+            folder.mkdir(parents=True)
+            with patch.object(perf, "capture", side_effect=runs):
+                self.assertFalse(perf.record("game", folder, {}, False, check=True))
+        self.assertIn("No matching baseline", perf.history(self.root)[1]["check_failure"])
+        self.assertIn("metrics changed", perf.history(self.root)[2]["error"])
 
     def test_water_reports(self):
         report = self.root / "sample.json"

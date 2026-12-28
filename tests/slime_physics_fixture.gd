@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/batch_case.gd"
 
 const WaterForm := preload("res://scripts/slime_forms/water.gd")
 const Profiles := preload("res://scripts/slime_forms/profile.gd")

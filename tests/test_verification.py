@@ -1,3 +1,4 @@
+import ast
 import contextlib
 import io
 import json
@@ -16,10 +17,256 @@ import generate_entries
 
 
 class VerificationTests(unittest.TestCase):
+    def test_batch_preserves_failure_and_following_success(self):
+        output = (b"PASS_first=false\r\r\nSLIME_CASE test_a 0 30\r\r\n"
+                  b"SLIME_CASE test_b 1 20\n"
+                  b"SCRIPT ERROR: fixture\nSLIME_CASE test_c 0 42\n"
+                  b"PASS_last=true\nSLIME_CASE test_d 0 12\n")
+        with patch.object(run.godot_process, "run", return_value=subprocess.CompletedProcess([], 0, output)):
+            results = run.run_batch("mock", ["a", "test_b", "c", "d"])
+        self.assertEqual([result[0] for result, _ in results], [False, False, False, True])
+        self.assertEqual(results[-1], ((True, "PASS_last=true", ""), 0.012))
+
+    def test_batch_missing_result_recovers_remaining_case(self):
+        for code in (0, 1):
+            log = io.StringIO()
+            with patch.object(sys, "argv", ["run.py", "a", "b", "c"]), \
+                    patch.object(run, "batch_kind", return_value="default"), \
+                    patch.object(run, "godot_bin", return_value="mock"), \
+                    patch.object(run.godot_process, "run", return_value=subprocess.CompletedProcess(
+                        [], code, b"SLIME_CASE test_a 0 50\n")), \
+                    patch.object(run, "run_one", return_value=(True, "", "")) as single, \
+                    contextlib.redirect_stdout(log):
+                self.assertEqual(run.main(), 1)
+            single.assert_called_once_with("mock", "c", ())
+            self.assertIn("FAIL b", log.getvalue())
+            self.assertIn("SUMMARY 2/3", log.getvalue())
+
+    def test_batch_rejects_incomplete_or_invalid_protocol(self):
+        for code, output in [(0, b"SLIME_CASE test_b 0 1\n"),
+                             (1, b"SLIME_CASE test_a 0 1\nSLIME_CASE test_b 0 1\n"),
+                             (0, b"SLIME_CASE test_a 0 1\nSLIME_CASE test_b 0 1\nSHADER ERROR: broken\n")]:
+            with patch.object(run.godot_process, "run", return_value=subprocess.CompletedProcess([], code, output)):
+                self.assertFalse(run.run_batch("mock", ["a", "b"])[-1][0][0])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows verification batches")
+    def test_batch_selection_preserves_named_order_and_isolation(self):
+        names = ["form_data", "test_lab_stone", "world_load", "valley_play", "playground_folding", "presets"]
+        self.assertEqual(list(run.groups(names, False)), [names[:2], *[[n] for n in names[2:]]])
+        self.assertEqual(list(run.groups(names, True))[0], names[:2] + ["presets"])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows verification batches")
+    def test_fixed_clock_never_leaks_to_realtime_audio(self):
+        names = ["bounce", "movement", "phase_one_stone_visual", "impact_audio", "water_entry", "form_data"]
+        self.assertEqual(list(run.groups(names, False)),
+                         [names[:3], ["impact_audio"], ["water_entry"], ["form_data"]])
+        self.assertEqual(run.timing_args("test_impact_audio"), [])
+        self.assertEqual(run.timing_args("test_movement"), ["--fixed-fps", "60"])
+
+    def test_fixed_clock_standalone_scenes_keep_process_isolation(self):
+        for name in run.FIXED_STANDALONE:
+            with self.subTest(name=name):
+                self.assertTrue((run.TESTS / f"test_{name}.gd").is_file())
+                self.assertEqual(run.batch_kind(name), "standalone")
+                self.assertEqual(run.timing_args("test_" + name), ["--fixed-fps", "60"])
+        for name in ("buoyancy", "chapel", "depths_encounters", "head_contact",
+                     "islet", "phase_two_inventory", "weather_wind"):
+            self.assertIn(name, run.FIXED_STANDALONE)
+
+    def test_wall_clock_checks_keep_default_timing(self):
+        for name in ("body_audio", "shore_rest", "xpbd_player", "activity_runtime", "activity_stream"):
+            self.assertEqual(run.timing_args("test_" + name), [], name)
+
+    def test_full_schedule_keeps_every_case_and_bounds_batches(self):
+        names = sorted(path.stem for path in run.TESTS.glob("test_*.gd"))
+        batches = list(run.groups(names, True))
+        self.assertEqual(sorted(name for batch in batches for name in batch), names)
+        for batch in batches:
+            self.assertLessEqual(len(batch), run.BATCH_SIZE)
+            self.assertEqual(len({run.batch_kind(name) for name in batch}), 1)
+            self.assertEqual(len({tuple(run.timing_args(name)) for name in batch}), 1)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows verification batches")
+    def test_gameplay_probes_are_adjacent_only_in_full_schedule(self):
+        names = ["ground_motion", "wildlife", "fire_form", "test_background_simulation",
+                 "world_surface_play", "world_load", "action_audio", "language"]
+        self.assertEqual(list(run.groups(names, False)), [names[:5], *[[n] for n in names[5:]]])
+        full = list(run.groups(names, True))
+        self.assertEqual(full[0], [names[i] for i in (1, 3, 4, 2, 0)])
+        self.assertEqual(run.timing_args("test_wildlife"), ["--fixed-fps", "60"])
+        self.assertEqual(run.timing_args("test_action_audio"), [])
+
+    def test_mesh_allocation_errors_fail_even_with_zero_exit(self):
+        for error in (b"ERROR: Initializing already initialized RID",
+                      b"ERROR: Attempting to initialize the wrong RID",
+                      b"ERROR: Attempting to use an uninitialized RID",
+                      b'ERROR: Parameter "mem" is null.\n   at: RID_Alloc<struct RendererDummy::DummyMesh,0>'):
+            ok, _, detail = run.assess(error + b"\nPASS_result=true\n", 0)
+            self.assertFalse(ok)
+            self.assertIn("RID", detail)
+
+    def test_invalid_instance_buffer_fails_even_with_zero_exit(self):
+        output = b"ERROR: Cannot set a buffer on a Multimesh that is a different size\nPASS_survey=true\n"
+        ok, _, detail = run.assess(output, 0)
+        self.assertFalse(ok)
+        self.assertIn("Multimesh", detail)
+
+    def test_gameplay_setup_cost_does_not_hide_individual_results(self):
+        output = (b"PLAY_SETUP 1 ms=1500 reused_cells=0\r\r\n"
+                  b"SLIME_CASE test_wildlife 0 1800\n"
+                  b"PASS_survey=false\nPLAY_TIME ticks=5 active_us=480000 free_us=120000\r\r\n"
+                  b"SLIME_CASE test_world_surface_play 1 300\nPLAY_SETUP 2 ms=1100 reused_cells=49\n"
+                  b"PLAY_TIME ticks=20 active_us=250000 free_us=100000\nSLIME_CASE test_ground_motion 0 1450\n")
+        log = io.StringIO()
+        with patch.object(run.godot_process, "run", return_value=subprocess.CompletedProcess([], 0, output)), \
+                contextlib.redirect_stdout(log):
+            results = run.run_batch("mock", ["wildlife", "world_surface_play", "ground_motion"])
+        self.assertEqual([result[0] for result, _ in results], [True, False, True])
+        self.assertIn("2 scene builds in 2.60s, 49 vegetation cells reused", log.getvalue())
+        self.assertIn("first 1.50s, subsequent average 1.10s", log.getvalue())
+        self.assertIn("25 physics ticks in 0.73s, teardown 0.22s", log.getvalue())
+
+    def test_gameplay_cache_is_private_and_removed_on_timeout(self):
+        folders = []
+
+        def execute(command, *_args, **_kwargs):
+            folder = Path(next(arg.split("=", 1)[1] for arg in command if arg.startswith("--play-cache=")))
+            self.assertEqual(folder.parent, run.ROOT / "temp")
+            self.assertFalse(any(folder.iterdir()))
+            (folder / "recipe").write_bytes(b"fixture")
+            folders.append(folder)
+            if len(folders) == 2:
+                raise subprocess.TimeoutExpired(command, 180)
+            return subprocess.CompletedProcess(command, 0, (
+                b"PLAY_SETUP 2 ms=100 reused_cells=49\nPLAY_CACHE island=true city=true solids=true "
+                b"villages=3 houses=13 instances=98 survey=true forest=true actors=true rings=true\r\r\n"
+                b"PLAY_CACHE housing=4\r\r\n"
+                b"SLIME_CASE test_ground_motion 0 150\nSLIME_CASE test_fire_form 0 120\n"))
+
+        log = io.StringIO()
+        with patch.object(run.godot_process, "run", side_effect=execute), contextlib.redirect_stdout(log):
+            for _ in range(2):
+                run.run_batch("mock", ["ground_motion", "fire_form"])
+                self.assertFalse(folders[-1].exists())
+        self.assertNotEqual(*folders)
+        self.assertIn("island=1 city=1", log.getvalue())
+        self.assertIn("villages=3 houses=13 instances=98 housing=4", log.getvalue())
+        self.assertIn("survey=1 forest=1 actors=1 rings=1", log.getvalue())
+
+    def test_cache_writes_only_when_another_fixture_can_reuse_them(self):
+        for cases in (["wildlife", "world_surface_play"], ["test_action_motion", "guard_contact"],
+                      ["outpost", "guard_contact", "mill_foraging"],
+                      ["action_motion", "outpost", "guard_contact", "mill_foraging"],
+                      ["mill_foraging", "mill_neighbors", "mill_croft"], *run.SCENE_ROUTES,
+                      ["test_settlement_life", "valley_crafts", "homestead"]):
+            with patch.object(run.godot_process, "run", return_value=subprocess.CompletedProcess([], 0, b"")) as execute:
+                run.run_batch("mock", cases)
+            cached = any(arg.startswith("--play-cache=") for arg in execute.call_args.args[0])
+            self.assertEqual(cached, bool(set(cases) & {"form_station", "meadow_hunt", "companion_outing"}))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows verification batches")
+    def test_hunt_route_is_ordered_only_in_full_schedule(self):
+        names = ["guard_contact", "fire_form", "test_action_motion", "wildlife", "mill_foraging",
+                 "mill_croft", "outpost", "mill_neighbors"]
+        self.assertEqual(list(run.groups(names, False)), [names])
+        self.assertEqual(list(run.groups(names, True)), [
+            ["wildlife", "test_action_motion", "outpost", "guard_contact", "mill_foraging",
+             "mill_neighbors", "mill_croft", "fire_form"]])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows verification batches")
+    def test_settlement_route_fits_after_probes_and_hunt(self):
+        route = ["settlement_life", "test_valley_crafts", "homestead"]
+        before = sorted(run.DEN_PROBES) + list(run.HUNT_ROUTE)
+        names = ["fire_form", *reversed(route), *before]
+        self.assertEqual(list(run.groups(names, False))[0][:4], names[:4])
+        self.assertEqual(list(run.groups(names, True))[0], before + route)
+        for case in route:
+            self.assertEqual(run.timing_args(case), ["--fixed-fps", "60"])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows verification batches")
+    def test_full_gameplay_routes_stay_in_one_batch_each(self):
+        names = sorted("test_" + name for name in run.GAMEPLAY_CASES)
+        batches = list(run.groups(names, True))
+        for route in run.SCENE_ROUTES:
+            steps = ["test_" + name for name in route]
+            batch = next(group for group in batches if steps[0] in group)
+            start = batch.index(steps[0])
+            self.assertEqual(batch[start:start + len(steps)], steps)
+            for step in steps:
+                self.assertEqual(run.timing_args(step), ["--fixed-fps", "60"])
+        self.assertFalse(run.GAMEPLAY_CASES & run.FIXED_STANDALONE)
+
+    def test_driver_handoffs_match_cache_decisions(self):
+        driver = (run.TESTS / "batch_runner.gd").read_text(encoding="utf-8")
+        mapping = driver.split("const NEXT_STOP := ", 1)[1].split("}", 1)[0] + "}"
+        links = {(source.removeprefix("test_"), target.removeprefix("test_"))
+                 for source, targets in ast.literal_eval(mapping).items() for target in targets}
+        self.assertEqual(links, run.SCENE_LINKS)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows verification batches")
+    def test_named_batch_moves_boundary_before_a_route(self):
+        prefix = ["fire_form"] * (run.BATCH_SIZE - 1)
+        route = ["test_meadow_animals", "nursery_ride", "test_nursery_wake", "nursery_mat"]
+        self.assertEqual(list(run.groups(prefix + route, False)), [prefix, route])
+
+    def test_rid_failure_is_attributed_to_its_own_case(self):
+        output = (b"SLIME_CASE test_driftwood 0 1100\nERROR: Initializing already initialized RID\n"
+                  b"SLIME_CASE test_mainland_dragon 0 140\n")
+        with patch.object(run.godot_process, "run", return_value=subprocess.CompletedProcess([], 0, output)):
+            results = run.run_batch("mock", ["driftwood", "mainland_dragon"])
+        self.assertEqual([result[0] for result, _ in results], [True, False])
+
+    def test_shared_routes_require_adjacent_forward_steps(self):
+        for cases in (["mill_croft", "mill_neighbors"], ["mill_foraging", "mill_croft"],
+                      ["mill_neighbors", "mill_neighbors"], ["homestead", "valley_crafts"],
+                      ["settlement_life", "homestead"], ["valley_crafts", "valley_crafts"],
+                      ["mill_croft", "settlement_life"], ["tunnel_side", "tunnel_camera"],
+                      ["fire_damage", "oil_digestion"], ["water_combat", "chia_gel"]):
+            with patch.object(run.godot_process, "run", return_value=subprocess.CompletedProcess([], 0, b"")) as execute:
+                run.run_batch("mock", cases)
+            self.assertTrue(any(arg.startswith("--play-cache=") for arg in execute.call_args.args[0]))
+
+    def test_batch_timeout_keeps_completed_results(self):
+        timeout = subprocess.TimeoutExpired([], 180, output=b"SLIME_CASE test_a 0 4\nwaiting")
+        with patch.object(run.godot_process, "run", side_effect=timeout):
+            results = run.run_batch("mock", ["a", "b", "c"])
+        self.assertEqual(len(results), 2)
+        self.assertTrue(results[0][0][0])
+        self.assertFalse(results[1][0][0])
+        self.assertIn("timeout", results[1][0][2])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows verification batches")
+    def test_only_completion_renews_timeout(self):
+        script = ("import time; time.sleep(.7); print('SLIME_CASE test_a 0 700', flush=True); "
+                  "time.sleep(.7); print('ordinary output', flush=True); time.sleep(5)")
+        with self.assertRaises(subprocess.TimeoutExpired) as caught:
+            run.godot_process.run([sys.executable, "-c", script], run.ROOT, 1.2, progress=run.CASE_END.search)
+        self.assertIn(b"ordinary output", caught.exception.output)
+
     def test_assertion_with_zero_exit_still_fails(self):
         result = subprocess.CompletedProcess([], 0, b"PASS_water=false\n")
         with patch.object(run.godot_process, "run", return_value=result):
             self.assertFalse(run.run_one("mock", "water")[0])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows console logger")
+    def test_synchronous_log_drain_preserves_order_and_tail(self):
+        # The Windows logger blocks in FlushFileBuffers on every line. A 25 ms
+        # polling reader spends over six seconds here even on an idle machine.
+        launcher = """
+import ctypes, msvcrt, os
+handle = ctypes.c_void_p(msvcrt.get_osfhandle(1))
+for i in range(256):
+    os.write(1 + i % 2, bytes([i]))
+    if not ctypes.windll.kernel32.FlushFileBuffers(handle):
+        raise ctypes.WinError()
+os.write(2, b'!' * 65536)
+os.write(1, b'end')
+"""
+        expected = bytes(range(256)) + b"!" * 65536 + b"end"
+        with patch.object(run.godot_process, "OUTPUT_LIMIT", len(expected)):
+            result = run.godot_process.run([sys.executable, "-c", launcher], run.ROOT, 4)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, expected)
 
     @unittest.skipUnless(sys.platform == "win32", "Windows process tree")
     def test_output_limit_stops_noisy_process(self):
