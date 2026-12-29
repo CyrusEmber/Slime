@@ -8,6 +8,7 @@
 
 ## Routes
 
+- Documentation → [where to write](docs/README.md#文档归属). Update the existing owner of a rule and link to it elsewhere. For design topics, use the [design index](docs/design/README.md#写作规则).
 - Models, including assets and reviews → [slime-model](.agents/skills/slime-model/SKILL.md). Model and motion clip versioning and commits → [catalog](.agents/skills/slime-model/references/catalog.md).
 - Audio → [audio](docs/ai/audio.md). Other modules → [lookup](docs/ai/modules.md).
 - Before visible edits follow [visual rules](docs/ai/visual.md). Models use their own capture procedure.

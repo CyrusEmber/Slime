@@ -67,15 +67,11 @@ The original den starts with a form station. Move close and press E, point to a 
 or Leave, then press E again. Walking away closes the panel. The backpack core is
 read-only. F3 remains a developer preview and grants no permanent learning.
 
-| First form | Carried item | Volume |
-|---|---|---|
-| Water | Chia gel | 10 |
-| Armored Stone | Stone | 10 |
-| Solid Rock | Fired shell, after learning Armored Stone | 20 |
-| Fire | Oil fruit | 20 |
-
-Each recipe consumes one item and enters that form immediately. Use the same machine
-to rebuild for 5 volume without materials. Primitive is free. The final volume must
+Read the live recipes from the Station subresource in [den.tres](../../data/gameplay/den.tres).
+Under `form_station`, `recipes[form_id]` supplies the item, volume cost and optional
+`requires` prerequisite. Each recipe consumes one item and enters that form immediately.
+Rebuilding uses the station's `rebuild` volume cost without another item.
+Primitive is free. The final volume must
 exceed the death threshold. The physics step rechecks the body, material and placement
 before spending. The player keeps learned forms through respawn and journal restore.
 The resonance quest still grants its own form. Its rebuild uses the same station.
@@ -197,7 +193,7 @@ Primitive shares the island RMB binding. Tap for a short pounce or hold and rele
 
 Standing residents and upright caps block Primitive even while walking. Each attack area carries a solid at 90% scale on a separate collision layer. The solid switches off when the target falls and returns on recovery. Pounce damage uses relative closing speed along the contact normal. Both bodies exchange an impulse with restitution 0.65 using the loaded player mass and a 5 kg resident or 4 kg cap. The ground supports the target vertically. Its horizontal velocity decays at 4 m/s² and stops at world obstacles. Residents resume navigation after sliding. Caps return to their anchor after at least one second. A miss retains the original jump trajectory.
 
-On the survival course, water attacks also affect residents inside the gate. Stagger one and use J near the campfire to learn resonance. At the den J consumes one clay and unlocks Resonance at the home station. J beside the sealed pod collects one sunberry in that form. If all clay was used, learning the plans or attempting to craft without clay restores one at the shore. Clay in the storage sac still counts. A pod berry carries delivery credit into pulp and mash, cleared once when brought home. Run `./verify.ps1 phase_three_loop outpost` for the route and boundary checks.
+On the survival course, water attacks also affect residents inside the gate. Stagger one and use E near the campfire to learn resonance. At the den E consumes one clay and unlocks Resonance at the home station. E beside the sealed pod collects one sunberry in that form. If all clay was used, learning the plans or attempting to craft without clay restores one at the shore. Clay in the storage sac still counts. A pod berry carries delivery credit into pulp and mash, cleared once when brought home. Run `./verify.ps1 phase_three_loop outpost` for the route and boundary checks.
 
 Press F5 and face the spotted practice caps to the left of the gap. While in water form, turn the camera horizontally and click LMB to sweep or RMB to send a water marble. Menus and split previews block new attacks while play continues.
 

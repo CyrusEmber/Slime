@@ -4,7 +4,7 @@
 
 ## 世界与叙事的八条准则
 
-**玩家能从声音中听出谁和谁有关系，也能听出这段关系后来发生了什么变化。** 以下是项目的创作准则。场景、乐器和谱例用于试写，具体选择留待试听与试玩。文明音色和可叠加的主题受《Outer Wilds》启发，旋律怎样随分裂与养育演变，来自我们自己的[生存主循环](../main-loop.md)。
+**玩家能从声音中听出谁和谁有关系，也能听出这段关系后来发生了什么变化。** 以下是项目的创作准则。场景、乐器和谱例用于试写，具体选择留待试听与试玩。文明音色和可叠加的主题受《Outer Wilds》启发，旋律怎样随分裂与养育演变，来自我们自己的[生存主循环](../vision.md)。
 
 ### 01 文明的音乐语言
 
@@ -57,7 +57,7 @@
 |---|---|---|
 | 1 · 主题变奏 | [《急冻盖拉》分析笔记](techniques.md#急冻盖拉--让家园旋律承载战斗)里，利特村的旋律在战斗中回归。底层动机推动节奏，上层仍能唱出长句 | 先固定 3152 的音高与节奏，只换低音。听者仍能认出家园时，再试短促的弦乐伴奏，给上层旋律留足呼吸 |
 | 2 · 交互式乐段衔接 | [《八方旅人》作曲家西木康智的手记](https://note.com/yasunori_nishiki/n/ndd9897b7996c)介绍了角色前奏如何循环等待玩家推进对话，再经专写的过渡进入战斗 | 独自返巢和带同伴返巢各有一句前奏，共用护巢主题。玩家观察多久都能等待，真正迎战才接过渡，危险自行解除也有出口 |
-| 3 · 环境与行为分层 | [《短途旅行》开发者回顾](https://blog.playstation.com/2021/08/05/crafting-a-tiny-open-world-a-look-behind-the-scenes-at-the-creation-of-a-short-hike/)提到飞行时加入弦乐，快艇加速时小号渐强 | 沿用《远行》的同步分轨思路。跑向巢穴时增强低音脉冲，停下观察时收鼓，保留未解决的和声，让人听出危险仍在 |
+| 3 · 环境与行为分层 | [《短途旅行》（A Short Hike）开发者 Adam Robinson-Yu 的制作回顾](https://blog.playstation.com/2021/08/05/crafting-a-tiny-open-world-a-look-behind-the-scenes-at-the-creation-of-a-short-hike/)提到随岛上位置增减乐器，飞行时加入弦乐，快艇加速时小号渐强 | 沿用《远行》的同步分轨思路。跑向巢穴时增强低音脉冲，停下观察时收鼓，保留未解决的和声，让人听出危险仍在 |
 | 4 · 角色主题与空间合奏 | [《星际拓荒》作曲家访谈](https://www.gamedeveloper.com/audio/everything-but-lost-exploring-the-mesmerising-musical-legacy-of-outer-wilds)谈到散布各处、可借信号镜寻找的旅行者与乐器 | 让玩家先单独认出幼体的回答。走近巢口时，回答从巢里传来，和亲代恰好接成一句。走远后保留空拍，给环境声让位 |
 
 ### 《归巢》从独奏到护巢
@@ -89,7 +89,7 @@
 
 **备选 · 第 5 项。** 以下保留家系变奏的创作笔记和验证方法。上面的《归巢》试听只需预先写好亲代与幼体的唱句，不依赖运行时生成旋律或跨代继承。
 
-**想让玩家听见的成长，是那只曾经等我喂食的幼体，后来能自己唱完一句，甚至带着我唱。** 先围绕[巢外的一颗浆果](../phase4/bg.md)写出一对亲代与后代。多代繁衍与技术传承按[长期设计](../main-loop.md#族群科技与个体培育)推演。
+**想让玩家听见的成长，是那只曾经等我喂食的幼体，后来能自己唱完一句，甚至带着我唱。** 先围绕[巢外的一颗浆果](../../archive/island-trials/foraging.md)写出一对亲代与后代。多代繁衍与技术传承按[长期设计](../civilization.md#族群科技与个体培育)推演。
 
 ### 哪些声音会留下来
 
@@ -149,6 +149,6 @@ A 大调，4/4 拍。每格一拍，横线延长前音，0 休止。上声部的
 - [Bear McCreary 的《战神》创作回顾](https://bearmccreary.com/god-of-war/)记录了先写主题、再寻找叙事位置的过程。早期为奎托斯写的旋律后来成为母亲主题。
 - [《空洞骑士》作曲家 Christopher Larkin 访谈](https://indiegamefans.com/soundtrack-spotlight-hollow-knight/)谈到区域配乐的丰满与精简层次。[Wwise 互动音乐教材](https://www.audiokinetic.com/download/documents/WwiseProjectAdventure_en.pdf#page=169)提供了乐段衔接与转场的制作例子。
 
-- 《Outer Wilds》让配乐跟随探索，在普通航行中保留安静。Andrew Prahlow 谈到用民谣与经过处理的钢琴区分文明，并提前考虑两套音乐怎样叠加。见[探索留白、文明音色与主题叠加](https://www.gamedeveloper.com/audio/behind-the-hauntingly-beautiful-music-of-i-outer-wilds-i-)、[旅行者与主题](https://www.gamedeveloper.com/audio/everything-but-lost-exploring-the-mesmerising-musical-legacy-of-outer-wilds)和[民谣与后摇](https://www.criticalhit.net/gaming/the-making-of-the-outer-wilds-soundtrack/)。
-- 《A Short Hike》随岛上位置增减乐器，飞行加入弦乐，船速提升时小号渐强。见[开发者 Adam Robinson-Yu 的制作回顾](https://blog.playstation.com/2021/08/05/crafting-a-tiny-open-world-a-look-behind-the-scenes-at-the-creation-of-a-short-hike/)。
+- 《Outer Wilds》让配乐跟随探索，在普通航行中保留安静。Andrew Prahlow 谈到用民谣与经过处理的钢琴区分文明，并提前考虑两套音乐怎样叠加。见[探索留白、文明音色与主题叠加](https://www.gamedeveloper.com/audio/behind-the-hauntingly-beautiful-music-of-i-outer-wilds-i-)和[民谣与后摇](https://www.criticalhit.net/gaming/the-making-of-the-outer-wilds-soundtrack/)。
+
 - 《塞尔达传说 王国之泪》团队讨论了地面与天空之间怎样确定音乐切换位置。见[任天堂开发者访谈](https://www.nintendo.com/th/interview/totk/03.html)。我们用山脊往返检验同类边界问题。

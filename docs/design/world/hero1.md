@@ -76,11 +76,11 @@
 
 Blender 和导出的 GLB 保留火舌的自发光。Godot 在[发光嵌面](../../../assets/shaders/hero1_ember.gdshader)上生成[两瓣立体火焰](../../../assets/shaders/hero1_flame.gdshader)。火根随金属摆动，火尖受移动和上升气流影响，各自翻卷、收细。右瓣从裂口上方燃起。剑技蓄势时，火舌随大剑增亮、伸长。
 
-两处圣徽共用[火舌与飘灰控制](../../../scripts/hero1_twin_flame.gd)和[余烬运动](../../../assets/shaders/hero1_cinders.gdshader)。每处的平均发射量均比原吊坠提高 **20%**。常态下每秒约从 6.2 粒增至 7.5 粒，满蓄力时约为 19.6 粒。每粒寿命仍为 1.1 秒，实际可见数量随冷却、遮挡和随机发射而变。[剑身粒子](../../../assets/shaders/hero1_ash_motion.gdshader)单独控制，常态每轮各 160 粒，「残阳」额外各 205 粒。
+两处圣徽共用[火舌与飘灰控制](../../../scripts/hero1/hero1_twin_flame.gd)和[余烬运动](../../../assets/shaders/hero1_cinders.gdshader)。每处的平均发射量均比原吊坠提高 **20%**。常态下每秒约从 6.2 粒增至 7.5 粒，满蓄力时约为 19.6 粒。每粒寿命仍为 1.1 秒，实际可见数量随冷却、遮挡和随机发射而变。[剑身粒子](../../../assets/shaders/hero1_ash_motion.gdshader)单独控制，常态每轮各 160 粒，「残阳」额外各 205 粒。
 
 在调试版里走到西侧窑炉旁，按 `O` 看「残阳」的圣火与剑技联动，按 `Shift + O` 对比相同动作的普通低扫。检查两处火光是否同时升起、收势后是否恢复暗红，以及护手的灰片能否留在剑路上。预演不造成伤害，也不会点燃草木。
 
-在[项链脚本](../../../scripts/hero1_necklace.gd)的 `Twin flame` 分组修改默认值，也可以在代码里单独调整每位骑士的 `runner.wearable`。设置在下一次 `advance(delta)` 时生效。
+在[项链脚本](../../../scripts/hero1/hero1_necklace.gd)的 `Twin flame` 分组修改默认值，也可以在代码里单独调整每位骑士的 `runner.wearable`。设置在下一次 `advance(delta)` 时生效。
 
 | 参数 | 默认值 | 调节效果 |
 |---|---|---|

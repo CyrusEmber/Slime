@@ -6,7 +6,7 @@
 
 ## 先看同一棍打出三种结果
 
-按 1 倍速看两遍，每段一秒。第一遍看扑击的压扁与反向拉长，第二遍比较最后两段的格挡与直接受击。本机录像分为[修改前](../../screenshots/review/20261225-014550-slime-impact-normal-speed/v1/motion.mp4)和[修改后](../../screenshots/review/20261225-014550-slime-impact-normal-speed/v2/motion.mp4)。
+按 1 倍速看两遍，每段一秒。第一遍看扑击的压扁与反向拉长，第二遍比较最后两段的格挡与直接受击。本机录像分为修改前（本地留档路径 `screenshots/review/20261225-014550-slime-impact-normal-speed/v1/motion.mp4`）和修改后（本地留档路径 `screenshots/review/20261225-014550-slime-impact-normal-speed/v2/motion.mp4`）。
 
 命中时先沿撞击方向压短、侧面鼓起。压缩阶段多保持约 50 毫秒，让人有时间看见迎击面的形状。扑击身体真正反向后，才根据沿碰撞轴退回的速度拉长。普通格挡留下两道冷白浅折痕，直接受击时身体向后塌陷、恢复更慢，胶滴从侧面飞出。脸部跟随形变前的软体顶点，避免五官在胶面上滑动。
 

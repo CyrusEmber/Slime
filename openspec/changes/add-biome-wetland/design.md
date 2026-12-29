@@ -48,7 +48,7 @@ When a mud hit coats the player and water washes it off, a visible coating adds 
 
 ### Parallel ownership
 
-The `wetland` owner edits only its [regional paths](../../../docs/design/world/biome-roster.md#parallel). Submit `wetland` records and tests against read-only world samples. Shared changes are serialized by the integrator. Keep independently posed instances, movement from measured travel and interruptible recovery as described in the [creature guide](../../../docs/design/creature-production.md).
+The `wetland` owner edits only its [regional paths](../../../docs/design/world/biome-roster.md#并行执行约定). Submit `wetland` records and tests against read-only world samples. Shared changes are serialized by the integrator. Keep independently posed instances, movement from measured travel and interruptible recovery as described in the [creature guide](../../../docs/design/creature-production.md).
 
 ## Risks / Trade-offs
 

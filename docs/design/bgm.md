@@ -46,4 +46,4 @@
 
 - **写曲**　[十首原声规划](music/score.md#十首原声规划) · [属性主题](music/element-themes.md) · [3152 与远行试听](music/score.md#已选的-3152-编曲) · [配器与谱例](music/score.md#乐器怎样分工)
 - **讲故事**　[世界与叙事](music/story.md) · [归巢与护巢](music/story.md#归巢从独奏到护巢) · [家系变奏](music/story.md#音乐的遗传与进化) · [群星合奏](music/ensemble.md)
-- **进游戏**　[自适应配乐与海岛试玩](music/adaptive.md) · [制作管线](music/adaptive.md#音频制作管线与精简建议) · [工具与导出](music.md)
+- **进游戏**　[自适应配乐与海岛试玩](music/adaptive.md) · [试听与试改](music/adaptive.md#音频制作管线与精简建议) · [制作与导出](music.md#当前工程的导出与检查)

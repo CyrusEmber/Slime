@@ -1,3 +1,5 @@
+> **最新设计方向（2026-12-29）** 见[从一根小触手到一个族群](../../../docs/design/slime/life-design.md)。本提案及配套场景、任务保留早期独立觅食试验的范围。
+
 ## Why
 
 Can a player watch a slime starve, explain why, then invent a better way to live? The player wants to design life directly, discover rules through experiments, automate work and improve efficiency. A useful first test is whether they voluntarily revise a design after it already survives.

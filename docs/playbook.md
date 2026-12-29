@@ -11,7 +11,7 @@ Windows checks keep up to 4 MiB of combined output in memory per process tree. E
 
 ## Maintaining project docs
 
-Use the [change guidelines](../AGENTS.md#changes) to decide when to write a design or spec. Routine fixes need only the affected guide or contract. Keep [design intent](design/README.md), [playable scope](design/roadmap.md) and [lasting technical decisions](decisions/) separate. Link to existing evidence.
+Use the [change guidelines](../AGENTS.md#changes) to decide when to write a design or spec. Find the [document that owns the question](README.md#文档归属) before editing. Routine fixes need only the affected guide or contract.
 
 [Module guides](modules/) own current interfaces, settings, checks and pitfalls. List scripts in `owner_files` and use `data/file.json#nested.key` for checked settings.
 

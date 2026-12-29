@@ -2,7 +2,7 @@
 
 ## 1. Terrain and ownership
 
-- [x] 1.1 Reserve `snow` paths and implement the regional survey against the [shared contract](../../../docs/design/world/biome-roster.md#parallel). Test the eligible and rejected sites with order shuffled.
+- [x] 1.1 Reserve `snow` paths and implement the regional survey against the [shared contract](../../../docs/design/world/biome-roster.md#并行执行约定). Test the eligible and rejected sites with order shuffled.
 - [ ] 1.2 Compare preview and play across the shared seed set. Verify traversal, boundaries and omissions.
   - Regional fixtures pass for 2485 and 76. Production entry comparison awaits the shared alpine profile.
 

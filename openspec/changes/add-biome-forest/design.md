@@ -48,7 +48,7 @@ When a root grabs a slime and the sprite encounters water or fire, the hold ends
 
 ### Parallel ownership
 
-The `forest` owner edits only its [regional paths](../../../docs/design/world/biome-roster.md#parallel). Submit `forest` records and tests against read-only world samples. Shared changes are serialized by the integrator. Keep independently posed instances, movement from measured travel and interruptible recovery as described in the [creature guide](../../../docs/design/creature-production.md).
+The `forest` owner edits only its [regional paths](../../../docs/design/world/biome-roster.md#并行执行约定). Submit `forest` records and tests against read-only world samples. Shared changes are serialized by the integrator. Keep independently posed instances, movement from measured travel and interruptible recovery as described in the [creature guide](../../../docs/design/creature-production.md).
 
 ## Risks / Trade-offs
 

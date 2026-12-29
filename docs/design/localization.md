@@ -7,15 +7,15 @@
 | 文本类型 | 接入方式 | 示例 |
 | --- | --- | --- |
 | 固定标题、按钮、提示 | 给支持自动翻译的控件直接赋原文键，如 `title.text = "Build"` | [建造菜单](../../scripts/slime_forms/build_menu.gd) |
-| 按键和鼠标提示 | 在原文和两份译文中使用相同的动作占位符，例如 `{key.cargo_collect}`。启动时按 Inspector 配置填入键名，切换语言时自动更新。 | [按键配置](../../scripts/player_bindings.gd) |
+| 按键和鼠标提示 | 在原文和两份译文中使用相同的动作占位符，例如 `{key.cargo_collect}`。启动时按 Inspector 配置填入键名，切换语言时自动更新。 | [按键配置](../../scripts/core/player_bindings.gd) |
 | 持续显示的动态文本 | 用 `LocalizedText.bind_text()` 绑定模板和参数，数据变化时重新绑定 | [路牌](../../scripts/pcg/waypost_mesh.gd)、[音频编辑器](../../scripts/audio/audio_editor.gd) |
-| 每帧更新的读数 | 在刷新时先用 `tr()` 翻译模板，再填入数值 | [天气面板](../../scripts/weather_panel.gd) |
-| 手绘文字、组合选项 | 切换语言时重新翻译并重绘或更新选项，按 ID 或索引恢复选择 | [区域编辑器](../../scripts/poi_editor.gd) |
+| 每帧更新的读数 | 在刷新时先用 `tr()` 翻译模板，再填入数值 | [天气面板](../../scripts/debug/weather_panel.gd) |
+| 手绘文字、组合选项 | 切换语言时重新翻译并重绘或更新选项，按 ID 或索引恢复选择 | [区域编辑器](../../scripts/debug/poi_editor.gd) |
 
 ## 使用示例
 
 ```gdscript
-const LocalizedText := preload("res://scripts/localized_text.gd")
+const LocalizedText := preload("res://scripts/ui/localized_text.gd")
 
 
 func update_sign(label: Label3D, metres: int) -> void:
@@ -42,8 +42,8 @@ func update_sign(label: Label3D, metres: int) -> void:
 
 ## 系统设计
 
-[Language 单例](../../scripts/language.gd)读取 `user://language.cfg` 中的 `[display] language`。偏好缺失或无效时默认使用 `zh_CN`。[项目设置](../../project.godot)注册两份 PO，缺词时回退到英文。Godot 4.7.2 的 `locale/fallback` 默认值是 `en`，项目文件可以省略该项。
+[Language 单例](../../scripts/core/language.gd)读取 `user://language.cfg` 中的 `[display] language`。偏好缺失或无效时默认使用 `zh_CN`。[项目设置](../../project.godot)注册两份 PO，缺词时回退到英文。Godot 4.7.2 的 `locale/fallback` 默认值是 `en`，项目文件可以省略该项。
 
-按 F10 或点击建造、背包、F3 菜单的「中文 / EN」时，单例调用 `TranslationServer.set_locale()`。重复设置当前语言时跳过全局刷新，仍可保存偏好。[LocalizedText](../../scripts/localized_text.gd) 在进入场景树、重新绑定和切换语言时刷新，只在文字变化时写入，随控件释放。偏好保存失败时发出警告，本次切换仍有效。测试可用 `set_language("en", false)` 临时切换。
+按 F10 或点击建造、背包、F3 菜单的「中文 / EN」时，单例调用 `TranslationServer.set_locale()`。重复设置当前语言时跳过全局刷新，仍可保存偏好。[LocalizedText](../../scripts/ui/localized_text.gd) 在进入场景树、重新绑定和切换语言时刷新，只在文字变化时写入，随控件释放。偏好保存失败时发出警告，本次切换仍有效。测试可用 `set_language("en", false)` 临时切换。
 
 增加语言时同步调整资源注册、偏好校验、切换入口、检查器的语言列表和字符规则，补充切换测试。当前检查器只支持单数词条，使用复数、翻译上下文或参数重排前需扩展检查规则。

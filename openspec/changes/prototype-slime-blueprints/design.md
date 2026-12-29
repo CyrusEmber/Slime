@@ -1,3 +1,5 @@
+> **最新设计方向（2026-12-29）** 见[从一根小触手到一个族群](../../../docs/design/slime/life-design.md)。下文保留早期觅食对照试验，供验证蓝图修改与自主行为时参考。
+
 ## The first experiment
 
 At the den, ask the player to build a slime that can feed itself through three berry regrowth cycles. Give them a viable body and editable instincts immediately. Let them take a practice trip, then release a fresh copy and watch it from slime height.

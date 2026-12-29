@@ -1,6 +1,6 @@
 ## 1. Terrain and ownership
 
-- [x] 1.1 Reserve `wetland` paths and implement the regional survey against the [shared contract](../../../docs/design/world/biome-roster.md#parallel). Test the eligible and rejected sites with order shuffled.
+- [x] 1.1 Reserve `wetland` paths and implement the regional survey against the [shared contract](../../../docs/design/world/biome-roster.md#并行执行约定). Test the eligible and rejected sites with order shuffled.
 - [ ] 1.2 Compare preview and play across the shared seed set. Verify traversal, boundaries and omissions.
 
 ## 2. Models and behavior

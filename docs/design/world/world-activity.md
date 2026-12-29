@@ -1,6 +1,6 @@
 # 世界活动管理与统一五档调度
 
-**方案 C · 2026-12-27**　适用于游玩世界及其测试入口。下表定义 33 项首版范围。[逐项优化清单](../../../openspec/changes/unify-world-activity/results.md)和[分项交付记录](../../../openspec/changes/unify-world-activity/acceptance.md)列出实测收益、启用条件和回退。[首批实测](../../../openspec/changes/unify-world-activity/measurements.md)和[第二批验收记录](../../../openspec/changes/unify-world-activity/spawn.md)保留早期对照。
+**方案 C · 2026-12-27**　适用于游玩世界及其测试入口。[逐项优化清单](../../../openspec/changes/unify-world-activity/results.md)和[分项交付记录](../../../openspec/changes/unify-world-activity/acceptance.md)列出实测收益、启用条件和回退。[首批实测](../../../openspec/changes/unify-world-activity/measurements.md)和[第二批验收记录](../../../openspec/changes/unify-world-activity/spawn.md)保留早期对照。
 
 玩家在地下室里停留时，室外兔子可以少选几次行动，麦田可以停掉长高动画。兔子仍要躲避近身的天敌，小麦仍要按时成熟。玩家打开门，第一眼就应看到正确的位置和生长阶段。
 
@@ -12,7 +12,7 @@
 
 在空间分区、可见性、五档预设、同类批次和统计基础上，首版交付下表 **33 项能力**。每项都要有真实场景接入、自动断言、性能对照和可回退路径。接口占位、孤立样例或复用其他模块的测试结果均不能签收。实测决定参数和默认执行路径，不能取消交付。
 
-本页维护范围和职责。[实施清单](../../../openspec/changes/unify-world-activity/tasks.md)按表中任务号分工，[场景规格](../../../openspec/changes/unify-world-activity/specs/world-activity/spec.md)定义通过条件，[优化流程](../../performance/optimization.md)说明如何测量，[开放世界调研](../../performance/open-world-research.md)保留方案来源。
+[实施清单](../../../openspec/changes/unify-world-activity/tasks.md)按表中任务号分工，[场景规格](../../../openspec/changes/unify-world-activity/specs/world-activity/spec.md)定义通过条件，[优化流程](../../performance/optimization.md)说明如何测量，[开放世界调研](../../performance/open-world-research.md)保留方案来源。
 
 | 必做能力 | 最小接入与验收 | 任务 |
 |---|---|---|
@@ -288,7 +288,7 @@ func update_poses(batch, snapshot) -> void:
 | 声音 `audio/course_audio` | 混合。按听者距离和声源影响范围筛选 | 水声、脚步、撞击、混音和音乐时间线。屏幕外仍可能听到 |
 
 - **静态世界。** 地形、建筑、石材、植被、MultiMesh 和静态碰撞由 PCG 区块或房间代表。[原生遮挡](../../../scripts/pcg/world_occlusion.gd)继续负责绘制剔除。无回调的静态网格无需注册。植被接触、特效发射和动态材质参数由批次拥有者订阅。
-- **视图和通道。** [室内与门窗设计](indoor-visibility.md)仍是讨论稿。先复用已有遮挡信息。只有明确封闭且无相关开口时才排除室外表现。窗、门、楼梯、水渠和跨房间包围盒一律保守保留，开门前预激活。不可用主相机结果直接隐藏整个节点树或关闭碰撞。
+- **视图和通道。** 按[室内可见集](indoor-visibility.md#已接入的单房间可见集)和[开口判断](indoor-visibility.md#哪些房子可以剔除室外)复用遮挡信息，开门前预激活。不可用主相机结果直接隐藏整个节点树或关闭碰撞。
 - **渲染间接入口。** `kingdom_ray_shadows`、`lamp_visibility`、`slime_sun_shadows`、`street_probe`、`ray_reflections`、`reflection_scene`、`wet_player`、`optical_layers`、`street_ripples`、`snow_tracks` 和 CompositorEffect 继续按渲染阶段运行。静态阴影按变化失效，动态投影按灯光与受光区判定。主视图不可见的投影物仍可能有贡献。
 - **环境间接入口。** `water_visibility`、`crest_preview`、`rigid_water_body`、`crest_floating`、浅水、表面冲击、`vegetation_contact`、`weather_schedule`、`weather_state`、`weather_surfaces` 复用各自已有时钟。调度器不在渲染线程直接调用场景对象，不同步等待 GPU。
 - **声音与自动播放。** `shore_audio`、`mix_dynamics`、`game_audio`、跳跃与冲击音效、自动播放动画、粒子、Tween 和 Timer 要检查创建、暂停、完成和回收。只在明确允许时暂停循环表现，不能吞掉一次性完成事件。
@@ -364,4 +364,4 @@ func update_poses(batch, snapshot) -> void:
 | 10 | 自研底层遮挡算法 | 原生遮挡与房间管理仍不足时，验证漏绘风险、多视图和维护成本 |
 | 11 | 任意代码热重载 | 配置热重载无法覆盖实际迭代场景时，评估状态迁移、失败恢复与工具隔离 |
 
-[协作与验证清单](../../../openspec/changes/unify-world-activity/tasks.md) · [场景规格](../../../openspec/changes/unify-world-activity/specs/world-activity/spec.md) · [返回设计总览](../README.md)
+[返回设计总览](../README.md)

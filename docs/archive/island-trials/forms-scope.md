@@ -31,4 +31,4 @@
 
 ## 成立条件
 
-本阶段按[验收判据](acceptance.md)判断形态差异。后续原型及待验事项见[路线图](../roadmap.md)。
+本阶段按[验收判据](forms-acceptance.md)判断形态差异。后续原型及待验事项见[路线图](../../design/roadmap.md)。

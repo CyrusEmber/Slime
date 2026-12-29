@@ -48,7 +48,7 @@ When a player pushes and mounts the spirit on snow before rolling across rock to
 
 ### Parallel ownership
 
-The `snow` owner edits only its [regional paths](../../../docs/design/world/biome-roster.md#parallel). Submit `snow` records and tests against read-only world samples. Shared changes are serialized by the integrator. Keep independently posed instances, movement from measured travel and interruptible recovery as described in the [creature guide](../../../docs/design/creature-production.md).
+The `snow` owner edits only its [regional paths](../../../docs/design/world/biome-roster.md#并行执行约定). Submit `snow` records and tests against read-only world samples. Shared changes are serialized by the integrator. Keep independently posed instances, movement from measured travel and interruptible recovery as described in the [creature guide](../../../docs/design/creature-production.md).
 
 ## Risks / Trade-offs
 

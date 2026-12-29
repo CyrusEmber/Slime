@@ -18,7 +18,7 @@ Follow the single [v1 API](../add-kingdom-ember-pcg/design.md#shared-contract-v1
 
 ## Exploration and homes
 
-Use [free settlement and migration](../../../docs/design/main-loop.md#自由定居与自然迁徙) as a terrain design goal. Generate alternatives whose food, water, shelter, physical access and exposure to human paths can be compared from the ground. Do not force a nest, permanent base, quest or relocation. Connect recognizable landmarks to the reachable world. Keep acquisition of the first water form possible without already having it. Treat the opening's 30 degree primitive slope as a design reference pending measurement. Preserve existing thresholds, resolution and phase-one gates.
+Use [free settlement and migration](../../../docs/design/civilization.md#自由定居与自然迁徙) as a terrain design goal. Generate alternatives whose food, water, shelter, physical access and exposure to human paths can be compared from the ground. Do not force a nest, permanent base, quest or relocation. Connect recognizable landmarks to the reachable world. Keep acquisition of the first water form possible without already having it. Treat the opening's 30 degree primitive slope as a design reference pending measurement. Preserve existing thresholds, resolution and phase-one gates.
 
 ## Integration evidence
 

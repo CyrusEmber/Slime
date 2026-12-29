@@ -35,7 +35,7 @@
 
 ## 岩甲与软芯
 
-角色以 [岩石史莱姆示意图](../../../ref/Stone%20Slime.png) 为美术目标。厚实岩板覆盖大部分球面，眉板和下颌之间留出脸窗，窄缝里露出较暗的蓝色凝胶。视觉节点以刚体质心为原点，静止时本地 `+Z` 朝向脸窗，`+Y` 向上。传入实际 `radius_m`，所有尺寸与点位以碰撞半径为单位，视觉外缘贴近球形包络。
+角色以 [岩石史莱姆示意图](../../../ref/models/rock_slime/artwork/Stone%20Slime.png) 为美术目标。厚实岩板覆盖大部分球面，眉板和下颌之间留出脸窗，窄缝里露出较暗的蓝色凝胶。视觉节点以刚体质心为原点，静止时本地 `+Z` 朝向脸窗，`+Y` 向上。传入实际 `radius_m`，所有尺寸与点位以碰撞半径为单位，视觉外缘贴近球形包络。
 
 | 提供方 | 接口 | 数据段 |
 |---|---|---|
@@ -53,7 +53,7 @@
 
 `visual.solid.model` 指向 Blender 导出的 glTF 模型，模型包含 `StoneBody` 网格、眼窝、眼睛、苔团和花。局部 `+Z` 是正面，`+Y` 是顶部，一单位等于碰撞半径。`rock_surface.gd::build(config: Dictionary, radius_m: float) -> Surface` 实例化模型，读取 `StoneBody` 的顶点作支撑面对齐，并复制石材实例以应用配置。`rock_surface.gd::invalid_field(config: Dictionary) -> String` 报告相对 `visual.solid` 的配置路径。体积重建保留姿态并沿用纹理分布。
 
-以[纯岩石三视图](../../../ref/PureStoneSlime.png)作参考。审阅固定正面、斜侧和背面机位，并回放固定坡面的真实滚动。正面岩体宽高比目标为 1.20–1.35，轮廓最低点以上 5% 处的宽度达到最大宽度的 65–85%，苔顶投影约占岩体轮廓的 8–25%。两眼有清楚的暗部与高光，斜侧与背面仍能辨认风化面与浅细矿脉。滚动由刚体带动所有表面特征，外观按当前朝向把最低点对齐球形刚体的支撑面。参数只分岩石表面与角色外形及附着装饰两组。本轮只采用参考图主角暖灰配色。
+以[纯岩石三视图](../../../ref/models/rock_slime/artwork/PureStoneSlime.png)作参考。审阅固定正面、斜侧和背面机位，并回放固定坡面的真实滚动。正面岩体宽高比目标为 1.20–1.35，轮廓最低点以上 5% 处的宽度达到最大宽度的 65–85%，苔顶投影约占岩体轮廓的 8–25%。两眼有清楚的暗部与高光，斜侧与背面仍能辨认风化面与浅细矿脉。滚动由刚体带动所有表面特征，外观按当前朝向把最低点对齐球形刚体的支撑面。参数只分岩石表面与角色外形及附着装饰两组。本轮只采用参考图主角暖灰配色。
 
 ## 关卡
 
@@ -84,7 +84,7 @@
 
 ## 完成标志
 
-- [`../../../docs/design/phase1/acceptance.md`](../../../docs/design/phase1/acceptance.md) 全部通过
+- [`../../../docs/archive/island-trials/forms-acceptance.md`](../../../docs/archive/island-trials/forms-acceptance.md) 全部通过
 - 3 名测试员无提示盲测通过
 - `python tests/run.py` 新增形态测试全绿
 - `python tools/doc_drift.py` 输出 `none`

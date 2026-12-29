@@ -18,4 +18,4 @@ Players should emerge into a world they can read and traverse, choose their firs
 
 ## Impact
 
-AI B owns all world assembly and final integration. AI A owns the capital, churches and visual effects. [Opening](../../../docs/design/world/opening.md), [survival loop](../../../docs/design/main-loop.md) and [terrain gates](../../../docs/design/world/gates.md) guide this slice. The map supports future migration. Colony relocation, new AI simulation, a human campaign, new forms, saves and the inside of the corona are outside this PCG change.
+AI B owns all world assembly and final integration. AI A owns the capital, churches and visual effects. [Opening](../../../docs/design/world/opening.md), [survival loop](../../../docs/design/vision.md) and [terrain gates](../../../docs/design/world/gates.md) guide this slice. The map supports future migration. Colony relocation, new AI simulation, a human campaign, new forms, saves and the inside of the corona are outside this PCG change.

@@ -1,6 +1,6 @@
 ## Decisions
 
-[设计与范围](../../../docs/design/phase4/creature-ai.md)。可选条件和评分回调只读且无参数，条件失败就跳过评分。evaluate 预览选择，step 重新选择并执行，动作接收 delta。Foraging 提供上下文，拥有目标、位置、计时和果实转移。Colony 更新顺序保持不变。
+[设计与范围](../../../docs/design/world/creature-ai.md)。可选条件和评分回调只读且无参数，条件失败就跳过评分。evaluate 预览选择，step 重新选择并执行，动作接收 delta。Foraging 提供上下文，拥有目标、位置、计时和果实转移。Colony 更新顺序保持不变。
 
 ## Risks
 
