@@ -4,6 +4,16 @@ extends RefCounted
 ## Group membership and metadata also survive duplication of buildable props.
 const GROUP := &"survival_finish"
 const SERVICE := &"survival_weather"
+const BATCH := &"weather_batch"
+
+
+static func mark_batch(node: Node3D, profile := "outpost_wood") -> void:
+	if node.has_meta(BATCH):
+		if node.is_inside_tree():
+			bind(node)
+		return
+	node.set_meta(BATCH, true)
+	mark(node, profile)
 
 
 static func mark(node: Node3D, profile: String) -> void:

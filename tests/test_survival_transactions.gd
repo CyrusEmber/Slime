@@ -49,16 +49,42 @@ func _check_pickup_cells() -> void:
 	_check("indexed_nearest", bag._nearby(["berry"]) == a)
 	b.global_position = at
 	_check("indexed_tie", bag._nearby(["berry"]) == b)
-	bag.loose.erase(b)
+	_check("claim_before_storage", bag.hold_loose(b, self))
 	_check("indexed_storage", bag._nearby(["berry"]) == a)
-	bag.loose.append(b)
+	_check("restore_from_storage", bag.return_held(b, self))
 	b.collect_only = true
 	_check("indexed_filter", bag._nearby(["berry"]) == a and bag._nearby([]) == b)
 	a.global_position -= Vector3.RIGHT * 20.0
 	_check("indexed_move", bag._nearby(["berry"]) != a)
+	const Objects := preload("res://scripts/world/world_object.gd")
+	_check("lazy_pickup", not a.has_meta(Objects.META))
+	var old_key: String = a.object_key
+	var old_id: int = a.entity
+	var old: Objects = Objects.lookup(a)
+	var saved: RigidBody3D = bag.add_item("berry", at, old_key)
+	_check("restore_claim", saved.object_key == old_key and a.object_key != old_key
+			and bag.pickup_entity(old_key) == saved.entity and not bag._entities.alive(old_id))
+	_check("old_claim_retired", old and not old.invoke(bag, &"pickup", []))
+	var current: Objects = Objects.lookup(a)
+	_check("replacement_binding", current and current.query(bag).key == a.object_key)
+	_check("grid identity", a.handle == a.entity and bag._pickup_index.slot(old_id) < 0
+			and bag._pickup_index.slot(a.entity) >= 0 and saved.handle == saved.entity)
+	_check("release optional binding", current.release(bag))
+	var rebound: Objects = Objects.lookup(a)
+	_check("reclaim live pickup", rebound and rebound != current and rebound.entity == a.entity
+			and not current.invoke(bag, &"pickup", []))
+	_check("withdraw_saved", bag.hold_loose(saved, self))
+	var player_handle: int = state.entity
+	var collision: RigidBody3D = bag.add_item("berry", at, "player")
+	_check("namespaced key", player_handle != 0 and bag._entities.resolve_key("player") == player_handle
+			and bag.pickup_entity("player") == collision.entity and collision.entity != player_handle)
+	_check("withdraw_collision", bag.hold_loose(collision, self))
+	collision.free()
+	var saved_handle: int = saved.entity
+	saved.free()
+	_check("free_releases_key", not bag.pickup_entity(old_key) and bag._pickup_index.slot(saved_handle) == -1)
 	for item in [a, b]:
-		bag.loose.erase(item)
-		item.queue_free()
+		_check("remove_sample", bag.consume_loose(item))
 
 
 func _check_gel_cargo() -> void:
@@ -308,7 +334,15 @@ func _batch_rules() -> void:
 	var tech := route.get_node("Resonance")
 	var a := _give("berry")
 	var b := _give("berry")
+	var observed := []
+	var on_harvest := func(summary):
+		observed.append(tech._cooldown > 0 and summary.used == 3 and bag.owns_items([bag.carried.back()]))
+		if observed.size() == 1:
+			tech._harvest_pod()
+	bag.inventory_changed.connect(on_harvest)
 	tech._harvest_pod()
+	bag.inventory_changed.disconnect(on_harvest)
+	_check("pod_committed_once", observed == [true] and bag.carried.size() == 3)
 	var pod: Node = bag.carried.back()
 	_check("pod", pod.delivery_pending and not a.delivery_pending)
 	var processing: RefCounted = bag.processing
@@ -435,11 +469,18 @@ func _bowl_boundary() -> void:
 	await _ticks(30)
 	_check("bowl_edge", not family.at_den()
 			and state.body.body_center().distance_to(family._bowl) < family.settings.bowl_reach_m)
+	tech._cooldown = 0.0 # A new crop is available for this independent delivery case.
 	tech._harvest_pod()
 	_give("berry")
 	await _press(&"bowl_interact")
 	_check("unrelated_deposit", not tech.delivered and garden.nutrition == 35)
+	var deposits := []
+	var on_payment := func(_summary):
+		deposits.append(tech.delivered and garden.nutrition == 45 and not garden.pour())
+	bag.inventory_changed.connect(on_payment)
 	await _press(&"bowl_interact")
+	bag.inventory_changed.disconnect(on_payment)
+	_check("settled_deposit", deposits == [true])
 	_check("edge_delivery", tech.delivered and garden.nutrition == 45 and bag.carried.is_empty())
 
 
@@ -531,7 +572,10 @@ func _fixture_crop() -> void:
 	crops.step(0.51)
 	_check("regrown", first.items.size() == 1 and first.items[0] != item
 			and second.items[0] == other and garden.storage[0] == item)
+	var live_count: int = garden.crops._plots.count(garden.crops._plots.compile_query([&"plot_order"]))
 	crops.add_habitat(catalog.data.habitats.fungi, route.origin)
+	_check("independent catalog", crops._plots != garden.crops._plots and garden.crops._plots.count(
+			garden.crops._plots.compile_query([&"plot_order"])) == live_count)
 	var fungi: RefCounted = crops.plots.back()
 	var heads: Node = fungi.visual.get_node("Heads")
 	_check("primary_mesh", fungi.items[0].get_child(1).mesh == bag.pickup_mesh("mushroom")

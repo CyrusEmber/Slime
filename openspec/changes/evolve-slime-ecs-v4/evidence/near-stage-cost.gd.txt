@@ -1,0 +1,202 @@
+extends SceneTree
+const Animal := preload("res://scripts/ai/meadow_animal.gd")
+const Schedule := Animal.Schedule
+const Runtime := preload("res://scripts/activity/runtime.gd")
+const STEP := 1.0/60
+const BLOCK := 8
+const ROUNDS := 12
+var world: Runtime
+var query := 0
+var rejected := false
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+class Candidate:
+	extends "res://scripts/ai/actor_lod.gd"
+	var expected := Vector3.INF
+	var expected_player := Vector3.INF
+	var expected_view: Schedule.View
+	var expected_id := 0
+	var hits := 0
+	func current(id: int) -> bool:
+		var binding: Runtime.Objects = Runtime.Objects.lookup(get_parent())
+		return binding and binding.entity == id
+	func begin(delta: float, player: Vector3, urgent: bool, view: Schedule.View = null, mode := Mode.LEGACY) -> bool:
+		var point := expected
+		expected = Vector3.INF
+		if point.is_finite() and is_inside_tree() and _runtime and not _runtime.audit and expected_view == view and player == expected_player \
+				and point == global_position and get_parent().visible and current(expected_id):
+			last_tick = view.tick
+			near = true
+			level = Schedule.Level.FULL
+			visual_level = Schedule.Level.FULL
+			sleeping = false
+			pose_due = true
+			_pose_level = -1
+			pose_interval = 0.0
+			_elapsed = 0.0
+			pose_delta = delta
+			return _last_decision != view.tick
+		return super.begin(delta, player, urgent, view, mode)
+
+
+func prepare(members: Array, view: Schedule.View):
+	var ids := PackedInt64Array()
+	var player: Vector3 = members[0]._player_center
+	for animal: Animal in members:
+		ids.append(Runtime.Objects.lookup(animal).entity if animal.visible else 0)
+	var points := world.entities.near_views(query,ids,player,view.eye,Schedule.NEAR_SQ)
+	for i in members.size():
+		var lod: Candidate = members[i].lod
+		lod.expected = points[i]
+		lod.expected_id = ids[i]
+		lod.expected_player = player
+		lod.expected_view = view
+
+
+func gather(members: Array, view: Schedule.View):
+	var ids := PackedInt64Array()
+	var player: Vector3 = members[0]._player_center
+	for animal: Animal in members:
+		ids.append(Runtime.Objects.lookup(animal).entity if animal.visible else 0)
+	return ids
+
+func lookup(members: Array, view: Schedule.View):
+	var ids := PackedInt64Array()
+	var player: Vector3 = members[0]._player_center
+	for animal: Animal in members:
+		ids.append(Runtime.Objects.lookup(animal).entity if animal.visible else 0)
+	var points := world.entities.near_views(query,ids,player,view.eye,Schedule.NEAR_SQ)
+	return points
+
+class Pack:
+	var animals := {}
+	var locations: Dictionary[String, Vector3] = {}
+	var blocked := false
+
+	func ground(_point: Vector2, _radius: float) -> float:
+		return INF if blocked else 0.0
+
+	func matches(other: Pack) -> bool:
+		if locations != other.locations:
+			return false
+		for id in animals:
+			var a: Animal = animals[id]
+			var b: Animal = other.animals[id]
+			if a.transform != b.transform or a.ai.current != b.ai.current or a._rng.state != b._rng.state \
+					or a._target != b._target or a.lod.level != b.lod.level or a.visible != b.visible:
+				return false
+		return true
+
+
+func _packs(host: Node3D, count: int, candidate := false) -> Array[Pack]:
+	var recipes := preload("res://data/world/catalog.tres").meadow_recipes()
+	var packs: Array[Pack] = []
+	for i in count:
+		var group := Node3D.new()
+		host.add_child(group)
+		var pack := Pack.new()
+		for id: String in recipes:
+			if not recipes[id].has("habitat"):
+				continue
+			var animal := Animal.new()
+			if candidate:
+				animal.lod.free()
+				animal.lod = Candidate.new()
+			group.add_child(animal)
+			var at := Vector3.RIGHT.rotated(Vector3.UP, pack.animals.size() * TAU / 7 + i) * 1.1
+			animal.settle(id, recipes, at, 5.0, pack.ground)
+			pack.animals[id] = animal
+			pack.locations[id] = at
+		packs.append(pack)
+	return packs
+
+
+
+func _run():
+	seed(2485)
+	var host := Node3D.new()
+	root.add_child(host)
+	world = Runtime.new()
+	world.attach(host)
+	query = world.entities.compile_query([&"view",&"scheduled"])
+	if not query or not Animal.Queries.actors:
+		quit(1)
+		return
+	for count in [2,7,56]:
+		for reject in [false,true]:
+			if not analyze(host,count,reject):
+				quit(1)
+				return
+	host.free()
+	print("COST_DONE")
+	quit(0)
+
+
+func analyze(host: Node3D,n: int,reject: bool)->bool:
+	var view := Schedule.View.new()
+	view.eye = Vector3.ZERO
+	var arms := []
+	for cand in [false,true]:
+		var parents := _packs(host,8 if n==56 else 1,cand)
+		var members := []
+		for pack in parents:
+			members.append_array(pack.animals.values())
+		members.resize(n)
+		for animal in members:
+			animal._player_center = Vector3.ZERO
+		arms.append(members)
+	var normal: Array = arms[0]
+	var members: Array = arms[1]
+	var ids: PackedInt64Array = gather(members,view)
+	var points: PackedVector3Array = lookup(members,view)
+	if points.size()!=n or ids.has(0):
+		return false
+	for i in n:
+		if not points[i].is_finite() or points[i]!=members[i].lod.global_position:
+			return false
+	var player := Vector3.RIGHT if reject else Vector3.ZERO
+	var loops := 256 if n<8 else 48
+	var samples := [[],[],[],[],[],[]]
+	for block in 25:
+		for j in 6:
+			var arm := (block%6+(j if (block/6)%2==0 else -j)+6)%6
+			var total := 0
+			var start := Time.get_ticks_usec()
+			for step in loops:
+				view.tick += 1
+				match arm:
+					0:
+						for a: Animal in normal:
+							total += int(a.lod.begin(STEP,player,false,view,Animal.ActorLOD.Mode.ACTIVE))
+					1:
+						var handles: PackedInt64Array = gather(members,view)
+						total += handles.size()
+					2:
+						var output: PackedVector3Array = world.entities.near_views(query,ids,Vector3.ZERO,view.eye,Schedule.NEAR_SQ)
+						total += output.size()
+					3:
+						var output: PackedVector3Array = lookup(members,view)
+						total += output.size()
+					4:
+						prepare(members,view)
+						total += n
+					5:
+						prepare(members,view)
+						for a: Animal in members:
+							total += int(a.lod.begin(STEP,player,false,view,Animal.ActorLOD.Mode.ACTIVE))
+			var elapsed := Time.get_ticks_usec()-start
+			if total!=n*loops:
+				print("bad total ",total," ",arm)
+				return false
+			if block:
+				samples[arm].append(elapsed)
+		for i in n:
+			var a: Animal = normal[i]
+			var b: Animal = members[i]
+			if a.lod.near!=b.lod.near or a.lod.level!=b.lod.level or a.lod.pose_due!=b.lod.pose_due or a.lod.pose_delta!=b.lod.pose_delta:
+				return false
+	print("STEP ",n," ",int(reject)," ",loops," ",JSON.stringify(samples))
+	return true

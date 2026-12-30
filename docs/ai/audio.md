@@ -1,5 +1,7 @@
 # Audio
 
+For in-game triggers and regression checks see [runtime audio](../modules/audio.md).
+
 Choose the one matching row. Stay with the requested cue or track. Do not open recordings, other scores, mix histories or production reports unless needed for that task.
 
 For individual track documents, follow [《星火追风》](../design/music/fire.md). Lead with the current version, listening link and acceptance scope, then cover the musical idea, arrangement and lessons behind key choices. Include a timeline when useful. Keep only open questions with a listening test. Fold superseded auditions into the lessons and link to production instructions.

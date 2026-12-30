@@ -1,0 +1,81 @@
+extends SceneTree
+var _failed := false
+
+func _initialize():
+	_run.call_deferred()
+
+
+func _run() -> void:
+	seed(2485)
+	var entry: Node = load("res://scenes/play_test.tscn").instantiate()
+	var island := entry.get_node("Islet")
+	island.weather_seed_override = 5821
+	root.add_child(entry)
+	current_scene = entry
+	var player: Node = island.course.player_state
+	var family: Node = island.course.colony
+	var live: Node = island.valley_region.biomes
+	var camp: Node3D = island.course.get_node("Outpost")
+	var rooms: Node3D = island.get_node("Kingdom6/Encounters")
+	player.water_learned = true
+	for i in 3:
+		family.add_resident(family._den)
+	var oldest: Node = family.residents.front()
+	oldest.grow(1.2 - oldest.volume)
+	var owners := {live: "wetland",live.lake:"lake",live.forest:"forest",live.meadow:"meadow",
+			family:"colony",camp:"guard",rooms:"depths"}
+	var points := {"home":family._den,"meadow":live.meadow.groups.values().front().cap.position,
+			"forest":live.forest.actors.front().global_position+Vector3.RIGHT*2.0,
+			"wetland":live.banks.homes.front().transform.origin,
+			"lake":live.lake.shells.keys().front().site.landing,
+			"guard":camp.global_position+Vector3(-4,0,-7),
+			"depths":rooms.actors[0].node.global_position + Vector3.RIGHT*1.6}
+	print("ROLES ", family.residents.map(func(c):return c.name),camp.people.map(func(p):return p.body.name))
+	print("COUNTS ",[live.wetland.encounters.size(),live.lake.actors.size(),live.forest.actors.size(),
+			live.meadow.groups.size(),family.residents.size(),camp.people.size(),rooms.actors.size()])
+	for tick in 30:
+		await physics_frame
+	for label in ["home","guard"]:
+		var at: Vector3 = points[label]+Vector3.UP*0.7
+		player.spawn("primitive",at)
+		island.camera.arrive(at,at+Vector3.FORWARD*3)
+		for tick in 30:
+			await physics_frame
+		if label=="home":
+			family.outing.cycle()
+		var start := Engine.get_physics_frames()
+		var first: Vector3 = player.body.body_center()
+		family.ecs_samples.clear()
+		camp.ecs_samples.clear()
+		var samples := {}
+		var skipped := []
+		for tick in 120:
+			var frame := Engine.get_physics_frames()
+			family.ecs_samples.clear()
+			camp.ecs_samples.clear()
+			await physics_frame
+			if family.ecs_samples.is_empty() and camp.ecs_samples.is_empty():
+				skipped.append([tick,frame,family._body_frame,camp._body_frame])
+				if family._body_frame!=frame or camp._body_frame!=frame:
+					_failed=true
+			for node in [family,camp]:
+				var roster: Array = family.residents if node==family else camp.people
+				for person in roster:
+					var key: StringName = person.name if node==family else person.body.name
+					var values: Array = node.ecs_samples.get(key,[])
+					if values.size()>1 or (values.is_empty() and (not family.ecs_samples.is_empty() or not camp.ecs_samples.is_empty())):
+						_failed=true
+					samples.get_or_add(key,[]).append(values[0] if values.size() else 0)
+		print("NO_OWNER_TICKS ",skipped)
+		var end: Vector3 = player.body.body_center()
+		if Engine.get_physics_frames()-start != 120:
+			_failed=true
+		print("SITE ",label," ",first," ",end," adult=",family.outing.adult!=null)
+		for key in samples:
+			var data: Array = samples[key]
+			if data.size()!=120 or data.count(0)!=skipped.size() or not family.outing.adult:
+				_failed=true
+			data.sort()
+			print("PERSON ",label," ",key," ",data.size()," ",data[59]," ",data[113]," ",data[118])
+	print("PASS_FAMILIES=",not _failed)
+	quit(1 if _failed else 0)

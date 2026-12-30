@@ -1,0 +1,100 @@
+extends "res://tests/batch_case.gd"
+
+const Lake := preload("res://scripts/biomes/lake/region.gd")
+const DT := 1.0 / 60
+
+func _initialize():
+	run.call_deferred()
+
+
+func run():
+	seed(2485)
+	var entry := _start_play(true)
+	var island := entry.get_node("Islet")
+	var player: Node = island.course.player_state
+	var live: Lake = island.valley_region.biomes.lake
+	var records := {"records": live._records.duplicate(true)}
+	var fish := live.actors.filter(func(a): return a.koi_id != 0)
+	if fish.is_empty():
+		quit(1)
+		return
+	player.water_learned = true
+	player.spawn("water", fish[0].origin + Vector3.UP * 0.7)
+	await physics_frame
+	var src := FileAccess.get_file_as_string("res://scripts/biomes/lake/region.gd").replace("\r","")
+	var pose := src.find("\t\tCreatures.pose(rig, a, dt)")
+	var start_guard := src.find("\t\t# Events and wake positions")
+	var binding := src.find("\t\t\tvar binding: WorldObject",start_guard)
+	var dirty := src.find("\t\t\t# Yaw and tail phase")
+	var before := src.find("\t\tvar before := a.pos")
+	var middle := src.find("\t\tif a.koi_id:",before)
+	if not (0<before and before<middle and middle<start_guard and start_guard<binding and binding<dirty and dirty<pose):
+		quit(1)
+		return
+	var simple := src.left(before)+src.substr(middle,start_guard-middle)
+	var output := src.substr(pose)
+	var variants := [
+		simple+"\t\tvar rig := rigs[i]\n"+output,
+		simple+src.substr(start_guard,binding-start_guard)+output,
+		simple+src.substr(start_guard,dirty-start_guard)+output,
+		src,
+		src.replace("var binding: WorldObject = WorldObject.lookup(rig)","var binding: WorldObject = rig.get_meta(WorldObject.META) if rig.has_meta(WorldObject.META) else null"),
+	]
+	var lakes := []
+	for variant in variants:
+		var code := GDScript.new()
+		code.source_code = variant
+		if code.reload()!=OK:
+			quit(1)
+			return
+		var lake: Node = code.new()
+		root.add_child(lake)
+		lakes.append(lake)
+	for kind in ["swim","pause","hide","wake"]:
+		var samples := []
+		var groups := []
+		for lake in lakes:
+			lake.build(records, player, island.course.resources)
+			lake.set_physics_process(false)
+			var rigs := []
+			for i in lake.actors.size():
+				if lake.actors[i].koi_id:
+					rigs.append(lake.rigs[i])
+					if kind == "pause":
+						lake.interrupt(lake.actors[i])
+					if kind == "hide":
+						lake.rigs[i].hide()
+			if rigs.size() != fish.size():
+				quit(1)
+				return
+			groups.append(rigs)
+			samples.append([])
+		for block in 21:
+			for j in lakes.size():
+				var arm := (block+(j if block%2==0 else -j)+5)%5
+				var lake: Node = lakes[arm]
+				var start := Time.get_ticks_usec()
+				for tick in 96:
+					if kind == "wake" and tick%24 == 0:
+						for rig in groups[arm]:
+							rig.visible = not rig.visible
+					lake.advance(DT, [], [], Callable())
+				var elapsed := Time.get_ticks_usec()-start
+				if block:
+					samples[arm].append(elapsed)
+			for i in lakes[0].actors.size():
+				var a = lakes[0].actors[i]
+				for lake in lakes:
+					var b = lake.actors[i]
+					if a.pos!=b.pos or a.phase!=b.phase or a.events!=b.events or a.clock!=b.clock or a.action!=b.action:
+						quit(1)
+						return
+					if kind!="hide" and not lake.rigs[i].transform.is_equal_approx(lakes[0].rigs[i].transform):
+						quit(1)
+						return
+		print("POSE ",kind," ",JSON.stringify(samples))
+	for lake in lakes:
+		lake.free()
+	entry.free()
+	print("POSE_DONE")
+	quit(0)

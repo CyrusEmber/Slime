@@ -85,9 +85,11 @@ func _run() -> void:
 	language.set_language(original, false)
 	var previous := layer.get_child(0) if not layer is Provider else null
 	ui._select(6)
-	var before := plan.valley
+	var before := plan.valley.revision
+	var field := plan.valley.field
 	ui._reroll()
-	_check(before != plan.valley and layer == current_scene.opening.layer, "single layer across edits")
+	_check(plan.valley.revision == before + 1 and plan.valley.field == field
+			and layer == current_scene.opening.layer, "publish one survey on the existing terrain and layer")
 	_landmarks(current_scene, plan, false)
 	_check(not is_instance_valid(previous), "retire previous emitters")
 	var accepted := plan.draft()

@@ -46,7 +46,6 @@ func _run() -> void:
 			" plots=", plots, " center=", _center)
 	_pair("pickup_candidates", _scan, _grid, 200)
 	_pair("unrelated_edit", _sync_full, _sync_changed, 100)
-	_mobile.reverse()
 	_plots._sync_seats()
 	_pair("environment", _observe.bind(false), _observe.bind(true), 500)
 	# No timers are due. Include both a single timer and a denser region.
@@ -67,21 +66,26 @@ func _run() -> void:
 	quit(0 if _ok else 1)
 
 
-# Reorder loose items without changing ownership, as an unrelated pickup
-# or release would. Include both snapshot copies and scatter maintenance.
+# Both routes pay for the same release and end with every seat occupied.
+func _reorder() -> void:
+	var item: RigidBody3D = _mobile.front()
+	if not _bag.hold_loose(item, self) or not _bag.return_held(item, self):
+		_ok = false
+		push_error("Pickup reordering rejected")
+
+
 func _sync_full() -> int:
-	_mobile.reverse()
+	_reorder()
 	_old_seats.clear()
 	for plot in _plots.plots:
 		if not plot.items.is_empty():
 			_plots._check_seats(plot)
 			_old_seats.append_array(plot.items)
-	_plots._last_loose = _mobile.duplicate()
 	return _old_seats.size()
 
 
 func _sync_changed() -> int:
-	_mobile.reverse()
+	_reorder()
 	_plots._sync_seats()
 	return _seated.size()
 

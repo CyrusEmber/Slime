@@ -11,7 +11,7 @@ func _tick(delta: float) -> Status:
 		family.evade(agent, delta)
 		return SUCCESS
 	if action == "Travel":
-		family.outing.step(delta)
+		family.outing.step(agent, delta)
 		return SUCCESS
 	if action == "HomeWork":
 		family.care.step(agent, delta)
@@ -24,7 +24,7 @@ func _tick(delta: float) -> Status:
 		"Visit":
 			family.visit_fire(delta)
 		"Eat":
-			family.approach_meal(delta)
+			family.approach_meal(agent, delta)
 		"Roam":
 			family.nursery.play(agent, delta)
 		"Gather":

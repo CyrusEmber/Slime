@@ -1,0 +1,75 @@
+extends "res://tests/test_region_jobs.gd"
+
+
+func _crop_cycles(snapshot: Dictionary, _timed: bool) -> void:
+	var reverse := "--reverse" in OS.get_cmdline_user_args()
+	var quick := "--trial" in OS.get_cmdline_user_args()
+	var reference := []
+	for away in [false, true]:
+		var rows := []
+		var individual := [[], []]
+		var cold := []
+		var peaks := [[], []]
+		var restores := [[], []]
+		for block in (3 if quick else 13):
+			var order := [0,1,1,0] if (block + int(reverse)) % 2 == 0 else [1,0,0,1]
+			var row := []
+			for arm in order:
+				for plot in _crops.plots:
+					_crops._unseat(plot)
+				_crops._last_loose.clear()
+				_crops.notify_seats = arm == 1
+				_crops.resident = not away
+				var start := Time.get_ticks_usec()
+				_world.restore(snapshot)
+				_crops._sync_seats()
+				restores[arm].append(Time.get_ticks_usec() - start)
+				await process_frame
+				var saved: float = snapshot.plots[_plot.identity].wait
+				if not is_equal_approx(saved, _plot.wait):
+					push_error("Restore changed remaining time")
+					_passed = false
+					return
+				var steps := ceili(saved / _plot.rate / STEP) + 1
+				var before: int = _crops.returns
+				start = Time.get_ticks_usec()
+				var released: bool = away and _crops.unload_growth(_plot)
+				var departure := Time.get_ticks_usec() - start
+				var harvest := -1
+				var early := false
+				var settlement := 0
+				for tick in steps:
+					var edge := Time.get_ticks_usec() if tick >= steps - 3 else 0
+					_crops.step(STEP)
+					if away and _plot.visual and _plot.items.is_empty():
+						early = true
+					if harvest == -1 and not _plot.items.is_empty():
+						harvest = tick
+						settlement = Time.get_ticks_usec() - edge
+				_crops.resident = true
+				var last := Time.get_ticks_usec()
+				_crops.step(STEP)
+				var end := Time.get_ticks_usec()
+				row.append(end - start)
+				peaks[arm].append([departure, settlement, end - last])
+				if block:
+					individual[arm].append(end - start)
+				var result := [steps, harvest, _plot.wait, _plot.items.size(), _bag.loose.size()]
+				if reference.is_empty():
+					reference = result
+				if result != reference or harvest < steps - 3 or released != away or early or not _plot.visual \
+						or _crops.returns - before != int(away) or _crops.dormant_count() or _crops._dirty.pending() \
+						or _plot.items.size() != _plot.kinds.size() or _plot.seats.size() != _plot.items.size():
+					push_error(str(["remote mismatch", result, reference, away, released, early, _crops.returns - before]))
+					_passed = false
+					return
+			if not block:
+				cold = [order, row]
+			else:
+				rows.append([order,row])
+		print("BENCH ", JSON.stringify({"case":"remote" if away else "resident", "cold":cold,
+				"repeats":1, "samples":rows, "tails":individual, "plot":_plot.identity,
+				"trace":reference, "edges":peaks, "restores":restores}))
+	_crops.resident = false
+	print("BENCH_META ", JSON.stringify({"step":STEP,"plot":_plot.identity,"trace":reference}))
+	print("PASS_BENCH=", _passed)

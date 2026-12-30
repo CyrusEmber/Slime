@@ -1,0 +1,240 @@
+extends "res://tests/batch_case.gd"
+
+const Lake := preload("res://scripts/biomes/lake/region.gd")
+const Activity := Lake.Activity
+const DT := 1.0 / 60
+const ORDERS := [[0, 1, 3, 2], [1, 0, 2, 3], [2, 3, 1, 0], [3, 2, 0, 1]]
+var player: Node
+var resources: Node
+var swan := false
+var check := false
+var reverse := false
+var ok := true
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func _check(valid: bool, label: String) -> void:
+	if not valid and ok:
+		push_error(label)
+		ok = false
+
+
+func _choose(mode: int) -> void:
+	# Only before construction. Each host is a fresh world and activity owner.
+	OS.set_environment("SLIME_ECS_GROUP_KOI", "1" if swan or mode % 2 else "0")
+	OS.set_environment("SLIME_ECS_SWAN_MOTION", "1" if swan and mode % 2 else "0")
+
+
+func _open(records: Array) -> Lake:
+	var host := Node3D.new()
+	root.add_child(host)
+	var world := Activity.new()
+	world.attach(host)
+	var lake := Lake.new()
+	host.add_child(lake)
+	lake.build({"records": records}, player, resources)
+	lake.set_physics_process(false)
+	return lake
+
+
+func _ready_world(lake: Lake, mode: int) -> void:
+	var world := Activity.find(lake)
+	var group := lake._animals
+	var stats: Dictionary = world.entities.stats()
+	var grouped := swan or mode % 2 == 1
+	_check(group and group.store == world.entities and group._native_views and lake.sensor_species.is_empty()
+			and group.members.size() == lake.actors.size() and world.lake_fields.grouped == grouped
+			and stats.components == (25 if grouped else 36) and stats.fields == 33 and stats.entities == lake.actors.size(),
+			"incorrect world layout or route")
+	for i in lake.actors.size():
+		var actor := lake.actors[i]
+		var id := group.members[i]
+		_check(group.accepts(i, lake.rigs[i]), "view lost")
+		_check(group.store.has_component(id, &"LakeMotion") == (grouped and actor.species == "koi"
+				or swan and mode % 2 == 1 and actor.species == "swan"), "wrong motion membership")
+		if actor.species == "koi":
+			_check(actor.koi_id == id and actor.koi_store == group.store and lake._koi == group.store, "not native koi")
+
+
+func _trace(lake: Lake) -> Array:
+	var state := []
+	for i in lake.actors.size():
+		var a := lake.actors[i]
+		state.append([a.species, a.index, a.enabled, a.pos, a.clock, a.elapsed, a.yaw, a.phase, a.action,
+				a.events.duplicate(true), lake.rigs[i].transform])
+	return state
+
+
+func _order(index: int) -> Array:
+	return ORDERS[3 - index % 4 if reverse else index % 4]
+
+
+func _tick(lake: Lake, tick: int, interrupt: bool) -> void:
+	if interrupt:
+		if tick % 30 == 10:
+			for actor in lake.actors:
+				lake.interrupt(actor)
+		elif tick % 30 == 15:
+			for actor in lake.actors:
+				actor.resume()
+	lake._physics_process(DT)
+
+
+func _callbacks(label: String, records: Array) -> void:
+	var worlds: Array[Lake] = []
+	var layouts := []
+	var blocks := [[], [], [], []]
+	var tails := [[], [], [], []]
+	var digests := []
+	worlds.resize(4)
+	layouts.resize(4)
+	for mode in _order(0):
+		_choose(mode)
+		var lake := _open(records)
+		_ready_world(lake, mode)
+		for other in worlds:
+			_check(not other or lake._animals.store != other._animals.store, "world isolation")
+		layouts[mode] = lake._animals.store.stats()
+		worlds[mode] = lake
+	var count := worlds[0].actors.size()
+	var n := 2048 if label == "idle" else 120
+	var interrupted := label == "interrupt"
+	if check:
+		for tick in 240:
+			var expected := []
+			for mode in 4:
+				_tick(worlds[mode], tick, interrupted)
+				var state := _trace(worlds[mode])
+				if mode == 0:
+					expected = state
+				else:
+					_check(state == expected, label + " transition " + str(tick))
+			digests.append(hash(expected))
+	else:
+		for block in 17:
+			for mode in _order(block):
+				var lake := worlds[mode]
+				var start := Time.get_ticks_usec()
+				if interrupted:
+					for tick in n:
+						_tick(lake, tick, true)
+				else:
+					for tick in n:
+						lake._physics_process(DT)
+				var duration := Time.get_ticks_usec() - start
+				if block:
+					blocks[mode].append(duration)
+		for tick in 720:
+			for mode in _order(tick):
+				var lake := worlds[mode]
+				var start := Time.get_ticks_usec()
+				if interrupted:
+					_tick(lake, tick, true)
+				else:
+					lake._physics_process(DT)
+				tails[mode].append(Time.get_ticks_usec() - start)
+	var end := _trace(worlds[0])
+	for lake in worlds:
+		_check(_trace(lake) == end, label + " different final work")
+		var steps := 240 if check else 17 * n + 720
+		if label == "idle":
+			steps = 0
+		elif interrupted:
+			steps -= 5 * (steps / 30)
+		_check(is_equal_approx(lake.actors[0].clock, steps * DT), label + " wrong clock " + str(lake.actors[0].clock))
+		var store := lake._animals.store
+		lake.get_parent().free()
+		_check(store.stats().entities == 0, "teardown")
+	print("LAYOUT ", JSON.stringify({"site": label, "population": count, "layouts": layouts, "trace": digests,
+			"steps_per_block": n, "blocks_us": blocks, "tails_us": tails, "end": hash(end)}))
+
+
+func _cycles(records: Array) -> void:
+	var rows := []
+	var traces := []
+	for block in (1 if check else 17):
+		var a := []
+		var baseline := []
+		for mode in _order(block):
+			_choose(mode)
+			var start := Time.get_ticks_usec()
+			var lake := _open(records)
+			var ready := Time.get_ticks_usec()
+			var fish := lake.actors.filter(func(x): return x.species == "koi")
+			var dead: int = fish[1].koi_id
+			var store := lake._koi
+			var switched := 0
+			var states := []
+			for tick in 120:
+				var peak := Time.get_ticks_usec()
+				if tick == 35:
+					lake.interrupt(fish[2])
+				elif tick == 38:
+					if not store.destroy(dead):
+						ok = false
+				elif tick == 60:
+					fish[2].resume()
+				lake._physics_process(DT)
+				if tick in [35, 38, 60]:
+					switched = maxi(switched, Time.get_ticks_usec() - peak)
+				if check:
+					states.append(_trace(lake))
+			var completed := Time.get_ticks_usec()
+			lake.get_parent().free()
+			var released := Time.get_ticks_usec()
+			_check(store.stats().entities == 0 and not store.alive(dead) and is_equal_approx(fish[2].clock, 95 * DT),
+					"cycle did not finish")
+			if check:
+				if baseline.is_empty():
+					baseline = states
+				_check(states == baseline, "cycle trace")
+				traces.append(hash(states))
+			if block:
+				a.append([mode, ready - start, completed - ready, released - completed, switched, released - start])
+		if block:
+			rows.append(a)
+	print("CYCLES ", JSON.stringify({"trace": traces, "labels": ["mode", "setup", "work", "release", "switch", "total"], "rows": rows}))
+
+
+func run() -> void:
+	swan = "--swan" in OS.get_cmdline_user_args()
+	reverse = "--reverse" in OS.get_cmdline_user_args()
+	check = "--check" in OS.get_cmdline_user_args()
+	seed(2485)
+	var entry := _start_play(true)
+	var island := entry.get_node("Islet")
+	player = island.course.player_state
+	resources = island.course.resources
+	var live: Lake = island.valley_region.biomes.lake
+	var records := live._records.duplicate(true)
+	var fish := live.actors.filter(func(a): return a.species == "koi")
+	_check(live.actors.size() == 11 and fish.size() == 6 and resources.local_food, "generated world")
+	player.water_learned = true
+	player.spawn("water", fish[0].origin + Vector3.UP * 96.0)
+	await physics_frame
+	print("CONFIG ", JSON.stringify({"swan": swan, "reverse": reverse, "check": check,
+			"orders": [_order(1), _order(2), _order(3), _order(4)]}))
+	_callbacks("idle", records)
+	var one := records.filter(func(x): return x.species == ("swan" if swan else "koi"))
+	if swan:
+		# The first school is more than a wake radius from this nest.
+		player.spawn("water", one[0].transform.origin + Vector3.UP * 6.0)
+		await physics_frame
+		_callbacks("small", [one[0]])
+	player.spawn("water", fish[0].origin + Vector3.UP * 0.7)
+	await physics_frame
+	if not swan:
+		_callbacks("small", [one[0]])
+	_callbacks("mixed", records)
+	_callbacks("interrupt", records)
+	var dense := []
+	for i in 8:
+		dense.append_array(records.filter(func(x): return not x.tree))
+	_callbacks("dense", dense)
+	_cycles(records)
+	entry.free()
+	print("PASS_LAKE_LAYOUT=", ok)
+	quit(0 if ok else 1)

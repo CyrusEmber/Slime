@@ -6,9 +6,9 @@
 
 | 想调整的内容 | 打开的资源 |
 | --- | --- |
-| 大陆地形与区域 | [mainland.tres](../../data/world/mainland.tres) |
+| 大陆地形与区域 | [mainland.tres](../../data/world/mainland.tres) 的 Hinterland 组可分别设置 Snow Rise M 和 Volcanic Rise M。默认抬升 18 米和 17 米，填 0 可单独关闭，重新生成后生效 |
 | 物种集合与单个动物 | [catalog.tres](../../data/world/catalog.tres) 或 [梅花鹿](../../data/species/animals/sika_deer.tres) |
-| 群系物种与环境 | 例如 [森林](../../data/biomes/forest/biome.tres) |
+| 群系物种与环境 | [森林](../../data/biomes/forest/biome.tres)、[雪地](../../data/biomes/snow/biome.tres)、[火山](../../data/biomes/volcano/biome.tres) 等群系资源 |
 | 形态定义、移动、镜头 | [形态总表](../../data/SlimeFormTable.tres)、[移动](../../data/SlimeMotion.tres)、[镜头](../../data/SlimeCamera.tres) |
 
 ## 按玩法查找参数

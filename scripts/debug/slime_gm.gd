@@ -435,7 +435,8 @@ func _refresh_ai() -> void:
 	var sleeping := 0
 	var decisions := 0
 	var usec := 0
-	for actor: ActorLOD in get_tree().get_nodes_in_group(ActorLOD.GROUP):
+	var actors := _ai_stats.service.schedulers() if _ai_stats.service else get_tree().get_nodes_in_group(ActorLOD.GROUP)
+	for actor: ActorLOD in actors:
 		if not _island.is_ancestor_of(actor):
 			continue
 		if actor.last_tick >= now - 1 and actor.last_tick >= 0:

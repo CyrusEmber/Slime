@@ -160,6 +160,23 @@ void fragment() {
 		}
 
 		vec2 surface = surface_history(world_pos, up, world_pos.xz);
+		// The two refined mainland meshes carry signed biome weight and
+		// surface type. Unrefined ground has no secondary UVs.
+		float lava = 0.0;
+		if (UV2.x > 0.0) {
+			float bedrock = max(smoothstep(0.25, 0.8, -UV2.y), 1.0 - smoothstep(0.56, 0.82, up + 0.14 * (field - 0.5)));
+			float ice = smoothstep(0.25, 0.8, UV2.y);
+			vec3 frost = mix(vec3(0.84, 0.90, 0.97), vec3(0.49, 0.71, 0.84), ice);
+			vec3 crag = mix(vec3(0.23, 0.26, 0.32), vec3(0.51, 0.55, 0.61), field);
+			base = mix(base, mix(frost, crag, bedrock), UV2.x);
+			dry_roughness = mix(dry_roughness, 0.27, ice * UV2.x);
+		} else if (UV2.x < 0.0) {
+			float joint = smoothstep(0.1, 0.8, -UV2.y);
+			vec3 basalt = mix(vec3(0.16, 0.15, 0.17), vec3(0.38, 0.32, 0.30), field * 0.55 + grain * 0.45);
+			base = mix(base, basalt * (1.0 - 0.73 * joint), -UV2.x);
+			lava = smoothstep(0.32, 0.78, UV2.y + (field - 0.5) * 0.27) * -UV2.x;
+			surface *= 1.0 - lava;
+		}
 		float wet = max(1.0 - smoothstep(0.02, 0.22, height), surface.x);
 		if (swash_width > 0.0 && abs(height) < 1.0) {
 			vec2 uv = (p - swash_center) / swash_width;
@@ -187,6 +204,11 @@ void fragment() {
 		snow_imprint(world_pos, surface.y, up, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS);
 		SPECULAR = mix(0.22, 0.55, wet * (1.0 - surface.y));
 		EMISSION = gel_focus(world_pos, up, ALBEDO);
+		if (lava > 0.0) {
+			float heat = smoothstep(0.38, 0.75, field * 0.65 + clumps * 0.35);
+			float crust = smoothstep(0.035, 0.12, abs(field - 0.5) + (clumps - 0.5) * 0.13);
+			EMISSION += lava * (1.0 - 0.88 * crust) * mix(vec3(0.67, 0.022, 0.003), vec3(3.4, 0.64, 0.028), heat);
+		}
 		rain_film(world_pos, world_pos, 1.0, surface, mix(0.54, 1.0, path), relief * 16.0, mat3(VIEW_MATRIX), NORMAL, ALBEDO, ROUGHNESS, SPECULAR);
 	}
 }

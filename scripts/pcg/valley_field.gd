@@ -18,6 +18,10 @@ const PIER_STEP := (PIER_LENGTH - 1.52 - 6.54) / PIER_SECTIONS
 const HABITATS := [&"shore", &"reedbed", &"marsh", &"meadow", &"woods", &"upland"]
 enum Habitat { SHORE, REEDBED, MARSH, MEADOW, WOODS, UPLAND }
 
+## Published after terrain generation, only for independently surveyed highlands.
+## No fallback from ordinary upland height, current weather or viewer fixtures.
+var alpine: RefCounted
+var volcanic: Dictionary
 var water_level := 0.0
 var heights := PackedFloat32Array()
 var natural := PackedFloat32Array()
@@ -48,6 +52,8 @@ class Strip:
 
 
 func build(plan: RefCounted, level: float, cache_folder := "") -> void:
+	alpine = null
+	volcanic = {}
 	water_level = level
 	_coastal_ridge = plan.mainland != null and plan.mainland.uses_hinterland()
 	var rock: RandomNumberGenerator = plan.stream("relief")

@@ -1,0 +1,61 @@
+$python = if ($env:SLIME_PYTHON) { $env:SLIME_PYTHON } else { "python.exe" }
+$env:GODOT = & ./tools/godot-path.ps1 -Console
+./tools/with-temp.ps1 {
+param($scratch)
+@'
+extends SceneTree
+
+func _initialize() -> void:
+	var pack := OS.get_environment("SLIME_TEST_ARCHIVE")
+	if pack != "":
+		var archive := ZIPReader.new()
+		if archive.open(pack) != OK or not ProjectSettings.load_resource_pack(pack):
+			push_error("Unable to load benchmark inputs")
+			quit(1)
+			return
+		for name in archive.get_files():
+			var path := "res://" + name
+			if ResourceLoader.has_cached(path) or FileAccess.get_file_as_bytes(path) != archive.read_file(name):
+				push_error("Invalid control " + path)
+				quit(1)
+				return
+		archive.close()
+		print("CONTROL verified")
+	call_deferred("_run")
+	set_script(load("res://tools/profile_activity_route.gd"))
+
+'@ | Set-Content -LiteralPath (Join-Path $scratch "route.gd") -Encoding utf8
+@'
+import os,sys,zipfile,json
+from pathlib import Path
+sys.path.insert(0,"tools")
+import ecs_evidence as e
+scratch=Path(sys.argv[1])
+e.DATA=e.ROOT/"openspec/changes/evolve-slime-ecs-v4/evidence"
+zip_path=scratch/'inputs.zip'
+with zipfile.ZipFile(zip_path,'w') as z:
+ f='scripts/biomes/wetland/region.gd'
+ data=Path(f).read_text(encoding='utf-8')
+ assert 'var species: String = encounter.home.species' in data
+ z.writestr(f,data[:data.index('func step(')]+"func step(delta: float, flowing_water: bool, retreat: bool, sticks: Array, temperature: Callable) -> void:\n\tvar body: Node3D = _player.body\n\t_physics = body if body is RigidBody3D else body.get_node_or_null(\"Slime\")\n\tif not _physics:\n\t\treturn\n\tvar center: Vector3 = body.body_center()\n\t_washed = flowing_water\n\tif flowing_water:\n\t\twash()\n\tvar visitor := {\"center\": center, \"mass\": _mass(), \"pull\": _pull, \"coat\": coat, \"retreat\": retreat}\n\tfor encounter: Encounter in encounters.values():\n\t\tif encounter.actor.position.distance_squared_to(center) > Schedule.FAR_SQ:\n\t\t\tif encounter.visible:\n\t\t\t\tencounter.interrupt()\n\t\t\t\tencounter.hide()\n\t\t\tcontinue\n\t\tencounter.show()\n\t\tvar state: Dictionary = temperature.call(encounter.actor.position)\n\t\tvisitor.hot = state.hot\n\t\tvisitor.ice = state.ice\n\t\tencounter.advance(delta, visitor, sticks)\n\tif coating:\n\t\tcoating.position = center\n\t\tcoating.scale = Vector3.ONE * body.body_extent(Vector3.RIGHT)\n\t\tvar mass: float = _cargo.call()\n\t\tif _last_cargo != mass:\n\t\t\t_last_cargo = mass\n\t\t\t_apply_load.call(mass + COAT_KG)"+'\n')
+ f='scripts/environment/survival_finish.gd'
+ data=Path(f).read_text(encoding='utf-8')
+ z.writestr(f,data[:data.index('\n',data.index('static func mark_batch('))]+'\n\tpass\n\n\n'+data[data.index('static func mark('):])
+ f='assets/models/biomes/forest/leaves.gdshader'
+ data=Path(f).read_text(encoding='utf-8')
+ z.writestr(f,"shader_type spatial;\n\n"+data[data.index('void vertex()'):].rstrip()+"\n\nvoid fragment() {\n\tALBEDO = COLOR.rgb;\n\tROUGHNESS = 0.84;\n}\n")
+original=e.godot_process.run
+def run(cmd,*args,**kw):
+ cmd[cmd.index('--script')+1]=str(scratch/'route.gd')
+ result=original(cmd,*args,**kw)
+ if os.environ.get('SLIME_TEST_ARCHIVE') and b'CONTROL verified' not in result.stdout:
+  print(result.stdout.decode('utf8','replace')[:600])
+  raise RuntimeError('control missing')
+ return result
+e.godot_process.run=run
+for label in ["control-first","current-first","current-second","control-second"]:
+ os.environ['SLIME_TEST_ARCHIVE']=str(zip_path) if label.startswith("control-") else ""
+ e.run(label+'-rerun',["route"])
+'@ | & $python -B -u - $scratch
+if ($LASTEXITCODE -ne 0) {throw "Route check failed"}
+}

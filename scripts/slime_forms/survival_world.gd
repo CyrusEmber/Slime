@@ -2,6 +2,7 @@ extends RefCounted
 
 ## One loose-item table per checkpoint. Farms, workshops and the mill reference
 ## its row numbers. Runtime instance IDs never cross the save boundary.
+const Impacts := preload("res://scripts/slime_forms/tree_impacts.gd")
 const Weather := preload("res://scripts/slime_forms/saved_weather.gd")
 const Outpost := preload("res://scripts/gen/island_outpost.gd")
 var course: Node3D
@@ -57,7 +58,14 @@ func _excluded() -> Dictionary:
 	return skip
 
 
+func _biomes() -> Node:
+	if island.valley_region and island.valley_region.biomes:
+		return island.valley_region.biomes
+	return null
+
+
 func capture() -> Dictionary:
+	var biomes := _biomes()
 	var loose := []
 	var index := {}
 	var skip := _excluded()
@@ -65,8 +73,10 @@ func capture() -> Dictionary:
 		if skip.has(item) or item.is_queued_for_deletion():
 			continue
 		index[item] = loose.size()
-		var row := {"kind": item.kind, "at": _xyz(item.position), "fixed": item.freeze,
+		var row := {"kind": item.kind, "at": _xyz(item.position), "fixed": item.freeze, "object_key": item.object_key,
 				"pending": item.delivery_pending, "culture": item.mill_culture, "wet": item.wet_time}
+		if item.kind == "wood":
+			row.branch = item.has_meta(&"outdoor_wood")
 		if item.freeze:
 			row.offset = _xyz(item.get_child(1).position)
 		else:
@@ -98,6 +108,8 @@ func capture() -> Dictionary:
 	return {
 		"loose": loose, "outdoor_wood": true, "plots": plots, "quota": crops.quotas.map(func(q): return q.wait),
 		"branches": course.tree_impacts.remaining(),
+		"meadow_growth": biomes.meadow.remaining() if biomes else {},
+		"volcano_spent": biomes.volcano.spent_keys() if biomes and biomes.volcano else {},
 		"visited": bag.visited.keys(), "opening": island.opening.responded,
 		"weather": Weather.capture(island.weather), "camps": camps, "sites": _sites(index),
 		"look": [course.camera._orbit_yaw, course.camera._orbit_pitch],
@@ -172,6 +184,20 @@ func valid(data: Variant) -> bool:
 			or not _numbers(data.get("look"), 2) or not _numbers(data.get("checkpoint"), 3) \
 			or not _numbers(data.get("quota"), crops.quotas.size()) or not Weather.valid(island.weather, data.get("weather")):
 		return false
+	if not data.get("volcano_spent", {}) is Dictionary:
+		return false
+	var biomes := _biomes()
+	for key in data.get("volcano_spent", {}):
+		if not key is String or key.is_empty() or not data.volcano_spent[key] is bool or not data.volcano_spent[key]:
+			return false
+		if not biomes or not biomes.volcano or not biomes.volcano.trees.has(key):
+			return false
+	if not data.get("meadow_growth", {}) is Dictionary:
+		return false
+	for key in data.get("meadow_growth", {}):
+		var wait: Variant = data.meadow_growth[key]
+		if not key is String or key.is_empty() or not _numbers([wait], 1) or wait < 0 or wait > Impacts.RECOVERY:
+			return false
 	if not data.get("branches", {}) is Dictionary:
 		return false
 	for key in data.get("branches", {}):
@@ -182,9 +208,11 @@ func valid(data: Variant) -> bool:
 			return false
 	var count: int = data.loose.size()
 	for row in data.loose:
-		if not row is Dictionary or not bag.settings.types.has(row.get("kind")) \
+		if not row is Dictionary or not row.get("object_key", "") is String or not bag.settings.types.has(row.get("kind")) \
 				or not _numbers(row.get("at"), 3) or not _numbers([row.get("wet")], 1) \
 				or not row.get("fixed") is bool or not row.get("culture") is bool or not row.get("pending") is bool:
+			return false
+		if row.has("branch") and (row.kind != "wood" or not row.branch is bool):
 			return false
 		if row.fixed:
 			if not _numbers(row.get("offset"), 3):
@@ -248,6 +276,11 @@ func restore(data: Dictionary) -> void:
 	course.camera._orbit_pitch = data.look[1]
 	island.opening.responded = data.opening
 	course.tree_impacts.restore(data.get("branches", {}))
+	var biomes := _biomes()
+	if biomes:
+		biomes.meadow.restore_growth(data.get("meadow_growth", {}))
+		if biomes.volcano:
+			biomes.volcano.restore_spent(data.get("volcano_spent", {}))
 	for key in data.visited:
 		bag.visited[key] = true
 	Weather.restore(island.weather, data.weather)
@@ -267,10 +300,7 @@ func restore(data: Dictionary) -> void:
 	for i in data.meals:
 		family.leftovers.append(loose[int(i)])
 	for i in int(data.dinner):
-		var item: Node3D = bag.add_item(family.catalog.oil_reaction.item_id, family._den)
-		bag.loose.erase(item)
-		item.freeze = true
-		family.dinner_cargo.append(item)
+		family.dinner_cargo.append(bag.restore_held(family.catalog.oil_reaction.item_id, family._den, family))
 	if _smithy:
 		_smithy.restore_firing(data.smithy)
 	# The drain records a successful crossing. Destructible obstacles regenerate.
@@ -292,7 +322,8 @@ func _restore_loose(rows: Array, keep_new_wood: bool) -> Array:
 		# Earlier saves have no outdoor supply. Retain the generated pieces once.
 		if skip.has(item) or (keep_new_wood and item.has_meta(&"outdoor_wood")):
 			continue
-		bag.loose.erase(item)
+		if not bag.hold_for_restore(item, self):
+			continue
 		if not pool.has(item.kind):
 			pool[item.kind] = []
 		pool[item.kind].append(item)
@@ -301,10 +332,16 @@ func _restore_loose(rows: Array, keep_new_wood: bool) -> Array:
 		var item: RigidBody3D
 		if pool.has(row.kind) and not pool[row.kind].is_empty():
 			item = pool[row.kind].pop_back()
-			bag.loose.append(item)
+			item.position = course._vector(row.at)
+			bag.restore_identity(item, row.get("object_key", ""))
+			# Rows from older checkpoints retain the generated supply.
+			if row.has("branch"):
+				bag.set_branch(item, row.branch)
+			bag.return_held(item, self)
 		else:
-			item = bag.add_item(row.kind, course._vector(row.at))
-		item.position = course._vector(row.at)
+			item = bag.add_item(row.kind, course._vector(row.at), row.get("object_key", ""))
+			if row.get("branch", false):
+				bag.set_branch(item, true)
 		item.freeze = row.fixed
 		item.delivery_pending = row.pending
 		item.mill_culture = row.culture

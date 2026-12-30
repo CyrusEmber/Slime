@@ -1,0 +1,55 @@
+extends SceneTree
+
+const Runtime := preload("res://scripts/activity/runtime.gd")
+const Actor := preload("res://scripts/biomes/lake/actor.gd")
+
+func _initialize():
+	for n in [3, 30, 256, 1024]:
+		if not compare(n):
+			quit(1)
+			return
+	print("RANGES_DONE")
+	quit(0)
+
+
+func compare(n: int) -> bool:
+	var arms := []
+	for mode in 2:
+		var store := Runtime.new_store()
+		var writes := Runtime.KOI_STATE.keys()
+		var q := store.compile_query([&"region"] + Runtime.KOI_INPUT.keys() + writes, [], [], [], writes)
+		var ids := PackedInt64Array()
+		ids.resize(n)
+		var row := Runtime.KOI_STATE.duplicate()
+		row.merge(Runtime.KOI_INPUT)
+		row[&"region"] = 1
+		for j in n:
+			var i := j if mode == 0 else (2*j if j*2 < n else 2*(j-((n+1)>>1))+1)
+			row.koi_order = i
+			row.koi_member = i%3
+			ids[i] = store.spawn(row)
+		if ids.has(0) or not q:
+			return false
+		arms.append([store,q,ids])
+	var samples := [[],[]]
+	var iters := maxi(16, 4096/n)
+	var results := [[],[]]
+	for block in 17:
+		for mode in [[0,1],[1,0]][block%2]:
+			var store: SlimeECS = arms[mode][0]
+			var q: int = arms[mode][1]
+			var ids: PackedInt64Array = arms[mode][2]
+			var out := []
+			var start := Time.get_ticks_usec()
+			for t in iters:
+				out = store.step_koi(q, 1, ids, 1.0/60, [], [])
+			var us := Time.get_ticks_usec()-start
+			if not block:
+				print(n," mode=", mode, " ",store.chunk_filter_stats())
+			else:
+				samples[mode].append(us/float(iters))
+			results[mode] = out
+		if results[0].size() != n*Actor.KoiOutput.STRIDE or results[0] != results[1]:
+			return false
+	print("us ",n," ",samples)
+	return true

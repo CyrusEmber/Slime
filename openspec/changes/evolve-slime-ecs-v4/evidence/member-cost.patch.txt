@@ -1,0 +1,24 @@
+*** Begin Patch
+*** Update File: scripts/slime_forms/colony.gd
+@@
+ extends Node3D
++var ecs_samples := {}
+@@
++		var ecs_begin := Time.get_ticks_usec()
+ 		child.step_ai(delta, center, in_nursery(child), view)
++		ecs_samples.get_or_add(child.name, []).append(Time.get_ticks_usec() - ecs_begin)
+*** Update File: scripts/gen/island_outpost.gd
+@@
+ extends Node3D
++var ecs_samples := {}
+@@
++		var ecs_begin := Time.get_ticks_usec()
+ 		person.duty = _duty(hour, person.shift)
+@@
++			ecs_samples.get_or_add(body.name, []).append(Time.get_ticks_usec() - ecs_begin)
+ 			body.walk_velocity = Vector3.ZERO
+ 			continue
+@@
+ 		body.walk_velocity = (body.global_position - before) / delta
++		ecs_samples.get_or_add(body.name, []).append(Time.get_ticks_usec() - ecs_begin)
+*** End Patch

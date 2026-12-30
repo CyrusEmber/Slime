@@ -256,16 +256,120 @@ func _pickup_steps(field: Targets) -> void:
 		_check(sleeper.water_motion._resting == (distance >= 80.0)
 				and preview._requests.has(sleeper.get_instance_id()) == (distance < 80.0),
 				"Native pickup crosses rest boundary and renews its registration")
+	batch.eye = Vector3.LEFT * 100
+	for distance in [23.99, 24.0, 24.01, 23.99]:
+		sleeper.position = Vector3(distance, 0, 0)
+		Queries.pickups.pickup_step(items, PackedInt32Array([1]), batch, 1.0 / 60, Callable())
+		_check(batch.remote(sleeper.position) == (distance >= 24.0)
+				and sleeper.water_motion._resting == batch.remote(sleeper.position),
+				"Player distance keeps the same inclusive rest boundary")
+	batch.eye = Vector3.ZERO
+	_pass_inputs(field, items, batch)
 	var space := field.get_world_3d().direct_space_state
-	var order := PackedInt32Array([2, 1, 0])
+	var order := PackedInt32Array([1, 0]) # Only script-approved indices reach the ray query.
 	var distances := PackedFloat64Array([1.0, 1.0, 1.0])
-	items[2].collect_only = true
-	var match_index: int = Queries.pickups.nearby_pickup(space, items, items, order, distances,
-			["oats"], Vector3.UP, 1.0, 0, RID())
-	_check(match_index == 1, "Food filters and ties preserve loose ownership order")
+	var ranks := {items[0]: 2, items[1]: 10, items[2]: 42}
+	var result: Vector2i = Queries.pickups.ordered_pickup(space, ranks, items, order, distances,
+			Vector3.UP, 1.0, 0, RID())
+	_check(result == Vector2i(1, 2), "Eligible ties preserve loose ownership order")
+	ranks.erase(items[1])
+	result = Queries.pickups.ordered_pickup(space, ranks, items, order, distances,
+			Vector3.UP, 1.0, 0, RID())
+	_check(result == Vector2i(0, 2), "Packed bodies stay indexed but cannot win")
+	ranks[items[1]] = 10
+	ranks[items[0]] = 1 << 33
+	result = Queries.pickups.ordered_pickup(space, ranks, items, order, distances,
+			Vector3.UP, 1.0, 0, RID())
+	_check(result == Vector2i(0, 2), "Re-release uses 64-bit order, not the sample index")
 	for item in items:
 		preview.forget_body(item)
 		item.free()
+
+
+func _pass_inputs(field: Targets, items: Array, batch: Water.PickupBatch) -> void:
+	var preview := field.sea.crest_preview
+	var id: int = items[3].get_instance_id()
+	var motion: Contact = items[3].water_motion
+	var wet := {"ClipLod": Vector4.ZERO, "AnimatedWavesLod": Vector4.ZERO, "DepthLod": Vector4.ONE}
+	var change := func(item: TestPickup):
+		_check(item == items[5], "only the special pickup runs the script callback")
+		preview._samples = preview._samples.duplicate()
+		preview._samples[id] = wet
+		preview._requests = preview._requests.duplicate(true)
+		preview._requests[id].position = Vector2.INF
+	preview._samples.erase(id)
+	var before := motion.hits
+	motion._float_rest._elapsed = 0.5
+	Queries.pickups.pickup_step(items, PackedInt32Array([2, 3, 5, 3]), batch, 1.0 / 60, change)
+	_check(motion.hits == before + 1 and motion._float_rest._elapsed == 0.0
+			and preview._requests[id].position == Vector2(3, -3),
+			"dry reset and replacement tables take effect within one pass")
+	var other := Targets.new()
+	root.add_child(other)
+	other.sea = Host.new()
+	other.add_child(other.sea)
+	var second := other.sea.crest_preview
+	second.ready = true
+	second.sample_fields(items[3], Vector2.INF, 0.1)
+	motion._ripple_field = other
+	var hits := motion.hits
+	Queries.pickups.pickup_step(items, PackedInt32Array([2, 3]), batch, 1.0 / 60, Callable())
+	_check(motion.hits == hits and second._requests[id].position == Vector2(3, -3),
+			"consecutive pickups use their own provider")
+	motion._ripple_field = field
+	second.forget_body(items[3])
+	other.free()
+
+
+func _pickup_hulls(host: Host) -> void:
+	if not Queries.hulls:
+		_check(OS.get_environment("SLIME_REQUIRE_ACTIVITY_STEPS") != "1", "native pickup hulls available")
+		return
+	var contacts := preload("res://scripts/environment/crest_contacts.gd").new()
+	contacts.sea = host
+	var preview := host.crest_preview
+	preview.tuning.lift = {"model": 0}
+	for side in [-1, 1]:
+		preview.hull_inputs.append({"transform": {"position": {"x": 1.23, "y": -0.2, "z": side * 3.5}},
+				"settings": {"_Radius": 0.43, "_Weight": 1.25}})
+	var body := RigidBody3D.new()
+	root.add_child(body)
+	body.position = Vector3(1, 2, 3)
+	body.angular_velocity = Vector3(0.3, -0.5, 0.1)
+	body.linear_velocity = Vector3.LEFT
+	var pose := Transform3D(Basis(Vector3.UP, 0.43), Vector3(1.1, 2.0, 3.0))
+	var size := Vector3(0.4, 0.7, 0.5)
+	var first := contacts.hull_key(body, 0)
+	var last := contacts.hull_key(body, 1)
+	contacts.submit_body(body, pose, size, true)
+	_check(preview._requests.has(first) and preview._requests.has(last), "new hulls register through script")
+	contacts.hulls.clear()
+	contacts.submit_body(body, pose, size)
+	var reference := contacts.hulls.duplicate(true)
+	var expected := preview._requests.duplicate(true)
+	contacts.hulls.clear()
+	preview._requests[first].position = Vector2.INF
+	preview._requests[last].body += 1
+	_check(not Queries.hulls.pickup_hulls(body, pose, size, preview.hull_inputs, Floating.HULL_PROBE_BASE,
+			preview._requests, contacts.hulls) and contacts.hulls.is_empty()
+			and preview._requests[first].position == Vector2.INF, "foreign final socket leaves first untouched")
+	preview._requests[last].body -= 1
+	_check(Queries.hulls.pickup_hulls(body, pose, size, preview.hull_inputs, Floating.HULL_PROBE_BASE,
+			preview._requests, contacts.hulls) and contacts.hulls == reference and preview._requests == expected,
+			"native position, width, generation, frame, velocity and settings match script")
+	if "--profile" in OS.get_cmdline_user_args():
+		for trial in 6:
+			for native in [false, true, true, false]:
+				var start := Time.get_ticks_usec()
+				for repeat in 1000:
+					contacts.submit_body(body, pose, size, native)
+				var elapsed := Time.get_ticks_usec() - start
+				_check(contacts.hulls == reference and preview._requests == expected, "repeat hull equivalence")
+				print("MICRO ", JSON.stringify({"trial": trial, "native": native, "hull_us": elapsed / 1000.0}))
+	preview.forget_body(body)
+	preview.hull_inputs.clear()
+	body.free()
+	contacts.free()
 
 
 func _run() -> void:
@@ -279,6 +383,7 @@ func _run() -> void:
 	host.crest_preview.regions = field
 	host.crest_preview.tuning = {"fields": {"level": 0.0}}
 	host.crest_preview.ready = true
+	_pickup_hulls(host)
 	_pickup_steps(field)
 	var camera := Camera3D.new()
 	root.add_child(camera)

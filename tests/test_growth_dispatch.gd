@@ -117,6 +117,14 @@ func _dormant() -> void:
 func _recovery(trace: Trace, bag: Bag) -> void:
 	if OS.get_environment("SLIME_REQUIRE_ACTIVITY_NATIVE") == "1":
 		_check("native view queries available", _crops._views._native != null)
+	_populate(4, 4)
+	_crops._view = trace
+	for plot in _crops.plots:
+		_check("release for swap", _crops.unload_growth(plot))
+	_check("swap out", _crops.resume_growth("1", _crops.plots[1].generation, false))
+	_check("departure order after migration", _crops._remote_plots().map(func(p): return p.order) == [0, 2, 3])
+	_check("second departure", _crops.unload_growth(_crops.plots[1]))
+	_check("second departure last", _crops._remote_plots().map(func(p): return p.order) == [0, 2, 3, 1])
 	for mode in 3:
 		_populate(4, 4)
 		_crops._view = trace
@@ -129,6 +137,7 @@ func _recovery(trace: Trace, bag: Bag) -> void:
 		for plot in _crops.plots:
 			plot.at = Vector3(plot.order, 0, 0)
 			_check("release", _crops.unload_growth(plot))
+		_check("dormant query", _crops.dormant_count() == 4)
 		_crops.step(1.0 / 60.0)
 		_check("one growth per return mode %d" % mode,
 				trace.calls.map(func(call): return call[0]) == [0, 1, 2, 3])

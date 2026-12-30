@@ -148,9 +148,12 @@ func _build_view(palette: Dictionary) -> void:
 	var pit := MeshInstance3D.new()
 	pit.mesh = Hearth.new().pit()
 	add_child(pit)
+	const Finish := preload("res://scripts/environment/survival_finish.gd")
+	Finish.mark_batch(pit, "island_stone")
 	var timber := MeshInstance3D.new()
 	timber.mesh = Hearth.new().logs()
 	_logs.add_child(timber)
+	Finish.mark_batch(timber)
 	var volume := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE

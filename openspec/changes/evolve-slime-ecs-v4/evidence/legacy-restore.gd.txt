@@ -1,0 +1,25 @@
+extends SceneTree
+
+func _initialize() -> void:
+	var store := SlimeECS.new()
+	var padding := {}
+	for i in 132:
+		padding["p%d" % i] = 0
+	var valid := store.define_group("Padding", padding) and store.define("score", 0, 1) \
+			and store.define("saved_tag", null, 1) and store.define("peer", 0, 2, [], true) \
+			and store.define("tall", null, 0) and store.define("point", Vector3.ZERO, 1) \
+			and store.define("velocity", Vector3.RIGHT, 0, ["point"])
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://openspec/changes/evolve-slime-ecs-v4/evidence/store-handoff.json"))
+	var snapshot: Dictionary = bytes_to_var(Marshalls.base64_to_raw(data.legacy_snapshot_base64))
+	var q := store.compile_query(["point", "velocity"], [], [], [], ["point"])
+	valid = valid and store.restore(snapshot) and store.count(q) == 1
+	var a := store.resolve_key("a")
+	var b := store.resolve_key("b")
+	valid = valid and a and b and store.read(a, "velocity") == Vector3.RIGHT and store.read(a, "peer") == b \
+			and store.read(b, "peer") == a and store.has_component(a, "tall") and store.has_component(b, "saved_tag") \
+			and store.read(a, "score") == 1099511627841 and store.read(b, "score") == -5 \
+			and store.integrate(q, "point", "velocity", 1.0) == 1 and store.read(a, "point") == Vector3(2, 2, 3)
+	var restored := store.snapshot()
+	valid = valid and restored.versions == snapshot.versions and restored.rows[1].values.saved_tag == null
+	print("PASS_LEGACY_BYTES=", valid, " ", store.stats())
+	quit(0 if valid else 1)

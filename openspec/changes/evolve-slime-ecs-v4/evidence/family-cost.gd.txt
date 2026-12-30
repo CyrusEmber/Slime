@@ -1,0 +1,157 @@
+extends "res://tools/profile_ai_lod.gd"
+
+var _cost := {}
+var _clock := 0
+var _active := false
+
+func _time_owner(key: String) -> void:
+	if _active:
+		_cost[key].append(Time.get_ticks_usec() - _clock)
+
+func _attach(owners: Dictionary) -> void:
+	var nodes := root.find_children("*", "Node", true, false).filter(
+			func(node): return node.is_physics_processing())
+	nodes.sort_custom(func(a, b):
+		if a.process_physics_priority == b.process_physics_priority:
+			return b.is_greater_than(a)
+		return a.process_physics_priority < b.process_physics_priority)
+	var priority := -20000
+	for node in nodes:
+		priority += 3
+		node.process_physics_priority = priority
+		if owners.has(node):
+			var key: String = owners[node]
+			_cost[key] = []
+			_marker(priority - 1, func(): _clock = Time.get_ticks_usec())
+			_marker(priority + 1, _time_owner.bind(key))
+
+func _run() -> void:
+	seed(2485)
+	if "--phase" in OS.get_cmdline_user_args() and OS.get_environment("SLIME_ECS_ACTOR_PHASE").is_empty():
+		OS.set_environment("SLIME_ECS_ACTOR_PHASE", "none")
+	var entry := Entry.instantiate()
+	var island := entry.get_node("Islet")
+	island.weather_seed_override = 5821
+	root.add_child(entry)
+	current_scene = entry
+	var player: Node = island.course.player_state
+	var family: Node = island.course.colony
+	var live: Node = island.valley_region.biomes
+	var camp: Node3D = island.course.get_node("Outpost")
+	var rooms: Node3D = island.get_node("Kingdom6/Encounters")
+	player.water_learned = true
+	for i in 3:
+		family.add_resident(family._den)
+	var oldest: Node = family.residents.front()
+	oldest.grow(1.2 - oldest.volume)
+	var owners := {live: "wetland",live.lake:"lake",live.forest:"forest",live.meadow:"meadow",
+			family:"colony",camp:"guard",rooms:"depths"}
+	var points := {"home":family._den,"meadow":live.meadow.groups.values().front().cap.position,
+			"forest":live.forest.actors.front().global_position+Vector3.RIGHT*2.0,
+			"wetland":live.banks.homes.front().transform.origin,
+			"lake":live.lake.shells.keys().front().site.landing,
+			"guard":camp.global_position+Vector3(-4,0,-7),
+			"depths":rooms.actors[0].node.global_position + Vector3.RIGHT*1.6}
+	print("COUNTS ",[live.wetland.encounters.size(),live.lake.actors.size(),live.forest.actors.size(),
+			live.meadow.groups.size(),family.residents.size(),camp.people.size(),rooms.actors.size()])
+	for tick in 30:
+		await physics_frame
+	var alternate := "--alternate" in OS.get_cmdline_user_args()
+	var reverse := "--reverse" in OS.get_cmdline_user_args()
+	var selected_lods := []
+	var bindings := []
+	if "--phase" in OS.get_cmdline_user_args():
+		const Lod := preload("res://scripts/ai/actor_lod.gd")
+		var selected := OS.get_environment("SLIME_ECS_ACTOR_PHASE")
+		if selected == "none":
+			selected = ""
+		var counts := {"companion":0, "resident":0, "guard":0, "depths":0}
+		if not selected.is_empty() and not counts.has(selected):
+			_failed = true
+		for lod in island.activity.schedulers():
+			if not lod is Lod:
+				continue
+			var role := String(lod.phase_family)
+			if not counts.has(role):
+				continue
+			counts[role] += 1
+			if (lod._binding != null) != (role == selected) or lod._clock_output != null:
+				_failed = true
+			if alternate and role == selected:
+				if "--phase-only" in OS.get_cmdline_user_args():
+					# Keep the verified near shortcut on both sides.
+					lod.prefer_near = true
+				selected_lods.append(lod)
+				bindings.append(lod._binding)
+		for site in island.find_children("DailyLife", "", true, false):
+			if site.is_physics_processing():
+				owners[site] = "resident/" + str(site.get_path())
+		if _failed or counts.values().has(0) or owners.size() <= 7 or island.activity.audit or not Lod.Queries.actors:
+			push_error("Incomplete family selection " + str(counts))
+			quit(1)
+			return
+		print("PHASE ", selected, " ", counts)
+	if alternate and selected_lods.is_empty():
+		quit(1)
+		return
+	_attach(owners)
+	if _cost.size()!=owners.size():
+		push_error(str("Missing active owner: ",_cost.keys()))
+		quit(1)
+		return
+	for label in points:
+		var at: Vector3 = points[label]+Vector3.UP*0.7
+		player.spawn("primitive",at)
+		island.camera.arrive(at,at+Vector3.FORWARD*3)
+		for tick in 30:
+			await physics_frame
+		if label=="home":
+			family.outing.cycle()
+		for values in _cost.values():
+			values.clear()
+		var start := Engine.get_physics_frames()
+		var first: Vector3 = player.body.body_center()
+		if alternate:
+			# Leave the registered row in place on both sides. Switch outside
+			# the callbacks. The second launch exchanges the exact 3-tick windows.
+			for pair in 10:
+				var order := "ABBA" if (pair % 2 == 0) != reverse else "BAAB"
+				for arm in order:
+					for i in selected_lods.size():
+						var lod = selected_lods[i]
+						var binding = bindings[i]
+						if not is_instance_valid(lod) or not binding or not island.activity.entities.has_component(binding.entity, &"actor_phase") or binding != preload("res://scripts/world/world_object.gd").lookup(lod.get_parent()):
+							push_error("Phase assignment changed during replay")
+							quit(1)
+							return
+						lod._phase = -1 if arm == "B" else lod._identity_phase()
+						lod._binding = binding if arm == "B" else null
+					_active=true
+					for tick in 3:
+						await physics_frame
+					_active=false
+		else:
+			_active=true
+			for tick in 120:
+				await physics_frame
+			_active=false
+		var end: Vector3 = player.body.body_center()
+		if Engine.get_physics_frames()-start != 120:
+			_failed=true
+		print("SITE ",label," ",first," ",end," adult=",family.outing.adult!=null)
+		for key in _cost:
+			var values: Array = _cost[key]
+			if values.size()!=120:
+				_failed=true
+			if alternate:
+				print("COST ", JSON.stringify([label,key,reverse,values]))
+				continue
+			var blocks := []
+			for i in 10:
+				var total := 0
+				for sample in values.slice(i*12,i*12+12):
+					total += sample
+				blocks.append(total)
+			print("BLOCK ",label," ",key," ",JSON.stringify(blocks))
+	print("PASS_FAMILIES=",not _failed)
+	quit(1 if _failed else 0)

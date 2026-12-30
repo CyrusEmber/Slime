@@ -18,7 +18,13 @@ const Queries := preload("res://scripts/activity/physics_batch.gd")
 
 var brain: BTPlayer
 var lod := ActorLOD.new()
-var _player_center := Vector3.INF
+var _player_local := Vector3.INF
+var _player_center: Vector3:
+	get:
+		# Another member can move this parent between sensing and acting.
+		var parent := get_parent_node_3d()
+		return parent.to_global(_player_local) if _player_local.is_finite() and parent else _player_local
+var _pending_turn := false
 var _pose_travel := 0.0
 var _pose_turn := 0.0
 var _accumulate_turns := false
@@ -93,6 +99,8 @@ func settle(species: String, recipes: Dictionary, home: Vector3, roam_range: flo
 
 
 func _init_species(species: String, recipes: Dictionary, placement: int) -> void:
+	lod.prefer_near = true
+	lod.use_ecs_phase = true
 	name = species
 	var recipe: Dictionary = recipes[species]
 	_recipe = recipe
@@ -124,8 +132,10 @@ func _init_species(species: String, recipes: Dictionary, placement: int) -> void
 		_query.shape = clearance
 		_probe_height = clearance.radius
 	_query.collision_mask = PhysicsLayers.WORLD
+	_probe_height += 0.045 + 0.21 * _query.shape.radius if _ground.is_valid() else 0.045
 	encounter.attach(self, Encounter.Kind.ANIMAL, 0.32)
-	lod.attach(self, [species, placement])
+	preload("res://scripts/activity/runtime.gd").attach_actor(
+			self, lod, [species, placement])
 	brain = Brain.attach(self, TREE, self)
 
 
@@ -148,13 +158,9 @@ func bind_behaviors(branch: Branch) -> void:
 
 func _clear(at: Vector3) -> bool:
 	# Stay on the dry terrace and test the animal's width against solid props.
-	var lift := 0.045
-	if _ground.is_valid():
-		# Clearance above the height map on sloping verges.
-		lift += 0.21 * _query.shape.radius
-	elif absf(_terrain.height_at(at.x, at.z) - _home.y) > 0.04:
+	if not _ground.is_valid() and absf(_terrain.height_at(at.x, at.z) - _home.y) > 0.04:
 		return false
-	_query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * (_probe_height + lift))
+	_query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * _probe_height)
 	return get_world_3d().direct_space_state.intersect_shape(_query, 1).is_empty()
 
 
@@ -164,9 +170,9 @@ func _spot() -> Vector3:
 
 
 func sense(center: Vector3, locations: Dictionary[String, Vector3], delta := 0.0,
-		observers: Encounter.Observers = null) -> void:
-	var parent := get_parent_node_3d()
-	_player_center = parent.to_global(center) if center.is_finite() and parent else center
+		observers: Encounter.Observers = null, grouped := false) -> void:
+	_pending_turn = grouped
+	_player_local = center
 	_threat = center
 	if _social in SOCIAL:
 		_focus = locations.get(_friend, Vector3.INF)
@@ -177,9 +183,9 @@ func sense(center: Vector3, locations: Dictionary[String, Vector3], delta := 0.0
 	if delta > 0.0 and is_visible_in_tree():
 		encounter.sense(delta, true, not lod.near, observers)
 		if encounter.interested():
-			_visitor = parent.to_local(encounter.target.global_position)
+			_visitor = get_parent_node_3d().to_local(encounter.target.global_position)
 		if encounter.threat.is_finite():
-			var visitor := parent.to_local(encounter.threat)
+			var visitor := get_parent_node_3d().to_local(encounter.threat)
 			# Keep the two nearest threats for the existing escape bisector.
 			if position.distance_squared_to(_threat) > position.distance_squared_to(_predator):
 				_threat = _closer(_threat, visitor)
@@ -194,24 +200,70 @@ func _closer(a: Vector3, b: Vector3) -> Vector3:
 	return a if position.distance_squared_to(a) < position.distance_squared_to(b) else b
 
 
+func _exit_tree() -> void:
+	# Removing and reattaching the same node invalidates its sensed turn.
+	_pending_turn = false
+
+
+static func _present(animal: Variant) -> bool:
+	if not is_instance_valid(animal):
+		return false
+	var node: Node3D = animal
+	return not node.is_queued_for_deletion() and node.is_inside_tree()
+
+
 ## Read all direct threats before sharing warnings. Never forward a relayed alarm.
 static func step_group(animals: Dictionary, locations: Dictionary[String, Vector3],
 		center: Vector3, body: RID, delta: float) -> void:
+	if animals.is_empty():
+		return
+	var ids := animals.keys()
 	var members := animals.values()
+	for i in range(members.size() - 1, -1, -1):
+		var animal: Variant = members[i]
+		if not _present(animal):
+			locations.erase(ids[i])
+			members.remove_at(i)
+			ids.remove_at(i)
+		elif animal._pending_turn:
+			# An updated signal may request this group again during delivery.
+			return
 	if members.is_empty():
 		return
 	var view := Schedule.capture(members[0].get_viewport())
 	var observers: Encounter.Observers = members[0].encounter.begin_batch() if members.size() > 1 else null
 	for animal in members:
-		animal.sense(center, locations, delta, observers)
+		animal.sense(center, locations, delta, observers, true)
 	var nearest := closest_peers(members)
 	for i in members.size():
 		members[i]._encounter(animals, members, delta, nearest[i] if not nearest.is_empty() else -2)
-	for id: String in animals:
-		var animal: Node3D = animals[id]
-		animal.step(delta, body, locations, view)
-		if animal.visible:
-			locations[id] = animal.position
+	# Actions may interrupt or retire a later member. Keep the sensed roster,
+	# but read danger and publish each new position at its original turn.
+	for i in members.size():
+		var id: String = ids[i]
+		if is_instance_valid(members[i]) and members[i]._take_turn(animals, id, delta, body, locations, view):
+			continue
+		# A callback can replace a binding. Publish the replacement's current
+		# position without delivering the old actor's turn to it.
+		var current: Variant = animals.get(id)
+		if is_instance_valid(current):
+			var occupant: Node3D = current
+			if not occupant.is_queued_for_deletion() and occupant.is_inside_tree() and occupant.visible:
+				locations[id] = occupant.position
+				continue
+		locations.erase(id)
+
+
+func _take_turn(animals: Dictionary, id: String, delta: float, body: RID,
+		locations: Dictionary[String, Vector3], view: Schedule.View) -> bool:
+	if _pending_turn and not is_queued_for_deletion() and animals.get(id) == self:
+		step(delta, body, locations, view)
+		if _pending_turn and not is_queued_for_deletion() and animals.get(id) == self and visible:
+			_pending_turn = false
+			locations[id] = position
+			return true
+	_pending_turn = false
+	return false
 
 
 static func closest_peers(members: Array) -> PackedInt32Array:
@@ -226,8 +278,8 @@ func _encounter(animals: Dictionary, members: Array, delta: float, peer := -2) -
 	if not visible or _signal.is_finite() or ai.current == _reaction:
 		return
 	if _social in SOCIAL:
-		var friend: Node3D = animals.get(_friend)
-		if not friend or not friend.visible:
+		var friend: Variant = animals.get(_friend)
+		if not _present(friend) or not friend.visible:
 			_social = &""
 		elif friend._signal.is_finite():
 			_begin(&"warned", friend._signal, 0.78)
@@ -296,6 +348,8 @@ func _accompany(_delta: float) -> void:
 
 
 func _crowded(at: Vector3) -> bool:
+	if Queries.landing:
+		return Queries.landing.overlaps_clearance(at, position, visible, _locations, _clearance)
 	for id: String in _locations:
 		var clearance: float = _clearance.get(id, 0.0)
 		if clearance <= 0.0:
@@ -347,9 +401,10 @@ func step(delta: float, body: RID, locations: Dictionary[String, Vector3], view:
 	var facing := rotation.y
 	_aim = Vector3.ZERO
 	_pace = 0.0
-	var urgent := danger or ai.current in PURSUIT
+	var action := ai.current
+	var urgent := danger or action in PURSUIT
 	var quiet := not pursuit and _social == &"" and not nearby and not _visitor.is_finite() \
-			and not _signal.is_finite() and (ai.current == &"roam" or ai.current == _rest_action)
+			and not _signal.is_finite() and (action == &"roam" or action == _rest_action)
 	var mode := ActorLOD.Mode.PAUSABLE if quiet else ActorLOD.Mode.ACTIVE
 	var decide := lod.begin(delta, _player_center, urgent, view, mode)
 	if lod.level == Schedule.Level.DORMANT:
@@ -364,32 +419,37 @@ func step(delta: float, body: RID, locations: Dictionary[String, Vector3], view:
 		lod.tick_tree(brain, ai, delta, true)
 	elif reuse_conditions:
 		var flags := int(_look_left > 0.0) | (int(_visitor.is_finite()) << 1) | (int(_pause > 0.0) << 2)
-		var changed := flags != _chosen_flags or _social != _chosen_social or ai.current != _chosen_action
+		var changed := flags != _chosen_flags or _social != _chosen_social or action != _chosen_action
 		_chosen_flags = flags
 		_chosen_social = _social
 		# No threat, social cue, visitor, pause or hunt leaves only roam.
 		# Respect live score edits and keep the normal BT update and signals.
-		if decide and flags == 0 and _social == &"" and ai.current == &"roam" and ai.selected:
+		if decide and flags == 0 and _social == &"" and action == &"roam" and ai.selected:
 			var score: float = ai.selected.score.call()
 			ai.reuse_once = score > 0.0 and is_finite(score)
 		lod.tick_tree(brain, ai, delta, decide or changed)
 		_chosen_action = ai.current
 	else:
 		var routine: bool = _social == &"" and _look_left <= 0.0 and not _visitor.is_finite() \
-				and ai.current == (_rest_action if _pause > 0.0 else &"roam")
+				and action == (_rest_action if _pause > 0.0 else &"roam")
 		lod.tick_tree(brain, ai, delta, decide or not routine)
+	# The tree's updated signal can retire this actor or install a fresh
+	# attachment. Entry resets last_tick until the new scheduler runs.
+	if lod.last_tick < 0 or is_queued_for_deletion() or not is_inside_tree():
+		return
+	action = ai.current
 	var planted := _pace == 0.0 and _pause > 0.0
 	var braking := 0.0
-	if ai.current in PURSUIT:
+	if action in PURSUIT:
 		locomotion.cancel()
 	else:
 		if pursuit:
 			pursuit.cancel()
-		if _social in SOCIAL and ai.current != _social:
+		if _social in SOCIAL and action != _social:
 			_social = &""
 		if planted:
 			braking = clampf(locomotion.speed / _speed, 0.0, 1.0)
-		_move(delta, planted)
+		_move(delta, planted, action)
 	_social_left = maxf(0.0, _social_left - delta)
 	if lod.sleeping:
 		_pose_travel = 0.0
@@ -541,11 +601,11 @@ func _roam(_delta: float) -> void:
 		_pace = minf(_speed, sqrt(10.0 * _speed * room))
 
 
-func _move(delta: float, planted: bool) -> void:
-	var fleeing := ai.current == &"flee"
+func _move(delta: float, planted: bool, action: StringName) -> void:
+	var fleeing := action == &"flee"
 	var facing := rotation.y
 	locomotion.heading = facing
-	if ai.current in SHELTER or (fleeing and _pace == 0.0):
+	if action in SHELTER or (fleeing and _pace == 0.0):
 		locomotion.cancel()
 		return
 	var goal := _aim if not _aim.is_zero_approx() else basis.z
@@ -554,12 +614,13 @@ func _move(delta: float, planted: bool) -> void:
 			and locomotion.turn_speed == 0.0 and atan2(goal.x, goal.z) == facing:
 		return
 	var acceleration := _speed * (16.0 if fleeing else (9.0 if _pace == 0.0 else 5.0))
-	var drive := locomotion.travel(ai.current, _pace > 0.0, 0.0 if fleeing else 0.16, delta)
+	var drive := locomotion.travel(action, _pace > 0.0, 0.0 if fleeing else 0.16, delta)
 	var turn_rate := 15.0 if fleeing else 7.4
 	var ramp := 0.068 if fleeing else 0.12
 	var step: Vector3
-	if Queries.simulation:
-		var proposal: PackedFloat64Array = Queries.simulation.animal_steer(goal, facing, locomotion.speed,
+	var simulation: SlimeActivityQuery = Queries.simulation
+	if simulation:
+		var proposal := simulation.animal_steer(goal, facing, locomotion.speed,
 				locomotion.turn_speed, _pace * drive, acceleration, turn_rate, delta, ramp)
 		locomotion.heading = proposal[0]
 		locomotion.speed = proposal[1]

@@ -14,6 +14,8 @@ const Branch := preload("res://scripts/ai/meadow_branch.gd")
 const RABBIT_TREE := preload("res://scripts/ai/forage_rabbit.tres")
 const MeadowAnimal := preload("res://scripts/ai/meadow_animal.gd")
 const ActorLOD := preload("res://scripts/ai/actor_lod.gd")
+const Runtime := preload("res://scripts/activity/runtime.gd")
+const PEEK_SECONDS := 0.46
 
 var fruit: RigidBody3D
 var cargo: RigidBody3D
@@ -25,13 +27,19 @@ var burrow: Vector3
 var rabbit: Vector3
 var fled := false
 var rabbit_brain: BTPlayer
-var rabbit_lod := ActorLOD.new()
-var rabbit_encounter := Encounter.new()
+var rabbit_slot: Runtime.Objects
+var rabbit_lod: ActorLOD
+var rabbit_encounter: Encounter
 var rabbit_ai: UtilitySelector
 var rabbit_motion := Motion.new()
 var animals: Dictionary[String, MeadowAnimal] = {}
 var _locations: Dictionary[String, Vector3] = {}
-var _rabbit_food: RigidBody3D
+var _rabbit_food_id := 0
+var _rabbit_food: RigidBody3D:
+	get:
+		return _bag.pickup_for(_rabbit_food_id) if _rabbit_food_id else null
+	set(item):
+		_rabbit_food_id = item.entity if item else 0
 var _player_distance := 0.0
 var _bag: Node3D
 var _settings: Dictionary
@@ -60,10 +68,11 @@ func setup(bag: Node3D, config: Dictionary, origin: Vector3, den: Vector3) -> vo
 	add_child(_view)
 	var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	_view.setup(burrow, leaf, recipes.rabbit)
-	rabbit_encounter.attach(_view._rabbit, Encounter.Kind.ANIMAL, 0.32)
-	rabbit_lod.attach(_view._rabbit, ["rabbit", burrow])
-	rabbit_brain = Brain.attach(_view._rabbit, RABBIT_TREE, self)
 	_rabbit_spec = recipes.rabbit
+	if is_inside_tree():
+		_register_burrow()
+	tree_entered.connect(_register_burrow)
+	_attach_rabbit()
 	_hunt = recipes[_rabbit_spec.predator].hunt
 	for species: String in recipes:
 		if not recipes[species].has("habitat"):
@@ -77,6 +86,40 @@ func setup(bag: Node3D, config: Dictionary, origin: Vector3, den: Vector3) -> vo
 		add_child(animal)
 		animal.setup(species, recipes, bag.terrain, burrow, bush)
 	_ripen()
+
+
+func _register_burrow() -> void:
+	var service := Runtime.find(self) as Runtime
+	if service:
+		rabbit_slot = Runtime.Objects.logical_actor(service.entities, ["rabbit", burrow])
+		tree_exiting.connect(rabbit_slot.release, CONNECT_ONE_SHOT)
+	else:
+		rabbit_slot = null
+
+
+func _bind_rabbit() -> void:
+	if rabbit_slot and not Runtime.attach_view(rabbit_slot, _view._rabbit, rabbit_lod):
+		push_error("Cannot bind the foraging rabbit to its burrow")
+
+
+func _attach_rabbit() -> void:
+	var actor := _view._rabbit
+	rabbit_encounter = Encounter.new()
+	rabbit_encounter.attach(actor, Encounter.Kind.ANIMAL, 0.32)
+	rabbit_lod = ActorLOD.new()
+	rabbit_lod.attach(actor, ["rabbit", burrow])
+	rabbit_lod.tree_entered.connect(_bind_rabbit)
+	if rabbit_lod.is_inside_tree():
+		_bind_rabbit()
+	rabbit_brain = Brain.attach(actor, RABBIT_TREE, self)
+
+
+func _release_rabbit() -> void:
+	_view.release_rabbit()
+	rabbit_brain = null
+	rabbit_ai = null
+	rabbit_lod = null
+	rabbit_encounter = null
 
 
 func bind_behaviors(branch: Branch) -> void:
@@ -107,8 +150,7 @@ func _picked() -> void:
 func restore(delivered: bool, stocked: bool, remaining: float, returning := false) -> void:
 	gathered = delivered
 	if remaining > 0.0:
-		_bag.loose.erase(fruit)
-		fruit.queue_free()
+		_bag.consume_loose(fruit)
 		fruit = null
 		_regrow = remaining
 	if stocked:
@@ -116,15 +158,12 @@ func restore(delivered: bool, stocked: bool, remaining: float, returning := fals
 		reserve.freeze = true
 		reserve.collect_only = true
 	if returning:
-		cargo = _bag.add_item("berry", bush + Vector3.UP * 0.62)
-		cargo.freeze = true
-		_bag.loose.erase(cargo)
+		cargo = _bag.restore_held("berry", bush + Vector3.UP * 0.62, self)
 
 
 # A pickup can already be freed before refresh. Check it before any object type conversion.
 func _available(item: Variant) -> bool:
-	return is_instance_valid(item) and not item.is_queued_for_deletion() \
-			and item.freeze and item in _bag.loose
+	return is_instance_valid(item) and item.freeze and _bag.can_take_loose(item)
 
 
 func refresh_fruit(delta: float) -> void:
@@ -144,22 +183,34 @@ func step_rabbit(delta: float, center: Vector3, adult: bool) -> void:
 	_hide_time = maxf(0.0, _hide_time - delta)
 	_scan = maxf(0.0, _scan - delta)
 	_wait = maxf(0.0, _wait - delta)
+	if not rabbit_brain:
+		# A catch leaves only the burrow's clocks. The cache still follows the adult.
+		if not _can_leave() and _peek() == 0.0:
+			_view.refresh(rabbit, false, adult, delta, rabbit_motion, 0.0)
+			return
+		_view.mount_rabbit(_rabbit_spec)
+		_attach_rabbit()
 	_player_distance = center.distance_to(rabbit + Vector3.UP * 0.32)
 	rabbit_encounter.sense(delta, rabbit != burrow, not rabbit_lod.near)
 	var waiting := rabbit == burrow and not _can_leave() and rabbit_ai.current == &"rest"
 	var decide := rabbit_lod.begin(delta, to_global(center),
 			_chase > 0.0 or rabbit_motion.action == &"flee", null, ActorLOD.Mode.ACTIVE)
 	rabbit_lod.tick_tree(rabbit_brain, rabbit_ai, delta, decide or not waiting)
-	var peek := 0.0
-	var delay := maxf(_wait, _hide_time)
-	if rabbit == burrow and not fled and delay > 0.0 and delay < 0.46 and _available(fruit):
-		peek = 1.0 - delay / 0.46
+	var peek := _peek()
+	if peek > 0.0:
 		rabbit_motion.heading = atan2(bush.x - burrow.x, bush.z - burrow.z)
 	var visitor := Vector3.INF
 	if rabbit_encounter.interested():
 		visitor = to_local(rabbit_encounter.target.global_position)
 	_view.refresh(rabbit, _bite > 0.0, adult, delta, rabbit_motion, peek, visitor,
 			rabbit_lod.pose_due or peek > 0.0)
+
+
+func _peek() -> float:
+	var delay := maxf(_wait, _hide_time)
+	if rabbit == burrow and not fled and delay > 0.0 and delay < PEEK_SECONDS and _available(fruit):
+		return 1.0 - delay / PEEK_SECONDS
+	return 0.0
 
 
 func step_animals(delta: float, center: Vector3) -> void:
@@ -199,28 +250,27 @@ func travel(home: Companion, gathering: bool, delta: float) -> void:
 	if gathering:
 		target = bush + (leaf - bush).normalized() * 0.68
 	if route_blocked(home, target):
-		if cargo != null:
-			cargo.freeze = false
-			_bag.loose.append(cargo)
+		if cargo != null and _bag.return_held(cargo, self):
+			_bag.thaw_loose(cargo)
 			cargo = null
 		return
 	var arrived := home.forage(target, _settings.home_mps, delta)
 	if arrived and not gathering and cargo == null:
 		home.greet_visitor(delta)
-	if gathering and arrived and can_gather():
+	if gathering and arrived and can_gather() and _bag.hold_loose(fruit, self):
 		cargo = fruit
-		_bag.loose.erase(cargo)
 		_picked()
 	if cargo == null:
 		return
 	if arrived and not gathering:
+		if not _bag.return_held(cargo, self):
+			return
 		gathered = true
 		reserve = cargo
 		cargo = null
 		reserve.position = leaf + Vector3.UP * 0.22
-		Sounds.play_at(self, "delivery", reserve.position)
 		reserve.collect_only = true
-		_bag.loose.append(reserve)
+		Sounds.play_at(self, "delivery", reserve.position)
 	else:
 		cargo.position = home.position + Vector3.UP * 0.68
 
@@ -253,7 +303,8 @@ func _pursue(delta: float) -> void:
 		rabbit = burrow
 		rabbit_motion.cancel()
 		_locations.erase("rabbit")
-		_view.hide_rabbit()
+		# Ordinary escapes retain the same actor. Only a catch ends this life.
+		_release_rabbit()
 	elif _chase >= _hunt.max_s:
 		_end_chase()
 
@@ -267,14 +318,14 @@ func _can_leave() -> bool:
 	return not fled and _wait <= 0.0 and _hide_time <= 0.0
 
 
-func _edible(item: Variant) -> bool:
+func _edible(item: Variant, checked := false) -> bool:
 	if not is_instance_valid(item) or item.is_queued_for_deletion():
 		return false
 	if item == fruit:
 		return _available(item)
 	if item.kind != "berry" or item.freeze or item.collect_only or item.delivery_pending or item.cultivated:
 		return false
-	return item in _bag.loose and item.sleeping and absf(item.position.y - burrow.y) < 0.35 \
+	return (checked or _bag.can_take_loose(item)) and item.sleeping and absf(item.position.y - burrow.y) < 0.35 \
 			and item.position.distance_to(burrow) <= _rabbit_spec.safe_m
 
 
@@ -346,24 +397,28 @@ func _search_food(delta: float) -> void:
 		_rabbit_food = fruit
 		best = rabbit.distance_squared_to(bush)
 	# A ripe crop is always noticed immediately. Check loose fruit less often when idle.
-	if _scan <= 0.0 or _rabbit_food:
+	if _scan <= 0.0 or _rabbit_food_id:
 		_scan = 0.25
-		for item in _bag.loose:
-			if item == fruit or not _edible(item):
+		for item in _bag.food_candidates(burrow, _rabbit_spec.safe_m, true):
+			if item == fruit or not _edible(item, _bag.local_food):
 				continue
 			var at := _food_at(item)
 			var distance := rabbit.distance_squared_to(at)
 			if distance < best and at.distance_to(burrow) > 0.55 and _clear_path(rabbit, at):
 				best = distance
 				_rabbit_food = item
-	if _rabbit_food:
+	if _rabbit_food_id:
 		_approach_food(delta)
 	else:
 		_return_home(delta)
 
 
 func _approach_food(delta: float) -> void:
-	var at := _food_at(_rabbit_food)
+	var meal := _rabbit_food
+	if not meal:
+		_bite = 0.0
+		return
+	var at := _food_at(meal)
 	var target := at + (burrow - at).normalized() * 0.45
 	if rabbit_motion.action != &"forage":
 		var facing := atan2(target.x - rabbit.x, target.z - rabbit.z) if rabbit == burrow else rabbit_motion.heading
@@ -373,14 +428,14 @@ func _approach_food(delta: float) -> void:
 		_bite = 0.0
 		return
 	_bite += delta
-	if _bite < float(_settings.bite_s) or not _edible(_rabbit_food):
+	if _bite < float(_settings.bite_s) or not _edible(meal):
 		return
-	Sounds.play_at(self, "bite", rabbit)
-	_bag.loose.erase(_rabbit_food)
-	_rabbit_food.queue_free()
-	if _rabbit_food == fruit:
+	if not _bag.consume_loose(meal, _rabbit_food_id):
+		return
+	if meal == fruit:
 		_picked()
 	else:
 		_hide_time = _hunt.hide_s
 	_rabbit_food = null
 	_bite = 0.0
+	Sounds.play_at(self, "bite", rabbit)

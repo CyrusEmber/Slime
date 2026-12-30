@@ -40,7 +40,7 @@ func _bind_body(id: String, body: Node3D) -> void:
 
 
 func _blocked() -> bool:
-	return not _body or _colony.preview or get_tree().has_group(&"open_game_menu") \
+	return not _body or not _colony.player.accepts_actions() or _colony.preview or get_tree().has_group(&"open_game_menu") \
 			or get_tree().has_group(&"crest_helm") or (DisplayServer.get_name() != "headless" \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED)
 

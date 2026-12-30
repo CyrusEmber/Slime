@@ -1,0 +1,283 @@
+extends "res://tests/test_native_ecs.gd"
+const Animal := preload("res://scripts/ai/meadow_animal.gd")
+const Schedule := Animal.Schedule
+const Runtime := preload("res://scripts/activity/runtime.gd")
+const STEP := 1.0/60
+const BLOCK := 8
+const ROUNDS := 12
+var world: Runtime
+var query := 0
+var rejected := false
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func prepare(members: Array, view: Schedule.View):
+	var ids := PackedInt64Array()
+	var player: Vector3 = members[0]._player_center
+	for animal: Animal in members:
+		ids.append(Runtime.Objects.lookup(animal).entity if animal.visible else 0)
+	var points := world.entities.near_views(query,ids,player,view.eye,Schedule.NEAR_SQ)
+	for i in members.size():
+		var lod: Candidate = members[i].lod
+		lod.expected = points[i]
+		lod.expected_id = ids[i]
+		lod.expected_player = player
+		lod.expected_view = view
+		if rejected:
+			lod.expected_player += Vector3.ONE
+
+
+class Candidate:
+	extends "res://scripts/ai/actor_lod.gd"
+	var expected := Vector3.INF
+	var expected_player := Vector3.INF
+	var expected_view: Schedule.View
+	var expected_id := 0
+	var hits := 0
+	func current(id: int) -> bool:
+		var binding: Runtime.Objects = Runtime.Objects.lookup(get_parent())
+		return binding and binding.entity == id
+	func begin(delta: float, player: Vector3, urgent: bool, view: Schedule.View = null, mode := Mode.LEGACY) -> bool:
+		var point := expected
+		expected = Vector3.INF
+		if point.is_finite() and is_inside_tree() and _runtime and not _runtime.audit and expected_view == view and player == expected_player \
+				and point == global_position and get_parent().visible and current(expected_id):
+			hits += 1
+			last_tick = view.tick
+			near = true
+			level = Schedule.Level.FULL
+			visual_level = Schedule.Level.FULL
+			sleeping = false
+			pose_due = true
+			_pose_level = -1
+			pose_interval = 0.0
+			_elapsed = 0.0
+			pose_delta = delta
+			return _last_decision != view.tick
+		return super.begin(delta, player, urgent, view, mode)
+
+
+func step_group(animals: Dictionary, locations: Dictionary[String, Vector3],
+		center: Vector3, body: RID, delta: float) -> void:
+	var members := animals.values()
+	if members.is_empty():
+		return
+	var view := Schedule.capture(members[0].get_viewport())
+	var observers: Animal.Encounter.Observers = members[0].encounter.begin_batch() if members.size() > 1 else null
+	for animal in members:
+		animal.sense(center, locations, delta, observers)
+	var nearest := Animal.closest_peers(members)
+	for i in members.size():
+		members[i]._encounter(animals, members, delta, nearest[i] if not nearest.is_empty() else -2)
+	prepare(members,view)
+	# Actions may interrupt or retire a later member. Keep the sensed roster,
+	# but read danger and publish each new position at its original turn.
+	for member in members:
+		if not is_instance_valid(member):
+			continue
+		var animal: Node3D = member
+		var id := String(animal.name)
+		if animals.get(id) != animal or animal.is_queued_for_deletion() or not animal.is_inside_tree():
+			continue
+		animal.step(delta, body, locations, view)
+		if animal.visible and not animal.is_queued_for_deletion() and animal.is_inside_tree():
+			locations[id] = animal.position
+
+
+
+
+class Pack:
+	var animals := {}
+	var locations: Dictionary[String, Vector3] = {}
+	var blocked := false
+
+	func ground(_point: Vector2, _radius: float) -> float:
+		return INF if blocked else 0.0
+
+	func matches(other: Pack) -> bool:
+		if locations != other.locations:
+			return false
+		for id in animals:
+			var a: Animal = animals[id]
+			var b: Animal = other.animals[id]
+			if a.transform != b.transform or a.ai.current != b.ai.current or a._rng.state != b._rng.state \
+					or a._target != b._target or a.lod.level != b.lod.level or a.visible != b.visible:
+				return false
+		return true
+
+
+func _packs(host: Node3D, count: int, candidate := false) -> Array[Pack]:
+	var recipes := preload("res://data/world/catalog.tres").meadow_recipes()
+	var packs: Array[Pack] = []
+	for i in count:
+		var group := Node3D.new()
+		host.add_child(group)
+		var pack := Pack.new()
+		for id: String in recipes:
+			if not recipes[id].has("habitat"):
+				continue
+			var animal := Animal.new()
+			if candidate:
+				animal.lod.free()
+				animal.lod = Candidate.new()
+			group.add_child(animal)
+			var at := Vector3.RIGHT.rotated(Vector3.UP, pack.animals.size() * TAU / 7 + i) * 1.1
+			animal.settle(id, recipes, at, 5.0, pack.ground)
+			pack.animals[id] = animal
+			pack.locations[id] = at
+		packs.append(pack)
+	return packs
+
+
+## Two independent groups receive the same player, terrain and physics tick.
+## Compare only after both updates. No shadow simulation in the game.
+func _run() -> void:
+	seed(2485)
+	if not Animal.Queries.actors or not ClassDB.class_has_method("SlimeECS","near_views"):
+		quit(1)
+		return
+	for mode in ["pair", "single", "dense", "reject", "blocked"]:
+		var host := Node3D.new()
+		root.add_child(host)
+		world = Runtime.new()
+		world.attach(host)
+		var count := 1 if mode in ["pair", "single"] else 8
+		query = world.entities.compile_query([&"view",&"scheduled"])
+		_check(query != 0, "query")
+		var owners := [_packs(host, count), _packs(host, count, true)]
+		if mode == "pair":
+			for packs in owners:
+				var pack: Pack = packs[0]
+				for id in pack.animals.keys().slice(2):
+					pack.animals[id].free()
+					pack.animals.erase(id)
+					pack.locations.erase(id)
+		var size: int = owners[0][0].animals.size()
+		if size != (2 if mode == "pair" else 7):
+			push_error("Unexpected habitat size %d" % size)
+			quit(1)
+			return
+		var tick := 0
+		for pair in ROUNDS + 2:
+			var order := "ABBA" if pair % 2 == 0 else "BAAB"
+			var sums := [0, 0]
+			for first in order:
+				for step in BLOCK:
+					await physics_frame
+					var near := tick % 96 < 48
+					var player := Vector3.ZERO if near else Vector3.RIGHT * 14.0
+					for index in ([0, 1] if first == "A" else [1, 0]):
+						rejected = mode == "reject" and tick%4 != 3
+						var start := Time.get_ticks_usec()
+						for pack: Pack in owners[index]:
+							pack.blocked = mode == "blocked" and tick % 4 != 3
+							if index:
+								step_group(pack.animals, pack.locations, player, RID(), STEP)
+							else:
+								Animal.step_group(pack.animals, pack.locations, player, RID(), STEP)
+						sums[index] += Time.get_ticks_usec() - start
+					for i in count:
+						if not owners[0][i].matches(owners[1][i]):
+							push_error("Divergence in %s group %d at tick %d" % [mode, i, tick])
+							quit(1)
+							return
+					tick += 1
+			if pair >= 2:
+				print("REPLAY ", mode, " ", order, " ", sums)
+		var hits := 0
+		for pack in owners[1]:
+			for animal in pack.animals.values():
+				hits += animal.lod.hits
+		print("HITS ",mode," ",hits, " / ",tick*size*count)
+		_check(hits>0, "near branch")
+		if mode == "single":
+			check_edges(host, owners[1][0])
+		host.free()
+	print("PILOT_DONE ",passed)
+	quit(0 if passed else 1)
+
+
+
+func check_edges(host: Node3D, pack: Pack):
+	var store := world.entities
+	var group := pack.animals.values()
+	var one: Animal = group[0]
+	var view := Schedule.View.new()
+	view.eye = Vector3.ZERO
+	view.tick = 1000
+	var lod: Candidate = one.lod
+	var mask := store.compile_query([&"view"])
+	var id: int = Runtime.Objects.lookup(one).entity
+	var ids := PackedInt64Array([id])
+	_check(store.near_views(mask,ids,Vector3.ZERO,view.eye,Schedule.NEAR_SQ).is_empty(),"missing permission")
+	prepare(group,view)
+	var hits := lod.hits
+	var delivered := lod.begin(STEP,one._player_center,true,view)
+	lod._last_decision = view.tick
+	prepare(group,view)
+	_check(delivered and not lod.begin(STEP,one._player_center,true,view) and lod.hits==hits+2,"urgent delivered once")
+	prepare(group,view)
+	one.position.x += 0.5
+	lod.begin(STEP,one._player_center,false,view)
+	_check(lod.hits==hits+2,"position changed")
+	var nodes := []
+	for i in 520:
+		var actor := Node3D.new()
+		host.add_child(actor)
+		var child := Node3D.new()
+		actor.add_child(child)
+		nodes.append(actor)
+		actor.position = Vector3.RIGHT*(i%24)
+		ids.append(store.spawn({&"view":actor.get_instance_id(), &"scheduled":child.get_instance_id()}))
+	store.destroy(ids[2])
+	var selected := PackedInt64Array([ids[-1],ids[2],ids[300]])
+	var result := store.near_views(query,selected,Vector3.ZERO,view.eye,Schedule.NEAR_SQ)
+	_check(result.size()==3 and result[0]==nodes[-1].position and not result[1].is_finite()
+			and result[2]==nodes[299].position,"group-local reads after swap")
+	prepare(group,view)
+	_check(Runtime.Objects.lookup(one).release(one),"release")
+	_check(Runtime.Objects.bind(one,one,&"hen",1),"rebind")
+	Runtime._register_actor(one,lod)
+	Runtime._retire_actor(one,store,id)
+	lod.begin(STEP,one._player_center,false,view)
+	_check(lod.hits==hits+2 and store.alive(Runtime.Objects.lookup(one).entity),"old callback after rebind")
+	view.tick += 1
+	prepare(group,view)
+	for a in group:
+		_check(a.lod.begin(STEP,a._player_center,true,view) and a.lod.pose_due and not a.lod.sleeping,"all urgent")
+	var far_parent := Node3D.new()
+	host.add_child(far_parent)
+	far_parent.position.x = 120.0
+	one.reparent(far_parent,false)
+	one._player_center = far_parent.to_global(Vector3.ZERO)
+	var reordered := group.duplicate()
+	reordered.reverse()
+	prepare(reordered,view)
+	_check(not lod.expected.is_finite(),"different parent needs own observer")
+	lod.begin(STEP,one._player_center,false,view)
+	_check(lod.near,"local fallback")
+	var waiting := Candidate.new()
+	var waiting_id := store.spawn({&"view":one.get_instance_id(), &"scheduled":waiting.get_instance_id()})
+	_check(not store.near_views(query,PackedInt64Array([waiting_id]),Vector3.ZERO,view.eye,Schedule.NEAR_SQ)[0].is_finite(),"unattached phase")
+	waiting.free()
+	var actor := Animal.new()
+	actor.lod.free()
+	actor.lod = Candidate.new()
+	host.add_child(actor)
+	actor.settle("hen",preload("res://data/world/catalog.tres").meadow_recipes(),Vector3.ZERO,5.0,pack.ground)
+	actor.hide()
+	actor.position = Vector3.RIGHT*100.0
+	actor._clearance.rabbit = 100.0
+	var locations: Dictionary[String,Vector3] = {"rabbit": Vector3.ZERO}
+	var before := actor._rng.state
+	for i in 12:
+		actor._spot()
+	var after := actor._rng.state
+	actor._rng.state = before
+	step_group({"hen":actor},locations,Vector3.ZERO,RID(),STEP)
+	_check(not actor.visible and actor._rng.state == after and actor.lod.last_tick == -1,"failed placement")
+	locations.clear()
+	step_group({"hen":actor},locations,Vector3.ZERO,RID(),STEP)
+	_check(actor.visible and actor.lod.near and actor.lod.hits==0 and locations.hen==actor.position,"placement before fallback")

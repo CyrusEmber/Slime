@@ -2,8 +2,10 @@ extends RefCounted
 
 ## Runtime data only. Saves still store remaining work and duration in seconds.
 const Deadlines := preload("res://scripts/activity/deadlines.gd")
+const Changes := preload("res://scripts/activity/changes.gd")
 var id: String
 var identity: String
+var entity := 0
 var plant: Dictionary
 var generation := 0
 var at: Vector3
@@ -25,6 +27,7 @@ var period: float
 var duration: float
 var order: int
 var clock: Deadlines
+var changes: Changes
 var rate := 1.0
 var deadline := 0.0
 var sprout_pending := false

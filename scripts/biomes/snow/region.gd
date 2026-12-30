@@ -17,17 +17,26 @@ var _meshes := {}
 
 func populate(terrain_seed: int, routes: Dictionary, samples: Array, ground: Callable,
 		query: Callable, play: bool) -> Dictionary:
-	clear()
 	var planner := Survey.new()
 	var result := planner.build(terrain_seed, routes, samples)
+	mount_survey(planner, result, routes, ground, query, play)
+	return result
+
+
+func mount_survey(planner: Survey, result: Dictionary, routes: Dictionary,
+		ground: Callable, query: Callable, play: bool) -> void:
+	clear()
 	playing = play
 	for item in result.records:
 		var id: String = item.species
 		if item.kind == "trees":
 			var tree := Conifer.new(id, item.variant, _meshes)
+			tree.collision_layer = PhysicsLayers.SOLID_WORLD
 			tree.transform = item.transform
+			if not WorldObject.mount(self, tree, item):
+				tree.free()
+				continue
 			trees.append(tree)
-			WorldObject.mount(self, tree, item)
 		else:
 			var recipe := Survey.BIOME.actor_recipe(item, planner.roster[item.kind][id])
 			var actor := Actor.new(id, recipe, _meshes)
@@ -39,7 +48,7 @@ func populate(terrain_seed: int, routes: Dictionary, samples: Array, ground: Cal
 				var gait := actor.model.gait
 				var providers := [{&"ground": ground.is_valid(), &"motion": id,
 						&"skeleton": gait != null and gait.legs.size() == 4, &"foot_solver": gait != null}]
-				var error := WorldObject.capability_error(id, providers, true)
+				var error := WorldObject.Capabilities.conflict(id, providers, WorldObject.Capabilities.FOOT_IK)
 				if not error.is_empty():
 					push_error(error)
 					actor.free()
@@ -48,13 +57,15 @@ func populate(terrain_seed: int, routes: Dictionary, samples: Array, ground: Cal
 				actor.lane = routes.chute
 			if id == "snow_wolf":
 				actor.flank = -1 if pack.size() % 2 else 1
+			if not WorldObject.mount(self, actor, item):
+				actor.free()
+				continue
+			if id == "snow_wolf":
 				pack.append(actor)
 			if not actors.has(id):
 				actors[id] = actor
-			WorldObject.mount(self, actor, item)
 	if actors.has("ibex"):
 		_lay_tracks(routes.ascent)
-	return result
 
 
 func _lay_tracks(path: Array) -> void:

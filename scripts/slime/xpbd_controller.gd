@@ -1,5 +1,5 @@
 extends "res://scripts/slime/slime_controller.gd"
-## Player input changes the stress-free dimensions of the tetrahedral body.
+## Motion input changes the stress-free dimensions of the tetrahedral body.
 ## The solver owns the actual surface, contact patch and reaction forces.
 
 signal pounced
@@ -45,6 +45,11 @@ const STEP_SPEED := 2.4
 @export_range(0.0, 0.25, 0.005, "suffix:m") var jump_support_margin := 0.06
 @export_range(0.0, 3.0, 0.05, "suffix:m/s") var jump_max_rising_speed := 0.8
 
+var motion_input := preload("res://scripts/slime/motion_input.gd").new():
+	set(source):
+		if source != motion_input:
+			cancel_jump_charge()
+			motion_input = source
 var face_yaw := 0.0
 var guarding := false
 var guard_facing := Vector3.ZERO
@@ -147,6 +152,15 @@ func pounce_charge_fraction() -> float:
 	return jump_charge_fraction() if _pounce_held else 0.0
 
 
+## The lightweight ground motor has no solver history for these interactions.
+func can_release_ground_body() -> bool:
+	return _initialized and _on_ground and _was_on_ground and not touches_water() \
+			and not _launch_pending and _absorb_left <= 0.0 and _guard_impact <= 0.0 \
+			and not _jump_queued and not _jump_charging and _push_time < 0.0 and _pounce_aim.is_zero_approx() \
+			and not guarding and not _stepping_over and not motion_input.crawl and _width >= 0.9 \
+			and Engine.get_physics_frames() - _rider_tick > 1 and not _under_low_roof()
+
+
 func cancel_jump_charge() -> void:
 	_pounce_held = false
 	_pounce_aim = Vector3.ZERO
@@ -178,7 +192,7 @@ func _launch_jump() -> void:
 	last_jump_frame = Engine.get_physics_frames()
 	_push_direction = Vector3.ZERO
 	if not _pounce_aim.is_zero_approx():
-		_push_direction = _movement_direction()
+		_push_direction = motion_input.direction
 		if _push_direction.is_zero_approx():
 			_push_direction = _pounce_aim
 		# Redirect the loaded jump along the ground. Only the supported
@@ -209,7 +223,7 @@ func _launch_jump() -> void:
 	_steering = false
 	if _adjust_launch:
 		_takeoff_xz = _center.slide(Vector3.UP)
-		_launch_dir = _movement_direction() if _run_up else Vector3.ZERO
+		_launch_dir = motion_input.direction if _run_up else Vector3.ZERO
 		_jump_restitution = minf(1.0, clampf(0.5 - 0.35 * stride_size, 0.15, 0.85) * motion_tuning.landing_bounce)
 
 
@@ -239,8 +253,8 @@ func _jump_flight(vel: Vector3, dir: Vector3, delta: float) -> void:
 
 
 func _handle_jump(vertical_speed: float, delta: float) -> bool:
-	if Input.is_action_just_pressed("jump") and _pounce_aim.is_zero_approx():
-		_run_up = _stride > 0.0 and Input.is_action_pressed("roll")
+	if motion_input.jump_pressed and _pounce_aim.is_zero_approx():
+		_run_up = _stride > 0.0 and motion_input.roll
 		# A full running hop can stay airborne longer than a walking step.
 		_support_wait = motion_tuning.jump_input_buffer
 		_jump_load = 0.0
@@ -261,7 +275,7 @@ func _handle_jump(vertical_speed: float, delta: float) -> bool:
 		_takeoff_y = _center.y
 		_jump_charge = 0.0
 		_jump_load = 0.0
-	var held := Input.is_action_pressed("jump") and not Input.is_action_just_released("jump")
+	var held := motion_input.jump_held and not motion_input.jump_released
 	if not _pounce_aim.is_zero_approx():
 		held = _pounce_held
 	if held:
@@ -311,8 +325,9 @@ func _control(vel: Vector3, delta: float) -> void:
 	motion_sample = sample if sample.steps != _last_step else {}
 	_last_step = sample.steps
 
-	var dir := _movement_direction()
-	var held := Input.is_action_pressed("crawl")
+	motion_input.sample(self)
+	var dir := motion_input.direction
+	var held := motion_input.crawl
 	var diving := held and _can_dive(_center)
 	var current := _step_water(vel, diving)
 	var wet := touches_water()
@@ -390,7 +405,7 @@ func _control(vel: Vector3, delta: float) -> void:
 		_turn_belly(dir, delta, (stepping or creeping) and not on_stairs and _stride > 0.0,
 				motion_tuning.pounce_turn if creeping else (
 				ground_motion.turn * motion_tuning.turn_response if stepping and not on_stairs else 1.0))
-	var running := stepping and Input.is_action_pressed("roll")
+	var running := stepping and motion_input.roll
 	# Keep the same ramp through the airborne part of a running stroke.
 	if not running:
 		_run_ramp_normal = Vector3.ZERO

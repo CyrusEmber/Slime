@@ -80,6 +80,7 @@ class Survey:
 		for lot in world.mainland.lots:
 			if lot.kind == "cave":
 				world.mainland.cave = lot
+		world.mainland.hinterland.generate_highlands(world.field, world.terrain_seed)
 		hit = true
 		return true
 

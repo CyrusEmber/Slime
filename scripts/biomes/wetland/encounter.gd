@@ -21,6 +21,7 @@ var pile: StaticBody3D
 var deposits := 0
 var _stick: Node3D
 var _original_parent: Node
+var _wood_entity := 0
 var _flight: MeshInstance3D
 var _aim: Vector3
 var _latched := false
@@ -60,6 +61,7 @@ func setup(record: Dictionary, recipe: Dictionary, height: Callable, clear: Call
 			_begin("peck", 0.82)
 		"beaver":
 			pile = StaticBody3D.new()
+			pile.collision_layer = PhysicsLayers.SOLID_WORLD
 			add_child(pile)
 			_begin("slap", 0.68)
 		"mud_creature":
@@ -83,8 +85,12 @@ func interrupt() -> void:
 		_splash.visible = false
 	if _flight:
 		_flight.visible = false
-	if is_instance_valid(held) and held.get_meta("wetland_carrier", 0) == get_instance_id():
-		held.remove_meta("wetland_carrier")
+	if is_instance_valid(held):
+		if held.has_meta(&"outdoor_wood"):
+			if is_instance_valid(_original_parent):
+				_original_parent.release_wood(held, self, _wood_entity)
+		elif held.get_meta("wetland_carrier", 0) == get_instance_id():
+			held.remove_meta("wetland_carrier")
 	held = null
 	_stick = null
 	cooldown = RECOVERY
@@ -266,7 +272,8 @@ func _beaver(delta: float, sticks: Array) -> void:
 	if action in ["drag", "lay"]:
 		if not is_instance_valid(held) or held.get_parent() != _original_parent or (
 				held.is_queued_for_deletion() or held.get_meta("protected", false)
-				or held.get_meta("wetland_carrier", 0) != get_instance_id()):
+				or held.get_meta("wetland_carrier", 0) != get_instance_id()
+				or (held.has_meta(&"outdoor_wood") and held.entity != _wood_entity)):
 			interrupt()
 			return
 		_move(landing, 1.0, delta)
@@ -276,11 +283,12 @@ func _beaver(delta: float, sticks: Array) -> void:
 		if action == "drag":
 			_begin("lay", 0.56)
 		elif elapsed >= 0.33:
-			held.remove_meta("wetland_carrier")
 			if held.has_meta(&"outdoor_wood"):
-				_original_parent.loose.erase(held)
-				held.collision_layer = 0
-				held.collision_mask = 0
+				if not _original_parent.deliver_wood(held, self, _wood_entity):
+					interrupt()
+					return
+			else:
+				held.remove_meta("wetland_carrier")
 			held.reparent(pile)
 			held.transform = Transform3D(home.transform.basis, landing)
 			held.set_meta("protected", true)
@@ -318,10 +326,16 @@ func _beaver(delta: float, sticks: Array) -> void:
 	if action != "gnaw":
 		_begin("gnaw", 0.42)
 	elif elapsed >= duration:
+		if _stick.has_meta(&"outdoor_wood"):
+			if not _stick.get_parent().claim_wood(_stick, self):
+				interrupt()
+				return
+			_wood_entity = _stick.entity
+		else:
+			_stick.set_meta("wetland_carrier", get_instance_id())
 		held = _stick
 		_stick = null
 		_original_parent = held.get_parent()
-		held.set_meta("wetland_carrier", get_instance_id())
 		_begin("drag", 1.0)
 
 

@@ -38,10 +38,39 @@ struct Contact {
 	}
 };
 
-// Map the material point back through the containing deformed cell.
-static bool ReferencePoint(const Motion &body, Vec3Arg point, Vec3 &out) {
+// One scratch buffer per solver group. Rebuild for every directed pair and
+// substep. Each bit records a separating plane of the source surface bounds.
+struct ContactCells {
+	AABox source;
+	Array<uint8> outside;
+	Array<uint> candidates;
+
+	uint8 Mask(Vec3Arg position) const {
+		return uint8((Vec3::sLess(position, source.mMin).GetTrues() & 7) |
+				((Vec3::sGreater(position, source.mMax).GetTrues() & 7) << 3));
+	}
+
+	void Collect(const Motion &body) {
+		const auto &vertices = body.GetVertices();
+		outside.resize(vertices.size());
+		for (uint i = 0; i < vertices.size(); ++i)
+			outside[i] = Mask(vertices[i].mPosition);
+		const auto &cells = body.GetSettings()->mVolumeConstraints;
+		candidates.clear();
+		for (uint i = 0; i < cells.size(); ++i) {
+			const auto *v = cells[i].mVertex;
+			if (!(outside[v[0]] & outside[v[1]] & outside[v[2]] & outside[v[3]]))
+				candidates.push_back(i);
+		}
+	}
+};
+
+// Map the material point back through the first containing cell in solver order.
+static bool ReferencePoint(const Motion &body, Vec3Arg point, Vec3 &out, const ContactCells *filter) {
 	const auto &settings = *body.GetSettings();
-	for (const auto &cell : settings.mVolumeConstraints) {
+	const uint count = uint(filter ? filter->candidates.size() : settings.mVolumeConstraints.size());
+	for (uint i = 0; i < count; ++i) {
+		const auto &cell = settings.mVolumeConstraints[filter ? filter->candidates[i] : i];
 		const auto *id = cell.mVertex;
 		Vec3 origin = body.GetVertex(id[0]).mPosition;
 		Vec3 x = body.GetVertex(id[1]).mPosition - origin;
@@ -73,6 +102,13 @@ static bool BoundarySurface(Motion &body, Vec3Arg ref, Contact &hit) {
 		const auto *id = face.mVertex;
 		auto offset = [&](int i) { return Vec3(settings.mVertices[id[i]].mPosition) - ref; };
 		Vec3 x = offset(1), y = offset(2), z = offset(3);
+		// The nearest point of the triangle's enclosing box is a lower
+		// bound. Keep ties and near-ties on the original triangle path.
+		const Vec3 lo = Vec3::sMin(x, Vec3::sMin(y, z));
+		const Vec3 hi = Vec3::sMax(x, Vec3::sMax(y, z));
+		const Vec3 gap = Vec3::sMax(Vec3::sZero(), Vec3::sMax(lo, -hi));
+		if (gap.LengthSq() * 0.999f > best)
+			continue;
 		uint32 set;
 		Vec3 q = ClosestPoint::GetClosestPointOnTriangle<false>(x, y, z, set);
 		float dist = q.LengthSq();
@@ -154,7 +190,7 @@ static bool Surface(Motion &body, Vec3Arg ref, Contact &hit) {
 	return best > -FLT_MAX;
 }
 
-static void Project(Context &a, Context &b, Array<Contact> &contacts) {
+static void Project(Context &a, Context &b, Array<Contact> &contacts, ContactCells &scratch) {
 	auto &va = a.mMotionProperties->GetVertices();
 	auto &receiver = *b.mMotionProperties;
 	const Mat44 rotation = b.mCenterOfMassTransform.GetRotation().Transposed3x3() *
@@ -164,13 +200,34 @@ static void Project(Context &a, Context &b, Array<Contact> &contacts) {
 	AABox bounds;
 	for (const auto &vertex : receiver.GetVertices())
 		bounds.Encapsulate(vertex.mPosition);
+	const uint samples = a.mMotionProperties->GetSettings()->mSlimeSurfaceCount;
+	ContactCells *filter = nullptr;
+	bool dirty = false;
+	if (!receiver.mSlimePlayer.batches.empty() && samples >= Context::cVertexCollisionBatch) {
+		scratch.source = AABox();
+		for (uint i = 0; i < samples; ++i)
+			scratch.source.Encapsulate(origin + rotation.Multiply3x3(va[i].mPosition));
+		// Up to three negative barycentric weights of 1e-5 can put a
+		// supported point just outside the cell. Leave extra rounding room.
+		scratch.source.ExpandBy(bounds.GetSize() * 1e-4f);
+		if (!bounds.Overlaps(scratch.source))
+			return;
+		filter = &scratch;
+		dirty = true;
+	}
 	const float mu = sqrt(a.mBody->GetFriction() * b.mBody->GetFriction());
-	for (uint i = 0; i < a.mMotionProperties->GetSettings()->mSlimeSurfaceCount; ++i) {
+	for (uint i = 0; i < samples; ++i) {
 		auto &sample = va[i];
 		Vec3 local = origin + rotation.Multiply3x3(sample.mPosition);
+		if (!bounds.Contains(local))
+			continue;
+		if (dirty) {
+			filter->Collect(receiver);
+			dirty = false;
+		}
 		Vec3 ref;
 		Contact hit;
-		if (!bounds.Contains(local) || !ReferencePoint(receiver, local, ref) || !Surface(receiver, ref, hit))
+		if (!ReferencePoint(receiver, local, ref, filter) || !Surface(receiver, ref, hit))
 			continue;
 		hit.sample = &sample;
 		hit.owner = a.mMotionProperties;
@@ -192,6 +249,10 @@ static void Project(Context &a, Context &b, Array<Contact> &contacts) {
 			auto &v = *hit.support[j];
 			v.mPosition -= correction * (hit.weight[j] * v.mInvMass);
 			bounds.Encapsulate(v.mPosition);
+			// A corrected receiver vertex can bring previously omitted
+			// cells back into reach. Recheck before the next sample.
+			if (filter && (filter->outside[&v - receiver.GetVertices().data()] & ~filter->Mask(v.mPosition)))
+				dirty = true;
 		}
 		// Convert the position multiplier into impulse units for Jolt.
 		hit.friction_limit = mu * lambda / a.mSubStepDeltaTime;

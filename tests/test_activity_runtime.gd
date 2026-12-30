@@ -15,7 +15,84 @@ func _check(label: String, ok: bool) -> void:
 		passed = false
 
 
+class BodyStub extends Node3D:
+	func setup(_profile, _position, _velocity, _ratio, _water):
+		pass
+
+	func set_cargo_load(_mass):
+		pass
+
+
+func _player_reentry(island: Node, service: Runtime) -> void:
+	const Player := preload("res://scripts/slime_forms/player.gd")
+	var prior := 0
+	for i in 2:
+		var player := Player.new()
+		player.profiles.test = {}
+		player._body_scripts.test = BodyStub
+		island.add_child(player)
+		player.spawn("test", Vector3.ZERO)
+		var handle := player.entity
+		_check("registered player", handle != 0 and handle != prior and service.entities.resolve_key("player") == handle)
+		player.spawn("test", Vector3.ZERO)
+		_check("swap keeps handle", player.entity == handle)
+		var binding: Runtime.Objects = Runtime.Objects.lookup(player.body)
+		island.remove_child(player)
+		_check("player detached", not service.entities.alive(handle) and not binding.valid(player))
+		island.add_child(player)
+		prior = player.entity
+		_check("new player view", prior != handle and service.entities.alive(prior) and not binding.valid(player))
+		player.free()
+		_check("released player key", not service.entities.resolve_key("player"))
+
+
+func _actor_views(island: Node, service: Runtime) -> void:
+	var store := service.entities
+	var logical := store.compile_query([&"agent"])
+	var slot: Runtime.Objects = Runtime.Objects.logical_actor(store, ["rabbit", Vector3.ZERO])
+	var handle := slot.entity
+	var actor := Node3D.new()
+	var lod := preload("res://scripts/ai/actor_lod.gd").new()
+	lod.attach(actor, slot.query().key)
+	_check("unmounted actor", store.select(logical) == PackedInt64Array([handle])
+			and not Runtime.attach_view(slot, actor, lod))
+	island.add_child(actor)
+	_check("first attachment", Runtime.attach_view(slot, actor, lod) and service.schedulers() == [lod])
+	var old: Runtime.Objects = Runtime.Objects.lookup(actor)
+	var token := old.get_instance_id()
+	_check("one binding", not Runtime.attach_view(slot, actor, lod) and old.query(actor).entity == handle)
+	island.remove_child(actor)
+	_check("detached logical actor", slot.valid() and old.query(actor).is_empty()
+			and store.select(logical) == PackedInt64Array([handle]) and service.schedulers().is_empty())
+	var other := Node.new()
+	root.add_child(other)
+	var second := Runtime.new()
+	second.attach(other)
+	other.add_child(actor)
+	_check("reject foreign store", not Runtime.attach_view(slot, actor, lod) and second.schedulers().is_empty())
+	other.remove_child(actor)
+	other.free()
+	island.add_child(actor)
+	_check("same node and handle", Runtime.attach_view(slot, actor, lod))
+	var fresh: Runtime.Objects = Runtime.Objects.lookup(actor)
+	slot._detach_view(token)
+	_check("late callback", fresh != old and not old.release(actor) and fresh.valid(actor)
+			and fresh.entity == handle and service.schedulers() == [lod])
+	_check("explicit unbind", fresh.release(actor) and slot.valid() and service.schedulers().is_empty())
+	_check("retire mounted", Runtime.attach_view(slot, actor, lod) and slot.release()
+			and not slot.release() and not Runtime.Objects.lookup(actor) and service.schedulers().is_empty())
+	actor.free()
+	var replacement: Runtime.Objects = Runtime.Objects.logical_actor(store, ["rabbit", Vector3.ZERO])
+	_check("no slot alias", replacement.entity != handle and slot.query().is_empty() and replacement.release())
+
+
 func _run() -> void:
+	_check("stable graph order", Schedule.task_order([3, 1, 2, 4], {3: [1, 2], 4: [2]}) == [1, 2, 3, 4])
+	_check("invalid graphs never submit a partial plan",
+			Schedule.task_order([0, 1, 2], {1: [2], 2: [1]}).is_empty()
+			and Schedule.task_order([1, 1], {}).is_empty()
+			and Schedule.task_order([1], {1: [2]}).is_empty()
+			and Schedule.task_order([1], {2: [1]}).is_empty())
 	var service := Runtime.new()
 	var island := Node.new()
 	var actor := Node.new()
@@ -24,6 +101,56 @@ func _run() -> void:
 	service.attach(island)
 	_check("owner", Runtime.find(actor) == service and not Runtime.find(root))
 	_check("audit off", service.snapshot().audit.is_empty())
+	var host := Node3D.new()
+	island.add_child(host)
+	var attached := preload("res://scripts/ai/actor_lod.gd").new()
+	Runtime.attach_actor(host, attached, ["hen", 2])
+	var direct: Runtime.Objects = Runtime.Objects.lookup(host)
+	var first_id := direct.entity
+	_check("in_tree_registration", service.entities.alive(first_id) and service.schedulers() == [attached]
+			and service.entities.has_component(first_id, &"agent"))
+	island.remove_child(host)
+	host.remove_child(attached)
+	island.add_child(host)
+	island.add_child(attached)
+	_check("unrelated_parent_not_registered", not direct.entity and service.schedulers().is_empty())
+	attached.reparent(host)
+	_check("original_parent_registered_once", direct.entity != first_id and service.entities.alive(direct.entity)
+			and service.schedulers() == [attached])
+	host.free()
+	_check("registered_host_released", service.schedulers().is_empty())
+	var agent := Node3D.new()
+	var lod := preload("res://scripts/ai/actor_lod.gd").new()
+	Runtime.attach_actor(agent, lod, ["worker", 1])
+	island.add_child(agent)
+	var binding: Runtime.Objects = Runtime.Objects.lookup(agent)
+	var old := binding.entity
+	_check("actor_registered", service.entities.alive(old) and service.schedulers() == [lod])
+	island.remove_child(agent)
+	_check("actor_detached", not service.entities.alive(old))
+	var second_scene := Node.new()
+	root.add_child(second_scene)
+	var second := Runtime.new()
+	second.attach(second_scene)
+	second_scene.add_child(agent)
+	_check("world change", lod._runtime == second and second.schedulers() == [lod]
+			and service.schedulers().is_empty() and second.entities.alive(binding.entity))
+	second_scene.remove_child(agent)
+	second_scene.free()
+	island.add_child(agent)
+	var fresh := binding.entity
+	_check("actor_reentry", fresh != old and service.entities.alive(fresh))
+	Runtime._retire_actor(agent, service.entities, old)
+	_check("late cleanup keeps replacement", binding.entity == fresh and service.entities.alive(fresh))
+	island.remove_child(agent)
+	_check("late cleanup preserves replacement exit signal", not service.entities.alive(fresh))
+	island.add_child(agent)
+	fresh = binding.entity
+	_check("actor_release", binding.release(agent) and not service.entities.alive(fresh))
+	agent.free()
+	_check("released scheduler excluded", service.schedulers().is_empty())
+	_actor_views(island, service)
+	_player_reentry(island, service)
 	service.watch(&"gm", true)
 	var audit := service.audit
 	audit.decision("test", 1, true, false, true, true, 4)

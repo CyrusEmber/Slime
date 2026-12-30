@@ -1,0 +1,57 @@
+extends SceneTree
+const Old := preload("old_lod.gd")
+const New := preload("res://scripts/ai/actor_lod.gd")
+const OldRuntime := preload("old_runtime.gd")
+const NewRuntime := preload("res://scripts/activity/runtime.gd")
+const Schedule := New.Schedule
+const DT := 1.0/60
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	var a := Old.new()
+	var b := New.new()
+	var worlds := [OldRuntime.new(), NewRuntime.new()]
+	var groups := []
+	for i in 2:
+		var parent := Node3D.new()
+		root.add_child(parent)
+		groups.append(parent)
+		worlds[i].attach(parent)
+		var actor := Node3D.new()
+		parent.add_child(actor)
+		var lod = [a,b][i]
+		lod.prefer_near = true
+		if i:
+			lod.use_ecs_phase = true
+		[OldRuntime,NewRuntime][i].attach_actor(actor,lod,["hen",7])
+	var view := Schedule.View.new()
+	view.eye = Vector3.INF
+	for meters: int in [10,100,40,10]:
+		var player := Vector3.RIGHT*meters
+		var data := []
+		for block in 26:
+			var pair := [0,0]
+			for side in ("ABBA" if block%2==0 else "BAAB"):
+				var start := Time.get_ticks_usec()
+				if side == "A":
+					for i in 512:
+						view.tick = block*512+i
+						a.begin(DT,player,false,view,1)
+					pair[0] += Time.get_ticks_usec()-start
+				else:
+					for i in 512:
+						view.tick = block*512+i
+						b.begin(DT,player,false,view,1)
+					pair[1] += Time.get_ticks_usec()-start
+			if a.level!=b.level or a.pose_due!=b.pose_due or a.near!=b.near:
+				quit(1)
+				return
+			if block>=2:
+				data.append(pair)
+		print("LOD ",meters," ",JSON.stringify(data))
+	for g in groups:
+		g.free()
+	print("PASS_LOD=true")
+	quit(0)

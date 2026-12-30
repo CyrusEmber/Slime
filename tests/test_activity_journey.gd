@@ -73,8 +73,7 @@ func _run() -> void:
 			continue
 		keys.append(plot.identity)
 		for item in plot.items:
-			bag.loose.erase(item)
-			item.queue_free()
+			_check(bag.consume_loose(item), "gate harvest")
 	if keys.size() < 4:
 		push_error("gate has only %d loaded fields" % keys.size())
 		quit(1)

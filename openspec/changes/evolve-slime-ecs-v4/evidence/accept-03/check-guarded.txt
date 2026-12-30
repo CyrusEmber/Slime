@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.mono.custom_build.ed1daf0bf (2026-08-17 01:18:38 UTC) - https://godotengine.org
+COUNT empty 0
+COUNT swan 2
+COUNT pond_turtle 2
+COUNT crystal_jellyfish 1
+COUNT koi 3
+COUNT mixed 11
+REG_DONE

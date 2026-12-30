@@ -10,6 +10,7 @@ const WAKE_SHADER := preload("res://assets/shaders/dragon_wake.gdshader")
 const TRAIL_SHADER := preload("res://assets/shaders/dragon_trail.gdshader")
 const TRAIL_SEGMENTS := 64
 const Schedule := preload("res://scripts/activity/schedule.gd")
+const Runtime := preload("res://scripts/activity/runtime.gd")
 # Enclose even the rotated 360 m trail box.
 const VIEW_MARGIN := 312.0
 const SPEED := 36.0
@@ -30,6 +31,10 @@ var _time := 0.0
 var _offset := 0.0
 var _course: Node
 var _visitor := false
+var _store: SlimeECS
+var _query := 0
+var _entity := 0
+var _sample: Array
 
 
 func setup(world: RefCounted, course: Node) -> void:
@@ -44,7 +49,56 @@ func setup(world: RefCounted, course: Node) -> void:
 	sleeper = _model(SLEEP, "Rest")
 	wake = _model(WAKE, "Wake")
 	trails = _wing_trails()
+	_register_flight()
 	seek_flight(0.0)
+
+
+func _enter_tree() -> void:
+	if body:
+		_register_flight()
+
+
+func _register_flight() -> void:
+	if _entity or OS.get_environment("SLIME_ECS_FLIGHT") != "1":
+		return
+	var runtime := Runtime.find(self)
+	if not runtime or not runtime.entities.has_method(&"step_flight"):
+		return
+	var binding: Runtime.Objects = Runtime.Objects.lookup(self)
+	if not binding and Runtime.Objects.bind(self, self, &"dragon", name):
+		binding = Runtime.Objects.lookup(self)
+	if not binding or binding.entity:
+		return
+	_query = runtime.entities.compile_query([&"agent", &"view", &"flight_time"], [], [], [], [&"flight_time"])
+	if not _query:
+		return
+	_entity = runtime.entities.spawn({&"agent": null, &"view": get_instance_id(), &"flight_time": 0.0 if resting else _time})
+	if _entity:
+		_store = runtime.entities
+		binding.entity = _entity
+		_sample.resize(6)
+		if not resting:
+			_sample[0] = _time
+			_time = 0.0
+
+
+func _exit_tree() -> void:
+	_release_flight()
+
+
+func _release_flight() -> void:
+	if not _entity:
+		return
+	var binding: Runtime.Objects = Runtime.Objects.lookup(self)
+	if binding and binding.entity == _entity:
+		binding.entity = 0
+	# The last delivered sample is also valid if the row was already retired.
+	if not resting and _sample[0] != null:
+		_time = _sample[0]
+	if _store.read(_entity, &"view") == get_instance_id():
+		_store.destroy(_entity)
+	_entity = 0
+	_store = null
 
 
 func _ridge(inland: Inland) -> Vector3:
@@ -217,18 +271,39 @@ func seek_flight(seconds: float) -> void:
 	_flight(seconds, true)
 
 
-func _flight(seconds: float, force_pose: bool) -> void:
-	_time = seconds
-	var distance := minf(route.get_baked_length(), _offset + seconds * SPEED)
-	var remaining := route.get_baked_length() - distance
-	var at := route.sample_baked(distance)
-	body.position = at
+## A seek is absolute and forces the pose. Normal updates advance by delta.
+func _flight(time: float, force_pose: bool) -> bool:
 	var camera := get_viewport().get_camera_3d()
 	var horizon := camera.far if camera else 4000.0
-	var offset := body.global_position - camera.global_position if camera else Vector3.ZERO
-	var range_m := offset.length()
-	var depth := -offset.dot(camera.global_basis.z) if camera else 0.0
-	var outside := depth < -VIEW_MARGIN or depth > horizon + VIEW_MARGIN
+	var seconds: float
+	var distance: float
+	var remaining: float
+	var range_m: float
+	var outside: bool
+	var direction: Vector3
+	if _entity and _store.step_flight(_query, _entity, self, route, camera, time, force_pose,
+			_offset, SPEED, LANDING, VIEW_MARGIN, _sample):
+		seconds = _sample[0]
+		distance = _sample[1]
+		remaining = _sample[2]
+		body.position = _sample[3]
+		range_m = _sample[4]
+		outside = _sample[5] == null
+		if not outside:
+			direction = _sample[5]
+	else:
+		if _entity:
+			_release_flight()
+		_time = time if force_pose else _time + time
+		seconds = _time
+		var length := route.get_baked_length()
+		distance = minf(length, _offset + seconds * SPEED)
+		remaining = length - distance
+		body.position = route.sample_baked(distance)
+		var offset := body.global_position - camera.global_position if camera else Vector3.ZERO
+		range_m = offset.length()
+		var depth := -offset.dot(camera.global_basis.z) if camera else 0.0
+		outside = depth < -VIEW_MARGIN or depth > horizon + VIEW_MARGIN
 	var base := Schedule.Level.MEDIUM if range_m < 560.0 else Schedule.Level.FAR
 	if range_m <= LANDING:
 		base = Schedule.Level.FULL
@@ -237,9 +312,10 @@ func _flight(seconds: float, force_pose: bool) -> void:
 		body.visible = false
 		wake.visible = false
 		trails.visible = false
-		return
-	var ahead := route.sample_baked(minf(distance + 2, route.get_baked_length()))
-	var direction := ahead - route.sample_baked(maxf(0, distance - 2))
+		return remaining <= 0.0
+	if not _entity:
+		var ahead := route.sample_baked(minf(distance + 2, route.get_baked_length()))
+		direction = ahead - route.sample_baked(maxf(0, distance - 2))
 	body.basis = Basis.looking_at(direction, Vector3.UP, true)
 	var phase := fposmod(seconds / LOOP, 1.0)
 	var spread := smoothstep(0.0, LANDING, minf(distance, remaining))
@@ -259,6 +335,7 @@ func _flight(seconds: float, force_pose: bool) -> void:
 		trails.transform = body.transform
 		var fade := 1.0 - smoothstep(horizon * 0.86, horizon, range_m)
 		trails.set_instance_shader_parameter("flight", Vector3(distance, phase, lift * fade))
+	return remaining <= 0.0
 
 
 func _process(delta: float) -> void:
@@ -266,8 +343,7 @@ func _process(delta: float) -> void:
 		var player_pos: Vector3 = _course.player.body_center() if is_instance_valid(_course.player) else Vector3.INF
 		rest_step(delta, player_pos)
 		return
-	_flight(_time + delta, false)
-	if _offset + _time * SPEED >= route.get_baked_length():
+	if _flight(delta, false):
 		resting = true
 		_time = 0.0
 		sleeper.position = roost

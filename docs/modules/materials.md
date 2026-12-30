@@ -30,15 +30,9 @@ owner_files:
 
 # Environment materials
 
-## 1. One-line role
+[材质库](../../scripts/materials/material_library.gd)按 ID 从 [materials.tres](../../data/environment/materials.tres) 解析场景内共享实例。`wetness_state.gd` 发布项目全局 `world_wetness`。地表接触见[植被](islet-environment.md#vegetation-contact)，反射与降水见[渲染](render-rig.md)。
 
-Own scene-local shader material instances and the world wetness read by responsive shaders.
-
-## 2. Entry and interface
-
-- `scripts/materials/material_library.gd` loads `data/environment/materials.tres` and resolves a shared ShaderMaterial by id.
 - Play and PCG inspection load the shared sand, stone, bark, frond, sedge, shell and outpost materials. The isolated shore fixture also uses `islet_grass`. The island generator binds the linear relief atlas to `beach_stone` and a repeating grain map to `beach_bark`. The bark shader reads grain strength from vertex alpha. Fronds and sedge share the folded leaf shader with separate wetness settings. The detailed PCG beach supplies the sand shader with a local contact mask and its world bounds. The full-library test validates every entry.
-- `scripts/materials/wetness_state.gd` publishes `world_wetness`, declared in `project.godot`. The islet applies its optional setting at scene entry.
 
 ## 3. Invariants
 
@@ -48,12 +42,18 @@ Own scene-local shader material instances and the world wetness read by responsi
 - [Laboratory stone](../../assets/shaders/environment/ember_lab.gdshader) uses a second linear RGBA8 map for the low-frequency wear and decay coefficients, moss and wet gloss. [Rebuild both maps](../../tools/bake_lab_stone.gd) headless, or pass `-- --response-only` to use the current minerals. Evaluate each mip from the corresponding mineral level. Keep fine grit, pores, seep height, stair-relative dampness, relief and the plaster crack live. [Mainland tests](../../tests/test_mainland.gd) check all four coefficients through the 1×1 level.
 - Depth-only shadows skip surface shading on foliage, valley cover and `SHORE_STRUCTURE` wood and masonry. Preserve vertex motion, atlas alpha, grazing-angle cutouts, burned edges and shore clipping before skipping any work. Keep future snow displacement or coverage tests on both paths.
 - Tree cards use R8 masks copied from every existing alpha mip of the pine, willow and oak atlases. Keep the original sampler, UV mapping, bias and threshold for each species. Willow reads its pigment from the colour atlas. Publish the masks with their source textures when handing worker-built trees to the scene.
+
+### 湿润状态与遮蔽
+
 - CPU wetness persists across scene rebuilds. A finite input is clamped and counted when out of range. Non-finite input is counted and leaves the value intact.
 - An explicit session wetness edit updates the reference and exposed responses together. Rain advances a reference and one sample per fixed material. The shelter map protects covered fragments. The tunnel, porches and transformed kingdom gate contribute their world bounds. Seabed batches are flagged separately from land placements.
 - The shelter texture retains the island's 512 × 512 height map. Valley roofs and covered bridges occupy only the 16 m pages they touch. Each page has 256 × 256 samples at 0.0625 m spacing. Rain, snow and CPU exposure queries read the same page index and use the highest overlapping roof.
 - The box, driftwood and player carry their own histories. A same-form rebuild keeps the history and replay identity. Respawning or changing form starts a new sample. Hold freezes deposits while the current location still gates impacts. Soft bodies read their own contact lift and floating bodies reuse their buoyancy observations.
 - [Survival finishes](../../scripts/environment/survival_finish.gd) mark gameplay nodes before or after weather setup. Use `paint` for tinted solids, `display` for replaceable food meshes, and `mark` for harvest parts, loose item owners and animal poses. Buildable duplicates keep the profile and original tint. Emissive flames and transparent passes keep their own rendering.
 - Fixed crops and understory share the frond response and shelter map without allocating per-instance weather slots. Each animal shares one coat material across its articulated meshes. Each visible pickup samples its mesh position, including harvest socket offsets. Mobile receivers reuse the shelter result while the point and exposure map are unchanged. They still check the water level on every live sample. Packing hides the pickup and removes it from weather updates and recordings. Showing it restores the retained deposit and resamples exposure. Its surface override remains under the near glint and water overlay. The coverage section of `weather_surfaces` scans world meshes and MultiMeshes independently of the registration group, checks survival fixtures and exercises every pickup type. The scan runs only in tests.
+
+### 角色与植被响应
+
 - [Armor batches](../../scripts/render/armor_batch.gd) group untextured rigid metal surfaces inside one pivot by shader and polish. Packed plates carry linear tint and dry roughness in `CUSTOM0`, metallic in `CUSTOM1.x` and a negative marker in `CUSTOM1.y`. The first material supplies shared weather and reflection uniforms. Meshes with vertex AO, skinning, imported LODs or mixed responses retain their original surfaces. Keep the original buffers when the extra finish attributes would exceed 64 KiB per saved draw.
 - The knight samples exposure once. Metal, leather and fabric dry, retain snow and replay separately. Each distinct source material is bound once per wearer. The adapter preserves tint, dry roughness, metallic response and the GLB cull mode. Texture-free armor uses the `HERO1_SOLID` variant of the shared weather shader. Albedo textures, normal maps or painted vertex tint select the general shader. Both paths use the same snow, splash and wet finish response. The visor interior, face, emissive and transparent passes stay separate. Gel, stone plates and fabric use the same response values on their own shaders.
 - Hero1 assemblies tagged `asset.extras.hero1_ao` store visibility in vertex alpha. Their polished plates sample a 32×32 per-face grayscale cubemap in world reflection space. Sky energy scales the baked response. Snow, occlusion and the shoulder inlay mask reduce it. After a major change to the terrace or the knight's station, rebuild the local distribution with `python tools/capture.py --disable-vsync --fixed-fps 60 --script res://tools/bake_hero1_reflections.gd -- res://assets/textures/hero1/armor_reflections.res`. Run the command through the project scratch helper with a log under its scratch path.
@@ -65,21 +65,10 @@ Own scene-local shader material instances and the world wetness read by responsi
 
 ## 4. Tunables
 
-| Key | Units | Affected output |
-|---|---|---|
-| Optional `weather.wetness` in `data/environment/environment.tres` | 0–1 | Scene-start surface wetness |
-| `roughness_dry`, `roughness_wet` | 0–1 | Prop roughness |
-| `albedo_scale_dry`, `albedo_scale_wet` | 0–1 | Prop albedo luminance |
-| `sand_darkening` | 0–1 | Exposed sand ROI luma |
-| `wet_darkening` | 0–1 | Wet albedo loss. Mutually exclusive with sand or paired albedo endpoints |
-| `drying_rate` | Units/s, positive | Surface loss without new water. Default 0.075 |
-| `absorption` | 0–1 | Up to 55% of the deposit can bind inside the material. Surface water dries first. Replay preserves both amounts |
-| `film_strength`, `film_roughness`, `film_specular` | 0–1 | Surface film coverage, smoothness limit and specular target |
-| `puddle_retention` | 0–1 | Scales local pooling on flat ground after slope and relief |
-| `runoff_strength`, `droplet_retention` | 0–1 | Strength of vertical streaks and fraction of sites holding beads |
-| `impact_strength` | 0–1 | Normal perturbation from fresh rain on exposed upward faces |
-| `snow_retention`, `snow_slope` | 0–1, 0–90° | Horizontal capacity and slope cutoff |
-| `wind_response`, `wind_stiffness` | 0–1 | Deflection and recovery |
+- `weather.wetness` 给出场景初始值。干湿两端用 `roughness_*` 和 `albedo_scale_*`，`wet_darkening` 与沙面专用调暗或成对反照率互斥。
+- 比例量取 0–1。`drying_rate` 为每秒正值，先干表面再干内部。`absorption` 最多绑定 55% 沉积，回放保留两部分。
+- `film_*` 控制水膜，`puddle_retention` 在坡度与起伏后调积水。`runoff_strength` 和 `droplet_retention` 控制流痕与挂珠。`impact_strength` 只扰动朝上且暴露的表面。
+- `snow_retention` 管水平容量，`snow_slope` 以度指定截止坡度。`wind_response` 与 `wind_stiffness` 分管偏转和恢复。
 
 ## 5. How to verify
 

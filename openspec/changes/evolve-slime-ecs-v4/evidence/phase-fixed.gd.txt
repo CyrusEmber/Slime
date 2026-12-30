@@ -1,0 +1,77 @@
+extends "res://tools/profile_ai_lod.gd"
+
+var _cost := {}
+var _clock := 0
+var _active := false
+
+func _time_owner(key: String) -> void:
+	if _active:
+		_cost[key].append(Time.get_ticks_usec() - _clock)
+
+func _attach(owners: Dictionary) -> void:
+	var nodes := root.find_children("*", "Node", true, false).filter(
+			func(node): return node.is_physics_processing())
+	nodes.sort_custom(func(a, b):
+		if a.process_physics_priority == b.process_physics_priority:
+			return b.is_greater_than(a)
+		return a.process_physics_priority < b.process_physics_priority)
+	var priority := -20000
+	for node in nodes:
+		priority += 3
+		node.process_physics_priority = priority
+		if owners.has(node):
+			var key: String = owners[node]
+			_cost[key] = []
+			_marker(priority - 1, func(): _clock = Time.get_ticks_usec())
+			_marker(priority + 1, _time_owner.bind(key))
+
+func _run() -> void:
+	seed(2485)
+	var entry := Entry.instantiate()
+	var island := entry.get_node("Islet")
+	island.weather_seed_override = 5821
+	root.add_child(entry)
+	current_scene = entry
+	var family: Node = island.course.colony
+	var wild: Node = island.valley_region.wildlife
+	var animals: Array = family.foraging.animals.values()
+	for group in wild.ranges.values():
+		animals.append_array(group.animals.values())
+	_attach({wild:"wild",family:"home"})
+	if _cost.size()!=2 or animals.is_empty() or Engine.physics_ticks_per_second != 60:
+		quit(1)
+		return
+	var reverse := "--reverse" in OS.get_cmdline_user_args()
+	for warm in 90:
+		await physics_frame
+	for block in 24:
+		var order := "ABBA" if (block % 2 == 0) != reverse else "BAAB"
+		for arm in order:
+			for animal in animals:
+				var lod = animal.lod
+				var binding = preload("res://scripts/world/world_object.gd").lookup(animal)
+				if not binding or not lod._runtime.entities.has_component(binding.entity, &"actor_phase"):
+					quit(1)
+					return
+				lod._binding = binding if arm == "B" else null
+				lod._phase = -1 if arm == "B" else lod._identity_phase()
+			for values in _cost.values():
+				values.clear()
+			var tick := Engine.get_physics_frames()
+			_active = true
+			for sample in 16:
+				await physics_frame
+			_active = false
+			var states := []
+			var close := 0
+			for animal in animals:
+				if animal.lod.last_tick >= tick:
+					states.append([animal.position,animal.ai.current,animal._rng.state,animal.lod.level,animal.lod.last_tick])
+					close += int(animal.lod.near)
+			if Engine.get_physics_frames()-tick != 16 or _cost.home.size()!=16 or _cost.wild.size()!=16 or states.is_empty():
+				quit(1)
+				return
+			print("FIXED ",JSON.stringify([block,arm,tick,states.size(),close,hash(states),_cost.home,_cost.wild]))
+	entry.free()
+	print("PASS_FIXED=true")
+	quit(0)

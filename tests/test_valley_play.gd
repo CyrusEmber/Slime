@@ -389,9 +389,13 @@ func _meadow_floor(region: Node3D) -> void:
 	_check(instances > 0, "low grass present")
 	var cover = region.cover
 	var meadow: ShaderMaterial = cover._meadow_material
+	var crown: ShaderMaterial = cover._library.get_material("beach_frond")
+	var ground: ShaderMaterial = cover._library.get_material("valley_ground")
 	var dry: bool = meadow.shader != cover._library.vegetation_shader(meadow.shader, false)
 	for quality in [0, 1, 2]:
 		cover.set_grass_quality(quality)
+		_check(meadow.render_priority < crown.render_priority and crown.render_priority < ground.render_priority,
+				"draw meadow blades before crowns and terrain at every grass quality")
 		if quality == 0:
 			var total := 0
 			for patch: MultiMesh in cover._patches:
@@ -404,7 +408,7 @@ func _meadow_floor(region: Node3D) -> void:
 				var index: int = batch.get_instance_shader_parameter("terrain_layer")
 				var expected = cover._patches[Cover._patch_index(index)] if quality == 0 else cover._floor_instances
 				_check(batch.multimesh == expected, "meadow switches to the correct tile")
-		for material: ShaderMaterial in [cover._meadow_material, cover._library.get_material("valley_ground")]:
+		for material: ShaderMaterial in [meadow, ground]:
 			var source: Shader = cover._patch_shaders[material] if quality == 0 else cover._base_shaders[material]
 			_check(material.get_shader_parameter("root_shadow") == cover._contacts[quality]
 					and material.shader == cover._library.vegetation_shader(source, dry and material == meadow),

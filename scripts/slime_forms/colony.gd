@@ -1,12 +1,13 @@
 extends Node3D
 
 signal resident_added(child: Node3D)
+signal meal_eaten(item: RigidBody3D)
 
 const LoadTimes := preload("res://scripts/gen/load_times.gd")
 
 const Sounds := preload("res://data/GameAudio.tres")
 
-## Phase 3A lives on the west terrace. The player owns the only controllable body.
+const ColonyMotion := preload("res://scripts/slime_forms/colony_motion.gd")
 const Companion := preload("res://scripts/slime_forms/companion.gd")
 const Schedule := preload("res://scripts/activity/schedule.gd")
 const Brain := preload("res://scripts/ai/island_brain.gd")
@@ -24,6 +25,7 @@ var player: Node3D
 var resources: Node3D
 var home: Companion
 var residents: Array[Companion] = []
+var crowd: ColonyMotion
 var nursery := preload("res://scripts/slime_forms/nursery.gd").new()
 var diner: Companion
 var _meal_target: Vector3
@@ -62,6 +64,8 @@ var _visit_time := 0.0
 var _absent := 0.0
 var _plot: RefCounted
 var _serving: RigidBody3D
+var _serving_entity := 0
+var _eating := false
 var _body_frame := -1
 
 
@@ -121,8 +125,22 @@ func setup(state: Node3D, inventory: Node3D, origin: Vector3, spawn: Vector3,
 	add_child(nursery)
 	outing.setup(self)
 	care.setup(self)
+	var mode := OS.get_environment("SLIME_ECS_CROWD")
+	if mode in ["mixed", "full"]:
+		crowd = ColonyMotion.new()
+		if not crowd.setup(self, 3 if mode == "mixed" else 64, 3.0 if mode == "mixed" else 1000.0, 2):
+			crowd = null
+			push_error("Cannot initialize companion movement")
 	tick = LoadTimes.mark("colony.care", tick)
 	_update_view()
+
+
+func request_control(child: Companion) -> bool:
+	return crowd != null and crowd.request(child)
+
+
+func return_control() -> bool:
+	return crowd != null and crowd.give_back()
 
 
 func _body_changed(_id: String, _body: Node3D) -> void:
@@ -138,7 +156,9 @@ func _physics_process(delta: float) -> void:
 	if _body_frame == Engine.get_physics_frames():
 		return
 	_remaining = maxf(0.0, _remaining - delta)
-	if preview and (not at_den() or not is_equal_approx(_preview_volume, player.volume_ratio)):
+	if not player.accepts_actions():
+		preview = false
+	elif preview and (not at_den() or not is_equal_approx(_preview_volume, player.volume_ratio)):
 		preview = false
 	elif preview and Input.is_action_just_pressed("split_later"):
 		preview = false
@@ -147,7 +167,7 @@ func _physics_process(delta: float) -> void:
 	elif not preview and Input.is_action_just_pressed("bowl_interact"):
 		_use_bowl()
 	garden.step(delta)
-	if not preview and Input.is_action_just_pressed("companion_cycle", true):
+	if not preview and player.accepts_actions() and Input.is_action_just_pressed("companion_cycle", true):
 		outing.cycle()
 	var adult := _home_grown()
 	foraging.refresh_fruit(delta)
@@ -170,6 +190,8 @@ func _physics_process(delta: float) -> void:
 
 
 func step_residents(delta: float, temperature: float) -> void:
+	if crowd:
+		crowd.begin()
 	# Finish sensing before moving any residents, just like the meadow group.
 	var observers := residents[0].encounter.begin_batch() if player and residents.size() > 1 else null
 	for child in residents:
@@ -177,8 +199,7 @@ func step_residents(delta: float, temperature: float) -> void:
 		child.encounter.dangerous = child.oil_reaction.burning
 		if player:
 			child.encounter.sense(delta, true, not child.lod.near, observers)
-		child.chewing = maxf(0.0, child.chewing - delta)
-		child.satiety = maxf(0.0, child.satiety - delta)
+		child.advance_hunger(delta)
 	if diner == null or diner.adult or diner.chewing <= 0.0:
 		diner = next_diner() if bowl_full else null
 	if garden:
@@ -189,7 +210,11 @@ func step_residents(delta: float, temperature: float) -> void:
 	for child in residents:
 		if child != outing.adult:
 			child.ground_y = _den.y
+		if child.motor and child.motor.controlled():
+			continue
 		child.step_ai(delta, center, in_nursery(child), view)
+	if crowd and not crowd.step(delta):
+		push_error("Invalid companion motion step")
 
 
 func next_diner() -> Companion:
@@ -213,19 +238,19 @@ func in_nursery(child: Companion) -> bool:
 	return child != home or not child.adult or care.home_plays
 
 
-func approach_meal(delta: float) -> void:
-	if diner.chewing > 0.0:
-		diner.tend_den(_meal_target, delta)
+func approach_meal(child: Companion, delta: float) -> void:
+	if child != diner or child.adult:
+		return
+	if child.chewing > 0.0:
+		child.tend_den(_meal_target, delta)
 		return
 	var site := {} if garden.nutrition > 0 else garden.sites.meal()
 	var target: Vector3 = _bowl if site.is_empty() else site.at + Vector3.UP * 0.12
 	_meal_target = target
-	diner.tend_den(target, delta)
-	if (diner.position - target).length_squared() < 0.65 * 0.65:
-		garden.feed(diner, settings.initial_limit, site)
-		diner.chewing = 0.18 if bowl_full else 0.72
-		if not bowl_full:
-			diner.satiety = 10.0
+	child.tend_den(target, delta)
+	if child == diner and child.position.distance_squared_to(target) < 0.65 * 0.65 \
+			and garden.feed(child, settings.initial_limit, site):
+		child.finish_bite(bowl_full)
 
 
 func at_den() -> bool:
@@ -266,6 +291,9 @@ func add_resident(birth_center: Vector3) -> Companion:
 	var baby := Companion.new()
 	baby.name = "HomeSlime" if first else "HomeSlime%d" % (residents.size() + 1)
 	add_child(baby)
+	if crowd:
+		# Return the device before ActorLOD retires the resident row.
+		baby.tree_exiting.connect(crowd.retire.bind(baby), CONNECT_ONE_SHOT)
 	baby.setup(birth_center, settings.child_volume, residents.size(), settings.initial_limit)
 	residents.append(baby)
 	resident_added.emit(baby)
@@ -291,7 +319,7 @@ func _home_grown() -> bool:
 
 
 func _available(item: RigidBody3D) -> bool:
-	return is_instance_valid(item) and item in resources.loose and item.freeze and item.kind == catalog.oil_reaction.item_id
+	return resources.can_take_loose(item) and item.freeze and item.kind == catalog.oil_reaction.item_id
 
 
 func can_visit() -> bool:
@@ -306,14 +334,16 @@ func _end_visit() -> void:
 	_visit_time = 0.0
 	_absent = 0.0
 	_serving = null
+	_serving_entity = 0
 	visit_cooldown = catalog.oil_reaction.visit_cooldown_s
 
 
 func _approach(target: Vector3, delta: float) -> bool:
 	if foraging.route_blocked(home, target):
+		if not dinner_cargo.is_empty() and not resources.return_dinner(dinner_cargo, self):
+			return false
 		for item in dinner_cargo:
-			item.freeze = false
-			resources.loose.append(item)
+			resources.thaw_loose(item)
 		dinner_cargo.clear()
 		_end_visit()
 		visit_cooldown = foraging._retry
@@ -333,10 +363,11 @@ func deliver(delta: float) -> void:
 	if not _approach(campfire.dinner, delta):
 		_carry_dinner()
 		return
+	if not resources.return_dinner(dinner_cargo, self):
+		return
 	for i in dinner_cargo.size():
 		var item := dinner_cargo[i]
 		item.position = campfire.dinner + Vector3(-0.24, item.radius, -0.58 - i * 0.42)
-		resources.loose.append(item)
 		leftovers.append(item)
 	dinner_cargo.clear()
 	visit = Visit.PRESENT
@@ -355,8 +386,7 @@ func visit_fire(delta: float) -> void:
 				_end_visit()
 			elif _approach(_plot.at, delta):
 				for item in _plot.items:
-					if _available(item):
-						resources.loose.erase(item)
+					if _available(item) and resources.hold_loose(item, self):
 						item.get_child(1).transform = Transform3D.IDENTITY
 						dinner_cargo.append(item)
 						if dinner_cargo.size() == 2:
@@ -378,7 +408,14 @@ func visit_fire(delta: float) -> void:
 
 
 func _present(delta: float) -> void:
-	_serving = leftovers.front()
+	if _eating or visit != Visit.PRESENT or leftovers.is_empty():
+		return
+	if not _serving:
+		_serving = leftovers.front()
+		if not is_instance_valid(_serving):
+			_end_visit()
+			return
+		_serving_entity = _serving.entity
 	if not _introduced:
 		var center: Vector3 = player.body.body_center()
 		var ray := PhysicsRayQueryParameters3D.create(home.position, center, PhysicsLayers.WORLD, [player.body.body_rid()])
@@ -391,27 +428,34 @@ func _present(delta: float) -> void:
 		_visit_time += delta
 		if _visit_time < catalog.oil_reaction.presentation_s:
 			return
-	if not _available(_serving) or not home.oil_reaction.start_meal():
+	# Keep the original turn. Losing this serving must never select the
+	# next one or change either reaction clock.
+	_eating = true
+	var item := _serving
+	var oil := home.oil_reaction
+	if not _available(item) or not oil.can_eat() or leftovers.is_empty() or leftovers.front() != item \
+			or not _available(item) or not resources.consume_loose(item, _serving_entity):
+		_eating = false
 		_end_visit()
 		return
-	resources.loose.erase(_serving)
-	leftovers.erase(_serving)
-	var nutrition: float = catalog.items[_serving.kind].nutrition / 100.0
+	# No callbacks or fallible checks between the claim and the local effect.
+	oil.commit_meal()
+	leftovers.pop_front()
+	var nutrition: float = catalog.items[item.kind].nutrition / 100.0
 	home.grow(minf(nutrition, settings.initial_limit - home.volume))
-	_serving.queue_free()
 	_serving = null
+	_serving_entity = 0
 	_introduced = true
 	_visit_time = 0.0
 	visit = Visit.DIGEST
+	meal_eaten.emit(item)
+	_eating = false
 
 
 func step_companion_heat(child: Companion, delta: float, point: Vector3, power: float) -> void:
 	var oil := child.oil_reaction
 	var burning := oil.burning
-	var rinsing := oil.rinse_pending
-	var loss := oil.step(delta)
-	if not burning and not rinsing:
-		loss += oil.receive_heat(delta, point, power)
+	var loss := oil.step_in_field(delta, point, power, not oil.rinse_pending)
 	Sounds.fire_loop(child.blaze, child._body.global_position, float(oil.burning), delta)
 	if loss > 0.0:
 		var actual := minf(loss, maxf(0.0, child.volume - settings.child_volume))
@@ -500,6 +544,8 @@ func setup_first_fire(room: Transform3D, camera: Camera3D) -> void:
 
 
 func _hint() -> String:
+	if player.controlled_resident:
+		return outing.summary().strip_edges()
 	if preview:
 		var destination := tr("Stay at home   ·   %d/%d") % [residents.size() + 1, settings.home_limit]
 		var cost := roundi(settings.child_volume * 100)

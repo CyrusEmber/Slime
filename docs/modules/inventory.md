@@ -1,6 +1,7 @@
 ---
 owner_files:
   - scripts/slime_forms/resources.gd
+  - scripts/slime_forms/cargo_input.gd
   - scripts/activity/spatial_index.gd
   - scripts/activity/dense_cell.gd
   - scripts/activity/production.gd
@@ -64,62 +65,51 @@ owner_files:
 
 # Course inventory
 
-F3 → Audio groups interface, inventory, gathering, growing and crafting sounds separately. UI and bag feedback stays centered. Collection plays at the pickup, processing at the body or soaking seed, and cultivation at the planted bed. Only successful transactions play acquisition or product sounds. See [audio controls and recordings](../../assets/audio/README.md). Run `./verify.ps1 action_audio space_bag homestead`.
+[背包事务](#背包事务) · [存读档](#survival-journal) · [聚落交互](#settlement-discovery) · [加工](#harvest-processing-and-home) · [建造](#free-placement) · [目录与回放](#catalog-ownership)
 
-`resources.gd` owns pickup, consumption and release. After a transaction it updates the player's load and emits `inventory_changed(summary)` with the same read-only snapshot. The HUD calls `inventory_summary()` once at startup. The kiln uses `consume_carried` to take a complete recipe or leave inventory untouched.
+## 背包事务
 
-The pickup grid stores local positions in dense rows. Always resolve the current handle after a move or swap. Reach and highlights share the same distance sample. Recheck loose ownership and line of sight before taking an item. A tie still goes to the last eligible item in `loose`. Only the highlight channel sleeps outside its 6 m radius. Preserve water contact and soaking in the physics step.
+[CargoInput](../../scripts/slime_forms/cargo_input.gd) dispatches player actions inside the resource physics callback after respawn and before moving pickup selection. Test control changes and same-step release with `./verify.ps1 colony_control foraging survival_transactions`.
+
+A home courier keeps the original item generation until arrival. `serve_stored` uses `consume_stored` to check the exact storage array and consume one current item before serving and notifying. A wood carrier that leaves the owning Activity may clean up its original reservation through `release_wood`. Delivery requires membership in the same world. Check `home_berry_care` and `slime_claims`.
+
+`resources.gd` 统一拾取、消耗与释放。HUD 启动时读一次 `inventory_summary()`。提交后更新负载并通过 `inventory_changed(summary)` 发布同一只读快照。窑炉的 `consume_carried` 必须整份扣料或不改变背包。界面与包内反馈居中，拾取、加工和种植在实际发生处播放，只有成功事务才发声。见[音频](audio.md)，用 `./verify.ps1 action_audio space_bag homestead` 复测。
+
+The pickup grid uses the world's pickup entity as its handle. Reassigning a saved key removes the old row before registration. Keep the `pickup/` prefix internal to the registry so existing save keys survive a round trip. The pickup grid stores local positions in dense rows. Always resolve the current handle after a move or swap. Reach and highlights share the same distance sample. Recheck loose ownership and line of sight before taking an item. A tie still goes to the last eligible item in `loose`. Only the highlight channel sleeps outside its 6 m radius. Preserve water contact and soaking in the physics step.
+
+Only [Resources](../../scripts/slime_forms/resources.gd) edits `loose`. Each publication assigns a fresh order number, so a drop wins a last-equal tie even after a spatial row swap. Read membership through `is_loose` and check an ordinary claim through `can_take_loose`. Use `hold_loose` and `return_held` for an actor, `pack_loose` for a container and `consume_loose` for a completed meal. The holder must match by identity. A beaver's outdoor wood stays loose but reserved until delivery, interruption or restore. Delayed actions recheck the original generation. Save the existing item key and rebuild order on load. Run `./verify.ps1 slime_claims campfire_dinner biome_wetland survival_journal`.
+
+For food searches use `food_candidates(center, radius)` in world coordinates. Pass `true` for a den in the resource owner's local space. Candidates keep publication order and have passed the current ownership check for this synchronous read. Each observer still checks diet, reach, ties and sight, then rechecks any retained target before acting. The search leaves player sampling, pickup lighting and claims untouched. Koi share one result per enabled school origin within the current update. Start a fresh world with `SLIME_ECS_LOCAL_FOOD=0` to replay the full-scan reference and its lake timer. Run `./verify.ps1 food_index biome_lake foraging companion_outing biome_meadow biome_forest`.
+
+Retain food by entity across action steps. Resolve it through `pickup_for` and recheck eligibility before a transfer. A replacement on the same node must wait for a new decision. Bear feeding publishes the contact only after the resource owner commits consumption. Run `./verify.ps1 food_index slime_claims biome_forest meadow_hunt` for competing decisions.
 
 The native pickup pass processes the selected indices in order after input. It refreshes existing water centre requests only. Registration, rest transitions, offset meshes and hydration retain their script handlers. The nearby query retests membership and world rays against the current body. Set `SLIME_NATIVE_PICKUP_STEP=0` for the reference path. Run `./verify.ps1 floater_batch floater_sleep survival_transactions` with `SLIME_REQUIRE_ACTIVITY_STEPS=1` to require the native pickup checks.
 
-Live plots use [CropPlot](../../scripts/slime_forms/crop_plot.gd). Reading `wait` computes remaining work from the game clock. Setting it replaces the event in the [deadline queue](../../scripts/activity/deadlines.gd). Save only work and duration, then rebuild deadlines when loading. An empty bed reference is null. Visual sampling shares a read-only gameplay snapshot with pickup lighting. Run `./verify.ps1 activity_services background_simulation survival_journal companion_outing phase_two_inventory campfire_dinner`.
+The active garden registers plot identities under `crop/`. A dormant component stores the departure order. Rebuild the remote BVH roster from the compiled query only when membership changes. Resolve `plot_order` against the current plot array and check both handle and generation before a delayed wake. Live plots use [CropPlot](../../scripts/slime_forms/crop_plot.gd). Reading `wait` computes remaining work from the game clock. Setting it replaces the event in the [deadline queue](../../scripts/activity/deadlines.gd). Save only work and duration, then rebuild deadlines when loading. An empty bed reference is null. Visual sampling shares a read-only gameplay snapshot with pickup lighting. Run `./verify.ps1 activity_services background_simulation survival_journal companion_outing phase_two_inventory campfire_dinner`.
 
-`data/gameplay/carry.tres#carry_slots` allows eight items from Phase 2. Phase 1 retains its five-item limit from `data/world/training_course.tres#carry_slots`. All courses still check `data/gameplay/carry.tres#capacity_ratio`. Cargo physics includes every item. The gel shader draws up to eight individual items or one backpack. Fall damage retries a blocked resize. Death drops the load. In survival, reaching zero volume revives the player at the checkpoint with 20 volume and the current cap.
-
-In Phase 2 and survival, Tab opens the transparent 3×3 grid. Hover over an item for its details and direct recipe outputs. Drag between outer slots to move or swap. The life core stays fixed. Tab or Esc cancels a drag and closes the inventory. The grid packs in pickup order until the first manual move. The HUD then tracks positions using `summary.ids` until the bag empties. New pickups fill the first gap. The original pickup order still governs processing, release and storage. E uses the kiln. Energy is current and maximum volume multiplied by 100. Run `./verify.ps1 phase_one_resources phase_two_inventory phase_two_kiln`.
-
-The [island cargo prototype](slime.md) has its own single-ball interaction.
-
-The [form table](forms.md) supplies the outer slots' background color and
-slot limit. The lower of the course and form limits wins. Existing overflow
-stays accessible. Empty slots beyond the limit are dimmed and reject drops.
-Cargo volume counts against storage space. Only its mass affects displacement
-physics because the cargo is inside the body.
+- `carry_slots` 来自[训练场](../../data/world/training_course.tres)或[携带配置](../../data/gameplay/carry.tres)，和[形态](forms.md)上限取较小值。超限旧物仍可取出，禁用空位拒绝放入。所有物品都检查 `capacity_ratio`。体积占空间，体内载荷仅以质量影响浮力。着地损伤缩放被挡时重试，死亡落物并在检查点按当前上限复活，体积恢复至 20。
+- 核心不可移动。手动换位后 HUD 用 `summary.ids` 保持位置至清空，新物品补第一个空位。加工、吐出和储藏仍按原拾取顺序。凝胶最多显示八个独立物品或一个背包。岸边单球是[独立夹具](slime.md#5-how-to-verify)。
+- `./verify.ps1 phase_one_resources phase_two_inventory phase_two_kiln` 检查各阶段限制、交换和烧制。
 
 ## Island survival
 
-The survival course enables eight fixed positions in `resources.space_bag` before building the HUD. Tab shows these silver slots next to the player grid. Each item stays in exactly one bag. `exchange_space_item` checks incoming capacity after accounting for the outgoing item, then updates the load once. Only `carried` feeds player physics, recipes and death drops. Run `./verify.ps1 space_bag form_inventory phase_two_inventory survival_transactions`.
-
-F5 in the editor opened by `run-slime.bat` starts `play_test`. In survival the teleport and test drop shortcuts are disabled.
+HUD 建立前启用 `resources.space_bag`。物品只能属于一个包。`exchange_space_item` 先扣除换出物再判容量，只更新一次负载。仅 `carried` 参与身体物理、配方和死亡落物。生存模式禁用传送和测试掉落。运行 `./verify.ps1 space_bag form_inventory phase_two_inventory survival_transactions`。
 
 ### Survival journal
 
-The playable title and window display **Slime** in both languages. The internal project identifier stays unchanged to preserve `user://`. A separate viewport runs a fixed nursery island with the gameplay terrain, Crest sea and Ember sunset renderer. The sun stays at dusk while the wind, clouds and waves advance. The island has no player or storage. Its juveniles use the same household limit, companion materials, behaviour tree, social invitations and play decisions as survival. Their actions are independent of save progress.
+1. **选档前**　双语标题均显示 Slime，保留内部项目名以免更改 `user://`。标题视口的幼体和天气独立于存档，太阳固定在黄昏。继续选择最新可读档，新档覆盖须确认。语言、音量和镜头灵敏度跨档共享。
+2. **进入世界**　先查封装、版本与摘要，根据落点排程。释放标题岛后禁用游玩视口 3D，加载页只在首次、改尺寸或切语言时重绘，排程与水体 GPU 查询继续。建完按完整快照验证并尝试备份恢复。失败回到选档，成功等落点模型与水体就绪后恢复绘制和光影。见[加载设计](../design/world/loading.md#当前生存入口)。
+3. **写入**　F9 暂停并打开手记。手动保存、累计 60 秒游玩、正常关窗、回菜单或编辑器时写当前槽。`user://survival.save` 和带 `_2`、`_3` 后缀的文件保存带摘要的版本化 JSON。临时文件验证通过后才轮换有效副本至 `.bak`。槽一兼容旧手记，按修改时间排序并补缺失世界字段。
+4. **恢复范围**　恢复双包及顺序、位置与视角、巢与设施、作物、物资、窑炉、居民、随行货物、已学形态、磨坊培养与共鸣进度，以及时间天气、野生资源、掉落、采收、访问、生产和守卫状态。不续算破坏、体内加工和临时效果，无离线生长。目标可乱序完成，取走已交浆果不撤销里程碑，完成后可继续游玩。
 
-In normal survival play the selector opens before constructing the world. It checks the envelope, version and summary to display slots and prioritize the landing. Selecting a slot releases the title island and its viewports. A static loading page keeps gameplay 3D rendering disabled while the world loads. The window draws once and refreshes on resize or language change. The loading scheduler keeps running without a menu frame cap. Water queries can submit GPU work with the window viewport disabled. Retry and exit restore normal drawing. After construction the journal reopens the slots with the full snapshot validator, including backup recovery. A failed restore rebuilds the title island and reopens the selector. The validated landing determines which nearby models and water support must be ready before unpausing. Entry restores gameplay rendering, the sun and cloud shadows. Run `./verify.ps1 living_title nursery island_lighting survival_journal` to observe the nursery and check the handoff.
-
-The start menu holds gameplay paused. Continue selects the newest readable slot. Select save opens any available slot. New game creates a checkpoint in the chosen slot and requires confirmation before replacing existing data. Exiting the menu leaves all slots untouched. Language, game volume and camera sensitivity are shared across slots.
-
-F9 pauses survival and opens the journal. Save now writes the active slot, as do the 60-second active play timer, normal window close and return to the menu or region editor. The nine goals can be met in any order. Taking a delivered berry does not undo that milestone. Completing every goal leaves the island playable.
-
-The three files are `user://survival.save`, `user://survival_2.save` and `user://survival_3.save`. Each holds a versioned JSON checkpoint with an integrity digest. Save validates a temporary file before rotating the prior valid copy to `.bak`. Slot 1 can read the original journal, using file modification time for sorting and fresh defaults for missing world state.
-
-Continue rebuilds both bags and their slot order, player location and view, den and placed facilities, supplies, crops, kiln, residents, traveling cargo, learned forms, mill culture and resonance progress. The world record includes time and weather, wild resources, drops, harvested plots, site visits, production and guard progress. Destruction, ongoing body processing and transient effects reset. No offline growth is simulated.
-
-Region trials, scripted replays and headless checks skip the live slot. Run `./verify.ps1 survival_journal` for an isolated round trip, corruption recovery, language switching and replacement.
+`./verify.ps1 living_title nursery island_lighting survival_journal` 检查标题交接、读写、坏档恢复、语言和替换。区域试玩、脚本回放和无头测试隔离正式存档。
 
 ### First crossing and first birth
 
-Before the first crossing, take a Sunberry on the left. Look for chia near the lake on the right. Q releases a carried seed. Three uninterrupted simulation seconds in water turn a loose seed into one edible chia gel. Picking it up early resets soaking. C eats the displayed gel even at full volume. Carrying or building with it leaves digestion inactive. For first Water evolution, carry one uneaten gel to the home station and press E. E also controls splitting at the den. See [Water learning](forms.md) for costs.
-
-1. Cross the narrow gap as Water with W and Ctrl. E gathers clay on the left and sunberries on the right. C digests one nearby or carried berry. Return with S and Ctrl. The left lane beyond the breakable wall also has berries.
-2. Near the kiln press E to fire clay and E to take the shell. Use E at the nest to install it, then E to leave one carried berry. The resident feeds itself.
-3. Start at 80/100. At 100 volume press E at the den to raise the limit to 180. E previews a split, E confirms and N postpones. The leader can raise three residents. Each split requires at least 100 volume. The child receives 35 and the parent keeps at least 65.
-4. I cycles [adult companions](../design/civilization.md#第一次分裂与同伴分工) at the original den. E prioritizes nearby loot and passes ordinary overflow to a nearby companion. With no pickup in reach, E retrieves the last item subject to normal capacity. All ordinary adults have one slot. The space bag remains separate.
-
-Guidance ends after the first birth. Press E for subsequent births. Children take turns at the bowl. The one that just ate yields to hungry siblings for ten seconds. A meal already in the pool is eaten in small bites. Once all residents reach their growth limit, the bowl shows “Fully grown” and E leaves carried berries untouched.
-
-Snapshots store the traveling adult's birth index and up to one item. Verify with `./verify.ps1 companion_outing survival_journal`.
+- 水中散落奇亚籽连续浸泡 3 模拟秒成胶，提前拾起重置。满体积也能吃，携带和建造不触发消化。首次同化留一份未吃的胶给[换形机](forms.md#learning-forms-in-island-survival)。
+- 水形态穿缝取黏土和浆果，回炉烧壳、巢边安装并供果。初始 80/100，达到 100 可在巢边把上限升至 180。分裂需至少 100，幼体得 35，亲体至少留 65。最多养育三只。首生后结束引导，可继续预览、确认或推迟分裂。
+- 从原巢选择[成年同伴](../design/civilization.md#第一次分裂与同伴分工)。普通溢出交给附近同伴，周围无拾取物时可按容量取回最后一件。随行快照保存出生序号和至多一件物品，独立于空间包。`./verify.ps1 companion_outing survival_journal`。
+- 刚进食的幼体给饥饿同胞让位 10 秒，营养池分口进食。全员长成后不再从玩家扣果。
 
 ### Home workers and foraging
 
@@ -131,23 +121,23 @@ Tune rabbit movement under `data/gameplay/companions.tres#foraging`. The two ori
 
 ### Oil fruit
 
+Parent each heat source and receiver under its world root. The heat pass visits members in scene order only when `Runtime.find` matches the family. A detached test fixture with no runtime sees only other unregistered participants. Check `heat_snapshot` for coincident worlds.
+
 For [vegetation contact](islet-environment.md#vegetation-contact), use `field.add_flame` for direct contact with a steady flame. `field.add_segment` contributes only to actor damage. This keeps the dinner spark out of vegetation and lets burning grass harm actors without bypassing the plant spread delay.
 
 C uses the displayed target. Primitive keeps chia gel priority. For berries and oil fruit, the nearest reachable loose food wins, then the most recently carried eligible item. Collect-only fruit requires E first. A changed target or owner cancels the press. Transport and storage have no digestive effect. Oil fruit grants its nutrition once up to the volume cap, even if growth is zero. A blocked required resize or active oil meal keeps the fruit intact.
 
-The late pass in `family_heat.gd` snapshots all flames before resolving contact. Register sources with `HeatField.GROUP` and implement `emit_heat(field)`. Independent targets join `HeatField.RECEIVERS` and implement `sample_heat(field, delta)`. Call `field.sample(self, center, radius)`, then pass the strongest external power to a persistent `HeatField.Exposure.step(delta, field.power, field.settings)` and apply the returned loss. Zero power cools the target. Submersion alone leaves oil and fire intact. Run `./verify.ps1 fire_damage`.
+The late pass in `family_heat.gd` seals the flame snapshot before resolving contact. Register sources with `HeatField.GROUP` and implement `emit_heat(field)`. A new ignition contributes on the next pass. Repeated reads of large snapshots skip distant blocks of eight consecutive segments. A resident reads contact and warning together. The first strongest source wins contact and the last nearest sustained flame wins warning. Set `SLIME_ECS_LOCAL_HEAT=0` before launch to compare separate linear reads.
+
+Independent targets join `HeatField.RECEIVERS` and implement `sample_heat(field, delta)`. Call `field.sample(self, center, radius)`, then pass the strongest external power to a persistent `HeatField.Exposure.step(delta, field.power, field.settings)` and apply the returned loss. Zero power cools the target. Submersion alone leaves oil and fire intact. Run `./verify.ps1 heat_snapshot fire_damage`.
 
 Each actor owns one `oil_reaction.gd` instance configured from `catalog.oil_reaction`. The late survival pass calls `resources.step_oil(delta)` once per eligible physics step, adding the local contact point and sampled body RID for live contact. It advances digestion and existing burns before checking ignition. The player takes damage through the normal pending damage queue. Only exposed film ignites, once per meal. Leaving Primitive spends the film and ends burning. Resizing preserves progress. Burnout leaves scorch until death or reset. A direct Water whip or marble hit rinses an exposed or burning home companion before damage. Run `./verify.ps1 oil_digestion chia_gel water_combat`.
 
 ### Settlement discovery
 
-The six valley sites, including the harbour pier, share one world-space key in play. Preview creates no key. Survival play omits automatic objectives, control lists and instructional banners everywhere, including trials. Keep player-requested confirmations, action errors, save failures and vital status. Valley interactions other than pickups show only the current keyboard binding. The mechanics below are implementation notes.
-
-In play, the name follows the eligible pickup while its current keyboard binding and action stay fixed below and right of center. This includes pickups an accompanying adult can take. The prompt fades in over 0.15 s and out over 0.10 s. Target changes preserve opacity. A fading prompt no longer claims the valley key. Station interaction retains priority. Personal collection commits immediately, then the mesh travels inward and the jelly surface rebounds.
-
-Tab opens the backpack. Select the World guide tab to see the latest discovery. Switching tabs keeps the guide filters and selection until the panel closes. Successful pickups and body processing outputs record one `item/<kind>` entry per kind in the save's visited list, including released and consumed items. The first acquisition shows a four-second card on the right with the item's use and any newly learned buildings. The guide numbers the active catalog by sorted item ID. Food and drink, crops, materials, equipment and treasures each show discovery counts. Filter a category by discovery status. Undiscovered entries hide the icon, name, description and products. Tab or Esc closes the guide.
-
-The nearest reachable pickup takes priority only if it fits. Use the same range, sight line and capacity checks as collection. For a kiln or mill, preview the last cargo item’s actual release path and velocity and check the receiver. Show the jump key only on the seam and the back key only while hooked at the pier facing the crane. Contact and stepping interactions need no key. The workshop animations convey progress. Keep ingredient descriptions free of instructions.
+- 聚落共用一个世界空间按键提示，预览不建提示。仅显示当前绑定，保留确认、错误、存档失败和生命状态。名称跟随目标，动作固定在画面右下。淡入 0.15 秒，淡出 0.10 秒，换目标保留透明度，淡出即释放按键。
+- 目标筛选与实际拾取共用距离、视线和容量检查，包含同伴可接收的物品。先提交再做飞入和回弹。窑炉和磨坊用末件货物真实吐出路径与速度试算接收。矿脉只在缝上提示跳，码头只在挂钩且朝向吊车时提示后退。
+- 首次拾取或体内产出写入 `item/<kind>`，消费与释放不删除。首次获得展示用途和新解锁建筑 4 秒。世界图鉴按物品 ID 排序，未发现项隐藏图标、名称、说明和产物。切页保留分类、筛选与选择至关包。
 
 ### Mill village
 
@@ -156,6 +146,10 @@ Push the banded roller between the two fields to its stop. Pick up the oats with
 The covered drain between the two grain stores contains mill amber. It occupies a cargo slot and is a collectible with no recipe.
 
 ### Valley workshops
+
+Validate clay and oats outputs before consuming the input. On publication failure, local and transferred jobs retain their last positive remainder. A saved pending order retries without charging again. Only successful output creation marks a site spent or increments settlement counts. Check `region_jobs` with both clocks.
+
+For remote production comparisons, `SLIME_ECS_ORDERS=1` moves the remaining and elapsed times of transferred orders into the current world. The region still checks ownership, visibility and completion in site order. Read the job's remaining work for saves. Returning workers consume the accumulated time once. Run `./verify.ps1 native_ecs region_jobs` in both modes. Leave the variable unset for normal play.
 
 Each workshop leaves one physical treasure for E to collect. An uncollected reward blocks further output. Once collected, the log, seam, net and seals reset after 45 seconds spent more than six metres away. The kiln can take another clay after collection. These five treasures have no crafting or feeding uses.
 
@@ -170,6 +164,8 @@ Each workshop leaves one physical treasure for E to collect. An uncollected rewa
 ### Harvest, processing and home
 
 Use E to take one ripe item. Wheat grows by the ramp, chia near the return route and fungi on the sheltered side. Wild fungi supply a mushroom and mycelium separately. Both must be picked before renewal. Approach from the side of the item you want.
+
+Use `Resources.thaw_loose` for an in-place release. A successful transfer or thaw marks the original plot. The garden checks each changed plot once in plot order. A frozen return before that step can cancel the mark if every original item is back. When the last item leaves, regrowth starts with the full period. A save between release and the next step records the same wait. The garden still checks seated bodies for direct physics edits. Berry quotas count released fruit globally. Start with `SLIME_ECS_CROP_NOTICES=0` to compare loose-list reconciliation. Run `./verify.ps1 background_simulation region_jobs survival_journal`.
 
 | In water form | Result |
 |---|---|
@@ -188,21 +184,20 @@ Open [PlayerBindings.tres](../../data/PlayerBindings.tres) in the Inspector. Bin
 
 ### Free placement
 
-B opens Build while simulation continues. Build, inventory, the form station and F3 menus are mutually exclusive. They reserve the pointer for UI without stopping movement, fire damage or AI. Click a row or press 1–8 to select a campfire, gel nest, storage sac, mushroom bed, feeding bowl, nutrient pool, bounce pad or nap mat.
-
-Only learned recipes appear. Their original number keys stay fixed. Build sites record `build/<id>` in the world's visited list once all distinct cost items are known and prerequisite facilities have been built. The free campfire starts learned. Original home installations and placed facilities both count. Restore silently reconciles facilities and items after loading the backpack, space bag, home and site storage, and the traveling companion’s cargo. This includes legacy slots without pickup records. See [building discovery](../design/civilization.md#建筑配方的发现).
-
-The panel shows the selected facility's use and updates the carried / required count from the backpack. Placement still checks full costs. The pool upgrades a placed bowl. Both nursery items cost one gel each and must be within 6 m of the original den. Children use them on their own. Run `./verify.ps1 build_menu survival_journal nursery` for discovery, persistence and a three-child replay.
-
-Point at dry, flat ground within 6 m of the player. The preview turns green for valid placement and red otherwise. The panel shows only the learned buildings, use and cost. A single line beside the visible preview shows the mouse controls. Left click places, right click cancels. B and Esc still close Build. Payment occurs only on successful placement.
-
-E operates the form station or collects the highlighted pickup first, including mature mushrooms. Otherwise E uses the closest reachable facility before retrieving companion cargo. E toggles a fire, starts or confirms splitting at a nest, feeds a bowl or pool, or opens a storage sac. Click to store the last carried item or retrieve the last stored item. Right click or walk out of range to close storage. The original shortcuts remain available. Point the pool preview at a placed bowl to upgrade it in place and retain its food. Each placed facility keeps its own state across saves. The family dinner still uses the original campsite. Run `./verify.ps1 build_menu homestead survival_transactions`.
+- 建造、背包、换形和 F3 互斥。界面占用指针，移动、伤害和 AI 继续。交互优先换形机、分裂确认、可拾取目标和任务，再选最近合格设施，最后取同伴货物。
+- [配方发现](../design/civilization.md#建筑配方的发现)写入 `build/<id>`。免费营火初始可用，其他项需认识各类材料且已建前置设施。原有和新建设施均计入。读档时等双包、家园、站点储藏与随行货物恢复后静默补齐旧记录。
+- 仅显示已学配方，编号固定。距玩家 6 米内选平坦干地，预览颜色表示有效性。成功放置才按背包实际数量扣全价。两种育幼设施各耗一份胶，还须距原巢 6 米内。
+- 营养池原位升级保留碗中食物。储藏囊按末件存取，离开范围关闭。各设施独立存档，家庭晚餐仍在原营地。用 `./verify.ps1 build_menu survival_journal nursery homestead survival_transactions` 验证。
 
 ### Catalog ownership
 
 Duplicate [berry.tres](../../data/items/berry.tres) or create a `SlimeItemData` Resource in Godot. Save it under `data/items/` with a unique ASCII ID. Set the label, category, description, positive physical values and nutrition in the Inspector. The optional icon overrides the generated bag icon. Model IDs refer to `data/visuals/models.json`. For pickup models, keep the mesh key when reusing a model. A transparent tint inherits the model color. The four basic course assets under `data/items/shared/` supply their own tint and also work without the survival catalog.
 
 On island startup `item_table.gd` recursively collects the item resources. `survival_catalog.gd` validates the item rows together with the model, plant, harvest, habitat, recipe and structure tables, derives direct recipe outputs for hover cards and publishes read-only definitions keyed by ID. Adding a definition does not place it on the island. Reference its ID in a harvest or recipe to make it obtainable. Run `./verify.ps1 survival_catalog survival_transactions phase_two_inventory`.
+
+A habitat can override the plant harvest or interval. Anchors use island course coordinates. Each output count is individually collectible. Harvests with multiple outputs must name one of them in `primary_item_id` for the plant display. Single outputs supply their own ID by default.
+
+Recipe priorities are unique, highest first. Inputs and retained tools use item IDs and positive integer counts. Their combined count and each facility's total cost must fit `data/gameplay/carry.tres#carry_slots`. Outputs preserve the nutrition of consumed inputs. Colony capacity changes still emit `capacity_changed`.
 
 ### High-poly pickup preview
 
@@ -214,9 +209,7 @@ Rebuild from the existing `production/models/pickups/model.blend` with `blender 
 
 For matched survival views run the Godot console with `--path . --fixed-fps 60 --script res://tools/probe_pickups.gd -- <fresh_label>`. This captures the follow camera, ripe items, cargo, release, storage and bowl under `screenshots/islet/<fresh_label>/` with per-view render counters. The probe uses controlled inventory transactions.
 
-A habitat can override the plant harvest or interval. Anchors use island course coordinates. Each output count is individually collectible. Harvests with multiple outputs must name one of them in `primary_item_id` for the plant display. Single outputs supply their own ID by default.
-
-Recipe priorities are unique, highest first. Inputs and retained tools use item IDs and positive integer counts. Their combined count and each facility's total cost must fit `data/gameplay/carry.tres#carry_slots`. Outputs preserve the nutrition of consumed inputs. Colony capacity changes still emit `capacity_changed`.
+### 事务与输入回放
 
 Run `./verify.ps1 survival_catalog survival_transactions homestead foraging phase_three phase_three_loop phase_two_inventory phase_one_resources`. Use the console executable with `--path . --fixed-fps 60 --script res://tests/test_homestead.gd -- --capture --round=<fresh_label>` for a matched replay. Tests isolate mechanics using controlled starts. Player acceptance requires independent play.
 

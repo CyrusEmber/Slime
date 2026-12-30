@@ -1,0 +1,26 @@
+## personRaw7
+Godot Engine v4.7.2.stable.mono.custom_build.ed1daf0bf (2026-08-17 01:18:38 UTC) - https://godotengine.org
+
+ROLES [&"HomeSlime", &"HomeSlime2", &"HomeSlime3"][&"@Area3D@1038", &"@Area3D@1045", &"@Area3D@1053", &"@Area3D@1060", &"@Area3D@1067"]
+COUNTS [29, 11, 4, 2, 3, 5, 6]
+NO_OWNER_TICKS []
+SITE home (-14.00143, 1.400815, 7.099973) (-14.00327, 1.315119, 7.100177) adult=true
+PERSON home HomeSlime 120 93 146 170
+PERSON home HomeSlime2 120 44 67 104
+PERSON home HomeSlime3 120 49 119 193
+PERSON home @Area3D@1038 120 52 87 90
+PERSON home @Area3D@1045 120 31 34 43
+PERSON home @Area3D@1053 120 23 35 41
+PERSON home @Area3D@1060 120 16 26 73
+PERSON home @Area3D@1067 120 15 27 31
+NO_OWNER_TICKS [[23, 234, 234, 234]]
+SITE guard (-18.00143, 1.425814, -11.0946) (-18.00242, 1.34995, -11.09479) adult=true
+PERSON guard HomeSlime 120 89 155 241
+PERSON guard HomeSlime2 120 45 66 81
+PERSON guard HomeSlime3 120 39 49 91
+PERSON guard @Area3D@1038 120 51 59 77
+PERSON guard @Area3D@1045 120 40 48 127
+PERSON guard @Area3D@1053 120 31 44 66
+PERSON guard @Area3D@1060 120 41 47 66
+PERSON guard @Area3D@1067 120 32 35 44
+PASS_FAMILIES=true

@@ -16,6 +16,8 @@ const BEND_CAP := 140.0
 const GRAVITY := 9.81
 
 static var motion_tuning := preload("res://data/SlimeMotion.tres")
+# One welded rest mesh. Keep only CPU data, never a cage or its live impulses.
+static var _last_surface := {}
 
 @export var target_speed: float = 2.2
 @export var accel: float = 30.0
@@ -112,18 +114,59 @@ func set_spawn_velocity(velocity: Vector3) -> void:
 func body_velocity() -> Vector3:
 	return _velocity
 
+func _rest_surface() -> Array:
+	return call(&"get_rest_surface") if has_method(&"get_rest_surface") else []
+
+
 ## Only for initial attachment. A simulated mesh can already be in world space.
 func initial_surface() -> Array:
-	var arrays: Array = call(&"get_rest_surface") if has_method(&"get_rest_surface") else []
+	var arrays := _rest_surface()
 	return mesh.surface_get_arrays(0) if arrays.is_empty() else arrays
 
 
-func _cache_surface_weights() -> void:
+func _cache_surface_weights(reuse := true) -> void:
 	if mesh == null:
 		return
-	var arrays := initial_surface()
+	var arrays := _rest_surface()
+	var native_ring := resist_folds and _batch_surface and not arrays.is_empty() and has_method(&"get_rest_neighbors")
+	if arrays.is_empty():
+		arrays = mesh.surface_get_arrays(0)
 	var verts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var same_faces: bool = reuse and native_ring and not _last_surface.is_empty() \
+			and _last_surface.verts.size() == verts.size() and _last_surface.indices == indices
+	var same_shape: bool = same_faces and _last_surface.verts == verts
+	if same_shape:
+		_areas = _last_surface.areas.duplicate()
+		_volume = _last_surface.volume
+	else:
+		_measure_surface(verts, indices)
+	if not resist_folds:
+		return
+	var ring: Dictionary = {}
+	if same_faces:
+		ring = _last_surface.ring
+	elif native_ring:
+		ring = call(&"get_rest_neighbors")
+	if ring.is_empty():
+		_cache_crawl_neighbors(arrays)
+	else:
+		if reuse and not same_shape:
+			ring.neighbors.make_read_only()
+			ring.hinges.make_read_only()
+			_last_surface = {
+				"verts": verts, "indices": indices, "ring": ring,
+				"areas": _areas.duplicate(), "volume": _volume,
+			}
+		_crawl_vertices = ring.vertices.duplicate()
+		_crawl_neighbors = ring.neighbors
+		_hinges = ring.hinges
+	_bend_impulses.resize(verts.size())
+	_rest_diameter = pow(6.0 * _volume / PI, 1.0 / 3.0)
+	_squeeze_room = 1.0
+
+
+func _measure_surface(verts: PackedVector3Array, indices: PackedInt32Array) -> void:
 	_areas.resize(verts.size())
 	_areas.fill(0.0)
 	var signed_volume := 0.0
@@ -131,24 +174,13 @@ func _cache_surface_weights() -> void:
 		var a := indices[i]
 		var b := indices[i + 1]
 		var c := indices[i + 2]
-		var area := (verts[b] - verts[a]).cross(verts[c] - verts[a]).length() * 0.5
-		var share := area / 3.0
+		var normal := (verts[b] - verts[a]).cross(verts[c] - verts[a])
+		var share := normal.length() * 0.5 / 3.0
 		_areas[a] += share
 		_areas[b] += share
 		_areas[c] += share
-		signed_volume += verts[a].dot((verts[b] - verts[a]).cross(verts[c] - verts[a])) / 6.0
+		signed_volume += verts[a].dot(normal) / 6.0
 	_volume = absf(signed_volume)
-	if resist_folds:
-		var ring: Dictionary = call(&"get_rest_neighbors") if _batch_surface and has_method(&"get_rest_neighbors") else {}
-		if ring.is_empty():
-			_cache_crawl_neighbors(arrays)
-		else:
-			_crawl_vertices = ring.vertices
-			_crawl_neighbors = ring.neighbors
-			_hinges = ring.hinges
-		_bend_impulses.resize(verts.size())
-		_rest_diameter = pow(6.0 * _volume / PI, 1.0 / 3.0)
-		_squeeze_room = 1.0
 
 func surface_area() -> float:
 	var sum := 0.0

@@ -14,6 +14,7 @@ var _garden: Node3D
 var _sac: Dictionary
 var _dish: Dictionary
 var _berry: RigidBody3D
+var _berry_entity := 0
 var _feeding := false
 var _carrying := false
 
@@ -66,7 +67,7 @@ func _needs_food() -> bool:
 
 
 func _valid() -> bool:
-	if not is_instance_valid(_berry) or _berry.is_queued_for_deletion():
+	if not is_instance_valid(_berry) or _berry.is_queued_for_deletion() or _berry.entity != _berry_entity:
 		return false
 	if _feeding:
 		return _berry in _storage() and _needs_food()
@@ -75,13 +76,14 @@ func _valid() -> bool:
 
 func _cancel() -> void:
 	# Until arrival the source retains ownership, including when saving mid-trip.
-	if _carrying and is_instance_valid(_berry):
+	if _carrying and is_instance_valid(_berry) and _berry.entity == _berry_entity:
 		if _feeding and _berry in _storage():
 			_berry.hide()
 		elif _berry == _field.reserve and _field._available(_berry):
 			_berry.position = _field.leaf + Vector3.UP * 0.22
 	courier = null
 	_berry = null
+	_berry_entity = 0
 	_carrying = false
 
 
@@ -116,6 +118,8 @@ func prepare() -> void:
 			courier = _worker(_sac_position() if _feeding else _field.leaf)
 			if not courier:
 				_berry = null
+			else:
+				_berry_entity = _berry.entity
 	if not picker and _space() and _field.can_gather():
 		picker = _worker(_field.bush)
 
@@ -151,14 +155,14 @@ func step(child: Companion, delta: float) -> void:
 
 func _deliver() -> void:
 	if _feeding:
-		_storage().erase(_berry)
-		_garden.serve(_berry, _dish)
-		_berry.queue_free()
+		if not _garden.serve_stored(_berry, _storage(), _berry_entity, _dish):
+			_cancel()
+			return
 	else:
-		_family.resources.loose.erase(_berry)
+		if not _family.resources.pack_loose(_berry, _storage(), _garden._structures.storage_sac.capacity):
+			_cancel()
+			return
 		_field.reserve = null
-		_family.resources._pack(_berry)
-		_storage().append(_berry)
 	if not _sac.is_empty():
 		_sac.node.scale = Vector3.ONE * (0.85 + _sac.storage.size() * 0.08)
 	_cancel()

@@ -39,7 +39,7 @@ func _plot(plot: RefCounted) -> Dictionary:
 		return {}
 	var wait: float = plot.wait
 	var duration: float = plot.duration
-	if not plot.items.is_empty() and not plot.items.any(func(item): return item in bag.loose):
+	if not plot.items.is_empty() and not plot.items.any(bag.fixed_loose):
 		wait = plot.period
 		duration = plot.period
 	return {"wait": wait, "duration": duration}
@@ -61,8 +61,9 @@ func capture() -> Dictionary:
 		sites.append(row)
 	var children := []
 	for child in family.residents:
+		var at: Vector3 = family.to_local(child.motor.body.body_center()) if child.motor and child.motor.body else child.position
 		children.append({"volume": child.volume, "adult": child.adult, "satiety": child.satiety,
-				"at": _point(child.position)})
+				"at": _point(at)})
 	var layout := []
 	var ids: Array = bag.inventory_summary().ids
 	for id in hud._layout:
@@ -237,13 +238,28 @@ func valid(data: Dictionary) -> bool:
 				or not _valid_facility(site, site.id == "storage_sac", site.id in ["bowl", "nutrient_pool"],
 						site.id == "mycelium_bed"):
 			return false
-	return _valid_facility(data.get("den"), "storage_sac" in data.installed,
-			data.bowl, "mycelium_bed" in data.installed)
+	if not _valid_facility(data.get("den"), "storage_sac" in data.installed,
+			data.bowl, "mycelium_bed" in data.installed):
+		return false
+	var containers := [data.carried, data.space, data.travel_cargo, data.den.items]
+	if data.has("world"):
+		containers.append(data.world.loose)
+	for site in data.sites:
+		containers.append(site.items)
+	var keys := {}
+	for items in containers:
+		for item in items:
+			if not item or not item.get("object_key", ""):
+				continue
+			if keys.has(item.object_key):
+				return false
+			keys[item.object_key] = true
+	return true
 
 
 func _storage(rows: Array, target: Array) -> void:
 	for item in rows:
-		target.append(bag.restore_item(item, false))
+		target.append(bag.restore_item(item, false, target))
 
 
 func restore(data: Dictionary) -> void:
@@ -273,7 +289,7 @@ func restore(data: Dictionary) -> void:
 		bag.restore_item(row, true)
 	for i in data.space.size():
 		if data.space[i] != null:
-			bag.space_bag[i] = bag.restore_item(data.space[i], false)
+			bag.space_bag[i] = bag.restore_item(data.space[i], false, bag.space_bag)
 	for index in data.layout:
 		hud._layout.append(0 if index == -1 else bag.carried[int(index)].get_instance_id())
 	bag._update_load()

@@ -32,6 +32,16 @@ class Intent:
 	var playmate: Companion
 	var rng := RandomNumberGenerator.new()
 
+	## Only current participants spend or recover energy. Select before advancing.
+	func advance(child: Companion, delta: float) -> void:
+		time += delta
+		affection = minf(1.0, affection + delta * (0.08 if child.eager else 0.055))
+		if (activity == Activity.NAP and settled > 0.0) or (ride and ride.asleep) \
+				or (activity == Activity.SOCIAL and child.mood == Mood.ASLEEP):
+			energy = minf(1.0, energy + delta * 0.3)
+		else:
+			energy = maxf(0.0, energy - delta * (0.045 if child.eager else 0.07))
+
 
 var group: Array[Companion] = []
 var social := preload("res://scripts/slime_forms/home_social.gd").new()
@@ -111,14 +121,7 @@ func prepare(family: Node3D, delta: float, temperature: float) -> void:
 				mind.affection = 1.0
 			else:
 				_choose(child, mind)
-		var intent := minds[child]
-		intent.time += delta
-		intent.affection = minf(1.0, intent.affection + delta * (0.08 if child.eager else 0.055))
-		if (intent.activity == Activity.NAP and intent.settled > 0.0) or (intent.ride and intent.ride.asleep) \
-				or (intent.activity == Activity.SOCIAL and child.mood == Mood.ASLEEP):
-			intent.energy = minf(1.0, intent.energy + delta * 0.3)
-		else:
-			intent.energy = maxf(0.0, intent.energy - delta * (0.045 if child.eager else 0.07))
+		minds[child].advance(child, delta)
 	if returned and _safe and social.kind != social.Kind.NONE:
 		social.release(self)
 	if _greeting and _safe and visitor == null:

@@ -123,7 +123,7 @@ func step(body: RigidBody3D, collider: CollisionShape3D, size: Vector3, volume: 
 	if main.valid:
 		surface_lift = main.height
 		if not using_local_samples:
-			field.submit_body(body, Transform3D(axes, pose.origin), dims)
+			field.submit_body(body, Transform3D(axes, pose.origin), dims, pickup)
 	if preview.tuning.lift.model:
 		return align_body(body, pose.origin, axes, dims, field, main, gravity, preview.align)
 	var immersion := 0.0

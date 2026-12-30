@@ -175,6 +175,8 @@ func _trees() -> void:
 						beam.a, beam.b)
 				_check(nearest.distance_to(tree.shelter + Vector3.UP * 0.42) > beam.r + 0.33, "refuge")
 			tree.free()
+	_check(not _region.trees.is_empty() and _region.trees.all(func(tree):
+		return tree.collision_layer == PhysicsLayers.SOLID_WORLD), "mounted conifers block player and camera")
 	for tree in _region.trees:
 		if tree.species == "spruce":
 			_check(tree.strike() and not tree.strike(), "shed once")

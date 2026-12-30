@@ -20,6 +20,9 @@ const WildlifeRule := preload("res://scripts/config/wildlife_rule.gd")
 @export_range(0.001, 0.2, 0.001) var relief_frequency := 0.003
 @export_range(1, 8) var relief_octaves := 3
 @export_range(0, 100) var relief_m := 34.0
+## Metres above the local foothills. Zero keeps the original relief.
+@export_range(0, 32, 1, "suffix:m") var snow_rise_m := 18.0
+@export_range(0, 32, 1, "suffix:m") var volcanic_rise_m := 17.0
 @export_group("Capital")
 @export var center_x_jitter_m := 176
 @export var center_z_range_m := Vector2i(1940, 2240)

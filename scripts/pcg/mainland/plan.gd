@@ -61,6 +61,7 @@ func survey(world: RefCounted, plan: RefCounted) -> bool:
 	if uses_hinterland():
 		hinterland = Hinterland.new()
 		hinterland.generate(world.stream("mainland/rings"), world.field)
+		hinterland.generate_highlands(world.field, world.terrain_seed)
 		description = provider.call("describe_mainland", capital.duplicate(true), hinterland.center)
 	else:
 		description = provider.call("describe", capital.duplicate(true))

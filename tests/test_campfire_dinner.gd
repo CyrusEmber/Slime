@@ -1,6 +1,18 @@
 extends "res://tests/test_phase_three.gd"
 
 
+class ContestedMeal extends "res://scripts/slime_forms/oil_reaction.gd":
+	var contender: Callable
+
+	func can_eat() -> bool:
+		var allowed := super.can_eat()
+		if allowed and contender.is_valid():
+			var claim := contender
+			contender = Callable()
+			claim.call()
+		return allowed
+
+
 func _toggle() -> void:
 	Input.action_press("campfire_toggle")
 	await _ticks(3)
@@ -148,6 +160,9 @@ func _home_dinner(route: Node3D, edge: Vector3) -> void:
 	if not await _until("claimed_pair", func(): return family.dinner_cargo.size() == 2, 22):
 		return
 	_check("private_cargo", units == family.dinner_cargo and units.all(func(item): return item not in bag.loose))
+	_check("return_all_or_none", not bag.return_dinner([units[0], units[0]], family)
+			and not bag.return_dinner([units[0], null], family) and not bag.return_dinner(units, family.home)
+			and units == family.dinner_cargo and units.all(func(item): return item not in bag.loose))
 	state.spawn("primitive", family.foraging.bush + Vector3.UP * 0.6)
 	if not await _until("served_pair", func(): return family.leftovers.size() == 2, 15):
 		return
@@ -216,3 +231,55 @@ func _home_dinner(route: Node3D, edge: Vector3) -> void:
 		_check("pickup_leftover", bag.collect_item(extra) and not bag.collect_item(extra))
 		await _ticks(3)
 		_check("cleared", family.leftovers.is_empty())
+	_contested_dinner(family, bag)
+
+
+func _contested_dinner(family: Node3D, bag: Node3D) -> void:
+	var home: Node3D = family.home
+	var original: RefCounted = home.oil_reaction
+	var oil := ContestedMeal.new(original.settings)
+	home.oil_reaction = oil
+	oil.elapsed = 8.0
+	oil.burn_elapsed = 0.75
+	var previous: float = home.volume
+	var growth: float = family.catalog.items.oil_fruit.nutrition / 100.0
+	home.grow(-2.0 * growth)
+	var before: float = home.volume
+	var winner := []
+	var served := []
+	for i in 3:
+		var serving: RigidBody3D = bag.add_item("oil_fruit", family.campfire.dinner)
+		serving.freeze = true
+		family.leftovers.append(serving)
+	var first: RigidBody3D = family.leftovers[0]
+	var second: RigidBody3D = family.leftovers[1]
+	var last: RigidBody3D = family.leftovers[2]
+	var on_meal := func(item):
+		served.append(item)
+		_check("published_after_effects", item == second and item not in bag.loose
+				and family.leftovers == [last] and oil.digesting and oil.elapsed == 0.0
+				and is_equal_approx(home.volume, before + growth) and family.visit == family.Visit.DIGEST)
+		family._present(0.0)
+		_check("reentrant_claim_rejected", not bag.collect_item(item) and not bag.consume_loose(item))
+	family.meal_eaten.connect(on_meal)
+	oil.contender = func():
+		_check("winner_after_precheck", bag.pack_loose(first, winner, 1))
+		family._present(0.0)
+	family.visit = family.Visit.PRESENT
+	family._present(0.0)
+	_check("lost_meal_no_effect", winner == [first] and not oil.digesting and oil.elapsed == 8.0
+			and oil.burn_elapsed == 0.75 and home.volume == before and served.is_empty()
+			and family.leftovers == [first, second, last] and bag.is_loose(second) and bag.is_loose(last))
+	# The normal colony step removes the prior winner before the next turn.
+	family.leftovers.erase(first)
+	family.visit = family.Visit.PRESENT
+	family._present(0.0)
+	_check("one_serving_one_effect", served == [second] and family.leftovers == [last]
+			and is_equal_approx(home.volume, before + growth) and bag.is_loose(last))
+	family.meal_eaten.disconnect(on_meal)
+	family._end_visit()
+	family.leftovers.clear()
+	_check("remaining_serving", bag.consume_loose(last))
+	first.queue_free()
+	home.grow(previous - home.volume)
+	home.oil_reaction = original

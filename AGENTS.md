@@ -3,6 +3,7 @@
 ## Scope
 
 - Follow the current user request. One task at a time unless parallel work is requested. Add features only on request. Preserve other edits. Ask about consequential choices, proceed with reversible steps.
+- Before editing code on every task, read [Slime's ECS architecture](docs/ai/ecs.md). For affected systems, trace the relevant entry point to its state owner and focused test before making changes.
 - Start with the named target. If the answer is already available, stop reading. For implementation inspect the relevant symbol, corresponding guide section and focused test. Expand only to resolve a specific dependency or failure. Scope searches and Git diffs to affected paths. Report failures with the relevant lines.
 - Skip `docs/archive/`. Leave unrelated guides, history, backups, generated files, logs, media and catalogs unopened. Use the route below only when it applies.
 

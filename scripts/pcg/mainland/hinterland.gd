@@ -3,6 +3,7 @@ extends RefCounted
 ## Continue the valley south beyond its fine drainage grid. Keep the join
 ## on grid vertices so both physics surfaces share the same bank profile.
 const Field := preload("res://scripts/pcg/valley_field.gd")
+const Highland := preload("highland.gd")
 const START := Field.WIDTH
 const PITCH := 8
 const WIDTH := 257
@@ -10,10 +11,13 @@ const DEPTH := 353
 const LEFT := -1216
 const NECK := -192
 const END := START + PITCH * (DEPTH - 1)
+const BOUNDS := Rect2(LEFT, START, PITCH * (WIDTH - 1), END - START)
 
 var center: Vector3
 var _sea: float
 var _samples := PackedFloat32Array()
+var _tiles: Array[Highland] = []
+var _cuts: Array[Rect2i] = []
 
 
 func generate(rng: RandomNumberGenerator, field: Field) -> void:
@@ -46,7 +50,38 @@ func generate(rng: RandomNumberGenerator, field: Field) -> void:
 	field.join_inland(self)
 
 
+func generate_highlands(field: Field, terrain_seed: int) -> void:
+	_tiles.clear()
+	_cuts.clear()
+	field.alpine = null
+	field.volcanic = {}
+	var config := preload("res://data/world/mainland.tres")
+	# Follow the same seeded axis as the coast, before the capital apron.
+	var z := START + 87 * PITCH
+	var axis := lerpf(NECK, center.x, smoothstep(START, START + 1050, z))
+	for side: int in [-1, 1]:
+		var rise := config.snow_rise_m if side < 0 else config.volcanic_rise_m
+		var at := Vector2i(roundi(axis / PITCH) * PITCH + side * 31 * PITCH, z)
+		if rise <= 0 or Vector2(at).distance_to(Vector2(center.x, center.z)) < 760 + Highland.HALF:
+			continue
+		var tile := Highland.new()
+		tile.build(at, terrain_seed, _sea, _coarse_height, rise, side < 0)
+		_tiles.append(tile)
+		_cuts.append(Rect2i((tile.bounds.position - Vector2i(LEFT, START)) / PITCH, tile.bounds.size / PITCH))
+		if side < 0:
+			field.alpine = tile
+		else:
+			field.volcanic = tile.volcanic
+
+
 func height(at: Vector2) -> float:
+	for tile in _tiles:
+		if tile.bounds.has_point(Vector2i(at.floor())):
+			return tile.height(at)
+	return _coarse_height(at)
+
+
+func _coarse_height(at: Vector2) -> float:
 	var p := (at - Vector2(LEFT, START)) / PITCH
 	if p.x < 0 or p.y < 0 or p.x >= WIDTH - 1 or p.y >= DEPTH - 1:
 		return _sea + Field.DEEP
@@ -66,16 +101,23 @@ func _build_mesh() -> ArrayMesh:
 		for col in WIDTH:
 			var i := row * WIDTH + col
 			mesh.add_vertex(Vector3(LEFT + col * PITCH, _samples[i], START + row * PITCH))
-			if row < DEPTH - 1 and col < WIDTH - 1:
+			if row < DEPTH - 1 and col < WIDTH - 1 and not _cut(col, row):
 				for index: int in [i, i + 1, i + WIDTH, i + 1, i + WIDTH + 1, i + WIDTH]:
 					mesh.add_index(index)
 	mesh.generate_normals()
 	return mesh.commit()
 
 
+func _cut(col: int, row: int) -> bool:
+	for rect in _cuts:
+		if rect.has_point(Vector2i(col, row)):
+			return true
+	return false
+
+
 func attach(host: Node3D, library: RefCounted, playable: bool) -> void:
 	var cache: Dictionary = library.get_meta(&"hinterland_cache", {})
-	var reuse: bool = cache.get("samples") == _samples
+	var reuse: bool = cache.get("samples") == _samples and cache.get("cuts", []) == _cuts
 	var land := MeshInstance3D.new()
 	land.name = "Hinterland"
 	land.mesh = cache.mesh.duplicate() if reuse else _build_mesh()
@@ -84,6 +126,7 @@ func attach(host: Node3D, library: RefCounted, playable: bool) -> void:
 		if not reuse:
 			cache.erase("surface")
 			cache.samples = _samples.duplicate()
+			cache.cuts = _cuts.duplicate()
 			cache.mesh = land.mesh.duplicate()
 	land.material_override = library.get_material("valley_ground")
 	land.layers |= preload("res://scripts/environment/island_props.gd").SHORE_MASK
@@ -94,13 +137,18 @@ func attach(host: Node3D, library: RefCounted, playable: bool) -> void:
 		var collider := CollisionShape3D.new()
 		var surface: HeightMapShape3D = cache.get("surface") if reuse else null
 		if not surface or surface.map_width != WIDTH or surface.map_depth != DEPTH \
-				or surface.map_data != cache.metres:
+				or surface.map_data.to_byte_array() != cache.metres.to_byte_array():
 			surface = HeightMapShape3D.new()
 			surface.map_width = WIDTH
 			surface.map_depth = DEPTH
 			var metres := _samples.duplicate()
 			for i in metres.size():
 				metres[i] /= PITCH
+			# Jolt treats NaN samples as holes. Keep the shared boundary intact.
+			for rect in _cuts:
+				for row in range(rect.position.y + 1, rect.end.y):
+					for col in range(rect.position.x + 1, rect.end.x):
+						metres[row * WIDTH + col] = NAN
 			surface.map_data = metres
 			cache.metres = metres
 			cache.surface = surface
@@ -109,3 +157,5 @@ func attach(host: Node3D, library: RefCounted, playable: bool) -> void:
 		body.position = Vector3(NECK, 0, (START + END) * 0.5)
 		body.add_child(collider)
 		land.add_child(body)
+	for tile in _tiles:
+		tile.attach(land, playable)

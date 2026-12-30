@@ -1,5 +1,7 @@
 # 配乐制作工具
 
+本页标为本地的试听路径相对 `output/bgm/dawdreamer/`。
+
 新曲从[制作流程](#制作流程)开始，配器时[按音色选音源](#按音色选音源)，交付前核对[导出与检查](#当前工程的导出与检查)。
 
 ## 文件管理
@@ -148,14 +150,14 @@ DawDreamer 负责把各轨声音组织起来。要做出自然的弦乐和钢琴
 
 | 需要的声音 | 已验证的做法 | 工作区示例 |
 |---|---|---|
-| 独奏大提琴 · 首选 | [Muse Strings](https://www.musehub.com/muse-sounds/muse-strings) 的 `Violoncello (Solo)`。按乐句划分连弓，在换弓处留出呼吸。其他弦乐可从同库试起，逐件试听。 | [新旧联听](../../output/bgm/dawdreamer/O5-cello-AB/A-B.ogg) · [试奏谱](../../output/bgm/dawdreamer/D-life-02/O5-cello-legato.musicxml) |
-| 大提琴 · 旧工程 | [Karoryfer × bigcat Cello](https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello)，Kamila Borowiak 演奏。按力度和弓向选录音，用脚本控制单音衔接。保留用于复现早期作品。 | [固定力度](../../output/bgm/dawdreamer/vespers-flat.ogg) · [加入演奏处理](../../output/bgm/dawdreamer/vespers-celli.ogg) |
-| 钢琴 | [Salamander Grand Piano](https://github.com/Tonejs/audio/blob/master/salamander/README)，Alexander Holm 录制的 Yamaha C5。使用时保留 [CC BY 3.0 署名及处理说明](../../output/bgm/dawdreamer/CREDITS.txt)。 | [双手 MIDI](../../output/bgm/dawdreamer/slime-piano.mid) · [钢琴试听](../../output/bgm/dawdreamer/slime-piano.ogg) |
-| 电子乐 | 用 Faust 合成主旋律、低音、琶音和鼓，随时间改变泛音强度。无需另找乐器采样。 | [电子试听](../../output/bgm/dawdreamer/slime-electronic.ogg) |
+| 独奏大提琴 · 首选 | [Muse Strings](https://www.musehub.com/muse-sounds/muse-strings) 的 `Violoncello (Solo)`。按乐句划分连弓，在换弓处留出呼吸。其他弦乐可从同库试起，逐件试听。 | 新旧联听（本地 `O5-cello-AB/A-B.ogg`） · [试奏谱](../../output/bgm/dawdreamer/D-life-02/O5-cello-legato.musicxml) |
+| 大提琴 · 旧工程 | [Karoryfer × bigcat Cello](https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello)，Kamila Borowiak 演奏。按力度和弓向选录音，用脚本控制单音衔接。保留用于复现早期作品。 | 固定力度（本地 `vespers-flat.ogg`） · 加入演奏处理（本地 `vespers-celli.ogg`） |
+| 钢琴 | [Salamander Grand Piano](https://github.com/Tonejs/audio/blob/master/salamander/README)，Alexander Holm 录制的 Yamaha C5。使用时保留 [CC BY 3.0 署名及处理说明](../../output/bgm/dawdreamer/CREDITS.txt)。 | [双手 MIDI](../../output/bgm/dawdreamer/slime-piano.mid) · 钢琴试听（本地 `slime-piano.ogg`） |
+| 电子乐 | 用 Faust 合成主旋律、低音、琶音和鼓，随时间改变泛音强度。无需另找乐器采样。 | 电子试听（本地 `slime-electronic.ogg`） |
 
 ## 大提琴音色对比
 
-[连续试听 A → B](../../output/bgm/dawdreamer/O5-cello-AB/A-B.ogg) · [A 旧版 Karoryfer](../../output/bgm/dawdreamer/O5-cello-AB/A-Karoryfer.ogg) · [B 新版 Muse Strings](../../output/bgm/dawdreamer/O5-cello-AB/B-MuseStrings.ogg)
+连续试听 A → B（本地 `O5-cello-AB/A-B.ogg`） · A 旧版 Karoryfer（本地 `O5-cello-AB/A-Karoryfer.ogg`） · B 新版 Muse Strings（本地 `O5-cello-AB/B-MuseStrings.ogg`）
 
 取《生命之歌》O5 第 33–38 小节，108 BPM。两段均为 48 kHz 立体声，响度对齐至 −19 LUFS，B 从第 14.25 秒开始。重点听第三小节 A2 → E3 → C3 → B2 的连续换音，以及下一小节 E3 → F♯3 后的长音。
 

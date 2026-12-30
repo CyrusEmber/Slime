@@ -1,3 +1,5 @@
+#include "core/templates/a_hash_map.h"
+
 // An explicit boundary is already welded. Preserve the directed triangle
 // order used by the script fallback, including the order of hinge impulses.
 Dictionary SlimeCage3D::get_rest_neighbors() const {
@@ -42,13 +44,21 @@ Dictionary SlimeCage3D::get_rest_neighbors() const {
 	return topology;
 }
 
-// Validate before publishing anything to the physics thread. Compact only
-// exterior particles into Godot mesh order. Preserve the original cell IDs.
-bool SlimeCage3D::set_tetrahedra(const PackedVector3Array &p_points, const PackedInt32Array &p_cells) {
-	if (is_inside_tree() || p_points.size() < 4 || p_cells.is_empty() || p_cells.size() % 4) {
-		return false;
-	}
+namespace {
+// Before tree attachment there is no physics space. Keep one validated set
+// of copy-on-write CPU streams, with no world, body, mesh or upload handles.
+struct TetGeometry {
+	PackedVector3Array points, vertices, normals;
+	PackedInt32Array input_cells, cells, surface, opposite, indices;
+};
+
+TetGeometry last_geometry; // Protected by registry_mutex.
+
+// Compact only exterior particles into Godot mesh order. Preserve the
+// original cell IDs and first-seen face order, including after rehashing.
+bool build_tet_geometry(const PackedVector3Array &p_points, const PackedInt32Array &p_cells, TetGeometry &r_geometry) {
 	HashSet<Vector3> unique;
+	unique.reserve(p_points.size());
 	for (const Vector3 &p : p_points) {
 		if (!p.is_finite() || unique.has(p)) {
 			return false;
@@ -57,13 +67,15 @@ bool SlimeCage3D::set_tetrahedra(const PackedVector3Array &p_points, const Packe
 	}
 	struct Face {
 		Vector3i tri;
-		int opposite;
-		bool shared;
+		int opposite = -1;
+		bool shared = false;
 	};
-	HashMap<Vector3i, Face> faces;
-	HashSet<int> used;
-	faces.reserve(p_cells.size() / 2);
-	used.reserve(p_points.size());
+	AHashMap<Vector3i, Face> faces;
+	faces.reserve(p_cells.size());
+	PackedByteArray used;
+	used.resize(p_points.size());
+	used.fill(0);
+	uint8_t *seen = used.ptrw();
 	PackedInt32Array cells = p_cells;
 	int32_t *indices_ptr = cells.ptrw();
 	for (int offset = 0; offset < cells.size(); offset += 4) {
@@ -72,7 +84,7 @@ bool SlimeCage3D::set_tetrahedra(const PackedVector3Array &p_points, const Packe
 			if (t[i] < 0 || t[i] >= p_points.size()) {
 				return false;
 			}
-			used.insert(t[i]);
+			seen[t[i]] = 1;
 		}
 		const Vector3 o = p_points[t[0]];
 		const real_t det = (p_points[t[1]] - o).dot((p_points[t[2]] - o).cross(p_points[t[3]] - o));
@@ -91,28 +103,34 @@ bool SlimeCage3D::set_tetrahedra(const PackedVector3Array &p_points, const Packe
 			if (key.x > key.y) SWAP(key.x, key.y);
 			if (key.y > key.z) SWAP(key.y, key.z);
 			if (key.x > key.y) SWAP(key.x, key.y);
-			Face *prior = faces.getptr(key);
-			if (prior) {
+			Face &face = faces[key];
+			if (face.opposite >= 0) {
 				// Adjacent tetrahedra must lie on opposite sides.
 				const Vector3 x = p_points[tri.x];
-				if (prior->shared || (p_points[tri.y]-x).cross(p_points[tri.z]-x).dot(p_points[prior->opposite]-x) <= 0) {
+				if (face.shared || (p_points[tri.y]-x).cross(p_points[tri.z]-x).dot(p_points[face.opposite]-x) <= 0) {
 					return false;
 				}
-				prior->shared = true;
+				face.shared = true;
 			} else {
-				faces.insert(key, Face{tri, t[i], false});
+				face.tri = tri;
+				face.opposite = t[i];
 			}
 		}
 	}
-	if (used.size() != unique.size()) {
+	if (used.has(0)) {
 		return false;
 	}
-	HashMap<int, int> remap;
-	HashMap<Vector2i, int> incidence;
-	remap.reserve(p_points.size());
-	incidence.reserve(p_points.size() * 2);
-	PackedInt32Array surface, opposite, indices;
-	PackedVector3Array vertices, normals;
+	PackedInt32Array remap;
+	remap.resize(p_points.size());
+	remap.fill(-1);
+	int32_t *mapped = remap.ptrw();
+	AHashMap<Vector2i, int> incidence;
+	incidence.reserve(p_points.size() * 3);
+	auto &surface = r_geometry.surface;
+	auto &opposite = r_geometry.opposite;
+	auto &indices = r_geometry.indices;
+	auto &vertices = r_geometry.vertices;
+	auto &normals = r_geometry.normals;
 	for (const auto &entry : faces) {
 		const Face &f = entry.value;
 		if (f.shared) {
@@ -123,19 +141,16 @@ bool SlimeCage3D::set_tetrahedra(const PackedVector3Array &p_points, const Packe
 		for (int j = 2; j >= 0; --j) {
 			const int a = tri[j], b = tri[(j+1)%3];
 			const Vector2i edge(MIN(a,b), MAX(a,b));
-			if (!incidence.has(edge)) {
-				incidence.insert(edge, 0);
-			}
 			if (++incidence[edge] > 2) {
 				return false;
 			}
-			if (!remap.has(a)) {
-				remap.insert(a, vertices.size());
+			int32_t &idx = mapped[a];
+			if (idx < 0) {
+				idx = vertices.size();
 				vertices.push_back(p_points[a]);
 				normals.push_back(Vector3());
 				surface.push_back(a);
 			}
-			int idx = remap[a];
 			indices.push_back(idx);
 			normals.write[idx] += n;
 		}
@@ -147,18 +162,41 @@ bool SlimeCage3D::set_tetrahedra(const PackedVector3Array &p_points, const Packe
 	for (int i = 0; i < normals.size(); ++i) {
 		normals.write[i].normalize();
 	}
+	r_geometry.points = p_points;
+	r_geometry.input_cells = p_cells;
+	r_geometry.cells = cells;
+	return true;
+}
+} // namespace
+
+bool SlimeCage3D::set_tetrahedra(const PackedVector3Array &p_points, const PackedInt32Array &p_cells) {
+	if (is_inside_tree() || p_points.size() < 4 || p_cells.is_empty() || p_cells.size() % 4) {
+		return false;
+	}
+	const bool dynamic_surface = slime_uses_project_radius(get_instance_id());
+	TetGeometry geometry;
+	if (dynamic_surface) {
+		MutexLock lock(registry_mutex);
+		if (last_geometry.points == p_points && last_geometry.input_cells == p_cells) {
+			geometry = last_geometry;
+		}
+	}
+	const bool build = geometry.cells.is_empty();
+	if (build && !build_tet_geometry(p_points, p_cells, geometry)) {
+		return false;
+	}
 	Array arrays;
 	arrays.resize(Mesh::ARRAY_MAX);
-	arrays[Mesh::ARRAY_VERTEX] = vertices;
-	arrays[Mesh::ARRAY_INDEX] = indices;
-	arrays[Mesh::ARRAY_NORMAL] = normals;
+	arrays[Mesh::ARRAY_VERTEX] = geometry.vertices;
+	arrays[Mesh::ARRAY_INDEX] = geometry.indices;
+	arrays[Mesh::ARRAY_NORMAL] = geometry.normals;
 	Ref<ArrayMesh> boundary;
 	boundary.instantiate();
 	// Keep the first frame's validated CPU streams. Upload once, without
 	// reading the same data back from the GPU for physics and render setup.
 	RenderingServerTypes::SurfaceData upload;
 	RID prepared;
-	if (slime_uses_project_radius(get_instance_id())) {
+	if (dynamic_surface) {
 		const Error err = RS::get_singleton()->mesh_create_surface_data_from_arrays(&upload, RSE::PRIMITIVE_TRIANGLES,
 				arrays, TypedArray<Array>(), Dictionary(), Mesh::ARRAY_FLAG_USE_DYNAMIC_UPDATE);
 		ERR_FAIL_COND_V(err != OK, false);
@@ -177,13 +215,16 @@ bool SlimeCage3D::set_tetrahedra(const PackedVector3Array &p_points, const Packe
 		state.prepared_mesh = prepared;
 		if (prepared.is_valid()) {
 			pending_uploads.insert(prepared, upload);
-			state.rest_vertices = vertices;
-			state.rest_indices = indices;
+			state.rest_vertices = geometry.vertices;
+			state.rest_indices = geometry.indices;
+			if (build) {
+				last_geometry = geometry;
+			}
 		}
-		state.points = p_points;
-		state.cells = cells;
-		state.surface = surface;
-		state.opposite = opposite;
+		state.points = geometry.points;
+		state.cells = geometry.cells;
+		state.surface = geometry.surface;
+		state.opposite = geometry.opposite;
 		state.sample = SlimeSnapshot();
 	}
 	set_mesh(boundary);

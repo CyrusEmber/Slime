@@ -31,11 +31,15 @@ func film() -> float:
 	return residue
 
 
-func receive_heat(delta: float, point: Vector3, power: float) -> float:
-	if burning or rinse_pending:
-		exposure.heat = 0.0
-		return 0.0
-	return exposure.step(delta, power if point.is_finite() else 0.0, settings, ignite.bind(point) if exposed() else Callable())
+## Player and family share the post-movement snapshot. A burn ending on
+## this step cannot also receive fresh contact from the same snapshot.
+func step_in_field(delta: float, point: Vector3, power: float, receptive: bool) -> float:
+	var accept := receptive and not burning
+	var loss := step(delta)
+	if not accept or delta <= 0.0:
+		return loss
+	var ignition := ignite.bind(point) if exposed() else Callable()
+	return loss + exposure.step(delta, power if point.is_finite() else 0.0, settings, ignition)
 
 
 func _init(config: Dictionary) -> void:
@@ -49,13 +53,18 @@ func can_eat() -> bool:
 func start_meal() -> bool:
 	if not can_eat():
 		return false
+	commit_meal()
+	return true
+
+
+## Called immediately after can_eat and a successful serving claim.
+func commit_meal() -> void:
 	digesting = true
 	elapsed = 0.0
 	_spent = false
 	burn_elapsed = 0.0
 	_ticks_paid = 0
 	contact_local = Vector3.ZERO
-	return true
 
 
 func exposed() -> bool:

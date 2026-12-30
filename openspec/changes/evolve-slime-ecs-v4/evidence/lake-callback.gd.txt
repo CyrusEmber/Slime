@@ -1,0 +1,112 @@
+extends "res://tests/batch_case.gd"
+
+const Lake := preload("res://scripts/biomes/lake/region.gd")
+const DT := 1.0 / 60
+
+func _initialize():
+	run.call_deferred()
+
+
+func run():
+	seed(2485)
+	var entry := _start_play(true)
+	var island := entry.get_node("Islet")
+	var player: Node = island.course.player_state
+	var live: Lake = island.valley_region.biomes.lake
+	var records := {"records": live._records.duplicate(true)}
+	var fish := live.actors.filter(func(a): return a.species == "koi")
+	if fish.is_empty():
+		quit(1)
+		return
+	player.water_learned = true
+	player.spawn("water", fish[0].origin + Vector3.UP * 0.7)
+	await physics_frame
+	var lakes: Array[Lake] = []
+	var samples := [[], [], [], []]
+	var tails := [[], [], [], []]
+	var views_only := "--views-only" in OS.get_cmdline_user_args()
+	var check := "--check" in OS.get_cmdline_user_args()
+	var before: int = island.activity.entities.stats().entities
+	for mode in 4:
+		var lake := Lake.new()
+		island.add_child(lake)
+		lake.build(records, player, island.course.resources)
+		lake.set_physics_process(false)
+		if not lake._koi or lake._koi != island.activity.entities or not lake.sensor_species.is_empty():
+			quit(1)
+			return
+		if views_only:
+			if not lake._koi.has_method(&"owns_view"):
+				quit(1)
+				return
+			lake._animals._native_views = mode % 2 == 1
+		elif mode % 2 == 0:
+			# Keep all identities and presentation checks. Only the simulation writer changes.
+			lake._koi = null
+			for actor in lake.actors:
+				actor.koi_store = null
+		if check:
+			for i in lake.actors.size():
+				var actor := lake.actors[i]
+				if not lake._animals.accepts(i, lake.rigs[i]) or (actor.species == "koi" and (
+						actor.koi_id != lake._animals.members[i] or (actor.koi_store != null) != (views_only or mode % 2 == 1))):
+					push_error("Wrong lake binding or writer")
+					quit(1)
+					return
+		lakes.append(lake)
+	var orders := [[0, 1, 3, 2], [1, 0, 2, 3], [2, 3, 1, 0], [3, 2, 0, 1]]
+	var reverse := "--reverse" in OS.get_cmdline_user_args()
+	if reverse:
+		orders.reverse()
+	print("COMPARE ", "views" if views_only else "koi", " reverse=", reverse)
+	# Same live player and world state for all four arms, no engine tick
+	# between callbacks. This measures callback cost, not frame throughput.
+	for block in (240 if check else 17):
+		for mode in orders[block % 4]:
+			var lake := lakes[mode]
+			if check:
+				lake._physics_process(DT)
+				continue
+			var start := Time.get_ticks_usec()
+			for tick in 120:
+				lake._physics_process(DT)
+			var elapsed := Time.get_ticks_usec() - start
+			if block:
+				samples[mode].append(elapsed)
+		for i in lakes[0].actors.size():
+			var x := lakes[0].actors[i]
+			for mode in range(1, 4):
+				var y := lakes[mode].actors[i]
+				if not x.pos.is_equal_approx(y.pos) or x.action != y.action or x.clock != y.clock or not is_equal_approx(x.phase, y.phase) or x.events != y.events or not lakes[0].rigs[i].transform.is_equal_approx(lakes[mode].rigs[i].transform):
+					print("divergence ",block," ",i," ",x.pos," ",y.pos," ",x.action," ",y.action," ",x.phase," ",y.phase)
+					quit(1)
+					return
+	if check:
+		var advanced := is_equal_approx(lakes[0].actors.filter(func(a): return a.species == "koi")[0].clock, 240.0 * DT)
+		for lake in lakes:
+			lake.free()
+		var clean: bool = island.activity.entities.stats().entities == before
+		entry.free()
+		print("PASS_LAKE_CALLBACK=", advanced and clean)
+		quit(0 if advanced and clean else 1)
+		return
+	for tick in 720:
+		for mode in orders[tick % 4]:
+			var lake := lakes[mode]
+			var start := Time.get_ticks_usec()
+			lake._physics_process(DT)
+			tails[mode].append(Time.get_ticks_usec() - start)
+	var p95 := []
+	for mode in 4:
+		tails[mode].sort()
+		p95.append(tails[mode][683])
+		if not is_equal_approx(lakes[mode].actors.filter(func(a): return a.species == "koi")[0].clock, 2760.0 * DT):
+			quit(1)
+			return
+	print("callback /120 ", samples)
+	print("P95 ", p95, " actors=", lakes[0].actors.size(), " fish=", fish.size(), " center=", player.body.body_center())
+	for lake in lakes:
+		lake.free()
+	entry.free()
+	print("FILTER_DONE")
+	quit(0)

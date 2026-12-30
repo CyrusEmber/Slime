@@ -47,8 +47,8 @@
  }
  function render(){
   content.replaceChildren()
-  add(content,'p','耗时单位为 ms。点击项目查看三次实测值与历史。较基线增加 5% 标黄，超过 10% 自动复测。','muted')
-  const list=table(content,['项目','批次时间','主要指标','中位数','最大增幅','近期主要指标'])
+  add(content,'p','耗时单位为 ms。日常每项测一次，合并主分支和发布时取三次中位数，按需复测。点击项目查看实测值与历史。','muted')
+  const list=table(content,['项目','批次时间','主要指标','结果','最大增幅','近期主要指标'])
   for(const [key,name] of Object.entries(names)){
    const last=records.filter(r=>r.case===key).at(-1)
    const tr=list.insertRow()
@@ -87,12 +87,13 @@
    }
    if(r.initial)add(detail,'small',r.retest==='improvement'?'初测有指标改善超过 5%，下表显示复测结果。':'初测有指标超过基线 10%，下表显示复测结果。')
    if(r.tightened)add(detail,'p','本机收紧项目：'+Object.entries(r.tightened).map(([k,v])=>k+' '+r.limits[k].toFixed(3)+' → '+v.toFixed(3)).join('，'))
-   const body=table(detail,['指标','第 1 次','第 2 次','第 3 次','中位数','较基线'])
+   const single=r.samples.length===1
+   const body=table(detail,single?['指标','单次实测','较基线']:['指标','第 1 次','第 2 次','第 3 次','中位数','较基线'])
    for(const [key,v] of Object.entries(r.values)){
     const tr=body.insertRow()
     add(tr,'td',key)
     for(const sample of r.samples)add(tr,'td',sample[key].toFixed(3))
-    add(tr,'td',v.toFixed(3))
+    if(!single)add(tr,'td',v.toFixed(3))
     change(tr.insertCell(),r,[key])
    }
    if(r.initial){

@@ -111,52 +111,24 @@ The form station, vegetation restart, second hunt and companion restoration
 each require another world within a case. Setup and simulation totals include
 these worlds. The vegetation restart goes through the normal game scene switch.
 
-Only the default play entry in a gameplay batch reuses terrain samples and
-vegetation placements. Terrain channels, road and site inputs must match, and
-each cell checks its own exclusion masks. Cache lifetime ends with the process.
-When another scene is needed the runner creates a private directory under
-`temp/` and removes it on exit or timeout. It holds the existing relief,
-capital, planting, draw and collision caches. Island geometry, pristine bed
-pixels and village recipes live only in memory. The survey count tracks copied
-mainland sites, graded fields and routes for matching drafts and terrain.
-Forest and beach hits copy mesh templates into a fresh material library
-when the recipes and grass mode match. Hinterland hits reuse the mesh for
-identical height samples. Hinterland and valley tiles reuse height map shapes
-after checking their dimensions and samples. Prepared tiles retain occlusion
-geometry for the same water level. The actors
-count tracks reuse of the frozen survival catalog. The same batch keeps unscaled
-form templates and an offline pilgrim fit when available. Each scene gets new materials,
-physics bodies, workers, joints and mutable state. The gameplay summary reports
-construction time, reused cells and cache hits. It also counts physics ticks
-and wall time from scene readiness through the last assertion, including
-waits and probe work, with teardown reported separately. Same-frame probes
-share one interval. Headless gameplay batches use the pilgrim's low detail
-mode for decorative effects, which also disables the debug sword preview.
-They skip camera-based mesh swaps for island props and garden harvests.
-Plant interactions, crop growth and animal poses continue at their usual cadence.
-Single-case runs and the dedicated sunset test retain full detail.
-The island count includes its
-triangle partitions. The solids and batches counts refer to the capital.
-The houses and instances counts measure village meshes and vegetation buffers
-restored during construction. A changed exclusion mask invalidates the shared
-rock clearance and affected placement data. Batch tests register static tree,
-rock, shrub, ring district, capital, courtyard, outpost, church and valley site
-shapes directly on fresh physics bodies. Triangles are compared in body space
-before reusing each double-sided collision shape. Run a single case for
-checks that inspect individual collision nodes.
-The headless fixture prepares capital signs, vegetation and settlement props
-on the main thread. These paths can allocate mesh RIDs even before a node
-is mounted. Parallel mesh allocation in Godot's dummy renderer can corrupt
-RID initialization, so the runner fails on these errors even with exit code zero.
-Later builds reuse the survey and prepare sites with a fresh furniture pool.
-The bed uses independent row strips at the original sampling resolution. The
-runner reports first and subsequent scene setup separately. The rings count
-tracks reuse of seed-matched five-ring geometry, convex hulls and district
-indices. The housing count covers settlements that
-finished loading validated bed routes from the batch directory. Authored
-routes and unfinished queries do not contribute. Workers, seating checks and
-guard placement are recreated per scene.
-Run `./verify.ps1 ground_motion world_surface_play background_simulation wildlife meadow_animals`
-to exercise the surface checks after a warm rebuild.
-Keep generation, save/load, real-time audio and language changes outside this
-group. Run one name to compare with a fresh, uncached scene.
+#### Reuse across scenes
+
+Only default play entries share terrain and placements within one process. The runner removes its private `temp/` directory on exit or timeout. Relief, capital, planting, draw and collision caches live there. Island geometry, pristine bed pixels and village recipes stay in memory.
+
+| Summary | Reuse conditions |
+|---|---|
+| Cells | Match terrain, roads and sites. A changed exclusion mask invalidates shared rock clearance and affected placements. |
+| Island, survey, rings | Island includes triangle partitions. Match draft and terrain for mainland sites, graded fields and routes, and seed for five-ring geometry, hulls and district indices. |
+| Solids, batches, houses, instances | Capital solids and batches, village meshes and vegetation buffers. Forest and beach templates require matching recipes and grass mode. |
+| Hinterland and valley | Identical heights for hinterland meshes, dimensions and samples for height maps, water level for tile occlusion. |
+| Actors, housing | Frozen survival catalog, unscaled form templates and available offline pilgrim fit. Housing counts completed, validated bed routes loaded from the batch directory. Exclude authored and pending routes. |
+
+Recreate materials, bodies, workers, joints, furniture pools, seating checks, guard placement and mutable state per scene. Compare body-space triangles before sharing double-sided shapes. Batch fixtures register static vegetation, rocks, districts, capital, courtyards, outposts, churches and valley sites directly on bodies. Inspect individual collision nodes in isolated runs.
+
+Prepare signs, vegetation and settlement props on the main thread. Parallel mesh allocation can corrupt dummy-renderer RIDs before mounting. Treat RID errors as failures even on exit zero. Parallel bed sampling uses independent rows at original resolution.
+
+#### Comparing runs
+
+- Compare first and subsequent setup separately. Physics ticks and wall time run from readiness through the last assertion, including waits and probes. Same-frame probes share one interval. Teardown is separate.
+- Headless batches reduce pilgrim effects, disable sword preview and skip camera-driven prop and harvest mesh swaps. Plant interaction, crop growth and animal poses keep their cadence. Single cases and the sunset test retain full detail.
+- Warm rebuild check: `./verify.ps1 ground_motion world_surface_play background_simulation wildlife meadow_animals`. Run one name for a fresh scene. Keep generation, save/load, real-time audio and language changes isolated.

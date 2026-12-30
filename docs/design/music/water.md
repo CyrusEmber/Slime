@@ -1,10 +1,12 @@
 # 水史莱姆主题 · 《跳过溪石》
 
-[本机试听 · A28](../../../output/bgm/dawdreamer/water-ocarina-28/A28.mp3) · [无损 WAV](../../../output/bgm/dawdreamer/water-ocarina-28/A28.wav) · [水、石、火对照](element-themes.md) · [创作经验](#创作经验) · [制作与复核](#制作与复核)
+本页标为本地的试听路径相对 `output/bgm/dawdreamer/`。
+
+本机试听 · A28（本地 `water-ocarina-28/A28.mp3`） · 无损 WAV（本地 `water-ocarina-28/A28.wav`） · [水、石、火对照](element-themes.md) · [创作经验](#创作经验) · [制作与复核](#制作与复核)
 
 **A28 已定稿，验收范围为完整乐曲。** 全长 1:49，5/8 拍。游戏内触发与循环另行设计。试听文件和分轨保留在本机。
 
-[A29 前 30 秒试听](../../../output/bgm/dawdreamer/water-ocarina-29/A29.mp3) · [《时之笛》标题曲听记与 A29 试写](#标题曲听记与-a29-试写)。A29 只试开头，待听评。
+A29 前 30 秒试听（本地 `water-ocarina-29/A29.mp3`） · [《时之笛》标题曲听记与 A29 试写](#标题曲听记与-a29-试写)。A29 只试开头，待听评。
 
 陶笛吹出 **A–D–E–B**，像水史莱姆跳过几块高低不同的溪石。潜入水里，仍能跟着同一条旋律数拍。出水后，先听到陶笛独自把音区拉高，再听到整组弦乐一起唱。最后陶笛已经停了，竖琴还记得开头的前三个音。
 
@@ -84,7 +86,7 @@
 
 ### A29 的听评重点
 
-[无损 WAV](../../../output/bgm/dawdreamer/water-ocarina-29/A29.wav) · [制作脚本](../../../output/bgm/dawdreamer/water-ocarina-29/render.py) · [陶笛 MIDI](../../../output/bgm/dawdreamer/water-ocarina-29/breath.mid) · [低弦谱](../../../output/bgm/dawdreamer/water-ocarina-29/shore.musicxml)
+无损 WAV（本地 `water-ocarina-29/A29.wav`） · [制作脚本](../../../output/bgm/dawdreamer/water-ocarina-29/render.py) · [陶笛 MIDI](../../../output/bgm/dawdreamer/water-ocarina-29/breath.mid) · [低弦谱](../../../output/bgm/dawdreamer/water-ocarina-29/shore.musicxml)
 
 保持水主题 A–D–E–B 和 5/8 拍，四分音符每分钟 60 拍，十二小节。钢琴在 D 小调的色彩与 G 大和弦之间交替，让 B 自然音和降 B 形成明暗变化。前四小节只用钢琴、大提琴和低音提琴。第 5 小节陶笛用四个音唱完五秒，随后留出换气。约 0:19 钢琴在陶笛的空隙里弹 D、G。0:20 陶笛重唱开头，向上走到 G，再回到 D。最后的淡出只用于试听。未使用参考音频采样。
 

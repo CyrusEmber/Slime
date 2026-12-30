@@ -1,0 +1,116 @@
+extends SceneTree
+
+const Schedule := preload("res://scripts/activity/schedule.gd")
+const N := 1024
+
+func _initialize():
+	for kind in ["all","span","phase","sleep","wake"]:
+		if not compare(kind):
+			quit(1)
+			return
+	if not migration():
+		quit(1)
+		return
+	print("SCHEDULE_DONE")
+	quit(0)
+
+
+func compare(kind: String) -> bool:
+	var e := SlimeECS.new()
+	e.define(&"decide",0,0)
+	e.define(&"pose",0,0)
+	var ids := e.spawn_many(N,{&"decide":0,&"pose":0})
+	var off := e.compile_query([&"decide",&"pose"],[],[],[],[],0)
+	var filtered := e.compile_query([&"decide",&"pose"],[],[],[],[],3)
+	var steps := []
+	for tick in range(1,61):
+		var work := []
+		for name in [&"decide",&"pose"]:
+			var expected := PackedInt64Array()
+			var deadlines := PackedInt64Array()
+			var rate: int = (Schedule.ROUTINE if name == &"decide" else Schedule.POSE)[Schedule.Level.FAR]
+			for i in N:
+				var due := kind == "all" or (kind == "span" and i>=256 and i<512) or (kind == "wake" and i==514)
+				if kind=="phase":
+					due = Schedule.due(tick,i,rate,60)
+				if due:
+					expected.append(ids[i])
+				deadlines.append(tick if due else tick+60)
+			work.append([name,deadlines,expected])
+		steps.append(work)
+	var visits := [0,0,0]
+	var calls := [[],[],[]]
+	var prep := [[],[],[]]
+	var totals := [[],[],[]]
+	var delivered := [0,0]
+	for t in 60:
+		for w in 2:
+			delivered[w]+=steps[t][w][2].size()
+		for mode in [[0,1,2],[1,2,0],[2,0,1]][t%3]:
+			var total := Time.get_ticks_usec()
+			var spent := 0
+			for job in steps[t]:
+				var start := Time.get_ticks_usec()
+				if not e.write_many(ids,job[0],job[1]):
+					return false
+				spent += Time.get_ticks_usec()-start
+				var result := PackedInt64Array()
+				var check := Time.get_ticks_usec()
+				if mode == 2:
+					# Lower bound when a caller already has exact wake handles.
+					for id in job[2]:
+						if e.read(id,job[0]) <= t+1:
+							result.append(id)
+				else:
+					result = e.select_due(filtered if mode else off,job[0],t+1)
+				calls[mode].append(Time.get_ticks_usec()-check)
+				visits[mode]+=result.size() if mode==2 else e.chunk_filter_stats().examined
+				if result!=job[2]:
+					return false
+			prep[mode].append(spent)
+			totals[mode].append(Time.get_ticks_usec()-total)
+	print(kind," selected=",delivered," visits=",visits," prep=",summary(prep)," select=",summary(calls)," step=",summary(totals))
+	return true
+
+
+func summary(sets: Array) -> Array:
+	var result := []
+	for a in sets:
+		a.sort()
+		result.append([a[a.size()/2],a[ceili(a.size()*0.95)-1],a.back()])
+	return result
+
+
+func migration() -> bool:
+	var e := SlimeECS.new()
+	for field in [&"phase",&"due",&"far"]:
+		if not e.define(field,0,0):
+			return false
+	var ids := e.spawn_many(513,{&"phase":0,&"due":9})
+	var q := e.compile_query([&"phase",&"due"])
+	for i in ids.size():
+		e.write(ids[i],&"phase",i)
+	var changes := 0
+	var data := []
+	var stable := e.stats()
+	for tick in 120:
+		var distance := 24.01 if tick%2==0 else 24.0
+		var start := Time.get_ticks_usec()
+		for i in range(0,ids.size(),2):
+			var ok := e.change(ids[i],{&"far":1},[]) if distance*distance > Schedule.NEAR_SQ else e.change(ids[i],{},[&"far"])
+			if not ok:
+				return false
+			changes+=1
+		data.append(Time.get_ticks_usec()-start)
+		if tick<2:
+			print("layout ",tick," ", e.stats())
+		if e.count(q)!=ids.size():
+			return false
+		for i in ids.size():
+			if e.read(ids[i],&"phase")!=i or e.read(ids[i],&"due")!=9:
+				return false
+		if not e.write(ids[512],&"due",1) or e.select_due(q,&"due",1)!=PackedInt64Array([ids[512]]):
+			return false
+		e.write(ids[512],&"due",9)
+	print("original ",stable," changes=",changes," step=",summary([data]))
+	return true

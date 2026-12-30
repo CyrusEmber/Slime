@@ -1,0 +1,24 @@
+{
+  "engine": "d3db1c058c4c897955e7d6abe7536485c8386e80e356c399ebb7981373a88464",
+  "hash": {
+    "scripts/activity/runtime.gd": "ff64f01847c2bb856a4899d5ad85156e3cca224839fa91b75f6a3f4015a42d92",
+    "scripts/biomes/lake/region.gd": "afe8353ac38add6e5b035a9d3f421173aa87fc29eb417f6e3b2a0ae529bcad84",
+    "scripts/biomes/lake/actor.gd": "f403ba7eecdac41a85eaa73d8b3917449e8fb5806d57ebff60d69a92e5bb5927",
+    "engine/modules/slime_jolt/lake_processor.cpp": "cfc16bc4d51c7092ebbd2237f68fb68134e83b7856583feac5d924351e8f6494",
+    "tests/test_native_ecs.gd": "d3a5c711858191df0aaf78bf03c182ad72f5c5045b93839f36d917d443f8c3f2",
+    "tests/test_lake_fields.gd": "99bce957aa8519b05f908c081de456b90072c85044ae47ae4dc1d0f38091d32d",
+    "tests/test_biome_lake.gd": "7d46db5a51567a109a6650ff72f8c922ff876dd856130ed70a65f9e64b24a8da",
+    "engine/modules/slime_jolt/slime_ecs.h": "a6b09c4647b58764b886ea3d9e0601396207b66b7137d191c290a8d23c155ac9",
+    "engine/modules/slime_jolt/slime_ecs.cpp": "02983bf9c5b67ae24c36388da99c0ccdfa85ded6d7f17fbd544299469ab5c486"
+  },
+  "environment": {
+    "SLIME_ECS_LOCAL_FOOD": "1",
+    "SLIME_ECS_LAKE_SENSOR": "",
+    "SLIME_ECS_LAKE_VIEWS": "1",
+    "SLIME_REQUIRE_ACTIVITY_STEPS": "1",
+    "SLIME_ECS_GROUP_KOI": "1",
+    "SLIME_ECS_SWAN_MOTION": "0"
+  },
+  "comparison": "Grouped koi in both. Swan motion and mixed distance reading evaluated together on new world startup.",
+  "baseline": "Swans use Actor._swan and Actor._move. The existing ordered actors.any reads Actor.pos. No other species uses LakeMotion."
+}

@@ -1,0 +1,75 @@
+extends "res://tests/batch_case.gd"
+
+const Lake := preload("res://scripts/biomes/lake/region.gd")
+const DT := 1.0 / 60
+
+func _initialize():
+	run.call_deferred()
+
+
+func run():
+	seed(2485)
+	var entry := _start_play(true)
+	var island := entry.get_node("Islet")
+	var player: Node = island.course.player_state
+	var live: Lake = island.valley_region.biomes.lake
+	var records := {"records": live._records.duplicate(true)}
+	var fish := live.actors.filter(func(a): return a.koi_id != 0)
+	if fish.is_empty():
+		quit(1)
+		return
+	if root.size != Vector2i(3840,2160) or DisplayServer.get_name() == "headless" or Engine.physics_ticks_per_second != 60:
+		quit(1)
+		return
+	var viewport := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	print("CONFIG ",root.size, " msaa=",root.msaa_3d," scale=",root.scaling_3d_scale," n=",fish.size())
+	player.water_learned = true
+	var views_only := "--views-only" in OS.get_cmdline_user_args()
+	var reverse := "--reverse" in OS.get_cmdline_user_args()
+	print("COMPARE ", "views" if views_only else "koi", " reverse=", reverse)
+	for arm in ([1,0,0,1,0,1,1,0] if reverse else [0,1,1,0,1,0,0,1]):
+		await process_frame
+		live.build(records,player,island.course.resources)
+		if not live._koi or live._koi != island.activity.entities or not live.sensor_species.is_empty():
+			quit(1)
+			return
+		if views_only:
+			if not live._koi.has_method(&"owns_view"):
+				quit(1)
+				return
+			live._animals._native_views = arm == 1
+		elif not arm:
+			live._koi = null
+			for actor in live.actors:
+				actor.koi_store = null
+		var koi := live.actors.filter(func(a): return a.species == "koi")
+		if koi.size() != fish.size():
+			quit(1)
+			return
+		player.spawn("water", koi[0].origin + Vector3.UP * 0.7)
+		for warm in 90:
+			await RenderingServer.frame_post_draw
+		var frames := PackedInt64Array()
+		var gpu := PackedInt64Array()
+		var physics := PackedInt64Array()
+		var start: float = koi[0].clock
+		var tick := Engine.get_physics_frames()
+		var prev := Time.get_ticks_usec()
+		for sample in 240:
+			await RenderingServer.frame_post_draw
+			var now := Time.get_ticks_usec()
+			frames.append(now-prev)
+			prev = now
+			gpu.append(roundi(1000*RenderingServer.viewport_get_measured_render_time_gpu(viewport)))
+			physics.append(roundi(1e6*Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)))
+		var ticks := Engine.get_physics_frames()-tick
+		if ticks < 100 or not is_equal_approx(koi[0].clock-start, ticks*DT):
+			print("MISMATCH ",ticks," ",(koi[0].clock-start)/DT)
+			quit(1)
+			return
+		print("FRAME ",JSON.stringify([arm,ticks,frames,gpu,physics]))
+	await process_frame
+	entry.free()
+	print("FRAME_DONE")
+	quit(0)

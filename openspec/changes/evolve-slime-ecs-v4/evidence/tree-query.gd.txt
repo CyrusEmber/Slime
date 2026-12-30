@@ -1,0 +1,76 @@
+extends "res://tests/batch_case.gd"
+
+const Runtime := preload("res://scripts/activity/runtime.gd")
+const COLUMNS := [&"region", &"tree_order", &"tree_position", &"tree_shake", &"regrow"]
+const WRITE := [&"tree_shake", &"regrow"]
+const ORDER := [[0,1,3,2], [1,2,0,3], [2,3,1,0], [3,0,2,1]]
+const DT := 1.0 / 60.0
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func run() -> void:
+	seed(2485)
+	var entry := _start_play(true)
+	var live: Node = entry.get_node("Islet").valley_region.biomes.meadow
+	var points := PackedVector3Array()
+	for t in live._views:
+		points.append(live._growth.read(t.entity, &"tree_position"))
+	if points.is_empty():
+		quit(1)
+		return
+	print("live=",points.size())
+	for n in [points.size(), 64, 256, 512, 1024, 4096]:
+		for kind in ["near","far","impact","active"]:
+			if not measure(kind,points,n):
+				quit(1)
+				return
+	entry.free()
+	print("TREE_DONE")
+	quit(0)
+
+func measure(kind: String, points: PackedVector3Array, n: int) -> bool:
+	var worlds: Array[SlimeECS] = []
+	var queries := []
+	var hits := []
+
+	var center := points[0] if kind in ["near","impact"] else Vector3(10000,0,0)
+	var iters := 128 if n >= 512 else 512
+	for mode in 4:
+		var store := Runtime.new_store()
+		var query := store.compile_query(COLUMNS, [], [], [], WRITE, mode)
+		var ids := PackedInt64Array()
+		for i in n:
+			ids.append(store.spawn({&"region": 1, &"tree_order":i, &"tree_position": points[i % points.size()],
+					&"tree_shake":0.0, &"regrow": 10000.0 if kind == "active" else (4.0 if i % 512 == 0 else 0.0)}))
+		if ids.has(0) or not query:
+			return false
+		hits.append(ids)
+		queries.append(query)
+		worlds.append(store)
+	var samples := [[],[],[],[]]
+	var sums := [0,0,0,0]
+	for block in 17:
+		for mode in ORDER[block % 4]:
+			var store := worlds[mode]
+			var query: int = queries[mode]
+			var ids: PackedInt64Array = hits[mode]
+			var total := 0
+			var start := Time.get_ticks_usec()
+			for tick in iters:
+				if kind == "dense_change" or (kind == "impact" and tick % 24 == 0):
+					store.write(ids[tick % n], &"tree_shake", 0.125)
+				var result := store.step_meadow(query, 1, DT, center, 4096.0)
+				total += result[0].size() * 1000 + result[1].size() + result[2].size()
+			var elapsed := Time.get_ticks_usec() - start
+			sums[mode] += total
+			if block:
+				samples[mode].append(elapsed)
+		if sums.min() != sums.max():
+			return false
+	var summary := []
+	for arm in samples:
+		arm.sort()
+		summary.append((arm[7]+arm[8])/(2.0*iters))
+	print(kind, n, " ",summary)
+	return true

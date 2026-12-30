@@ -27,6 +27,8 @@ var pose := Channel.new()
 var growth := Channel.new()
 var habitats := Channel.new()
 var pickups := Channel.new()
+var food := {"searches": 0, "cells": 0, "candidates": 0, "membership": 0,
+		"scan_rows": 0, "native_membership": 0, "player_native": 0, "player_script": 0}
 var owners: Dictionary[String, Channel] = {}
 
 
@@ -71,4 +73,4 @@ func snapshot() -> Dictionary:
 		sources[key] = owners[key].row()
 	return {"steps": Engine.get_physics_frames() - start, "routine": routine.row(),
 			"pose": pose.row(), "growth": growth.row(), "habitats": habitats.row(),
-			"pickups": pickups.row(), "owners": sources}
+			"pickups": pickups.row(), "food": food.duplicate(), "owners": sources}

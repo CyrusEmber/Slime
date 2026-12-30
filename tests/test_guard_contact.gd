@@ -20,6 +20,8 @@ func _run() -> void:
 	var yard := camp.global_position + Vector3(-4, 0, -7)
 	# Isolate one actor on the open street. Keep its real BT and skinned clip.
 	for person in camp.people:
+		_check("guard_phase", person.body.lod.phase_family == &"guard"
+				and (person.body.lod._binding != null) == (OS.get_environment("SLIME_ECS_ACTOR_PHASE") == "guard"))
 		person.body.rest = 30.0
 	var runner: Dictionary = camp.people[3]
 	var archer: Dictionary = camp.people[4]

@@ -7,7 +7,6 @@ owner_files:
   - assets/shaders/environment/water_clip.gdshaderinc
   - scripts/environment/crest_data.gd
   - scripts/environment/crest_simulation.gd
-  - scripts/environment/crest_sky.gd
   - scripts/environment/reef_bed.gd
   - scripts/environment/rock_spray.gd
   - scripts/environment/island_shallows.gd
@@ -35,17 +34,7 @@ owner_files:
   - scripts/environment/crest_mesh.gd
   - scripts/environment/crest_contacts.gd
   - scripts/environment/crest_floating.gd
-  - scripts/environment/crest_camera.gd
-  - scripts/environment/optical_layers.gd
-  - assets/shaders/environment/optical_layers.gdshaderinc
-  - scripts/environment/crest_waterline.gd
-  - assets/shaders/environment/crest_caustics.gdshaderinc
-  - assets/shaders/environment/crest_surface.gdshader
-  - assets/shaders/environment/crest_geometry.gdshaderinc
-  - assets/shaders/environment/crest_underwater.gdshaderinc
-  - assets/shaders/environment/crest_waterline.gdshaderinc
   - assets/shaders/environment/crest_cascade.gdshaderinc
-  - assets/shaders/environment/crest_volume.gdshader
   - assets/shaders/environment/crest_visibility.gdshader
   - scripts/ui/water_panel_layout.gd
   - scripts/debug/crest_panel.gd
@@ -54,31 +43,17 @@ owner_files:
 
 # Water, reflections and ripples
 
-The Island preset maps the imported default scene layer to the dedicated shore layer (mask 2) for optional planar reflections. On each mirror refresh the camera passes its sampled plane height and the viewer's side to the island's sand, rock, bark and frond materials. Reflections keep geometry on the viewer's side of the plane. The wet-stone and scorch references stay at the configured water level. The main camera excludes mirror-only geometry. Other Crest profiles retain their imported masks. Check the reflection from both sides and the mirror toggle with `python tools/capture.py --fixed-fps 60 --script res://tests/test_island_lighting.gd`.
-
-Sand and bark opt into `SHORE_MIRROR_CLIP`. The camera caches their clipped shaders on first use and restores the original opaque shaders when the shore mirror is inactive or the preset changes.
-
-The valley shares the island mirror plane. Its ground, tree and rock cover, sedges, masonry and timber batches appear in both the normal and shore layers. The last two use dedicated variants of the village finishes. `tests/test_valley_play.gd` checks the actual batches, clipping registration and wet weather parameters on a rendering device.
-
-Island's water panel offers **Planar** 0 (off by default), 1 (imported refresh schedule) and 2 (Eco). At a fixed view Eco reuses the mirrored image and clipping plane for at most one frame. The height tolerance is the smaller of 1 cm and 2% of the eye's distance above or below the water. Moving the camera, changing the field of view or target size, crossing the surface or re-enabling the mirror requests a fresh image at the original resolution. Waves and surface shading continue every frame. Other profiles retain the 0/1 control.
-
-The [island generator](islet-environment.md) binds water to the camera and player.
-
 | Scope | Entry and evidence |
 |---|---|
 | Playable island | [Crest 5.10 defaults](#dx12-island-preview) and [player interaction](#island-contact-waves). See the [current scope](../../openspec/changes/adapt-crest-for-slime/proposal.md). |
 | Package fidelity | [Ocean regions](#ocean-regions) and [data provider](#crest-data-provider). Imported samples are for comparison. |
 | Physics fixtures | Headless tests use a flat surface for buoyancy and entry motion. A rendering device is required for the Crest simulation and water queries. |
 
-For island rendering, see [optical ordering](#optical-ordering), [underwater rendering](#island-underwater-rendering) and [contact waves](#island-contact-waves). Compare timings with the [water performance history](../performance/water/README.md).
-
 ## Water settings
 
-See [water performance history](../performance/water/README.md) for solver, viewport and GPU stage benchmarks. Keep routine measurements in the ignored runs directory and promote selected reference runs to baselines.
+[环境配置](../../data/environment/environment.tres)维护水位与物理夹具，`data/island_water/` 存放岛屿配置和纹理。图形世界由[岛屿生成器](islet-environment.md)绑定相机和玩家。性能对照见[水体实测](../performance/water/README.md)。
 
-The island uses Crest for both playable and review scenes. The water level and physics fixture settings live in `data/environment/environment.tres`. The Island profile and surface textures live in `data/island_water/`. Historical captures remain in `screenshots/islet/`.
-
-Survival registers all sample destinations at entry. A district loads within 144 m of the landing or camera, or on explicit travel, helm or preset selection. The shared simulation reserves map capacity at startup and appends late depth probes on the render thread. Direct fixture loads keep all districts available for tests.
+生存入口注册全部目的地。落点或相机 144 米内、主动传送、驾驶或选预设时加载区域。共享模拟预留地图容量，渲染线程追加深度探针。直接加载的测试夹具保留全区。
 
 Playable GPU worlds prepare the full bed on a detached terrain copy while the main thread constructs the island. Survival reuses the unmodified RF buffer in `user://world_cache` only when terrain inputs, sampling revision, byte length and checksum match. Crest waits for the texture before reading DepthLod. Reef collision proxies are rasterized on the main thread after that snapshot. See [entry priority and cross-launch cache checks](../design/world/loading.md). Run `./verify.ps1 world_load water_load_job water_entry survival_journal` for scheduling, teardown, buoyancy and slot regressions. To check real GPU entry with disposable slots, run the following from the project root.
 
@@ -96,19 +71,16 @@ Playable GPU worlds prepare the full bed on a detached terrain copy while the ma
 
 Sessions started with F5 use the island profile and three pattern textures in `data/island_water/`. An unresolved spectrum stops startup. The additional GM districts use the imported package data below. The Godot console identifies the graphics driver and reports `CREST_LIVE` when the arrays are published. See the [implementation record](../../openspec/changes/archive/2026-12-15-add-parametric-water/implementation.md#direct3d-12-preview) for the remaining differences.
 
-Open **F3 → Water** in the GM. Drag the native window by its title bar to any monitor. Overview groups travel, boat control, global water selection and the two shallow foam sliders. Crest edits the active preset. The window stays open during play. Press Esc in the game to release the mouse, then click the game view to resume mouse control. The Island preset adds DepthLod and FlowLod to DynamicWavesLod, AnimatedWavesLod and FoamLod. The isolated quiet test uses depth, dynamic waves and wave composition only.
-
-Run the GPU fixture with `python tools/capture.py --script res://tests/test_crest_data.gd -- --island-only` and the matched play check with `python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- fresh_label`. The latter uses the current desktop size. Use a dedicated query owner for diagnostics. The provider keeps query registrations for ten render frames and up to seven pending results, following Query.cs. It calculates velocity from consecutive displacement results for the same query. The two extra samples estimate the surface normal.
+F3 → Water 的 Overview 管理旅行、船、全局水体与泡沫，Crest 编辑当前预设。图形查询需独立 owner。注册保留 10 渲染帧，最多 7 个待处理结果。同一查询的连续位移求速度，另两点估算法线。用 `python tools/capture.py --script res://tests/test_crest_data.gd -- --island-only` 和 `python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- fresh_label` 配对检查。
 
 The custom engine uses `SlimeWaterQuery` to assemble and pack each batch, decode the 192-byte records and calculate normals and slopes in the asynchronous callback. The main thread checks registration generations and timestamps before calculating velocities. The GPU dispatch, sampling offsets and cadence stay unchanged. Engines without this class use the script path. Set `SLIME_NATIVE_WATER_QUERIES=0` before launch to force that path, or `SLIME_REQUIRE_NATIVE_WATER_QUERIES=1` when running `crest_data` to require the native parity test.
 
-The island uses one ocean and a single camera. The island supplies terrain and collision geometry. Crest Shallow Water 1.4.7 Beach reads the 1024 x 1024 main island bed (128 m at 0.125 m per cell) and incident waves before Dynamic Waves are added. It supplies displacement, flow and foam. Water > Overview > Shore foam in shallow water sets the percentage of Crest > Foam > Shore strength retained across the Beach mask and River margin, including distant cascades. The setting survives travel and preset switches within a session. The default 7.5% of Island strength 2 gives the original Beach strength of 0.15. Set 0% to suppress this source or 100% to keep its full strength. Shallow simulation foam independently scales new solver foam from 0% to 300%. At 100% Beach uses 0.5 and River uses 0.3. Previously emitted foam decays over time. Both sliders survive travel and global preset changes until restart. Breaking waves and local inputs remain additive. A 32 m River reach has its own prescribed inlet and 512 x 512 terrain, collision and solver grid. The bed extends the split-channel test procedurally. Exercise Beach and River in isolation with `python tools/capture.py --script res://tools/check_shallow_stage.gd`.
+### 海岸、浅水与平面反射
 
-On the Island beach, Simulation foam scales the curvature and flow contribution from Shallow Water 1.4.7 (`ShallowWaterSimulation.compute` lines 881–1069, ported in `crest_fields.glsl`). The surface uses the Crest 5.10 `Surface/Fragment.hlsl` intersection fade of 0.2 m and volume opacity from extinction and optical path length, including at the shallow simulation boundary.
-
-The solver reads incident elevations from array layer 0. Slime records recent liquid coverage in layer 1 for the sand material. Full wetness fades over four simulated seconds without renewed contact. The trail resets with the beach simulation and does not feed back into water physics or weather.
-
-The sand material uses nine linear taps to reconstruct the dry-to-wet boundary from the original grid. Run `python tools/capture.py --fixed-fps 60 --script res://tools/check_wet_sand.gd` to check curvature, transition width and position across oblique moving boundaries.
+- Island 共用一片海和一台相机。Beach 在动态波前读取入射波和 128 米、1024² 床面。独立 River 用 32 米、512² 网格和指定入流。`Shore foam` 控制岸边来源的保留比例，`Shallow simulation foam` 只缩放新增的曲率和流动泡沫。已发射泡沫继续衰减，破浪和局部输入叠加。切区与切预设保留会话设置。用 `python tools/capture.py --script res://tools/check_shallow_stage.gd` 分别验证。
+- 入射高度在第 0 层，沙面近期覆盖在第 1 层。湿痕无补充时用 4 模拟秒消退，随 Beach 重置，不反馈天气或物理。表面交界淡出 0.2 米，体积不透明度由消光和光程决定。The sand material uses nine linear taps to reconstruct the dry-to-wet boundary from the original grid. Run `python tools/capture.py --fixed-fps 60 --script res://tools/check_wet_sand.gd` to check curvature, transition width and position across oblique moving boundaries.
+- Island 镜面仅保留观察侧几何，沙、岩、树皮和叶片接收采样平面与侧别，湿石与焦痕仍用配置水位。主相机排除镜面专用几何。沙和树皮的 `SHORE_MIRROR_CLIP` 变体首次缓存，停用或切预设时恢复。河谷共用镜面，地面、树石、莎草、石木建筑同时进普通层和岸层（掩码 2）。
+- Planar 的 Eco 最多复用一帧，容差取 1 厘米与视点离水面距离 2% 中较小值。移动、改视野、改尺寸、穿越水面、重新启用均按原分辨率刷新。其他预设沿用导入掩码和开关。用 `python tools/capture.py --fixed-fps 60 --script res://tests/test_island_lighting.gd` 检查上下两侧，GPU 跑 `tests/test_valley_play.gd` 检查批次、裁剪和湿润参数。
 
 ### Island presentation cadence
 
@@ -120,106 +92,19 @@ Island driftwood and loose pickups can reuse cached probe heights while far from
 
 Passive bodies in flat water and on the single centre probe can sleep after the configured Jolt sleep delay at a stationary pose with unchanged water height and flow. Repeated buoyancy forces would otherwise reset Jolt's timer. Keep the scheduled centre probe active even behind occlusion while support is suspended. Changed water samples, lost support, a return to detailed probes or a collision restore physics. Detailed hulls keep their original force and sampling paths. Run `./verify.ps1 floater_sleep driftwood water_entry` to check collisions, waves, currents, receding water and buoyancy.
 
+For wet pickups in the detailed probe model, [CrestContacts](../../scripts/environment/crest_contacts.gd) refreshes the bow and stern requests in one native call. Both keys must still belong to the same body. First registration and an ownership mismatch use the full script submission. The alignment model, distant centre sampling and force application keep their original paths. Set `SLIME_NATIVE_PICKUP_HULLS=0` for script submission. Run `./verify.ps1 floater_batch` with `SLIME_REQUIRE_ACTIVITY_STEPS=1` for native equivalence and atomic fallback.
+
 A sleeping remote pickup with zero immersion can also release its query above the island's upper water bound. Recheck the collider bottom, water bound, sleep state and viewer and player distances each physics tick. Keep the normal probe when water can reach the pickup. With at least six registered sleepers, the native pass checks those inputs together. The owner keeps the first rest transition, all wet pickups, hydration and visible offsets. Picking up an item or leaving the tree clears its registration. Set `SLIME_DRY_PICKUPS=0` to compare the per-item checks. Run `./verify.ps1 background_simulation floater_batch survival_transactions`.
 
 In shallow water a sample with exactly zero transport velocity retains its original height or zero face velocity during advection. The height and peak passes use two scalar planes. The velocity pass combines the corrected height with the advected faces and mask. Shoreline expansion then reuses both planes. Beach performs four expansions and River performs eight. The last pass publishes height with the original display channels. The budget buffer records pump, drain, evaporation and clipping only when `solver.track_balance` is enabled before startup, as in `tools/check_shallow_stage.gd`.
 
 ### Optical ordering
 
-Register airborne transparent effects with `Optics.register_air(geometry)`.
-Pass `true` as the second argument only for effects that never receive
-lighting or shadows. A single ordinary receiver restores shadows for the
-whole air viewport. Other cameras keep their own shadow settings.
-Layer 20 is reserved for this purpose. When the camera can see the underside,
-one full-resolution HDR viewport draws the layer 1 opaque scene for depth.
-On compatible Forward+ passes the prepass supplies that depth and the air
-viewport can skip opaque colour. A pre-transparent compositor clears colour
-while preserving depth. Use `SLIME_AIR_SHADOWS=1` to force shadow submission
-or `SLIME_AIR_DEPTH=0` to force both original passes.
-Steam uses the hardware depth test and plume samples stop at the local
-opaque surface. Keep water and unrelated transparent overlays off these
-capture layers. The camera reuses its viewport across crossings and
-releases it when no sources remain. After 10 seconds with no submissions,
-the disabled target drops its full-size buffers. A dry camera within one
-near-plane distance of the transmission threshold can reuse a matching
-target for up to 500 ms more. Leaving this band ends the hold immediately
-after the idle deadline. The hold never resets the clock, submits a draw
-or allocates a target. Beyond 64 m the 1.5 second release still wins.
-Keep the same camera, viewport order
-and bindings. Restore full viewport size before the next draw.
-Use `SLIME_AIR_RELEASE=0` for a resident reference or `SLIME_AIR_WATERLINE=0`
-for the original idle deadline. The `optical_layers`
-test covers the release boundaries. `tools/profile_air_view.gd` compares
-the first resumed 4K HDR frame to an independent view on the same draw.
-Pass `-- --waterline` to alternate the two policies across a five-frame
-gap at expiry. The two transition calls are timed separately from the
-complete frame intervals, which include GPU queueing.
-
-During a sheltered, dry menu handoff the native player can submit one
-128 × 72 air pass behind the loading screen. This warms pipeline variants
-without setting `air_active`. An existing wet viewport takes priority.
-The first visible submission uses the complete current viewport size.
-Use `SLIME_AIR_WARMUP=0` to disable this step. Zero-instance MultiMeshes
-cannot activate transmission alone. Particle emitters may have live tails.
-
-Run `python -B tools/shore_report.py <new-folder>` for hidden 4K diagnostics.
-The direct route reproduces the warmup during its initial 75 draws.
-`shore.csv` records contact, camera depth, draw compilations, shadow counts,
-render times and elapsed physics spans. `shore.json` includes transitions
-and delayed water GPU observations by capture frame. Profiling splits
-compute lists. Keep these results separate from uninstrumented route timings.
-The route's original return point at (0, 5) is on a ford. A wet final sample
-fails exit validation and retains the diagnostic files. Use `--dry-control`
-for a separate walk to (0, 4) with 24 consecutive dry frames required, or
-`--fixed` for deterministic input timing. Do not compare the different
-destinations as an optimization pair.
-
-The main Crest camera gathers visible optical inputs from its own viewport before drawing. Mesh receivers supply lit colour and hardware depth, including deformed gel, eyes, cargo, bubble film and stone. The volume resolves the direct view. Where waves cover it, the surface resolves the camera-side interval, the displaced interface, then the opposite interval. The meniscus draws last. Both paths use `optical_layers.gdshaderinc`. They read the original scene copy and never sample their output.
-
-The shader tests curved fronts and finite heat intervals at each displaced coordinate. Invalid taps fall back locally. Each ray can bend four times across both sides of the interface.
-Further lenses retain depth-tested highlights and eyes without another displacement.
-Up to 32 visible inputs fit the visited mask. Excess lenses use their ordinary
-mesh and excess heat fields are omitted. Mesh receivers use no slots.
-The `crest_camera.optics.overflow` diagnostic counts excess inputs and estimates
-crowding along projected centre rays. Displacement and partial overlaps can
-change the actual count per pixel. Screen-space refraction cannot recover
-offscreen scenery.
+[透明层注册、合成顺序与岸边复测](water-optics.md#optical-ordering)由主相机统一管理。
 
 ### Island underwater rendering
 
-When a transmitted sky ray leaves the perspective view, Crest samples a 512 × 512 HDR sky viewport by world direction. Its central perspective region contains the solar meshes. The outer ring maps the rest of the sky using the same cloud field and weather. Only the sky and solar meshes are available outside the screen. Near receivers, total internal reflection and in-frame solar depth keep their existing paths. Include both viewport GPU times when comparing underwater costs.
-
-The offscreen sky and its projection axes refresh together after four rendered frames or 1/15 s of animation, whichever comes first. Re-entry, camera translation, light, eclipse, cloud and fog changes can refresh it sooner. Compare gradual changes against the last rendered snapshot. Lightning and the Ember solar pulse refresh on each active frame and once on return to normal. Camera rotation reuses the same world directions. Count actual updates when reporting amortized GPU cost.
-
-The playable island owns a permanent indexed terrain occluder under `SandPoint/IslandOcclusion`. The PCG worker shares the sand surface positions across seams, keeps every island and inner lake triangle and caches the arrays by source geometry, revision and inset. The 0.80 m vertical inset keeps the proxy behind the clipped slope in the low camera tests. Waterline transitions leave it in place. The gameplay viewport controls native occlusion and the camera far plane stays unchanged. Check `world_occlusion`, `world_load` and the solar water comparison below for cache recovery, crossing stability and near-ground visibility.
-
-The custom Forward+ renderer reserves the first two transparent priorities. At minimum priority the celestial corona and filaments blend into the scene HDR colour after the sky and before MSAA resolve. The disc and frame already supply depth. Crest refracts the combined colour once. Keep the corona out of the air attachment viewport. Check the direct ring and transmitted sky with `python tools/capture.py --fixed-fps 60 --script res://tools/check_solar_water.gd`.
-
-With gel reflections off the player writes opaque colour and depth. With reflections on the player keeps its screen-reading skin and local probe through water crossings. At minimum priority plus one the renderer draws the reflective gel with depth writes before Crest and refreshes the scene copy, including its colour mip chain. Keep other transparent materials above these priorities.
-
-Build with `./engine/build.ps1` and restart the editor after updating the engine overlay. Check submerged depth, off-centre coverage and camera crossings with `python tools/capture.py --fixed-fps 60 --script res://tools/check_gel_water_depth.gd`. For GPU comparisons set `SLIME_GEL_COPY=compare` in the measurement process and run `python tools/capture.py --fixed-fps 60 --script res://tools/measure_gel_pass.gd`. The comparison alternates full and bounded updates in ABBA order. Both resolve the full MSAA buffer. The bounded copy uses the projected deformed bounds with a three-pixel margin. Near-plane intersections, multiple views and unsupported storage paths use a full copy.
-
-For submerged perspective views without spatial water fields, the host uses the displaced height margin, eye depth, field coverage and camera far plane to bound the crossing. At covered sky pixels the volume pass skips duplicate optics and fog. Down to 2 m it retains a scattering colour for exposed MSAA samples. Deeper views discard covered sky. Distance-culling, near-horizontal rays, depth receivers including reflective gel and meniscus pixels keep the full path. Run `tools/check_underwater_shafts.gd` with `--coverage` and optionally `--player` for paired GPU samples.
-
-Crest publishes constant absorption, scattering and paint as 1×1 arrays with one layer per cascade. Spatial fields still use the full wave grid, including shadow alpha in both optical maps and clip alpha in paint. Shore distance reuses the normal scratch buffer when it fits. Larger jump-flood buffers are allocated during rebuilds and released after 0.5 seconds of simulation without another rebuild. The distance field stays resident.
-
-With underwater rendering enabled and positive sampled camera depth, Island reuses uniform absorption and scattering coefficients, skips the empty paint and clip lookup and retains optical inputs. The shallow shader tests the displaced waterline at each near-plane pixel. Only depths exceeding 2 m use the unconditional underwater mask. Presets with ClipLod, AlbedoLod, AbsorptionLod, ScatteringLod or ShadowLod use the general shader. See the [comparison](../performance/water/README.md) for paired deep viewport timings.
-
-For the same uniform Island fields, sampled depths strictly below −2 m select the above-water surface variant. It keeps the full optical, reflection and wave paths. At −2 m the displaced waterline test is still required.
-
-The reference is Crest 5.10 URP with legacy underwater disabled. The camera draws the displaced interior mesh into a signed R32F height map centred on a 1.25 cm grid. The near-plane mask, surface facing and meniscus read that map. The underwater pass runs before transparent water. It uses scene eye depth minus the near distance, viewer optical coefficients and caustics at opaque receivers. The underside integrates fog to the displaced surface without a second caustics pass. The meniscus keeps its own refraction strength. The Crest follow camera and review camera use the 0.30 m near plane from Main and Wakes. The water material controls indirect radiance explicitly below the surface. Its final fog combines island depth fog and water attenuation after lighting, with a per-channel correction for direct specular, emission and diffuse light.
-
-The surface and volume share Crest’s phase, ambient shadow and opacity functions. The island rig publishes a linear diffuse estimate as `island_diffuse` on its Sky each time daylight or cloud cover changes. Crest uses it immediately, including while scrubbing. External skies use the rendered panorama projection onto the constant part of the second-order diffuse spherical harmonics. The extinction distance comes from the active material. Local colour fields still control per-channel attenuation.
-
-In the water window, **Overview → Island · ShadowLod → Apply to ocean** rebuilds the Island GPU buffers while keeping the current tuning. The original Island profile starts with shadows off. The surface, underwater camera and ShadowLod share the weather key that lights the water layer. Character-only fills are excluded. The Forward+ receiver captures directional visibility. The simulation samples it at the displaced, jittered position, rejects terrain bleed and blends separate soft and hard histories. Water optics sample shadow at displaced XZ and colour at undisplaced XZ.
-
-**Crest → Camera → Environment** enables depth-dependent lighting. The default is off with weight 1. The mean material absorption drives the sun, ambient energy, sky reflection energy and fog during rendering. The renderer restores them after the frame. Forward+ shares background and reflection energy for sky reflections. Additional lights contribute in the water surface shader. The fullscreen underwater pass has no additional light term, as in Crest URP.
-
-**Cull tiles** defaults to on with a visibility limit of 0.001. At least 5 m below the sampled surface, the renderer drops index ranges whose closest expanded bounds lie beyond the visibility distance. This uses the weakest material absorption channel. Scattering also contributes to the separate out-scattering sphere.
-
-The shallow solver classifies each 8 × 8 tile after velocity integration. The 1024² beach builds GPU dispatch lists for physics and display. A quiet 3 × 3 neighbourhood can restore intermediate values directly. With a matching 5 × 5 neighbourhood the interior also skips the intermediate writes. The solver retains a propagation border and reclassifies it every substep. It publishes a newly dry interior once and omits offshore display work where the blurred influence mask and its neighbours are zero. Zero and unit mask values do not need new incident samples after initialization because the pump weight is zero there. The wet history still fades for exposed sand. Level resets initialize the full domain. The river and partial workgroups keep the direct dispatch path.
-
-Run `python tools/capture.py --fixed-fps 60 --script res://tools/measure_island_water.gd -- <label> --surface --underwater` to review the crossing, submerged views and return to air. The check requires a sky contribution above the fixed fill, a valid extinction length, signed wave motion, a visible submerged region in the split view, no warm horizon leaks and stronger red attenuation at depth. Append `--lighting` to exercise ShadowLod, environmental light restoration, a 6 m dive, resurfacing and a temporary point light with the additional term disabled and enabled.
+[水下渲染与验收](water-optics.md#island-underwater-rendering)包括天空、凝胶、体积、裁剪和显卡检查。
 
 ### Island contact waves
 
@@ -265,9 +150,7 @@ Each FFT band receives the response once before accumulation. The same displacem
 
 The lake and river use directional normal detail and small broken highlights after the sea suppression. They vanish at zero speed. Rain rings and contact wakes remain independent. The river's shallow solver supplies its local water depth above the raised bed for wake propagation. Wind adds no current. Run `tests/test_weather_wind.gd` through `tools/capture.py --fixed-fps 60` for the turn, release, central lake and drifting swimmer checks.
 
-F5 starts the game in the 2048 m square play area. Travel retains the camera, player state, inventory and current global water preset. **Go** moves the player to Home, Beach, Lake, River, any of the eight sample districts or one of the 22 examples. **Drive boat** takes control of the player boat with W/S for thrust and A/D for steering. **Leave helm** returns control to the slime. Distant actors pause outside the active area. Their nodes stay in the world.
-
-Lake shares the ocean surface and water level. The terrain encloses the basin. Crest excludes incident waves, current and foam inside the lake before adding local wakes. The surface uses bed depth for its green tint. Check the lake bank and still water with `tools/check_ocean_regions.gd`.
+旅行保留相机、玩家、背包和全局预设。远处角色暂停但保留节点。湖泊与海共面，先排除入射波、流和泡沫，再叠加局部尾迹。`Apply to ocean` 只重建 GPU 场，局部输入留在原区。查看瀑布等示例时要同时选中对应目的地和配置。见[导入限制](../../openspec/changes/archive/2026-12-15-add-parametric-water/implementation.md#standalone-scenes)。
 
 The river valley uses the same sea datum with a separate 833 × 833 bed, current and shelter field sampled at 0.5 m on the mainland. The 128 m island Beach grid keeps its 1024 × 1024 samples. The standalone 32 m River reach keeps its 512 × 512 solver. On valley maps the example districts and River move together by −544 m along Z. Their demonstration geometry stays out of the kingdom view while the shared ocean remains active. F3 travel and boat control reveal the examples. Older island drafts retain their original coordinates.
 
@@ -277,21 +160,13 @@ The solver keeps horizontal velocities on positive cell faces. `InjectFlow` samp
 
 F7 publishes an immutable copy of the mainland bed when grading changes. The render thread updates just the first optional bed in the existing map buffer. The unchanged island map and other districts keep their offsets. A GPU run of `tests/test_valley_editor.gd` compares the stored bytes with the generated field after removing and restoring the old lock.
 
-**Apply to ocean** selects Island or one of the 30 imported configurations without moving the player. It rebuilds the GPU fields. Depth and Flow remain available for Beach and River. Local sample inputs retain their district coordinates. To see a specific effect such as Waterfall, select the matching destination and water configuration. The original [implementation record](../../openspec/changes/archive/2026-12-15-add-parametric-water/implementation.md#standalone-scenes) lists conversion limits.
-
 Run `python tools/capture.py --fixed-fps 60 --script res://tools/check_ocean_regions.gd` to exercise GM travel, the full preset list, River flow, floating bodies, local effects and return to the main island.
 
 ### Editing
 
-Open F3 > Water > Crest. Selecting a spectrum changes the FFT asset and removes any Storm swell. **Storm (FFT + swell)** loads both wave sources and Storm wind controls. It leaves the island camera, terrain, lighting and material in place. **Reset** followed by the renderer name restores the starting wave settings. **Advanced FFT** provides manual and Pierson-Moskowitz power, per-band chop, time and attenuation. Reset FFT reloads the selected asset.
-
-Interactions lists the default sphere and five optional Wakes sphere settings. The selected preset supplies the island player's sphere radius. Hulls use the separate Boats_Probes bow and stern transforms. The remaining pages cover foam, fields, shadows, camera, optics and buoyancy. For hulls, buoyancy model 0 uses probes and model 1 aligns to the filtered normal.
-
-**Areas** adds local inputs to enabled layers. The Wakes profile ignores inputs to disabled layers. Pick a layer and press Add. Set the footprint in metres, yaw in degrees, queue and channel values. Flow uses world X and Z in metres per second. Clip supports a sphere, cube or rectangle. Imported inputs stay read-only.
-
-**Presets** provides five local slots per renderer. Save captures tuning and local areas. Load checks the package hash, renderer and data shape before applying. Restore defaults clears local areas and resets the renderer without deleting slots. Changes stay in memory until explicitly saved.
-
-For native editing, save a slot, create a **CrestWaterPreset** resource in Godot, select its renderer and slot and click **Read local slot**. Edit the generated properties in the Inspector. **Write local slot** replaces that slot. Load it from Water > Crest > Presets to apply. The resource stores the imported snapshot, so keep local resources out of version control.
+- 选频谱会移除 Storm 涌浪，Storm 同时载入两种波源和风参数。Reset FFT 只重载频谱，重置渲染器会清空局部区域，保留已存槽位。
+- 玩家交互球跟随预设。船体用 Boats_Probes 首尾变换，模型 0 用探针，1 对齐过滤法线。Areas 只写已启用层，导入项只读。尺寸用米、偏航用度、流速用世界 XZ 米每秒。
+- 每个渲染器独立保存调参与局部区域。读取前检查包哈希、渲染器和结构。`CrestWaterPreset` 在检查器读写本地槽，写入会覆盖所选槽位，需在游戏中加载才生效。
 
 ## Crest data provider
 

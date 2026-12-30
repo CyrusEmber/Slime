@@ -29,11 +29,16 @@ func _run() -> void:
 	var oldest: Node3D = family.add_resident(family._den)
 	var second: Node3D = family.add_resident(family._den)
 	var youngest: Node3D = family.add_resident(family._den)
+	var expect_phase := not OS.has_environment("SLIME_ECS_ACTOR_PHASE") or OS.get_environment(
+			"SLIME_ECS_ACTOR_PHASE") in ["default", "companion"]
+	for member in [oldest, second, youngest]:
+		_check("companion_phase", member.lod.phase_family == &"companion"
+				and (member.lod._binding != null) == expect_phase)
 	await _press(&"companion_cycle")
 	_check("juvenile", trip.adult == null)
 	oldest.grow(1.2 - oldest.volume)
 	var dinner: Node3D = bag.add_item("oil_fruit", family._den)
-	bag.loose.erase(dinner)
+	_check("claim_dinner", bag.hold_loose(dinner, family))
 	family.dinner_cargo.append(dinner)
 	trip.cycle()
 	_check("finish_delivery", trip.adult == null and family.dinner_cargo == [dinner])
@@ -150,4 +155,29 @@ func _run() -> void:
 			and trip.cargo[0].object_key == saved_key and not saved_key.is_empty()
 			and trip.cargo[0].kind == "berry" and trip.cargo[0].visible
 			and trip.cargo[0] not in fresh.resources.loose)
+	_measured_goal(fresh)
 	_case_done(0 if _passed else 1)
+
+
+func _measured_goal(route: Node3D) -> void:
+	var family: Node3D = route.colony
+	var trip: RefCounted = family.outing
+	var member: Node3D = trip.adult
+	var at: Vector3 = member.global_position
+	var leader: Vector3 = route.player_state.body.body_center()
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	trip._threat = leader + Vector3.FORWARD
+	var remaining: float = trip._search
+	var invalid: Vector3 = trip.travel_goal(null, leader, at, dt)
+	_check("obsolete_traveler", not invalid.is_finite() and trip._search == remaining and trip._threat.is_finite())
+	var alert: Vector3 = trip.travel_goal(member, leader, at, dt)
+	var right: Vector3 = trip.travel_goal(member, leader, leader + Vector3.RIGHT * 3.0, dt)
+	var left: Vector3 = trip.travel_goal(member, leader, leader + Vector3.LEFT * 3.0, dt)
+	_check("one_turn_alert", alert.is_equal_approx(leader + Vector3.FORWARD * 1.15) and not trip._threat.is_finite())
+	_check("measured_follow_side", right.is_equal_approx(leader + Vector3.RIGHT * 1.45)
+			and left.is_equal_approx(leader + Vector3.LEFT * 1.45) and member.global_position == at)
+	trip._target = trip.cargo.front()
+	trip._threat = leader + Vector3.RIGHT
+	_check("escape_stale_claim", trip._target_id != 0 and trip._threat.is_finite())
+	trip.evade(Vector3.RIGHT, dt)
+	_check("escape_interrupts_food", not trip._target_id and not trip._threat.is_finite())

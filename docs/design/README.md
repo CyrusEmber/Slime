@@ -23,7 +23,7 @@
 
 **战斗特效**　[原始史莱姆的受力与回弹（讨论稿）](visual-effects.md)
 
-**镜头方向**　[三层镜头方案（讨论稿）](slime/camera.md)
+**镜头方向**　[三层镜头方案（讨论稿）](slime/camera.md) · [实现与回归](../modules/camera.md)
 
 **音效方向**　[史莱姆的身体与接触表面](sound-effects.md)
 
@@ -90,7 +90,7 @@
 
 | 设计问题 | 文档 |
 |---|---|
-| 从启动到可操作要等哪些内容？哪些世界数据可以缓存或按需加载？ | [游戏底层加载设计](world/loading.md) |
+| 从启动到可操作要等哪些内容？哪些世界数据可以缓存或按需加载？ | [游戏底层加载设计](world/loading.md) · [实测](iterations/2026-12-25-loading.md) |
 | 首版 33 项必做如何验收？11 项选做如何排序？ | [世界活动管理与统一五档调度](world/world-activity.md) |
 | 帧率低时先查什么？怎样验证优化净收益和跨区表现？ | [游戏性能优化与验收流程](../performance/optimization.md) |
 | 进入房屋后哪些室外物体可以剔除？门窗、楼梯和阴影如何处理？ | [室内遮挡与门窗可见性](world/indoor-visibility.md) |

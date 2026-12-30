@@ -328,7 +328,8 @@ func _person(model: PackedScene, path: Array) -> void:
 	sign.text = "!"
 	sign.hide()
 	body.encounter.attach(body, Encounter.Kind.HUMAN, 1.22)
-	body.lod.attach(body, ["patrol", path])
+	preload("res://scripts/activity/runtime.gd").attach_actor(
+			body, body.lod, ["patrol", path], &"guard")
 	body.brain = Brain.attach(body, RESIDENT_TREE, self)
 	var person := {"body": body, "anim": null, "bow": model == BOW, "path": path, "index": 1, "sign": sign,
 			"contact": null, "shown_health": 0, "shift": people.size(), "duty": &"patrol",

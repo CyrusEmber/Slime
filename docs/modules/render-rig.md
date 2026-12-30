@@ -59,22 +59,22 @@ owner_files:
 
 # Render rig (lighting, sky, post-process, camera presets)
 
-## 1. One-line role
-
-Controls how the frame looks: sunset key light, sky + clouds, Environment settings, fullscreen grade, and all fixed-camera presets.
+[日照与天气](#2-entry-and-interface) · [画质与阴影](#lighting-and-quality-settings) · [反射](#reflections-and-wet-surfaces) · [参数](#4-tunables-dataenvironmentrendertres) · [验证](#5-how-to-verify)
 
 ## 2. Entry and interface
 
 The [vegetation fire shader](islet-environment.md#vegetation-contact) samples the wind published by `weather_wind.gd` at each flame. Gusts bend the visible tips. Ignition and spread still require direct contact.
 
-- F5 begins at 18:00 except for the [mainland nest](../design/world/opening.md#大陆生成与验收) at 17:40. At 1× each unpaused simulation second advances one island minute. Fog and Crest follow the same clock.
-- F3 → **Time** sets the live minute from 00:00 to 23:59. **Pause / Resume** and 1×, 5×, 15×, 60× or 240× affect only daylight. Scrubbing works while paused. Closing F3 keeps the settings for the run. Weather **Hold** is independent. Replay locks these controls and displays the minute sampled on each recorded step, including jumps and pauses. Stop returns to the live clock. Run `./verify.ps1 weather_timeline island_lighting`.
-- Fixed shots default to 18:00. Set `SLIME_DAY_HOUR` in [0, 24) for a fixed fractional hour in `tools/shoot.gd`. See `hour` in weather.json. Weather warmup does not advance this clock.
-- The generator selects `data/environment/render.tres#weather` and passes the chosen profile to `islet_sunset.gd`. `sunset` selects clear weather at the current hour. `rainy` overrides the overcast lighting, fog and rain settings.
-- F5 starts from `data/environment/render.tres#weather`. Auto chooses from `data/environment/render.tres#weather_routes` on the first simulation step. Each phase blends for `blend` seconds, stays for a random duration in `stay`, then picks a weighted successor from `next`. Optional `air` fields override a matching preset or the clear profile. F3 → **Weather…** shows the sequence seed. Set `island.weather_seed_override` before setup to reproduce the sequence. With no override the schedule draws a fresh seed independently of weather effects and terrain.
-- The F3 main **Weather** row shows the phase and shares **Auto**, **Manual** and **Hold** with **Weather…**. Replay locks the row. **Rain / Clear** checks current rainfall before selecting the opposite preset. It takes manual control, as do **Now**, **Blend** and individual atmospheric edits. **Hold** freezes the schedule and weather, leaving gameplay and daylight running. A take includes the pending transition, deadline, random state and mode edits. The PCG entry starts with automatic changes disabled. Fixed captures never consume schedule choices.
-- **Record** captures an in-memory weather take with camera poses and FOV, timed edits, starting deposits, impact history, pending thunder and exposure of live receivers. Press **Stop recording** then **Replay** on the same island. The limit is 18,000 physics steps. The weather and camera replay while gameplay, fire and water simulation continue. Stop restores the original camera. Full game pause stops both clocks.
-- **Strike** targets the sea plane 85 m ahead of the camera. A bolt, cloud pulse and lighting change share one event. Thunder waits for the distance at the strike divided by 343 m/s. **Reduce flash** scales the light pulse to 16% and preserves the event and sound times. Enable it before replaying a take to cap recorded flashes.
+| 控制 | 生效范围 |
+|---|---|
+| F3 时间 | 默认黄昏，例外见[大陆开场](../design/world/opening.md#大陆生成与验收)。标准速度每模拟秒走一分钟。暂停与倍率只影响日照，雾与 Crest 跟随。回放按记录锁定，停止后恢复。 |
+| 自动天气 | `weather_routes` 按 `blend` 过渡、`stay` 随机停留，再按 `next` 权重选下一段。`air` 覆盖匹配预设或晴天。初始化前设置 `island.weather_seed_override` 可复现，序列独立于地形和粒子。PCG 默认关闭，固定拍摄不消耗序列。 |
+| 手动与保持 | 切天气、立即应用、混合或编辑大气进入手动。Hold 只冻结天气和调度。完整暂停才停止两个时钟。 |
+| 录制与回放 | 同岛内存录制上限 18,000 物理步。保存机位、视野、编辑、沉积、撞击、雷声、暴露、过渡、截止时间与随机状态。回放不停止游玩、火和水，停止后还原相机。 |
+| 雷电 | 闪电、云闪和光照同一事件，雷声按触发距离除以 343 米/秒延迟。回放前开启减闪可把光脉冲限制到 16%，保留事件和声音时间。 |
+
+`./verify.ps1 weather_timeline island_lighting` 检查时钟。定帧用 `tools/shoot.gd` 的 `SLIME_DAY_HOUR`（[0, 24)），预热不推进日照。
+
 - Set `SLIME_WEATHER` to a key from `data/environment/render.tres#conditions` when running `tools/shoot.gd`. Optional `SLIME_WEATHER_INPUTS` is a JSON object of channel overrides. Include `wetness` or `cover` in [0, 1] to set a starting surface value. `SLIME_WEATHER_SEED` initializes the weather sequence and particle fields before the scene starts. `SLIME_WEATHER_TIME=0` captures onset. An unspecified time samples sunset at zero and other conditions at 4 s. The tool advances once before warmup, writes the start and sample to `weather.json` and retains the preset field in `shots.json`.
 - `tools/measure_islet.py --roi SHOT X0 Y0 X1 Y1` adds mean luma for a rectangle with exclusive right and bottom edges. Hold the rectangle and camera fixed across wetness captures.
 - The capture tool reads the presets in `data/environment/render.tres#camera.shots` through the islet scene. Keep preset transforms fixed between rounds in the same review.
@@ -130,20 +130,9 @@ The [vegetation fire shader](islet-environment.md#vegetation-contact) samples th
 
 ## 4. Tunables (data/environment/render.tres)
 
-| Configuration key | Effect |
-|---|---|
-| `data/environment/render.tres#sunset.elevation_deg`, `data/environment/render.tres#sunset.azimuth_deg` | Default sun orientation in degrees. Binding the eclipsed sun overrides elevation and a nonzero west axis overrides azimuth. |
-| `data/environment/render.tres#sunset.key_energy`, `data/environment/render.tres#sunset.key_color` | Direct light intensity and tint |
-| `data/environment/render.tres#sunset.sun_angular_deg`, `data/environment/render.tres#sunset.shadow_blur` | Shadow softness. The visible disc keeps its 11.8° diameter. |
-| `data/environment/render.tres#sunset.fill_color`, `data/environment/render.tres#sunset.fill_energy`, `data/environment/render.tres#sunset.fill_sky_share` | Ambient light and sky contribution in shadow |
-| `data/environment/render.tres#sunset.white_point`, `data/environment/render.tres#sunset.exposure` | Filmic highlight response and exposure |
-| `data/environment/render.tres#sunset.glow_threshold`, `data/environment/render.tres#sunset.glow_intensity` | Glow onset and intensity |
-| `data/environment/render.tres#sunset.saturation`, `data/environment/render.tres#sunset.contrast` | Environment colour adjustment |
-| `data/environment/render.tres#rainy.rain_intensity` | Rainy preset intensity. Fog and cloud values can be edited separately |
-| `data/environment/render.tres#conditions` | Fractions for rain, snow, fog, cloud and gust. Temperature in °C. Mean wind in m/s, shown in km/h. Heading in degrees from +X toward +Z. Lightning in events per minute |
-| `data/environment/environment.tres#water.rain.streak_speed` | Vertical rain speed multiplier. Zero stops descent. Wind drift, snow speed and surface impact timing remain independent |
-| `data/environment/render.tres#camera.pitch_deg`, `data/environment/render.tres#camera.distance_m`, `data/environment/render.tres#camera.fov_deg` | Camera pitch, distance and field of view |
-| `data/environment/render.tres#camera.follow_rate` | Response speed of the playable follow camera |
+[render.tres](../../data/environment/render.tres) 按组编辑。`sunset` 管太阳、补光、曝光和调色。日蚀绑定覆盖仰角，非零西轴覆盖方位角。`sun_angular_deg` 与 `shadow_blur` 只调阴影，日盘仍为 11.8°。`camera` 管固定视图和跟随基值，单个镜头可覆盖俯仰与距离。
+
+`weather` 选初始配置，`rainy.rain_intensity` 独立于云雾。`conditions` 中雨雪雾云与阵风用比例，温度用 °C，平均风速存 m/s、显示 km/h，方向从 +X 转向 +Z，闪电用次/分。[环境资源](../../data/environment/environment.tres) 的 `water.rain.streak_speed` 只缩放雨滴下降，归零不停止风漂、降雪或表面撞击。
 
 ## 5. How to verify
 

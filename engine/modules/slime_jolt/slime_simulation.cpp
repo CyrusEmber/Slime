@@ -115,6 +115,23 @@ PackedFloat64Array SlimeActivityQuery::weather_deposit(const Dictionary &air, do
 	return { wet, snow, liquid_only, absorbed };
 }
 
+// Each move observes the preceding commits, including prey removed in this tick.
+// Read the two original dictionaries in place. No per-frame roster or position copy.
+bool SlimeActivityQuery::overlaps_clearance(Vector3 at, Vector3 current, bool allow_exit, const Dictionary &locations, const Dictionary &clearance) const {
+	for (const KeyValue<Variant, Variant> &entry : locations) {
+		const Variant *gap_limit = clearance.getptr(entry.key);
+		if (!gap_limit || double(*gap_limit) <= 0.0) {
+			continue;
+		}
+		const Vector3 other = entry.value;
+		const double gap = at.distance_to(other);
+		if (gap < double(*gap_limit) && (!allow_exit || gap <= current.distance_to(other))) {
+			return true;
+		}
+	}
+	return false;
+}
+
 PackedFloat64Array SlimeActivityQuery::animal_steer(Vector3 offset, double heading, double speed, double turn_speed, double pace, double acceleration, double turn_rate, double delta, double ramp) const {
 	const double distance = Vector2(offset.x, offset.z).length();
 	if (distance > 0.0001) {
@@ -140,6 +157,48 @@ PackedFloat64Array SlimeActivityQuery::animal_steer(Vector3 offset, double headi
 	speed = Math::move_toward(speed, MIN(pace, Math::sqrt(2.0 * acceleration * distance)), acceleration * delta);
 	const Vector3 step = Vector3(Math::sin(heading), 0, Math::cos(heading)) * real_t(MIN(distance, speed * delta));
 	return { heading, speed, turn_speed, double(step.x), double(step.z) };
+}
+
+// CrestContacts handles new registrations. Validate the complete socket range
+// before touching any request, including when a recycled low ID matches.
+bool SlimeActivityQuery::pickup_hulls(RigidBody3D *body, Transform3D pose, Vector3 size, const Array &inputs, int base, const Dictionary &requests, Dictionary hulls) const {
+	if (!body || !body->is_inside_tree() || base < 0 || inputs.size() > INT32_MAX - base) {
+		return false;
+	}
+	const int64_t owner = body->get_instance_id();
+	const int key = owner & 0x7fffffff;
+	for (int i = 0; i < inputs.size(); ++i) {
+		const Variant *entry = requests.getptr(Vector2i(key, base + i));
+		if (!entry || int64_t(Dictionary(*entry).get(SNAME("body"), 0)) != owner) {
+			return false;
+		}
+	}
+	const int64_t frame = Engine::get_singleton()->get_process_frames();
+	const Vector3 linear = body->get_linear_velocity();
+	const Vector3 angular = body->get_angular_velocity();
+	const Vector3 origin = body->get_global_position();
+	for (int i = 0; i < inputs.size(); ++i) {
+		const Dictionary input = inputs[i];
+		const Dictionary transform = input[SNAME("transform")];
+		const Dictionary p = transform[SNAME("position")];
+		const Dictionary settings = input[SNAME("settings")];
+		// Same Boats_Probes conversion and operation order as submit_body.
+		const Vector3 socket(double(p[SNAME("x")]) / 5.0, double(p[SNAME("y")]), -double(p[SNAME("z")]) / 12.0);
+		const Vector3 position = pose.origin + pose.basis.xform(socket * size);
+		const double radius = double(settings[SNAME("_Radius")]) * size.x / 5.0;
+		const Vector2i id(key, base + i);
+		Dictionary request = *requests.getptr(id);
+		request[SNAME("position")] = Vector2(position.x, position.z);
+		request[SNAME("width")] = radius;
+		request[SNAME("frame")] = frame;
+		Dictionary sphere = settings.duplicate();
+		sphere[SNAME("query_id")] = id;
+		sphere[SNAME("position")] = position;
+		sphere[SNAME("radius")] = radius;
+		sphere[SNAME("velocity")] = linear + angular.cross(position - origin);
+		hulls[id] = sphere;
+	}
+	return true;
 }
 
 // First registration and readback transitions stay with CrestPreview. Check

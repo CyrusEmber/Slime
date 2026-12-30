@@ -1,0 +1,77 @@
+extends SceneTree
+const Lake := preload("res://scripts/biomes/lake/region.gd")
+const Rules := preload("res://scripts/gen/poi_regions.gd")
+const Provider := preload("res://tests/mainland_provider.gd")
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var lab: Node = load("res://scenes/pcg_test.tscn").instantiate()
+	var env: Dictionary = preload("res://data/environment/environment.tres").to_row()
+	lab._island_scale = 2.0
+	lab._stretch = Vector2(env.west.stretch[0], env.west.stretch[1])
+	var plan := Rules.new()
+	if not plan.read_file(Rules.WORLD):
+		quit(1)
+		return
+	var data := plan.draft()
+	data.valley.terrain_seed = 2485
+	data.valley.mode = "mainland"
+	if not plan.parse(data):
+		quit(1)
+		return
+	plan.valley.mainland.provider = Provider
+	plan.capital_island = lab.is_pcg_entry()
+	if not lab.generate_plan(plan, 0.0):
+		quit(1)
+		return
+	var survey := Lake.Survey.new()
+	var result := survey.resolve(survey.sample(plan))
+	var fish: Array = result.records.filter(func(r): return r.species == "koi")
+	var center: Vector3 = fish[0].transform.origin
+	center.y = fish[0].surface
+	var targets := [{"id": 17, "pos": center, "speed": 0.0, "splash": false, "form": "water",
+			"bottom": center.y - 0.5, "rising": false, "mass": 0.9}]
+	var meals := [[center], []]
+	var clear := func(_a, _b): return true
+	for records in [[fish[0]], result.records]:
+		var serial := Lake.new()
+		var native := Lake.new()
+		for lake: Lake in [serial, native]:
+			root.add_child(lake)
+			lake.build({"records": records}, lake)
+		# Use the same live rigs, shell collision and region code in both arms.
+		# Retire the reference rows before the very first tick.
+		serial._release_koi()
+		if not native._koi or native._members.is_empty():
+			quit(1)
+			return
+		var times := [[], []]
+		var events := [0, 0]
+		for block in 17:
+			for arm in [block % 2, 1 - block % 2]:
+				var lake: Lake = [serial, native][arm]
+				var count := 0
+				var start := Time.get_ticks_usec()
+				for tick in 720:
+					targets[0].splash = tick == 90
+					count += lake.advance(1.0 / 60, targets, meals[int(tick >= 240)], clear).size()
+				var elapsed := Time.get_ticks_usec() - start
+				events[arm] += count
+				if block:
+					times[arm].append(elapsed)
+			if events[0] != events[1]:
+				quit(1)
+				return
+			for i in native.actors.size():
+				var x := serial.actors[i]
+				var y := native.actors[i]
+				if x.pos != y.pos or x.action != y.action or not is_equal_approx(x.phase, y.phase):
+					quit(1)
+					return
+		print("KOI n=", native.actors.size(), " fish=", native._members.size(), " events=", events, " us/720=", times)
+		serial.free()
+		native.free()
+	lab.free()
+	quit(0)

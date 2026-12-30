@@ -122,9 +122,14 @@ func _run() -> void:
 			"route_revision": FileAccess.get_sha256(get_script().resource_path),
 			"msaa": root.msaa_3d, "scale": root.scaling_3d_scale, "rate": Engine.physics_ticks_per_second,
 			"shadows": island.find_child("Shadows", true, false).selected, "version": Engine.get_version_info().string}
+	var physics := preload("res://tools/profile_spawn.gd").new() if "--timed-steps" in args else null
+	if physics:
+		physics.connect_steps(self)
 	_previous = Time.get_ticks_usec()
 	RenderingServer.frame_post_draw.connect(_record)
 	var complete := await _traverse()
+	if physics:
+		physics.disconnect_steps(self)
 	_check(settings.profile_version == island.activity.version and not graphics.policy.automatic
 			and root.msaa_3d == settings.msaa and is_equal_approx(root.scaling_3d_scale, settings.scale),
 			"stable quality and activity configuration")
@@ -142,6 +147,9 @@ func _run() -> void:
 	if passed and memory:
 		await _repeat_visits()
 	elif passed:
+		if physics:
+			_check(not physics._steps.is_empty(), "physics intervals")
+			physics.print_steps()
 		settings["frames"] = _samples.size()
 		settings["protocol"] = 2
 		settings["capture"] = not _directory.is_empty()

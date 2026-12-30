@@ -41,7 +41,7 @@ func _straight_route(rate: int) -> bool:
 func _meadow() -> void:
 	var recipes: Dictionary = preload("res://data/world/catalog.tres").meadow_recipes()
 	var dt := 1.0 / 60.0
-	for species in ["fawn", "red_squirrel", "hen", "hedgehog", "raccoon", "tortoise"]:
+	for species in ["sika_deer", "red_squirrel", "hen", "hedgehog", "raccoon", "tortoise"]:
 		var animal := Animal.new()
 		root.add_child(animal)
 		animal.settle(species, recipes, Vector3.ZERO, 4.0, func(_at, _radius): return 0.0)

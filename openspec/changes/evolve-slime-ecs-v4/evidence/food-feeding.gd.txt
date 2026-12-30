@@ -1,0 +1,92 @@
+extends SceneTree
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	seed(2485)
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	var island := entry.get_node("Islet")
+	island.weather_seed_override = 2485
+	root.add_child(entry)
+	current_scene = entry
+	for i in 36:
+		await physics_frame
+	var player: Node3D = island.course.player_state
+	var bag: Node3D = island.course.resources
+	var lake: Node3D = island.valley_region.biomes.lake
+	var fish: RefCounted = lake.actors.filter(func(a): return a.species == "koi")[0]
+	var origin: Vector3 = fish.origin
+	origin.y = fish.site.surface
+	var berry: RigidBody3D
+	for candidate in bag.loose:
+		if candidate.kind == "berry" and not candidate.collect_only and bag.can_take_loose(candidate):
+			berry = candidate
+			break
+	if not berry:
+		push_error("Missing generated berry")
+		quit(1)
+		return
+	var key: String = berry.object_key
+	player.spawn("primitive", berry.global_position + Vector3.UP * 0.6)
+	await physics_frame
+	if not bag.collect_item(berry):
+		push_error("Pickup failed")
+		quit(1)
+		return
+	player.water_learned = true
+	player.spawn("water", origin + Vector3(0, 0.4, 2.35))
+	var camera := root.get_camera_3d()
+	camera.set_process(false)
+	camera.set_physics_process(false)
+	camera.look_at_from_position(origin + Vector3(0,2.7,2.7),origin,Vector3.UP)
+	island.weather.set_review_hour(14.0)
+	var view := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	var timer := preload("res://tools/profile_spawn.gd").new()
+	var warm := Engine.get_physics_frames()
+	for frame in 90:
+		await RenderingServer.frame_post_draw
+	while Engine.get_physics_frames() - warm < 105:
+		await RenderingServer.frame_post_draw
+	var env := {"size": str(root.size), "scale": root.scaling_3d_scale, "msaa":root.msaa_3d,
+			"gpu":RenderingServer.get_video_adapter_name(), "rate":Engine.physics_ticks_per_second,
+			"fov":root.get_camera_3d().fov, "berry":key, "player":str(player.body.body_center()),
+			"origin":str(origin), "shot":str(bag.release_preview()), "local":bag.local_food, "actors":lake.actors.size(), "loose":bag.loose.size()}
+	if not lake._koi or lake._koi != island.activity.entities or not lake.sensor_species.is_empty() or not bag.release_last():
+		push_error("Live feed prerequisites")
+		quit(1)
+		return
+	var samples := PackedFloat64Array()
+	var gpu := PackedFloat64Array()
+	var fed := 0
+	var start: float = fish.clock
+	var tick := Engine.get_physics_frames()
+	timer.connect_steps(self)
+	var prev := Time.get_ticks_usec()
+	for sample in 240:
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		samples.append((now-prev)*0.001)
+		prev = now
+		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
+		fed += int(fish.action == "feed")
+	timer.disconnect_steps(self)
+	var ticks := Engine.get_physics_frames()-tick
+	if ticks < 100 or not is_equal_approx(fish.clock-start, ticks/60.0) or ticks != timer._steps.size() or fed == 0:
+		push_error("Work mismatch " + str([ticks, (fish.clock-start)*60.0, timer._steps.size(), fed, env, berry.global_position-origin]))
+		quit(1)
+		return
+	env["ticks"] = ticks
+	env["feed_frames"] = fed
+	print("LAKE ",JSON.stringify(env))
+	timer.print_steps()
+	for i in [0,120]:
+		print("FRAMES_MS ",JSON.stringify(Array(samples.slice(i,i+120))))
+		print("GPU_MS ",JSON.stringify(Array(gpu.slice(i,i+120))))
+	await process_frame
+	unload_current_scene()
+	for i in 5:
+		await process_frame
+	quit(0)

@@ -1,0 +1,16 @@
+--- a/candidate.gd
++++ b/candidate.gd
+@@ -94,7 +94,7 @@ func settle(species: String, recipes: Dictionary, home: Vector3, roam_range: flo
+ 
+ func _init_species(species: String, recipes: Dictionary, placement: int) -> void:
+ 	lod.prefer_near = true
+-	lod.use_ecs_phase = true
++	lod.use_ecs_phase = false
+ 	name = species
+ 	var recipe: Dictionary = recipes[species]
+ 	_recipe = recipe
+@@ -615,3 +615,4 @@ func _landing(step: Vector3) -> Vector3:
+ 	if next.distance_to(_home) > _range * 1.9 or _crowded(next) or not _clear(next):
+ 		return Vector3.INF
+ 	return next
++

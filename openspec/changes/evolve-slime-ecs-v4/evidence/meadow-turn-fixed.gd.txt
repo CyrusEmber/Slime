@@ -1,0 +1,97 @@
+extends "res://tools/profile_ai_lod.gd"
+
+var _cost := {}
+var _clock := 0
+var _active := false
+
+func _time_owner(key: String) -> void:
+	if _active:
+		_cost[key].append(Time.get_ticks_usec() - _clock)
+
+func _attach(owners: Dictionary) -> void:
+	var nodes := root.find_children("*", "Node", true, false).filter(
+			func(node): return node.is_physics_processing())
+	nodes.sort_custom(func(a, b):
+		if a.process_physics_priority == b.process_physics_priority:
+			return b.is_greater_than(a)
+		return a.process_physics_priority < b.process_physics_priority)
+	var priority := -20000
+	for node in nodes:
+		priority += 3
+		node.process_physics_priority = priority
+		if owners.has(node):
+			var key: String = owners[node]
+			_cost[key] = []
+			_marker(priority - 1, func(): _clock = Time.get_ticks_usec())
+			_marker(priority + 1, _time_owner.bind(key))
+
+func _use_meadow() -> bool:
+	var animal: GDScript = preload("res://scripts/ai/meadow_animal.gd")
+	var path := OS.get_environment("SLIME_TEST_MEADOW_FILE")
+	var code := FileAccess.get_file_as_string(path)
+	var arm := OS.get_environment("SLIME_TEST_MEADOW_ARM")
+	if code.is_empty() or (arm == "B") != code.contains("_pending_turn"):
+		push_error("Unexpected action control")
+		return false
+	animal.source_code = code
+	if animal.reload() != OK:
+		push_error("Action script reload failed")
+		return false
+	var methods := animal.get_script_method_list().map(func(m): return m.name)
+	if ("_take_turn" in methods) != (arm == "B"):
+		push_error("Mismatched action script")
+		return false
+	print("MEADOW_SCRIPT ",arm)
+	return true
+
+
+func _run() -> void:
+	if not _use_meadow():
+		quit(1)
+		return
+	seed(2485)
+	var entry := Entry.instantiate()
+	var island := entry.get_node("Islet")
+	island.weather_seed_override = 5821
+	root.add_child(entry)
+	current_scene = entry
+	var family: Node = island.course.colony
+	var wild: Node = island.valley_region.wildlife
+	var animals: Array = family.foraging.animals.values()
+	for group in wild.ranges.values():
+		animals.append_array(group.animals.values())
+	_attach({wild:"wild",family:"home"})
+	if _cost.size()!=2 or animals.is_empty() or Engine.physics_ticks_per_second != 60:
+		quit(1)
+		return
+	var arm := OS.get_environment("SLIME_TEST_MEADOW_ARM")
+	for warm in 90:
+		await physics_frame
+	for animal in animals:
+		var lod = animal.lod
+		if lod._binding == null or lod._clock_output != null or not lod._runtime.entities.has_component(lod._binding.entity, &"actor_phase"):
+			push_error("Unbound meadow phase")
+			quit(1)
+			return
+	var trial := "--trial" in OS.get_cmdline_user_args()
+	for block in (3 if trial else 96):
+		for values in _cost.values():
+			values.clear()
+		var tick := Engine.get_physics_frames()
+		_active = true
+		for sample in 16:
+			await physics_frame
+		_active = false
+		var states := []
+		var close := 0
+		for animal in animals:
+			if animal.lod.last_tick >= tick:
+				states.append([animal.position,animal.ai.current,animal._rng.state,animal.lod.level,animal.lod.last_tick,animal.lod.decisions,animal.lod.pose_due,animal.lod.pose_delta])
+				close += int(animal.lod.near)
+		if Engine.get_physics_frames()-tick != 16 or _cost.home.size()!=16 or _cost.wild.size()!=16 or states.is_empty():
+			quit(1)
+			return
+		print("FIXED ",JSON.stringify([block,arm,tick,states.size(),close,hash(states),_cost.home,_cost.wild]))
+	entry.free()
+	print("PASS_FIXED=true")
+	quit(0)

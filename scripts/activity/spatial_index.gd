@@ -18,24 +18,33 @@ var members: Array[Node3D] = []
 var revision := 0
 var migrations := 0
 var swaps := 0
+var _entities: SlimeECS
 var _size: float
 var _slots: Dictionary[int, int] = {}
 var _cells: Dictionary[Vector2i, Dictionary] = {}
 var _free: Array[int] = []
 
 
-func _init(cell_size: float) -> void:
+func _init(cell_size: float, entities: SlimeECS = null) -> void:
 	_size = cell_size
+	_entities = entities
 
 
 func cell(at: Vector3) -> Vector2i:
 	return Vector2i(floori(at.x / _size), floori(at.z / _size))
 
 
-func insert(node: Node3D, at: Vector3, radius: float) -> int:
-	var id: int = _free.pop_back() if not _free.is_empty() else handles.size()
-	_generation += 1
-	var handle := (_generation << 32) | id
+func insert(node: Node3D, at: Vector3, radius: float, entity := 0) -> int:
+	var handle := entity
+	if _entities:
+		if not _entities.alive(handle) or _slots.has(handle):
+			return 0
+	else:
+		if entity:
+			return 0
+		var id: int = _free.pop_back() if not _free.is_empty() else handles.size()
+		_generation += 1
+		handle = (_generation << 32) | id
 	_slots[handle] = handles.size()
 	handles.append(handle)
 	members.append(node)
@@ -86,7 +95,8 @@ func remove(handle: int) -> void:
 		return
 	_unlink(cell(positions[row]), handle)
 	_slots.erase(handle)
-	_free.append(handle & 0xffffffff)
+	if not _entities:
+		_free.append(handle & 0xffffffff)
 	var last := handles.size() - 1
 	if row != last:
 		handles[row] = handles[last]

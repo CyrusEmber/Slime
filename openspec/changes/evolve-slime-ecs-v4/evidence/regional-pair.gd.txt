@@ -1,0 +1,195 @@
+extends "res://tests/test_biome_wetland.gd"
+
+const Forest := preload("res://scripts/biomes/forest/region.gd")
+const Valley := preload("res://scripts/pcg/valley_biomes.gd")
+const Schedule := preload("res://scripts/activity/schedule.gd")
+var live: Node
+var land: Node
+var empty := []
+var thermal: Callable
+
+class Visitor extends TestVisitor:
+	var form_id := "primitive"
+	var water_pulse := 0.0
+
+func _source(script: Script) -> String:
+	return FileAccess.get_file_as_string(script.resource_path).replace("\r","")
+
+func _replace(src: String, start: String, stop: String, value: String) -> String:
+	var a := src.find(start)
+	var b := src.find(stop, a+1)
+	if a < 0 or b <= a:
+		push_error("Missing baseline: "+start)
+		quit(1)
+		return ""
+	return src.left(a)+value+src.substr(b)
+
+func _previous(wet: bool) -> GDScript:
+	var src := _source(Region if wet else Forest)
+	if "--members-only" in OS.get_cmdline_user_args():
+		src = _replace(src,"\tfor encounter in _members:", "\n", "\tfor encounter: Encounter in encounters.values():")
+	elif wet:
+		src = _replace(src,"\tif play and not encounters.is_empty():","\tpreload(", "")
+		var loop := src.substr(src.find("\t\tif encounter.actor.position")).strip_edges(false,true)+"\n"
+		src = _replace(src,"\tif not (_idle and _roster", "\tif coating:\n\t\tcoating.position", "\tfor encounter: Encounter in encounters.values():\n"+loop)
+		src = src.left(src.find("func _advance_encounters"))
+	else:
+		src = _replace(src,"\t_player = player", "\tpreload(", "")
+		src = _replace(src,"\tif _idle and _roster", "\tfor actor in actors:", "")
+	if "--members-only" not in OS.get_cmdline_user_args():
+		src = src.replace("\t\t_idle = false\n","")
+	var code := GDScript.new()
+	code.source_code = src
+	if code.reload() != OK:
+		quit(1)
+	return code
+
+func _senses() -> Array:
+	return [Valley.new(),Valley.new()]
+
+func _trace(region: Node, wet: bool) -> Array:
+	var result := []
+	if wet:
+		result.append([region.coating != null,region._player.load_kg])
+		for e in region.encounters.values():
+			result.append([e.visible,e.actor.transform,e.action,e.elapsed,e.duration,e.cooldown,e.contacts,e.deposits,e._latched,e._resolved,e._aim])
+	else:
+		for a in region.actors:
+			result.append([a.visible,a.transform,a.action,a.elapsed,a.species,a.held != null,a.cargo != null])
+	return result
+
+func _test(wet: bool) -> bool:
+	var name := "wet" if wet else "forest"
+	var current: Script = Region if wet else Forest
+	var shared := "--ranges-only" in OS.get_cmdline_user_args()
+	var members := "--members-only" in OS.get_cmdline_user_args()
+	if shared and members:
+		return false
+	var check := "--check" in OS.get_cmdline_user_args()
+	var expect_empty := not wet and "--empty-forest" in OS.get_cmdline_user_args()
+	if expect_empty and (not live.forest.actors.is_empty() or live.forest._roster):
+		push_error("Expected an empty forest without a roster")
+		return false
+	var scripts := [current if shared else _previous(wet),current]
+	var senses := _senses()
+	var regions := []
+	var spots := {"far":Vector3(4000,0,4000)}
+	for side in 2:
+		var actor := Visitor.new()
+		actor.add_child(actor.body)
+		root.add_child(actor)
+		var r: Node = scripts[side].new()
+		land.add_child(r)
+		regions.append(r)
+		if wet:
+			r.attach_player(actor,actor)
+			r.mount(live.banks,land.world.field.height,func(_a,_b):return true,true)
+			for home in live.banks.homes:
+				if not spots.has(home.species):
+					spots[home.species] = home.transform.origin + Vector3.UP*0.3
+		else:
+			var sense: Node = senses[side]
+			sense.forest.free()
+			sense.forest = live.forest
+			sense._bag = live._bag
+			sense._player = actor
+			r.mount(live.woods.accepted,{},land.wildlife.survey.ground,sense._sense,actor)
+			r.set_physics_process(false)
+			for a in r.actors:
+				if not spots.has(a.species):
+					spots[a.species] = a.position+Vector3.RIGHT*3
+		if expect_empty:
+			if not r.actors.is_empty() or r._roster:
+				push_error("Empty forest registered members")
+				return false
+		elif shared or members or side == 1:
+			if not r._roster or not r._roster.query or r._roster.store != live.wetland._roster.store:
+				push_error("Missing roster "+name)
+				return false
+			r._roster.use_ranges = side == 1 and not members
+		elif r._roster:
+			push_error("Baseline performed candidate registration")
+			return false
+
+	var n: int = regions[1].encounters.size() if wet else regions[1].actors.size()
+	print("SITES ",name," ",spots.keys())
+	if not expect_empty and (n == 0 or spots.size()<2):
+		push_error("Unexpected members "+name)
+		return false
+	print("COUNT ",name," ",n)
+	for label in spots:
+		for side in 2:
+			var visitor: Node = regions[side]._player if wet else senses[side]._player
+			visitor.body.position = spots[label]
+		for pair in (128 if check else 18):
+			var order := "ABBA" if (pair%2==0) != ("--reverse" in OS.get_cmdline_user_args()) else "BAAB"
+			var sums := [0,0]
+			for arm in order:
+				var side := int(arm=="B")
+				var r: Node = regions[side]
+				if check:
+					if wet:
+						r.step(DT,false,false,empty,thermal)
+					else:
+						r._physics_process(DT)
+					continue
+				var start := Time.get_ticks_usec()
+				if wet:
+					for tick in 128:
+						r.step(DT,false,false,empty,thermal)
+				else:
+					for tick in 128:
+						r._physics_process(DT)
+				sums[side] += Time.get_ticks_usec()-start
+			if _trace(regions[0],wet)!=_trace(regions[1],wet):
+				push_error("Divergence "+name+" "+label+" "+str(pair))
+				return false
+			if not check and pair>=2:
+				print("REG ",JSON.stringify([name,label,order,sums]))
+	for r in regions:
+		r.free()
+	for s in senses:
+		s.lake.free()
+		s.meadow.free()
+		s.wetland.free()
+		if wet: s.forest.free()
+		s.free()
+	return true
+
+func _run() -> void:
+	seed(2485)
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	var args := OS.get_cmdline_user_args()
+	var terrain := 76 if "--seed-76" in args else 2485
+	for arg in args:
+		if arg.begins_with("--terrain-seed="):
+			var value := arg.trim_prefix("--terrain-seed=")
+			if not value.is_valid_int() or "--seed-76" in args:
+				quit(1)
+				return
+			terrain = value.to_int()
+	print("TERRAIN ",terrain)
+	if terrain != 2485:
+		var plan := Rules.new()
+		if not plan.read_file(Rules.WORLD):
+			quit(1)
+			return
+		var data := plan.draft()
+		data.valley.terrain_seed = terrain
+		data.valley.mode = "mainland"
+		if not plan.parse(data):
+			quit(1)
+			return
+		entry.get_node("Islet").pcg_plan = plan
+		entry.get_node("Islet").playable = true
+	root.add_child(entry)
+	current_scene = entry
+	land = entry.get_node("Islet").valley_region
+	live = land.biomes
+	thermal = live._temperature
+	if not _test(true) or ("--members-only" not in args and not _test(false)):
+		quit(1)
+		return
+	entry.free()
+	print("REG_DONE")
+	quit(0)

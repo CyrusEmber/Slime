@@ -9,6 +9,8 @@ owner_files:
   - scripts/slime_forms/tree_impacts.gd
   - scripts/gen/phase_one.gd
   - scripts/slime_forms/player.gd
+  - scripts/slime_forms/control_transfer.gd
+  - scripts/slime_forms/colony_motion.gd
   - scripts/slime_forms/form_station.gd
   - scripts/slime_forms/form_station_menu.gd
   - scripts/slime_forms/form_preview.gd
@@ -48,51 +50,24 @@ owner_files:
 
 # Forms and courses
 
+[同化与换形](#learning-forms-in-island-survival) · [渲染与预览](#rendering-and-preview) · [防御](#primitive-guard) · [战斗](#island-water-attacks)
+
+`player.gd` 换形或缩放前检查净空，转交速度与载荷后发出 `form_changed`。相机、[背包](inventory.md)和能量显示订阅它。[SlimeFormTable.tres](../../data/SlimeFormTable.tres) 的 ID 必须唯一。`preset_path` 指向控制、镜头、外观和动作预设。加载时独立复制质量和相对密度，生成前校验配置。食物默认取自成长物品，可由关卡覆盖，环境标签仅作说明。
+
 The survival course creates one [space slime](../design/inventory/space-slime.md) outside the colony. It tracks the current body's center and resets on the player's `spawned` signal. The shader uses a camera-facing quad and simulation time for breathing, glances and blinks. Run `./verify.ps1 space_slime island_playground`. Capture with `python tools/capture.py --fixed-fps 60 --script res://tools/probe_space_slime.gd -- <fresh_label>` on the hidden desktop. Set `SLIME_RECORD_FLIGHT=1` to include 30 fps frames of idle and pursuit.
 
-`player.gd` checks available space before switching forms or resizing. It transfers velocity and load to the new body, then emits `form_changed`. Camera, [inventory](inventory.md) and energy displays bind to that signal. Form profiles validate physics, control and camera settings before spawning.
+## 同行伙伴临时接管
 
-Open [SlimeFormTable.tres](../../data/SlimeFormTable.tres) in the Inspector.
-Expand Forms to edit each embedded `SlimeFormData`. Keep IDs unique. Set
-the body type and point `preset_path` to a JSON preset for controls, camera, appearance
-and motion settings. Each load builds a separate dictionary with the row's
-base mass and relative density. The growth item supplies the food ID unless
-the course overrides it. Environment labels are descriptive only.
+默认沿用同行者原有移动。建世界前设置 `SLIME_ECS_CROWD=mixed` 可接入分级物理，`full` 用于同场景的全身体对照。通过 `colony.request_control(outing.adult)` 请求接管，准备失败时仍由玩家操控原身体。只有 `player.control_changed` 表示已经换手。传入 `null` 归还。相机和体积条跟随当前身体。伙伴只能移动和卸下自己的货物，不能使用原玩家的背包、制作或形态操作。读档后原玩家恢复控制，同行者仍按居民序号取回货物。
+
+运行 `./verify.ps1 colony_control colony_crowd slime_drivers slime_physics_lod slime_crowd` 检查失败、归还、恢复、落点、载荷和混合体积。移除环境变量并重建世界恢复原路径。详见[接管与对照记录](../../openspec/changes/evolve-slime-ecs-v4/audit.md#e--control-handoff)。
 
 ## Learning forms in island survival
 
-Island survival starts at the den in **Primitive**, a neutral translucent soft body.
-Primitive, Water and Fire create a fresh [XPBD player](slime.md) on each form change or resize. Rigid forms keep their rigid controllers. The soft mesh and the cage are scaled together before registration.
-The original den starts with a form station. Move close and press E, point to a form
-or Leave, then press E again. Walking away closes the panel. The backpack core is
-read-only. F3 remains a developer preview and grants no permanent learning.
-
-Read the live recipes from the Station subresource in [den.tres](../../data/gameplay/den.tres).
-Under `form_station`, `recipes[form_id]` supplies the item, volume cost and optional
-`requires` prerequisite. Each recipe consumes one item and enters that form immediately.
-Rebuilding uses the station's `rebuild` volume cost without another item.
-Primitive is free. The final volume must
-exceed the death threshold. The physics step rechecks the body, material and placement
-before spending. The player keeps learned forms through respawn and journal restore.
-The resonance quest still grants its own form. Its rebuild uses the same station.
-
-Hold Ctrl while moving through the gap as Water. Digestion of chia gel separately
-provides temporary water retention and partial squeeze in Primitive. Water enables
-diving, whip, marble and wet processing. Refill in water even with an empty bag.
-Tune costs and station reach in `data/gameplay/den.tres#form_station` and retention in
-`water_evolution`. Run `./verify.ps1 form_station chia_gel water_evolution survival_journal`.
-
-In Water, aim the whip or marble
-at a home companion with exposed oil or flames. The first unobstructed hit
-rinses the film and stops the burn before the next damage tick. A dry companion
-lets shots pass through. Check both attacks with `./verify.ps1 water_combat`.
-
-Fire ignites dry [vegetation](islet-environment.md#vegetation-contact) on body contact at any flame setting. Water wets it and puts out fires even with empty storage. Both water attacks also wet plants along their unobstructed paths. Run `./verify.ps1 vegetation_contact`.
-
-Fire shares water's movement preset. Ice still uses the solid rock preset and
-is only loaded by tests. Phase 1 keeps its three-form rotation.
-Run `./verify.ps1 form_data form_inventory` for definitions, preset isolation,
-inventory limits and [loaded density](../design/slime/volume.md#形态总表与负重).
+- [新档入口](scenes.md#entries-and-presets)和换形机位置分开看。初始为原始形态。原始、水、火在换形或缩放时重建 [XPBD 身体](slime.md)，注册前同步缩放网格与笼体。火复用水的移动预设，冰仅用于测试并复用岩石预设。第一阶段保留三态轮换。
+- 原巢换形机读取 [den.tres](../../data/gameplay/den.tres) 的 `form_station.recipes[form_id]`。首次同化检查前置、物品和体积，立即换形。重建只扣 `rebuild` 体积，原始形态免费。物理步复查身体、材料、净空及扣费后体积高于死亡阈值才提交。复活和读档保留学习记录。共鸣由任务解锁，重建共用换形机。离开即关面板，背包核心只读，F3 预览不解锁。
+- `water_evolution` 管奇亚胶暂时保水和部分挤压。水形态支持下潜、鞭击、水弹和湿加工，空包也能补水。水击首次无遮挡命中可洗去同伴油膜并在下次伤害前灭火，干燥同伴不挡攻击。两种攻击都能润湿沿途植物。火形态接触干燥[植被](islet-environment.md#vegetation-contact)即点燃，水形态空包也能扑灭。
+- 复测 `./verify.ps1 form_station chia_gel water_evolution survival_journal water_combat vegetation_contact`，定义隔离、格数与[负载密度](../design/slime/volume.md#形态总表与负重)用 `./verify.ps1 form_data form_inventory`。
 
 ## Rendering and preview
 
@@ -177,24 +152,18 @@ A zero `control.jump_speed_mps` disables takeoff.
 
 ## Primitive guard
 
-Primitive [impact feedback](../design/visual-effects.md) tracks the newest confirmed contact on a fixed patch of XPBD surface vertices. Its mean radius relative to the resting radius estimates compression. Radial speed drives a second spray on outward rebound. Guard blocks never spray. Pounce stretch uses actual reverse velocity along the hit normal. Loaded mass and resting radius scale the 0.40 s skin response by 0.76–1.24. Damage resizes rebind the patch with fresh velocity history. Spawn and form changes clear it. Detached drops move independently in world space for up to 0.36 s after release. These visual responses never feed back into the solver, damage, or hit stop.
+[受击表现](../design/visual-effects.md)只读最近确认接触的 XPBD 顶点片。平均半径估算压缩，径向回弹触发二次飞溅，防御不飞溅。扑击按离地蓄力和接触法向实际反向速度计算，擦碰受法向能量限制。负载质量与静止半径缩放皮肤响应。伤害重建时重绑并清速度历史，出生、换形时清空。离体液滴独立运动，视觉效果不反向修改求解、伤害或顿帧。
 
-Pounces retain the charge fraction at takeoff. From tap to full charge, the skin and spray durations scale continuously from 59% to 100% and the first spray grows from 5 to 15 beads. Normal collision energy limits the squeeze and spray size on glancing hits. The hit signal still carries physical damage.
+防御时脸朝攻击者，移动方向不变。以压缩后表面的实际接触为准，反弹棍棒从接触姿态反向。防御取消蓄跳并阻止新跳跃和扑击。蓄力 0.12 秒后，在命中前 0.10 秒至命中后 0.08 秒松开可抵消一次，0.45 秒达到最大反击。过早松开暴露身体，持续按住只结算一次减伤 60%。
 
-While guarding, Primitive turns its face toward the winding-up attacker without redirecting movement. The lower half braces over 0.20 s. Actual contact drives a brief whole-body compression and recovery. A reflected club reverses from its sampled contact pose. Check the facing, surface height and weapon motion with `./verify.ps1 primitive_guard`.
-
-Hold the middle mouse button in Primitive to lower the body and reduce enemy attack damage by 60%. Guarding cancels jump preparation and blocks new jumps and pounces. After 0.12 s of charge, release up to 0.10 s before or 0.08 s after actual contact to negate one hit. Counter strength reaches its maximum at 0.45 s. Early release outside the window leaves the body exposed. Holding through the window commits reduced damage once. The compressed soft surface still determines club and arrow contact.
-
-A successful release pushes the player away, repels a melee attacker or reverses the arrow along its incoming path. Arrow counters use half the camera kick of a melee counter at equal charge, directed along the return flight without hit stop. A returned arrow stops at the first wall or active resident and deals one point on contact. Falls, fire and oil use their usual damage paths. Menus, split preview, respawn and leaving Primitive cancel the guard. Damage resizing preserves a held guard. Check with `./verify.ps1 primitive_guard guard_contact pounce camera_shake`.
+反击推开自身和近战敌人，箭矢沿入射路径反向并在第一面墙或首名有效居民处停止，命中扣 1 点。箭矢震动沿返程方向、强度为同蓄力近战的一半，无顿帧。摔落、火和油走各自伤害路径。菜单、分裂预览、重生或换形取消防御，受伤缩放保留。运行 `./verify.ps1 primitive_guard guard_contact pounce camera_shake`。
 
 ## Island water attacks
 
-Primitive shares the island RMB binding. Tap for a short pounce or hold and release for a longer low jump. During the first 0.55 s, the soft body's forward extent approximates its contact radius. An unobstructed impact on a practice cap or active outpost resident counts once per target. Closing speeds below 1 m/s deal no damage. Above that threshold, damage equals normal collision energy (0.5 × effective mass × closing speed squared) divided by 3.5 joules per HP and multiplied by the [volume-dependent pounce damage factor](../design/slime/movement.md#原始形态的扑击与防御). Damage and recoil share the same effective mass. For horizontal hits this is the product of the two masses divided by their sum. Targets retain fractional HP and display it to two decimal places. Pounces apply no water effects. Check with `./verify.ps1 pounce outpost guard_contact`.
+**扑击。** [起跳](slime.md#jump-and-pounce)后 0.55 秒内用身体前缘估计触及范围。无遮挡才命中，每目标一次。法向相对接近速度低于 1 米/秒无伤害。法向动能按每点 3.5 焦耳换算，再乘[体积倍率](../design/slime/movement.md#原始形态的扑击与防御)。伤害与反冲共用有效质量，水平接触取约化质量。生命保留小数，显示两位。扑空保留轨迹，无水效果。
 
 Standing residents and upright caps block Primitive even while walking. Each attack area carries a solid at 90% scale on a separate collision layer. The solid switches off when the target falls and returns on recovery. Pounce damage uses relative closing speed along the contact normal. Both bodies exchange an impulse with restitution 0.65 using the loaded player mass and a 5 kg resident or 4 kg cap. The ground supports the target vertically. Its horizontal velocity decays at 4 m/s² and stops at world obstacles. Residents resume navigation after sliding. Caps return to their anchor after at least one second. A miss retains the original jump trajectory.
 
+**水击。** `water_combat.gd` 采样世界与目标，`water_attack_view.gd` 画特效和瞄准环。鞭根从中心到形变底面四分之一处起算，每次挥击每靶只算一次。瞄准与水弹共用中心上方 6 厘米视线，发射后独立运行至碰撞或超距。菜单和分裂预览阻止新攻击。调 `data/gameplay/combat.tres#water_combat`，运行 `./verify.ps1 water_combat phase_three island_cycle pounce outpost guard_contact`。
+
 On the survival course, water attacks also affect residents inside the gate. Stagger one and use E near the campfire to learn resonance. At the den E consumes one clay and unlocks Resonance at the home station. E beside the sealed pod collects one sunberry in that form. If all clay was used, learning the plans or attempting to craft without clay restores one at the shore. Clay in the storage sac still counts. A pod berry carries delivery credit into pulp and mash, cleared once when brought home. Run `./verify.ps1 phase_three_loop outpost` for the route and boundary checks.
-
-Press F5 and face the spotted practice caps to the left of the gap. While in water form, turn the camera horizontally and click LMB to sweep or RMB to send a water marble. Menus and split previews block new attacks while play continues.
-
-`water_combat.gd` samples the attack path against the world and practice caps. The whip starts a quarter of the way from the center to the deformed underside. It counts each cap once per swing. The aim ring and marbles share a sight line 6 cm above the center. Marbles travel independently until contact or range expiry. `water_attack_view.gd` draws the water effects and projected aim ring. Tune the row and timing under `data/gameplay/combat.tres#water_combat`. Run `./verify.ps1 water_combat phase_three island_cycle`.

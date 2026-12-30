@@ -8,7 +8,7 @@ uniform float snow_retention = 0.0;
 uniform float snow_slope = 90.0;
 uniform float wind_response = 0.0;
 uniform float wind_stiffness = 0.5;
-#ifdef FIXED_HARVEST
+#ifdef FIXED_SURFACE
 const float weather_submerged = 0.0;
 const vec4 receiver_weather = vec4(-1.0);
 #else

@@ -30,7 +30,8 @@ class Worker extends "res://scripts/slime_forms/impact_target.gd":
 	var home: Vector3
 	var seat: Vector3
 	var night: NightRoute
-	var bed_arrival: Transform3D
+	# Also marks the bedside anchor after reaching the end of the night route.
+	var committed := Transform3D(Basis.IDENTITY, Vector3.INF)
 	var focus: Vector3
 	var facing := 0.0
 	var chat := 0.0
@@ -70,6 +71,7 @@ var _housing := preload("res://scripts/ai/settlement_housing.gd").new()
 var _navigation_folder := ""
 var housing_ready := false
 var reuse_rest := OS.get_environment("SLIME_WORKER_REST") != "0"
+var reuse_stationary := OS.get_environment("SLIME_WORKER_COMMIT") != "0"
 var _neighbors: Node3D
 var _bag: Node3D
 var _next_pair := 0.0
@@ -118,7 +120,8 @@ func _add_worker(rig: Rig.Worker) -> void:
 	person.name = String(rig.role).capitalize() + str(workers.size())
 	add_child(person)
 	workers.append(person)
-	person.lod.attach(person, [rig.role, rig.frame.origin])
+	preload("res://scripts/activity/runtime.gd").attach_actor(
+			person, person.lod, [rig.role, rig.frame.origin], &"resident")
 	person.rig = rig
 	person.add_to_group(&"surface_walkers")
 	person.position = rig.frame.origin
@@ -346,7 +349,8 @@ func _physics_process(delta: float) -> void:
 		var mode := ActorLOD.Mode.ACTIVE if commuting else ActorLOD.Mode.PAUSABLE
 		var reuse := not p.lod.begin(delta, center, not routine, view, mode)
 		p.rig.pose_interval = p.lod.pose_interval
-		if p.rig.pose_sleeping != p.lod.sleeping:
+		var pose_changed := p.rig.pose_sleeping != p.lod.sleeping
+		if pose_changed:
 			_set_pose_sleeping(p.rig, p.lod.sleeping)
 		if _poses and not p.rig.character:
 			var rank := PosePool.Priority.NEAR - p.lod.visual_level if routine or p.lod.sleeping else PosePool.Priority.CRITICAL
@@ -360,7 +364,7 @@ func _physics_process(delta: float) -> void:
 				# The first motionless step publishes zero velocity and the bed
 				# hitbox. Preserve selection, recoil, wake and external movement.
 				if reuse_rest and routine and p.night.asleep and p.period == &"rest" \
-						and p.walk_velocity == Vector3.ZERO and p.transform == p.bed_arrival:
+						and p.walk_velocity == Vector3.ZERO and p.transform == p.committed:
 					continue
 			elif p.motion.phase == Motion.Phase.IDLE and p.rig.role != &"COURIER" and p.walk_velocity.is_zero_approx():
 				var yaw := p.rotation.y
@@ -390,6 +394,13 @@ func _physics_process(delta: float) -> void:
 		elif p.rig.role == &"COURIER":
 			_daily(delta, p)
 		_move(p, delta, local_center)
+		# Selection and movement still run. Publish the first stopped tick and
+		# refresh the pose after visibility changes, even at the same position.
+		if reuse_stationary and routine and not pose_changed and not p.rig.character \
+				and not p.rig.moving and p.rig.activity == p.ai.current \
+				and p.walk_velocity == Vector3.ZERO and p.position == before and p.transform == p.committed \
+				and p._lying == (p.night != null and p.night.asleep):
+			continue
 		_commit_body(p, before, delta)
 		_pose(p)
 
@@ -469,11 +480,9 @@ func _crosses_player(p: Worker, offset: Vector3, local_center: Vector3) -> bool:
 func _move(p: Worker, delta: float, local_center: Vector3) -> void:
 	if p.night and (p.ai.current == &"rest" or p.night.along > 0):
 		if p.recoil.is_zero_approx():
-			if reuse_rest and p.night.asleep and p.ai.current == &"rest" and p.transform == p.bed_arrival:
+			if reuse_rest and p.night.asleep and p.ai.current == &"rest" and p.transform == p.committed:
 				return
 			p.night.advance(p, delta, p.ai.current == &"rest", 2.5 if p.calling > 0 else 1.38)
-			if p.night.asleep:
-				p.bed_arrival = p.transform
 		return
 	var offset := (p.destination - p.position).slide(Vector3.UP)
 	if offset == Vector3.ZERO and p.motion.phase == Motion.Phase.IDLE and p.rotation.y == p.turn:
@@ -503,6 +512,7 @@ func _move(p: Worker, delta: float, local_center: Vector3) -> void:
 
 func _commit_body(p: Worker, before: Vector3, delta: float) -> void:
 	var rig := p.rig
+	p.committed = p.transform
 	p.walk_velocity = (p.position - before) / delta
 	var distance := p.position.distance_to(before)
 	rig.commit_travel(p.ai.current, distance)

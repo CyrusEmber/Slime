@@ -727,6 +727,9 @@ func _bind_blades() -> void:
 		_library.add_variant("valley_meadow", "beach_sedge",
 				preload("res://assets/shaders/environment/meadow.gdshader"))
 	_meadow_material = _library.get_material("valley_meadow")
+	# Fill depth with nearby opaque blades before masked crowns and the terrain behind them.
+	_meadow_material.render_priority = -3
+	_library.get_material("beach_frond").render_priority = -2
 	_meadow_material.set_shader_parameter("clump_noise", _clumps)
 	_meadow_material.set_shader_parameter("rock_distance", _rock_texture)
 	_meadow_material.set_shader_parameter("rock_bounds", Vector4(Plan.BOUNDS.position.x,

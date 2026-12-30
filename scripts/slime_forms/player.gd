@@ -1,5 +1,7 @@
 extends Node3D
 
+## Only the input destination changes. Body and save identity stay here.
+signal control_changed
 signal form_changed(form_id: String, body: Node3D)
 ## Only a successful transformation, excluding spawn, resize and rebuild.
 signal transformed(form_id: String, at: Vector3)
@@ -8,6 +10,8 @@ signal rebuilding_body(previous: Node3D)
 signal switch_blocked(form_id: String)
 signal spawned(center: Vector3)
 
+const Objects := preload("res://scripts/world/world_object.gd")
+const Runtime := preload("res://scripts/activity/runtime.gd")
 const Profiles := preload("res://scripts/slime_forms/profile.gd")
 ## Keep a finite physics body at the end of the health bar.
 const MIN_BODY_RATIO := 0.05
@@ -17,8 +21,13 @@ const BodyScripts := {
 	"rigid": "res://scripts/slime_forms/stone.gd",
 }
 
+var controlled_resident: Node3D
+var control_tick := -1
+var action_epoch := 0
 var profiles: Dictionary = {}
 var body: Node3D
+var entity := 0
+var _entities: SlimeECS
 var form_id := ""
 var menu_forms := false
 var pending_form := ""
@@ -60,6 +69,10 @@ var water_pulse := 0.0
 var _bag: Node3D
 var station: Node3D
 var _committing := false
+
+
+func accepts_actions() -> bool:
+	return not controlled_resident and control_tick != Engine.get_physics_frames()
 
 
 func enable_evolution(settings: Dictionary, bag: Node3D) -> void:
@@ -219,8 +232,38 @@ func _clear_grass() -> void:
 		RenderingServer.global_shader_parameter_set(key, Vector4.ZERO)
 
 
+func _enter_tree() -> void:
+	if is_instance_valid(body):
+		_bind_body()
+
+
 func _exit_tree() -> void:
 	_clear_grass()
+	if _entities:
+		_entities.destroy(entity)
+		_entities = null
+		entity = 0
+	var binding: Objects = Objects.lookup(body)
+	if binding:
+		binding.release(self)
+
+
+func _bind_body() -> void:
+	if not Objects.lookup(body) and not Objects.bind(self, body, form_id, &"player"):
+		push_error("Cannot bind player view")
+		return
+	var runtime := Runtime.find(self)
+	if not runtime:
+		return
+	_entities = runtime.entities
+	if _entities.alive(entity):
+		_entities.write(entity, &"view", body.get_instance_id())
+	else:
+		entity = _entities.spawn({&"player": null, &"view": body.get_instance_id()}, "player")
+		if not entity:
+			push_error("Cannot register a second player in this world")
+			return
+	Objects.lookup(body).entity = entity
 
 
 func request_form(id: String) -> bool:
@@ -319,6 +362,8 @@ func _fits(id: String, center: Vector3, ratio: float) -> bool:
 
 func _commit(id: String, center: Vector3, velocity: Vector3, ratio: float,
 		keep_visual := false) -> void:
+	if controlled_resident:
+		controlled_resident.get_parent().return_control()
 	var next: Node3D = _body_scripts[id].new()
 	next.setup(profiles[id], center, velocity, maxf(ratio, MIN_BODY_RATIO), _water)
 	if keep_visual and next.has_method("inherit_visual_from"):
@@ -329,10 +374,11 @@ func _commit(id: String, center: Vector3, velocity: Vector3, ratio: float,
 	if is_instance_valid(body):
 		remove_child(body)
 		body.queue_free()
+	action_epoch += 1
 	body = next
 	form_id = id
 	volume_ratio = ratio
-	preload("res://scripts/world/world_object.gd").bind(self, body, id, &"player")
+	_bind_body()
 	add_child(body)
 	if id == "fire":
 		body.get_node("Flames").intensity = burn_intensity

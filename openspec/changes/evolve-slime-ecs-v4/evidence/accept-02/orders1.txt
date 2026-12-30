@@ -1,0 +1,832 @@
+Godot Engine v4.7.2.stable.mono.custom_build.ed1daf0bf (2026-08-17 01:18:38 UTC) - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5070
+PASS_inputs_once=true
+PASS_valid_snapshot=true
+PASS_active_orders_0=true
+PASS_order_path_0=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_order_release=true
+PASS_active_orders_1=true
+PASS_order_path_1=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_order_release=true
+PASS_active_orders_2=true
+PASS_order_path_2=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_order_release=true
+PASS_active_orders_3=true
+PASS_order_owner=true
+PASS_order_owner=true
+PASS_order_path_3=true
+PASS_order_elapsed=true
+PASS_order_elapsed=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_order_release=true
+PASS_active_orders_4=true
+PASS_order_path_4=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_order_release=true
+PASS_active_orders_5=true
+PASS_order_owner=true
+PASS_order_owner=true
+PASS_order_path_5=true
+PASS_order_elapsed=true
+PASS_order_elapsed=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_order_release=true
+PASS_active_orders_6=true
+PASS_order_owner=true
+PASS_order_owner=true
+PASS_order_path_6=true
+PASS_order_elapsed=true
+PASS_order_elapsed=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_order_release=true
+PASS_active_orders_7=true
+PASS_order_owner=true
+PASS_order_owner=true
+PASS_order_owner=true
+PASS_order_path_7=true
+PASS_order_elapsed=true
+PASS_order_elapsed=true
+PASS_order_elapsed=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_one_subtraction=true
+PASS_order_release=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"ABBA",[2692,3969]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"BAAB",[1788,2572]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"ABBA",[3455,3872]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"BAAB",[1727,2622]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"ABBA",[2290,1751]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"BAAB",[2789,1780]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"ABBA",[2773,1729]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"BAAB",[2700,2948]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"ABBA",[3633,2905]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"BAAB",[2033,2239]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"ABBA",[2551,3221]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"BAAB",[1703,3774]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"ABBA",[3614,2894]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"BAAB",[2519,1854]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"ABBA",[2824,2804]]
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+PASS_order_cycle_0=true
+ORDER_CYCLE [0,"BAAB",[2594,2432]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"ABBA",[3563,3556]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"BAAB",[3206,2504]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"ABBA",[5225,4047]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"BAAB",[4658,3812]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"ABBA",[4659,3990]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"BAAB",[3766,3075]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"ABBA",[5135,4537]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"BAAB",[2701,3629]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"ABBA",[3269,3320]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"BAAB",[2453,2535]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"ABBA",[3623,3983]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"BAAB",[3612,2517]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"ABBA",[4017,3753]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"BAAB",[2475,2628]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"ABBA",[3897,4216]]
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+PASS_order_cycle_1=true
+ORDER_CYCLE [1,"BAAB",[3788,2777]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"ABBA",[2745,4676]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"BAAB",[3699,3769]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"ABBA",[4666,4314]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"BAAB",[5057,4146]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"ABBA",[3443,3530]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"BAAB",[2790,4689]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"ABBA",[3602,4226]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"BAAB",[5205,3742]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"ABBA",[4725,3667]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"BAAB",[4398,3107]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"ABBA",[5165,3768]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"BAAB",[5526,3718]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"ABBA",[3050,2839]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"BAAB",[4264,4522]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"ABBA",[4535,3035]]
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+PASS_order_cycle_2=true
+ORDER_CYCLE [2,"BAAB",[4536,2864]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"ABBA",[4328,4527]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"BAAB",[5653,5008]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"ABBA",[4973,4178]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"BAAB",[4301,4734]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"ABBA",[5047,3151]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"BAAB",[3330,4606]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"ABBA",[3249,3787]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"BAAB",[6291,3535]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"ABBA",[4543,3094]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"BAAB",[3393,4000]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"ABBA",[7018,4651]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"BAAB",[6490,4589]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"ABBA",[4022,3123]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"BAAB",[5148,3133]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"ABBA",[4684,3631]]
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+PASS_order_cycle_3=true
+ORDER_CYCLE [3,"BAAB",[5175,3271]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"ABBA",[3472,3147]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"BAAB",[3231,4970]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"ABBA",[5881,3466]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"BAAB",[5453,3796]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"ABBA",[3179,3557]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"BAAB",[3852,4389]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"ABBA",[4375,3045]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"BAAB",[3828,3789]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"ABBA",[3231,4702]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"BAAB",[4618,3561]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"ABBA",[4556,3650]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"BAAB",[5080,3945]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"ABBA",[3602,3820]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"BAAB",[5336,3911]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"ABBA",[3461,3055]]
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+PASS_order_cycle_4=true
+ORDER_CYCLE [4,"BAAB",[3805,2999]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"ABBA",[4907,4620]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"BAAB",[4634,5829]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"ABBA",[4942,3667]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"BAAB",[6380,6367]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"ABBA",[6806,5088]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"BAAB",[3908,3682]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"ABBA",[3804,4628]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"BAAB",[3896,4668]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"ABBA",[6296,5868]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"BAAB",[4866,4770]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"ABBA",[4013,4528]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"BAAB",[3732,6099]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"ABBA",[6952,5460]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"BAAB",[3804,3691]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"ABBA",[5091,5190]]
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+PASS_order_cycle_5=true
+ORDER_CYCLE [5,"BAAB",[3888,6091]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"ABBA",[7892,5046]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"BAAB",[6205,4183]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"ABBA",[4708,4274]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"BAAB",[6844,8298]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"ABBA",[5379,4375]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"BAAB",[7417,5279]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"ABBA",[4213,7638]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"BAAB",[6184,7904]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"ABBA",[6254,4173]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"BAAB",[6244,5072]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"ABBA",[6606,5478]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"BAAB",[6078,4822]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"ABBA",[6184,5047]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"BAAB",[5411,5056]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"ABBA",[4201,7300]]
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+PASS_order_cycle_6=true
+ORDER_CYCLE [6,"BAAB",[4714,4140]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"ABBA",[7525,4707]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"BAAB",[4802,4721]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"ABBA",[6310,4747]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"BAAB",[5930,7742]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"ABBA",[7851,4124]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"BAAB",[6436,4014]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"ABBA",[5819,6504]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"BAAB",[6210,5286]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"ABBA",[6512,5062]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"BAAB",[5255,4025]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"ABBA",[4841,4939]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"BAAB",[6409,4957]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"ABBA",[6271,5313]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"BAAB",[5377,6321]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"ABBA",[6115,5005]]
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+PASS_order_cycle_7=true
+ORDER_CYCLE [7,"BAAB",[6518,5494]]
+PASS_one_owner=true
+PASS_valid_snapshot=true
+PASS_frozen_clock=true
+PASS_settled=true
+PASS_single_harvest=true
+PASS_release_growth=true
+PASS_dormant_entity=true
+PASS_one_owner=true
+PASS_valid_snapshot=true
+PASS_frozen_clock=true
+PASS_settled=true
+PASS_return=true
+PASS_resident_entity=true
+PASS_second_unload=true
+PASS_single_harvest=true
+PASS_release_growth=true
+PASS_dormant_entity=true
+PASS_one_owner=true
+PASS_valid_snapshot=true
+PASS_frozen_clock=true
+PASS_stale_event=true
+PASS_second_departure=true
+PASS_old_order_dropped=true
+PASS_settled=true
+PASS_return=true
+PASS_resident_entity=true
+PASS_second_unload=true
+PASS_single_harvest=true
+PASS_identical=true
+PASS_orders_detach=true
+PASS_orders_rebind=true
+PASS_near=true
+PASS_away=true
+PASS_worker_removed=true
+PASS_worker_return=true
+PASS_valid_snapshot=true
+PASS_no_duplicate=true
+PASS_single_resident=true
+PASS_forced_transfer=true
+PASS_detached_settlement=true
+PASS_valid_snapshot=true
+PASS_detached_all_sites=true
+PASS_detached_remaining=true
+PASS_valid_snapshot=true
+PASS_no_finished_poll=true
+PASS_completed_saved=true
+PASS_valid_snapshot=true
+PASS_restore_pending=true
+PASS_valid_snapshot=true
+PASS_restore_yield=true
+PASS_woke_bound=true
+PASS_restored_once=true
+PASS_bed_unload=true
+PASS_rate_rescale=true
+PASS_rate_maturity=true
+PASS_rebind_with_remaining=true
+PASS_replacement_delivery=true
+PASS_region_jobs=true

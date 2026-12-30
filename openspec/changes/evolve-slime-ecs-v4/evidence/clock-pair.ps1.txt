@@ -1,0 +1,76 @@
+param($scratch, $evidence, [switch]$Native, [switch]$CheckOnly)
+$ErrorActionPreference = 'Stop'
+$game = './engine/.build/godot-4.7.2-stable/bin/godot.windows.editor.x86_64.player.mono.console.exe'
+$env:SLIME_AUTOMATION = '1'
+$env:SLIME_ECS_ACTOR_CLOCKS = '0'
+function Read-Source($path) {
+    (Get-Content -Raw -Encoding utf8 $path).Replace("`r","")
+}
+$runtime = Read-Source scripts/activity/runtime.gd
+$lod = Read-Source scripts/ai/actor_lod.gd
+$animal = Read-Source scripts/ai/meadow_animal.gd
+$animal.Replace("res://scripts/ai/actor_lod.gd","old_lod.gd").Replace("res://scripts/activity/runtime.gd","old_runtime.gd") | Set-Content "$scratch/candidate.gd" -Encoding utf8
+$fields = if ($Native) {'_native'} else {'_last_decision','_elapsed'}
+foreach ($field in $fields) {
+    if ($Native) {
+        $runtime | Set-Content "$scratch/old_runtime.gd" -Encoding utf8
+        $lod.Replace("res://scripts/activity/runtime.gd","old_runtime.gd") | Set-Content "$scratch/old_lod.gd" -Encoding utf8
+    } else {
+    $value = if ($field -eq '_elapsed') {'0.0'} else {'-1'}
+    $column = '&"actor'+$field+'"'
+    $entry = '[&"actor_phase", 0, 0, [&"scheduled"]],'
+    $new = $runtime.Replace($entry, "$entry`n`t`t[$column, $value, 0, [&`"actor_phase`"]],")
+    $candidate = $new.Replace('entities.spawn_actor(actor_query, scheduler, phase)', 'entities.spawn({&"agent":null, &"view":actor.get_instance_id(), &"scheduled":scheduler.get_instance_id(), &"actor_phase":phase, '+$column+':'+$value+'})')
+    if ($new -eq $runtime -or $new -eq $candidate) {throw "Missing clock substitution $field"}
+    $candidate | Set-Content "$scratch/old_runtime.gd" -Encoding utf8
+    $decl = "var $field := $value"
+    $getter = @"
+$decl`:
+    get:
+        return _runtime.entities.read(_binding.entity, $column) if _binding else $field
+    set(value):
+        if _binding:
+            if not _runtime.entities.write(_binding.entity, $column, value):
+                push_error("clock write failed")
+        else:
+            $field = value
+"@
+    $new = $lod.Replace("res://scripts/activity/runtime.gd","old_runtime.gd").Replace($decl,$getter.Replace('    ',"`t"))
+    $new.Replace("`t_elapsed = 0.0`n`tlast_tick = -1`n`t_binding = null","`t_binding = null`n`t_elapsed = 0.0`n`tlast_tick = -1") | Set-Content "$scratch/old_lod.gd" -Encoding utf8
+    }
+    foreach ($suite in 'register','final','reverse') {
+        $src = Read-Source "$evidence/phase-$suite.gd.txt"
+        if ($Native) {
+            if ($suite -eq 'register') {
+                $src = $src.Replace('world.attach(island)', "world.use_actor_clocks = script == Runtime`n`t`t`tworld.attach(island)")
+                $src = $src.Replace('if world.schedulers().size() != size:', "if side and size and not world.clock_query:`n`t`t`t`t`t`t`tquit(1)`n`t`t`t`t`t`t`treturn`n`t`t`t`t`t`tif world.schedulers().size() != size:")
+            } else {
+                $src = $src.Replace('world.attach(host)', "world.use_actor_clocks = true`n`t`tworld.attach(host)")
+                $src = $src.Replace('not animal.lod._binding or', 'animal.lod._clock_output == null or not animal.lod._binding or')
+                $src = $src.Replace('b.lod._elapsed', 'b.lod._runtime.entities.read(b.lod._binding.entity, &"pose_elapsed")')
+                $src = $src.Replace('b.lod._last_decision', 'b.lod._runtime.entities.read(b.lod._binding.entity, &"decision_tick")')
+            }
+        }
+        $src.Replace("if side:`n`t`t`t`t`t`t`tscheduler.use_ecs_phase", "if true:`n`t`t`t`t`t`t`tscheduler.use_ecs_phase") | Set-Content "$scratch/probe.gd" -Encoding utf8
+        $label = "clock-world$field-$suite"
+        $rounds = if ($CheckOnly) { 0 } else { 0,1,2 }
+        foreach ($round in $rounds) {
+            $extra = @()
+            if (!$round) { $extra = @('--','--check') }
+            $raw = & $game --headless --path . --fixed-fps 60 --script "$scratch/probe.gd" @extra 2>&1
+            if ($LASTEXITCODE -or ($raw -match 'ERROR:') -or !($raw -match 'LOCAL_DONE|PASS_BIND=true')) {
+                $raw | Select-Object -First 8
+                throw $label
+            }
+            if ($CheckOnly) {
+                if ($raw -match '^(REPLAY|WORLD|BIND) ') { throw "Unexpected measurements in $label" }
+                Write-Output "$label PASS"
+                continue
+            }
+            if ($round -and $suite -ne 'register' -and @($raw -match '^REPLAY ').Count -ne 72) {throw "Incomplete $label"}
+            if (Test-Path -LiteralPath "$evidence/$label-$round.txt") {throw "Already recorded $label-$round"}
+            $raw | Where-Object {$_ -match '^(REPLAY|WORLD|BIND|LOCAL_DONE|PASS_BIND|Godot Engine)'} | Set-Content "$evidence/$label-$round.txt" -Encoding utf8
+            Write-Output "$label $round"
+        }
+    }
+}

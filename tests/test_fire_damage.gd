@@ -26,8 +26,8 @@ func _run() -> void:
 	var config: Dictionary = route.catalog.oil_reaction
 	var target := Target.new()
 	var flame := Flame.new()
-	entry.add_child(target)
-	entry.add_child(flame)
+	route.add_child(target)
+	route.add_child(flame)
 	target.add_to_group(HeatField.RECEIVERS)
 	flame.add_to_group(HeatField.GROUP)
 	target.global_position = Vector3.UP * 100
@@ -76,4 +76,34 @@ func _run() -> void:
 	_check("submerged_burn", oil.burning and oil.burn_elapsed > 0)
 	target.free()
 	oil.reset()
+	_snapshot_and_rinse(route.colony, config)
 	_case_done(0 if _passed else 1)
+
+
+func _snapshot_and_rinse(family: Node3D, config: Dictionary) -> void:
+	var child: Node3D = family.add_resident(family._den)
+	child.hide()
+	var oil: RefCounted = child.oil_reaction
+	oil.set_carried(true)
+	var at: Vector3 = child._body.global_position
+	var first := HeatField.new(config)
+	first.add_segment(at, at, 0.2, config.ignition_threshold, null, true)
+	family.heat_pass._emit_family(first)
+	first.seal()
+	first.sample(child, at, child._radius)
+	family.step_companion_heat(child, 1.0, first.point, first.power)
+	_check("ignition_after_collection", oil.burning and not first.flame_offset(root, at, 0.0).is_finite())
+	var next := HeatField.new(config)
+	family.heat_pass._emit_family(next)
+	next.seal()
+	next.sample(root, at, 0.0)
+	_check("hidden_emitter_next_snapshot", next.power == config.slime_heat)
+	oil.rinse_pending = true
+	var washed := HeatField.new(config)
+	family.heat_pass._emit_family(washed)
+	washed.seal()
+	washed.sample(root, at, 0.0)
+	var volume: float = child.volume
+	family.step_companion_heat(child, 1.0, first.point, first.power)
+	_check("wash_precedes_reaction", washed.power == 0.0 and not oil.rinse_pending and not oil.burning
+			and oil.exposure.heat == 0.0 and child.volume == volume)

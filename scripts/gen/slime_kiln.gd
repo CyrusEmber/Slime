@@ -85,7 +85,7 @@ func _physics_process(delta: float) -> void:
 		_finished = null
 	var center: Vector3 = _resources.player.body.body_center()
 	var nearby := is_finite(reach_distance(center))
-	if nearby and Input.is_action_just_pressed("den_interact"):
+	if nearby and _resources.player.accepts_actions() and Input.is_action_just_pressed("den_interact"):
 		_try_fire()
 	if not nearby:
 		_missing_clay = false

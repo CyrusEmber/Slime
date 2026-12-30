@@ -152,10 +152,10 @@ func _blade() -> void:
 
 func _push(p: Vector3, delta: float) -> void:
 	if remaining > 0:
+		if remaining <= delta and not _drop("pine_resin", Vector3(0.26, 0.5, -0.34)):
+			return
 		remaining = maxf(0.0, remaining - delta)
 		_blade()
-		if remaining == 0:
-			_drop("pine_resin", Vector3(0.26, 0.5, -0.34))
 		return
 	var distance := p.z + progress
 	var camera := get_viewport().get_camera_3d()
@@ -193,10 +193,10 @@ func accepts_clay(at: Vector3, velocity: Vector3) -> bool:
 
 
 func _fire_clay(item: Resources.Pickup) -> void:
-	if item.kind != "clay" or item not in bag.loose or not accepts_clay(item.global_position, item.linear_velocity):
+	if item.kind != "clay" or not accepts_clay(item.global_position, item.linear_velocity):
 		return
-	bag.loose.erase(item)
-	item.queue_free()
+	if not bag.settings.types.has("glazed_ring") or not bag.consume_loose(item):
+		return
 	remaining = 2.5
 
 
@@ -207,10 +207,10 @@ func _door() -> void:
 func _fire_pot(delta: float) -> void:
 	if remaining <= 0:
 		return
+	if remaining <= delta and not _drop("glazed_ring", Vector3(0, 0.41, 0.72)):
+		return
 	remaining = maxf(0, remaining - delta)
 	_door()
-	if remaining == 0:
-		_drop("glazed_ring", Vector3(0, 0.41, 0.72))
 
 
 func _seam(fixed: Kit, part: Kit) -> void:
@@ -232,9 +232,8 @@ func _strike(p: Vector3) -> void:
 		progress = 2
 	if progress == 2 and not bag.player.body.body_is_grounded():
 		progress = 3
-	if progress == 3 and bag.player.body.body_is_grounded():
+	if progress == 3 and bag.player.body.body_is_grounded() and _drop("native_copper", Vector3(0.31, 0.37, 0.06)):
 		moving.hide()
-		_drop("native_copper", Vector3(0.31, 0.37, 0.06))
 
 
 func _trap(fixed: Kit, part: Kit, library: RefCounted) -> void:
@@ -297,9 +296,10 @@ func _unlock(p: Vector3) -> void:
 	moving.rotation.y = progress * PI / 4
 
 
-func _drop(id: String, at: Vector3) -> void:
+func _drop(id: String, at: Vector3) -> bool:
 	reward = bag.add_item(id, to_global(at))
-	spent = true
+	spent = reward != null
+	return spent
 
 
 

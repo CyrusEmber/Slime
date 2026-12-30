@@ -73,8 +73,7 @@ func _run() -> void:
 	_check("fed", bag.carried.is_empty() and state.volume_ratio > before)
 	for item in bag.loose.duplicate():
 		if item.kind == "clay":
-			bag.loose.erase(item)
-			item.queue_free()
+			_check("spend_clay", bag.consume_loose(item))
 	tech._replace_spent_clay()
 	tech._replace_spent_clay()
 	_check("clay_recovery", bag.loose.filter(func(item): return item.kind == "clay").size() == 1)

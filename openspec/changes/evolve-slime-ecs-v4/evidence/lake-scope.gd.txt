@@ -1,0 +1,92 @@
+extends "res://tests/batch_case.gd"
+
+const Lake := preload("res://scripts/biomes/lake/region.gd")
+const DT := 1.0 / 60
+
+func _initialize():
+	run.call_deferred()
+
+
+func run():
+	seed(2485)
+	var entry := _start_play(true)
+	var island := entry.get_node("Islet")
+	var player: Node = island.course.player_state
+	var live: Lake = island.valley_region.biomes.lake
+	var records := {"records": live._records.duplicate(true)}
+	var fish := live.actors.filter(func(a): return a.koi_id != 0)
+	if fish.is_empty():
+		quit(1)
+		return
+	player.water_learned = true
+	player.spawn("water", fish[0].origin + Vector3.UP * 0.7)
+	await physics_frame
+	var src := FileAccess.get_file_as_string("res://scripts/biomes/lake/region.gd").replace("\r","")
+	var old := "\t\tvar before := a.pos\n\t\tvar was_feeding := a.action == \"feed\""
+	var scoped := "\t\tvar before: Vector3\n\t\tvar was_feeding := false\n\t\tif koi:\n\t\t\tbefore = a.pos\n\t\t\twas_feeding = a.action == \"feed\""
+	var candidate := src.replace(old,scoped).replace("if not _koi and a.species == \"koi\" and a.origin != school:", "var koi := a.species == \"koi\"\n\t\tif not _koi and koi and a.origin != school:").replace("if a.species == \"koi\":\n\t\t\tif not rig.is_visible_in_tree()", "if koi:\n\t\t\tif not rig.is_visible_in_tree()")
+	if scoped not in candidate or "var koi :=" not in candidate or "if koi:\n\t\t\tif not rig.is_visible_in_tree()" not in candidate:
+		quit(1)
+		return
+	var lakes := []
+	for source in [src,candidate]:
+		var code := GDScript.new()
+		code.source_code = source
+		if code.reload()!=OK:
+			quit(1)
+			return
+		var lake: Node = code.new()
+		island.add_child(lake)
+		lakes.append(lake)
+	for kind in ["empty","swan","pond_turtle","crystal_jellyfish","koi","swim","pause","hide","wake"]:
+		var selection := []
+		for record in records.records:
+			if kind in ["swim","pause","hide","wake"] or record.species == kind:
+				selection.append(record)
+				if kind == "koi":
+					break
+		for lake in lakes:
+			lake.build({"records":selection},player,island.course.resources)
+			lake.set_physics_process(false)
+			if lake.actors.is_empty() != (kind=="empty"):
+				push_error("Missing "+kind)
+				quit(1)
+				return
+			for i in lake.actors.size():
+				if lake.actors[i].species == "koi":
+					if not lake.actors[i].koi_id or lake._koi != live._koi:
+						quit(1)
+						return
+					if kind == "pause":
+						lake.interrupt(lake.actors[i])
+					if kind == "hide":
+						lake.rigs[i].hide()
+		print("COUNT ",kind," ",lakes[0].actors.size())
+		for block in 18:
+			var order := "ABBA" if (block%2==0) != ("--reverse" in OS.get_cmdline_user_args()) else "BAAB"
+			var sums := [0,0]
+			for arm in order:
+				var side := int(arm=="B")
+				var lake: Node = lakes[side]
+				var start := Time.get_ticks_usec()
+				for tick in 96:
+					if kind=="wake" and tick%24==0:
+						for i in lake.actors.size():
+							if lake.actors[i].koi_id:
+								lake.rigs[i].visible = not lake.rigs[i].visible
+					lake.advance(DT, [], [], Callable())
+				sums[side] += Time.get_ticks_usec()-start
+			for i in lakes[0].actors.size():
+				var a = lakes[0].actors[i]
+				var b = lakes[1].actors[i]
+				if a.pos!=b.pos or a.phase!=b.phase or a.events!=b.events or a.clock!=b.clock or a.action!=b.action or a.koi_pose_pending!=b.koi_pose_pending or not lakes[0].rigs[i].transform.is_equal_approx(lakes[1].rigs[i].transform):
+					push_error("Divergence "+kind)
+					quit(1)
+					return
+			if block>=2:
+				print("REG ",JSON.stringify(["lake",kind,order,sums]))
+	for lake in lakes:
+		lake.free()
+	entry.free()
+	print("REG_DONE")
+	quit(0)

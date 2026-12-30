@@ -51,6 +51,7 @@ var _bag: Node3D
 var _player: Node3D
 var _center: Vector3
 var _body_frame := -1
+var _last_step := -1
 var _ram_speed: float
 var _clock := 0.0
 var _cooldown := 0.0
@@ -162,7 +163,9 @@ func _spawn(kind: String, site: String, offset: Vector2, index: int) -> void:
 	var model := Node3D.new()
 	actor.add_child(model)
 	var lod := preload("res://scripts/ai/actor_lod.gd").new()
-	actor.add_child(lod)
+	# Keep existing encounter phases while joining the world's scheduler list.
+	lod.identity = hash(actor.name)
+	preload("res://scripts/activity/runtime.gd").attach_actor(actor, lod, [kind, site, index], &"depths")
 	var brain := Brain.attach(actor, TREE, self)
 	var record: Dictionary = TRAITS[kind].duplicate()
 	record.merge({"node": actor, "model": model, "kind": kind, "home": actor.global_position,
@@ -224,8 +227,12 @@ func _obstacles(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _body_frame == Engine.get_physics_frames():
+	var tick := Engine.get_physics_frames()
+	if tick == _body_frame or tick == _last_step:
 		return
+	# Reserve the step before firing callbacks. Re-entry would otherwise
+	# interpret an already delivered decision as a return-home order.
+	_last_step = tick
 	_clock += delta
 	_cooldown = maxf(0, _cooldown - delta)
 	_center = _player.body.body_center()
@@ -253,6 +260,8 @@ func _physics_process(delta: float) -> void:
 			actor.recoil = maxf(0.0, speed - 10.0 * delta)
 		elif decide:
 			actor.lod.decide(actor.brain, delta)
+			if tick == _body_frame:
+				return # The remaining actors need the new body's center.
 		else:
 			return_home(actor, delta)
 		if route:

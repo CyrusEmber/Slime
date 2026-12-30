@@ -134,10 +134,10 @@ func accepts_oats(at: Vector3, velocity: Vector3) -> bool:
 
 
 func _feed(item: Resources.Pickup) -> void:
-	if item.kind != "oats" or item not in bag.loose or not accepts_oats(item.global_position, item.linear_velocity):
+	if item.kind != "oats" or not accepts_oats(item.global_position, item.linear_velocity):
 		return
-	bag.loose.erase(item)
-	item.queue_free()
+	if not bag.settings.types.has("oatcake") or not bag.consume_loose(item):
+		return
 	grinding = GRIND
 	Resources.Sounds.play_at(self, "grind", to_global(STONE))
 
@@ -163,13 +163,15 @@ func _physics_process(delta: float) -> void:
 	else:
 		_worker.facing = 0.0
 	if grinding > 0:
-		runner.rotate_y(delta * 5)
-		grinding = maxf(0, grinding - delta)
 		var output := to_global(STONE + Vector3(-0.28, 0.06, 1.08))
-		if grinding == 0:
-			bag.add_item("oatcake", output)
-		elif _production and _production.batching and not near:
-			_job = _production.transfer(_site, "mill", self, "oatcake", output, grinding, center)
+		if grinding > delta:
+			runner.rotate_y(delta * 5)
+			grinding -= delta
+			if _production and _production.batching and not near:
+				_job = _production.transfer(_site, "mill", self, "oatcake", output, grinding, center)
+		elif bag.add_item("oatcake", output):
+			runner.rotate_y(delta * 5)
+			grinding = 0.0
 	_roll(pos, delta)
 
 

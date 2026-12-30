@@ -238,19 +238,31 @@ if (rest->mSlimeCage) {
 					timing.batching = built - mark;
 					mark = built;
 				}
+				// Form four inverse rest matrices directly in the solver's lane order.
+				// Columns 0..2 hold x, y and z for the four independent cells.
+				auto corners = [&](const unsigned *id) {
+					return JPH::Mat44(JPH::Vec4(targets[id[0]]), JPH::Vec4(targets[id[1]]),
+							JPH::Vec4(targets[id[2]]), JPH::Vec4(targets[id[3]])).Transposed();
+				};
+				auto cross = [](const JPH::Mat44 &a, const JPH::Mat44 &b, JPH::Vec4 *row) {
+					row[0] = a.GetColumn4(1) * b.GetColumn4(2) - a.GetColumn4(2) * b.GetColumn4(1);
+					row[1] = a.GetColumn4(2) * b.GetColumn4(0) - a.GetColumn4(0) * b.GetColumn4(2);
+					row[2] = a.GetColumn4(0) * b.GetColumn4(1) - a.GetColumn4(1) * b.GetColumn4(0);
+				};
 				for (auto &packet : player.batches) {
-					for (unsigned lane = 0; lane < 4; ++lane) {
-						const auto x = targets[packet.id[0][lane]];
-						const auto a = targets[packet.id[1][lane]] - x;
-						const auto b = targets[packet.id[2][lane]] - x;
-						const auto c = targets[packet.id[3][lane]] - x;
-						const auto bc = b.Cross(c);
-						const float inv_det = 1.0f / a.Dot(bc);
-						const JPH::Vec3 rows[] = { bc * inv_det, c.Cross(a) * inv_det, a.Cross(b) * inv_det };
-						for (int j = 0; j < 3; ++j)
-							for (int k = 0; k < 3; ++k)
-								packet.grad[j][k][lane] = rows[j][k];
-					}
+					const auto x = corners(packet.id[0]);
+					const auto a = corners(packet.id[1]) - x;
+					const auto b = corners(packet.id[2]) - x;
+					const auto c = corners(packet.id[3]) - x;
+					auto &rows = packet.grad;
+					cross(b, c, rows[0]);
+					cross(c, a, rows[1]);
+					cross(a, b, rows[2]);
+					const auto det = a.GetColumn4(0) * rows[0][0] + a.GetColumn4(1) * rows[0][1] + a.GetColumn4(2) * rows[0][2];
+					const auto inv_det = JPH::Vec4::sReplicate(1.0f) / det;
+					for (auto &row : rows)
+						for (auto &value : row)
+							value *= inv_det;
 				}
 			}
 			const uint64_t edge_start = SlimeTiming::now();

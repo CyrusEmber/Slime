@@ -1,0 +1,129 @@
+extends "res://tools/profile_ai_lod.gd"
+
+var _cost := {}
+var _clock := 0
+var _active := false
+
+func _time_owner(key: String) -> void:
+	if _active:
+		_cost[key].append(Time.get_ticks_usec() - _clock)
+
+func _attach(owners: Dictionary) -> void:
+	var nodes := root.find_children("*", "Node", true, false).filter(
+			func(node): return node.is_physics_processing())
+	nodes.sort_custom(func(a, b):
+		if a.process_physics_priority == b.process_physics_priority:
+			return b.is_greater_than(a)
+		return a.process_physics_priority < b.process_physics_priority)
+	var priority := -20000
+	for node in nodes:
+		priority += 3
+		node.process_physics_priority = priority
+		if owners.has(node):
+			var key: String = owners[node]
+			_cost[key] = []
+			_marker(priority - 1, func(): _clock = Time.get_ticks_usec())
+			_marker(priority + 1, _time_owner.bind(key))
+
+func _run() -> void:
+	seed(2485)
+	var entry := Entry.instantiate()
+	var island := entry.get_node("Islet")
+	island.weather_seed_override = 5821
+	root.add_child(entry)
+	current_scene = entry
+	var family: Node = island.course.colony
+	var wild: Node = island.valley_region.wildlife
+	var selected := OS.get_environment("SLIME_ECS_ACTOR_PHASE")
+	var lods := []
+	var owner: Node = family
+	if selected.is_empty():
+		for animal in family.foraging.animals.values():
+			lods.append(animal.lod)
+		for group in wild.ranges.values():
+			for animal in group.animals.values():
+				lods.append(animal.lod)
+	else:
+		const Lod := preload("res://scripts/ai/actor_lod.gd")
+		if selected == "companion":
+			for i in 3:
+				family.add_resident(family._den)
+			var oldest: Node = family.residents.front()
+			oldest.grow(1.2 - oldest.volume)
+		for i in 30:
+			await physics_frame
+		for lod in island.activity.schedulers():
+			if lod is Lod and String(lod.phase_family) == selected:
+				lods.append(lod)
+		if lods.is_empty():
+			quit(1)
+			return
+		var at: Vector3 = family._den
+		match selected:
+			"resident":
+				owner = island.find_child("DailyLife",true,false)
+				at = owner.workers[0].global_position + Vector3.RIGHT * 2
+			"guard":
+				owner = island.course.get_node("Outpost")
+				at = owner.global_position + Vector3(-4,0,-7)
+			"depths":
+				owner = island.get_node("Kingdom6/Encounters")
+				at = owner.actors[0].node.global_position + Vector3.RIGHT * 1.6
+			"companion":
+				family.outing.cycle()
+		at += Vector3.UP * 0.7
+		island.course.player_state.spawn("primitive",at)
+		island.camera.arrive(at,at+Vector3.FORWARD*3)
+		print("PHASE ",selected," ",lods.size()," ",at)
+	if lods.is_empty() or root.size != Vector2i(3840,2160) or Engine.physics_ticks_per_second != 60 or DisplayServer.get_name() == "headless":
+		quit(1)
+		return
+	var viewport := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	_attach({wild:"wild",owner:"home"})
+	if _cost.size()!=2:
+		quit(1)
+		return
+	print("CONFIG ",root.size," msaa=",root.msaa_3d," scale=",root.scaling_3d_scale," actors=",lods.size())
+	var order := "BAABABBA" if "--reverse" in OS.get_cmdline_user_args() else "ABBABAAB"
+	var first := true
+	for arm in order:
+		for lod in lods:
+			var binding = preload("res://scripts/world/world_object.gd").lookup(lod.get_parent())
+			if not binding or not lod._runtime.entities.has_component(binding.entity, &"actor_phase"):
+				quit(1)
+				return
+			lod._binding = binding if arm == "B" else null
+			lod._phase = -1 if arm == "B" else lod._identity_phase()
+		for warm in (330 if first and "--warm" in OS.get_cmdline_user_args() else 90):
+			await RenderingServer.frame_post_draw
+		first = false
+		var frames := []
+		var gpu := []
+		for values in _cost.values():
+			values.clear()
+		var tick := Engine.get_physics_frames()
+		var start := Time.get_ticks_usec()
+		_active = true
+		for sample in 240:
+			await RenderingServer.frame_post_draw
+			var now := Time.get_ticks_usec()
+			frames.append(now-start)
+			start = now
+			gpu.append(roundi(1000*RenderingServer.viewport_get_measured_render_time_gpu(viewport)))
+		_active = false
+		var ticks := Engine.get_physics_frames()-tick
+		var seen := 0
+		var close := 0
+		for lod in lods:
+			if lod.last_tick > tick:
+				seen += 1
+				close += int(lod.near)
+		print("LIVE ",JSON.stringify([arm,ticks,seen,close,frames,gpu,_cost.home,_cost.wild]))
+		if ticks < 60 or _cost.home.size()!=ticks or _cost.wild.size()!=ticks or seen == 0 or (selected.is_empty() and close == 0):
+			quit(1)
+			return
+	await process_frame
+	entry.free()
+	print("PASS_LIVE=true")
+	quit(0)

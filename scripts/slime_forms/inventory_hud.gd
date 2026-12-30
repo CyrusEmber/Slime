@@ -68,6 +68,7 @@ func _ready() -> void:
 	anchor.hide()
 	_veil.visibility_changed.connect(func(): anchor.visible = _veil.visible)
 	get_node("/root/Language").add_switch(anchor)
+	_player.control_changed.connect(_refresh_energy)
 	_player.form_changed.connect(_update_form)
 	_resources.inventory_changed.connect(_update_inventory)
 	_resources.capacity_changed.connect(_refresh_energy)
@@ -137,7 +138,7 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if get_tree().paused and not _veil.visible:
+	if not _player.accepts_actions() or (get_tree().paused and not _veil.visible):
 		return
 	if event.is_action_pressed("inventory_toggle") or (
 			_veil.visible and event.is_action_pressed("close_menu")):
@@ -192,8 +193,11 @@ func _update_form(form: String, _body: Node3D) -> void:
 
 
 func _refresh_energy() -> void:
-	_energy.max_value = roundi(float(_resources.settings.maximum_volume) * 100.0)
-	_energy.value = roundi(_player.volume_ratio * 100.0)
+	var controlled: Node3D = _player.controlled_resident
+	var maximum := float(_resources.settings.maximum_volume)
+	_energy.max_value = roundi((maxf(maximum, controlled.volume) if controlled else maximum) * 100.0)
+	_energy.value = roundi((controlled.volume if controlled else _player.volume_ratio) * 100.0)
+	_energy_fill.bg_color = VOLUME_COLORS.get("primitive" if controlled else _player.form_id, ACCENT)
 
 
 func _update_inventory(summary: Dictionary) -> void:

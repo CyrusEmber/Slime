@@ -1,0 +1,50 @@
+./verify.ps1 depths_encounters native_ecs actor_lod activity_runtime world_object meadow_motion meadow_animals meadow_hunt biome_forest biome_wetland biome_lake biome_meadow biome_entry highland_entry companion_outing settlement_life region_jobs guard_contact mainland_dragon
+
+PASS depths_encounters  PASS_DEPTHS_ENCOUNTERS=true
+PASS native_ecs  PASS_NATIVE_ECS=true
+PASS actor_lod  PASS_cleanup=true
+PASS activity_runtime  PASS_activity_runtime=true
+PASS world_object  PASS_WORLD_OBJECT=true
+PASS meadow_motion  PASS_no_pair_distracted=true
+Gameplay: 3 scene builds in 19.62s, 98 vegetation cells reused
+Scene setup: first 13.70s, subsequent average 2.96s
+Scenarios: 1640 physics ticks in 7.96s, teardown 0.20s
+Cache hits: relief=2 bed=2 island=2 city=2 planting=2 solids=2 batches=2 survey=2 forest=2 actors=2 rings=2 beach=2 hinterland=2 villages=6 houses=34 instances=434 housing=15
+PASS meadow_animals  PASS_no_harvest=true
+PASS meadow_hunt  PASS_one_delivery=true
+PASS biome_forest  PASS_biome_forest=true
+PASS biome_wetland
+PASS biome_lake  PASS_biome_lake=true
+PASS biome_meadow  PASS_BIOME_MEADOW=true
+PASS biome_entry  PASS_BIOME_ENTRY=true
+PASS highland_entry  PASS_HIGHLAND_ENTRY=true
+Gameplay: 6 scene builds in 28.56s, 245 vegetation cells reused
+Scene setup: first 13.85s, subsequent average 2.94s
+Scenarios: 5654 physics ticks in 22.84s, teardown 0.52s
+Cache hits: relief=5 bed=5 island=5 city=5 planting=5 solids=5 batches=5 survey=5 forest=5 actors=5 rings=5 beach=5 hinterland=5 villages=15 houses=85 instances=1085 housing=40
+PASS companion_outing  PASS_restore=true
+PASS settlement_life  PASS_resumed_patrol=true
+PASS region_jobs  PASS_region_jobs=true
+PASS guard_contact  PASS_first_whip=true
+PASS mainland_dragon
+Godot: 12 launches in 211.30s
+Slowest: biome_entry 35.61s, depths_encounters 26.48s, biome_meadow 26.16s, companion_outing 22.64s, settlement_life 20.81s
+
+SUMMARY 19/19
+
+python -B tools/performance.py ai --check
+
+20261229-171257-438127-ai-1
+20261229-171257-438127-ai-2
+20261229-171257-438127-ai-3
+{'AI 所属节点均值': 1.454226666666665, '物理步均值': 4.8319, '物理步 P95': 6.087}
+Passed: ai
+
+./verify.ps1 activity_runtime biome_lake biome_entry
+PASS activity_runtime  PASS_activity_runtime=true
+PASS biome_lake  PASS_biome_lake=true
+PASS biome_entry  PASS_BIOME_ENTRY=true
+Godot: 3 launches in 51.62s
+Slowest: biome_entry 36.26s, biome_lake 14.06s, activity_runtime 1.30s
+
+SUMMARY 3/3

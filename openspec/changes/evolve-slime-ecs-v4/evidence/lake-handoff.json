@@ -1,0 +1,28 @@
+{
+  "engine": "19330c4a3d6a822c73c1625e698b49b547731f1e26ef8f6b0f86597edc0fec7f",
+  "hash": {
+    "scripts/activity/runtime.gd": "a255aaf08dc9ab3fadb0ce9f126e7ec0c57501ff4612003bbb3c072fdb718f16",
+    "scripts/biomes/lake/region.gd": "b68c02d5d2f0cbd08955585a11343cc2141f9ccd1234b9a864b4476a73011e0f",
+    "scripts/biomes/lake/actor.gd": "01bbc380605643be4a760a0d06151682d573a4dbb2fba217eb28fa3774d41378",
+    "engine/modules/slime_jolt/lake_processor.cpp": "500e8b0647b93f2ff4e51d8577a7d1889e829818b7d3d2999ff6eaf215907b1e",
+    "tests/test_native_ecs.gd": "6ac02ce050896f69cb530010f37096dccfe760f98626eeaed9debca7cb7c48dd",
+    "tests/test_lake_fields.gd": "5b15ae178bbf8cb6e5a0e31419fd63e7f21169c13354355b9e607616e8146d57",
+    "tests/test_biome_lake.gd": "f7a8361c4706cc65a65b357fcb2d1429529d40ee2ed8439b9012cfd97a900d9b",
+    "engine/modules/slime_jolt/slime_ecs.h": "a6b09c4647b58764b886ea3d9e0601396207b66b7137d191c290a8d23c155ac9",
+    "engine/modules/slime_jolt/slime_ecs.cpp": "02983bf9c5b67ae24c36388da99c0ccdfa85ded6d7f17fbd544299469ab5c486",
+    "scripts/slime_forms/resources.gd": "2a403fc9b1aeb05ac22674efbcb4d0957c985546d2403492a24719ebd198aa06"
+  },
+  "writer": "step_koi",
+  "fallback": "Actor.step in preview and failed registration",
+  "environment": {
+    "SLIME_ECS_LOCAL_FOOD": "1",
+    "SLIME_ECS_LAKE_SENSOR": "",
+    "SLIME_ECS_LAKE_VIEWS": "1",
+    "SLIME_REQUIRE_ACTIVITY_STEPS": "1"
+  },
+  "test": [
+    "native_ecs",
+    "lake_fields",
+    "biome_lake"
+  ]
+}

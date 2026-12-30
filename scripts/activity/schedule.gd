@@ -11,6 +11,40 @@ const GROWTH := [10, 5, 1, 0, 0]
 const VIEW := &"_activity_view"
 
 
+## Compile once per task graph. Owners keep their existing clock and dispatch.
+## The first ready task in registration order wins. Fail closed on invalid graphs.
+static func task_order(tasks: Array[int], after: Dictionary) -> Array[int]:
+	var pending := {}
+	for task in tasks:
+		if pending.has(task):
+			return []
+		pending[task] = after.get(task, [])
+	for task in after:
+		if not pending.has(task) or not after[task] is Array:
+			return []
+		for predecessor in after[task]:
+			if not pending.has(predecessor):
+				return []
+	var order: Array[int] = []
+	while not pending.is_empty():
+		var ready := false
+		for task in tasks:
+			if not pending.has(task):
+				continue
+			ready = true
+			for predecessor in pending[task]:
+				if pending.has(predecessor):
+					ready = false
+					break
+			if ready:
+				order.append(task)
+				pending.erase(task)
+				break
+		if not ready:
+			return []
+	return order
+
+
 class View:
 	var tick: int
 	var world_id: int

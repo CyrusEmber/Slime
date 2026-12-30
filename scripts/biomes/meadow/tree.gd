@@ -9,15 +9,17 @@ const YIELD := {"white_oak": "acorn", "apple": "apple", "silver_birch": "bark"}
 var species: String
 var attached: MeshInstance3D
 var crown: MeshInstance3D
-var _regrow := 0.0
-var _shake := 0.0
+var _growth: SlimeECS
+var entity := 0
 var _gust := false
+var _birch := false
 var _phase := 0.0
 
 
 func setup(record: Dictionary, model: Dictionary, playable: bool) -> void:
 	name = record.id
 	species = record.species
+	_birch = species == "silver_birch"
 	transform = record.transform
 	_phase = posmod(hash(record.id), 628) * 0.01
 	collision_layer = PhysicsLayers.SOLID_WORLD if playable else 0
@@ -33,30 +35,55 @@ func setup(record: Dictionary, model: Dictionary, playable: bool) -> void:
 			add_child(contact)
 
 
+func bind_growth(store: SlimeECS, handle: int) -> void:
+	_growth = store
+	entity = handle
+	attached.visible = _growth.read(entity, &"regrow") == 0.0
+
+
 func strike(speed: float, emit_item: Callable) -> bool:
-	if speed < Impacts.MIN_SPEED or not attached.visible:
+	if speed < Impacts.MIN_SPEED or not _growth or _growth.read(entity, &"regrow") != 0.0:
+		return false
+	# Reserve before invoking a potentially reentrant inventory callback.
+	if not _growth.write(entity, &"regrow", Impacts.RECOVERY):
 		return false
 	var point := attached.to_global(attached.mesh.get_aabb().get_center())
 	if not emit_item.call(YIELD[species], point, attached.mesh):
+		_growth.write(entity, &"regrow", 0.0)
 		return false
 	attached.hide()
-	_regrow = Impacts.RECOVERY
-	_shake = 0.85
+	_growth.write(entity, &"tree_shake", 0.85)
 	return true
 
 
 func advance(delta: float, wind: float, near: bool) -> void:
-	if _regrow > 0.0:
-		_regrow = maxf(0.0, _regrow - delta)
-		attached.visible = _regrow == 0.0
-	_shake = maxf(0.0, _shake - delta)
-	if not near:
-		return
-	_phase += delta * (1.2 + wind * 0.24)
-	var birch := species == "silver_birch"
-	var sway := 0.0025 * minf(9.0, wind) * sin(_phase)
-	crown.rotation.z = sway * (1.5 if birch else 0.7) + 0.052 * _shake * sin(_shake * 24)
-	var gust := birch and wind > 4.0 and sin(_phase) > 0.91
+	# Isolated single-tree stepping. The region advances all clocks in one native pass.
+	if _growth:
+		var remaining: float = _growth.read(entity, &"regrow")
+		if remaining > 0.0:
+			remaining = maxf(0.0, remaining - delta)
+			_growth.write(entity, &"regrow", remaining)
+			attached.visible = remaining == 0.0
+	advance_pose(delta, wind, near)
+
+
+func advance_pose(delta: float, wind: float, near: bool) -> void:
+	var shake := 0.0
+	if _growth:
+		shake = maxf(0.0, float(_growth.read(entity, &"tree_shake")) - delta)
+		_growth.write(entity, &"tree_shake", shake)
+	if near:
+		present(delta * (1.2 + wind * 0.24), 0.0025 * minf(9.0, wind), wind > 4.0, shake)
+
+
+func present(phase_step: float, amplitude: float, windy: bool, shake: float) -> void:
+	_phase += phase_step
+	var wave := sin(_phase)
+	var tilt := amplitude * wave * (1.5 if _birch else 0.7)
+	if shake > 0.0:
+		tilt += 0.052 * shake * sin(shake * 24)
+	crown.rotation.z = tilt
+	var gust := _birch and windy and wave > 0.91
 	if gust and not _gust and RenderingServer.get_rendering_device():
 		var leaves := Leaves.new()
 		add_child(leaves)

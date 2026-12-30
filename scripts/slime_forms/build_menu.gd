@@ -154,6 +154,8 @@ func _choose(index: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if sites and not sites.bag.player.accepts_actions():
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = event.physical_keycode if event.physical_keycode else event.keycode
 		if event.is_action_pressed("build_toggle") or (visible and event.is_action_pressed("close_menu")):

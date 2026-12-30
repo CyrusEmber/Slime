@@ -1,5 +1,7 @@
 # 水、石、火 · 史莱姆属性主题曲
 
+本页标为本地的试听路径相对 `output/bgm/dawdreamer/`。
+
 **《slime》是整个游戏的主旋律。每种属性的史莱姆都有自己的主题。** 火史莱姆正式版见[《星火追风》18](fire.md)。下文的火 03 版仅用于早期横向对照。
 
 水史莱姆主题已定稿，见[《跳过溪石》A28](water.md)。下文的《溪水入海》02 保留作早期属性对照。
@@ -33,14 +35,14 @@
 
 按第 3 条「先听旋律，再做编曲」和第 10 条「允许主题只露出一部分」试写。三段都从 A4 开始，用同一架钢琴、6/8 拍，每分钟 80 个附点四分音符。每段八小节，演奏十二秒，另留两秒收声。暂时拿掉《slime》，听属性旋律单独能留下什么印象。
 
-1. [先盲听十二秒](../../../output/bgm/dawdreamer/element-piano-01/quiz.mp3)。每四秒换一只，每只只弹两小节。先记下顺序，再试着哼出其中一句。
-2. [听右手旋律](../../../output/bgm/dawdreamer/element-piano-01/melodies.mp3)，再[听双手合奏](../../../output/bgm/dawdreamer/element-piano-01/hands.mp3)。两版都按下表顺序播放，右手演奏相同。听听左手加入后，哪一段的性格更清楚，哪一段原来的停顿被填满了。
+1. 先盲听十二秒（本地 `element-piano-01/quiz.mp3`）。每四秒换一只，每只只弹两小节。先记下顺序，再试着哼出其中一句。
+2. 听右手旋律（本地 `element-piano-01/melodies.mp3`），再听双手合奏（本地 `element-piano-01/hands.mp3`）。两版都按下表顺序播放，右手演奏相同。听听左手加入后，哪一段的性格更清楚，哪一段原来的停顿被填满了。
 
 | 联听位置 | 右手第一小节 | 听辨重点 | 双手 |
 |---|---|---|---|
-| 0:00 · [水](../../../output/bgm/dawdreamer/element-piano-01/water.mp3) | A4 B4 C5 B4 | 逐级上行，到 C5 稍停，顺着 B4 连到下一小节的 A4。试着一口气唱完前四小节。 | [水](../../../output/bgm/dawdreamer/element-piano-01/water-hands.mp3) |
-| 0:14 · [石](../../../output/bgm/dawdreamer/element-piano-01/stone.mp3) | A4 D4 休 F4 休 | 下落纯五度，停一下，向上回弹小三度。听低音落下后，能否分辨较轻的第二跳。 | [石](../../../output/bgm/dawdreamer/element-piano-01/stone-hands.mp3) |
-| 0:28 · [火](../../../output/bgm/dawdreamer/element-piano-01/fire.mp3) | A4 C5 A5 G5 E5 | 先跳小三度，再跳大六度。高音 A5 从第 3 格延续到第 4 格，抢在第二个大拍前冒出来。第 1、3、7 小节都回到这句。 | [火](../../../output/bgm/dawdreamer/element-piano-01/fire-hands.mp3) |
+| 0:00 · 水（本地 `element-piano-01/water.mp3`） | A4 B4 C5 B4 | 逐级上行，到 C5 稍停，顺着 B4 连到下一小节的 A4。试着一口气唱完前四小节。 | 水（本地 `element-piano-01/water-hands.mp3`） |
+| 0:14 · 石（本地 `element-piano-01/stone.mp3`） | A4 D4 休 F4 休 | 下落纯五度，停一下，向上回弹小三度。听低音落下后，能否分辨较轻的第二跳。 | 石（本地 `element-piano-01/stone-hands.mp3`） |
+| 0:28 · 火（本地 `element-piano-01/fire.mp3`） | A4 C5 A5 G5 E5 | 先跳小三度，再跳大六度。高音 A5 从第 3 格延续到第 4 格，抢在第二个大拍前冒出来。第 1、3、7 小节都回到这句。 | 火（本地 `element-piano-01/fire-hands.mp3`） |
 
 这些是独立的候选乐句，原曲保持不变。[制作脚本](../../../output/bgm/dawdreamer/element-piano-01/render.py) · [采样署名与盲听答案](../../../output/bgm/dawdreamer/element-piano-01/CREDITS.txt)
 
@@ -50,27 +52,27 @@
 
 先听属性动机怎样起句、停顿、回落，再从《slime》里挑合适的材料。可以只循环几个音，改变音高、音区或时值，也可以把片段交给另一个声部。各属性可以借不同的乐句。完整的《slime》仍留给高潮。
 
-**第一次试写**　先听[三段合奏](../../../output/bgm/dawdreamer/slime-echo-01/together.mp3)，再听[原句与变奏对照](../../../output/bgm/dawdreamer/slime-echo-01/pairs.mp3)。对照每组八秒，前四秒听《slime》片段，后四秒听改写。最后听[单旋律](../../../output/bgm/dawdreamer/slime-echo-01/melodies.mp3)，留意火的拨弦退去之后还剩下什么。
+**第一次试写**　先听三段合奏（本地 `slime-echo-01/together.mp3`），再听原句与变奏对照（本地 `slime-echo-01/pairs.mp3`）。对照每组八秒，前四秒听《slime》片段，后四秒听改写。最后听单旋律（本地 `slime-echo-01/melodies.mp3`），留意火的拨弦退去之后还剩下什么。
 
 | 合奏 | 对照 | 从哪里借，怎样变 |
 |---|---|---|
-| 0:00 · [水](../../../output/bgm/dawdreamer/slime-echo-01/water.mp3) | 0:00 | 借第 5–6 小节的 F G A F、G A B G。把句首的休止换成长一点的起音，让两句沿着竖琴的分解和弦连起来。 |
-| 0:14 · [石](../../../output/bgm/dawdreamer/slime-echo-01/stone.mp3) | 0:08 | 取开头 D4 A4 C5 A4，只把 D4 提高八度。先向下落纯四度，空一格，再轻弹 C5 A4，低音拨弦跟着落点。 |
-| 0:28 · [火](../../../output/bgm/dawdreamer/slime-echo-01/fire.mp3) | 0:16 | 保留已选的五音动机和 B 版钢琴。第 4、8 小节，班卓琴把结尾 C A G F E D 降低八度、时值减半，在钢琴落到 D5 时一起落到 D3。 |
+| 0:00 · 水（本地 `slime-echo-01/water.mp3`） | 0:00 | 借第 5–6 小节的 F G A F、G A B G。把句首的休止换成长一点的起音，让两句沿着竖琴的分解和弦连起来。 |
+| 0:14 · 石（本地 `slime-echo-01/stone.mp3`） | 0:08 | 取开头 D4 A4 C5 A4，只把 D4 提高八度。先向下落纯四度，空一格，再轻弹 C5 A4，低音拨弦跟着落点。 |
+| 0:28 · 火（本地 `slime-echo-01/fire.mp3`） | 0:16 | 保留已选的五音动机和 B 版钢琴。第 4、8 小节，班卓琴把结尾 C A G F E D 降低八度、时值减半，在钢琴落到 D5 时一起落到 D3。 |
 
 本轮只比较写法，水和石的主题仍待选定。[制作脚本](../../../output/bgm/dawdreamer/slime-echo-01/render.py) · [音源与处理](../../../output/bgm/dawdreamer/slime-echo-01/CREDITS.txt)
 
-**试听反馈**　最喜欢火的这版伴奏。后续编曲保留[班卓琴在第 4、8 小节接唱《slime》尾句的版本](../../../output/bgm/dawdreamer/slime-echo-01/fire.mp3)作参考。三段里最不喜欢石，具体原因待听辨。
+**试听反馈**　最喜欢火的这版伴奏。后续编曲保留班卓琴在第 4、8 小节接唱《slime》尾句的版本（本地 `slime-echo-01/fire.mp3`）作参考。三段里最不喜欢石，具体原因待听辨。
 
 ### 石属性对照 02 · 落地以后谁来接
 
-[三版联听](../../../output/bgm/dawdreamer/stone-echo-02/ABC.mp3)每段十四秒。先比较 A、B 的伴奏，再比较 B、C 的主旋律。
+三版联听（本地 `stone-echo-02/ABC.mp3`）每段十四秒。先比较 A、B 的伴奏，再比较 B、C 的主旋律。
 
 | 时间 | 版本 | 听辨重点 |
 |---|---|---|
-| 0:00 | [A 原版](../../../output/bgm/dawdreamer/slime-echo-01/stone.mp3) | 主旋律落下时，低音也在同一刻加重。 |
-| 0:14 | [B 换伴奏](../../../output/bgm/dawdreamer/stone-echo-02/B.mp3) | 保留 A 的右手。低音先落，左手在第 1、3 小节弹 D3 A3 C4 A3，听主旋律停顿时还有谁在唱。 |
-| 0:28 | [C 换主旋律](../../../output/bgm/dawdreamer/stone-echo-02/C.mp3) | 沿用 B 的伴奏。右手先把 A4 唱满一大拍，再落到 D4，停一下，由 F4 轻轻弹回。 |
+| 0:00 | A 原版（本地 `slime-echo-01/stone.mp3`） | 主旋律落下时，低音也在同一刻加重。 |
+| 0:14 | B 换伴奏（本地 `stone-echo-02/B.mp3`） | 保留 A 的右手。低音先落，左手在第 1、3 小节弹 D3 A3 C4 A3，听主旋律停顿时还有谁在唱。 |
+| 0:28 | C 换主旋律（本地 `stone-echo-02/C.mp3`） | 沿用 B 的伴奏。右手先把 A4 唱满一大拍，再落到 D4，停一下，由 F4 轻轻弹回。 |
 
 [制作脚本](../../../output/bgm/dawdreamer/stone-echo-02/render.py) · [采样署名](../../../output/bgm/dawdreamer/stone-echo-02/CREDITS.txt)
 

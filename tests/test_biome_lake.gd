@@ -1,6 +1,7 @@
 extends "res://tests/batch_case.gd"
 
 const Lake := preload("res://scripts/biomes/lake/region.gd")
+const School := preload("res://scripts/biomes/lake/school.gd")
 const Actor := Lake.Actor
 const Survey := preload("res://scripts/biomes/lake/survey.gd")
 const Rules := preload("res://scripts/gen/poi_regions.gd")
@@ -62,7 +63,15 @@ func _run() -> void:
 		if species.size() != 7:
 			continue
 		_actions(result)
+		_sensing(result)
+		_school_food(_site(result, "koi"))
+		_live_food(result)
+		_interrupted_school(result)
+		_mixed_range(result)
+		for mode in 4:
+			_school_motion(result, mode)
 		if value == 2485:
+			_school_registration(_site(result, "koi"))
 			await _models(result, survey)
 			_encounters(result)
 			await _pulse(result)
@@ -81,6 +90,57 @@ func _site(result: Dictionary, species: String) -> Dictionary:
 	return {}
 
 
+func _sensing(result: Dictionary) -> void:
+	var runtime := Lake.Activity.new()
+	var host := Node3D.new()
+	root.add_child(host)
+	runtime.attach(host)
+	for species in ["swan", "pond_turtle", "crystal_jellyfish"]:
+		var lake := Lake.new()
+		host.add_child(lake)
+		var site := _site(result, species)
+		lake.build({"records": [site]}, lake)
+		lake.set_physics_process(false)
+		var actual := lake.actors[0]
+		var expected := Actor.new(site, 0)
+		var group := lake._animals
+		var target := _target(20, actual.pos)
+		var other := _target(21, actual.pos)
+		var visible := func(_a, _b): return true
+		if species == "swan":
+			target.pos = site.landing
+			other.pos = site.landing
+			var bird := Actor.new(site, 0)
+			bird.step(DT, [target, other], visible)
+			_check(bird._focus == target.id, "nest keeps first tie")
+		elif species == "pond_turtle":
+			target.bottom = actual.pos.y + Actor.SHELL_TOP
+			_check(actual._on_shell(target), "deck admits contact")
+			target.rising = true
+			_check(not actual._on_shell(target), "deck rejects rising target")
+		else:
+			target.pos = actual.pos + Vector3.RIGHT * Actor.REACH
+			_check(actual._exposed(target, visible), "submerged inclusive reach")
+			target.pos.y = site.surface
+			_check(not actual._exposed(target, visible), "exclude water surface")
+		var equal := true
+		for tick in 180:
+			target.pos = site.landing if species == "swan" else expected.pos
+			target.bottom = expected.pos.y + Actor.SHELL_TOP
+			target.rising = tick % 11 == 0
+			target.mass = 1.5 if tick % 47 == 0 else 0.9
+			var targets := [target, other] if tick % 23 == 0 else [target]
+			expected.step(DT, targets, visible, Vector3.INF, true)
+			actual.step(DT, targets, visible, Vector3.INF, true)
+			equal = equal and expected.pos == actual.pos and expected.action == actual.action \
+					and expected.rider == actual.rider and expected.events == actual.events \
+					and expected.elapsed == actual.elapsed and expected._cooldown == actual._cooldown
+		_check(equal, "registered actor preserves ordered events "+species)
+		lake.free()
+		_check(group.members.is_empty(), "retire regional bindings")
+	host.free()
+
+
 func _models(result: Dictionary, survey: Survey) -> void:
 	var lake := Lake.new()
 	root.add_child(lake)
@@ -89,6 +149,7 @@ func _models(result: Dictionary, survey: Survey) -> void:
 	var before := []
 	for actor in lake.actors:
 		before.append(actor.pos)
+	lake.koi_filter = SlimeECS.FILTER_FRAGMENT | SlimeECS.FILTER_ROW_MASK
 	lake.build(result, lake)
 	lake.set_physics_process(false)
 	for i in lake.actors.size():
@@ -123,10 +184,16 @@ func _models(result: Dictionary, survey: Survey) -> void:
 	var first := _target(11, deck.pos + Vector3.UP * 0.68)
 	var second := _target(12, first.pos)
 	var boarded := lake.advance(DT, [first, second], [], lake.visible_path)
+	_check(not first.has("on_shell") and not second.has("on_shell"), "read-only rider snapshots")
 	_check(deck.rider == 11 and boarded.filter(func(e): return e.kind == "board").size() == 1,
 			"only one competing rider")
+	_check(lake.shells[deck].collision_layer == PhysicsLayers.SOLID_WORLD, "support blocks camera")
 	lake.interrupt(deck)
 	_check(not deck.rider and lake.shells[deck].collision_layer == 0, "support disappears on interruption")
+	deck.resume()
+	_pose_delivery(lake)
+	_filter_recovery(lake)
+	_regional_views(lake)
 	var fish := []
 	for i in lake.actors.size():
 		if lake.actors[i].species == "koi" and lake.actors[i].index == 0:
@@ -136,6 +203,557 @@ func _models(result: Dictionary, survey: Survey) -> void:
 		fish[0].get_node("Tail").rotation.y = 0.8
 		_check(fish[1].get_node("Tail").rotation.y != 0.8, "independent poses")
 	lake.free()
+
+
+func _regional_views(lake: Lake) -> void:
+	var group := lake._animals
+	_check(group.members.size() == lake.actors.size(), "roster follows repaired school")
+	for i in lake.actors.size():
+		var actor := lake.actors[i]
+		var rig := lake.rigs[i]
+		var view: Lake.WorldObject = Lake.WorldObject.lookup(rig)
+		var handle := group.members[i]
+		_check(group.accepts(i, rig) and view.entity == handle, "surviving animal keeps its own view")
+		if actor.koi_id:
+			_check(handle == actor.koi_id, "school and regional identity agree")
+			continue
+		var previous := actor.clock
+		var last := rig.position + Vector3.ONE
+		rig.position = last
+		view.entity = -1
+		lake.advance(DT, [], [], Callable())
+		_check(rig.position == last and actor.clock == previous + DT, "stale rig skips pose only")
+		view.entity = handle
+		_check(group.store.write(handle, &"view", lake.get_instance_id()), "replace ECS view only")
+		lake.advance(DT, [], [], Callable())
+		_check(rig.position == last and not group.accepts(i, rig), "stale ECS view cannot consume the pose")
+		_check(group.store.write(handle, &"view", rig.get_instance_id()), "restore ECS view")
+		lake.advance(DT, [], [], Callable())
+		_check(rig.position == actor.pos, "valid rig receives latest pose")
+
+
+func _pose_delivery(lake: Lake) -> void:
+	var fish: Actor = lake.actors.filter(func(a): return a.koi_id != 0)[0]
+	var rig := lake.rigs[lake.actors.find(fish)]
+	var binding = Lake.WorldObject.lookup(rig)
+	var last := rig.position
+	rig.hide()
+	var threat := _target(919, fish.origin)
+	threat.splash = true
+	var events := lake.advance(DT, [threat], [], Callable())
+	_check(rig.position == last and fish.pos != last and fish.koi_pose_pending
+			and events.any(func(e): return e.kind == "scatter" and e.target == 919),
+			"hidden school still moves and scatters immediately")
+	rig.show()
+	binding.entity = -1
+	lake.advance(DT, [], [], Callable())
+	_check(rig.position == last and fish.koi_pose_pending, "old rig cannot receive a new snapshot")
+	binding.entity = fish.koi_id
+	lake.advance(DT, [], [], Callable())
+	_check(rig.position == fish.pos and not fish.koi_pose_pending, "rebind displays latest motion")
+	lake.interrupt(fish)
+	lake.advance(DT, [], [], Callable())
+	rig.position += Vector3.ONE
+	last = rig.position
+	lake.advance(DT, [], [], Callable())
+	_check(rig.position == last and not fish.koi_pose_pending, "paused pose only applied once")
+	rig.hide()
+	lake.advance(DT, [], [], Callable())
+	rig.show()
+	lake.advance(DT, [], [], Callable())
+	_check(rig.position == fish.pos, "paused rig refreshes when visible again")
+	fish.resume()
+	lake.advance(DT, [], [], Callable())
+	_check(rig.position == fish.pos and fish.events.is_empty(), "resume without event replay")
+
+
+func _filter_recovery(lake: Lake) -> void:
+	var store := lake._koi
+	store.set_chunk_filter(0)
+	var school := lake.actors.filter(func(a): return a.species == "koi")
+	var survivor: Actor = school.back()
+	var retired: Actor = school[1]
+	var previous := survivor.clock
+	store.destroy(retired.koi_id)
+	lake.advance(DT, [], [], Callable())
+	_check(not retired.enabled and not retired.koi_id and not lake.actors.has(retired)
+			and survivor.clock == previous + DT and lake.actors.size() == lake.rigs.size(),
+			"stale handle retires, survivors advance once")
+	previous = survivor.clock
+	var independent := {}
+	for actor in lake.actors:
+		if actor.enabled and not actor.koi_id:
+			independent[actor] = actor.clock
+	lake._transport = Vector3.RIGHT
+	lake.locks[17] = DT
+	survivor.events.append({"kind": "feed"})
+	lake.advance(DT, [], [null], Callable())
+	_check(lake._transport == Vector3.ZERO and not lake.locks.has(17) and survivor.events.is_empty()
+			and survivor.clock == previous, "rejected fish snapshot cannot freeze locks or replay transport")
+	for actor: Actor in independent:
+		_check(actor.clock == independent[actor] + DT, "independent lake actor continues after rejection")
+	lake.advance(DT, [], [], Callable())
+	_check(survivor.clock == previous + DT, "resume once on valid input")
+
+
+func _school_registration(site: Dictionary) -> void:
+	var lake := Lake.new()
+	root.add_child(lake)
+	var activity := Lake.Activity.new()
+	activity.attach(lake)
+	var store := activity.entities
+	var all := store.compile_query([])
+	var unrelated := store.spawn({&"agent": null})
+	lake.koi_filter = 4
+	lake.build({"records": [site]}, lake)
+	_check(not lake._koi and store.count(all) == 1, "invalid school query leaves no rows")
+	lake.koi_filter = 0
+	var last := lake.actors.back() as Actor
+	last.site = site.duplicate()
+	last.site.surface = NAN
+	_check(not lake._register_school() and store.count(all) == 1 and store.alive(unrelated),
+			"late spawn failure rolls back only this school")
+	for i in lake.actors.size():
+		_check(not lake.actors[i].koi_id and not Lake.WorldObject.lookup(lake.rigs[i]).entity,
+				"no partial school published")
+	last.site = site
+	var view: Lake.WorldObject = Lake.WorldObject.lookup(lake.rigs.back())
+	view.entity = unrelated
+	_check(not lake._register_school() and view.entity == unrelated and store.count(all) == 1,
+			"registration cannot take over a replacement view")
+	view.entity = 0
+	_check(lake._register_school() and store.count(all) == 4, "retry registration")
+	var members := lake._members.duplicate()
+	_check(lake._register_school() and lake._members == members and store.count(all) == 4,
+			"repeat registration keeps existing handles")
+	# The serial control in the paired callback must still pay for the same
+	# identity and pose checks. It never advances the inactive native clock.
+	var previous := last.clock
+	var native_time: float = store.read(last.koi_id, activity.lake_fields.key.clock)
+	lake._koi = null
+	for actor in lake.actors:
+		actor.koi_store = null
+	lake.advance(DT, [], [], Callable())
+	_check(last.clock == previous + DT and store.read(last.koi_id, activity.lake_fields.key.clock) == native_time
+			and lake._animals.accepts(2, lake.rigs[2]) and view.entity == last.koi_id
+			and lake.rigs[2].position == last.pos, "serial control keeps the same regional pose guard")
+	lake.clear()
+	_check(not last.koi_id and store.count(all) == 1 and store.alive(unrelated), "serial control retires all rows")
+	lake.free()
+
+
+func _school_food(site: Dictionary) -> void:
+	var lake := Lake.new()
+	root.add_child(lake)
+	lake.build({"records": [site]}, lake)
+	var reference: Array[Actor] = []
+	for member in Lake.GROUP.koi:
+		reference.append(Actor.new(site, member))
+	_check(lake.actors.size() == reference.size(), "full school")
+	var center := reference[0].origin
+	center.y = site.surface
+	var left := center + Vector3.LEFT * 0.25
+	var right := center + Vector3.RIGHT * 0.25
+	_check(left.distance_squared_to(center) == right.distance_squared_to(center), "equal food distances")
+	for food: Array in [[left, right], [right, left], [left, center], []]:
+		var expected := Vector3.INF
+		if not food.is_empty():
+			expected = center if center in food else food.front()
+		for tick in 36:
+			lake.advance(DT, [], food, Callable())
+			for i in lake.actors.size():
+				reference[i].step(DT, [], Callable(), expected)
+				var fish := lake.actors[i]
+				_check(fish.pos == reference[i].pos and fish.action == reference[i].action
+						and fish.events == reference[i].events, "school respects food order and expiry")
+				var pitch := -0.35 * smoothstep(0, 0.28, fish.elapsed) if fish.action == "feed" else 0.0
+				_check(lake.rigs[i].position == fish.pos and is_equal_approx(lake.rigs[i].rotation.x, pitch),
+						"stationary feeding completes its blend and resets on exit")
+		_check((reference[0].action == "feed") == (not food.is_empty()), "feeding follows the current snapshot")
+	lake.free()
+
+
+func _live_food(result: Dictionary) -> void:
+	var host := Node3D.new()
+	root.add_child(host)
+	var activity := Lake.Activity.new()
+	activity.attach(host)
+	var bag := preload("res://tests/food_fixture.gd").mount(host)
+	var records := {"records": result.records.filter(func(r): return r.species == "koi")}
+	var live := Lake.new()
+	var serial := Lake.new()
+	var legacy := Lake.new()
+	for lake: Lake in [live, serial, legacy]:
+		host.add_child(lake)
+		lake.build(records, live if lake == live else null, bag)
+	_check(live._koi != null and serial._koi == null, "exercise both food backends")
+	var origins := {}
+	for actor in live.actors:
+		origins[actor.origin] = true
+	var origin := live.actors[0].origin
+	var center := origin
+	center.y = live.actors[0].site.surface
+	var left := bag.add_item("berry", center + Vector3.LEFT * 0.25)
+	var right := bag.add_item("oatcake", center + Vector3.RIGHT * 0.25)
+	var blocked := bag.add_item("apple", center)
+	blocked.collect_only = true
+	bag.add_item("stone", center)
+	bag.add_item("apple", center + Vector3.UP * 0.17)
+	bag.add_item("berry", center + Vector3.RIGHT * 1.25)
+	_check(live._school_meals().get(origin) == left.position, "first equal floating food")
+	activity.watch(&"food", true)
+	var watch: Dictionary = activity.audit.food
+	for tick in 44:
+		var points := []
+		match tick:
+			0:
+				points = [left.position, right.position]
+			1:
+				_check(bag.hold_loose(left, live), "first item packed during old refresh")
+				points = [right.position]
+			2:
+				right.position += Vector3.RIGHT * 8
+			3:
+				blocked.collect_only = false
+				points = [center]
+				live._members.reverse() # Rejected preflight retries the same sample.
+			4:
+				_check(bag.consume_loose(blocked), "food removed while still in the index")
+			5:
+				right.position -= Vector3.RIGHT * 8
+				_check(bag.return_held(left, live), "food re-released")
+				points = [right.position, left.position]
+			_:
+				points = [right.position, left.position]
+		var searches: int = watch.searches
+		var events := live._advance_feeding(DT, [], Callable())
+		_check(watch.searches - searches == origins.size(), "one search per live origin including retry")
+		var other := serial._advance_feeding(DT, [], Callable())
+		var expected := legacy.advance(DT, [], points, Callable())
+		_check(events == expected and other == expected, "current school food and ordered events")
+		for i in live.actors.size():
+			var ref := legacy.actors[i]
+			for fish: Actor in [live.actors[i], serial.actors[i]]:
+				_check(fish.pos == ref.pos and fish.action == ref.action and fish.events == ref.events
+						and fish.clock == ref.clock, "same current input at food tick %d" % tick)
+	_check(watch.scan_rows == 0 and live._food.is_empty() and live._food_update == 0.0,
+			"no global or retained live sample")
+	var before: int = watch.searches
+	live._player = null
+	live._physics_process(DT)
+	for actor in live.actors:
+		live.interrupt(actor)
+	_check(live._school_meals().is_empty() and watch.searches == before, "inactive schools do not poll")
+	activity.watch(&"food", false)
+	host.free()
+
+
+func _school_motion(result: Dictionary, mode: int) -> void:
+	var host := Node3D.new()
+	root.add_child(host)
+	var activity := Lake.Activity.new()
+	activity.attach(host)
+	var store := activity.entities
+	_check(store.set_chunk_filter(3 - mode), "independent store default")
+	var records := {"records": result.records.filter(func(r): return r.species == "koi")}
+	var other := Lake.new()
+	var lake := Lake.new()
+	var reference := Lake.new()
+	for region: Lake in [other, lake, reference]:
+		host.add_child(region)
+		region.koi_filter = mode if region == lake else 3 - mode
+		region.build(records, null if region == reference else region)
+	var count := lake.actors.size()
+	_check(count > 0 and store.count(lake._query) == count * 2 and lake._query != other._query and not reference._koi,
+			"play schools share world storage, preview adds no rows")
+	var first := lake.actors[0]
+	var id := first.koi_id
+	_check(Lake.WorldObject.lookup(lake.rigs[0]).entity == id and store.alive(id), "fish view identity")
+	var fields := activity.lake_fields
+	var readonly := store.compile_query(fields.inputs.keys() + fields.state.keys() + [&"region"])
+	var bad_order := lake._members.duplicate()
+	bad_order.reverse()
+	for invalid in [School.new().step(store, readonly, lake.get_instance_id(), lake._members, DT, [], []),
+			School.new().step(store, lake._query, lake.get_instance_id(), bad_order, DT, [], []),
+			School.new().step(store, lake._query, lake.get_instance_id(), lake._members, DT, [{}], []),
+			School.new().step(store, lake._query, lake.get_instance_id(), lake._members, DT, [], [], {first.origin: Vector3.INF}),
+			School.new().step(store, lake._query, lake.get_instance_id(), lake._members, DT, [], [], {1: first.origin}),
+			School.new().step(store, lake._query, lake.get_instance_id(), lake._members, DT, [], [first.origin],
+					{first.origin: first.origin}),
+			School.new().step(store, lake._query, lake.get_instance_id(), lake._members, NAN, [], [])]:
+		_check(invalid.is_empty() and store.read(id, activity.lake_fields.key.clock) == 0.0, "reject whole invalid batch")
+	var paused := Actor.KOI_ACTIONS.find("paused")
+	var rows := store.school_rows(lake._query, lake.get_instance_id(), lake._members, paused)
+	var malformed := rows.duplicate()
+	malformed[School.Row.CLOCK] = 99.0
+	malformed[rows.size() - School.Row.STRIDE + School.Row.SPEED] = NAN
+	_check(store.school_rows(lake._query, lake.get_instance_id(), lake._members, paused, malformed).is_empty()
+			and store.read(id, fields.key.clock) == 0.0, "malformed final row rolls back the whole batch")
+	var last_id := lake._members[-1]
+	_check(store.write(last_id, &"region", other.get_instance_id()), "transfer a live row")
+	var lost: Actor = lake.actors[count - 1]
+	var watched := [fields.key.speed, fields.key.action, fields.key.cooldown, fields.key.elapsed]
+	var inspect := func(field): return store.read(last_id, field)
+	var before_transfer := watched.map(inspect)
+	lost.interrupt()
+	lost.resume()
+	rows[School.Row.CLOCK] = 99.0
+	_check(store.school_rows(lake._query, lake.get_instance_id(), lake._members, paused, rows).is_empty()
+			and store.read(id, fields.key.clock) == 0.0 and before_transfer == watched.map(inspect),
+			"foreign row rejects stale actions and whole commit")
+	_check(store.write(last_id, &"region", lake.get_instance_id()), "return live row")
+	lost.action = "school"
+	lost._cooldown = 0.0
+	var center := first.origin
+	center.y = first.site.surface
+	var a := _target(0, center)
+	var b := _target(18, center)
+	var seen := {}
+	for tick in 900:
+		if tick == 15:
+			_check(store.read(other.actors[0].koi_id, activity.lake_fields.key.clock) == 0.0, "other region stays frozen")
+			other.free() # Swap-remove rows ahead of this school.
+		if tick == 50:
+			lake.interrupt(first)
+			reference.interrupt(reference.actors[0])
+		if tick == 60:
+			first.resume()
+			reference.actors[0].resume()
+		a.splash = tick in [12, 63, 220]
+		b.speed = 2.0 if a.splash else 0.0
+		a.form = "solid" if tick == 330 else "water"
+		var food := [center] if tick < 190 else []
+		var expected := reference.advance(DT, [a, b], food, Callable())
+		var events := lake.advance(DT, [a, b], food, Callable())
+		_check(events == expected, "ordered koi events at %d" % tick)
+		for i in count:
+			var fish := lake.actors[i]
+			var ref := reference.actors[i]
+			seen[fish.action] = true
+			if fish.pos != ref.pos or fish.action != ref.action or fish.clock != ref.clock \
+					or fish.elapsed != ref.elapsed or not is_equal_approx(fish.yaw, ref.yaw) \
+					or not is_equal_approx(fish.phase, ref.phase) or fish.events != ref.events:
+				_check(false, "koi %d tick %d %s vs %s" % [i, tick,
+						[fish.pos, fish.action, fish.phase, fish.yaw], [ref.pos, ref.action, ref.phase, ref.yaw]])
+				host.free()
+				return
+	_check(seen.has_all(["dart", "feed", "school", "breach", "recover"]), "full koi cycle")
+	var query := lake._query
+	host.remove_child(lake)
+	host.add_child(lake)
+	_check(not store.alive(id) and store.alive(first.koi_id) and not first.enabled
+			and store.read(first.koi_id, activity.lake_fields.key.clock) == first.clock, "reattach preserves paused school")
+	id = first.koi_id
+	first.resume()
+	reference.interrupt(reference.actors[0])
+	reference.actors[0].resume()
+	lake.advance(DT, [], [], Callable())
+	reference.advance(DT, [], [], Callable())
+	_check(first.pos == reference.actors[0].pos and first.phase == reference.actors[0].phase,
+			"reattached motion resumes from the last pose")
+	lake.build(records, lake)
+	_check(not store.alive(id) and store.count(query) == count, "rebuild retires old school")
+	for actor in lake.actors:
+		lake.interrupt(actor)
+	lake.advance(DT, [], [], Callable())
+	lake.advance(DT, [], [], Callable())
+	var info := store.chunk_filter_stats()
+	_check(info.mode == mode and info.selected == 0 and info.skipped == int(bool(mode & SlimeECS.FILTER_FRAGMENT)),
+			"paused school skips only with a valid fragment")
+	lake.actors[-1].resume()
+	lake.advance(DT, [], [], Callable())
+	info = store.chunk_filter_stats()
+	_check(info.selected == 1 and (info.words > 0) == bool(mode & SlimeECS.FILTER_ROW_MASK)
+			and lake.actors[-1].clock == DT and lake.actors[0].clock == 0, "single wake inside quiet chunk")
+	host.remove_child(lake)
+	_check(store.count(query) == 0 and not Lake.WorldObject.lookup(lake.rigs[0]).entity,
+			"region teardown releases koi and view handles")
+	lake.free()
+	host.free()
+
+
+func _mixed_range(result: Dictionary) -> void:
+	var runtime := Lake.Activity.new()
+	if not runtime.lake_fields.swans:
+		return
+	var host := Node3D.new()
+	root.add_child(host)
+	runtime.attach(host)
+	var lake := Lake.new()
+	host.add_child(lake)
+	lake.build({"records": [_site(result, "koi"), _site(result, "swan"), _site(result, "pond_turtle")]}, lake)
+	lake.set_physics_process(false)
+	var store := runtime.entities
+	var ids := lake._animals.members
+	var region := lake.get_instance_id()
+	var fish := lake.actors[0]
+	var bird := lake.actors[3]
+	var turtle := lake.actors[5]
+	var query := lake._range_query
+	var mixed := store.compile_query([&"LakeMotion.position"])
+	var denied := store.compile_query([&"agent", &"region"])
+	var speed := store.compile_query([&"agent", &"region", &"LakeMotion.speed"], [], [], [], [&"LakeMotion.speed"])
+	var writes := [&"LakeMotion.position", &"LakeMotion.speed", &"LakeMotion.yaw", &"LakeMotion.phase"]
+	var broad := store.compile_query([&"agent", &"region"] + writes, [], [], [], writes)
+	_check(query and store.count(mixed) == 5 and store.count(query) == 6 and store.count(lake._query) == 3
+			and bird.swan_motion and bird.swan_id == ids[3] and store.count(bird.swan_motion.query) == 2
+			and not bird.koi_id and not fish.swan_id and not turtle.swan_motion
+			and not store.has_component(bird.swan_id, &"KoiSchoolMember")
+			and not store.has_component(bird.swan_id, &"KoiBehavior"), "motion is shared, behavior is disjoint")
+	if not bird.swan_motion:
+		host.free()
+		return
+	var center := Vector3(4096, 0, 0)
+	var edge := center + Vector3.RIGHT * 64.0
+	var broken := ids.duplicate()
+	broken[-1] = 0
+	var output := [null, null, null]
+	var bird_id := bird.swan_id
+	var writer := bird.swan_motion.query
+	var resolved: int = store.stats().get("lake_lookups", -1)
+	var invalid := lake._members.duplicate()
+	invalid[-1] = bird_id
+	var before := store.project(broad)
+	_check(store.lake_in_range(denied, region, ids, lake.actors, center, 4096.0) < 0
+			and store.lake_in_range(query, 1, ids, lake.actors, center, 4096.0) < 0
+			and not store.step_swan(writer, region, fish.koi_id, center, 1.0, DT, output)
+			and not store.step_swan(lake._query, region, fish.koi_id, center, 1.0, DT, output)
+			and store.count(broad) == 5 and not store.step_swan(broad, region, fish.koi_id, center, 1.0, DT, output)
+			and not store.step_swan(speed, region, bird_id, center, 1.0, DT, output)
+			and not store.step_swan(writer, 1, bird_id, center, 1.0, DT, output)
+			and not store.step_swan(writer, region, bird_id, Vector3.INF, 1.0, DT, output)
+			and not store.step_swan(writer, region, bird_id, center, 1.0, DT, [])
+			and School.new().step(store, lake._query, region, invalid, DT, [], []).is_empty()
+			and output == [null, null, null] and store.project(broad) == before and store.read(fish.koi_id, &"KoiBehavior.clock") == 0.0,
+			"foreign, stale and incomplete writers fail before commit")
+	for id in [fish.koi_id, bird_id]:
+		var old: Vector3 = store.read(id, &"LakeMotion.position", query)
+		_check(not lake._in_range(center) and store.write(id, &"LakeMotion.position", edge)
+				and lake._in_range(center) and store.lake_in_range(query, region, broken, lake.actors, center, 4096.0) == 1
+				and store.write(id, &"LakeMotion.position", edge + Vector3.RIGHT * 0.01)
+				and not lake._in_range(center) and store.lake_in_range(query, region, broken, lake.actors, center, 4096.0) < 0
+				and store.write(id, &"LakeMotion.position", old), "inclusive mixed position and first-hit order")
+	var old_turtle := turtle.pos
+	turtle.pos = center
+	_check(lake._in_range(center) and store.project(broad) == before and not bird.clock and not fish.clock,
+			"unbound positions still wake the region, observation advances nothing")
+	turtle.pos = old_turtle
+	var serial := Actor.new(bird.site, bird.index)
+	lake.advance(DT, [], [], Callable())
+	serial.step(DT, [], Callable())
+	_check(bird.pos == serial.pos and store.read(bird_id, &"LakeMotion.speed") == serial._speed
+			and store.change(bird_id, {"spent": 1}, []), "advance before layout change")
+	# Neither a stale presentation value nor an absent rig can become the writer.
+	bird.pos = center
+	bird.yaw = -9
+	bird.phase = -7
+	lake.rigs[3].hide()
+	_check(not lake._in_range(center), "pose is not a live motion input")
+	lake.advance(DT, [], [], Callable())
+	serial.step(DT, [], Callable())
+	_check(bird.pos == serial.pos and is_equal_approx(bird.yaw, serial.yaw)
+			and is_equal_approx(bird.phase, serial.phase) and store.read(bird_id, &"LakeMotion.speed") == serial._speed,
+			"hidden swan uses the relocated motion row")
+	if resolved >= 0 and OS.get_environment("SLIME_ECS_LAKE_RESOLVE") != "runtime":
+		_check(resolved > 0 and store.stats().lake_lookups == resolved, "no lookups on mixed update or relocation")
+	lake.interrupt(bird)
+	serial.interrupt()
+	_check(store.read(bird_id, &"LakeMotion.speed") == 0.0, "interrupt stops the current speed")
+	var saved := bird.pos
+	host.remove_child(lake)
+	host.add_child(lake)
+	_check(not store.alive(bird_id) and bird.swan_id != bird_id and not bird.enabled
+			and store.read(bird.swan_id, &"LakeMotion.position") == saved
+			and store.read(bird.swan_id, &"LakeMotion.phase") == bird.phase, "reattach keeps paused motion")
+	bird.resume()
+	serial.resume()
+	lake.advance(DT, [], [], Callable())
+	serial.step(DT, [], Callable())
+	_check(bird.pos == serial.pos and bird.clock == serial.clock, "swan resumes once")
+	var transferred := bird.swan_id
+	_check(store.write(transferred, &"region", host.get_instance_id()), "transfer for late release")
+	var prior: float = store.read(transferred, &"LakeMotion.speed")
+	lake.clear()
+	_check(prior > 0 and store.alive(transferred) and store.read(transferred, &"LakeMotion.speed") == prior
+			and not bird.swan_motion and not bird.swan_id and store.destroy(transferred) and store.stats().entities == 0,
+			"release never stops a replacement owner")
+	host.free()
+
+
+func _interrupted_school(result: Dictionary) -> void:
+	var records := {"records": [_site(result, "koi"), _site(result, "swan")]}
+	var host := Node3D.new()
+	root.add_child(host)
+	var runtime := Lake.Activity.new()
+	runtime.attach(host)
+	var lake := Lake.new()
+	var reference := Lake.new()
+	for region: Lake in [lake, reference]:
+		host.add_child(region)
+		region.koi_filter = 3
+		region.build(records, lake if region == lake else null)
+		region.set_physics_process(false)
+	var store := runtime.entities
+	var key := runtime.lake_fields.key
+	var survivor := lake.actors[2]
+	var original := survivor.koi_id
+	var lost := lake.actors[1].koi_id
+	var bird := lake.actors[3]
+	var threat := _target(81, bird.site.landing.move_toward(bird.origin, 3.6))
+	threat.pos.y = bird.origin.y + 0.35
+	var meal := survivor.origin
+	meal.y = survivor.site.surface
+	var splash := _target(23, meal)
+	var hits := 0
+	var seen := {}
+	for tick in 980:
+		if tick == 20:
+			threat.pos = bird.site.landing + Vector3.UP * 0.35
+		if tick == 35:
+			lake.interrupt(survivor)
+			reference.interrupt(reference.actors[2])
+		if tick == 38:
+			_check(store.destroy(lost), "remove middle member while another is paused")
+			reference.rigs[1].free()
+			reference.rigs.remove_at(1)
+			reference.actors.remove_at(1)
+		if tick == 60:
+			survivor.resume()
+			reference.actors[1].resume()
+		splash.splash = tick in [7, 180]
+		var targets := [threat, splash] if tick < 125 else [splash]
+		var food := [meal] if tick < 170 else []
+		var expected := reference.advance(DT, targets, food, Callable())
+		var events := lake.advance(DT, targets, food, Callable())
+		if events != expected or lake.actors.size() != reference.actors.size():
+			_check(false, "ordered lake events or membership at %d" % tick)
+			break
+		for event in events:
+			hits += int(event.kind == "repel")
+			seen[event.kind] = true
+		for i in lake.actors.size():
+			var actual := lake.actors[i]
+			var model := reference.actors[i]
+			seen[actual.action] = true
+			if runtime.lake_fields.swans:
+				var id := lake._animals.members[i]
+				_check(store.read(id, key.position) == model.pos and is_equal_approx(store.read(id, key.speed), model._speed)
+						and is_equal_approx(store.read(id, key.yaw), model.yaw) and is_equal_approx(store.read(id, key.phase), model.phase),
+						"native motion and serial controller disagree at %d member %d" % [tick, i])
+			if actual.index != model.index or actual.pos != model.pos or actual.action != model.action \
+					or actual.elapsed != model.elapsed or actual.clock != model.clock or actual.events != model.events \
+					or not is_equal_approx(actual.phase, model.phase) or not is_equal_approx(actual.yaw, model.yaw):
+				_check(false, "repaired school or swan differs at tick %d actor %d" % [tick, i])
+				host.free()
+				return
+		if tick == 38 or tick == 60:
+			_check(survivor.koi_id == original and lake._members[1] == original
+					and store.read(original, key.order) == 1 and store.read(original, key.member) == 2
+					and store.read(original, key.clock) == survivor.clock and store.read(original, key.elapsed) == survivor.elapsed
+					and not store.alive(lost), "repair changes event order without shifting formation or time")
+	_check(hits == 1 and seen.has_all(["scatter", "feed", "recover", "breach", "warn", "peck", "flight"]),
+			"full mixed lake traces")
+	host.free()
 
 
 func _target(id: int, pos: Vector3) -> Dictionary:

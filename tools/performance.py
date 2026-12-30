@@ -261,9 +261,9 @@ def gpu_inputs():
     return {name: (ROOT / name).stat().st_mtime_ns for name in GPU_INPUTS}
 
 
-def measure(case, folder, start, inputs=None):
+def measure(case, folder, start, count, inputs=None):
     runs = []
-    for i in range(start, start + 3):
+    for i in range(start, start + count):
         runs.append(capture(case, folder, i))
         if inputs is not None:
             current = gpu_inputs()
@@ -335,11 +335,12 @@ def save_limits(folder, result, target_limits):
     print(result["case"], "Tightened", result["tightened"], flush=True)
 
 
-def record(case, folder, meta, baseline, check=False, pending=None):
+def record(case, folder, meta, baseline, check=False, pending=None, *, full=False):
     result = dict(meta, case=case, baseline=baseline, id=folder.name, machine=machine_key())
     try:
         inputs = gpu_inputs() if case == "gpu" else None
-        env, samples, values = measure(case, folder, 1, inputs)
+        count = 3 if baseline or full else 1
+        env, samples, values = measure(case, folder, 1, count, inputs)
         result.update(env=env, samples=samples, values=values)
         compatible = [r for r in reversed(history(ROOT)) if r["case"] == case and r.get("env") == env
                       and r.get("machine") == result["machine"]
@@ -356,22 +357,24 @@ def record(case, folder, meta, baseline, check=False, pending=None):
             first = values
             changes = deltas(first, limits)
             regression = max(changes.values()) > 0.10
-            if regression or (check and min(changes.values()) < -0.05):
+            if full and (regression or min(changes.values()) < -0.05):
                 result["retest"] = "regression" if regression else "improvement"
                 result["initial"] = samples
-                again, samples, values = measure(case, folder, 4, inputs)
+                again, samples, values = measure(case, folder, count + 1, count, inputs)
                 if again != env or values.keys() != result["values"].keys():
                     raise ValueError("Retest environment or metrics changed")
                 result.update(samples=samples, values=values)
-                if check:
-                    failures = [f"{key} {limits[key]:.3f} -> {values[key]:.3f} ({delta:+.1%})"
-                                for key, delta in deltas(values, limits).items() if delta > 0.10]
-                    if failures:
-                        result["check_failure"] = "Retest exceeded baseline " + ref["id"] + ": " + ", ".join(failures)
-                    elif not regression:
-                        updated = tightened_limits(limits, first, values)
-                        if updated != limits:
-                            result["proposed_limits"] = {k: v for k, v in updated.items() if v < limits[k]}
+                changes = deltas(values, limits)
+            if check:
+                failures = [f"{key} {limits[key]:.3f} -> {values[key]:.3f} ({delta:+.1%})"
+                            for key, delta in changes.items() if delta > 0.10]
+                if failures:
+                    stage = "Retest" if "retest" in result else "Check"
+                    result["check_failure"] = f"{stage} exceeded limits for {ref['id']}: " + ", ".join(failures)
+                elif result.get("retest") == "improvement":
+                    updated = tightened_limits(limits, first, values)
+                    if updated != limits:
+                        result["proposed_limits"] = {k: v for k, v in updated.items() if v < limits[k]}
             if increase(values, limits) >= 0.05:
                 print(case, "Warning: >= 5% above active limits", flush=True)
                 previous = next((r for r in compatible if not r.get("check_failure")
@@ -404,10 +407,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=(*CASES, "all", "auto"))
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--baseline", action="store_true")
+    mode.add_argument("--baseline", action="store_true", help="Create a reference from three runs per case")
     mode.add_argument("--check", action="store_true",
-                      help="Fail without a matching baseline or if a retested metric is still over 10%% slower")
-    mode.add_argument("--commit-check", action="store_true", help="Check performance against the staged runtime")
+                      help="Run once per case, fail without a matching baseline or if over 10%% slower")
+    mode.add_argument("--commit-check", action="store_true",
+                      help="Check staged runtime: auto runs once per selected case, all runs the full release suite")
     args = parser.parse_args()
     if args.case == "auto" and not args.commit_check:
         parser.error("auto requires --commit-check")
@@ -440,8 +444,9 @@ def main():
                 todo.append(case)
         cases = todo
     pending = []
+    full = args.commit_check and args.case == "all"
     failed = [case for case in cases if not record(case, folder, meta, args.baseline,
-                                                   args.check or args.commit_check, pending)]
+                                                   args.check or args.commit_check, pending, full=full)]
     if meta.get("tree") and staged_tree() != meta["tree"]:
         raise SystemExit("Staged tree changed during the performance check")
     if failed:

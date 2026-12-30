@@ -75,6 +75,11 @@ func run() -> void:
 	var same_side := vertices.duplicate()
 	same_side.append(Vector3(0.1, 0.1, 0.5))
 	check(not test.call("set_tetrahedra", same_side, PackedInt32Array([0,1,2,3,0,2,1,4])), "overlapping face")
+	check(not test.call("set_tetrahedra", same_side, PackedInt32Array([0,1,2,3])), "unused point")
+	# Two solids meet only along edge 0-1. Four exterior triangles share that edge.
+	var edge_only := vertices.duplicate()
+	edge_only.append_array(PackedVector3Array([Vector3.DOWN, Vector3.FORWARD]))
+	check(not test.call("set_tetrahedra", edge_only, PackedInt32Array([0,1,2,3,0,1,4,5])), "non-manifold edge")
 	check(test.mesh == published and test.call("get_metrics").cells == 1, "invalid input changed geometry")
 	if "inversion" in args:
 		# Negative control. Pin the cell so an XPBD correction cannot repair

@@ -202,7 +202,7 @@ func _settlement_kits(args: PackedStringArray) -> void:
 		var host := Node3D.new()
 		root.add_child(host)
 		play.finish(host, materials)
-		await _inspect(host, site.kind, play.buildings, preview.buildings, args)
+		await _inspect(host, site.kind, play.buildings, preview.buildings, args, play)
 		host.free()
 	for kind in ["village", "walled"]:
 		var post := Fixture.Post.new()
@@ -290,12 +290,12 @@ func _surface(label: String, play: City.Surface, preview: City.Surface, args: Pa
 	city.add_child(city._ground)
 	play.buildings.attach(city._ground)
 	city._build_solids(city._ground, play.solid_chunks())
-	await _inspect(city._ground, label, play.buildings, preview.buildings, args)
+	await _inspect(city._ground, label, play.buildings, preview.buildings, args, play)
 	city.free()
 
 
 func _inspect(host: Node3D, label: String, kit: City.Surface.Buildings, preview: City.Surface.Buildings,
-		args: PackedStringArray) -> void:
+		args: PackedStringArray, surface: City.Surface = null) -> void:
 	var layer := host.get_node("Buildings") as Node3D
 	_check(kit.samples == preview.samples and kit.models.size() == preview.models.size(), label + " paired placements")
 	var chunks := kit.solid_chunks()
@@ -353,6 +353,18 @@ func _inspect(host: Node3D, label: String, kit: City.Surface.Buildings, preview:
 				await _grid(mesh, args[1] + "/" + name + "_reveal.png", Vector3(0.45, 0.18, -1))
 		styles[home.style] = true
 	_check(doors == ENTRIES[label], label + " entrances " + str(doors))
+	# Housing adds bunks after furnishing. Each registered berth in this kit
+	# must account for exactly one additional bed, separate from courtyard lots.
+	if surface:
+		var remaining := surface.indoor_bunks.duplicate()
+		for item in surface.samples:
+			if item.asset == "bed":
+				remaining.erase(Transform3D(item.transform.basis, item.box.get_center()))
+		inventory += remaining.size()
+		for item in kit.samples:
+			if item.asset == "bed":
+				remaining.erase(Transform3D(item.transform.basis, item.box.get_center()))
+		_check(remaining.is_empty(), label + " missing indoor bunk")
 	_check(inventory == kit.samples.size() and chunks.size() == kit.models.size() + inventory, label + " inventory")
 	for i in kit.samples.size():
 		var item := kit.samples[i]

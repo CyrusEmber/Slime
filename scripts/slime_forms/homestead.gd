@@ -17,6 +17,7 @@ var crops := Crops.new()
 var bed: Crops.Plot
 var _colony: Node3D
 var _bag: Node3D
+var _pouring := false
 var _structures: Dictionary
 var _view := GardenView.new()
 var _bed: Vector3
@@ -76,6 +77,8 @@ func _cost(rule: Dictionary) -> String:
 
 
 func pour(site := {}) -> bool:
+	if _pouring:
+		return false
 	var pool: bool = installed.has("nutrient_pool") if site.is_empty() else site.id == "nutrient_pool"
 	var amount: int = nutrition if site.is_empty() else site.nutrition
 	if (site.is_empty() and not _colony.bowl_ready) or _colony.all_grown():
@@ -92,17 +95,30 @@ func pour(site := {}) -> bool:
 		if pool and amount + points > _structures.nutrient_pool.capacity:
 			_colony._notify("Not enough room in the pool   ·   Food kept")
 			return false
-		if not _bag.consume_items([item]):
+		_pouring = true
+		var accepted: bool = _bag.consume_items([item], _commit_serving.bind(item, site))
+		if accepted:
+			food_deposited.emit(item)
+		_pouring = false
+		if not accepted:
 			return false
-		serve(item, site)
 		_colony._notify(tr("Food added   ·   %d points") % points)
 		return true
 	_colony._notify("Food required" if pool else "Sunberry or pulp required")
 	return false
 
 
-## The caller checks the dish and relinquishes exactly one pickup.
-func serve(item: RigidBody3D, site: Dictionary) -> void:
+func serve_stored(item: RigidBody3D, storage: Array, entity: int, site: Dictionary) -> bool:
+	if _pouring or _colony.bowl_full or _colony.all_grown() or not _bag.consume_stored(item, storage, entity):
+		return false
+	_pouring = true
+	_commit_serving(item, site)
+	food_deposited.emit(item)
+	_pouring = false
+	return true
+
+
+func _commit_serving(item: RigidBody3D, site: Dictionary) -> void:
 	var points := int(_bag.settings.types[item.kind].nutrition)
 	var amount: int = nutrition if site.is_empty() else site.nutrition
 	var color: Color = _tint if site.is_empty() else site.tint
@@ -120,20 +136,23 @@ func serve(item: RigidBody3D, site: Dictionary) -> void:
 		site.nutrition += points
 		sites.show_food(site)
 	_colony.bowl_full = true
-	food_deposited.emit(item)
+	if is_instance_valid(_bag.resonance):
+		_bag.resonance._deliver(item)
 
 
 func restore_bed(at: Vector3, state: Dictionary) -> Crops.Plot:
 	return crops.plant_plot(_structures.mycelium_bed, at, false, state)
 
 
-func feed(home: Node3D, limit: float, site := {}) -> void:
+func feed(home: Node3D, limit: float, site := {}) -> bool:
+	if home.adult:
+		return false
 	var amount: int = nutrition if site.is_empty() else site.nutrition
 	var pool: bool = installed.has("nutrient_pool") if site.is_empty() else site.id == "nutrient_pool"
 	var needed := maxi(0, roundi((limit - home.volume) * 100.0))
 	var eaten := mini(needed, mini(amount, int(_colony.catalog.items.berry.nutrition)))
 	if eaten <= 0:
-		return
+		return false
 	home.grow(limit - home.volume if eaten == needed else eaten / 100.0)
 	amount = 0 if eaten == needed and not pool else amount - eaten
 	if site.is_empty():
@@ -142,6 +161,7 @@ func feed(home: Node3D, limit: float, site := {}) -> void:
 	else:
 		site.nutrition = amount
 		sites.show_food(site)
+	return true
 
 
 func _at_original_den() -> bool:
@@ -207,7 +227,7 @@ func step(delta: float) -> void:
 	if not crops.mill_culture and has_sample() and _colony.at_den():
 		crops.mill_culture = true
 	crops.step(delta)
-	if _colony.preview or storage_menu.visible:
+	if not _colony.player.accepts_actions() or _colony.preview or storage_menu.visible:
 		return
 	var center: Vector3 = _colony.player.body.body_center()
 	if Input.is_action_just_pressed("campfire_toggle"):

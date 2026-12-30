@@ -93,11 +93,15 @@ struct ActivitySlices {
 } // namespace
 
 void SlimeActivityQuery::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("overlaps_clearance", "at", "current", "allow_exit", "locations", "clearance"),
+			&SlimeActivityQuery::overlaps_clearance);
 	ClassDB::bind_method(D_METHOD("actor_step", "actor", "view", "player", "urgent", "mode",
 			"near_sq", "far_sq", "profile", "added_draw", "last_tick", "last_decision", "phase",
 			"previous", "previous_visual"), &SlimeActivityQuery::actor_step);
-	ClassDB::bind_method(D_METHOD("nearby_pickup", "space", "loose", "items", "indices", "distances", "kinds",
-			"center", "limit", "mask", "exclude"), &SlimeActivityQuery::nearby_pickup);
+	ClassDB::bind_method(D_METHOD("ordered_pickup", "space", "loose_order", "items", "indices", "distances",
+			"center", "limit", "mask", "exclude"), &SlimeActivityQuery::ordered_pickup);
+	ClassDB::bind_method(D_METHOD("ordered_food", "owner", "index", "center", "radius", "local", "output"),
+			&SlimeActivityQuery::ordered_food);
 	ClassDB::bind_method(D_METHOD("pickup_step", "items", "indices", "view", "delta", "special"), &SlimeActivityQuery::pickup_step);
 	ClassDB::bind_method(D_METHOD("gait_step", "owner", "delta", "previous", "at", "facing", "turn",
 			"body", "ground", "bound", "curl", "fore", "hop_phase"), &SlimeActivityQuery::gait_step);
@@ -106,6 +110,7 @@ void SlimeActivityQuery::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("weather_active", "receivers", "exposure", "water_level", "goal", "contact"), &SlimeActivityQuery::weather_active);
 	ClassDB::bind_method(D_METHOD("weather_deposit", "air", "dt", "exposed", "wet", "snow", "liquid_only", "absorbed", "retention", "dry_rate", "capacity", "slides_off"), &SlimeActivityQuery::weather_deposit);
 	ClassDB::bind_method(D_METHOD("animal_steer", "offset", "heading", "speed", "turn_speed", "pace", "acceleration", "turn_rate", "delta", "ramp"), &SlimeActivityQuery::animal_steer);
+	ClassDB::bind_method(D_METHOD("pickup_hulls", "body", "pose", "size", "inputs", "base", "requests", "hulls"), &SlimeActivityQuery::pickup_hulls);
 	ClassDB::bind_method(D_METHOD("pickup_probes", "body", "pose", "dims", "offsets", "shares", "requests", "samples", "settings", "level", "gravity", "mass_scale", "area_scale"), &SlimeActivityQuery::pickup_probes);
 	ClassDB::bind_method(D_METHOD("first_hit", "space", "segments", "mask", "exclude"), &SlimeActivityQuery::first_hit);
 	ClassDB::bind_method(D_METHOD("arm_limits", "space", "ray", "probe", "arms", "margin"), &SlimeActivityQuery::arm_limits);

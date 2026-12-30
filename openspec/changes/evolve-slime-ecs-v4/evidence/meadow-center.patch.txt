@@ -1,0 +1,39 @@
+--- a/candidate.gd
++++ b/candidate.gd
+@@ -165,7 +165,13 @@ func _spot() -> Vector3:
+ func sense(center: Vector3, locations: Dictionary[String, Vector3], delta := 0.0,
+ 		observers: Encounter.Observers = null) -> void:
+ 	var parent := get_parent_node_3d()
+-	_player_center = parent.to_global(center) if center.is_finite() and parent else center
++	var at := parent.to_global(center) if center.is_finite() and parent else center
++	_sense(center, locations, delta, observers, parent, at)
++
++
++func _sense(center: Vector3, locations: Dictionary[String, Vector3], delta: float,
++		observers: Encounter.Observers, parent: Node3D, at: Vector3) -> void:
++	_player_center = at
+ 	_threat = center
+ 	if _social in SOCIAL:
+ 		_focus = locations.get(_friend, Vector3.INF)
+@@ -201,8 +207,14 @@ static func step_group(animals: Dictionary, locations: Dictionary[String, Vector
+ 		return
+ 	var view := Schedule.capture(members[0].get_viewport())
+ 	var observers: Encounter.Observers = members[0].encounter.begin_batch() if members.size() > 1 else null
+-	for animal in members:
+-		animal.sense(center, locations, delta, observers)
++	var parent: Node3D
++	var at := center
++	for animal: Node3D in members:
++		var current := animal.get_parent_node_3d()
++		if current != parent:
++			parent = current
++			at = parent.to_global(center) if parent and center.is_finite() else center
++		animal._sense(center, locations, delta, observers, parent, at)
+ 	var nearest := closest_peers(members)
+ 	for i in members.size():
+ 		members[i]._encounter(animals, members, delta, nearest[i] if not nearest.is_empty() else -2)
+@@ -614,3 +626,4 @@ func _landing(step: Vector3) -> Vector3:
+ 	if next.distance_to(_home) > _range * 1.9 or _crowded(next) or not _clear(next):
+ 		return Vector3.INF
+ 	return next
++

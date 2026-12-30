@@ -2,6 +2,9 @@
 
 For comparable runs, start with the [original measurements](#2026-12-21--original-measurements) and [saved runs](#2026-12-21--saved-runs). See the separate [far refraction comparison](far-refraction.md) for GPU timings underwater.
 
+- [Field updates](#2026-12-28--field-pipeline-specialization-and-held-frame-fetch) · [Grid synchronization](#2026-12-22--distant-grid-synchronization-and-open-water-drift) · [Remote buoyancy](#2026-12-22--single-centre-remote-buoyancy)
+- [Visibility](#2026-12-22--water-visibility-and-shallow-tiles) · [Underwater rendering](#2026-12-22--deep-underwater-surface-variant) · [GPU stages](#2026-12-21--shallow-water-gpu-stages) · [Repeat measurements](#repeat-measurements)
+
 ## 2026-12-28 · Field pipeline specialization and held-frame fetch
 
 The [three-weather comparison](../optimization-history.md#已接入的水体-gpu-优化) records 1,200 interleaved frames and 66 separate GPU output comparisons. The [4K regression route](../performance-budget.md) tracks water submission time separately from the surface draw and checks the five specialized pipelines at startup.

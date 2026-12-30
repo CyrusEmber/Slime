@@ -98,7 +98,7 @@ func _temperature() -> void:
 	second.thermal.sense(Vector3.INF)
 	second.thermal.step(20.0, false, 0.2)
 	var source := Flame.new()
-	current_scene.add_child(source)
+	current_scene.get_node("Islet").add_child(source)
 	source.global_position = second._body.global_position + Vector3.BACK * (0.25 + second._radius + 0.09)
 	source.add_to_group(Heat.GROUP)
 	var before: float = second.position.z

@@ -1,0 +1,148 @@
+extends "res://tests/test_biome_wetland.gd"
+
+const Lake := preload("res://scripts/biomes/lake/region.gd")
+var check_only := "--check" in OS.get_cmdline_user_args()
+
+class Visitor extends TestVisitor:
+	var form_id := "water"
+
+# Restore the koi-only registration and the original pose guard in memory.
+# The native school processor, food, movement, locks and events stay identical.
+func _cycles(variants: Array, kind: String) -> bool:
+	for lake in variants:
+		lake._release_koi()
+	for pair in (2 if check_only else 18):
+		var order := "ABBA" if (pair%2==0)!=("--reverse" in OS.get_cmdline_user_args()) else "BAAB"
+		var sums := [0,0]
+		for arm in order:
+			var side := int(arm=="B")
+			var lake: Node = variants[side]
+			var start := 0 if check_only else Time.get_ticks_usec()
+			for i in (2 if check_only else 96):
+				if not lake._register_school():
+					return false
+				lake._release_koi()
+			if not check_only:
+				sums[side] += Time.get_ticks_usec()-start
+		if pair>=2:
+			print("REG ",JSON.stringify(["registration",kind,order,sums]))
+	for lake in variants:
+		if not lake._register_school():
+			return false
+		for i in lake.rigs.size():
+			var handle: int = Lake.WorldObject.lookup(lake.rigs[i]).entity
+			if not handle or handle != lake._animals.members[i] or not lake._animals.accepts(i, lake.rigs[i]):
+				return false
+	return true
+
+func _run() -> void:
+	seed(2485)
+	var entry := _start_play(true)
+	var island := entry.get_node("Islet")
+	var live: Lake = island.valley_region.biomes.lake
+	var src := FileAccess.get_file_as_string("res://scripts/biomes/lake/region.gd").replace("\r","")
+	var visitor := Visitor.new()
+	visitor.add_child(visitor.body)
+	root.add_child(visitor)
+	var variants := []
+	var sensor := OS.get_environment("SLIME_ECS_LAKE_SENSOR")
+	var views := "--views-only" in OS.get_cmdline_user_args()
+	if not live._koi or not island.course.resources.local_food \
+			or (views and not sensor.is_empty()) or (not views and sensor not in ["swan","pond_turtle","crystal_jellyfish"]):
+		quit(1)
+		return
+	for text: String in [src, src]:
+		if text.is_empty():
+			quit(1)
+			return
+		var code := GDScript.new()
+		code.source_code = text
+		if code.reload()!=OK:
+			quit(1)
+			return
+		var lake: Node = code.new()
+		lake.sensor_species = "" if variants.is_empty() else sensor
+		island.add_child(lake)
+		variants.append(lake)
+	for kind in ["empty","swan","pond_turtle","crystal_jellyfish","koi","mixed"]:
+		var selected := []
+		for record in live._records:
+			if kind=="mixed" or record.species==kind:
+				selected.append(record)
+				if kind=="koi": break
+		for lake in variants:
+			lake.build({"records":selected},visitor,island.course.resources)
+			lake.set_physics_process(false)
+			if (kind=="empty")!=lake.actors.is_empty() or (kind in ["koi","mixed"] and lake._koi!=live._koi):
+				quit(1)
+				return
+		var a: Node = variants[0]
+		var b: Node = variants[1]
+		print("COUNT ",kind," ",a.actors.size())
+		var initial: int = live._koi.stats().entities
+		if not _cycles(variants,kind) or initial != live._koi.stats().entities:
+			push_error("Registration mismatch "+kind)
+			quit(1)
+			return
+		if views and kind!="empty":
+			a._animals._native_views = false
+			b._animals._native_views = true
+		if kind != "empty":
+			if a._animals._native_views == views or not b._animals._native_views or a._members.size()!=b._members.size():
+				push_error("View mismatch "+kind)
+				quit(1)
+				return
+			for i in a.actors.size():
+				var selected_sensor: bool = b.actors[i].species == sensor
+				if a.actors[i].sense_target.is_valid() or b.actors[i].sense_target.is_valid()!=selected_sensor:
+					push_error("Unexpected geometry route")
+					quit(1)
+					return
+		var near := Vector3.ZERO
+		if kind!="empty":
+			near = a.actors[0].origin+Vector3.UP*3
+		if not sensor.is_empty() and kind in [sensor,"mixed"]:
+			var matched := false
+			for x in b.actors:
+				if x.species == sensor and x.sense_target.is_valid():
+					matched = true
+					near = x.site.landing if sensor=="swan" else x.pos
+					if sensor=="pond_turtle":
+						near.y += Lake.Actor.SHELL_TOP+0.25
+					break
+			if not matched:
+				push_error("No sensor "+sensor)
+				quit(1)
+				return
+		for mode in (["far"] if kind=="empty" else ["far","near"]):
+			visitor.body.position = Vector3.ONE*4000 if mode=="far" else near
+			for pair in (192 if check_only else 18):
+				var order := "ABBA" if (pair%2==0)!=("--reverse" in OS.get_cmdline_user_args()) else "BAAB"
+				var sums := [0,0]
+				for arm in (order.left(2) if check_only else order):
+					var side := int(arm=="B")
+					var lake: Node = variants[side]
+					if check_only:
+						lake._physics_process(DT)
+						continue
+					var start := Time.get_ticks_usec()
+					for tick in 96:
+						lake._physics_process(DT)
+					sums[side] += Time.get_ticks_usec()-start
+				if bool(a._last_body)!=(mode=="near") or a._last_body!=b._last_body or a.locks!=b.locks:
+					quit(1)
+					return
+				for i in a.actors.size():
+					var x = a.actors[i]
+					var y = b.actors[i]
+					if x.pos!=y.pos or x.clock!=y.clock or x.phase!=y.phase or x.action!=y.action or x.events!=y.events or x.rider!=y.rider or x.elapsed!=y.elapsed or x._cooldown!=y._cooldown or a.rigs[i].transform!=b.rigs[i].transform:
+						push_error("state mismatch "+kind)
+						quit(1)
+						return
+				if not check_only and pair>=2:
+					print("REG ",JSON.stringify([mode,kind,order,sums]))
+	for lake in variants:
+		lake.free()
+	entry.free()
+	print("REG_DONE")
+	quit(0)

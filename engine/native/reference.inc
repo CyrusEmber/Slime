@@ -4,6 +4,18 @@ if (!settings->mSlimeBoundary.empty()) {
 		auto p = [&](int i) { return JPH::Vec3(physics_vertices[face.mVertex[i]].mPosition); };
 		face.mSixRestVolume = (p(1)-p(0)).Dot((p(2)-p(0)).Cross(p(3)-p(0)));
 	}
+	if (cacheable) {
+		MutexLock lock(cached.mutex);
+		cached.points = points;
+		cached.cells = cells;
+		cached.surface = surface;
+		cached.opposite = opposite;
+		cached.vertices = mesh_vertices;
+		cached.indices = mesh_indices;
+		cached.compliance = inverse_stiffness;
+		cached.shrink = shrinking_factor;
+		cached.rest = new JPH::SoftBodySharedSettings(*settings);
+	}
 } else if (settings->mSlimeCage) {
 	const JPH::Vec3 origin(physics_vertices.back().mPosition);
 	const float radius = (JPH::Vec3(physics_vertices.front().mPosition) - origin).Length();

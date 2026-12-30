@@ -6,6 +6,20 @@ extern bool slime_topology(ObjectID, PackedVector3Array &, PackedInt32Array &, P
 PackedVector3Array points;
 PackedInt32Array cells, surface, opposite;
 const bool explicit_volume = slime_topology(get_instance_id(), points, cells, surface, opposite);
+// Surface welding and mesh_to_physics belong to this particular body.
+// Only the expensive rest constraints and their solver order can be reused.
+auto &cached = space->slime_cage_template;
+const bool cacheable = explicit_volume && pinned_vertices.is_empty() &&
+		body_position == JPH::RVec3::sZero() && slime_is_player(get_instance_id()) && SlimeCageTemplate::enabled();
+if (cacheable) {
+	MutexLock lock(cached.mutex);
+	if (cached.rest != nullptr && cached.compliance == inverse_stiffness && cached.shrink == shrinking_factor &&
+			cached.points == points && cached.cells == cells && cached.surface == surface && cached.opposite == opposite &&
+			cached.vertices == mesh_vertices && cached.indices == mesh_indices) {
+		*settings = *cached.rest;
+		return settings;
+	}
+}
 if (!explicit_volume) {
 	settings->CreateConstraints(&vertex_attrib, 1, JPH::SoftBodySharedSettings::EBendType::None);
 }

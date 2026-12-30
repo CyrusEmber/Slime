@@ -58,12 +58,15 @@ static func hull_key(body: RigidBody3D, index: int) -> Vector2i:
 	return Preview.probe_key(body, Floating.HULL_PROBE_BASE + index)
 
 
-func submit_body(body: RigidBody3D, pose: Transform3D, size: Vector3) -> void:
+func submit_body(body: RigidBody3D, pose: Transform3D, size: Vector3, pickup := false) -> void:
 	var preview = sea.crest_preview
 	# Boats_Probes has an identity interaction parent. Convert its two sockets
 	# from Unity forward (+Z) into the collider frame used by the probes.
 	var align: bool = bool(preview.tuning.lift.model)
 	var inputs: Array = preview.align_inputs if align else preview.hull_inputs
+	if pickup and not align and Floating.Queries.hulls and Floating.Queries.hulls.pickup_hulls(
+			body, pose, size, inputs, Floating.HULL_PROBE_BASE, preview._requests, hulls):
+		return
 	var width: float = preview.align._ObjectWidth if align else 5.0
 	var length: float = preview.align._ObjectLength if align else 12.0
 	for i in inputs.size():

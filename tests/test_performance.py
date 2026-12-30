@@ -46,20 +46,21 @@ class PerformanceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             perf.parse("game", HEADER + line.replace("gpu=10", "gpu=0") + "PASS_VISIT=true", "")
 
-    def test_reference_retest_and_isolation(self):
+    def test_daily_reference_and_isolation(self):
         self.run_fixture(1, [9, 10, 11], True)
-        self.run_fixture(2, [10, 11, 40])
-        self.run_fixture(3, [12, 13, 12, 11, 10, 10])
-        self.run_fixture(4, [20]*3, env=ENV + ["other"])
-        self.run_fixture(5, [20]*3, case="ai")
+        self.run_fixture(2, [11])
+        self.run_fixture(3, [13])
+        self.run_fixture(4, [20], env=ENV + ["other"])
+        self.run_fixture(5, [20], case="ai")
         self.run_fixture(6, [21]*3, True)
-        self.run_fixture(7, [22]*3)
+        self.run_fixture(7, [22])
         rows = perf.history(self.root)
+        self.assertEqual(rows[0]["values"]["frame"], 10)
         self.assertEqual(rows[1]["reference"], "1")
         self.assertEqual(rows[1]["last_good"], "1")
         self.assertEqual(rows[1]["commits"], [])
-        self.assertEqual(rows[2]["initial"][0]["frame"], 12)
-        self.assertEqual(rows[2]["values"]["frame"], 10)
+        self.assertNotIn("retest", rows[2])
+        self.assertEqual(rows[2]["values"]["frame"], 13)
         self.assertNotIn("reference", rows[3])
         self.assertNotIn("reference", rows[4])
         self.assertEqual(rows[6]["reference"], "6")
@@ -87,14 +88,14 @@ class PerformanceTest(unittest.TestCase):
             with self.subTest(before=before), self.assertRaises(ValueError):
                 perf.parse("gpu", log.replace(before, after, 1), "")
 
-    def test_check_retests_and_keeps_the_baseline(self):
+    def test_full_check_retests_and_keeps_the_baseline(self):
         self.run_fixture(1, [10]*3, True)
         for number, times, ok in [(2, [11]*3, True), (3, [13]*3 + [10]*3, True),
                                   (4, [13]*3 + [12]*3, False)]:
             folder = self.root / perf.HISTORY / str(number)
             folder.mkdir(parents=True)
             with patch.object(perf, "capture", side_effect=[(ENV, {"frame": t}) for t in times]) as capture:
-                self.assertEqual(perf.record("game", folder, {"commit": "a"*40}, False, check=True), ok)
+                self.assertEqual(perf.record("game", folder, {"commit": "a"*40}, False, check=True, full=True), ok)
                 self.assertEqual(capture.call_count, len(times))
             row = perf.history(self.root)[-1]
             self.assertEqual(row["reference"], "1")
@@ -122,13 +123,13 @@ class PerformanceTest(unittest.TestCase):
             for index in (1, 2):
                 folder = self.root / perf.HISTORY / str(index)
                 folder.mkdir(parents=True)
-                passed = perf.record("gpu", folder, {"commit": "a"*40}, index == 1, check=index == 2)
+                passed = perf.record("gpu", folder, {"commit": "a"*40}, index == 1, check=index == 2, full=index == 2)
                 self.assertEqual(passed, index == 1)
         failure = perf.history(self.root)[-1]["check_failure"]
         self.assertIn("林缘 深度预通道", failure)
         self.assertNotIn("GPU 均值", failure)
 
-    def test_strict_check_tightens_only_confirmed_metrics(self):
+    def test_full_check_tightens_only_confirmed_metrics(self):
         def run(index, first, second=None, baseline=False):
             folder = self.root / perf.HISTORY / str(index)
             folder.mkdir(parents=True)
@@ -136,7 +137,7 @@ class PerformanceTest(unittest.TestCase):
             if second:
                 runs += [(ENV, second)] * 3
             with patch.object(perf, "capture", side_effect=runs) as capture:
-                ok = perf.record("game", folder, {"commit": "a"*40}, baseline, check=not baseline)
+                ok = perf.record("game", folder, {"commit": "a"*40}, baseline, check=not baseline, full=not baseline)
                 self.assertEqual(capture.call_count, len(runs))
             return ok, perf.history(self.root)[-1]
 
@@ -164,7 +165,7 @@ class PerformanceTest(unittest.TestCase):
                 self.assertFalse(perf.record("game", folder, {}, False, check=True))
             self.run_fixture(3, [20]*3, True)
         with patch.object(perf, "machine_key", return_value="first"):
-            self.run_fixture(4, [10]*3)
+            self.run_fixture(4, [10])
         self.assertEqual(perf.history(self.root)[-1]["reference"], "1")
 
     def test_affected_cases(self):
@@ -204,21 +205,50 @@ class PerformanceTest(unittest.TestCase):
                 patch.object(perf, "cache_key", return_value="first") as key, \
                 patch.object(perf, "capture", return_value=(ENV, {"frame": 9})) as capture:
             self.assertEqual(perf.main(), 0)
-            self.assertEqual(capture.call_count, 6)
+            self.assertEqual(capture.call_count, 1)
+            self.assertFalse((self.root / perf.LIMITS).exists())
             self.assertEqual(perf.main(), 0)
-            self.assertEqual(capture.call_count, 6)
+            self.assertEqual(capture.call_count, 1)
             key.return_value = "second"
             capture.return_value = (ENV, {"frame": 12})
             self.assertEqual(perf.main(), 1)
             self.assertEqual(perf.main(), 1)
-            self.assertEqual(capture.call_count, 18)
+            self.assertEqual(capture.call_count, 3)
+
+    def test_daily_check_uses_first_result_without_retest_or_tightening(self):
+        self.run_fixture(1, [10]*3, True)
+        for value, expected in [(9, 0), (11, 0), (12, 1)]:
+            with self.subTest(value=value), patch("sys.argv", ["performance.py", "game", "--check"]), \
+                    patch.object(perf, "git", return_value="dirty"), \
+                    patch.object(perf, "capture", return_value=(ENV, {"frame": value})) as capture:
+                self.assertEqual(perf.main(), expected)
+                self.assertEqual(capture.call_count, 1)
+                row = perf.history(self.root)[-1]
+                self.assertNotIn("retest", row)
+                self.assertEqual("check_failure" in row, bool(expected))
+                self.assertFalse((self.root / perf.LIMITS).exists())
+
+    def test_only_release_check_repeats_when_all_cases_selected(self):
+        with patch.object(perf, "git", return_value="project.godot"), \
+                patch.object(perf, "staged_tree", return_value="tree"), \
+                patch.object(perf, "cache_key", return_value="same"), \
+                patch.object(perf, "gpu_inputs", return_value={}), \
+                patch.object(perf, "capture", return_value=(ENV, {"frame": 10})) as capture:
+            for args, count in [(["all", "--baseline"], 3), (["all"], 1), (["all", "--check"], 1),
+                                (["auto", "--commit-check"], 1), (["all", "--commit-check"], 3)]:
+                capture.reset_mock()
+                with self.subTest(args=args), patch("sys.argv", ["performance.py", *args]):
+                    self.assertEqual(perf.main(), 0)
+                    self.assertEqual([(c.args[0], c.args[2]) for c in capture.call_args_list],
+                                     [(case, i + 1) for case in perf.CASES for i in range(count)])
 
     def test_commit_runs_every_case_and_only_tightens_after_full_success(self):
         self.assertEqual(set(perf.CASES), {"game", "valley", "shore", "world", "water", "buoyancy", "ai", "gpu"})
         for succeeds in (False, True):
             calls = []
 
-            def run(case, folder, meta, baseline, check, pending):
+            def run(case, folder, meta, baseline, check, pending, *, full):
+                self.assertTrue(full)
                 self.assertTrue(check)
                 self.assertFalse(baseline)
                 self.assertEqual(meta["tree"], "tree")
@@ -248,7 +278,7 @@ class PerformanceTest(unittest.TestCase):
             folder = self.root / perf.HISTORY / str(number)
             folder.mkdir(parents=True)
             with patch.object(perf, "capture", side_effect=runs):
-                self.assertFalse(perf.record("game", folder, {}, False, check=True))
+                self.assertFalse(perf.record("game", folder, {}, False, check=True, full=True))
         self.assertIn("No matching baseline", perf.history(self.root)[1]["check_failure"])
         self.assertIn("metrics changed", perf.history(self.root)[2]["error"])
 
@@ -270,7 +300,7 @@ class PerformanceTest(unittest.TestCase):
         folder.mkdir(parents=True)
         with patch.object(perf, "capture", side_effect=ValueError("missing GPU")):
             self.assertFalse(perf.record("game", folder, {}, True))
-        self.run_fixture(2, [1]*3)
+        self.run_fixture(2, [1])
         (folder / "partial.pending").write_text("{")
         with server(self.root) as http:
             worker = threading.Thread(target=http.serve_forever)

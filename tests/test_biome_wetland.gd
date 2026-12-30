@@ -300,6 +300,15 @@ func _mud(mud: Encounter, visitor: Dictionary, region: Region) -> void:
 	_check(not mud._flight.visible and mud.contacts == 1 and _load == _cargo, "cancel pending hit")
 
 
+func _thermal_order(region: Region, center: Vector3) -> Array[Vector3]:
+	var expected: Array[Vector3] = []
+	for member: Encounter in region.encounters.values():
+		var at := member.actor.position
+		if member.home.species in ["frog", "mud_creature"] and at.distance_squared_to(center) <= Region.Schedule.FAR_SQ:
+			expected.append(at)
+	return expected
+
+
 func _step_region(region: Region, mud: Encounter) -> void:
 	var player := TestVisitor.new()
 	player.add_child(player.body)
@@ -316,4 +325,43 @@ func _step_region(region: Region, mud: Encounter) -> void:
 		region.step(DT, true, false, [], neutral)
 	_check(region.coating == null and player.load_kg == 2.5, "flowing water through play step")
 	region.step(DT, false, false, [], neutral)
+	var queried: Array[Vector3] = []
+	var expected := _thermal_order(region, player.body.position)
+	var cold := func(at: Vector3):
+		queried.append(at)
+		return {"hot": false, "ice": true}
+	region.step(DT, false, false, [], cold)
+	_check(not expected.is_empty() and queried == expected and mud.action == "freeze",
+			"only active thermal consumers query in encounter order")
+	player.body.position += Vector3.UP * 200.0
+	queried.clear()
+	region.step(DT, false, false, [], cold)
+	_check(queried.is_empty() and not mud.visible, "remote interruption skips temperature")
+	region._roster.use_ranges = true
+	_check(region._idle and region._roster.all_asleep(region._members, player.body.position),
+			"second remote step can skip the whole group")
+	var asleep_elapsed := mud.elapsed
+	region.step(DT, true, false, [], cold)
+	_check(queried.is_empty() and mud.elapsed == asleep_elapsed and region._washed, "sleep preserves washing")
+	var parent_origin := region.position
+	region.position = player.body.position - mud.actor.position
+	_check(region._roster.all_asleep(region._members, player.body.position),
+			"wetland probes use the child position read by encounters")
+	region.position = parent_origin
+	player.body.position = mud.actor.position + Vector3.UP * (Region.Schedule.FAR_M - 0.01)
+	region.step(DT, false, false, [], cold)
+	_check(not region._idle and mud.visible and not queried.is_empty(), "wake inside the range boundary")
+	expected = _thermal_order(region, player.body.position)
+	queried.clear()
+	region._roster.use_ranges = false
+	region.step(DT, false, false, [], cold)
+	_check(queried == expected and region._members == region.encounters.values(),
+			"both paths keep the registered thermal query order")
+	var store := region._roster.store
+	var old := region._roster.members[0]
+	root.remove_child(region)
+	_check(not store.alive(old), "wetland releases its world rows")
+	root.add_child(region)
+	_check(region._roster.members[0] != old and region._members.size() == region.encounters.size(),
+			"wetland reentry restores the same encounters with fresh handles")
 	player.free()

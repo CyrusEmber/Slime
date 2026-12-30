@@ -1,0 +1,179 @@
+--- a/old_runtime.gd
++++ b/old_runtime.gd
+@@ -21,7 +21,6 @@
+ # Shared by descendants of this world only. Dedicated indexes keep their own rows.
+ var entities := new_store()
+ var _scheduled := entities.compile_query([&"scheduled"]) if entities else 0
+-var actor_query := entities.compile_query([&"view", &"scheduled", &"actor_phase"]) if entities else 0
+ var _observers := {}
+ var _preview_base := {}
+ var error_field := ""
+@@ -56,7 +55,6 @@
+ 		[&"view", 0, 0, []],
+ 		[&"player", null, 0, [&"view"]],
+ 		[&"scheduled", 0, 0, [&"view"]],
+-		[&"actor_phase", 0, 0, [&"scheduled"]],
+ 		[&"pickup", null, 0, [&"view"]],
+ 		[&"plot_order", 0, 0, []],
+ 		[&"dormant", 0, 0, [&"plot_order"]],
+@@ -119,20 +117,14 @@
+ 	return runtime != null and logic._attach_view(runtime.entities, actor, scheduler)
+ 
+ 
+-func register_actor(actor: Node3D, scheduler: Node, phase := -1) -> Objects:
++func register_actor(actor: Node3D, scheduler: Node) -> void:
+ 	var binding: Objects = Objects.lookup(actor)
+ 	if not binding or (binding.entity and entities.alive(binding.entity)):
+-		return null
+-	if phase >= 0:
+-		binding.entity = entities.spawn_actor(actor_query, scheduler, phase)
+-	else:
+-		binding.entity = entities.spawn({&"view": actor.get_instance_id(), &"scheduled": scheduler.get_instance_id()})
+-	if not binding.entity:
+-		return null
++		return
++	binding.entity = entities.spawn({&"view": actor.get_instance_id(), &"scheduled": scheduler.get_instance_id()})
+ 	var cleanup := _retire_actor.bind(actor, entities, binding.entity)
+ 	actor.tree_exiting.connect(cleanup, CONNECT_ONE_SHOT)
+ 	binding.retiring.connect(cleanup, CONNECT_ONE_SHOT)
+-	return binding
+ 
+ 
+ static func _retire_actor(actor: Node3D, store: SlimeECS, handle: int) -> void:
+@@ -150,8 +142,7 @@
+ 
+ 
+ func attach(owner: Node) -> void:
+-	if not entities or not _scheduled or not entities.configure_actors(actor_query,
+-			Presets.Schedule.NEAR_SQ, Presets.Schedule.FAR_SQ, profile):
++	if not entities or not _scheduled:
+ 		push_error("Cannot attach an incomplete world store")
+ 		return
+ 	_owner = weakref(owner)
+@@ -235,11 +226,6 @@
+ 
+ func _publish() -> void:
+ 	if _pending.is_empty():
+-		return
+-	if profile != _pending and not entities.configure_actors(actor_query,
+-			Presets.Schedule.NEAR_SQ, Presets.Schedule.FAR_SQ, _pending):
+-		push_error("Cannot publish actor schedule")
+-		_pending = {}
+ 		return
+ 	if _preview_base.is_empty() and _committed != _pending:
+ 		_previous = _committed
+--- a/old_lod.gd
++++ b/old_lod.gd
+@@ -4,7 +4,7 @@
+ const Selector := preload("res://scripts/ai/utility_selector.gd")
+ const GROUP := &"island_ai_lod"
+ const Schedule := preload("res://scripts/activity/schedule.gd")
+-const Runtime := preload("res://scripts/activity/runtime.gd")
++const Runtime := preload("old_runtime.gd")
+ const Queries := preload("res://scripts/activity/physics_batch.gd")
+ const DEFAULT_RATES := {"pose": Schedule.POSE, "routine": Schedule.ROUTINE}
+ const NEAR_SQ := Schedule.NEAR_SQ
+@@ -18,7 +18,6 @@
+ var visual_level := Schedule.Level.FULL
+ var near := true
+ var prefer_near := false
+-var use_ecs_phase := false
+ ## Simulation level. Sleeping only describes pose suppression.
+ var level := Schedule.Level.FULL
+ var identity := 0
+@@ -33,7 +32,6 @@
+ var _phase := 0
+ var _runtime: Runtime
+ var _entity_owner: Node3D
+-var _binding: Runtime.Objects
+ var _source := ""
+ var _scheduled := false
+ var _last_decision := -1
+@@ -59,20 +57,10 @@
+ 	_added_draw = Engine.get_frames_drawn()
+ 	_elapsed = 0.0
+ 	last_tick = -1
+-	_binding = null
+-	_phase = _identity_phase()
++	_phase = Schedule.phase(identity if identity else hash(get_parent().name))
+ 	# View-only notifiers bind to an existing entity after entering the tree.
+ 	if _runtime and _entity_owner == get_parent():
+-		if use_ecs_phase:
+-			_binding = _runtime.register_actor(_entity_owner, self, _phase)
+-			if _binding:
+-				_phase = -1
+-		else:
+-			_runtime.register_actor(_entity_owner, self)
+-
+-
+-func _identity_phase() -> int:
+-	return Schedule.phase(identity if identity else hash(get_parent().name))
++		_runtime.register_actor(_entity_owner, self)
+ 
+ 
+ func _ready() -> void:
+@@ -95,15 +83,9 @@
+ 	# Combine both decisions using the live interrupt state. Keep the owners'
+ 	# clocks here so audit and reference steps can resume on any tick.
+ 	if Queries.actors and not start:
+-		var result: Vector4i
+-		if _binding:
+-			result = _runtime.entities.step_actor(_runtime.actor_query, _binding.entity, self, view.eye, view.tick,
+-					view.visibility_known and view.draw > _added_draw, view.camera_id != 0, player, urgent,
+-					mode, last_tick, _last_decision, level, visual_level)
+-		if not _binding or result.x < 0:
+-			result = Queries.actors.actor_step(self, view, player, urgent, mode, NEAR_SQ, FAR_SQ,
+-					_runtime.profile if _runtime else DEFAULT_RATES, _added_draw, last_tick, _last_decision,
+-					_phase if _phase >= 0 else _identity_phase(), level, visual_level)
++		var result: Vector4i = Queries.actors.actor_step(self, view, player, urgent, mode, NEAR_SQ, FAR_SQ,
++				_runtime.profile if _runtime else DEFAULT_RATES, _added_draw, last_tick, _last_decision,
++				_phase, level, visual_level)
+ 		last_tick = view.tick
+ 		# An unchanged dormant result already has zero accumulated time,
+ 		# no pose due, and FAR pose rates. Profile edits still refresh them.
+@@ -160,15 +142,14 @@
+ 	var version := _runtime.version if _runtime else 0
+ 	_refresh_rates(previous, base, version)
+ 	var rate := Engine.physics_ticks_per_second
+-	var phase := _phase if _phase >= 0 else _identity_phase()
+-	var due := level != Schedule.Level.DORMANT and Schedule.due(tick, phase, _routine_hz, rate, _last_decision, wake)
++	var due := level != Schedule.Level.DORMANT and Schedule.due(tick, _phase, _routine_hz, rate, _last_decision, wake)
+ 	pose_due = false
+ 	if sleeping:
+ 		_elapsed = 0.0
+ 	else:
+ 		var refresh := gap or visual_level < previous_visual
+ 		_elapsed = delta if refresh else _elapsed + delta
+-		pose_due = refresh or Schedule.due(tick, phase, _pose_hz, rate)
++		pose_due = refresh or Schedule.due(tick, _phase, _pose_hz, rate)
+ 		if pose_due:
+ 			pose_delta = _elapsed
+ 			_elapsed = 0.0
+--- a/candidate.gd
++++ b/candidate.gd
+@@ -13,7 +13,7 @@
+ const PURSUIT := [&"hunt", &"search"]
+ const SHELTER := [&"withdraw", &"tuck"]
+ const Schedule := preload("res://scripts/activity/schedule.gd")
+-const ActorLOD := preload("res://scripts/ai/actor_lod.gd")
++const ActorLOD := preload("old_lod.gd")
+ const Queries := preload("res://scripts/activity/physics_batch.gd")
+ 
+ var brain: BTPlayer
+@@ -94,7 +94,6 @@
+ 
+ func _init_species(species: String, recipes: Dictionary, placement: int) -> void:
+ 	lod.prefer_near = true
+-	lod.use_ecs_phase = true
+ 	name = species
+ 	var recipe: Dictionary = recipes[species]
+ 	_recipe = recipe
+@@ -128,7 +127,7 @@
+ 	_query.collision_mask = PhysicsLayers.WORLD
+ 	_probe_height += 0.045 + 0.21 * _query.shape.radius if _ground.is_valid() else 0.045
+ 	encounter.attach(self, Encounter.Kind.ANIMAL, 0.32)
+-	preload("res://scripts/activity/runtime.gd").attach_actor(
++	preload("old_runtime.gd").attach_actor(
+ 			self, lod, [species, placement])
+ 	brain = Brain.attach(self, TREE, self)
+ 

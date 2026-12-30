@@ -257,6 +257,7 @@ public:
 			m.mSlimeTiming.query += SlimeTiming::now() - start;
 		}
 		Array<Contact> contacts;
+		ContactCells contact_cells;
 		uint order = 0;
 		for (uint step = 0; step < steps; ++step) {
 			contacts.clear();
@@ -292,8 +293,8 @@ public:
 			uint begin = ++order;
 			for (auto *c : group)
 				for (uint peer : c->mMotionProperties->mSlimePartners) {
-					Project(*c, all[peer], contacts);
-					Project(all[peer], *c, contacts);
+					Project(*c, all[peer], contacts, contact_cells);
+					Project(all[peer], *c, contacts, contact_cells);
 				}
 			uint end = ++order;
 			uint64 response = SlimeTiming::now();

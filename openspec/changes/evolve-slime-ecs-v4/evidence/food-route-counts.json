@@ -1,0 +1,257 @@
+{
+  "seed": 2485,
+  "scope": "untimed observer only",
+  "script": "extends \"res://tools/profile_activity_route.gd\"\n\nvar _counts: Array[Dictionary] = []\nvar _prior := {}\nvar _tick := 0\n\nfunc _mark(label: String) -> void:\n\tif _segment:\n\t\t_close_food()\n\tsuper._mark(label)\n\nfunc _close_food() -> void:\n\tvar food: Dictionary = island.activity.audit.food\n\tvar row := {}\n\tfor key in food:\n\t\trow[key] = food[key] - _prior.get(key, 0)\n\trow.label = _segment\n\trow.steps = Engine.get_physics_frames() - _tick\n\t_counts.append(row)\n\t_tick = Engine.get_physics_frames()\n\t_prior = food.duplicate()\n\nfunc _traverse() -> bool:\n\tisland.activity.watch(&\"food_route\", true)\n\t_tick = Engine.get_physics_frames()\n\tvar ok := await super._traverse()\n\t_close_food()\n\tisland.activity.watch(&\"food_route\", false)\n\tprint(\"FOOD_COUNTS \", JSON.stringify(_counts))\n\treturn ok and not island.activity.audit\n",
+  "results": [
+    {
+      "variant": "0",
+      "rows": [
+        {
+          "candidates": 0,
+          "cells": 0,
+          "label": "spawn",
+          "membership": 240,
+          "native_membership": 0,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 0,
+          "steps": 30
+        },
+        {
+          "candidates": 34974,
+          "cells": 0,
+          "label": "climb",
+          "membership": 6276,
+          "native_membership": 0,
+          "player_native": 207,
+          "player_script": 0,
+          "scan_rows": 34974,
+          "searches": 248,
+          "steps": 1559
+        },
+        {
+          "candidates": 33417,
+          "cells": 0,
+          "label": "return",
+          "membership": 3452,
+          "native_membership": 0,
+          "player_native": 148,
+          "player_script": 0,
+          "scan_rows": 33417,
+          "searches": 237,
+          "steps": 1154
+        },
+        {
+          "candidates": 2257,
+          "cells": 0,
+          "label": "bank",
+          "membership": 2330,
+          "native_membership": 0,
+          "player_native": 372,
+          "player_script": 0,
+          "scan_rows": 2257,
+          "searches": 16,
+          "steps": 292
+        },
+        {
+          "candidates": 1833,
+          "cells": 0,
+          "label": "dry",
+          "membership": 1281,
+          "native_membership": 0,
+          "player_native": 280,
+          "player_script": 0,
+          "scan_rows": 1833,
+          "searches": 13,
+          "steps": 183
+        },
+        {
+          "candidates": 705,
+          "cells": 0,
+          "label": "gate",
+          "membership": 0,
+          "native_membership": 0,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 705,
+          "searches": 5,
+          "steps": 75
+        },
+        {
+          "candidates": 846,
+          "cells": 0,
+          "label": "town",
+          "membership": 0,
+          "native_membership": 0,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 846,
+          "searches": 6,
+          "steps": 108
+        },
+        {
+          "candidates": 1269,
+          "cells": 0,
+          "label": "grove",
+          "membership": 0,
+          "native_membership": 0,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 1269,
+          "searches": 9,
+          "steps": 141
+        },
+        {
+          "candidates": 846,
+          "cells": 0,
+          "label": "weather",
+          "membership": 0,
+          "native_membership": 0,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 846,
+          "searches": 6,
+          "steps": 98
+        },
+        {
+          "candidates": 564,
+          "cells": 0,
+          "label": "revive",
+          "membership": 385,
+          "native_membership": 0,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 564,
+          "searches": 4,
+          "steps": 55
+        }
+      ]
+    },
+    {
+      "variant": "1",
+      "rows": [
+        {
+          "candidates": 0,
+          "cells": 0,
+          "label": "spawn",
+          "membership": 248,
+          "native_membership": 0,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 0,
+          "steps": 31
+        },
+        {
+          "candidates": 38,
+          "cells": 6144,
+          "label": "climb",
+          "membership": 6315,
+          "native_membership": 38,
+          "player_native": 207,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 3000,
+          "steps": 1559
+        },
+        {
+          "candidates": 72,
+          "cells": 5048,
+          "label": "return",
+          "membership": 3533,
+          "native_membership": 72,
+          "player_native": 148,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 2380,
+          "steps": 1155
+        },
+        {
+          "candidates": 12,
+          "cells": 166,
+          "label": "bank",
+          "membership": 2321,
+          "native_membership": 12,
+          "player_native": 368,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 61,
+          "steps": 289
+        },
+        {
+          "candidates": 12,
+          "cells": 140,
+          "label": "dry",
+          "membership": 1286,
+          "native_membership": 12,
+          "player_native": 283,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 46,
+          "steps": 182
+        },
+        {
+          "candidates": 5,
+          "cells": 30,
+          "label": "gate",
+          "membership": 5,
+          "native_membership": 5,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 5,
+          "steps": 76
+        },
+        {
+          "candidates": 6,
+          "cells": 36,
+          "label": "town",
+          "membership": 6,
+          "native_membership": 6,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 6,
+          "steps": 109
+        },
+        {
+          "candidates": 9,
+          "cells": 54,
+          "label": "grove",
+          "membership": 9,
+          "native_membership": 9,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 9,
+          "steps": 143
+        },
+        {
+          "candidates": 6,
+          "cells": 36,
+          "label": "weather",
+          "membership": 6,
+          "native_membership": 6,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 6,
+          "steps": 99
+        },
+        {
+          "candidates": 4,
+          "cells": 24,
+          "label": "revive",
+          "membership": 410,
+          "native_membership": 4,
+          "player_native": 0,
+          "player_script": 0,
+          "scan_rows": 0,
+          "searches": 4,
+          "steps": 58
+        }
+      ]
+    }
+  ]
+}

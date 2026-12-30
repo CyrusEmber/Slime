@@ -1,0 +1,113 @@
+extends "res://tests/test_biome_wetland.gd"
+
+class Trial extends Region:
+	func step(delta: float, flowing_water: bool, retreat: bool, sticks: Array, temperature: Callable) -> void:
+		var body: Node3D = _player.body
+		_physics = body if body is RigidBody3D else body.get_node_or_null("Slime")
+		if not _physics:
+			return
+		var center: Vector3 = body.body_center()
+		_washed = flowing_water
+		if flowing_water:
+			wash()
+		var visitor := {"center": center, "mass": _mass(), "pull": _pull, "coat": coat, "retreat": retreat}
+		for encounter: Encounter in encounters.values():
+			if encounter.actor.position.distance_squared_to(center) > Schedule.FAR_SQ:
+				if encounter.visible:
+					encounter.interrupt()
+					encounter.hide()
+				continue
+			encounter.show()
+			var state: Dictionary = temperature.call(encounter.actor.position)
+			visitor.hot = state.hot
+			visitor.ice = state.ice
+			encounter.advance(delta, visitor, sticks)
+		if coating:
+			coating.position = center
+			coating.scale = Vector3.ONE * body.body_extent(Vector3.RIGHT)
+			var mass: float = _cargo.call()
+			if _last_cargo != mass:
+				_last_cargo = mass
+				_apply_load.call(mass + COAT_KG)
+
+var ice := false
+var flame := false
+var center := Vector3.ZERO
+var calls := 0
+
+
+
+func _thermal(at: Vector3) -> Dictionary:
+	calls += 1
+	return {"hot":flame and at.distance_to(center)<4.0, "ice":ice}
+
+func _trace(region: Region) -> Array:
+	var trace := [region.coating != null, region._player.load_kg]
+	for e in region.encounters.values():
+		trace.append([e.visible,e.actor.transform,e.action,e.elapsed,e.duration,e.cooldown,e.contacts,e.deposits,e._latched,e._resolved,e._aim])
+	return trace
+
+func _run() -> void:
+	seed(2485)
+	var entry := preload("res://scenes/play_test.tscn").instantiate()
+	root.add_child(entry)
+	current_scene = entry
+	var island := entry.get_node("Islet")
+	var land: Node = island.valley_region
+	var live: Node = land.biomes
+	var variants := [Trial.new(),Region.new()]
+	var empty := []
+	for region in variants:
+		var player := TestVisitor.new()
+		player.add_child(player.body)
+		root.add_child(player)
+		root.add_child(region)
+		region.attach_player(player,player)
+		region.mount(live.banks,land.world.field.height,func(_a,_b):return true,true)
+	var spots := {"far":island.course.colony._den}
+	for home in live.banks.homes:
+		if not spots.has(home.species):
+			spots[home.species] = home.transform.origin + Vector3.UP*0.3
+	print("MEMBERS ",variants[0].encounters.size(), " ", spots)
+	if variants[0].encounters.size()!=live.banks.homes.size() or spots.size()!=5:
+		quit(1)
+		return
+	for site in spots:
+		center = spots[site]
+		for region in variants:
+			region._player.body.position = center
+		var totals := [[],[]]
+		var queries := [0,0]
+		var thermal: Callable = live._temperature
+		for cycle in 18:
+			for side in ([1-cycle%2,cycle%2] if '--reverse' in OS.get_cmdline_user_args() else [cycle%2,1-cycle%2]):
+				var region: Region = variants[side]
+				calls = 0
+				var start := Time.get_ticks_usec()
+				for i in 128:
+					region.step(DT,false,false,empty,thermal)
+				var spent := Time.get_ticks_usec()-start
+				if cycle>=2:
+					totals[side].append(spent)
+			if _trace(variants[0]) != _trace(variants[1]):
+				push_error("Trace failed "+str([site,cycle]))
+				quit(1)
+				return
+		for side in [0,1]:
+			calls = 0
+			variants[side].step(DT,false,false,empty,_thermal)
+			queries[side] = calls
+		print("THERM ",site," ",JSON.stringify([queries,totals]))
+		for tick in 144:
+			ice = tick%50<12
+			flame = tick%35<14
+			for region in variants:
+				region.step(DT,tick%45==0,tick%19==0,empty,_thermal)
+			if _trace(variants[0]) != _trace(variants[1]):
+				push_error("State failed "+str([site,tick]))
+				quit(1)
+				return
+		ice = false
+		flame = false
+	print("PASS_THERM=true")
+	quit()

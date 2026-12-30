@@ -33,6 +33,7 @@ var action: Action
 var vista: Vista
 var shake: Shake
 var _obstruction: Obstruction
+var _on_camera_ramp := false
 var interior_weight := 0.0
 var interior_door: Node3D
 var _clearance: float:
@@ -348,13 +349,19 @@ func _place_camera(c: Vector3, delta: float) -> void:
 	if continuous:
 		manual.x = angle_difference(_previous_orbit.x, _orbit_yaw)
 		manual.y = _orbit_pitch - _previous_orbit.y
+		# Orbit history uses single-precision Vector2 components.
+		if manual.is_zero_approx():
+			manual = Vector2.ZERO
 	_previous_orbit = Vector2(_orbit_yaw, _orbit_pitch)
 	var before := global_basis
 	var rid: RID = _target.body_rid() if _form_target else _target.get_physics_rid()
 	var centered := is_zero_approx(shoulder_offset) and interior_weight == 0.0
 	var water: bool = _form_target and _target.get_meta(&"surface_material", &"") == &"water"
 	global_position = _obstruction.resolve(self, c, desired, rid, delta, movement_basis(),
-			centered, _target if water else null, Input.is_action_pressed("crawl"), manual)
+			centered, _target if water else null, Input.is_action_pressed("crawl"), manual, _on_camera_ramp)
+	if _obstruction.constrained_turn:
+		# The eye used the travel budget for this turn. Ease the aim with it.
+		manual = Vector2.ZERO
 	if vista.arc != 0.0 and global_position.distance_to(desired) > COLLISION_MARGIN:
 		take_over_vista()
 	_previous_center = c
@@ -387,13 +394,15 @@ func _place_camera(c: Vector3, delta: float) -> void:
 		rotate_object_local(Vector3.RIGHT, clampf(blocked * 0.5, 0.0, maxf(room, 0.0)))
 	# Finish an interrupted turn after the arm clears a doorway. Ending
 	# at the distance boundary would apply all remaining yaw in one frame.
-	_settling_turn = continuous and (distance < 3.5 or _clearance < CLOSE_DISTANCE or _settling_turn) \
+	var close := distance < 3.5 or _clearance < CLOSE_DISTANCE or _obstruction.under_lintel
+	_settling_turn = continuous and (close or _settling_turn) \
 			and _smooth_view(before, c, delta, manual)
 
 
 # Filter compression relative to the floor, never the real collision pivot.
 # Limit the correction so large jumps and ledge drops keep their normal spring.
 func _terrain_anchor(center: Vector3, delta: float) -> Vector3:
+	_on_camera_ramp = false
 	var elevation := _base_elevation() + _orbit_pitch
 	if not _form_target or vista.opening_weight > 0.0 or interior_weight > 0.0 \
 			or Input.is_action_pressed("crawl"):
@@ -410,6 +419,7 @@ func _terrain_anchor(center: Vector3, delta: float) -> Vector3:
 		_ground_grade = move_toward(_ground_grade, 0.0, delta) if continuous else 0.0
 		return center
 	var floor_y: float = support.position.y
+	_on_camera_ramp = PhysicsServer3D.body_get_collision_layer(support.rid) == PhysicsLayers.CAMERA_BLOCKER
 	var height := center.y - floor_y
 	if not continuous or not is_finite(_body_height):
 		_body_height = height

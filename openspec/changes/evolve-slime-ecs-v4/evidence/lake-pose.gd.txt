@@ -1,0 +1,55 @@
+extends "res://tests/batch_case.gd"
+
+const Lake := preload("res://scripts/biomes/lake/region.gd")
+const DT := 1.0 / 60
+
+func _initialize():
+	run.call_deferred()
+
+
+func run():
+	seed(2485)
+	var entry := _start_play(true)
+	var island := entry.get_node("Islet")
+	var player: Node = island.course.player_state
+	var live: Lake = island.valley_region.biomes.lake
+	var records := {"records": live._records.duplicate(true)}
+	var fish := live.actors.filter(func(a): return a.koi_id != 0)
+	if fish.is_empty():
+		quit(1)
+		return
+	player.water_learned = true
+	player.spawn("water", fish[0].origin + Vector3.UP * 0.7)
+	await physics_frame
+	var lake := Lake.new()
+	root.add_child(lake)
+	for kind in ["swim","pause","hide","wake"]:
+		lake.build(records, player, island.course.resources)
+		lake.set_physics_process(false)
+		var rigs := []
+		for i in lake.actors.size():
+			if lake.actors[i].koi_id:
+				rigs.append(lake.rigs[i])
+				if kind == "pause":
+					lake.interrupt(lake.actors[i])
+				if kind == "hide":
+					lake.rigs[i].hide()
+		if rigs.size() != fish.size():
+			quit(1)
+			return
+		var samples := []
+		for block in 13:
+			var start := Time.get_ticks_usec()
+			for tick in 120:
+				if kind == "wake" and tick%30 == 0:
+					for rig in rigs:
+						rig.visible = not rig.visible
+				lake.advance(DT, [], [], Callable())
+			var elapsed := Time.get_ticks_usec()-start
+			if block:
+				samples.append(elapsed)
+		print(kind, " ", rigs.size()," ",samples)
+	lake.free()
+	entry.free()
+	print("POSE_DONE")
+	quit(0)

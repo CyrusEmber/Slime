@@ -72,6 +72,8 @@ func _body_changed(id: String, body: Node3D) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _player.accepts_actions():
+		return
 	if get_tree().has_group(&"open_game_menu"):
 		return
 	if _primitive and event.is_action(&"water_marble"):

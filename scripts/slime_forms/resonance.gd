@@ -11,6 +11,7 @@ var _bag: Node3D
 var _hearth: Vector3
 var _fruit: Node3D
 var _cooldown := 0.0
+var _harvesting := false
 
 
 func setup(colony: Node3D, camp: Node3D, origin: Vector3) -> void:
@@ -19,7 +20,6 @@ func setup(colony: Node3D, camp: Node3D, origin: Vector3) -> void:
 	_player = colony.player
 	_bag = colony.resources
 	_bag.resonance = self
-	colony.garden.food_deposited.connect(_deliver)
 	_hearth = camp.global_position + Vector3(0, 0.5, -2.9)
 	var point: Array = colony.settings.resonance.pod
 	pod = Node3D.new()
@@ -85,7 +85,7 @@ func _physics_process(delta: float) -> void:
 	var home: bool = _colony.at_den()
 	if home:
 		_deliver()
-	if Input.is_action_just_pressed("use_resonance"):
+	if _player.accepts_actions() and Input.is_action_just_pressed("use_resonance"):
 		interact(true)
 
 
@@ -143,11 +143,14 @@ func _craft() -> void:
 
 
 func _harvest_pod() -> void:
-	var berry: Node3D = _bag.add_item("berry", _fruit.global_position)
-	if not _bag.collect_item(berry):
-		_bag.loose.erase(berry)
-		berry.queue_free()
-		_colony._notify("Backpack full")
+	if _harvesting or _cooldown > 0.0:
 		return
-	berry.delivery_pending = true
+	_harvesting = true
+	var accepted: bool = _bag.harvest_pod(_fruit.global_position, _commit_harvest)
+	_harvesting = false
+	if not accepted:
+		_colony._notify("Backpack full")
+
+
+func _commit_harvest() -> void:
 	_cooldown = _colony.settings.resonance.regrow_s

@@ -49,8 +49,7 @@ func _run() -> void:
 		return
 	_crops._sync_seats()
 	for item in _plot.items:
-		_bag.loose.erase(item)
-		item.queue_free()
+		_check("plot_harvest", _bag.consume_loose(item))
 	_crops.step(0.0)
 	var clay: RigidBody3D = _bag.add_item("clay", _pot.to_global(Vector3(0, 0.5, 0.5)))
 	clay.linear_velocity = -_pot.global_basis.z
@@ -63,7 +62,19 @@ func _run() -> void:
 	_check("inputs_once", clay not in _bag.loose and oats not in _bag.loose
 			and _pot.remaining == 2.5 and _mill.grinding == _mill.GRIND and _plot.wait > 3.0)
 	var start := _save()
-	if "--profile" in OS.get_cmdline_user_args():
+	_failed_output()
+	_world.restore(start)
+	_order_combinations(start)
+	_world.restore(start)
+	var args := OS.get_cmdline_user_args()
+	var check_cycles := "--check-cycles" in args
+	if check_cycles or "--profile-orders" in args:
+		await _order_cycles(start, not check_cycles)
+		_world.restore(start)
+	if check_cycles or "--profile-cycle" in args:
+		await _crop_cycles(start, not check_cycles)
+		_world.restore(start)
+	if not check_cycles and "--profile" in args:
 		await _measure(start)
 		_world.restore(start)
 	var reference := _simulate(false, false)
@@ -73,6 +84,7 @@ func _run() -> void:
 	var saved := _simulate(true, true)
 	print("ORDERS reference=", reference.events, " return=", returning.events, " save=", saved.events)
 	_check("identical", reference == returning and reference == saved)
+	_restored_yields(start)
 	_world.restore(start)
 	_reentry()
 	_world.restore(start)
@@ -88,6 +100,39 @@ func _run() -> void:
 			await process_frame
 	print("PASS_region_jobs=", _passed)
 	_case_done(0 if _passed else 1)
+
+
+func _failed_output() -> void:
+	var original: Dictionary = _bag.settings.types
+	var types := original.duplicate()
+	_bag.settings.types = types
+	_pot.remaining = STEP
+	_mill.grinding = STEP
+	types.erase("glazed_ring")
+	types.erase("oatcake")
+	_pot._fire_pot(STEP)
+	_mill._physics_process(STEP)
+	_check("local_retry", _pot.remaining == STEP and not _pot.spent and _mill.grinding == STEP)
+	types.oatcake = original.oatcake
+	_mill._physics_process(STEP)
+	_check("mill_recovered", _mill.grinding == 0)
+	_pot.remaining = STEP
+	var host: Node = _pot.get_parent()
+	host.remove_child(_pot)
+	var count: int = _jobs.settled
+	_jobs.step(STEP)
+	var job: RefCounted = _jobs.detached(_pot._site)
+	_check("unpaid_output", job and not job.finished and job.left == STEP and not job.state.spent
+			and job.item == null and _jobs.settled == count)
+	_bag.settings.types = original
+	var snapshot := _save()
+	_world.restore(snapshot)
+	_jobs.step(STEP)
+	_jobs.step(STEP)
+	host.add_child(_pot)
+	_pot.bind_production(_jobs, _pot._site)
+	_jobs.step(STEP)
+	_check("retried_once", _pot.spent and _bag.is_loose(_pot.reward) and _jobs.settled == count + 1)
 
 
 func _save() -> Dictionary:
@@ -109,6 +154,8 @@ func _simulate(unload: bool, reload_game: bool) -> Dictionary:
 	if unload:
 		_check("release_growth", _crops.unload_growth(_plot) and not _plot.visual
 				and not _crops._growing.has(_plot.order))
+		_check("dormant_entity", _crops._plots.resolve_key("crop/" + _plot.identity) == _plot.entity
+				and _crops._plots.has_component(_plot.entity, &"dormant"))
 	var count: int = _jobs.settled
 	var due := {}
 	for tick in range(1, 181):
@@ -143,11 +190,13 @@ func _simulate(unload: bool, reload_game: bool) -> Dictionary:
 		_check("return", _crops.resume_growth(_plot.identity, generation)
 				and not _crops.resume_growth(_plot.identity, generation)
 				and _plot.visual.get_node("Heads").visible)
+		_check("resident_entity", not _crops._plots.has_component(_plot.entity, &"dormant")
+				and _crops._plots.read(_plot.entity, &"plot_order") == _plot.order)
 		_check("second_unload", _crops.unload_growth(_plot))
 	_crops.step(_plot.wait)
 	_crops.step(0.0)
 	_check("single_harvest", _plot.items.size() == _plot.kinds.size() and _plot.wait == 0
-			and _plot.visual and _crops._unloaded.is_empty())
+			and _plot.visual and _crops.dormant_count() == 0)
 	var inventory := {}
 	for item in _bag.loose:
 		inventory[item.kind] = inventory.get(item.kind, 0) + 1
@@ -155,11 +204,50 @@ func _simulate(unload: bool, reload_game: bool) -> Dictionary:
 			"saw": _saw.reward.position, "pot": _pot.reward.position}
 
 
+func _restored_yields(snapshot: Dictionary) -> void:
+	_crops._sync_seats()
+	var owners := {}
+	for plot in _world._plots.values():
+		for item in plot.items:
+			owners[item] = [plot, item.entity]
+	_world.restore(snapshot)
+	_crops._sync_seats()
+	# Reuse by kind can move a physical pickup to another plot. Its previous
+	# handle must fail, and the successful harvest must update only its new plot.
+	for plot in _world._plots.values():
+		for item in plot.items:
+			if not owners.has(item) or owners[item][0] == plot:
+				continue
+			var previous: RefCounted = owners[item][0]
+			var original: Array = previous.items.duplicate()
+			var changed: int = _crops._dirty.committed
+			_check("restored_stale_pick", not _bag.hold_loose(item, self, owners[item][1])
+					and not _crops._dirty.pending())
+			_check("restored_pick", _bag.hold_loose(item, self, item.entity)
+					and (not _crops.notify_seats or (item._seat == plot and _crops._dirty.pending())))
+			_crops._sync_seats()
+			_check("restored_plot", _crops._dirty.committed == changed + 1 and item not in plot.items
+					and not item._seat and previous.items == original)
+			_check("restored_release", _bag.return_held(item, self))
+			return
+	_check("missing_reused_yield", false)
+
+
 func _reentry() -> void:
 	_jobs.resident = false
 	for i in 10:
 		_production(STEP)
 	var left: float = _pot.remaining
+	if _jobs._query:
+		var old: int = _pot._job.entity
+		var store: RefCounted = _jobs._store
+		var elapsed: float = _pot._job.elapsed
+		_jobs.release_orders()
+		_check("orders_detach", old != 0 and not store.alive(old) and _pot.remaining == left
+				and _pot._job.elapsed == elapsed)
+		_jobs.attach_orders()
+		_check("orders_rebind", _pot._job.entity != old and store.alive(_pot._job.entity)
+				and _pot.remaining == left and _pot._job.elapsed == elapsed)
 	_eye.global_position = _pot.global_position
 	_production(STEP)
 	_check("near", not _pot._job and is_equal_approx(_pot.remaining, left - STEP))
@@ -278,8 +366,146 @@ func _rate() -> void:
 	_check("rate_maturity", bed.items.size() == bed.kinds.size() and bed.wait == 0)
 
 
+func _select_stations(mask: int) -> int:
+	if not (mask & 1):
+		_mill.grinding = 0
+	if not (mask & 2):
+		_pot.remaining = 0
+	if not (mask & 4):
+		_saw.remaining = 0
+	return int(bool(mask & 1)) + int(bool(mask & 2)) + int(bool(mask & 4))
+
+
+func _order_combinations(snapshot: Dictionary) -> void:
+	var native := OS.get_environment("SLIME_ECS_ORDERS") == "1"
+	var store: RefCounted = _crops._plots
+	var query: int = store.compile_query([&"order_left", &"order_elapsed"])
+	var before: int = store.count(query)
+	for mask in 8:
+		_world.restore(snapshot)
+		var count := _select_stations(mask)
+		_jobs.resident = false
+		_production(STEP)
+		var expected := count if count > 1 else 0
+		_check("active_orders_%d" % mask, _jobs._pending.size() == expected
+				and store.count(query) == before + (expected if native else 0))
+		for job in _jobs._pending.values():
+			_check("order_owner", (job.entity != 0) == native and (not native or job.store == store))
+		var initial := [_mill.grinding, _pot.remaining, _saw.remaining]
+		_production(STEP)
+		_check("order_path_%d" % mask, _jobs._pending.size() == expected
+				and store.count(query) == before + (expected if native else 0))
+		for job in _jobs._pending.values():
+			_check("order_elapsed", job.elapsed == STEP and (not native or (job.entity
+					and store.read(job.entity, &"order_elapsed") == STEP)))
+		var current := [_mill.grinding, _pot.remaining, _saw.remaining]
+		for i in 3:
+			_check("one_subtraction", current[i] == maxf(0.0, initial[i] - STEP))
+		# Return before any station finishes. The worker advances this tick,
+		# the outgoing order keeps the elapsed time of the remote tick alone.
+		var outgoing: Array = _jobs._pending.values()
+		var settled: int = _jobs.settled
+		_jobs.resident = true
+		_production(STEP)
+		var returned := [_mill.grinding, _pot.remaining, _saw.remaining]
+		_check("order_return_%d" % mask, _jobs._pending.is_empty() and store.count(query) == before
+				and not _mill._job and not _pot._job and not _saw._job and _jobs.settled == settled)
+		for job in outgoing:
+			_check("returned_clock", not job.entity and job.elapsed == STEP and not job.finished)
+		for i in 3:
+			_check("one_worker_step", returned[i] == maxf(0.0, current[i] - STEP))
+		_jobs.resident = false
+		_production(STEP)
+		_check("order_depart_again_%d" % mask, _jobs._pending.size() == expected
+				and store.count(query) == before + (expected if native else 0))
+		for job in _jobs._pending.values():
+			_check("fresh_order", job not in outgoing and job.elapsed == 0.0)
+		_world.restore(snapshot)
+		_check("order_release", _jobs._pending.is_empty() and store.count(query) == before)
+
+
+## Compare identical station transfers. Include the first transfer, final partial
+## step, item creation and worker handback. The old --profile changes residency.
+func _order_cycles(snapshot: Dictionary, timed: bool) -> void:
+	var query: int = _jobs._query
+	if not query:
+		_check("order_cycles_require_native", false)
+		return
+	var reverse := "--reverse" in OS.get_cmdline_user_args()
+	_jobs.resident = false
+	for mask in 8:
+		var reference := []
+		for pair in (18 if timed else 1):
+			var order := "ABBA" if (pair % 2 == 0) != reverse else "BAAB"
+			var totals := [0, 0]
+			for arm in order:
+				_world.restore(snapshot)
+				# Flush the previous world's queued item removals outside the timed interval.
+				await process_frame
+				var count := _select_stations(mask)
+				var side := int(arm == "B")
+				_jobs._query = query if side else 0
+				var before: int = _jobs.settled
+				var start := Time.get_ticks_usec() if timed else 0
+				for frame in 180:
+					_production(STEP)
+				if timed:
+					totals[side] += Time.get_ticks_usec() - start
+				var result := [_mill.grinding, _pot.remaining, _saw.remaining, _pot.spent, _saw.spent,
+						_jobs.settled - before, _bag.loose.size()]
+				if reference.is_empty():
+					reference = result
+				_check("order_cycle_%d" % mask, _jobs._pending.is_empty() and result == reference
+						and _jobs.settled - before == (count if count > 1 else 0))
+			if pair >= 2:
+				print("ORDER_CYCLE ", JSON.stringify([mask, order, totals]))
+	_jobs._query = query
+
+
+## Keep the real crop deadline. Only the selected plot leaves the active view.
+func _crop_cycles(snapshot: Dictionary, timed: bool) -> void:
+	var reverse := "--reverse" in OS.get_cmdline_user_args()
+	var reference := []
+	for pair in (18 if timed else 1):
+		var order := "ABBA" if (pair % 2 == 0) != reverse else "BAAB"
+		var totals := [0, 0]
+		for arm in order:
+			_world.restore(snapshot)
+			var side := int(arm == "B")
+			_crops.resident = not side
+			if timed:
+				await RenderingServer.frame_post_draw
+			else:
+				await process_frame
+			var steps := ceili(_plot.wait / _plot.rate / STEP) + 1
+			var start := Time.get_ticks_usec() if timed else 0
+			var released: bool = side and _crops.unload_growth(_plot)
+			var harvest := -1
+			var early_wake := false
+			for tick in steps:
+				_crops.step(STEP)
+				if side and _plot.visual and _plot.items.is_empty():
+					early_wake = true
+				if harvest == -1 and not _plot.items.is_empty():
+					harvest = tick
+			_crops.resident = true
+			_crops.step(STEP)
+			if timed:
+				totals[side] += Time.get_ticks_usec() - start
+			var result := [harvest, _plot.wait, _plot.items.size(), _bag.loose.size()]
+			if reference.is_empty():
+				reference = result
+			_check("crop_full_cycle", not early_wake and released == bool(side) and result == reference and harvest >= 0
+					and _plot.items.size() == _plot.kinds.size() and _plot.visual and not _crops.dormant_count())
+		if pair >= 2:
+			print("CROP_CYCLE ", JSON.stringify([_plot.identity, order, totals, reference]))
+	_crops.resident = false
+
+
 func _measure(snapshot: Dictionary) -> void:
-	for active in ["all", "pair", "mill", "pottery", "timber"]:
+	var labels := ["idle", "mill", "pottery", "mill_pottery", "timber", "mill_timber", "pair", "all"]
+	for mask in 8:
+		var active: String = labels[mask]
 		var orders := [[], []]
 		var paths := true
 		for cycle in 12:
@@ -287,17 +513,12 @@ func _measure(snapshot: Dictionary) -> void:
 				for station in [_mill, _pot, _saw]:
 					station._production = _jobs
 				_world.restore(snapshot)
-				if active not in ["all", "mill"]:
-					_mill.grinding = 0
-				if active not in ["all", "pair", "pottery"]:
-					_pot.remaining = 0
-				if active not in ["all", "pair", "timber"]:
-					_saw.remaining = 0
+				var count := _select_stations(mask)
 				_jobs.resident = mode == 0
 				for station in [_mill, _pot, _saw]:
 					station._production = _jobs if mode else null
 				_production(STEP)
-				var expected := 3 if active == "all" else (2 if active == "pair" else 0)
+				var expected := count if count > 1 else 0
 				paths = paths and _jobs._pending.size() == (expected if mode else 0)
 				var start := Time.get_ticks_usec()
 				for frame in 48:
@@ -315,8 +536,7 @@ func _measure(snapshot: Dictionary) -> void:
 		if not plot.visual.has_node("Heads") or plot.at.distance_to(_eye.global_position) < 80:
 			continue
 		for item in plot.items:
-			_bag.loose.erase(item)
-			item.queue_free()
+			_check("remote_harvest", _bag.consume_loose(item))
 		plots.append(plot)
 	_crops.resident = true
 	_crops.step(0)
@@ -349,7 +569,7 @@ func _measure(snapshot: Dictionary) -> void:
 				for frame in 200:
 					_crops.step(0)
 				timings[mode].append((Time.get_ticks_usec() - start) / 200.0)
-				_check("plot_paths", _crops._unloaded.size() == (count if mode else 0))
+				_check("plot_paths", _crops.dormant_count() == (count if mode else 0))
 				if not mode:
 					var heads: Array[Node3D] = []
 					for i in count:

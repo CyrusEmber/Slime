@@ -409,6 +409,14 @@ func _on_form_changed(id: String, body: Node3D) -> void:
 			field.track_player(slime, _water.level)
 
 
+func _on_extension(center: Vector3) -> bool:
+	var plan: RefCounted = get_parent().pcg_plan
+	if not plan or not plan.valley or not plan.valley.mainland:
+		return false
+	var land: RefCounted = plan.valley.mainland.hinterland
+	return land != null and land.BOUNDS.has_point(Vector2(center.x, center.z))
+
+
 func _physics_process(_delta: float) -> void:
 	var center: Vector3 = player.body_center()
 	if colony != null:
@@ -417,7 +425,7 @@ func _physics_process(_delta: float) -> void:
 			if center.y < -1.0:
 				resources.visited["depths"] = true
 	var limit := 1024.0 if get_parent().has_node("OceanRegions") or get_parent().pcg_plan else 30.0
-	if absf(center.x) > limit or absf(center.z) > limit or center.y < -5.0:
+	if center.y < -5.0 or ((absf(center.x) > limit or absf(center.z) > limit) and not _on_extension(center)):
 		resources.respawn(true)
 		return
 	var local := center - origin

@@ -1,0 +1,225 @@
+extends SceneTree
+
+const Family := preload("res://scripts/slime_forms/ember_family.gd")
+const Nursery := preload("res://scripts/slime_forms/nursery.gd")
+const Oil := preload("res://scripts/slime_forms/oil_reaction.gd")
+const DT := 1.0 / 60.0
+
+
+class BeforeOil extends Oil:
+	func receive_heat(delta: float, point: Vector3, power: float) -> float:
+		if burning or rinse_pending:
+			exposure.heat = 0.0
+			return 0.0
+		return exposure.step(delta, power if point.is_finite() else 0.0, settings, ignite.bind(point) if exposed() else Callable())
+
+
+class BeforePlay extends Nursery:
+	func prepare(family: Node3D, delta: float, temperature: float) -> void:
+		_den = family._den
+		_center = _den + PLAY_OFFSET
+		if family.garden:
+			_pad = family.garden.sites.nearest(["spring_pad"], _den, 6.0)
+			_mat = family.garden.sites.nearest(["nap_mat"], _den, 6.0)
+		# An unattended nursery has no visitor to greet, ride or follow.
+		_body = family.player.body if family.player else null
+		if _body:
+			_mass_per_volume = family.player.profiles.primitive.body.mass_kg
+		_leader = _body.body_center() if _body else _den
+		var distance := _leader.distance_to(_den) if _body else INF
+		_safe = _body != null and distance <= 2.65 and family.player.form_id != "fire" and not family.resources.oil_reaction.burning
+		_visit_pause = maxf(0.0, _visit_pause - delta)
+		var returned := _away_time >= 0.12 and distance < 2.5
+		if distance > 6.0:
+			_away_time += delta
+			_greeting = false
+		elif distance < 2.5:
+			_greeting = _greeting or returned
+			_away_time = 0.0
+		var previous := group
+		group = []
+		for child: Companion in family.residents:
+			if not family.in_nursery(child):
+				child.fire = null
+				continue
+			_check_cold(child, family, temperature, delta)
+			if child.fire == null:
+				group.append(child)
+		for child in previous:
+			if child not in group:
+				if child == visitor:
+					visitor = null
+				if child in _stack:
+					_end_stack()
+				# Meals and warming pause play without resetting preferences or fatigue.
+				_start(minds[child], Activity.WANDER, 0.0)
+		for child in group:
+			if child not in previous:
+				if not minds.has(child):
+					var fresh := Intent.new()
+					fresh.rng.seed = 9137 + 73 * child.birth_order
+					fresh.affection = 0.25 * child.birth_order
+					minds[child] = fresh
+				var mind := minds[child]
+				mind.feet = _feet_of(child)
+				if mind.choices == 0 and child.birth_order == 2 and not _safe:
+					# The new body can report an empty sample for a tick after splitting.
+					_start(mind, Activity.WANDER, 0.18)
+					mind.goal = _den + Vector3.LEFT * 0.7
+					mind.affection = 1.0
+				else:
+					_choose(child, mind)
+			var intent := minds[child]
+			intent.time += delta
+			intent.affection = minf(1.0, intent.affection + delta * (0.08 if child.eager else 0.055))
+			if (intent.activity == Activity.NAP and intent.settled > 0.0) or (intent.ride and intent.ride.asleep) \
+					or (intent.activity == Activity.SOCIAL and child.mood == Mood.ASLEEP):
+				intent.energy = minf(1.0, intent.energy + delta * 0.3)
+			else:
+				intent.energy = maxf(0.0, intent.energy - delta * (0.045 if child.eager else 0.07))
+		if returned and _safe and social.kind != social.Kind.NONE:
+			social.release(self)
+		if _greeting and _safe and visitor == null:
+			var nearest: Companion
+			for child in group:
+				if child.adult or minds[child].activity in [Activity.STACK, Activity.NAP, Activity.DOWN]:
+					continue
+				if nearest == null or child.position.distance_to(_leader) < nearest.position.distance_to(_leader):
+					nearest = child
+			if nearest != null:
+				_start_visit(nearest)
+			elif family.all_grown():
+				_greeting = false
+		if is_instance_valid(toy) and not _busy(Activity.BALL):
+			toy.position = toy.position.move_toward(_center + Vector3(-0.95, toy.scale.y, 0.85), delta * 2.0)
+		_coordinate_stack(delta)
+		social.prepare(self, family, returned, delta)
+
+
+class Before extends Family:
+	func step_residents(delta: float, temperature: float) -> void:
+		# Finish sensing before moving any residents, just like the meadow group.
+		var observers := residents[0].encounter.begin_batch() if player and residents.size() > 1 else null
+		for child in residents:
+			child.thermal.step(temperature, child.oil_reaction.burning, delta)
+			child.encounter.dangerous = child.oil_reaction.burning
+			if player:
+				child.encounter.sense(delta, true, not child.lod.near, observers)
+			child.chewing = maxf(0.0, child.chewing - delta)
+			child.satiety = maxf(0.0, child.satiety - delta)
+		if diner == null or diner.adult or diner.chewing <= 0.0:
+			diner = next_diner() if bowl_full else null
+		if garden:
+			care.prepare()
+		nursery.prepare(self, delta, temperature)
+		var center: Vector3 = player.body.body_center() if player and is_instance_valid(player.body) else Vector3.INF
+		var view := Schedule.capture(get_viewport()) if residents.size() > 1 else null
+		for child in residents:
+			if child != outing.adult:
+				child.ground_y = _den.y
+			child.step_ai(delta, center, in_nursery(child), view)
+
+	func step_companion_heat(child: Companion, delta: float, point: Vector3, power: float) -> void:
+		var oil: BeforeOil = child.oil_reaction
+		var burning := oil.burning
+		var rinsing := oil.rinse_pending
+		var loss := oil.step(delta)
+		if not burning and not rinsing:
+			loss += oil.receive_heat(delta, point, power)
+		Sounds.fire_loop(child.blaze, child._body.global_position, float(oil.burning), delta)
+		if loss > 0.0:
+			var actual := minf(loss, maxf(0.0, child.volume - settings.child_volume))
+			child.grow(-actual)
+			if actual > 0.0:
+				Sounds.play_at(self, "companion_hurt", child._body.global_position)
+		if child != home:
+			return
+		if burning and not oil.burning:
+			reunion = catalog.oil_reaction.presentation_s
+		elif not burning and oil.burning:
+			_end_visit()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	seed(2485)
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	var check := "--check" in OS.get_cmdline_user_args()
+	var reverse := "--reverse" in OS.get_cmdline_user_args()
+	var control := "--control" in OS.get_cmdline_user_args()
+	var families: Array[Family] = []
+	var receivers: Array[Family] = []
+	for i in 4:
+		var family := Family.new() if control or i % 2 else Before.new()
+		family.nursery.free()
+		family.nursery = Nursery.new() if control or i % 2 else BeforePlay.new()
+		root.add_child(family)
+		family.set_physics_process(false)
+		family.build(Vector3.ZERO, {"temperature": 20.0})
+		# Apply the synthetic post-movement field to independent receivers.
+		# The title actors have no in-world fire or foraging controller.
+		var receiver := Family.new() if control or i % 2 else Before.new()
+		root.add_child(receiver)
+		receiver.set_physics_process(false)
+		receiver.build(Vector3.ZERO, {"temperature": 20.0})
+		receivers.append(receiver)
+		for child in receiver.residents:
+			var config: Dictionary = receiver.catalog.oil_reaction
+			child.oil_reaction = Oil.new(config) if control or i % 2 else BeforeOil.new(config)
+		families.append(family)
+	var orders := [[0, 1, 3, 2], [1, 0, 2, 3], [2, 3, 1, 0], [3, 2, 0, 1]]
+	if reverse:
+		orders.reverse()
+	for block in 18:
+		var samples := [[], [], [], []]
+		for tick in 96:
+			await physics_frame
+			var power: float = families[0].catalog.oil_reaction.ignition_threshold * 60.0 if tick == 30 and block % 4 == 0 else 0.0
+			for i in orders[block % 4]:
+				var family := families[i]
+				var receiver := receivers[i]
+				if not tick:
+					family.visible = block % 3 != 0
+					family.residents[0].satiety = 1.0
+					if block % 4 == 0:
+						receiver.residents[1].oil_reaction.set_carried(true)
+					if block % 4 == 1:
+						receiver.residents[1].oil_reaction.rinse_pending = true
+					if block % 6 == 0:
+						receiver.residents[2].oil_reaction.start_meal()
+				var start := Time.get_ticks_usec()
+				family._physics_process(DT)
+				for child in receiver.residents:
+					receiver.step_companion_heat(child, DT, Vector3.LEFT, power)
+				samples[i].append(Time.get_ticks_usec() - start)
+			if check or tick == 95:
+				var reference := _state(families[0], receivers[0])
+				for i in range(1, 4):
+					if _state(families[i], receivers[i]) != reference:
+						print("DIVERGED ", block, " ", tick, " ", i)
+						quit(1)
+						return
+		if not check:
+			print("LIFE ", JSON.stringify([orders[block % 4], samples]))
+	for family in families + receivers:
+		family.free()
+	camera.free()
+	print("PASS_LIFE_PAIR=true")
+	quit(0)
+
+
+func _state(family: Family, receiver: Family) -> Array:
+	var result := [family.nursery.game, family.nursery.elapsed, receiver.reunion, receiver.visit]
+	for child in family.residents:
+		var mind := family.nursery.minds[child]
+		var target := receiver.residents[child.birth_order]
+		var oil := target.oil_reaction
+		result.append([target.volume, target.adult, child.transform, child.volume, child.adult, child.satiety, child.chewing, child.mood,
+				child.ai.current, child.thermal.ai.current, mind.energy, mind.time, mind.affection, mind.choices,
+				mind.activity, mind.rng.state, oil.elapsed, oil.burning, oil.burn_elapsed, oil.digesting, oil.exposure.heat,
+				oil.rinse_pending, oil._ticks_paid, oil.contact_local, oil.film()])
+	return result

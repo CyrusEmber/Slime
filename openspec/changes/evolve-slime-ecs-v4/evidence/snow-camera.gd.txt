@@ -1,0 +1,38 @@
+extends "res://tests/test_bridge_camera.gd"
+
+
+func _run() -> void:
+	seed(2485)
+	var folder := OS.get_cmdline_user_args()[0]
+	var island: Node3D = _start_play().get_node("Islet")
+	for tick in 6:
+		await physics_frame
+	var tree: Node3D = island.valley_region.get_node("Biomes").snow.trees[0]
+	var spawn := tree.global_position + Vector3.FORWARD * 2.55 + Vector3.UP * 0.72
+	var state: Node3D = island.course.player_state
+	var camera: Camera3D = island.camera
+	state.spawn("primitive", spawn)
+	camera.arrive(spawn, spawn + Vector3.FORWARD)
+	var start: float = camera._orbit_yaw
+	camera._orbit_yaw = start - deg_to_rad(32)
+	for tick in 60:
+		await physics_frame
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = PhysicsLayers.WORLD
+	var occluded := 0
+	for i in 108:
+		camera._orbit_yaw = start + deg_to_rad(-32 + i * 0.6)
+		await physics_frame
+		ray.from = state.body.body_center()
+		ray.to = camera.global_position
+		if root.world_3d.direct_space_state.intersect_ray(ray).get("collider") == tree:
+			occluded += 1
+		if i % 3 == 0:
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(folder.path_join("%03d.png" % (i / 3))) != OK:
+				quit(1)
+				return
+			if i % 27 == 0:
+				print("tick=", i, " player=", ray.from, " camera distance=", ray.from.distance_to(ray.to))
+	print("tree=", tree.global_position, " layer=", tree.collision_layer, " blocked_ticks=", occluded)
+	quit(0)

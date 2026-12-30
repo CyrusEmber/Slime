@@ -1,0 +1,53 @@
+extends SceneTree
+
+const Activity := preload("res://scripts/activity/runtime.gd")
+const Encounter := preload("res://scripts/biomes/wetland/encounter.gd")
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var runtime := Activity.new()
+	runtime.attach(world)
+	for size in [4,29]:
+		var owners: Array[Node3D] = []
+		var table := {}
+		for i in size:
+			var node := Encounter.new() if size == 29 else Node3D.new()
+			world.add_child(node)
+			Activity.Objects.bind(world,node,&"animal",i)
+			if size == 29:
+				node.add_child(node.actor)
+			node.hide()
+			owners.append(node)
+			table[i] = node
+		for pair in 26:
+			var order := "ABBA" if (pair%2==0) != ("--reverse" in OS.get_cmdline_user_args()) else "BAAB"
+			var sums := [0,0]
+			for arm in order:
+				var start := Time.get_ticks_usec()
+				for i in 128:
+					if arm == "B":
+						var members: Array[Encounter] = []
+						if size == 29:
+							members.assign(table.values())
+						var roster := Activity.register_ranges(world,members if size==29 else owners,size==29)
+						if not roster or not roster.query:
+							quit(1)
+							return
+						roster.release()
+						roster = null
+						members.clear()
+				sums[int(arm=="B")] += Time.get_ticks_usec()-start
+			if pair>=2:
+				print("CYCLE ",JSON.stringify([size,order,sums]))
+		for n in owners:
+			n.free()
+	if runtime.entities.stats().entities:
+		quit(1)
+		return
+	world.free()
+	print("REG_DONE")
+	quit(0)

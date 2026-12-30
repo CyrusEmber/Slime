@@ -1,0 +1,152 @@
+extends SceneTree
+const Lake := preload("res://scripts/biomes/lake/region.gd")
+const Rules := preload("res://scripts/gen/poi_regions.gd")
+const Provider := preload("res://tests/mainland_provider.gd")
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var lab: Node = load("res://scenes/pcg_test.tscn").instantiate()
+	var env: Dictionary = preload("res://data/environment/environment.tres").to_row()
+	lab._island_scale = 2.0
+	lab._stretch = Vector2(env.west.stretch[0], env.west.stretch[1])
+	var plan := Rules.new()
+	if not plan.read_file(Rules.WORLD):
+		quit(1)
+		return
+	var data := plan.draft()
+	data.valley.terrain_seed = 2485
+	data.valley.mode = "mainland"
+	if not plan.parse(data):
+		quit(1)
+		return
+	plan.valley.mainland.provider = Provider
+	plan.capital_island = lab.is_pcg_entry()
+	if not lab.generate_plan(plan, 0.0):
+		quit(1)
+		return
+	var survey := Lake.Survey.new()
+	var result := survey.resolve(survey.sample(plan))
+	var fish: Array = result.records.filter(func(r): return r.species == "koi")
+	if fish.is_empty():
+		quit(1)
+		return
+	var center: Vector3 = fish[0].transform.origin
+	center.y = fish[0].surface
+	var targets := [{"id": 17, "pos": center, "speed": 0.0, "splash": false, "form": "water",
+			"bottom": center.y - 0.5, "rising": false, "mass": 0.9}]
+	var meals := [[center], []]
+	var clear := func(_a, _b): return true
+	for records in [[fish[0]], result.records]:
+		var lakes: Array[Lake] = []
+		for mode in 4:
+			var lake := Lake.new()
+			root.add_child(lake)
+			lake.build({"records": records}, lake)
+			if not lake._koi or not lake._koi.set_chunk_filter(mode):
+				quit(1)
+				return
+			lakes.append(lake)
+		var samples := [[], [], [], []]
+		var totals := [0, 0, 0, 0]
+		for block in 17:
+			for mode in order(block):
+				var lake := lakes[mode]
+				var events := 0
+				var start := Time.get_ticks_usec()
+				for tick in 720:
+					targets[0].splash = tick == 90
+					events += lake.advance(1.0 / 60, targets, meals[int(tick >= 240)], clear).size()
+				var elapsed := Time.get_ticks_usec() - start
+				totals[mode] += events
+				if block:
+					samples[mode].append(elapsed)
+			for i in lakes[0].actors.size():
+				var x := lakes[0].actors[i]
+				for m in range(1, 4):
+					var y := lakes[m].actors[i]
+					if totals[m] != totals[0] or x.pos != y.pos or x.action != y.action or x.phase != y.phase:
+						quit(1)
+						return
+		print("lake", lakes[0].actors.size(), " /720 ", samples)
+		print("events ", totals)
+		# Independent per-call tail sample. Don't mix timer overhead into block averages.
+		var tails := [[], [], [], []]
+		for tick in 1440:
+			for mode in order(tick):
+				var lake: Lake = lakes[mode]
+				targets[0].splash = tick % 720 == 90
+				var start := Time.get_ticks_usec()
+				lake.advance(1.0 / 60, targets, meals[int(tick % 720 >= 240)], clear)
+				tails[mode].append(Time.get_ticks_usec() - start)
+		var p95 := []
+		for arm in tails:
+			arm.sort()
+			p95.append(arm[1367])
+		print("P95 ", p95)
+		for lake in lakes:
+			lake.free()
+	lab.free()
+	for kind in ["quiet", "cluster", "sparse", "dense", "changing"]:
+		if not measure(kind):
+			quit(1)
+			return
+	print("FILTER_DONE")
+	quit(0)
+
+
+func order(block: int) -> Array:
+	return [[0, 1, 3, 2], [1, 2, 0, 3], [2, 3, 1, 0], [3, 0, 2, 1]][block % 4]
+
+
+func measure(kind: String) -> bool:
+	var samples := [[], [], [], []]
+	var stores: Array[SlimeECS] = []
+	var queries := []
+	var handles := []
+	var counters := []
+	var expected := 0
+	for mode in 4:
+		var store := SlimeECS.new()
+		store.define(&"tick", 0, 0)
+		store.set_chunk_filter(mode)
+		var query := store.compile_query([&"tick"])
+		var ids := store.spawn_many(8192, {&"tick": 900000})
+		var work := PackedInt64Array()
+		for i in ids.size():
+			if kind == "dense" or (kind == "cluster" and i < 128) or (kind in ["sparse", "changing"] and i % 64 == 0):
+				work.append(ids[i])
+		var now := PackedInt64Array()
+		now.resize(work.size())
+		if not store.write_many(work, &"tick", now):
+			return false
+		stores.append(store)
+		queries.append(query)
+		handles.append(work)
+		expected = work.size()
+		if store.select_due(query, &"tick", 0) != work or store.select_due(query, &"tick", 1) != work:
+			return false
+		counters.append(store.chunk_filter_stats())
+	var ticks := PackedInt64Array()
+	ticks.resize(expected)
+	var change := kind == "changing"
+	for block in 17:
+		for mode in order(block):
+			var store := stores[mode]
+			var q: int = queries[mode]
+			var count := 0
+			var start := Time.get_ticks_usec()
+			for i in 128:
+				if change:
+					ticks.fill(i)
+					store.write_many(handles[mode], &"tick", ticks)
+				count += store.select_due(q, &"tick", i).size()
+			var elapsed := Time.get_ticks_usec() - start
+			if count != expected * 128:
+				return false
+			if block:
+				samples[mode].append(elapsed)
+	print(kind, " /128 ", samples)
+	print("warm ", kind, " ", counters)
+	return true

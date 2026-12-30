@@ -49,6 +49,8 @@ func accept_survey(next: RefCounted) -> void:
 	field.paving = next.field.paving
 	field.beds = next.field.beds
 	field._graded = next.field._graded
+	field.alpine = next.field.alpine
+	field.volcanic = next.field.volcanic
 
 
 func richness(at: Vector2) -> float:
@@ -93,6 +95,9 @@ func stream(layer: String, cell := OUTSIDE) -> RandomNumberGenerator:
 func generate(plan: RefCounted, height: Callable) -> void:
 	var requests: Array[Dictionary] = []
 	var geographic: Array = []
+	if mainland and mainland.uses_hinterland():
+		var config := preload("res://data/world/mainland.tres")
+		geographic.append([config.snow_rise_m, config.volcanic_rise_m])
 	for building: Dictionary in plan.buildings:
 		geographic.append([building.bounds, building.gate, building.get("full_size", false)])
 	for mask: Dictionary in plan.exclusions:
@@ -134,6 +139,8 @@ func generate(plan: RefCounted, height: Callable) -> void:
 					field.cut_adit(site.at, site.origin.y)
 		var destinations := sites.duplicate()
 		if mainland:
+			field.alpine = null
+			field.volcanic = {}
 			if not mainland.survey(self, plan):
 				return
 			destinations.append_array(mainland.lots)

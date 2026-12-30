@@ -43,6 +43,17 @@ func _resting_worker(person: Node3D) -> void:
 	await _ticks(4)
 	_check("stationary_clock", person.clock > start and person.transform == arrival and person.night.asleep
 			and person._hurtbox.transform == hitbox and person._solid.collision_layer == 0)
+	# An offscreen resident can have an outdated presentation at exactly the
+	# same anchor. Refresh on waking, without waiting for another movement.
+	var sleeping_pose: Transform3D = person.rig.body
+	var decisions: int = person.lod.decisions
+	person.rig.pose_sleeping = true
+	person.rig.body = Transform3D.IDENTITY
+	person.lod.last_tick = -1
+	await _ticks(1)
+	_check("refresh_stationary_pose", not person.rig.pose_sleeping and person.rig.body == sleeping_pose
+			and sleeping_pose != Transform3D.IDENTITY and person.lod.decisions == decisions + 1
+			and person._hurtbox.transform == hitbox and not person.encounter.visible)
 	# A displacement must still go through the original lane on the very next tick.
 	person.position += Vector3.RIGHT * 0.25
 	await _ticks(1)
@@ -67,6 +78,9 @@ func _profile_workers(island: Node3D) -> void:
 	for site in places:
 		workers.append_array(site.workers)
 	_check("profile_population", places.size() >= 9 and workers.size() >= 30)
+	var commits := "--profile-commits" in OS.get_cmdline_user_args()
+	var reverse := "--reverse" in OS.get_cmdline_user_args()
+	print("POP ", places.size(), " ", workers.size())
 	for phase: String in ["initial", "night", "return"]:
 		island.weather.set_review_hour(23.0 if phase == "night" else 9.0)
 		await _ticks(160 if phase == "initial" else 1650)
@@ -74,19 +88,35 @@ func _profile_workers(island: Node3D) -> void:
 		_check(phase, workers.all(func(p): return p.night and p.night.asleep == sleeping))
 		for site in places:
 			site.set_physics_process(false)
-		for enabled in [false, true, true, false]:
+			site.reuse_stationary = commits
+		var totals := []
+		for block in (48 if commits else 4):
+			var enabled := block % 4 in [1, 2]
+			if commits and ((block % 8 >= 4) != reverse):
+				enabled = not enabled
 			for site in places:
-				site.reuse_rest = enabled
+				if commits:
+					site.reuse_stationary = enabled
+				else:
+					site.reuse_rest = enabled
 			var costs := PackedInt64Array()
-			for sample in 120:
+			for sample in (12 if commits else 120):
 				await physics_frame
 				var start := Time.get_ticks_usec()
 				for site in places:
 					site._physics_process(1.0 / Engine.physics_ticks_per_second)
 				costs.append(Time.get_ticks_usec() - start)
+			if commits:
+				var total := 0
+				for cost in costs:
+					total += cost
+				totals.append(total)
+				continue
 			costs.sort()
 			print("WORKERS ", phase, " count=", workers.size(), " reuse=", enabled,
 					" median_us=", costs[60], " p95_us=", costs[113])
+		if commits:
+			print("COMMITS ", phase, " ", "BAAB" if reverse else "ABBA", " ", totals)
 		for site in places:
 			site.set_physics_process(true)
 	_check("returned_from_bed", workers.all(func(p): return p.night.along == 0.0))
@@ -95,7 +125,7 @@ func _profile_workers(island: Node3D) -> void:
 func _run() -> void:
 	seed(2485)
 	var island: Node3D = _start_at_den().get_node("Islet")
-	if "--profile-workers" in OS.get_cmdline_user_args():
+	if "--profile-workers" in OS.get_cmdline_user_args() or "--profile-commits" in OS.get_cmdline_user_args():
 		await _profile_workers(island)
 		_case_done(0 if _passed else 1)
 		return
@@ -118,6 +148,10 @@ func _run() -> void:
 		print("site ", place.get_parent().name, " people=", place.workers.size(), " watch=", place.guard != null)
 	_check("playable_people", places.size() >= 9 and workers.size() >= 30
 			and island.course.has_node("DailyLife"))
+	var expect_phase := not OS.has_environment("SLIME_ECS_ACTOR_PHASE") or OS.get_environment(
+			"SLIME_ECS_ACTOR_PHASE") in ["default", "resident"]
+	for worker in workers:
+		_check("resident_phase", worker.lod.phase_family == &"resident" and (worker.lod._binding != null) == expect_phase)
 	_check("solitary", places.all(func(site): return site.workers.size() > 1 or site.workers[0].partner == null))
 	var pool := preload("res://scripts/activity/runtime.gd").find(island)
 	_check("shared_appearances", pool and places.all(func(place): return place._poses == pool.poses)

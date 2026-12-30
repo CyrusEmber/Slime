@@ -44,7 +44,14 @@ func _apply_grass_quality(quality: int) -> void:
 	cover.set_grass_quality(quality)
 
 
+func _enter_tree() -> void:
+	if production:
+		production.attach_orders()
+
+
 func _exit_tree() -> void:
+	if production:
+		production.release_orders()
 	_sync_occlusion(false)
 
 
@@ -86,6 +93,8 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 		_route_nodes.clear()
 		world = plan.valley
 		set_physics_process(false)
+		if production:
+			production.release_orders()
 		production = preload("res://scripts/activity/production.gd").new(self, island.course.resources) if playable else null
 		wildlife = Wildlife.new()
 		wildlife.name = "Wildlife"
@@ -187,8 +196,7 @@ func sync(plan: RefCounted, playable: bool, scheduler: Node = null) -> void:
 				var branch: RigidBody3D = island.course.resources.add_item("wood", point)
 				branch.position.y += branch.radius + 0.025
 				branch.freeze = true
-				branch.set_meta(&"outdoor_wood", true)
-				biomes.register_branch(branch)
+				island.course.resources.set_branch(branch, true)
 	var live := {}
 	for site in world.sites:
 		live[site.id] = site

@@ -74,23 +74,28 @@ func _probe(entry: Node) -> bool:
 	var count: int = bag.loose.size()
 	var original: Array = plot.items.duplicate()
 	var changed: int = crops._dirty.committed
-	bag.loose.reverse()
-	crops._sync_seats()
-	bag.loose.reverse()
-	crops._sync_seats()
+	for i in 2:
+		var order: Array = bag.loose.duplicate()
+		order.reverse()
+		var moved := true
+		for item in order:
+			moved = bag.hold_loose(item, self) and bag.return_held(item, self) and moved
+		_check("reorder_%d" % i, moved and bag.loose == order)
+		crops._sync_seats()
 	_check("unrelated", changed == crops._dirty.committed)
 	crops._dirty.mark(plot.order)
 	crops._dirty.mark(plot.order)
 	crops._dirty.cancel(plot.order)
 	crops._sync_seats()
 	_check("undo", changed == crops._dirty.committed)
-	crops._dirty.mark(plot.order)
-	crops._dirty.mark(plot.order)
+	var notified: int = crops._dirty.notifications
 	for item in original:
-		bag.loose.erase(item)
+		_check("take_for_swap", bag.consume_loose(item))
 		var replacement: RigidBody3D = bag.add_item("stone", item.position)
 		replacement.freeze = true
-		item.queue_free()
+	if crops.notify_seats:
+		_check("swap_notified", crops._dirty.pending() and crops._dirty.notifications == notified + original.size()
+				and crops._last_loose.is_empty() and plot.items == original)
 	crops.step(delta)
 	_check("swap", bag.loose.size() == count and plot.items.is_empty() and plot.wait == plot.period)
 	_check("coalesced", changed + 1 == crops._dirty.committed and plot.seats.is_empty())
@@ -113,11 +118,17 @@ func _probe(entry: Node) -> bool:
 	var oil: Dictionary = route.colony.settings.oil_reaction
 	var pair: RefCounted = crops.plots.filter(func(p): return p.id == oil.habitat_id).front()
 	var fruit: Array = pair.items.duplicate()
-	bag.loose.erase(fruit[0])
+	notified = crops._dirty.notifications
+	_check("stale_harvest", not bag.hold_loose(fruit[0], self, fruit[1].entity)
+			and crops._dirty.notifications == notified and not crops._dirty.pending())
+	_check("first_harvest", bag.hold_loose(fruit[0], self))
+	notified = crops._dirty.notifications
+	_check("held_thaw", not bag.thaw_loose(fruit[0]) and fruit[0].freeze and crops._dirty.notifications == notified)
 	crops.step(pair.period)
-	_check("partial_harvest", pair.items == [fruit[1]])
-	bag.loose.erase(fruit[1])
+	_check("partial_harvest", pair.items == [fruit[1]] and pair.wait == 0.0 and not fruit[0]._seat)
+	_check("final_harvest", bag.hold_loose(fruit[1], self))
 	crops.step(0.0)
+	_check("full_period", is_equal_approx(pair.wait, pair.period) and not fruit[1]._seat)
 	crops.step(pair.period * 0.5)
 	_check("regrowth", pair.items.is_empty())
 	crops.step(pair.period * 0.5)
@@ -126,11 +137,59 @@ func _probe(entry: Node) -> bool:
 	_ownership(crops)
 	for item in fruit:
 		item.queue_free()
+	_mid_step_save(route, pair)
+	_quota(crops, bag)
 	_indexed_pickups(bag, route.player_state.body.body_center())
 	_deadline_beds(route.colony, crops, bag)
 	if RenderingServer.get_rendering_device():
 		await _crop_visibility(crops, route.player_state.body.body_center())
 	return _passed
+
+
+func _mid_step_save(route: Node3D, plot: RefCounted) -> void:
+	var crops: RefCounted = route.colony.garden.crops
+	var bag: Node3D = route.resources
+	var snapshot := preload("res://scripts/slime_forms/survival_snapshot.gd").new(route)
+	var fruit: Array = plot.items.duplicate()
+	var changed: int = crops._dirty.committed
+	_check("thaw_first", bag.thaw_loose(fruit[0]) and snapshot._plot(plot).wait == 0.0)
+	_check("thaw_last", bag.thaw_loose(fruit[1]) and not bag.thaw_loose(fruit[1]))
+	var saved := snapshot._plot(plot)
+	_check("save_after_thaw", saved.wait == plot.period and saved.duration == plot.period
+			and plot.items == fruit and (not crops.notify_seats or crops._dirty.pending()))
+	crops.step(plot.period)
+	_check("thaw_commit", crops._dirty.committed == changed + 1 and plot.items.is_empty()
+			and is_equal_approx(plot.wait, plot.period) and not crops._dirty.pending())
+	for item in fruit:
+		_check("detach_once", bag.is_loose(item) and not item._seat and bag.consume_loose(item))
+	crops.step(plot.period)
+	crops.step(0.0)
+	_check("thaw_regrow", plot.items.size() == 2 and crops._dirty.committed == changed + 2)
+	_ownership(crops)
+
+
+func _quota(crops: RefCounted, bag: Node3D) -> void:
+	var group: Dictionary = crops.quotas.front()
+	var fixed := []
+	for item in bag.loose:
+		if item.kind == "berry" and item.freeze and group.sockets.has(item.position):
+			fixed.append(item)
+	_check("quota_loaded", fixed.size() == group.spots.size() and not fixed.is_empty())
+	if fixed.is_empty():
+		return
+	var berry: RigidBody3D = fixed.front()
+	var count: int = bag.loose.size()
+	var committed: int = crops._dirty.committed
+	_check("quota_thaw", bag.thaw_loose(berry))
+	berry.position += Vector3.LEFT * 150.0
+	group.wait = 0.0
+	crops.step(0.0)
+	_check("quota_remote", bag.loose.size() == count and group.wait == group.period)
+	_check("quota_consume", bag.consume_loose(berry))
+	group.wait = 0.0
+	crops.step(0.0)
+	_check("quota_replaced", bag.loose.size() == count and crops._dirty.committed == committed
+			and bag.loose.back().kind == "berry" and group.sockets.has(bag.loose.back().position))
 
 
 func _ownership(crops: RefCounted) -> void:
@@ -141,6 +200,7 @@ func _ownership(crops: RefCounted) -> void:
 		valid = valid and plot.seats.size() == plot.items.size()
 		for slot in plot.seats:
 			valid = valid and crops._owners[slot] == plot and crops._seated[slot] in plot.items
+			valid = valid and crops._seated[slot]._seat == (plot if crops.notify_seats else null)
 	_check("sockets", valid and crops._seated.size() == count and crops._owners.size() == count)
 
 
@@ -156,16 +216,16 @@ func _indexed_pickups(bag: Node3D, center: Vector3) -> void:
 	_check("light_only", bag._nearby(["berry"]) != b and b in bag._light_candidates(center))
 	bag.settings.reach_m = reach
 	_check("reach_restored", bag._nearby(["berry"]) == b)
-	bag.loose.erase(b)
+	_check("hold_b", bag.hold_loose(b, self))
 	_check("storage", bag._nearby(["berry"]) == a and b not in bag._light_candidates(center))
-	bag.loose.append(b)
+	_check("return_b", bag.return_held(b, self))
 	b.global_position.x += 0.4
 	_check("same_cell", bag._nearby(["berry"]) == a)
 	var old: int = a.handle
-	bag.loose.erase(a)
+	_check("withdraw_a", bag.hold_loose(a, self))
 	a.free()
 	_check("removed", bag._pickup_index.slot(old) < 0 and bag._nearby(["berry"]) == b)
-	bag.loose.erase(b)
+	_check("withdraw_b", bag.hold_loose(b, self))
 	b.free()
 
 

@@ -5,12 +5,17 @@ extends RefCounted
 static var native: RefCounted = _backend()
 static var simulation: RefCounted = _simulation()
 static var actors: RefCounted = _step_backend(&"actor_step", "SLIME_NATIVE_ACTOR_LOD")
+# Compare clearance math only. Terrain, slope and acceptance stay in the controller.
+static var landing: SlimeActivityQuery = _step_backend(&"overlaps_clearance", "SLIME_NATIVE_ANIMAL_LANDING") \
+		if OS.get_environment("SLIME_NATIVE_ANIMAL_LANDING") == "1" else null
 static var pickups: RefCounted = _step_backend(&"pickup_step", "SLIME_NATIVE_PICKUP_STEP")
+static var hulls: RefCounted = _step_backend(&"pickup_hulls", "SLIME_NATIVE_PICKUP_HULLS")
 static var gait: RefCounted = _step_backend(&"gait_step", "SLIME_NATIVE_GAIT")
 
 
 static func _step_backend(method: StringName, flag: String) -> RefCounted:
-	if method == &"pickup_step" and simulation and not simulation.has_method(&"nearby_pickup"):
+	if method == &"pickup_step" and simulation and (not simulation.has_method(&"ordered_pickup")
+			or not simulation.has_method(&"ordered_food")):
 		return null
 	if simulation and simulation.has_method(method) and OS.get_environment(flag) != "0":
 		return simulation

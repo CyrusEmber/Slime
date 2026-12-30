@@ -80,6 +80,8 @@ func _run() -> void:
 		return
 	if "--profile-spawn" in OS.get_cmdline_user_args():
 		var profiler := preload("res://tools/profile_spawn.gd").new()
+		if "--batches" in OS.get_cmdline_user_args():
+			profiler = preload("res://tools/profile_spawn_batches.gd").new()
 		_check(await profiler.measure(self, body), "spawn sample")
 		if "--repeat-spawn" in OS.get_cmdline_user_args():
 			# A prior run can leave both samples and a partially timed step.

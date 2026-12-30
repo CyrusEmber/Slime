@@ -21,6 +21,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check(Meadow.tree_filter(6) == 0 and Meadow.tree_filter(63) == 0
+			and Meadow.tree_filter(64) == SlimeECS.FILTER_FRAGMENT
+			and Meadow.tree_filter(255) == SlimeECS.FILTER_FRAGMENT
+			and Meadow.tree_filter(256) == (SlimeECS.FILTER_FRAGMENT | SlimeECS.FILTER_ROW_MASK),
+			"independent tree policy follows the measured ranges")
 	_roster()
 	_spring()
 	for value in [2485, 76]:
@@ -321,10 +326,33 @@ func _tree_contacts(meadow: Meadow, bag: Node) -> void:
 	_check(tree.strike(3.0, meadow.drop) and not tree.strike(3.0, meadow.drop), "one fruit")
 	_check(not tree.attached.visible and bag.loose.size() == count + 1
 			and bag.loose.back().get_meta("meadow_yield") == "apple", "one real pickup and gap")
+	var saved := meadow.remaining()
+	meadow.restore_growth({})
+	_check(tree.attached.visible and meadow.remaining().is_empty(), "legacy tree defaults")
+	meadow.restore_growth(saved)
+	_check(not tree.attached.visible and meadow.remaining() == saved, "restore changed tree only")
 	tree.advance(59, 0, true)
 	_check(not tree.attached.visible, "gap stays until regrowth")
 	tree.advance(1, 0, true)
 	_check(tree.attached.visible, "regrowth")
+	var nested := []
+	var reenter := func(_kind, _point, _mesh):
+		nested.append(tree.strike(3.0, func(_a, _b, _c): return true))
+		return true
+	_check(tree.strike(3.0, reenter) and nested == [false], "reentrant drop only once")
+	var phase := tree._phase
+	var center: Vector3 = meadow._island.course.player_state.body.body_center()
+	var near := tree.position.distance_squared_to(center) <= Meadow.Schedule.FAR_SQ
+	var wind: float = meadow._island.weather.state.air.wind_speed
+	meadow._physics_process(0.25)
+	_check(is_equal_approx(meadow.remaining()[String(tree.name)], 59.75), "one clock per physical step")
+	_check(is_equal_approx(tree._growth.read(tree.entity, &"tree_shake"), 0.6),
+			"shake advances once, including distant trees")
+	_check(is_equal_approx(tree._phase, phase + (0.25 * (1.2 + wind * 0.24) if near else 0.0)),
+			"only near tree phases advance")
+	tree.advance_pose(0.25, 0.0, false)
+	_check(is_equal_approx(meadow.remaining()[String(tree.name)], 59.75), "pose cannot advance regrowth")
+	meadow.restore_growth({})
 
 
 func _animals(group: Meadow.Encounter, bag: Node) -> void:

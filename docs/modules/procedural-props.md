@@ -91,11 +91,7 @@ owner_files:
 
 # Procedural props
 
-## 1. One-line role
-
-Build reusable grass, stone, shell and palm variants and group prop placements into render batches.
-
-## 2. Entry and interface
+按配方生成可复用的网格变体，再按区域合批。查[家具](#furniture)、[树木](#mainland-trees)、[岛屿分级](#pcg-island-lod)、[采集物预览](#harvest-lod-preview)或[沙滩配方](#beach-recipes)。
 
 - Follow the [procedural modeling guide](../design/world/procedural-models.md) for a recipe walkthrough, Blender rebuild and Godot import.
 - `scripts/environment/island_props.gd` combines `data/props/props.tres` and `data/props/beach_props.tres` for the PCG island. `scripts/environment/prop_recipes.gd` requires an explicit `shape` for every recipe. `get_parts` returns the cached meshes and material ids selected by the placement seed.
@@ -103,42 +99,21 @@ Build reusable grass, stone, shell and palm variants and group prop placements i
 - The [PCG beach patch](../design/world/pcg.md) replaces the inspection palm and scatters two outcrops and a shoreline boulder around the existing palm anchor. The local height gradient sets the bank direction. Sedge grows around each outcrop’s transformed mesh bounds. Rebuilding bakes a 256×256 local contact mask from the placements for the sand shader. The inspection patch is visual only. The [survival demo](islet-environment.md#island-playground) uses the same recipes with static collision for trunks and rocks. Shore trials keep their original palm and collider.
 - Compare the [recipe views](../design/world/procedural-models.md#先试一次) with the [asset sheet](../../ref/environment/island-beach/02-beach-props.png). Keys 1–4 and recipe reload apply only to the non-playable preview.
 
-### Furniture
+## Furniture
 
-The isolated courtyard loads [furniture.tres](../../data/props/furniture.tres) into its own
-`PropRecipes` pool. A furniture-only table never loads beach templates.
-`FurnitureParts` builds one indexed body per variant. The recipe supplies its
-bounding dimensions in metres, type and material. Use 2–8 base boards and
-0.05–0.14 m top thickness for tables, workbenches and counters. The second
-variant adds one board. A 0.63 m table leg uses the turned template. Other
-heights use straight stock. The bowl matches its Blender dimensions.
+庭院单独加载 [furniture.tres](../../data/props/furniture.tres)，独立 `PropRecipes` 池跳过沙滩模板。`FurnitureParts` 每个变体建一个索引网格。配方提供米制包围尺寸、类型和材质。桌、工作台和柜台用 2–8 块板，厚 0.05–0.14 m，第二变体多一块。0.63 m 桌腿用车削模板，其余用直料。碗沿用 Blender 尺寸。
 
-`Furniture.place` accepts a centre and rigid basis. The local origin is on
-the floor, front along −X. Use the selected mesh bounds for reservations,
-its local XZ support rectangle and upper Y for attachments, and
-`Furniture.contacts` for static triangle contact. Keep the same asset ID,
-seed and transform through placement, collision and `MeshBatch`. Furniture
-uses a private material library with metric UV grain and vertex alpha for
-grain strength. Other users of the weather shader retain projected grain.
+`Furniture.place` 接收中心与刚性基底，原点在地面，正面朝 −X。按选中网格边界预留空间，用局部 XZ 支撑面和顶部 Y 附着物件。摆放、`Furniture.contacts` 静态三角碰撞与 `MeshBatch` 共用资源 ID、种子和变换。家具私有材质库用米制 UV 和顶点透明度控制木纹，其他天气材质仍用投影。导出、UV、碰撞与房间试验见[家具制作与验收](../design/world/procedural-models.md#家具制作与验收)。
 
-See [manufacturing checks](../design/world/procedural-models.md#家具制作与验收)
-for Blender export, UV inspection, collision probes and room trials.
+## Mainland trees
 
-### Mainland trees
+[mainland_trees.tres](../../data/props/mainland_trees.tres) 的 `shape` 控制结构、亮度与叶片覆盖。松树 `branches` 指轮生层数，`taper`、`droop`、`spray_spread`、`needle_aspect` 分别调收尖、下垂、横展和针叶宽长比。
 
-Mainland cover substitutes `willow` for wet-bank oaks and `shore_pine` for exposed coastal pines before clearance checks. The willow leans toward the lowest nearby bank. Its canopy cards use UV2.y 2/3 for the two procedural `willow_sprays` tiles and vertex alpha for sway along each hanging strand. The coastal pine grows toward local +X, oriented inland by the ocean margin gradient. Use a river bend and a side view of the coast to check silhouettes.
+- 净空检查前，湿岸橡树换成朝附近最低岸倾斜的 `willow`，海岸松换成沿局部 +X 生长、按海缘梯度朝内陆的 `shore_pine`。在河湾和海岸侧面查轮廓。
+- 柳叶 UV2.y 取 2/3 选择两张 `willow_sprays`，顶点透明度控制垂枝摆动。`BeachParts.TIMBER` 控制树皮、干基与根部比例。树皮 UV2.x 的 4–8 依次对应橡、松、海岸松、柳、柏，UV2.y 存段长。成熟橡树单独扫掠树根。
+- [树冠卡片](../../scripts/environment/tree_cards.gd)三档共用种子布局，按局部高度降序提交，保持顶点顺序与采样，松树保留每层。树干和树冠一起切换。菌类用最终姿态的 `placement_bounds`，建筑净空含枝叶，只有木质部分碰撞。网格与分区键缓存随摆放存活，绘制节点单独回收。
 
-Edit `shape` in [mainland_trees.tres](../../data/props/mainland_trees.tres). Use `height`, `radius`, `span`, `lean` and `branches` for structure, `value` for brightness and `card_scale` for foliage coverage.
-
-`BeachParts.TIMBER` controls bark colours, stem flare and root proportions. The shared bark shader reads UV2.x 4–8 for oak, pine, shore pine, willow and cypress, with the section length in UV2.y. The mature oak uses its own swept roots.
-
-For pine, `branches` sets the whorl count. Adjust `taper` for a narrower top, `droop` for hanging tips, `spray_spread` for lateral spread and `needle_aspect` for needle width relative to length.
-
-Keep the trunk and crown together. [Canopy cards](../../scripts/environment/tree_cards.gd) share one seeded layout across three detail levels. Pine retains every whorl. Fungi use `placement_bounds` at the final tree pose. Building clearance also considers visible foliage. Only wood gets collision shapes.
-
-Submit canopy cards in descending local height order within each mesh. Keep vertex order and seeded sampling stable across detail levels. Forest controllers cache visited mesh and partition keys for the lifetime of their placements. Recycled draw nodes have a separate lifetime.
-
-#### Preview and verify
+### Preview and verify
 
 Use the same round name and camera target for both captures. Replace `pine` with `oak` or `cypress` as needed.
 
@@ -152,7 +127,7 @@ $round = "$(Get-Date -Format yyyyMMdd-HHmmss)-pine"
 
 Compare the 4K stills and distance sweep on the temporary board. For grove or settlement changes, also run `./verify.ps1 valley_editor valley_settlements`.
 
-#### Geometry and collision
+### Geometry and collision
 
 The offline source counts include wood and crown. The last column counts only runtime canopy cards at each local detail level. Distant forest prototypes are separate.
 
@@ -169,7 +144,7 @@ The mature oak uses one upright capsule at the trunk base. Other variants use co
 
 Cards use `UV2.x = 4`. The tile selector `UV2.y` uses 6/7 for cypress and 8/9 for pine. `CUSTOM0` stores local center and width. The same cards face the camera for leaves and the light for shadows.
 
-#### Mature oak
+### Mature oak
 
 `adult_variant` selects the zero-based [mature oak](../../scripts/environment/oak_parts.gd) variant. `adult_crown` chooses `sprays` (default) or `lobes` (closed volumes with leaf fans). Keep the source tree within 10,000 triangles and scale the trunk capsule and offset together.
 
@@ -182,7 +157,7 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assets/m
 
 Import [color](../../assets/textures/oak_sprays.png) as sRGB and [detail](../../assets/textures/oak_leaf_detail.png) as linear RGBA with mipmaps. Preserve all four channels. See the [foliage shader](../../assets/shaders/environment/tree_foliage.gdshader), [card reference](https://github.com/riverfjs/stylized-tree/tree/2f5241611d8ac9c47ea049581821300dcd576c54) (also informed by Dylearn) and [credits and licenses](../../assets/models/oak_lobes_NOTICES.txt).
 
-### Survival demo source meshes
+## Survival demo source meshes
 
 Survival and inspection rocks share the three PCG grids and the baked normal and cavity atlas `assets/textures/shore_relief.png`. The nearest grid uses 2,352 triangles per block plus moss, with a 10,000-triangle budget per complete rock variant. The survival scene leaves the eight full sculpts on disk. Harvest plants use their full source meshes up close and the three lower meshes from the harvest library at distance.
 
@@ -190,25 +165,25 @@ Survival and inspection rocks share the three PCG grids and the baked normal and
 2. Run the Godot console with `--headless --path . --script res://tools/bake_demo_high.gd`. This writes four plant resources and eight rock variants to `assets/models/demo_high/`. Repeat the bake after changing rock recipes or seeds. Re-export after changing source geometry.
 3. Run `./verify.ps1 survival_catalog survival_transactions` and press F5 in the editor opened by `run-slime.bat`. Check actual mesh resources at spawn and beside each crop. The catalog passes four levels to `setup_model`. The original anchors and hidden berry socket meshes stay fixed across all cuts.
 
-### Survival vegetation
+## Survival vegetation
 
 The [survival landscape](islet-environment.md#vegetation-contact) binds each original transform to its batch and index before visibility packing. The foliage and bark shaders preserve `INSTANCE_CUSTOM.x` for pigment. The Y channel carries dry (0), wet (1), burning (2) or charred (3). Z is 1 for short grass and the negated first contact index for palms (root 0, trunk 1–3, crown 4). During ignition W tracks flame progress in grass growth intervals or palm sections. On palms W advances from 5 to 6 as the leaves burn back to the mesh variant’s local `crown_joint`. Spent grass shrinks to stubble. Spent palms lose their crown and fall.
 
 `Batch.set_custom` updates the original value and its fixed MultiMesh slot. `PropLod.move_instance` writes the falling pose to that slot and Godot updates the batch bounds. The original planting point remains the key for contact and ground scorch. The log uses the trunk’s LOD2 collision shape at its resting pose.
 
-### PCG island LOD
+## PCG island LOD
 
-The inspection island uses three explicit meshes for each rock, palm part, grass tuft and flower group. The shell stays at one level. Each part exposes the full mesh as `mesh` and all meshes in `levels`, nearest first. The variant seed, root, foliage layout, placement and collision stay fixed. Blender exports the reduced foliage and trunk indices with the original templates. The rock builder selects three grids on the same UV charts. The reduced grids copy only referenced vertices, preserving seams, normals, tangents, colors and both UV sets.
+| 对象 | 分级约束 |
+|---|---|
+| 检查岛 | 岩石、棕榈部件、草和花各三档。`mesh` 是完整网格，`levels` 由近到远。种子、根、叶片布局、摆放和碰撞不变。Blender 导出简化枝叶与树干索引。岩石三档共用 UV 图块，复制引用顶点时保留接缝、法线、切线、颜色和两套 UV。 |
+| 游玩草地 | `grass_indices.gd` 在原顶点流上按完整草叶生成两套短索引，每视图选择。保留叶序、属性、风动边界、接触槽与对应光空间轮廓。范围错误、布局不支持或 `SLIME_GRASS_INDEX=0` 时用完整网格。 |
+| 单档 | 贝壳、灌木、菇群按格剔除。装饰植物用烘焙采集库第二档，无果实与采集逻辑。内陆接触阴影独用 256 × 256 遮罩，保持沙滩纹素密度。 |
 
-For playable grass, `grass_indices.gd` builds two shorter index lists from complete authored blades on the original vertex stream. The renderer selects the list per view. This preserves blade order, vertex attributes, wind bounds, contact slots and light-space silhouettes at the selected level. Invalid blade ranges, unsupported layouts and `SLIME_GRASS_INDEX=0` use the full geometry. The preview island keeps its explicit mesh levels.
+`MeshBatch.PropCells` 按海岸 12 m 网格分组。加载线程以网格原点和有序坐标缓存槽位，材质、变换、颜色和自定义数据取当前配方。排除区编辑只重建受影响槽位，移动静态物件后须重建。
 
-`MeshBatch.PropCells` partitions each island draw group on the 12 m shore grid. The world loading worker caches slot assignments by grid origin and ordered placement coordinates. Materials, transforms, colors and custom data come from the live recipe. Editor exclusions rebuild the affected slots on edits. Godot culls whole cells independently for the camera, reflections and shadows.
+相机、反射和阴影分别剔除整格。草地、岸边碎石与贝壳、内陆地被、枯木、水下嫩芽和海床碎片按主视图剔除并接收阴影，生存关卡覆盖所有短草。棕榈、礁台和海床台地保留投影。
 
-`prop_lod.gd` selects authored mesh variants only for cells with multiple levels. The recipe supplies `lod_role` from the geometry kind or palm part. Each cell uses its largest placement size and the nearest depth of its center bounds, allowing half the placement size on the near side. This conservatively includes offscreen casters. A relative 9% margin in both directions avoids repeated switches near a cut. Rebuild after moving a static placement.
-
-Meadow grass, shoreline pebbles and shells, inland ground cover, deadwood, underwater shoots and loose seabed fragments receive shadows and are culled against the main view. Survival applies this rule to all short grass. Palms, reef ledges and seabed shelves retain their shadow passes. The two coasts select palm detail independently, as do coastal and inland grass.
-
-Shells, shrubs and mushroom clusters use a single level with native cell culling. The decorative plants reuse the second mesh from the baked harvest library without fruit or collection logic. Inland contact shading uses a separate 256 × 256 mask so the beach retains its original texel density.
+`prop_lod.gd` 只处理多档格。配方按几何类型或棕榈部件给出 `lod_role`。取格内最大尺寸与中心包围框最近深度，近侧预留半个物件尺寸以涵盖画外投影。双向 9% 滞回避免反复切换。两岸棕榈分别选档，沿岸和内陆草地同理。
 
 | Part | LOD0 / LOD1 | LOD1 / LOD2 |
 |---|---:|---:|
@@ -217,7 +192,7 @@ Shells, shrubs and mushroom clusters use a single level with native cell culling
 | Palm trunk and roots | 38.5% | 14.5% |
 | Palm crown | 48.5% | 19.5% |
 
-### Harvest LOD preview
+## Harvest LOD preview
 
 Rebuild with `blender --factory-startup -b --python-exit-code 1 -P assets/models/make_harvest_lods.py`, then run the Godot console executable with `--path . --script res://tools/bake_harvest.gd`. Blender checks geometry, attachments and budgets before writing `production/models/harvest/harvest_lods.blend` and the intermediate `screenshots/harvest/lod/harvest_lods.json`. The bake writes four compressed resources in `assets/models/harvest/`. The standalone preview loads species on first use. Live instances share meshes. The source high-poly file stays untouched. In Blender enable one LOD collection at a time for viewport and render.
 
@@ -235,13 +210,13 @@ LOD0 should look essentially identical to the source at the closest interaction 
 
 The 720p side view also checks three interior patches on the chia leaf, mushroom cap and stem. Mean absolute luminance difference between horizontal neighbors must reach 5.5/255 on both meshes and stay within 30% of the high mesh. This catches a flat material shared by both sides. The limits are specific to these crops and light settings. Inspect the crops again if the view changes. Noise alone can raise contrast, so confirm the shape and direction of the details visually.
 
-## 3. Invariants
+## Invariants
 
 - Geometry seeds depend on recipe id, recipe seed and variant index. Placement scans reuse the same variant meshes within one build.
 - In LOD0 `part_ranges`, `blade` counts only leaves. The reed stem and seed head use `reed_plume` even though they reuse the blade template. Fire follows up to three distinct leaves per tuft. Only the folded surface and volume tips survive sampling.
 - Within a region, one batch per populated combination of mesh part, material and `lod_group`. Trunk and crown share the placement transform. Physics and collision belong to the placement caller.
 
-## 4. Tunables
+## Tunables
 
 | Key | Units | Affected output |
 |---|---|---|
@@ -249,7 +224,7 @@ The 720p side view also checks three interior patches on the chia leaf, mushroom
 | `blades` | 1–64 per grass tuft | Grass density and primitives |
 | Grass `INSTANCE_CUSTOM.x` | 0–1 | Up to 15% albedo scale reduction before lighting |
 
-### Beach recipes
+## Beach recipes
 
 The recipe id identifies a placement role. Land grass uses `meadow`, with shorter shoots around the edges of each patch. The seabed keeps `tuft` and flower groups use `sedge` variant zero. All three reuse the same folded blade template. Each land tuft keeps its own wetness and fire state.
 
@@ -272,9 +247,12 @@ The wall and seabed share `stone`. Land and reef placements reuse the beach rock
 | `reed` | The fan blade controls set leaf form. Variant zero adds a stalk with a feathered panicle. |
 | `meadow`, `fan` | Meadow spreads the roots and bends individual blades. Fan arches leaves from a common base. Both use `height`, leaf `width` and outward `arch` in metres. Recipe-level `blades` sets leaf count. Optional `droop` (0–1) lowers the tips. `blooms` (0–4) adds daisies to variant zero. `bloom_size` (0.05–0.30) sets nominal flower radius as a fraction of tuft height. |
 
-Change `data/environment/environment.tres#beach_seed` for a new layout. To rebuild the eight templates, run Blender with `--background --factory-startup --python assets/models/make_beach.py`. Save manual edits first. The script generates an editable source blend, runtime JSON and two linear textures. The red and green channels encode tangent-space normal X and Y. Blue stores cavity or fibre brightness. The rock master has 196,608 triangles. Each runtime block shares its six UV charts at 2,352, 1,200 and 588 triangles, plus moss sprigs in the first two levels. The rock atlas stores intact stone above chipped stone in Godot texture coordinates. The per-vertex `chips` array stores the cut depth and `UV2.x` carries the recipe's blend weight. The game reads the JSON and both textures. The `fibres` mesh packs equal-size strips in a deterministic order, so selecting a prefix changes density without rerolling the crown. The `leaf` channel stores length, width and a brightness multiplier per vertex. A zero multiplier identifies the central stem. Keep the chart grid and winding in sync with `shore_rock.gd`.
+修改 `data/environment/environment.tres#beach_seed` 更换布局。先保存手工修改，再用 Blender `--background --factory-startup --python assets/models/make_beach.py` 重建八个模板。输出可编辑 blend、运行时 JSON 与两张线性纹理。RG 存切线空间法线 XY，B 存凹陷或纤维亮度。
 
-## 5. How to verify
+- 岩石母版 196,608 三角形。三档共六个 UV 图块，分别 2,352、1,200、588 三角形，前两档另有苔藓。Godot 图集上方完整、下方破损。`chips` 存切深，`UV2.x` 存配方混合权重。网格和绕序与 `shore_rock.gd` 同步。
+- `fibres` 的等长条带顺序固定，取前缀调密度不会重排树冠。`leaf` 逐顶点存长、宽和亮度乘数，零乘数表示中茎。
+
+## How to verify
 
 `./verify.ps1 procedural_props beach_props island_playground material_wetness`
 
@@ -282,7 +260,7 @@ For rendered tint, darkening and wetness, use `godot --path . --script res://too
 
 Run `godot --path . --script res://tools/probe_prop_visibility.gd` with Forward+ to estimate LOD0 triangle counts by camera. The probe disables the controller in its own scene and compares cell bounds with individual bounds in the main view. For automatic selection, capture the unmodified inspection scene with `tools/round.py`. Move out and back at `shore_side`, checking the mirror, shadows, grass tint and flower visibility on re-entry. See the [rounds and measured costs](../design/iterations/2026-12-13-prop-lod.md).
 
-## 6. Known traps
+## Known traps
 
 - Headless MultiMesh instance getters return dummy data. Inspect prepared arrays in headless and shader effects in Forward+.
 - A visible MultiMesh may submit all its instances, including those outside the camera's frustum.

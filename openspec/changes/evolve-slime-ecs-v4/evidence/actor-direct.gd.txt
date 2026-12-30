@@ -1,0 +1,90 @@
+extends SceneTree
+
+const OldRuntime := preload("old_runtime.gd")
+const OldLod := preload("old_lod.gd")
+const Runtime := preload("res://scripts/activity/runtime.gd")
+const Lod := preload("res://scripts/ai/actor_lod.gd")
+const Objects := Runtime.Objects
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for size in [0, 2, 7, 56]:
+		var worlds := []
+		var parents := []
+		for script in [OldRuntime, Runtime]:
+			var island := Node3D.new()
+			root.add_child(island)
+			var world = script.new()
+			world.attach(island)
+			worlds.append(world)
+			var parent := island
+			for depth in 5:
+				var next := Node3D.new()
+				parent.add_child(next)
+				parent = next
+			parents.append(parent)
+		var verify := "--check" in OS.get_cmdline_user_args()
+		var repeats := 8 if size == 56 else 48
+		for block in (2 if verify else 26):
+			var order := "ABBA" if block % 2 == 0 else "BAAB"
+			for arm in order:
+				var side := int(arm == "B")
+				var world = worlds[side]
+				var parent: Node3D = parents[side]
+				var runtime = [OldRuntime, Runtime][side]
+				var lod = [OldLod, Lod][side]
+				var samples := []
+				for repeat in (2 if verify else repeats):
+					var start := Time.get_ticks_usec()
+					var host := Node3D.new()
+					parent.add_child(host)
+					for i in size:
+						var actor := Node3D.new()
+						host.add_child(actor)
+						var scheduler = lod.new()
+						if side:
+							scheduler.use_ecs_phase = true
+						runtime.attach_actor(actor, scheduler, ["animal", i])
+					var attached := Time.get_ticks_usec()
+					var old := []
+					if verify:
+						if world.schedulers().size() != size:
+							quit(1)
+							return
+						for actor in host.get_children():
+							old.append(Objects.lookup(actor).entity)
+					parent.remove_child(host)
+					var left := Time.get_ticks_usec()
+					if verify and not world.schedulers().is_empty():
+						quit(1)
+						return
+					parent.add_child(host)
+					var back := Time.get_ticks_usec()
+					if verify:
+						if world.schedulers().size() != size:
+							quit(1)
+							return
+						for i in size:
+							var handle: int = Objects.lookup(host.get_child(i)).entity
+							if world.entities.alive(old[i]) or not world.entities.alive(handle):
+								quit(1)
+								return
+					host.free()
+					var end := Time.get_ticks_usec()
+					samples.append([attached-start, left-attached, back-left, end-back, end-start])
+				if not world.schedulers().is_empty():
+					quit(1)
+					return
+				if block >= 2:
+					print("BIND ",JSON.stringify([size,block-2,arm,samples]))
+		for parent in parents:
+			var island: Node = parent
+			while island.get_parent() != root:
+				island = island.get_parent()
+			island.free()
+	print("PASS_BIND=true")
+	quit(0)

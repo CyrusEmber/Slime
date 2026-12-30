@@ -70,6 +70,11 @@ func _run() -> void:
 				" pickups=", report.pickups.batches, " owners=", report.owners.size())
 	var activity: Array = stats.get_node("LocalizedText").values
 	var agents := get_nodes_in_group(&"island_ai_lod")
+	var registered: Array = island.activity.schedulers()
+	for agent in agents:
+		if island.is_ancestor_of(agent) and agent not in registered:
+			push_error("Missing scheduler %s" % agent.get_path())
+			diagnostics_ok = false
 	for brain in entry.find_children("*", "BTPlayer", true, false):
 		var host := brain.get_parent()
 		diagnostics_ok = diagnostics_ok and agents.any(func(agent): return agent.get_parent() == host)
@@ -201,21 +206,31 @@ func _run() -> void:
 	await _click(menu.find_child("stone", true, false))
 	await physics_frame
 	await physics_frame
-	ok = ok and state.form_id == "stone" and not paused and menu.get_node("Overlay").visible
+	var stone: bool = state.form_id == "stone" and not paused and menu.get_node("Overlay").visible
+	print("PASS_gm_stone=", stone, " form=", state.form_id, " paused=", paused)
+	ok = ok and stone
 	for i in 35:
 		await physics_frame
 	state.water_amount = state.evolution.capacity
 	var bag: Node3D = course.resources
-	ok = ok and bag.collect_item(bag.add_item("berry", state.checkpoint))
+	if ok:
+		ok = bag.collect_item(bag.add_item("berry", state.checkpoint))
+		if not ok:
+			print("PASS_gm_pickup=false")
 	await process_frame
 	await process_frame
 	await _click(menu.find_child("water", true, false))
 	await physics_frame
 	await physics_frame
-	ok = ok and state.form_id == "water" and not paused and is_equal_approx(pressure.value, target)
-	ok = ok and is_equal_approx(state.body.get_node("Slime").configured_pressure(), target)
+	var water: bool = state.form_id == "water" and not paused and is_equal_approx(pressure.value, target) \
+			and is_equal_approx(state.body.get_node("Slime").configured_pressure(), target)
+	print("PASS_gm_water=", water, " form=", state.form_id, " paused=", paused, " pressure=", pressure.value, " target=", target)
+	ok = ok and water
 	await _key(KEY_TAB)
-	ok = ok and not paused and course.get_node("InventoryHUD/InventoryMenu").visible and not menu.get_node("Overlay").visible
+	var inventory: bool = not paused and course.get_node("InventoryHUD/InventoryMenu").visible \
+			and not menu.get_node("Overlay").visible
+	print("PASS_gm_inventory=", inventory, " paused=", paused, " overlay=", menu.get_node("Overlay").visible)
+	ok = ok and inventory
 	diagnostics_ok = diagnostics_ok and not island.activity.audit
 	await _key(KEY_TAB)
 	diagnostics_ok = diagnostics_ok and performance.is_visible_in_tree()
@@ -225,7 +240,9 @@ func _run() -> void:
 		performance.hide()
 	await _key(KEY_F3)
 	await _click(menu.get_node("%ShowJump"))
-	ok = ok and not paused and menu.get_node("%JumpPage").is_visible_in_tree()
+	var jump_page: bool = not paused and menu.get_node("%JumpPage").is_visible_in_tree()
+	print("PASS_gm_jump_page=", jump_page, " paused=", paused)
+	ok = ok and jump_page
 	layout_ok = layout_ok and root.get_visible_rect().encloses(menu.get_node("%JumpPage").get_global_rect())
 	print("PASS_gm_layout=", layout_ok)
 	ok = ok and layout_ok
@@ -244,8 +261,9 @@ func _run() -> void:
 		await physics_frame
 	Input.action_release("move_right")
 	var delta: Vector3 = state.body.body_center() - before
-	print("GM movement=", delta)
-	ok = ok and delta.x > 0.1 and delta.y > 0.1 and menu.get_node("Overlay").visible
+	var moved: bool = delta.x > 0.1 and delta.y > 0.1 and menu.get_node("Overlay").visible
+	print("PASS_gm_movement=", moved, " delta=", delta, " overlay=", menu.get_node("Overlay").visible)
+	ok = ok and moved
 	await _click(menu.get_node("%ShowPhysics"))
 	await _click(menu.find_child("MotionPanel", true, false))
 	var editor: PanelContainer = menu._motion_page

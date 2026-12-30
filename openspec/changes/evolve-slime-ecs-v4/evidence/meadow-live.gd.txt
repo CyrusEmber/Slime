@@ -1,0 +1,84 @@
+extends "res://tools/profile_ai_lod.gd"
+
+var _cost := {}
+var _clock := 0
+var _active := false
+
+func _time_owner(key: String) -> void:
+	if _active:
+		_cost[key].append(Time.get_ticks_usec() - _clock)
+
+func _attach(owners: Dictionary) -> void:
+	var nodes := root.find_children("*", "Node", true, false).filter(
+			func(node): return node.is_physics_processing())
+	nodes.sort_custom(func(a, b):
+		if a.process_physics_priority == b.process_physics_priority:
+			return b.is_greater_than(a)
+		return a.process_physics_priority < b.process_physics_priority)
+	var priority := -20000
+	for node in nodes:
+		priority += 3
+		node.process_physics_priority = priority
+		if owners.has(node):
+			var key: String = owners[node]
+			_cost[key] = []
+			_marker(priority - 1, func(): _clock = Time.get_ticks_usec())
+			_marker(priority + 1, _time_owner.bind(key))
+
+func _run() -> void:
+	seed(2485)
+	var entry := Entry.instantiate()
+	var island := entry.get_node("Islet")
+	island.weather_seed_override = 5821
+	root.add_child(entry)
+	current_scene = entry
+	var family: Node = island.course.colony
+	var wild: Node = island.valley_region.wildlife
+	var animals: Array = family.foraging.animals.values()
+	for group in wild.ranges.values():
+		animals.append_array(group.animals.values())
+	if animals.is_empty() or root.size != Vector2i(3840,2160) or Engine.physics_ticks_per_second != 60 or DisplayServer.get_name() == "headless":
+		quit(1)
+		return
+	var viewport := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	_attach({wild:"wild",family:"home"})
+	if _cost.size()!=2:
+		quit(1)
+		return
+	print("CONFIG ",root.size," msaa=",root.msaa_3d," scale=",root.scaling_3d_scale," actors=",animals.size())
+	var order := "BAABABBA" if "--reverse" in OS.get_cmdline_user_args() else "ABBABAAB"
+	for arm in order:
+		for animal in animals:
+			animal.lod.prefer_near = arm == "B"
+		for warm in 90:
+			await RenderingServer.frame_post_draw
+		var frames := []
+		var gpu := []
+		for values in _cost.values():
+			values.clear()
+		var tick := Engine.get_physics_frames()
+		var start := Time.get_ticks_usec()
+		_active = true
+		for sample in 240:
+			await RenderingServer.frame_post_draw
+			var now := Time.get_ticks_usec()
+			frames.append(now-start)
+			start = now
+			gpu.append(roundi(1000*RenderingServer.viewport_get_measured_render_time_gpu(viewport)))
+		_active = false
+		var ticks := Engine.get_physics_frames()-tick
+		var seen := 0
+		var close := 0
+		for animal in animals:
+			if animal.lod.last_tick > tick:
+				seen += 1
+				close += int(animal.lod.near)
+		print("LIVE ",JSON.stringify([arm,ticks,seen,close,frames,gpu,_cost.home,_cost.wild]))
+		if ticks < 60 or _cost.home.size()!=ticks or _cost.wild.size()!=ticks or close == 0:
+			quit(1)
+			return
+	await process_frame
+	entry.free()
+	print("PASS_LIVE=true")
+	quit(0)

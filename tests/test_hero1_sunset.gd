@@ -259,6 +259,7 @@ func _swing(active: bool, glow: MeshInstance3D) -> bool:
 			initial.append(cap.transform)
 	var event := InputEventKey.new()
 	event.keycode = KEY_O
+	event.physical_keycode = KEY_O
 	event.pressed = true
 	event.shift_pressed = not active
 	hero._unhandled_key_input(event)

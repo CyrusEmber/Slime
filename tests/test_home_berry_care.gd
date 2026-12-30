@@ -44,7 +44,11 @@ func _run() -> void:
 	var stored := false
 	var served := false
 	var deliveries := []
-	garden.food_deposited.connect(func(item): deliveries.append(item.get_instance_id()))
+	garden.food_deposited.connect(func(item):
+		deliveries.append(item.get_instance_id())
+		_check("committed_before_notification", item not in garden.storage
+				and not bag.consume_stored(item, garden.storage, item.entity))
+	)
 	var fruit_id := fruit.get_instance_id()
 	var volume: float = baby.volume
 	for i in 1080:

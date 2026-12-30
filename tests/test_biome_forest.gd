@@ -5,8 +5,21 @@ const Cover := preload("res://scripts/pcg/valley_cover.gd")
 const Provider := preload("res://tests/mainland_provider.gd")
 const Forest := preload("res://scripts/biomes/forest/survey.gd")
 const Region := preload("res://scripts/biomes/forest/region.gd")
+const Schedule := preload("res://scripts/activity/schedule.gd")
 var _forest := Forest.new()
 var _passed := true
+
+
+class Observer extends Node3D:
+	var body: Node3D = self
+	var visited := []
+
+	func body_center() -> Vector3:
+		return global_position
+
+	func sense(actor: Node3D) -> Dictionary:
+		visited.append(actor)
+		return {"dormant": actor.global_position.distance_squared_to(body_center()) > Schedule.FAR_SQ}
 
 
 func _check(ok: bool, label: String) -> void:
@@ -52,10 +65,12 @@ func _survey() -> void:
 		var counts := {}
 		var preview := Region.new()
 		var play := Region.new()
+		var observer := Observer.new()
+		play.add_child(observer)
 		root.add_child(preview)
 		root.add_child(play)
 		preview.mount(result.accepted, _cache, Callable())
-		play.mount(_forest.survey(sites).accepted, _cache, Callable(), func(_actor): return {})
+		play.mount(_forest.survey(sites).accepted, _cache, Callable(), observer.sense, observer)
 		_check(not preview.is_physics_processing() and play.is_physics_processing(), "only play advances")
 		_check(not result.accepted.is_empty() and not result.omitted.is_empty(), "real sites")
 		for row in result.accepted:
@@ -71,6 +86,7 @@ func _survey() -> void:
 		for row in result.omitted:
 			_check(not row.reason.is_empty(), "omission")
 		print("forest ", value, " ", counts)
+		_check_ranges(play, observer)
 		preview.free()
 		play.free()
 	_check(seen.size() == 7, "generated positive coverage")
@@ -85,6 +101,39 @@ func _survey() -> void:
 
 const ForestTree := preload("res://assets/models/biomes/forest/tree.gd")
 var _cache := {}
+
+
+func _check_ranges(region: Region, observer: Observer) -> void:
+	if region.actors.is_empty():
+		return
+	var roster := region._roster
+	_check(roster != null and roster.use_ranges == (OS.get_environment("SLIME_ECS_ANIMAL_RANGES") == "1"),
+			"forest uses selected range path")
+	if not roster:
+		return
+	for actor in region.actors:
+		observer.position = Vector3.ONE * 4000
+		observer.visited.clear()
+		region._physics_process(DT)
+		_check(region._idle and observer.visited == region.actors and not actor.visible,
+				"first far step hides the whole group")
+		observer.visited.clear()
+		region._physics_process(DT)
+		_check(observer.visited == ([] if roster.use_ranges else region.actors), "only sleeping groups skip sensing")
+		observer.visited.clear()
+		observer.position = actor.position + Vector3.UP * (Schedule.FAR_M - 0.01)
+		region._physics_process(DT)
+		_check(not region._idle and actor.visible and observer.visited == region.actors,
+				actor.species + " wakes in original order")
+	observer.position = Vector3.ONE * 4000
+	region._physics_process(DT)
+	region.position = Vector3.RIGHT * 1000.0
+	region.rotation.y = 0.4
+	observer.global_position = region.actors[0].global_position
+	observer.visited.clear()
+	region._physics_process(DT)
+	_check(observer.visited == region.actors and region.actors[0].visible and not region._idle,
+			"moving a sleeping forest wakes the near actor in world space")
 
 
 func _trees() -> void:

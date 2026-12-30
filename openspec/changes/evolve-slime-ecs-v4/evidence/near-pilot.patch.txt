@@ -1,0 +1,55 @@
+*** Begin Patch
+*** Update File: engine/modules/slime_jolt/slime_ecs.h
+@@
++	PackedVector3Array near_views(int64_t query, const PackedInt64Array &ids, Vector3 player, Vector3 eye, double near_sq) const;
+ 	Dictionary stats() const;
+*** Update File: engine/modules/slime_jolt/slime_ecs.cpp
+@@
++#include "scene/3d/node_3d.h"
+ #include "core/object/class_db.h"
+@@
++PackedVector3Array SlimeECS::near_views(int64_t query, const PackedInt64Array &ids, Vector3 player, Vector3 eye, double near_sq) const {
++	const Query *q = queries.getptr(query);
++	if (!q || !Math::is_finite(near_sq) || near_sq < 0) {
++		return {};
++	}
++	const int view = query_field(*q, SNAME("view"), Variant::INT);
++	const int scheduled = query_field(*q, SNAME("scheduled"), Variant::INT);
++	if (view < 0 || scheduled < 0) {
++		return {};
++	}
++	PackedVector3Array points;
++	points.resize(ids.size());
++	Vector3 *out = points.ptrw();
++	for (int i = 0; i < ids.size(); ++i) {
++		out[i] = Vector3(INFINITY, INFINITY, INFINITY);
++		if (!alive(ids[i])) {
++			continue;
++		}
++		const Slot &slot = slots[uint32_t(ids[i])];
++		const Archetype &a = layouts[slot.group];
++		if (!q->matches(a.mask)) {
++			continue;
++		}
++		const Chunk &chunk = a.blocks[slot.row / block_size];
++		const int row = slot.row % block_size;
++		const int64_t root = chunk.columns[a.index[view]].ints[row];
++		const int64_t lod = chunk.columns[a.index[scheduled]].ints[row];
++		auto *node = Object::cast_to<Node3D>(ObjectDB::get_instance(ObjectID(uint64_t(lod))));
++		if (!node || !node->is_inside_tree() || !node->get_parent() || node->is_queued_for_deletion() ||
++				node->get_parent()->get_instance_id() != ObjectID(uint64_t(root))) {
++			continue;
++		}
++		const Vector3 point = node->get_global_position();
++		if (MIN(point.distance_squared_to(player), point.distance_squared_to(eye)) <= near_sq) {
++			out[i] = point;
++		}
++	}
++	return points;
++}
++
+ int SlimeECS::count(int64_t query) const {
+@@
++	ClassDB::bind_method(D_METHOD("near_views", "query", "ids", "player", "eye", "near_sq"), &SlimeECS::near_views);
+ 	ClassDB::bind_method(D_METHOD("step_koi", "query", "region", "members", "dt", "targets", "food"), &SlimeECS::step_koi);
+*** End Patch

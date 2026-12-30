@@ -1,0 +1,205 @@
+extends "res://tests/batch_case.gd"
+
+const DT := 1.0 / 60
+var _quick := "--trial" in OS.get_cmdline_user_args()
+var _reverse := "--reverse" in OS.get_cmdline_user_args()
+var _bag: Node3D
+var _plots: RefCounted
+var _plot: RefCounted
+var _tools := []
+var _turn := 0
+var _failed := false
+var _base := 0
+var _seats := 0
+var _full := 0
+var _setup := [[], []]
+var _teardown := [[], []]
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	seed(2485)
+	var entry := _start_play(true)
+	for i in 40:
+		await physics_frame
+	var course: Node = entry.get_node("Islet").course
+	_bag = course.resources
+	_plots = course.colony.garden.crops
+	var identity: String = course.catalog.oil_reaction.habitat_id
+	_plot = _plots.plots.filter(func(p): return p.id == identity).front()
+	_base = _bag.loose.size()
+	_plots.step(1000.0)
+	_plots.step(0.0)
+	_seats = _plots._seated.size()
+	_full = _bag.loose.size()
+	if _plot.items.size() != 2 or _seats == 0 or _plots._dirty.pending():
+		push_error("Missing live crop sockets")
+		quit(1)
+		return
+	_unbind(false)
+	_measure("idle", _idle, 96)
+	_measure("return", _return_seat, 48)
+	_measure("quota", _quota, 12)
+	_measure("cycle", _cycle, 10)
+	_measure("thaw", _thaw, 10)
+	_measure("raw-thaw", _raw_thaw, 10)
+	for extra in [2, 64, 512, 2048]:
+		while _tools.size() < extra:
+			_tools.append(_bag.add_item("stone", Vector3(80 + _tools.size(), 0, 70)))
+		_full = _bag.loose.size()
+		_measure("unrelated-%d" % extra, _unrelated, 24)
+		_measure("idle-%d" % extra, _idle, 64)
+	print("BENCH_META ", JSON.stringify({"plots":_plots.plots.size(), "loose":_base, "seats":_seats,
+			"setup":_setup, "release":_teardown}))
+	entry.free()
+	print("PASS_BENCH=", not _failed)
+	quit(1 if _failed else 0)
+
+
+func _order(block: int) -> Array:
+	return [0,1,1,0] if (block + int(_reverse)) % 2 == 0 else [1,0,0,1]
+
+
+func _unbind(timed := true) -> void:
+	var previous := int(_plots.notify_seats)
+	var start := Time.get_ticks_usec()
+	for plot in _plots.plots:
+		_plots._unseat(plot)
+	_plots._last_loose.clear()
+	var elapsed := Time.get_ticks_usec() - start
+	if timed:
+		_teardown[previous].append(elapsed)
+
+
+func _bind(arm: int) -> void:
+	_plots.notify_seats = arm == 1
+	_turn = 0
+	for quota in _plots.quotas:
+		quota.wait = quota.period
+	var start := Time.get_ticks_usec()
+	for plot in _plots.plots:
+		_plots._dirty.mark(plot.order)
+	_plots._sync_seats()
+	_setup[arm].append(Time.get_ticks_usec() - start)
+	_verify(true)
+
+
+func _verify(expected: bool) -> void:
+	if not expected or _plot.items.size() != 2 or _plots._seated.size() != _seats or _plots._dirty.pending() \
+			or _full != _bag.loose.size() or (_plots.notify_seats and not _plots._last_loose.is_empty()):
+		if not _failed:
+			push_error("Crop work mismatch " + str([_plot.items.size(), _plots._seated.size(), _bag.loose.size()]))
+		_failed = true
+
+
+func _idle() -> void:
+	_plots.step(DT)
+
+
+func _quota() -> void:
+	for quota in _plots.quotas:
+		quota.wait = 0.0
+	_plots.step(DT)
+
+
+func _unrelated() -> void:
+	var item: RigidBody3D = _tools[_turn % 2]
+	_turn += 1
+	if not _bag.hold_loose(item, self) or not _bag.return_held(item, self):
+		_failed = true
+	_plots.step(DT)
+
+
+func _return_seat() -> void:
+	var item: RigidBody3D = _plot.items[_turn % 2]
+	_turn += 1
+	if not _bag.hold_loose(item, self) or not _bag.return_held(item, self):
+		_failed = true
+	_plots.step(DT)
+
+
+func _cycle() -> void:
+	_harvest(0)
+
+
+func _thaw() -> void:
+	_harvest(1)
+
+
+func _raw_thaw() -> void:
+	_harvest(2)
+
+
+func _harvest(mode: int) -> void:
+	if _plot.items.size() != 2:
+		_failed = true
+		return
+	var a: RigidBody3D = _plot.items[0]
+	var b: RigidBody3D = _plot.items[1]
+	if not _bag.consume_loose(a):
+		_failed = true
+		return
+	_plots.step(DT)
+	if _plot.items != [b] or _plot.wait != 0.0:
+		_failed = true
+	a.free()
+	match mode:
+		0:
+			if not _bag.consume_loose(b):
+				_failed = true
+		1:
+			if not _bag.thaw_loose(b):
+				_failed = true
+		2:
+			b.freeze = false
+	_plots.step(DT)
+	if not _plot.items.is_empty() or not is_equal_approx(_plot.wait, _plot.period):
+		_failed = true
+	if mode != 0 and not _bag.consume_loose(b):
+		_failed = true
+	b.free()
+	_plots.step(_plot.period * 0.5)
+	if not _plot.items.is_empty():
+		_failed = true
+	_plots.step(_plot.period * 0.5)
+	_plots.step(0.0)
+
+
+func _measure(label: String, action: Callable, repeats: int) -> void:
+	if _failed:
+		return
+	var rows := []
+	var tails := [[], []]
+	var cold := []
+	if _quick:
+		repeats = mini(repeats, 5)
+	for block in (3 if _quick else 13):
+		var order := _order(block)
+		var row := []
+		for arm in order:
+			_bind(arm)
+			var start := Time.get_ticks_usec()
+			for tick in repeats:
+				action.call()
+			row.append(Time.get_ticks_usec() - start)
+			_verify(true)
+			_unbind()
+		if not block:
+			cold = [order,row]
+		else:
+			rows.append([order,row])
+	if not _quick:
+		for arm in _order(0):
+			_bind(arm)
+			for tick in (128 if repeats <= 10 else 240):
+				var start := Time.get_ticks_usec()
+				action.call()
+				tails[arm].append(Time.get_ticks_usec() - start)
+			_verify(true)
+			_unbind()
+	if _failed:
+		push_error("Failed crop case " + label)
+	print("BENCH ", JSON.stringify({"case":label, "repeats":repeats, "cold":cold, "samples":rows, "tails":tails}))

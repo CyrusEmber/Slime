@@ -1,0 +1,275 @@
+"""Recover the pre-handoff control inside tools/with-temp.ps1, without changing project files."""
+from pathlib import Path
+import sys
+
+
+def baseline():
+    script = Path("scripts/ai/meadow_animal.gd").read_text(encoding="utf8")
+    for current, prior in [
+        (
+            "var lod := ActorLOD.new()\n"
+            "var _player_local := Vector3.INF\n"
+            "var _player_center: Vector3:\n"
+            "\tget:\n"
+            "\t\t# Another member can move this parent between sensing and acting.\n"
+            "\t\tvar parent := get_parent_node_3d()\n"
+            "\t\treturn parent.to_global(_player_local) if _player_local.is_finite() and parent else _player_local\n"
+            "var _pending_turn := false\n"
+            "var _pose_travel := 0.0\n"
+            "var _pose_turn := 0.0",
+            "var lod := ActorLOD.new()\n"
+            "var _player_center := Vector3.INF\n"
+            "var _pose_travel := 0.0\n"
+            "var _pose_turn := 0.0",
+        ),
+        (
+            "func sense(center: Vector3, locations: Dictionary[String, Vector3], delta := 0.0,\n"
+            "\t\tobservers: Encounter.Observers = null, grouped := false) -> void:\n"
+            "\t_pending_turn = grouped\n"
+            "\t_player_local = center\n"
+            "\t_threat = center\n"
+            "\tif _social in SOCIAL:",
+            "func sense(center: Vector3, locations: Dictionary[String, Vector3], delta := 0.0,\n"
+            "\t\tobservers: Encounter.Observers = null) -> void:\n"
+            "\tvar parent := get_parent_node_3d()\n"
+            "\t_player_center = parent.to_global(center) if center.is_finite() and parent else center\n"
+            "\t_threat = center\n"
+            "\tif _social in SOCIAL:",
+        ),
+        (
+            "\t\tif encounter.interested():\n"
+            "\t\t\t_visitor = get_parent_node_3d().to_local(encounter.target.global_position)\n"
+            "\t\tif encounter.threat.is_finite():\n"
+            "\t\t\tvar visitor := get_parent_node_3d().to_local(encounter.threat)\n"
+            "\t\t\t# Keep the two nearest threats for the existing escape bisector.\n"
+            "\t\t\tif position.distance_squared_to(_threat) > position.distance_squared_to(_predator):",
+            "\t\tif encounter.interested():\n"
+            "\t\t\t_visitor = parent.to_local(encounter.target.global_position)\n"
+            "\t\tif encounter.threat.is_finite():\n"
+            "\t\t\tvar visitor := parent.to_local(encounter.threat)\n"
+            "\t\t\t# Keep the two nearest threats for the existing escape bisector.\n"
+            "\t\t\tif position.distance_squared_to(_threat) > position.distance_squared_to(_predator):",
+        ),
+        (
+            "\n"
+            "func _exit_tree() -> void:\n"
+            "\t# Removing and reattaching the same node invalidates its sensed turn.\n"
+            "\t_pending_turn = false\n"
+            "\n"
+            "\n"
+            "static func _present(animal: Variant) -> bool:\n"
+            "\tif not is_instance_valid(animal):\n"
+            "\t\treturn false\n"
+            "\tvar node: Node3D = animal\n"
+            "\treturn not node.is_queued_for_deletion() and node.is_inside_tree()\n"
+            "\n"
+            "",
+            "\n"
+            "static func _present(animal: Variant) -> bool:\n"
+            "\treturn is_instance_valid(animal) and not animal.is_queued_for_deletion() and animal.is_inside_tree()\n"
+            "\n"
+            "",
+        ),
+        (
+            "\t\tcenter: Vector3, body: RID, delta: float) -> void:\n"
+            "\tif animals.is_empty():\n"
+            "\t\treturn\n"
+            "\tvar ids := animals.keys()\n"
+            "\tvar members := animals.values()\n"
+            "\tfor i in range(members.size() - 1, -1, -1):\n"
+            "\t\tvar animal: Variant = members[i]\n"
+            "\t\tif not _present(animal):\n"
+            "\t\t\tlocations.erase(ids[i])\n"
+            "\t\t\tmembers.remove_at(i)\n"
+            "\t\t\tids.remove_at(i)\n"
+            "\t\telif animal._pending_turn:\n"
+            "\t\t\t# An updated signal may request this group again during delivery.\n"
+            "\t\t\treturn\n"
+            "\tif members.is_empty():\n"
+            "\t\treturn",
+            "\t\tcenter: Vector3, body: RID, delta: float) -> void:\n"
+            "\tvar ids := animals.keys()\n"
+            "\tvar members := animals.values()\n"
+            "\tfor i in range(members.size() - 1, -1, -1):\n"
+            "\t\tif not _present(members[i]):\n"
+            "\t\t\tlocations.erase(ids[i])\n"
+            "\t\t\tmembers.remove_at(i)\n"
+            "\t\t\tids.remove_at(i)\n"
+            "\tif members.is_empty():\n"
+            "\t\treturn",
+        ),
+        (
+            "\tfor animal in members:\n"
+            "\t\tanimal.sense(center, locations, delta, observers, true)\n"
+            "\tvar nearest := closest_peers(members)\n"
+            "\tfor i in members.size():",
+            "\tfor animal in members:\n"
+            "\t\tanimal.sense(center, locations, delta, observers)\n"
+            "\tvar nearest := closest_peers(members)\n"
+            "\tfor i in members.size():",
+        ),
+        (
+            "\t\tvar id: String = ids[i]\n"
+            "\t\tif is_instance_valid(members[i]) and members[i]._take_turn(animals, id, delta, body, locations, view):\n"
+            "\t\t\tcontinue\n"
+            "\t\t# A callback can replace a binding. Publish the replacement's current\n"
+            "\t\t# position without delivering the old actor's turn to it.\n"
+            "\t\tvar current: Variant = animals.get(id)\n"
+            "\t\tif is_instance_valid(current):\n"
+            "\t\t\tvar occupant: Node3D = current\n"
+            "\t\t\tif not occupant.is_queued_for_deletion() and occupant.is_inside_tree() and occupant.visible:\n"
+            "\t\t\t\tlocations[id] = occupant.position\n"
+            "\t\t\t\tcontinue\n"
+            "\t\tlocations.erase(id)\n"
+            "\n"
+            "\n"
+            "func _take_turn(animals: Dictionary, id: String, delta: float, body: RID,\n"
+            "\t\tlocations: Dictionary[String, Vector3], view: Schedule.View) -> bool:\n"
+            "\tif _pending_turn and not is_queued_for_deletion() and animals.get(id) == self:\n"
+            "\t\tstep(delta, body, locations, view)\n"
+            "\t\tif _pending_turn and not is_queued_for_deletion() and animals.get(id) == self and visible:\n"
+            "\t\t\t_pending_turn = false\n"
+            "\t\t\tlocations[id] = position\n"
+            "\t\t\treturn true\n"
+            "\t_pending_turn = false\n"
+            "\treturn false\n"
+            "\n"
+            "",
+            "\t\tvar id: String = ids[i]\n"
+            "\t\tif _present(members[i]) and animals.get(id) == members[i]:\n"
+            "\t\t\tmembers[i].step(delta, body, locations, view)\n"
+            "\t\t# A callback can replace a binding. Publish the replacement's current\n"
+            "\t\t# position without delivering the old actor's turn to it.\n"
+            "\t\tvar current: Variant = animals.get(id)\n"
+            "\t\tif _present(current) and current.visible:\n"
+            "\t\t\tlocations[id] = current.position\n"
+            "\t\telse:\n"
+            "\t\t\tlocations.erase(id)\n"
+            "\n"
+            "",
+        ),
+        (
+            "\t_pace = 0.0\n"
+            "\tvar action := ai.current\n"
+            "\tvar urgent := danger or action in PURSUIT\n"
+            "\tvar quiet := not pursuit and _social == &\"\" and not nearby and not _visitor.is_finite() \\\n"
+            "\t\t\tand not _signal.is_finite() and (action == &\"roam\" or action == _rest_action)\n"
+            "\tvar mode := ActorLOD.Mode.PAUSABLE if quiet else ActorLOD.Mode.ACTIVE\n"
+            "\tvar decide := lod.begin(delta, _player_center, urgent, view, mode)",
+            "\t_pace = 0.0\n"
+            "\tvar urgent := danger or ai.current in PURSUIT\n"
+            "\tvar quiet := not pursuit and _social == &\"\" and not nearby and not _visitor.is_finite() \\\n"
+            "\t\t\tand not _signal.is_finite() and (ai.current == &\"roam\" or ai.current == _rest_action)\n"
+            "\tvar mode := ActorLOD.Mode.PAUSABLE if quiet else ActorLOD.Mode.ACTIVE\n"
+            "\tvar decide := lod.begin(delta, _player_center, urgent, view, mode)",
+        ),
+        (
+            "\t\tvar flags := int(_look_left > 0.0) | (int(_visitor.is_finite()) << 1) | (int(_pause > 0.0) << 2)\n"
+            "\t\tvar changed := flags != _chosen_flags or _social != _chosen_social or action != _chosen_action\n"
+            "\t\t_chosen_flags = flags\n"
+            "\t\t_chosen_social = _social",
+            "\t\tvar flags := int(_look_left > 0.0) | (int(_visitor.is_finite()) << 1) | (int(_pause > 0.0) << 2)\n"
+            "\t\tvar changed := flags != _chosen_flags or _social != _chosen_social or ai.current != _chosen_action\n"
+            "\t\t_chosen_flags = flags\n"
+            "\t\t_chosen_social = _social",
+        ),
+        (
+            "\t\t# Respect live score edits and keep the normal BT update and signals.\n"
+            "\t\tif decide and flags == 0 and _social == &\"\" and action == &\"roam\" and ai.selected:\n"
+            "\t\t\tvar score: float = ai.selected.score.call()\n"
+            "\t\t\tai.reuse_once = score > 0.0 and is_finite(score)",
+            "\t\t# Respect live score edits and keep the normal BT update and signals.\n"
+            "\t\tif decide and flags == 0 and _social == &\"\" and ai.current == &\"roam\" and ai.selected:\n"
+            "\t\t\tvar score: float = ai.selected.score.call()\n"
+            "\t\t\tai.reuse_once = score > 0.0 and is_finite(score)",
+        ),
+        (
+            "\t\tvar routine: bool = _social == &\"\" and _look_left <= 0.0 and not _visitor.is_finite() \\\n"
+            "\t\t\t\tand action == (_rest_action if _pause > 0.0 else &\"roam\")\n"
+            "\t\tlod.tick_tree(brain, ai, delta, decide or not routine)\n"
+            "\t# The tree's updated signal can retire this actor or install a fresh\n"
+            "\t# attachment. Entry resets last_tick until the new scheduler runs.\n"
+            "\tif lod.last_tick < 0 or is_queued_for_deletion() or not is_inside_tree():\n"
+            "\t\treturn\n"
+            "\taction = ai.current\n"
+            "\tvar planted := _pace == 0.0 and _pause > 0.0\n"
+            "\tvar braking := 0.0\n"
+            "\tif action in PURSUIT:\n"
+            "\t\tlocomotion.cancel()\n"
+            "\telse:",
+            "\t\tvar routine: bool = _social == &\"\" and _look_left <= 0.0 and not _visitor.is_finite() \\\n"
+            "\t\t\t\tand ai.current == (_rest_action if _pause > 0.0 else &\"roam\")\n"
+            "\t\tlod.tick_tree(brain, ai, delta, decide or not routine)\n"
+            "\tvar planted := _pace == 0.0 and _pause > 0.0\n"
+            "\tvar braking := 0.0\n"
+            "\tif ai.current in PURSUIT:\n"
+            "\t\tlocomotion.cancel()\n"
+            "\telse:",
+        ),
+        (
+            "\t\t\tpursuit.cancel()\n"
+            "\t\tif _social in SOCIAL and action != _social:\n"
+            "\t\t\t_social = &\"\"\n"
+            "\t\tif planted:\n"
+            "\t\t\tbraking = clampf(locomotion.speed / _speed, 0.0, 1.0)\n"
+            "\t\t_move(delta, planted, action)\n"
+            "\t_social_left = maxf(0.0, _social_left - delta)\n"
+            "\tif lod.sleeping:",
+            "\t\t\tpursuit.cancel()\n"
+            "\t\tif _social in SOCIAL and ai.current != _social:\n"
+            "\t\t\t_social = &\"\"\n"
+            "\t\tif planted:\n"
+            "\t\t\tbraking = clampf(locomotion.speed / _speed, 0.0, 1.0)\n"
+            "\t\t_move(delta, planted)\n"
+            "\t_social_left = maxf(0.0, _social_left - delta)\n"
+            "\tif lod.sleeping:",
+        ),
+        (
+            "\n"
+            "func _move(delta: float, planted: bool, action: StringName) -> void:\n"
+            "\tvar fleeing := action == &\"flee\"\n"
+            "\tvar facing := rotation.y\n"
+            "\tlocomotion.heading = facing\n"
+            "\tif action in SHELTER or (fleeing and _pace == 0.0):\n"
+            "\t\tlocomotion.cancel()\n"
+            "\t\treturn",
+            "\n"
+            "func _move(delta: float, planted: bool) -> void:\n"
+            "\tvar fleeing := ai.current == &\"flee\"\n"
+            "\tvar facing := rotation.y\n"
+            "\tlocomotion.heading = facing\n"
+            "\tif ai.current in SHELTER or (fleeing and _pace == 0.0):\n"
+            "\t\tlocomotion.cancel()\n"
+            "\t\treturn",
+        ),
+        (
+            "\tvar acceleration := _speed * (16.0 if fleeing else (9.0 if _pace == 0.0 else 5.0))\n"
+            "\tvar drive := locomotion.travel(action, _pace > 0.0, 0.0 if fleeing else 0.16, delta)\n"
+            "\tvar turn_rate := 15.0 if fleeing else 7.4\n"
+            "\tvar ramp := 0.068 if fleeing else 0.12\n"
+            "\tvar step: Vector3\n"
+            "\tvar simulation: SlimeActivityQuery = Queries.simulation\n"
+            "\tif simulation:\n"
+            "\t\tvar proposal := simulation.animal_steer(goal, facing, locomotion.speed,\n"
+            "\t\t\t\tlocomotion.turn_speed, _pace * drive, acceleration, turn_rate, delta, ramp)\n"
+            "\t\tlocomotion.heading = proposal[0]",
+            "\tvar acceleration := _speed * (16.0 if fleeing else (9.0 if _pace == 0.0 else 5.0))\n"
+            "\tvar drive := locomotion.travel(ai.current, _pace > 0.0, 0.0 if fleeing else 0.16, delta)\n"
+            "\tvar turn_rate := 15.0 if fleeing else 7.4\n"
+            "\tvar ramp := 0.068 if fleeing else 0.12\n"
+            "\tvar step: Vector3\n"
+            "\tif Queries.simulation:\n"
+            "\t\tvar proposal: PackedFloat64Array = Queries.simulation.animal_steer(goal, facing, locomotion.speed,\n"
+            "\t\t\t\tlocomotion.turn_speed, _pace * drive, acceleration, turn_rate, delta, ramp)\n"
+            "\t\tlocomotion.heading = proposal[0]",
+        ),
+    ]:
+        if script.count(current) != 1:
+            raise ValueError("The meadow action source no longer matches this handoff")
+        script = script.replace(current, prior)
+    return script
+
+
+if __name__ == "__main__":
+    with (Path(sys.argv[1]) / "candidate.gd").open("x", encoding="utf8") as output:
+        output.write(baseline())

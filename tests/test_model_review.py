@@ -17,8 +17,8 @@ from tools.model_art import SILVER_PARTS
 from tools.model_board import ROOT, board_data, scan, server
 from tools.model_board_index import Inputs
 from tools.model_body import key
-from tools.model_compare import compare, flatten, paired_layers, pair_files, spatial_metrics
-from tools.model_context import assembly_records, resolve, verified_checks, read, context, section_profile
+from tools.model_compare import compare, flatten, layer, paired_layers, pair_files, spatial_metrics
+from tools.model_context import assembly_records, references, resolve, verified_checks, read, context, section_profile
 from tools.model_progress import review
 from tools.model_records import PRODUCTION, LOCAL, digest, section_path
 
@@ -33,6 +33,18 @@ def staged(part, version):
     return record.is_file() and all((home/m['path']).is_file() for m in read(record).get('media', []))
 
 
+def check_registered_art(case, part, version, view, image):
+    # The disposable directory is keyed by the registered view. Check the
+    # pinned identity and bytes instead of inferring them from parent names.
+    revision = resolve(ROOT, MODEL, part, version)
+    row = references(ROOT, revision, [view.lower()])[view.lower()]
+    case.assertEqual((row['model'], row['design'], row['part'], row['view']),
+                     (MODEL, 'silver_hd', part, view.lower()))
+    case.assertEqual(image, ROOT / row['directory'] / 'registered.png')
+    case.assertEqual(image.parent.name, row['id'])
+    case.assertEqual(digest(image), read(image.parent / 'cache.json')['registered.png'])
+
+
 class LocalEvidenceTest(unittest.TestCase):
     @unittest.skipUnless(staged('assembly', 'v6') and staged('assembly', 'v5'), 'No paired couters')
     def test_couters_have_separate_art_and_match_their_assembly_round(self):
@@ -44,7 +56,7 @@ class LocalEvidenceTest(unittest.TestCase):
             self.assertEqual(first['refs'], second['refs'])
             self.assertEqual(set(first['refs']), {'Front', lateral, 'Back'})
             for view, (image, _) in first['refs'].items():
-                self.assertEqual(files[image].parents[2].name, part)
+                check_registered_art(self, part, 'v1', view, files[image])
             for index, row in enumerate((first, second), 5):
                 self.assertEqual(row['mirrored'], ['Left'] if side == 'l' else [])
                 self.assertEqual(set(row['partial']), set(row['refs']))
@@ -82,15 +94,26 @@ class LocalEvidenceTest(unittest.TestCase):
     @unittest.skipUnless(staged('assembly', 'v4') and staged('assembly', 'v3'), 'No clay assemblies')
     def test_numbered_assembly_compares_the_board_drawing_and_both_clay_rounds(self):
         args = (ROOT, MODEL, 'assembly')
-        expected = read(ROOT/BASE/'assembly/part.json')['references']['Front']
+        revision = resolve(*args, 'v4')
+        expected = references(ROOT, revision, ['front'])['front']
+        self.assertEqual(expected['design'], 'silver_hd')
+        self.assertEqual(expected['id'], references(ROOT, resolve(*args, 'v3'), ['front'])['front']['id'])
         report, png = compare(*args, 'v3', 'v4', 'front', 'three')
         self.assertEqual([i['id'] for i in report['layers']],
-                         [expected['sha256'], 'ashen_dawn/assembly/v3', 'ashen_dawn/assembly/v4'])
+                         [expected['id'], 'ashen_dawn/assembly/v3', 'ashen_dawn/assembly/v4'])
         self.assertEqual(report['spatial']['assemblies'], [])
         self.assertEqual(Image.open(BytesIO(png)).size, (2880, 1680))
-        with patch('tools.model_compare.digest', return_value='changed'):
+        with patch('tools.model_context.digest', return_value='changed'):
+            with self.assertRaisesRegex(ValueError, 'Unavailable reference'):
+                layer(ROOT, revision, 'front', 'ref')
+        # Older assembly profiles used the full drawing without registration.
+        direct = dict(path=expected['master'], sha256=expected['master_sha256'])
+        profile = dict(design=expected['design'], references={'Front': direct})
+        with (patch('tools.model_compare.references', return_value={}),
+              patch('tools.model_compare.read', return_value=profile),
+              patch('tools.model_compare.digest', return_value='changed')):
             with self.assertRaisesRegex(ValueError, 'Stale assembly reference'):
-                compare(*args, 'ref', 'v4', 'front')
+                layer(ROOT, revision, 'front', 'ref')
 
     @unittest.skipUnless(staged('helmet', 'v1') and staged('helmet', 'v2'), 'Armor rounds not staged')
     def test_both_armor_rounds_have_the_same_part_art(self):
@@ -116,8 +139,7 @@ class LocalEvidenceTest(unittest.TestCase):
                     self.assertEqual(row['mirrored'], ['Left'] if 'Left' in expected else [])
                     self.assertEqual(row['occluded'], ['Right'] if part == 'gorget' else [])
                 for view, (image, _) in a['refs'].items():
-                    folder = files[image].parents[1]
-                    self.assertEqual((folder.parent.name, folder.name), (part, view.lower()))
+                    check_registered_art(self, part, pair[0], view, files[image])
 
     @unittest.skipUnless(staged('cuirass', 'v3'), 'No Morning Wings study')
     def test_cuirass_clay_matches_selected_b_sheet(self):
@@ -182,7 +204,7 @@ class ReviewTest(unittest.TestCase):
         self.assertFalse(any(v['label'] == 'V3 留图' for v in versions))
         for version, design in [(old, 'silver_hd'), (new, 'tripo_v5')]:
             self.assertEqual(version['design'], design)
-            self.assertIn('silver_hd', images[version['refs']['Front'][0]].parts)
+            check_registered_art(self, PART, version['version'], 'Front', images[version['refs']['Front'][0]])
             self.assertEqual(version['mirrored'], ['Left'])
             self.assertNotIn('Right', version['refs'])
         self.assertEqual(old['refs'], new['refs'])
@@ -200,7 +222,8 @@ class ReviewTest(unittest.TestCase):
         data, images = scan(ROOT)
         hero = next(m for m in data['models'] if m['id'] == 'hero1')
         parts = {p['id']: p['versions'] for p in hero['parts']}
-        whole = parts['whole'][0]['projections']
+        # Migrated arm crops use the V3 fitting, not the newest presentation sheet.
+        whole = next(row for row in parts['whole'] if row['label'] == '试装 V3')['projections']
         self.assertEqual(set(whole), {'Front', 'Back'})
         for version in parts['arms']:
             # Standalone captures have their own full frames and registered art.

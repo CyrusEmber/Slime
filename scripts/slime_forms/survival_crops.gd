@@ -5,6 +5,7 @@ const Schedule := preload("res://scripts/activity/schedule.gd")
 const Remote := preload("res://scripts/activity/remote.gd")
 const ViewBatch := preload("res://scripts/activity/view_batch.gd")
 const Runtime := preload("res://scripts/activity/runtime.gd")
+const PhysicsBatch := preload("res://scripts/activity/physics_batch.gd")
 const BATCH_MIN := 4
 
 ## Track real, individually collectible pickups. A display socket never grants a second copy.
@@ -27,18 +28,44 @@ var _clock := preload("res://scripts/activity/deadlines.gd").new()
 var _growing: Dictionary[int, Plot] = {}
 var _views := ViewBatch.new()
 var batch_growth := OS.get_environment("SLIME_GROWTH_BATCH") != "0"
-var _unloaded: Dictionary[String, Plot] = {}
+var _plots: SlimeECS
+var _dormant: int
 var _away := Remote.new()
 var _planes: Array[Plane] = []
 var resident := false
 var unloads := 0
 var returns := 0
+var notify_seats := OS.get_environment("SLIME_ECS_CROP_NOTICES") != "0"
 var _seated: Array[RigidBody3D] = []
 var _last_loose: Array = []
 var _owners: Array[Plot] = []
 var _dirty := preload("res://scripts/activity/changes.gd").new()
 var _sample: Variant
 var _runtime: Runtime
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _plots:
+		if notify_seats:
+			for item in _seated:
+				if is_instance_valid(item) and item._seat and item._seat.changes == _dirty:
+					item._seat = null
+		for plot in plots:
+			_plots.destroy(plot.entity)
+
+
+func _register_plot(plot: Plot) -> bool:
+	if not _plots:
+		# setup() joins the island. An isolated catalog may borrow a bag for
+		# item creation without claiming the live garden's plot keys.
+		_plots = _runtime.entities if _runtime else Runtime.new_store()
+		_dormant = _plots.compile_query([&"plot_order", &"dormant"])
+	plot.entity = _plots.spawn({&"plot_order": plot.order}, "crop/" + plot.identity)
+	return plot.entity != 0
+
+
+func dormant_count() -> int:
+	return _plots.count(_dormant) if _plots else 0
 
 
 func setup(catalog: Dictionary, bag: Node3D, view: Node3D, race: Node3D, origin: Vector3) -> void:
@@ -75,7 +102,7 @@ func _seed_bank(origin: Vector3) -> void:
 				var seed: RigidBody3D = plot.items.front()
 				seed.get_child(1).transform = Transform3D.IDENTITY
 				seed.position = Vector3(x, level, z)
-				seed.freeze = false
+				_bag.thaw_loose(seed)
 				_check_seats(plot)
 			break
 		if not found:
@@ -127,9 +154,13 @@ func plant_plot(source: Dictionary, at: Vector3, ripe: bool, saved := {},
 	var title: String = _bag.item_label(primary) if ripe else ""
 	var plot := Plot.new()
 	plot.clock = _clock
+	plot.changes = _dirty
 	plot.order = plots.size()
 	plot.id = source.id
 	plot.identity = source.id + "/%.3f/%.3f/%.3f" % [at.x, at.y, at.z]
+	if not _register_plot(plot):
+		push_error("Duplicate plot identity %s" % plot.identity)
+		return null
 	plot.plant = plant
 	plot.at = at
 	plot.primary = primary
@@ -179,7 +210,7 @@ func step(delta: float) -> void:
 			_harvest(plot, true)
 		key = _clock.pop_due()
 	# Cosmetic work cannot generate harvests. Hidden plots retain deadlines.
-	if not _unloaded.is_empty():
+	if dormant_count():
 		_resume_visible()
 	if _growing.is_empty():
 		if not _views.members.is_empty():
@@ -230,14 +261,14 @@ func step(delta: float) -> void:
 			if meter:
 				meter.delivered += 1
 				meter.run_us += Time.get_ticks_usec() - start
-		elif _sample and plot.hidden_since >= 0 and not resident and _growing.size() + _unloaded.size() >= 4:
+		elif _sample and plot.hidden_since >= 0 and not resident and _growing.size() + dormant_count() >= 4:
 			_try_unload(plot, Engine.physics_ticks_per_second)
 
 
 func _try_unload(plot: Plot, rate: int) -> void:
 	# Four distant views save less per step than eight. Allow a longer
 	# payback window for the same release and reattachment cost.
-	var hold := 8.0 if _growing.size() + _unloaded.size() < 8 else 4.0
+	var hold := 8.0 if _growing.size() + dormant_count() < 8 else 4.0
 	if _sample.tick - plot.hidden_since >= rate and plot.wait > hold * plot.rate \
 			and plot.visual.is_visible_in_tree() and _remote(plot):
 		unload_growth(plot)
@@ -309,14 +340,17 @@ func _remote(plot: Plot) -> bool:
 ## socket with a live pickup, a bush or an externally hidden node stays put.
 func unload_growth(plot: Plot) -> bool:
 	if not _growing.has(plot.order) or _growing[plot.order] != plot or not plot.items.is_empty() \
-			or _unloaded.has(plot.identity) or not plot.visual.is_visible_in_tree():
+			or not is_instance_valid(plot.visual) or not plot.visual.is_visible_in_tree():
+		return false
+	if not plot.entity and not _register_plot(plot):
+		return false
+	if not _plots.change(plot.entity, {&"dormant": unloads}, []):
 		return false
 	_views.dirty = true
 	_growing.erase(plot.order)
 	plot.generation += 1
 	plot.view_level = Schedule.Level.DORMANT
 	plot.hidden_since = -1
-	_unloaded[plot.identity] = plot
 	_away.invalidate()
 	plot.visibility = null
 	plot.visual.hide()
@@ -327,10 +361,15 @@ func unload_growth(plot: Plot) -> bool:
 
 
 func resume_growth(identity: String, generation: int, refresh_now := true) -> bool:
-	var plot: Plot = _unloaded.get(identity)
-	if not plot or plot.generation != generation:
+	var handle := _plots.resolve_key("crop/" + identity) if _plots else 0
+	if not handle or not _plots.has_component(handle, &"dormant"):
 		return false
-	_unloaded.erase(identity)
+	var order: int = _plots.read(handle, &"plot_order")
+	if order < 0 or order >= plots.size():
+		return false
+	var plot := plots[order]
+	if plot.entity != handle or plot.generation != generation or not _plots.change(handle, {}, [&"dormant"]):
+		return false
 	_away.invalidate()
 	plot.generation += 1
 	plot.visual = _view.patch(plot.plant, plot.at, "", plot.ground.is_valid())
@@ -345,16 +384,33 @@ func resume_growth(identity: String, generation: int, refresh_now := true) -> bo
 	return true
 
 
+## The native tag owns membership. Only rebuild the BVH roster on a change.
+## Swap-removal can reorder rows, so retain the original departure order.
+func _remote_plots() -> Array:
+	if not _away.members.is_empty():
+		return _away.members
+	var departures := {}
+	for batch in _plots.project(_dormant):
+		var orders: PackedInt64Array = batch.columns.plot_order
+		var sequence: PackedInt64Array = batch.columns.dormant
+		for i in orders.size():
+			var order := orders[i]
+			if order >= 0 and order < plots.size() and plots[order].entity == batch.ids[i]:
+				departures[sequence[i]] = plots[order]
+	departures.sort()
+	return _away.prepare(departures)
+
+
 func _resume_visible() -> void:
 	# The regular dispatch immediately following this call owns the first
 	# update, including the headless path. DORMANT promotes on this step.
+	var plots_away := _remote_plots()
 	if resident:
-		for plot: Plot in _unloaded.values():
+		for plot: Plot in plots_away:
 			resume_growth(plot.identity, plot.generation, false)
 		return
 	if not _sample:
 		_sample = _bag.observe_environment()
-	var plots_away := _away.prepare(_unloaded)
 	var camera := _view.get_viewport().get_camera_3d() if _sample.camera_id else null
 	for i in _away.waking(_view.global_transform, _sample.center, _sample.eye, camera):
 		var plot: Plot = plots_away[i]
@@ -362,23 +418,38 @@ func _resume_visible() -> void:
 
 
 func _sync_seats() -> void:
-	var loose: Array = _bag.loose
-	if loose != _last_loose or not _still_seated():
-		# Even callers which edit the array directly or unfreeze an item in
-		# place invalidate its owner. A same-size swap cannot bypass this.
-		for slot in preload("res://scripts/activity/physics_batch.gd").detached_indices(_seated, loose):
-			_dirty.mark(_owners[slot].order)
-		_last_loose = loose.duplicate()
-	if _dirty.pending():
-		for order in _dirty.take():
-			var plot := plots[order]
-			_unseat(plot)
-			if not plot.items.is_empty():
-				_check_seats(plot)
-			for item in plot.items:
-				plot.seats.append(_seated.size())
-				_seated.append(item)
-				_owners.append(plot)
+	if notify_seats:
+		# A direct RigidBody3D.freeze edit has no ownership transition.
+		# Passing the seated set as its own membership list leaves only
+		# thawed or invalid bodies. No inventory traversal is needed.
+		if not _still_seated():
+			for slot in PhysicsBatch.detached_indices(_seated, _seated):
+				_dirty.mark(_owners[slot].order)
+	else:
+		var loose: Array = _bag.loose
+		if loose != _last_loose or not _still_seated():
+			for slot in PhysicsBatch.detached_indices(_seated, loose):
+				_dirty.mark(_owners[slot].order)
+			_last_loose = loose.duplicate()
+	if not _dirty.pending():
+		return
+	var changes := _dirty.take()
+	# Restore can reuse a node in a different plot. Remove all old bindings
+	# before a newly seated node starts reporting to the destination plot.
+	for order in changes:
+		_unseat(plots[order])
+	for order in changes:
+		var plot := plots[order]
+		if not plot.items.is_empty():
+			_check_seats(plot)
+		if plot.items.is_empty():
+			continue
+		for item in plot.items:
+			if notify_seats:
+				item._seat = plot
+			plot.seats.append(_seated.size())
+			_seated.append(item)
+			_owners.append(plot)
 
 
 func _unseat(plot: Plot) -> void:
@@ -386,6 +457,8 @@ func _unseat(plot: Plot) -> void:
 	# the physical slot, including when both sockets belong to one plot.
 	while not plot.seats.is_empty():
 		var slot: int = plot.seats.pop_back()
+		if notify_seats and is_instance_valid(_seated[slot]):
+			_seated[slot]._seat = null
 		var last := _seated.size() - 1
 		if slot != last:
 			var owner := _owners[last]
@@ -397,7 +470,7 @@ func _unseat(plot: Plot) -> void:
 
 
 func _still_seated() -> bool:
-	return preload("res://scripts/activity/physics_batch.gd").all_frozen(_seated)
+	return PhysicsBatch.all_frozen(_seated)
 
 
 func growth_rate(plot: Variant) -> float:
@@ -408,7 +481,9 @@ func _check_seats(plot: Plot) -> void:
 	var before := plot.items.size()
 	for i in range(before - 1, -1, -1):
 		var item: Variant = plot.items[i]
-		if not is_instance_valid(item) or item not in _bag.loose or not item.freeze:
+		var seated: bool = _bag.fixed_loose(item) if notify_seats else (
+				is_instance_valid(item) and item in _bag.loose and item.freeze)
+		if not seated:
 			plot.items.remove_at(i)
 	if before == plot.items.size():
 		return

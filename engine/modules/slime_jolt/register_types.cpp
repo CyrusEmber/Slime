@@ -2,6 +2,7 @@
 
 #include "slime_cage_3d.h"
 #include "slime_activity_query.h"
+#include "slime_ecs.h"
 #include "slime_water_query.h"
 #include "slime_sun_shadows.h"
 #include "slime_proxy_mesh.h"
@@ -347,6 +348,7 @@ void initialize_slime_jolt_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
 		GDREGISTER_CLASS(SlimeCage3D);
 		GDREGISTER_CLASS(SlimeActivityQuery);
+		GDREGISTER_CLASS(SlimeECS);
 	GDREGISTER_CLASS(SlimeWaterQuery);
 		GDREGISTER_CLASS(SlimeSunShadows);
 		GDREGISTER_CLASS(SlimeRoomView);

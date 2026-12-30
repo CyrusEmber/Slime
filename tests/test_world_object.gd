@@ -32,13 +32,17 @@ func _run() -> void:
 	var probe := Node3D.new()
 	for channel in [&"motion", &"action_clock", &"pickup"]:
 		var providers := [{channel: "first"}, {channel: "second"}]
-		_check(Objects.capability_error(&"test", providers).contains(channel), "identify duplicate writer")
+		_check(Objects.Capabilities.conflict(&"test", providers).contains(channel), "identify duplicate writer")
 		_check(not Objects.bind(world, probe, &"test", 1, {}, null, providers), "reject conflicting writers")
 	var feet := [{&"skeleton": true, &"ground": true}]
-	_check(not Objects.bind(world, probe, &"test", 1, {}, null, feet, true), "missing solver")
+	var required := Objects.Capabilities.FOOT_IK
+	_check(not Objects.bind(world, probe, &"test", 1, {}, null, feet, required), "missing solver")
 	_check(Objects.lookup(probe) == null, "failed bindings leave no state")
 	feet.append({&"foot_solver": true, &"motion": "walking"})
-	_check(Objects.bind(world, probe, &"test", 1, {}, null, feet, true), "one active mode")
+	_check(Objects.bind(world, probe, &"test", 1, {}, null, feet, required), "one active mode")
+	world.add_child(probe)
+	_check(not Objects.mount(other, probe, {"species": "test"}) and probe.get_parent() == world,
+			"failed mount cannot steal an existing binding")
 	probe.free()
 	for id in [&"fruit", &"pebble"]:
 		var item := Node3D.new()
@@ -56,19 +60,33 @@ func _run() -> void:
 		item.free()
 		_check(not current.valid(world), "destroyed")
 	var batch := Batch.new()
-	batch.node = MultiMeshInstance3D.new()
+	var runtime := preload("res://scripts/activity/runtime.gd").new()
+	runtime.attach(world)
+	var baseline := runtime.entities.stats()
+	var children := world.get_child_count()
 	batch.role = &"stone"
-	batch.transforms.append(Transform3D.IDENTITY)
-	_check(batch.describe(0).definition == &"stone" and batch.describe(1).is_empty(), "batch query")
+	for i in 4096:
+		batch.transforms.append(Transform3D(Basis.IDENTITY, Vector3(i % 64, 0, i >> 6)))
+	batch.node = preload("res://scripts/environment/mesh_batch.gd").build(BoxMesh.new(), null, batch.transforms)
+	batch.multi = batch.node.multimesh
+	world.add_child(batch.node)
+	_check(batch.describe(0).definition == &"stone" and batch.describe(4095).transform.origin == Vector3(63, 0, 63)
+			and batch.describe(4096).is_empty(), "batch query")
 	var key: Array = batch.describe(0).key
 	var lod := preload("res://scripts/environment/prop_lod.gd").new()
-	batch.multi = MultiMesh.new()
-	batch.multi.transform_format = MultiMesh.TRANSFORM_3D
-	batch.multi.instance_count = 1
 	lod.move_instance(batch, 0, Transform3D(Basis.IDENTITY, Vector3.RIGHT))
 	_check(batch.describe(0).key == key and batch.describe(0).transform.origin == Vector3.RIGHT, "stable batch key")
+	_check(batch.multi.instance_count == 4096 and world.get_child_count() == children + 1
+			and batch.node.get_child_count() == 0 and runtime.schedulers().is_empty()
+			and runtime.entities.stats().entities == baseline.entities, "no per-stone actor or scheduler")
+	await physics_frame
+	await process_frame
+	_check(not batch.node.is_processing() and not batch.node.is_physics_processing()
+			and runtime.schedulers().is_empty() and runtime.entities.stats().entities == baseline.entities,
+			"idle batch stays unscheduled after deferred setup")
 	lod.free()
 	batch.node.free()
+	_check(batch.describe(0).is_empty() and world.get_child_count() == children, "unloaded batch")
 	_check_body()
 	_check_turns()
 	world.free()

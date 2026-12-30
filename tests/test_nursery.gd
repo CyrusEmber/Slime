@@ -194,7 +194,44 @@ func _run() -> void:
 					and seat.distance_to(family.campfire.global_position) > 1.0)
 	_check("play_again", yard.group.size() == 3 and kids.all(func(kid): return kid.warm_timer > 0.0))
 	_check("last", family.residents.size() == 3 and family.foraging.cargo == null)
+	_meal_commit()
 	_case_done(0 if _passed else 1)
+
+
+func _meal_commit() -> void:
+	var child: Node3D = family.residents[0]
+	var garden: Node3D = family.garden
+	child.hide()
+	child.position = family._bowl
+	child.satiety = 0.0
+	child.chewing = 0.0
+	family.diner = child
+	var volume: float = child.volume
+	# Selection preceded the last withdrawal. A rejected bite has no clocks.
+	family.approach_meal(child, 1.0 / 60.0)
+	_check("empty_bite", child.volume == volume and garden.nutrition == 0
+			and child.chewing == 0.0 and child.satiety == 0.0)
+	child.chewing = 0.0
+	child.satiety = 0.0
+	child.grow(family.settings.initial_limit - child.volume - 0.05)
+	garden.nutrition = 10
+	family.bowl_full = true
+	family.approach_meal(family.residents[1], 1.0 / 60.0)
+	_check("stale_turn", garden.nutrition == 10 and child.chewing == 0.0 and not child.adult)
+	family.approach_meal(child, 1.0 / 60.0)
+	_check("hidden_last_bite", child.adult and is_equal_approx(child.volume, family.settings.initial_limit)
+			and child.chewing == 0.18 and child.satiety == 0.0 and garden.nutrition == 5)
+	var oil: RefCounted = child.oil_reaction
+	oil.set_carried(true)
+	_check("hidden_meal_heat", oil.ignite(Vector3.UP))
+	var dt: float = oil.settings.damage_tick_s
+	family.step_companion_heat(child, dt, Vector3.INF, 0.0)
+	volume = family.settings.initial_limit - oil.settings.loss_per_tick
+	_check("adult_after_loss", child.adult and child.thermal.cold_limit == -INF and oil.burn_elapsed == dt
+			and is_equal_approx(child.volume, volume) and family.next_diner() != child)
+	# A meal request retained across the maturity transition is no longer valid.
+	garden.feed(child, family.settings.initial_limit)
+	_check("skip_shrunken_adult", is_equal_approx(child.volume, volume) and garden.nutrition == 5)
 
 
 func _touches(lower: Node3D, upper: Node3D) -> bool:

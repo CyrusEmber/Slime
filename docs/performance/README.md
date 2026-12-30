@@ -12,10 +12,13 @@
 python -B tools/performance.py game
 python -B tools/performance.py all --check
 python -B tools/performance.py all
+python -B tools/performance.py all --commit-check
 python -B tools/performance.py all --baseline
 ```
 
-`game` 可以换成下表中的任意一项。`all` 顺序跑全套。`--check` 在没有匹配基线、采样失败或复测后仍有指标超过基线 10% 时返回非零。`--baseline` 会将各项成功结果设为后续对照，不能与 `--check` 同用。双击根目录的 `model-board.cmd`，选择顶部「性能」。每项完成后点「更新数据」，点击项目名切换明细，右侧下拉框可回看历史。已启动的旧版看板需要重新启动。
+`game` 可以换成下表中的任意一项。`all` 顺序跑八项。日常采样、`--check` 和普通提交每项只跑一次，无论改善或回退都不复测。`--check` 在没有匹配基线、采样失败或任一指标超过有效上限 10% 时返回非零。合并主分支和发布使用 `all --commit-check`，每项跑三次，按需复测。`--baseline` 取三次中位数建立参考，不能与检查选项同用。
+
+双击根目录的 `model-board.cmd`，选择顶部「性能」。每项完成后点「更新数据」，点击项目名切换明细，右侧下拉框可回看历史。已启动的旧版看板需要重新启动。
 
 | 参数 | 场景 | 指标口径 |
 | --- | --- | --- |
@@ -34,7 +37,7 @@ python -B tools/performance.py all --baseline
 
 [水面与反射资源回收对照](water/vram-retirement-4k.csv)使用 RTX 5070、3840×2160、4× MSAA、固定 60 Hz 模拟、种子 2485 和湿街日落机位。每版同一进程连续两轮，先测首次启用，再测热启动。潜水、关闭 SSR、关闭 SDFGI 各 154 帧，其他阶段各 52 帧。显存取阶段末渲染设备读数。帧间隔和 GPU 耗时取末 20 帧排序后的第 11 项。回收窗口为从零计数的第 112～131 帧。截图在计时结束后采集。
 
-每项独立启动三次，对各指标取中位数。比较本机、同引擎、渲染设备、视口尺寸和 CPU 的最新有效显式基线及其本机收紧值。5% 至 10% 标黄，超过 10% 整项再跑三次，以复测为准。严格检查发现超过 5% 的改善会再跑三次确认。内存净变化不作百分比判定。趋势展示最近 20 组同环境的主指标。GPU 负载、着色器缓存、画质和未提交改动均可影响可比性。
+比较本机、同引擎、渲染设备、视口尺寸和 CPU 的最新有效显式基线及其本机收紧值。5% 至 10% 标黄，超过 10% 标红。内存净变化不作百分比判定。趋势展示最近 20 组同环境的主指标。GPU 负载、着色器缓存、画质和未提交改动均可影响可比性。
 
 显式基线保存在 `docs/performance/baselines/<批次>/`。本机日志、普通结果和失败记录位于忽略提交的 `docs/performance/history/<批次>/`，水体原始数据位于 `docs/performance/water/runs/`。批次时间为启动时的本地时间。发生异常时继续其余项目，整批退出码非零，失败记录不替换基线。修复后单独补跑失败项即可。
 
@@ -53,7 +56,7 @@ python -B tools/activity_route.py "$batch/memory" --residency
 
 ## 真实大陆复活室
 
-城门基准不覆盖出生室。按[第二批实测](../../openspec/changes/unify-world-activity/spawn.md)的条件，每个版本独立启动三次。保持真实帧间隔，避免同时运行其他游戏测试。记录实际阴影档位与并发实例数，参见[形变、查询与室内投影复测](../../openspec/changes/unify-world-activity/spawn-physics.md)与[石材、Jolt 查询和门窗复测](../../openspec/changes/unify-world-activity/spawn-room.md)。
+城门基准不覆盖出生室。先按[性能对照](optimization.md#性能对照)判断是否需要本项。保持真实帧间隔，避免同时运行其他游戏测试。记录实际阴影档位与并发实例数，参见[第二批实测](../../openspec/changes/unify-world-activity/spawn.md)、[形变、查询与室内投影复测](../../openspec/changes/unify-world-activity/spawn-physics.md)与[石材、Jolt 查询和门窗复测](../../openspec/changes/unify-world-activity/spawn-room.md)。
 
 ```powershell
 python -B tools/capture.py --quit-after 5000 --resolution 3840x2160 --script res://tests/test_mainland_play.gd -- --real --profile-spawn --lip
@@ -69,6 +72,8 @@ python -B tools/capture.py --quit-after 5000 --resolution 3840x2160 --script res
 python -B tools/capture.py --fixed-fps 60 --quit-after 5000 --resolution 3840x2160 --script res://tests/test_mainland_play.gd -- --real --profile-spawn-gpu --lip
 ```
 
-## 水体专项记录
+## 加载与水体专项记录
+
+[世界加载与首帧复测](../design/iterations/2026-12-25-loading.md)保留直接建岛、选档、装配和分帧提交的独立数据。
 
 [水体性能历史](water/README.md)按日期列出复测命令和基线。[水下远景折射对比](water/far-refraction.md)记录三种实现的 GPU 耗时和测试条件。

@@ -126,6 +126,8 @@ func _spawn_walker(eye: Vector3) -> void:
 	root.add_child(actor)
 	await _ticks(42)
 	follow = Follow.new()
+	if "--play-camera" in OS.get_cmdline_user_args():
+		follow.configure_play()
 	follow.follow_form(actor, Profiles.load_form("primitive").camera)
 	root.add_child(follow)
 	follow.make_current()

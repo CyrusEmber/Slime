@@ -108,6 +108,7 @@ class Deposit:
 ## Store both published channels with their sample. Avoid creating string keys
 ## or looking up the same material twice per tick while rain is changing.
 class Ground extends Deposit:
+	var variants := {}
 	var last := Vector3(-1, -1, -1)
 	var last_free := -1.0
 	var responds_to_sheen := false
@@ -255,8 +256,6 @@ func setup(island: Node3D, state: RefCounted) -> void:
 	_host = island
 	island.set_meta(Survival.SERVICE, self)
 	island.get_tree().node_added.connect(_added)
-	for node in island.get_tree().get_nodes_in_group(Survival.GROUP):
-		_added(node)
 	reference.wet = state.wetness
 	for id in _library.responses:
 		if id in ["armor_metal", "armor_cloth", "armor_leather", "slime_gel", "slime_rock", "island_wood",
@@ -269,6 +268,8 @@ func setup(island: Node3D, state: RefCounted) -> void:
 		# Only shared fixed plants. Mobile receivers have independent deposits.
 		sample.vegetation = id in ["beach_frond", "beach_sedge", "valley_meadow"]
 		fixed[id] = sample
+	for node in island.get_tree().get_nodes_in_group(Survival.GROUP):
+		_added(node)
 	if plants:
 		plants.set_exposure(exposure)
 		var player: Node = island.course.player_state
@@ -296,6 +297,9 @@ func set_cover(boxes: Array[AABB], island: Node3D = null) -> void:
 	exposure.build()
 	for id in _library.responses:
 		exposure.bind(_library.get_material(id))
+	for sample in fixed.values():
+		for variant in sample.variants.values():
+			exposure.bind(variant)
 
 
 func _added(node: Node) -> void:
@@ -352,9 +356,60 @@ func bind_survival(node: Node3D) -> void:
 			visual.tree_entered.connect(_pickup_visibility.bind(key), CONNECT_ONE_SHOT)
 	elif id == "harvest":
 		node.material_override = _library.get_material(id)
+	elif node.has_meta(Survival.BATCH):
+		if node is MeshInstance3D or node is MultiMeshInstance3D:
+			_bind_variant(node, fixed[id], id)
+		else:
+			# One pass on region construction. Never register a tick per branch or joint.
+			for part in node.find_children("*", "GeometryInstance3D", true, false):
+				_bind_variant(part, fixed[id], id)
 	else:
 		node.material_override = _library.get_material(id)
 		node.set_instance_shader_parameter(&"weather_tint", node.get_meta(&"finish_tint"))
+
+
+func _bind_variant(part: GeometryInstance3D, sample: Ground, id: String) -> void:
+	var source: Material
+	if part is MeshInstance3D and part.mesh and part.mesh.get_surface_count() == 1:
+		source = part.get_active_material(0)
+	elif part is MultiMeshInstance3D and part.multimesh:
+		var mesh: Mesh = part.multimesh.mesh
+		if not mesh or mesh.get_surface_count() != 1:
+			return
+		source = part.material_override if part.material_override else mesh.surface_get_material(0)
+	else:
+		return
+	var key: Array
+	if source is StandardMaterial3D and _opaque(source):
+		if source.albedo_texture or source.normal_enabled:
+			return
+		key = [source.albedo_color, source.roughness, source.metallic, source.cull_mode, source.vertex_color_use_as_albedo,
+				source.vertex_color_is_srgb, source.backlight_enabled, source.backlight]
+	elif source is ShaderMaterial and source.shader == preload("res://assets/models/biomes/forest/leaves.gdshader"):
+		key = [source.shader]
+	else:
+		return
+	if not sample.variants.has(key):
+		var surface := ShaderMaterial.new()
+		if source is StandardMaterial3D:
+			surface.shader = preload("res://assets/shaders/environment/biome_leaf.gdshader") \
+					if source.cull_mode == BaseMaterial3D.CULL_DISABLED else preload("res://assets/shaders/environment/biome_solid.gdshader")
+			surface.set_shader_parameter("base_tint", source.albedo_color)
+			surface.set_shader_parameter("roughness_dry", source.roughness)
+			surface.set_shader_parameter("metal", source.metallic)
+			surface.set_shader_parameter("use_vertex_tint", source.vertex_color_use_as_albedo)
+			surface.set_shader_parameter("vertex_srgb", source.vertex_color_is_srgb)
+			if source.backlight_enabled:
+				surface.set_shader_parameter("leaf_backlight", source.backlight)
+		else:
+			surface.shader = source.shader
+		_library.apply_response(surface, id)
+		exposure.bind(surface)
+		# A regenerated region can arrive after the dry or saturated batch has settled.
+		surface.set_shader_parameter("weather_history", sample.last)
+		surface.set_shader_parameter("surface_water", sample.last_free)
+		sample.variants[key] = surface
+	part.material_override = sample.variants[key]
 
 
 func _pickup_visibility(key: int) -> void:
@@ -783,9 +838,13 @@ func _publish_fixed() -> void:
 				surface.shader = shader
 		if free != sample.last_free:
 			surface.set_shader_parameter(&"surface_water", free)
+			for variant in sample.variants.values():
+				variant.set_shader_parameter(&"surface_water", free)
 			sample.last_free = free
 		if value != sample.last:
 			surface.set_shader_parameter(&"weather_history", value)
+			for variant in sample.variants.values():
+				variant.set_shader_parameter(&"weather_history", value)
 			if surface.has_meta(Cards.KEY):
 				surface.get_meta(Cards.KEY).uniform(&"weather_history", value)
 			sample.last = value

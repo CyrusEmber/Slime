@@ -165,7 +165,16 @@ class ModelEvidenceTest(unittest.TestCase):
             missing.add('world sections')
         self.assertEqual({g['input'] for g in result['gaps'] if g['state'] == 'missing'}, missing)
         self.assertEqual([g['state'] for g in result['gaps'] if g['state'] != 'missing'], ['partial'])
-        self.assertTrue(all('/silver_hd/' in i['path'] for i in result['images'] if i['role'] in ('art', 'context')))
+        pinned = references(root, v4, ['front', 'left'])
+        art = [i for i in result['images'] if i['role'] in ('art', 'context')]
+        self.assertEqual({(i['role'], i['view']) for i in art},
+                         {(role, view) for role in ('art', 'context') for view in ('front', 'left')})
+        for image in art:
+            row = pinned[image['view']]
+            self.assertEqual((row['design'], row['part']), ('silver_hd', 'greave_l'))
+            self.assertEqual((image['id'], image['master']), (row['id'], row['master_sha256']))
+            name = 'registered.png' if image['role'] == 'art' else 'context.png'
+            self.assertEqual(Path(image['path']), Path(row['directory']) / name)
         with self.assertRaises(ValueError):
             annotations('ashen_dawn', 'tripo_v5')
         expected = [] if 'world sections' in missing else [190, 195, 200]

@@ -1,0 +1,12 @@
+## schedRaw
+Godot Engine v4.7.2.stable.mono.custom_build.ed1daf0bf (2026-08-17 01:18:38 UTC) - https://godotengine.org
+
+all selected=[61440, 61440] visits=[122880, 122880, 122880] prep=[[12, 14, 20], [12, 13, 18], [12, 13, 13]] select=[[4, 7, 13], [5, 6, 8], [156, 207, 493]] step=[[25, 33, 54], [26, 29, 34], [326, 443, 660]]
+span selected=[15360, 15360] visits=[122880, 122880, 30720] prep=[[12, 15, 20], [12, 13, 18], [12, 12, 19]] select=[[2, 4, 5], [3, 3, 5], [39, 47, 154]] step=[[21, 31, 40], [21, 24, 33], [92, 116, 208]]
+phase selected=[5120, 10240] visits=[122880, 122880, 15360] prep=[[12, 13, 198], [12, 13, 85], [12, 14, 175]] select=[[2, 3, 4], [3, 4, 7], [26, 28, 44]] step=[[20, 22, 212], [21, 28, 97], [54, 73, 217]]
+sleep selected=[0, 0] visits=[122880, 122880, 0] prep=[[12, 15, 20], [12, 13, 77], [12, 13, 18]] select=[[1, 2, 2], [1, 2, 25], [0, 1, 1]] step=[[18, 22, 37], [19, 23, 85], [13, 16, 20]]
+wake selected=[60, 60] visits=[122880, 122880, 120] prep=[[11, 12, 56], [11, 12, 18], [11, 12, 12]] select=[[1, 2, 6], [1, 2, 2], [0, 1, 1]] step=[[17, 18, 62], [18, 19, 25], [13, 14, 15]]
+layout 0 { "entities": 513, "archetypes": 2, "queries": 1, "chunks": 3, "capacity": 256, "column_bytes": 22528, "slot_bytes": 17064 }
+layout 1 { "entities": 513, "archetypes": 2, "queries": 1, "chunks": 3, "capacity": 256, "column_bytes": 18432, "slot_bytes": 17064 }
+original { "entities": 513, "archetypes": 1, "queries": 1, "chunks": 3, "capacity": 256, "column_bytes": 18432, "slot_bytes": 17064 } changes=30840 step=[[126, 135, 154]]
+SCHEDULE_DONE

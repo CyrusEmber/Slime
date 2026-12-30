@@ -3,6 +3,7 @@ extends RefCounted
 ## Only single-output jobs whose input was already committed can leave the
 ## regional worker. The buildings, contacts and interactive parts stay real.
 const Remote := preload("res://scripts/activity/remote.gd")
+const Runtime := preload("res://scripts/activity/runtime.gd")
 
 
 class Job:
@@ -12,8 +13,14 @@ class Job:
 	var output: String
 	var at: Vector3
 	var duration: float
-	var left: float
-	var elapsed := 0.0
+	var store: SlimeECS
+	var entity := 0
+	var left: float:
+		get:
+			return store.read(entity, &"order_left") if entity else left
+	var elapsed := 0.0:
+		get:
+			return store.read(entity, &"order_elapsed") if entity else elapsed
 	var finished := false
 	var item: Node3D
 	var state := {}
@@ -26,6 +33,9 @@ var _pending: Dictionary[int, Job] = {}
 var _away := Remote.new()
 var _owners: Dictionary[int, Node] = {}
 var _working: Dictionary[int, bool] = {}
+var _store: SlimeECS
+var _query := 0
+var _owner_id := 0
 var settled := 0
 var transferred := 0
 var batching := false
@@ -36,6 +46,57 @@ func _init(region: Node, bag: Node3D) -> void:
 	_region = region
 	_bag = bag
 	_region.set_physics_process(false)
+	attach_orders()
+
+
+func attach_orders() -> void:
+	if _query or OS.get_environment("SLIME_ECS_ORDERS") != "1":
+		return
+	var runtime := Runtime.find(_region)
+	if not runtime or not runtime.entities.has_method(&"step_order"):
+		return
+	_store = runtime.entities
+	_owner_id = _region.get_instance_id()
+	var writes := [&"order_left", &"order_elapsed"]
+	_query = _store.compile_query([&"region"] + writes, [], [], [], writes)
+	for job: Job in _pending.values():
+		_acquire(job)
+
+
+func _publish(job: Job) -> void:
+	_next += 1
+	job.version = _next
+	_pending[job.site] = job
+	_away.invalidate()
+	_acquire(job)
+
+
+func _acquire(job: Job) -> void:
+	if _query and not job.finished:
+		job.entity = _store.spawn({&"region": _owner_id, &"order_left": job.left, &"order_elapsed": job.elapsed})
+		if job.entity:
+			job.store = _store
+			job.left = 0.0
+			job.elapsed = 0.0
+
+
+func _release(job: Job) -> void:
+	if not job.entity:
+		return
+	var handle := job.entity
+	job.left = job.store.read(handle, &"order_left")
+	job.elapsed = job.store.read(handle, &"order_elapsed")
+	job.entity = 0
+	job.store.destroy(handle)
+	job.store = null
+
+
+func release_orders() -> void:
+	if _query:
+		for job: Job in _pending.values():
+			_release(job)
+		_query = 0
+		_store = null
 
 
 func active() -> bool:
@@ -89,10 +150,7 @@ func transfer(site: int, kind: String, worker: Node, output: String, at: Vector3
 	job.at = at
 	job.left = left
 	job.duration = left
-	_next += 1
-	job.version = _next
-	_pending[site] = job
-	_away.invalidate()
+	_publish(job)
 	batching = true
 	transferred += 1
 	_region.set_physics_process(true)
@@ -111,6 +169,7 @@ func cancel(job: Job, worker: Node = null) -> void:
 	if worker and _owners.get(job.site) != worker:
 		return
 	if _pending.get(job.site) == job:
+		_release(job)
 		_pending.erase(job.site)
 		_away.invalidate()
 		_refresh()
@@ -157,10 +216,8 @@ func restore_detached(site: int, row: Dictionary, loose: Array) -> void:
 		job.state = {"progress": row.progress, "away": row.away, "spent": row.spent}
 	job.duration = job.left
 	job.finished = job.left <= 0
-	_next += 1
-	job.version = _next
-	_pending[site] = job
-	_away.invalidate()
+	_release(previous)
+	_publish(job)
 	if job.finished:
 		_working.erase(site)
 	else:
@@ -186,12 +243,28 @@ func step(delta: float) -> void:
 		if not job.finished and (not attached or (not resident and not visible.has(i))):
 			# Use exactly the resident fixed-step subtraction, including the
 			# last partial step. No wall time, geometric query or new input.
-			job.left = maxf(0.0, job.left - delta)
-			job.elapsed += delta
-			if job.left > 0.0:
+			var prior := job.left
+			var status := -1
+			if job.entity:
+				status = _store.step_order(_query, _owner_id, job.entity, delta)
+				if status == 0:
+					continue
+				if status < 0 and _store.read(job.entity, &"region") != _owner_id:
+					push_error("Production order lost its region at site %d" % job.site)
+					continue
+				_release(job)
+			if status < 0:
+				job.left = maxf(0.0, job.left - delta)
+				job.elapsed += delta
+				if job.left > 0.0:
+					continue
+			job.item = _bag.add_item(job.output, job.at)
+			if not job.item:
+				# Save and retry the paid last step, including on a detached site.
+				job.left = prior
+				job.elapsed -= delta
 				continue
 			job.finished = true
-			job.item = _bag.add_item(job.output, job.at)
 			settled += 1
 			_working.erase(job.site)
 			if not attached:

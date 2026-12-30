@@ -64,6 +64,7 @@ func _start_course(route: Dictionary, spawn: Vector3, origin := Vector3.ZERO) ->
 		route.physics_menu.bind_water(player_state)
 		add_child(route.physics_menu)
 	player_state.form_changed.connect(_on_form_changed)
+	player_state.control_changed.connect(_follow_control)
 	player_state.checkpoint = spawn
 	tick = LoadTimes.mark("player.menu", tick)
 	player_state.spawn(config.forms[0], spawn)
@@ -77,6 +78,14 @@ func _start_course(route: Dictionary, spawn: Vector3, origin := Vector3.ZERO) ->
 	if with_view:
 		_add_view()
 		_on_form_changed(player_state.form_id, player)
+
+
+func _follow_control() -> void:
+	var resident := player_state.controlled_resident
+	if resident:
+		camera.follow_form(resident.motor.body, player_state.profiles.primitive.camera)
+	else:
+		camera.follow_form(player_state.body, player_state.profiles[player_state.form_id].camera)
 
 
 func _on_form_changed(id: String, body: Node3D) -> void:

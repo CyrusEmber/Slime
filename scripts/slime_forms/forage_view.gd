@@ -4,7 +4,7 @@ const Pose := preload("res://scripts/environment/meadow_pose.gd")
 const Motion := preload("res://scripts/ai/action_motion.gd")
 const LEAF := Color("70a950")
 
-var _rabbit := Pose.new()
+var _rabbit: Pose
 var _cache := Node3D.new()
 var _burrow: Vector3
 var _head_turn := 0.0
@@ -20,10 +20,19 @@ func setup(burrow: Vector3, leaf: Vector3, recipe: Dictionary) -> void:
 		var blade := _oval(_cache, Vector3(0.14 * side, 0.055, 0), Vector3(0.32, 0.05, 0.26), LEAF)
 		blade.rotation.z = 0.24 * side
 	_cache.hide()
+	mount_rabbit(recipe)
+
+
+func mount_rabbit(recipe: Dictionary) -> void:
+	_rabbit = Pose.new()
 	add_child(_rabbit)
-	_rabbit.assemble("rabbit", recipe, hash(burrow))
-	_rabbit.position = burrow
-	_rabbit.hide()
+	_rabbit.assemble("rabbit", recipe, hash(_burrow))
+	hide_rabbit()
+
+
+func release_rabbit() -> void:
+	_rabbit.free()
+	_rabbit = null
 
 
 func hide_rabbit() -> void:
@@ -35,6 +44,8 @@ func hide_rabbit() -> void:
 func refresh(at: Vector3, eating: bool, adult: bool, delta: float, motion: Motion, peek: float,
 		visitor := Vector3.INF, update_pose := true) -> void:
 	_cache.visible = adult
+	if not _rabbit:
+		return
 	if at == _burrow and peek <= 0.0:
 		hide_rabbit()
 		return

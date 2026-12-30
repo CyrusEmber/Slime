@@ -1,0 +1,28 @@
+extends "res://tests/test_phase_three.gd"
+
+
+func _run() -> void:
+	var folder := OS.get_cmdline_user_args()[0]
+	var route: Node3D = _start_at_den(null, "primitive").get_node("Islet").course
+	await _ticks(45)
+	var family: Node3D = route.colony
+	var child: Node3D = family.add_resident(family._den)
+	child.grow(1.2 - child.volume)
+	await _ticks(20)
+	family.outing.cycle()
+	await _ticks(25)
+	Input.action_press("move_right")
+	for i in 108:
+		if i == 36 and family.has_method("request_control"):
+			print("takeover=", family.request_control(child))
+		if i == 72 and family.has_method("request_control"):
+			print("return=", family.request_control(null))
+		await physics_frame
+		if i % 3 == 0:
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(folder.path_join("%03d.png" % (i / 3))) != OK:
+				quit(1)
+				return
+	Input.action_release("move_right")
+	print("traveler=", family.outing.adult == child)
+	quit(0 if family.outing.adult == child else 1)

@@ -3,7 +3,7 @@ render_mode cull_disabled, diffuse_burley;
 
 #ifndef PICKUP_LIGHT
 #ifndef MOBILE_HARVEST
-#define FIXED_HARVEST
+#define FIXED_SURFACE
 #endif
 #endif
 #include "res://assets/shaders/environment/weather_surface.gdshaderinc"

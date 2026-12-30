@@ -226,7 +226,10 @@ func _bear(dt: float, sense: Dictionary) -> void:
 			var dir := _direction(_point(_target))
 			_face(dir, dt)
 			if global_position.distance_to(_point(_target)) <= 1.05:
-				contact.emit("feed", _target)
+				# A world pickup must be committed before contact observers run.
+				var take: Callable = sense.get("take_sweet", Callable())
+				if not sense.has("take_sweet") or (take.is_valid() and take.call(_target)):
+					contact.emit("feed", _target)
 				interrupt()
 			elif elapsed > 3.0 or _walk(dir, 3.7 * dt):
 				interrupt()

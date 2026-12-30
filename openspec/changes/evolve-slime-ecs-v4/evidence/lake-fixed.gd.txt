@@ -1,0 +1,122 @@
+extends "res://tests/batch_case.gd"
+
+const Lake := preload("res://scripts/biomes/lake/region.gd")
+const Activity := Lake.Activity
+const DT := 1.0 / 60
+var player: Node
+var resources: Node
+var ok := true
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func _check(valid: bool, label: String) -> void:
+	if not valid and ok:
+		push_error(label)
+		ok = false
+
+
+func _open(records: Array) -> Lake:
+	var host := Node3D.new()
+	root.add_child(host)
+	var world := Activity.new()
+	world.attach(host)
+	var lake := Lake.new()
+	host.add_child(lake)
+	lake.build({"records": records}, player, resources)
+	lake.set_physics_process(false)
+	return lake
+
+
+func _trace(lake: Lake) -> Array:
+	var state := []
+	for i in lake.actors.size():
+		var a := lake.actors[i]
+		state.append([a.species, a.index, a.enabled, a.pos, a.clock, a.elapsed, a.yaw, a.phase, a.action,
+				a.events.duplicate(true), lake.rigs[i].transform])
+	return state
+
+
+func _measure(site: String, records: Array) -> void:
+	var reference := []
+	var results := []
+	for mode: String in ["koi_runtime", "koi", "motion", "both_runtime", "both"]:
+		var motion := not mode.begins_with("koi")
+		OS.set_environment("SLIME_ECS_GROUP_KOI", "1")
+		OS.set_environment("SLIME_ECS_SWAN_MOTION", "1" if motion else "0")
+		OS.set_environment("SLIME_ECS_LAKE_RESOLVE", "runtime" if mode.ends_with("runtime") else "compiled")
+		var warm := _open(records)
+		for i in 60:
+			warm._physics_process(DT)
+		warm.get_parent().free()
+		var start := Time.get_ticks_usec()
+		var lake := _open(records)
+		var setup := Time.get_ticks_usec() - start
+		var store := lake._animals.store
+		var stats := store.stats()
+		var query := lake._range_query
+		_check(not stats.has("lake_lookups") and bool(query) == motion and lake._animals._native_views
+				and lake.sensor_species.is_empty() and stats.components == 25 and stats.fields == 33, "configuration")
+		if mode == "motion":
+			lake._range_query = 0
+		for tick in 120:
+			lake._physics_process(DT)
+		var costs := PackedInt64Array()
+		var batch := 64 if site == "idle" else 1
+		for tick in 720:
+			start = Time.get_ticks_usec()
+			for step in batch:
+				lake._physics_process(DT)
+			costs.append(Time.get_ticks_usec() - start)
+		var final := _trace(lake)
+		if reference.is_empty():
+			reference = final
+		_check(reference == final and is_equal_approx(lake.actors[0].clock, 0.0 if site == "idle" else DT * 840),
+				"work differs in " + mode)
+		lake._range_query = query
+		start = Time.get_ticks_usec()
+		lake.get_parent().free()
+		var release := Time.get_ticks_usec() - start
+		_check(not store.stats().entities, "teardown")
+		var ordered := costs.duplicate()
+		ordered.sort()
+		results.append({"mode": mode, "setup": setup, "release": release, "stats": stats, "hash": hash(final),
+				"n": costs.size(), "batch": batch, "mean": float(_sum(costs)) / costs.size() / batch,
+				"p": [ordered[359] / float(batch), ordered[683] / float(batch), ordered[712] / float(batch)],
+				"samples": costs})
+	print("FIXED ", JSON.stringify({"site": site, "results": results}))
+
+
+func _sum(a: PackedInt64Array) -> int:
+	var total := 0
+	for v in a:
+		total += v
+	return total
+
+
+func run() -> void:
+	seed(2485)
+	var entry := _start_play(true)
+	var island := entry.get_node("Islet")
+	player = island.course.player_state
+	resources = island.course.resources
+	var live: Lake = island.valley_region.biomes.lake
+	var records := live._records.duplicate(true)
+	var fish := live.actors.filter(func(a): return a.species == "koi")
+	_check(live.actors.size() == 11 and fish.size() == 6 and resources.local_food, "generated world")
+	player.water_learned = true
+	player.spawn("water", fish[0].origin + Vector3.UP * 96.0)
+	await physics_frame
+	_measure("idle", records)
+	player.spawn("water", fish[0].origin + Vector3.UP * 0.7)
+	await physics_frame
+	_measure("mixed", records)
+	var dense := []
+	for i in 8:
+		dense.append_array(records.filter(func(x): return not x.tree))
+	_measure("dense", dense)
+	entry.free()
+	print("PASS_FIXED=", ok)
+	quit(0 if ok else 1)

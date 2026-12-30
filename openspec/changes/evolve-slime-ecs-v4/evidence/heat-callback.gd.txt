@@ -1,0 +1,255 @@
+extends "res://tests/batch_case.gd"
+
+## Include the original world callback, all source construction, new
+## snapshot storage, both kinds of receiver and release on every pass.
+const Heat := preload("res://scripts/slime_forms/heat_field.gd")
+const DT := 1.0 / 60
+var _reverse := "--reverse" in OS.get_cmdline_user_args()
+var _quick := "--trial" in OS.get_cmdline_user_args()
+var _heat: Node
+var _active: Node
+var _baseline := Reference.new()
+var _load := Work.new()
+var _passed := true
+
+
+## Verification fixture only. Preserve the earlier contact and warning
+## loops exactly, adapting the optional argument and unused return value.
+class Before extends Heat:
+	func add_segment(start: Vector3, end: Vector3, radius: float, rate: float, emitter: Node = null, spark := false) -> void:
+		if rate > 0.0:
+			_sources.append({"start": start, "end": end, "radius": radius, "rate": rate, "emitter": emitter, "spark": spark})
+
+
+	func add_flame(start: Vector3, end: Vector3, radius: float, rate: float, emitter: Node = null) -> void:
+		# Only a continuous flame has a contact footprint. Sparks remain actor-only.
+		if flame_contact.is_valid():
+			flame_contact.call(start, end, radius)
+		add_segment(start, end, radius, rate, emitter)
+
+
+	## Nearest sustained flame within the actor's warning distance. No heat is applied.
+	func flame_offset(actor: Node, center: Vector3, reach: float) -> Vector3:
+		var result := Vector3.INF
+		for source in _sources:
+			if source.emitter == actor or source.spark:
+				continue
+			var nearest: Vector3 = source.start
+			if source.start != source.end:
+				nearest = Geometry3D.get_closest_point_to_segment(center, source.start, source.end)
+			var gap: float = center.distance_to(nearest) - source.radius
+			if gap <= reach:
+				reach = gap
+				result = nearest - center
+		return result
+
+
+	func sample(actor: Node, center: Vector3, radius: float, extent := Callable(), _warning_reach := -1.0) -> Vector3:
+		point = Vector3.INF
+		power = 0.0
+		for source in _sources:
+			if source.emitter == actor or source.rate <= power:
+				continue
+			var nearest: Vector3 = source.start
+			if source.start != source.end:
+				nearest = Geometry3D.get_closest_point_to_segment(center, source.start, source.end)
+			var offset := nearest - center
+			if offset.length() > source.radius + (2.0 if extent.is_valid() else radius):
+				continue
+			var direction := Vector3.DOWN if offset.is_zero_approx() else offset.normalized()
+			var reach: float = extent.call(direction) if extent.is_valid() else radius
+			if offset.length() <= reach + source.radius:
+				point = direction * reach
+				power = source.rate
+		return Vector3.INF
+
+
+class Reference extends "res://scripts/slime_forms/family_heat.gd":
+	func _physics_process(delta: float) -> void:
+		var field := Before.new(_family.catalog.oil_reaction)
+		var rebuilding: bool = _family._body_frame == Engine.get_physics_frames()
+		if vegetation:
+			vegetation.step(delta, null if rebuilding else _family.player, _family.resources.oil_reaction.burning)
+			field.flame_contact = vegetation.ignite
+		get_tree().call_group(HeatField.GROUP, "emit_heat", field)
+		if not rebuilding:
+			_emit_family(field)
+		if vegetation:
+			vegetation.emit_heat(field)
+		get_tree().call_group(HeatField.RECEIVERS, "sample_heat", field, delta)
+		if not rebuilding:
+			_receive_family(field, delta)
+
+
+	func _emit_family(field: HeatField) -> void:
+		var body: Node3D = _family.player.body
+		var player: Node3D = _family.player
+		var bag: Node3D = _family.resources
+		var center: Vector3 = body.body_center()
+		if player.form_id == "fire" or bag.oil_reaction.burning:
+			var strength: float = body.get_node("Flames").intensity if player.form_id == "fire" else 1.0
+			field.add_segment(center, center, 0.56 * pow(player.volume_ratio, 1.0 / 3.0), field.settings.slime_heat * strength, player)
+		for child in _family.residents:
+			if is_instance_valid(child) and child.oil_reaction.burning and not child.oil_reaction.rinse_pending:
+				var at: Vector3 = child._body.global_position
+				field.add_flame(at, at, child._radius * 1.12, field.settings.slime_heat, child)
+
+
+	func _receive_family(field: HeatField, delta: float) -> void:
+		var player: Node3D = _family.player
+		var body: Node3D = player.body
+		var bag: Node3D = _family.resources
+		var center: Vector3 = body.body_center()
+		if player.form_id == "primitive":
+			field.sample(player, center, 0.0, body.body_extent)
+		else:
+			field.power = 0.0
+		bag.step_oil(delta, field.point, body.body_rid(), field.power)
+		_player_view.draw_player(player, bag.oil_reaction)
+		for i in _family.residents.size():
+			if i == _views.size():
+				_views.append(OilView.new())
+				add_child(_views.back())
+			var view := _views[i]
+			var child: Node3D = _family.residents[i]
+			if is_instance_valid(child):
+				field.sample(child, child._body.global_position, child._radius)
+				child.thermal.sense(field.flame_offset(child, child._body.global_position,
+						child._radius + child.thermal.fire_margin))
+				_family.step_companion_heat(child, delta, field.point, field.power)
+				view.draw_home(child)
+			else:
+				view.hide()
+
+
+class Work extends Node:
+	var starts := PackedVector3Array()
+	var ends := PackedVector3Array()
+	var centers := PackedVector3Array()
+	var local := false
+	var trace := []
+	var checking := false
+
+	func prepare(near: int, far: int, receivers: int) -> void:
+		starts.clear()
+		ends.clear()
+		centers.clear()
+		for i in near + far:
+			var at := Vector3(1.5, 120, 2.5)
+			if i < near:
+				at += Vector3.RIGHT.rotated(Vector3.UP, 0.6 * i) * (i % 5) * 0.2
+			else:
+				at += Vector3(80 + (i % 71) * 1.3, 0, 40.0 + (i / 71) * 1.4)
+			starts.append(at)
+			ends.append(at + Vector3.UP * 0.2 if i % 3 == 0 else at)
+		for i in receivers:
+			centers.append(Vector3(1.5 + 0.3 * (i % 9), 120, 2.5 + 0.35 * (i / 9)))
+
+	func emit_heat(field: Heat) -> void:
+		for i in starts.size():
+			field.add_segment(starts[i], ends[i], 0.35, 1 + i % 5, null, i % 7 == 0)
+
+	func sample_heat(field: Heat, _dt: float) -> void:
+		for at in centers:
+			var direction: Vector3
+			if local:
+				direction = field.sample(self, at, 0.48, Callable(), 1.6)
+			else:
+				field.sample(self, at, 0.48)
+				direction = field.flame_offset(self, at, 1.6)
+			if checking:
+				trace.append([field.point, field.power, direction])
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	seed(2485)
+	var entry := _start_play(true)
+	for i in 40:
+		await physics_frame
+	var family: Node = entry.get_node("Islet").course.colony
+	_heat = family.heat_pass
+	_baseline.vegetation = _heat.vegetation
+	family.add_child(_baseline)
+	_baseline.set_physics_process(false)
+	var source_count := get_nodes_in_group(Heat.GROUP).size()
+	var receiver_count := get_nodes_in_group(Heat.RECEIVERS).size()
+	print("BENCH_META ", JSON.stringify({"sources":source_count, "receivers":receiver_count,
+			"residents":family.residents.size(), "plots":family.garden.crops.plots.size()}))
+	_measure("generated", 32)
+	root.add_child(_load)
+	_load.add_to_group(Heat.GROUP)
+	_load.add_to_group(Heat.RECEIVERS)
+	for group in [[1,0,1], [4,0,7], [12,0,7], [48,0,7], [128,0,1], [128,0,2], [128,0,7], [0,128,0], [4,64,1], [4,64,2], [4,64,7], [4,512,7], [4,512,32]]:
+		_load.prepare(group[0], group[1], group[2])
+		_measure("heat-%d-%d-%d" % group, 8 if group[1] >= 512 else 24)
+	_load.remove_from_group(Heat.GROUP)
+	_load.remove_from_group(Heat.RECEIVERS)
+	_measure("generated-again", 64)
+	_load.add_to_group(Heat.GROUP)
+	_load.add_to_group(Heat.RECEIVERS)
+	for n in [2, 7]:
+		while family.residents.size() < n:
+			family.add_resident(family._den)
+		for count in [0, 64, 512]:
+			_load.prepare(0, count, 0)
+			_measure("residents-%d-%d" % [n, count], 12 if count >= 512 else 32)
+	_load.free()
+	entry.free()
+	print("PASS_BENCH=", _passed)
+	quit(0 if _passed else 1)
+
+
+func _choose(arm: int) -> void:
+	_heat.local_heat = true
+	_load.local = arm % 2 == 1
+	_active = _heat if _load.local else _baseline
+
+
+func _measure(label: String, repeat: int) -> void:
+	_load.checking = true
+	_choose(0)
+	_load.trace.clear()
+	_active._physics_process(DT)
+	var expected := _load.trace.duplicate()
+	_choose(1)
+	_load.trace.clear()
+	_active._physics_process(DT)
+	_load.checking = false
+	if _load.trace != expected:
+		push_error("Exposure changed " + label)
+		_passed = false
+		return
+	var samples := []
+	var tails := [[], []]
+	var cold := []
+	if _quick:
+		repeat = mini(repeat, 4)
+	for block in (3 if _quick else 13):
+		var order := _order(block)
+		var row := []
+		for arm in order:
+			_choose(arm)
+			var start := Time.get_ticks_usec()
+			for tick in repeat:
+				_active._physics_process(DT)
+			row.append(Time.get_ticks_usec() - start)
+		if block:
+			samples.append([order, row])
+		else:
+			cold = [order, row]
+	if not _quick:
+		for tick in (80 if repeat < 10 else 240):
+			for arm in _order(tick):
+				_choose(arm)
+				var start := Time.get_ticks_usec()
+				_active._physics_process(DT)
+				tails[arm % 2].append(Time.get_ticks_usec() - start)
+	print("BENCH ", JSON.stringify({"case":label, "repeats":repeat, "cold":cold, "samples":samples, "tails":tails}))
+
+
+func _order(block: int) -> Array:
+	return [0,1,1,0] if (block + int(_reverse)) % 2 == 0 else [1,0,0,1]

@@ -1,6 +1,7 @@
 extends Node3D
 
 const WorldObject := preload("res://scripts/world/world_object.gd")
+const WildFood := preload("res://scripts/biomes/wild_food.gd")
 
 const Actor := preload("res://scripts/biomes/meadow/actor.gd")
 const Mushroom := preload("res://scripts/biomes/meadow/bounce_mushroom.gd")
@@ -23,7 +24,12 @@ var burrow: Vector3
 var tunnel: Vector3
 var bite := 0.0
 var carried: RigidBody3D
-var _food: RigidBody3D
+var _food_id := 0
+var _food: RigidBody3D:
+	get:
+		return _bag.pickup_for(_food_id) if _food_id else null
+	set(item):
+		_food_id = item.entity if item else 0
 var _bag: Node
 var _clock := 0.0
 var _hide := 0.0
@@ -44,17 +50,21 @@ var _forage_scan := 0.0
 
 
 func setup(site: Dictionary, wild: RefCounted, shared: Dictionary, bag: Node,
-		definitions := Survey.BIOME) -> void:
+		definitions := Survey.BIOME) -> bool:
 	name = site.id
 	_bag = bag
 	_ground = wild.ground
 	_trunks = site.trees
-	WorldObject.mount(self, cap, site.cap)
+	if not WorldObject.mount(self, cap, site.cap):
+		cap.free()
+		return false
 	cap.transform = site.cap.transform
 	cap.setup(shared.mushroom, bag != null)
 	for key in site.homes:
 		var actor := Actor.new()
-		WorldObject.mount(self, actor, site.homes[key])
+		if not WorldObject.mount(self, actor, site.homes[key]):
+			actor.free()
+			return false
 		var home: Dictionary = site.homes[key]
 		var definition := definitions.member(home.definition_id) if home.has("definition_id") else null
 		actor.setup(home, wild.recipes, _walkable, shared, definition)
@@ -83,6 +93,7 @@ func setup(site: Dictionary, wild: RefCounted, shared: Dictionary, bag: Node,
 		add_child(_back)
 		_top = 0.858 * actors.adult.pose.scale.y
 		_move_back()
+	return true
 
 
 func _walkable(p: Vector2, radius: float) -> float:
@@ -102,7 +113,8 @@ func _move_back() -> void:
 
 
 func interrupt() -> void:
-	cap.interrupt()
+	if is_instance_valid(cap):
+		cap.interrupt()
 	rider = 0
 	_release = 0.0
 	_nudge = 0.0
@@ -123,33 +135,19 @@ func _exit_tree() -> void:
 
 func _drop() -> void:
 	if is_instance_valid(carried) and is_instance_valid(_bag) and _bag.is_inside_tree():
-		_bag._release(carried, carried.global_position, Vector3.ZERO)
+		_bag.drop_held(carried, self, carried.global_position)
 	carried = null
 	_carry = 0.0
 
 
 func edible(item: Variant) -> bool:
-	return edible_berry(item, _bag)
-
-
-static func edible_berry(item: Variant, bag: Node) -> bool:
-	if not is_instance_valid(item) or item.is_queued_for_deletion() or item.kind != "berry":
-		return false
-	if item.collect_only or item.delivery_pending or item.cultivated or item.freeze or not item.sleeping:
-		return false
-	if item not in bag.loose:
-		return false
-	if bag.colony:
-		var protected: Node = bag.colony.foraging
-		if protected and item in [protected.cargo, protected.reserve, protected.fruit]:
-			return false
-	return true
+	return WildFood.berry(item, _bag)
 
 
 func _find_food(from: Vector3, limit: float) -> RigidBody3D:
 	var best: RigidBody3D
-	for item in _bag.loose:
-		if not edible(item):
+	for item in _bag.food_candidates(from, limit):
+		if not WildFood.berry(item, _bag, _bag.local_food):
 			continue
 		var at: Vector3 = item.global_position
 		var distance := at.distance_to(from)
@@ -186,20 +184,20 @@ func _rabbit(delta: float, center: Vector3, alarm: bool) -> void:
 	if rabbit.action == &"peek" and rabbit.time < 0.75:
 		rabbit.drive(&"peek", tunnel, 0, delta)
 		return
-	if not edible(_food):
+	var meal := _food
+	if not edible(meal):
 		bite = 0
-		_food = null
+		meal = null
 		if _scan <= 0:
 			_scan = 0.25
-			_food = _find_food(burrow, rabbit.recipe.safe_m)
-	if _food:
-		var target := _food.global_position.move_toward(burrow, 0.4)
+			meal = _find_food(burrow, rabbit.recipe.safe_m)
+		_food = meal
+	if meal:
+		var target := meal.global_position.move_toward(burrow, 0.4)
 		var eating := ((rabbit.position - target) * FLAT).length() < 0.08
 		rabbit.drive(&"nibble" if eating else &"bound", target, 0 if eating else rabbit.recipe.speed, delta)
 		bite = bite + delta if eating else 0.0
-		if bite >= BITE_S and edible(_food):
-			_bag.loose.erase(_food)
-			_food.queue_free()
+		if bite >= BITE_S and edible(meal) and _bag.consume_loose(meal, _food_id):
 			_food = null
 			bites += 1
 			bite = 0
@@ -264,8 +262,7 @@ func _fox(delta: float, center: Vector3, flame: bool, small: bool) -> void:
 	if _forage_scan <= 0.0:
 		_forage_scan = 0.25
 		var snack := _find_food(fox.position, 0.73)
-		if snack and snack != _food:
-			_bag.loose.erase(snack)
+		if snack and snack != _food and _bag.hold_loose(snack, self):
 			_bag._pack(snack)
 			carried = snack
 			carried.show()

@@ -13,6 +13,9 @@ const SIDE_VIEW_DOT := 0.6
 
 var _settings: Settings
 var focus_shift := Vector3.ZERO
+var constrained_turn := false
+var under_lintel: bool:
+	get: return is_finite(_roof_pitch)
 var _eye := Transform3D.IDENTITY
 var _last_center := Vector3.INF
 var _motion := Vector3.ZERO
@@ -36,6 +39,7 @@ func _init(settings: Settings) -> void:
 
 func reset() -> void:
 	clearance = INF
+	constrained_turn = false
 	_roof_pitch = INF
 	_opening_time = 0.0
 	_previous_turn = 0.0
@@ -44,7 +48,7 @@ func reset() -> void:
 
 func resolve(view: Camera3D, pivot: Vector3, desired: Vector3, rid: RID, delta: float,
 		orbit: Basis, centered: bool, water_body: Node3D, crawl_pressed: bool,
-		manual: Vector2) -> Vector3:
+		manual: Vector2, on_camera_ramp: bool) -> Vector3:
 	_eye = view.global_transform
 	focus_shift = Vector3.ZERO
 	_motion = pivot - _last_center
@@ -102,18 +106,23 @@ func resolve(view: Camera3D, pivot: Vector3, desired: Vector3, rid: RID, delta: 
 	# forecast so a gap does not extend the arm back toward the same post.
 	var forecast_turn := (manual.x + _previous_turn) * 0.5
 	_previous_turn = manual.x
-	# Only a centred orbit keeps its heading when the arm changes length.
-	# Shoulder framing must still ease the lateral offset with the radius.
-	var steering := continuous and not is_zero_approx(forecast_turn) \
-			and centered and not crawl_pressed
+	var turning := continuous and not is_zero_approx(forecast_turn) and not crawl_pressed
+	var steering := turning and centered and not constrained_turn
 	if steering:
-		# A roof can constrain the whole orbit even without an active door.
 		query.to = pivot + Vector3.UP * arm.length()
 		steering = space.intersect_ray(query).is_empty()
 	if steering:
 		var forecast := _turn_clearance(space, arm, forecast_turn, delta)
 		var nearest := _eye.origin.distance_to(pivot) - _settings.retract_speed * delta
 		limit = minf(limit, maxf(nearest, forecast))
+	# When the orbit must retract, sweep from the last safe eye for the
+	# rest of this turn. Keep direct input for an already short arm.
+	var retracting := (limit < arm.length() or under_lintel) and _eye.origin.distance_to(pivot) >= CLOSE_DISTANCE
+	constrained_turn = turning and water_body == null and not on_camera_ramp \
+			and (not centered or constrained_turn or retracting)
+	if constrained_turn:
+		manual = Vector2.ZERO
+		steering = false
 	var returning := is_finite(clearance)
 	_update_clearance(limit, delta, steering)
 	var clear := clearance >= arm.length()

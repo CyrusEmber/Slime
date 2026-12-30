@@ -1,0 +1,74 @@
+--- a/old_runtime.gd
++++ b/old_runtime.gd
+@@ -109,7 +109,12 @@
+ 	if not Objects.lookup(actor) and not Objects.bind(actor, actor, StringName(parts[0]), parts):
+ 		push_error("Invalid actor identity: %s" % [parts])
+ 		return
+-	scheduler.attach(actor, parts, true)
++	scheduler.attach(actor, parts)
++	if actor.is_inside_tree():
++		_register_actor(actor, scheduler)
++	var on_enter := _register_actor.bind(actor, scheduler)
++	if not scheduler.tree_entered.is_connected(on_enter):
++		scheduler.tree_entered.connect(on_enter)
+ 
+ 
+ static func attach_view(logic: Objects, actor: Node3D, scheduler: Node) -> bool:
+@@ -117,12 +122,14 @@
+ 	return runtime != null and logic._attach_view(runtime.entities, actor, scheduler)
+ 
+ 
+-func register_actor(actor: Node3D, scheduler: Node) -> void:
++static func _register_actor(actor: Node3D, scheduler: Node) -> void:
++	var runtime := find(actor)
+ 	var binding: Objects = Objects.lookup(actor)
+-	if not binding or (binding.entity and entities.alive(binding.entity)):
++	if not runtime or not binding or runtime.entities.alive(binding.entity):
+ 		return
+-	binding.entity = entities.spawn({&"view": actor.get_instance_id(), &"scheduled": scheduler.get_instance_id()})
+-	var cleanup := _retire_actor.bind(actor, entities, binding.entity)
++	var store: SlimeECS = runtime.entities
++	binding.entity = store.spawn({&"view": actor.get_instance_id(), &"scheduled": scheduler.get_instance_id()})
++	var cleanup := _retire_actor.bind(actor, store, binding.entity)
+ 	actor.tree_exiting.connect(cleanup, CONNECT_ONE_SHOT)
+ 	binding.retiring.connect(cleanup, CONNECT_ONE_SHOT)
+ 
+--- a/old_lod.gd
++++ b/old_lod.gd
+@@ -4,7 +4,7 @@
+ const Selector := preload("res://scripts/ai/utility_selector.gd")
+ const GROUP := &"island_ai_lod"
+ const Schedule := preload("res://scripts/activity/schedule.gd")
+-const Runtime := preload("res://scripts/activity/runtime.gd")
++const Runtime := preload("old_runtime.gd")
+ const Queries := preload("res://scripts/activity/physics_batch.gd")
+ const DEFAULT_RATES := {"pose": Schedule.POSE, "routine": Schedule.ROUTINE}
+ const NEAR_SQ := Schedule.NEAR_SQ
+@@ -31,7 +31,6 @@
+ var _elapsed := 0.0
+ var _phase := 0
+ var _runtime: Runtime
+-var _entity_owner: Node3D
+ var _source := ""
+ var _scheduled := false
+ var _last_decision := -1
+@@ -43,8 +42,7 @@
+ 
+ 
+ ## _enter_tree reads the identity immediately when the actor is in the tree.
+-func attach(actor: Node3D, identity_parts: Array, register_entity := false) -> void:
+-	_entity_owner = actor if register_entity else null
++func attach(actor: Node3D, identity_parts: Array) -> void:
+ 	if not identity:
+ 		identity = hash(identity_parts)
+ 	actor.add_child(self)
+@@ -58,9 +56,6 @@
+ 	_elapsed = 0.0
+ 	last_tick = -1
+ 	_phase = Schedule.phase(identity if identity else hash(get_parent().name))
+-	# View-only notifiers bind to an existing entity after entering the tree.
+-	if _runtime and _entity_owner == get_parent():
+-		_runtime.register_actor(_entity_owner, self)
+ 
+ 
+ func _ready() -> void:

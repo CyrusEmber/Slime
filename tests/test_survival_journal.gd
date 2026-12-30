@@ -181,6 +181,17 @@ func _save_home() -> void:
 
 
 func _save_world() -> void:
+	var biomes: Node = journal.snapshot.world._biomes()
+	if biomes and biomes.volcano:
+		var volcano: Node = biomes.volcano
+		_check("volcano_harvest_for_save", not volcano.trees.is_empty()
+				and volcano.harvest(volcano.trees.keys().front()))
+	if biomes:
+		var normal: Node3D = bag.add_item("wood", family._den + Vector3.UP)
+		normal.freeze = true
+		var branch: RigidBody3D = bag.add_item("wood", family._den + Vector3.UP * 2)
+		branch.freeze = true
+		bag.set_branch(branch, true)
 	var weather: Node = route.get_parent().weather
 	weather.set_day_minute(721)
 	weather.change({"rain": 0.4, "cloud": 0.8})
@@ -193,8 +204,7 @@ func _save_world() -> void:
 	camp.people[0].body.health = 3.0
 	var wheat: RefCounted = family.garden.crops.plots.filter(func(p): return p.id == "wheat")[0]
 	for item in wheat.items:
-		bag.loose.erase(item)
-		item.queue_free()
+		_check("wheat_harvest", bag.consume_loose(item))
 	wheat.items.clear()
 	wheat.wait = 15.0
 	var drop: Node3D = bag.add_item("lock_token", family._den + Vector3.UP)
@@ -209,6 +219,25 @@ func _save_world() -> void:
 
 
 func _check_world(world: Dictionary) -> void:
+	var biomes: Node = journal.snapshot.world._biomes()
+	if biomes:
+		var kinds := {}
+		for row in world.loose:
+			if row.kind != "wood":
+				continue
+			var item: RigidBody3D = bag.pickup_for(bag.pickup_entity(row.object_key))
+			kinds[row.branch] = true
+			_check("wood_identity", item and item.has_meta(&"outdoor_wood") == row.branch
+					and (item.get_meta(&"kind", "") == "stick") == row.branch
+					and bag.branches.count(item) == int(row.branch))
+		_check("mixed_supply", kinds.size() == 2)
+	if biomes and biomes.volcano:
+		var volcano: Node = biomes.volcano
+		_check("volcano_restored_once", world.volcano_spent.size() == 1
+				and volcano.spent_keys() == world.volcano_spent
+				and not volcano.harvest(world.volcano_spent.keys().front()))
+	else:
+		_check("no_unowned_volcano_sites", world.volcano_spent.is_empty())
 	var weather: Node = route.get_parent().weather
 	_check("clock", is_equal_approx(weather._live_minutes, world.weather.minutes))
 	var saved := preload("res://scripts/slime_forms/saved_weather.gd")
@@ -246,7 +275,23 @@ func _check_slots() -> void:
 	var slot: RefCounted = journal.slot
 	var other := preload("res://scripts/slime_forms/survival_slot.gd").new(folder, journal.snapshot.valid, 1)
 	var data: Dictionary = journal.snapshot.capture()
+	var resource_state := data.duplicate(true)
+	resource_state.world.volcano_spent = {"site": "bad"}
+	_check("invalid volcano harvest", not journal.snapshot.valid(resource_state))
+	resource_state.world.volcano_spent = {"volcano/foreign/0/0": true}
+	_check("foreign volcano harvest", not journal.snapshot.valid(resource_state))
+	resource_state.world.erase("volcano_spent")
+	resource_state.world.erase("meadow_growth")
+	for row in resource_state.world.loose:
+		row.erase("branch")
+	_check("legacy resources", journal.snapshot.valid(resource_state))
+	resource_state.world.loose[0].branch = "invalid"
+	_check("invalid branch provenance", not journal.snapshot.valid(resource_state))
+	var duplicate_id := data.duplicate(true)
+	duplicate_id.travel_cargo[0].object_key = duplicate_id.carried[0].object_key
+	_check("duplicate_cargo_key", not journal.snapshot.valid(duplicate_id))
 	var legacy := data.duplicate(true)
+	legacy.carried[0].erase("object_key")
 	legacy.erase("world")
 	legacy.erase("saved_at")
 	legacy.erase("played")
@@ -282,6 +327,9 @@ func _resume() -> void:
 	_click("Continue")
 	_check("running", not paused and not journal.choosing)
 	_check_world(original.world)
+	var saved_loose: Dictionary = original.world.loose[0]
+	var entity: int = bag.pickup_entity(saved_loose.object_key)
+	_check("loose_identity", entity != 0 and instance_from_id(bag._entities.read(entity, &"view")) in bag.loose)
 	_check("location", route.player_state.body.body_center().is_equal_approx(route._vector(original.at)))
 	_check("pending", bag.carried[0].delivery_pending)
 	_check("growth", family.mature and family.residents.size() == 2 and family.home.adult

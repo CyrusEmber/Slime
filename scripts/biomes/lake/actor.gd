@@ -1,13 +1,18 @@
 @tool
 extends RefCounted
 
-## One simulation per individual. Targets are read-only snapshots. Only the
-## regional owner applies requests to live bodies, after all actors have stepped.
+## Live koi publish a presentation snapshot here. Standalone actors simulate
+## locally. Only the regional owner applies requests to live bodies.
+const KOI_ACTIONS := ["school", "dart", "feed", "breach", "paused", "recover"]
+const FOOD_REACH := 1.25
+const SURFACE_TOLERANCE := 0.16
 const CAPACITY_KG := 1.2
 const REACH := 3.0
 const CHARGE_S := 0.85
 const STUN_S := 0.32
 const SHELL_TOP := 0.18
+const NEST_RADIUS := 4.0
+const DECK_RADIUS := 0.49
 
 var site: Dictionary
 var species: String
@@ -29,6 +34,27 @@ var _returning := false
 var _dive_floor := 0.0
 var _speed := 0.0
 var _fed := false
+var koi_store: SlimeECS
+var koi_region := 0
+var koi_id := 0
+var koi_key: Dictionary[StringName, StringName]
+var koi_pose_pending := true
+var swan_id := 0
+var swan_motion: SwanMotion
+
+
+# Synchronous pose output shared by the swans of one region. The next
+# movement reads only the previous native row, never this scratch buffer.
+class SwanMotion:
+	var store: SlimeECS
+	var region: int
+	var query: int
+	var pose := [null, null, null]
+
+	func _init(world: SlimeECS, owner: int, writer: int) -> void:
+		store = world
+		region = owner
+		query = writer
 
 
 func _init(record: Dictionary, member := 0) -> void:
@@ -67,17 +93,34 @@ func _release() -> void:
 	rider = 0
 
 
+func owns_koi() -> bool:
+	return koi_store != null and koi_store.alive(koi_id) and koi_store.read(koi_id, &"region") == koi_region
+
+
 func interrupt() -> void:
 	events.clear()
 	_release()
 	_focus = 0
 	enabled = false
-	_speed = 0.0
+	if swan_motion:
+		var motion := swan_motion
+		if motion.store.read(swan_id, &"region", motion.query) == motion.region:
+			motion.store.write(swan_id, &"LakeMotion.speed", 0.0, motion.query)
+	else:
+		_speed = 0.0
 	_cooldown = 1.5
 	_enter("recover")
+	koi_pose_pending = true
+	if owns_koi():
+		koi_store.write(koi_id, koi_key.speed, 0.0)
+		koi_store.write(koi_id, koi_key.cooldown, 1.5)
+		koi_store.write(koi_id, koi_key.elapsed, elapsed)
+		koi_store.write(koi_id, koi_key.action, KOI_ACTIONS.find("paused"))
 
 
 func resume() -> void:
+	if not enabled and owns_koi():
+		koi_store.write(koi_id, koi_key.action, KOI_ACTIONS.find("recover"))
 	enabled = true
 
 
@@ -89,7 +132,7 @@ func present(motion: String, seconds: float) -> void:
 	phase = seconds * TAU
 
 
-func step(dt: float, targets: Array, visible: Callable, food := Vector3.INF) -> void:
+func step(dt: float, targets: Array, visible: Callable, food := Vector3.INF, live_shell := false) -> void:
 	events.clear()
 	if not enabled:
 		return
@@ -100,10 +143,12 @@ func step(dt: float, targets: Array, visible: Callable, food := Vector3.INF) -> 
 	match species:
 		"swan":
 			_swan(dt, targets)
+			if swan_motion:
+				return
 		"koi":
 			_koi(dt, targets, food)
 		"pond_turtle":
-			_turtle(dt, targets)
+			_turtle(dt, targets, live_shell)
 		"crystal_jellyfish":
 			_jelly(targets, visible)
 	var travel := pos - before
@@ -113,13 +158,23 @@ func step(dt: float, targets: Array, visible: Callable, food := Vector3.INF) -> 
 		phase = fposmod(phase + travel.length() * (10.0 if species == "koi" else 6.0), TAU)
 
 
-func _move(goal: Vector3, speed: float, dt: float) -> void:
-	_speed = move_toward(_speed, speed, dt * 6.0)
-	pos = pos.move_toward(goal, dt * _speed)
+func _move(goal: Vector3, speed: float, dt: float) -> bool:
+	if swan_motion:
+		var motion := swan_motion
+		if not motion.store.step_swan(motion.query, motion.region, swan_id, goal, speed, dt, motion.pose):
+			interrupt()
+			return false
+		pos = motion.pose[0]
+		yaw = motion.pose[1]
+		phase = motion.pose[2]
+	else:
+		_speed = move_toward(_speed, speed, dt * 6.0)
+		pos = pos.move_toward(goal, dt * _speed)
+	return true
 
 
 func _swan(dt: float, targets: Array) -> void:
-	var closest := 4.0
+	var closest := NEST_RADIUS
 	var threat := {}
 	for t in targets:
 		var d: float = t.pos.distance_to(site.landing)
@@ -133,7 +188,8 @@ func _swan(dt: float, targets: Array) -> void:
 			elapsed = 0
 		var goal: Vector3 = site.landing.move_toward(origin, clampf(closest, 0.9, 1.85))
 		goal.y = origin.y
-		_move(goal, 2.6, dt)
+		if not _move(goal, 2.6, dt):
+			return
 		if action == "warn" and elapsed >= 0.55 and closest < 2.5 and pos.distance_to(threat.pos) < 1.55:
 			_enter("peck")
 		elif action == "peck" and elapsed >= 0.14:
@@ -178,7 +234,7 @@ func _koi(dt: float, targets: Array, food: Vector3) -> void:
 			return
 		_cooldown = 1.0
 	var goal := origin
-	if food.is_finite() and food.distance_to(origin) < 1.25 and absf(food.y - site.surface) < 0.16:
+	if food.is_finite() and food.distance_to(origin) < FOOD_REACH and absf(food.y - site.surface) < SURFACE_TOLERANCE:
 		goal = food + radial * 0.42
 		goal.y = site.surface - 0.17
 		_enter("feed")
@@ -201,7 +257,13 @@ func supporting() -> bool:
 	return enabled and action in ["paddle", "crawl", "bask"]
 
 
-func _turtle(dt: float, targets: Array) -> void:
+func _on_shell(target: Dictionary) -> bool:
+	var height: float = target.bottom - pos.y - SHELL_TOP
+	return height >= -0.09 and height < 0.12 and not target.rising \
+			and (target.pos - pos).slide(Vector3.UP).length() < DECK_RADIUS
+
+
+func _turtle(dt: float, targets: Array, live_shell: bool) -> void:
 	if action == "dive":
 		pos.y = move_toward(pos.y, _dive_floor, dt * 1.1)
 		if elapsed >= 1.35:
@@ -214,7 +276,10 @@ func _turtle(dt: float, targets: Array) -> void:
 		return
 	var boarded := false
 	for t in targets:
-		if not supporting() or (rider and t.id != rider) or not t.get("on_shell", false):
+		if not supporting() or (rider and t.id != rider):
+			continue
+		var contact: bool = _on_shell(t) if live_shell else t.get("on_shell", false)
+		if not contact:
 			continue
 		if t.mass > CAPACITY_KG:
 			_release()

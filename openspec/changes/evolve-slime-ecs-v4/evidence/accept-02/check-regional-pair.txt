@@ -1,0 +1,5 @@
+Godot Engine v4.7.2.stable.mono.custom_build.ed1daf0bf (2026-08-17 01:18:38 UTC) - https://godotengine.org
+TERRAIN 2485
+SITES wet ["far", "mallard", "mud_creature", "frog", "beaver"]
+COUNT wet 29
+REG_DONE

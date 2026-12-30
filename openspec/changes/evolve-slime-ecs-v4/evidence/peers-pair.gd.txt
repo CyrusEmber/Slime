@@ -1,0 +1,102 @@
+extends "res://tools/measure_animal_groups.gd"
+## Read all direct threats before sharing warnings. Never forward a relayed alarm.
+static func _serial(animals: Dictionary, locations: Dictionary[String, Vector3],
+		center: Vector3, body: RID, delta: float) -> void:
+	var members := animals.values()
+	if members.is_empty():
+		return
+	var view := Animal.Schedule.capture(members[0].get_viewport())
+	var observers: Animal.Encounter.Observers = members[0].encounter.begin_batch() if members.size() > 1 else null
+	for animal in members:
+		animal.sense(center, locations, delta, observers)
+	for i in members.size():
+		members[i]._encounter(animals, members, delta, -2)
+	# Actions may interrupt or retire a later member. Keep the sensed roster,
+	# but read danger and publish each new position at its original turn.
+	for member in members:
+		if not is_instance_valid(member):
+			continue
+		var animal: Node3D = member
+		var id := String(animal.name)
+		if animals.get(id) != animal or animal.is_queued_for_deletion() or not animal.is_inside_tree():
+			continue
+		animal.step(delta, body, locations, view)
+		if animal.visible and not animal.is_queued_for_deletion() and animal.is_inside_tree():
+			locations[id] = animal.position
+
+
+
+func _school(host: Node3D, count: int) -> Pack:
+	var group := Pack.new()
+	var recipes := preload("res://data/world/catalog.tres").meadow_recipes()
+	var names := recipes.keys().filter(func(id):return recipes[id].has("habitat"))
+	for i in count:
+		var animal := Animal.new()
+		host.add_child(animal)
+		var angle := i*TAU/7.0 + floori(i/7.0)*0.32
+		var at := Vector3.RIGHT.rotated(Vector3.UP,angle)*(1.1+floori(i/7.0)*0.85)
+		var kind: String = names[i%7]
+		var suffix := "" if i<7 else "_"+str(floori(i/7.0))
+		animal.settle(kind,recipes,at,10.0,group.ground)
+		animal.name=kind+suffix
+		if animal._predator_id in names:
+			animal._predator_id += suffix
+		group.animals[kind+suffix]=animal
+		group.locations[kind+suffix]=at
+	for id in group.animals:
+		var current: Animal = group.animals[id]
+		for other in group.animals:
+			if id != other:
+				current._clearance[other] = current._radius + group.animals[other]._radius
+	return group
+
+func _match(a: Pack,b: Pack)->bool:
+	if not a.matches(b):
+		return false
+	for key in a.animals:
+		var x: Animal = a.animals[key]
+		var y: Animal = b.animals[key]
+		if x._social!=y._social or x._friend!=y._friend or x._signal!=y._signal or x._cooldown!=y._cooldown:
+			return false
+	return true
+
+func _run() -> void:
+	seed(2485)
+	if not Animal.Queries.native or not Animal.Queries.native.has_method(&"nearest_peers"):
+		quit(1)
+		return
+	for count in [3,7,28,56]:
+		var host := Node3D.new()
+		root.add_child(host)
+		var owners := []
+		for side in 2:
+			var group := Node3D.new()
+			host.add_child(group)
+			owners.append(_school(group,count))
+		var tick := 0
+		for pair in ROUNDS + 2:
+			var order := "ABBA" if pair%2==0 else "BAAB"
+			var sums := [0,0]
+			for first in order:
+				for step in BLOCK:
+					await physics_frame
+					var player := Vector3.ZERO if tick % 96 < 48 else Vector3.RIGHT*14.0
+					for index in ([0,1] if first=="A" else [1,0]):
+						var pack: Pack = owners[index]
+						pack.blocked = tick%32<6
+						var start := Time.get_ticks_usec()
+						if index:
+							Animal.step_group(pack.animals,pack.locations,player,RID(),STEP)
+						else:
+							_serial(pack.animals,pack.locations,player,RID(),STEP)
+						sums[index] += Time.get_ticks_usec()-start
+					if not _match(owners[0],owners[1]):
+						push_error("Divergence "+str([count,tick]))
+						quit(1)
+						return
+					tick+=1
+			if pair>=2:
+				print("PEERS ",count," ",order," ",sums)
+		host.free()
+	print("PASS_PEERS=true")
+	quit()

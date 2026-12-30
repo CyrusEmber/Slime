@@ -69,6 +69,7 @@ class FloatRest:
 ## standalone object or an older adapter always takes the individual path.
 class PickupBatch:
 	const NEAR_SQ := 24.0 * 24.0
+	var player_distance_sq := NEAR_SQ
 	var source: Node
 	var available := false
 	var distance_sq := INF
@@ -86,7 +87,7 @@ class PickupBatch:
 		return source == sea and available
 
 	func remote(point: Vector3) -> bool:
-		return eye.distance_squared_to(point) >= distance_sq and player.distance_squared_to(point) >= NEAR_SQ
+		return eye.distance_squared_to(point) >= distance_sq and player.distance_squared_to(point) >= player_distance_sq
 
 
 ## A rest decision is made by the original water path. This shortlist only
@@ -109,7 +110,7 @@ class DryPickups:
 				view = PickupBatch.new()
 				if view.accepts(host) and is_finite(view.distance_sq) and is_finite(view.upper):
 					return Queries.native.active_indices(items, samples, view.eye, view.distance_sq,
-							view.player, PickupBatch.NEAR_SQ, view.upper)
+							view.player, view.player_distance_sq, view.upper)
 		var indices := Queries.mobile_indices(items)
 		if indices.size() >= 6 and not view:
 			view = PickupBatch.new()

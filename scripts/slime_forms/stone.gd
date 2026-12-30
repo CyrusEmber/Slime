@@ -11,6 +11,7 @@ const RockSurface := preload("res://scripts/slime_forms/rock_surface.gd")
 const MIN_SUPPORT_NORMAL_Y := 0.55
 const MIN_IMPACT_SPEED := 0.2
 
+var motion_input := preload("res://scripts/slime/motion_input.gd").new()
 var _collider: CollisionShape3D
 var _control: Dictionary
 var ground_motion: Dictionary
@@ -55,8 +56,8 @@ func _physics_process(delta: float) -> void:
 	_underwater = _buoyancy != null and _buoyancy.step(delta)
 	if not body_is_grounded():
 		return
-	var jump_pressed := Input.is_action_just_pressed("jump")
-	if jump_pressed and not _underwater and float(_control.jump_speed_mps) > 0.0:
+	motion_input.sample(self, true)
+	if motion_input.jump_pressed and not _underwater and float(_control.jump_speed_mps) > 0.0:
 		apply_central_impulse(Vector3.UP * float(_control.jump_speed_mps) * _dry_mass)
 		_jump_sound.play()
 		_jump_audio.play(_jump_sound, true, _support_point, support_surface(), 1.0, self)
@@ -234,25 +235,18 @@ func _configure_buoyancy() -> void:
 
 
 func _roll(delta: float, underwater: bool) -> void:
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	if get_tree().get_first_node_in_group("crest_helm"):
-		input = Vector2.ZERO
 	var tangent_velocity := linear_velocity.slide(_support_normal)
 	var braking := float(_control.braking_mps2) * delta
 	var steering_rate := float(_control.steering_mps2)
 	if not underwater:
 		braking *= ground_motion.brake
 		steering_rate *= ground_motion.turn
-	if input.is_zero_approx():
+	if motion_input.strength == 0.0:
 		apply_central_impulse(-tangent_velocity.limit_length(braking) * _dry_mass)
 		return
 
-	var direction := Vector3(input.x, 0.0, input.y)
-	var camera := get_viewport().get_camera_3d()
-	if camera != null and camera.has_method("movement_basis"):
-		direction = camera.movement_basis() * direction
-	direction = direction.slide(_support_normal).normalized()
-	var speed := float(_control.speed_mps) * input.length()
+	var direction := motion_input.direction.slide(_support_normal).normalized()
+	var speed := float(_control.speed_mps) * motion_input.strength
 	var acceleration := float(_control.acceleration_mps2)
 	if underwater:
 		speed *= float(_control.underwater_speed_ratio)

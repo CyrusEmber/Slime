@@ -42,6 +42,7 @@ func _run() -> void:
 	var surfaces: RefCounted = weather.surfaces
 	var sand: ShaderMaterial = island._material_library.get_material("islet_sand")
 	_check("first_draw", is_equal_approx(sand.get_shader_parameter("weather_history").x, 0.7))
+	_biome_variants(island, surfaces)
 	session.set_wetness(0.0)
 	_check("manual_reset", is_zero_approx(sand.get_shader_parameter("weather_history").x))
 	_vegetation_variants(surfaces)
@@ -159,6 +160,57 @@ func _run() -> void:
 	quit(1 if failed else 0)
 
 
+func _biome_variants(island: Node, surfaces: Surfaces) -> void:
+	var sample: Surfaces.Ground = surfaces.fixed.outpost_wood
+	var used := {}
+	var count := 0
+	var valid := true
+	var leaves := false
+	for part in island.get_node("Valley/Biomes").find_children("*", "MeshInstance3D", true, false):
+		var surface := part.material_override as ShaderMaterial
+		if not surface or not sample.variants.values().has(surface):
+			continue
+		count += 1
+		used[surface] = true
+		leaves = leaves or surface.shader == preload("res://assets/models/biomes/forest/leaves.gdshader")
+		valid = valid and surface.get_shader_parameter("weather_history") == sample.last \
+				and surface.get_shader_parameter("weather_shelter") != null
+	_check("biome_shared_history", leaves and valid and count > used.size())
+	var snow: Node3D = island.valley_region.biomes.snow
+	var tracks: MultiMeshInstance3D = snow.tracks
+	var hoof := tracks.material_override as ShaderMaterial
+	var moving := surfaces.moving.size()
+	preload("res://scripts/environment/survival_finish.gd").mark_batch(snow)
+	_check("hoof_batch_shared_history", hoof != null and tracks.multimesh.instance_count > 80
+			and sample.variants.values().has(hoof) and hoof.get_shader_parameter("weather_history") == sample.last
+			and tracks.material_override == hoof and surfaces.moving.size() == moving
+			and not surfaces.moving.has(tracks.get_instance_id()))
+	var wetland: Node = island.valley_region.biomes.wetland
+	var mud: ShaderMaterial
+	for cycle in 2:
+		if not wetland.coat():
+			_check("mud_attached", false)
+			break
+		var pieces := wetland.coating.find_children("*", "MeshInstance3D", true, false) as Array
+		if cycle == 0 and not pieces.is_empty():
+			mud = pieces.front().material_override as ShaderMaterial
+		_check("mud_shared_after_wash", mud != null and not pieces.is_empty()
+				and pieces.all(func(piece): return piece.material_override == mud)
+				and mud.get_shader_parameter("weather_history") == sample.last)
+		wetland.wash()
+	var late := MeshInstance3D.new()
+	var source := StandardMaterial3D.new()
+	source.roughness = 0.383
+	late.mesh = BoxMesh.new()
+	late.mesh.material = source
+	island.add_child(late)
+	preload("res://scripts/environment/survival_finish.gd").mark_batch(late)
+	var surface := late.material_override as ShaderMaterial
+	_check("late_variant", surface != null and surface.get_shader_parameter("weather_history") == sample.last
+			and not surfaces.moving.has(late.get_instance_id()))
+	late.free()
+
+
 # Test-only sweep. New standalone props must not depend on having a known parent
 # or registering with the weather service to be checked.
 func _world_coverage(island: Node) -> void:
@@ -186,7 +238,7 @@ func _world_coverage(island: Node) -> void:
 			if mat is ShaderMaterial and mat.get_shader_parameter("snow_retention") != null:
 				continue
 			var path := str(island.get_path_to(node))
-			if not _special_pass(path, mat):
+			if not _special_pass(path, mat) and not _air_flame(node, mat):
 				missing.append(path + "#" + str(slot))
 	_check("standalone_missing_detected", missing.has("UnregisteredSurface#0"))
 	missing.erase("UnregisteredSurface#0")
@@ -194,6 +246,11 @@ func _world_coverage(island: Node) -> void:
 	if not missing.is_empty():
 		push_error("Missing weather materials: " + ", ".join(missing.slice(0, 24)))
 	_check("world_weather", missing.is_empty())
+
+
+func _air_flame(node: GeometryInstance3D, mat: Material) -> bool:
+	return mat is ShaderMaterial and mat.shader == preload("res://assets/shaders/hearth_fire.gdshader") \
+			and node.is_in_group(preload("res://scripts/environment/optical_layers.gd").AIR_GROUP)
 
 
 func _special_pass(path: String, mat: Material) -> bool:
@@ -239,7 +296,7 @@ func _inventory_weather(island: Node, under: Vector3, outside: Vector3) -> void:
 	samples._update_moving({}, 0.0, Surfaces.Settled.DRY)
 	var intact := true
 	for i in 3:
-		bag.loose.erase(item)
+		_check("weather_hold", bag.hold_loose(item, self))
 		bag._pack(item)
 		var frozen := receiver.save()
 		samples.inspect("wetness", 0.7)
@@ -247,10 +304,10 @@ func _inventory_weather(island: Node, under: Vector3, outside: Vector3) -> void:
 		samples.publish()
 		intact = intact and samples.moving.size() == count and not samples.sample_exposure().has(key) \
 				and not samples.snapshot().moving.has(key) and receiver.save() == frozen
-		bag._release(item, under, Vector3.ZERO)
+		_check("weather_drop", bag.drop_held(item, self, under))
 		intact = intact and samples.moving.get(key) == receiver and not receiver.exposed
 	_check("packed_weather_paused_and_resumed", intact)
-	bag.loose.erase(item)
+	_check("withdraw_weather_item", bag.hold_loose(item, self))
 	item.free()
 	var restored: Node3D = bag.restore_item({"kind": "berry", "pending": false}, false)
 	var saved_id := restored.get_instance_id()
@@ -281,6 +338,8 @@ func _survival_coverage(island: Node, outside: Vector3) -> void:
 			for slot in mesh.mesh.get_surface_count():
 				var surface := mesh.get_active_material(slot)
 				if surface is StandardMaterial3D and not Surfaces._opaque(surface):
+					continue
+				if _air_flame(mesh, surface):
 					continue
 				checked += 1
 				if not surface is ShaderMaterial or not surface.get_shader_parameter("snow_retention") \
@@ -322,7 +381,7 @@ func _survival_coverage(island: Node, outside: Vector3) -> void:
 			light.clear(view)
 			local.advance({"rain": 0.0, "snow": 0.0, "temperature": 5.0}, 0.5)
 			ok = ok and local.wet > 0.0 and local.snow < local.retention
-		bag.loose.erase(item)
+		_check("withdraw_weather_" + kind, bag.hold_loose(item, self))
 		item.free()
 		_check("pickup_weather_" + kind, ok and not samples.moving.has(key))
 

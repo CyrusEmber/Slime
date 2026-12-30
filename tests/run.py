@@ -53,12 +53,12 @@ PLAY_TIME = re.compile(rb"^PLAY_TIME ticks=(\d+) active_us=(\d+) free_us=(\d+)\r
 PHYSICS_CASES = {
     "bounce", "box_interaction", "camera", "camera_shake", "hit_feedback",
     "kingdom_stairs", "landing", "movement", "phase_one_stone_visual", "phase_one_water", "phase_two_kiln", "push",
-    "slime_forces", "volume_jump", "volume_motion", "water_entry", "world_surface",
+    "resident_life", "slime_forces", "volume_jump", "volume_motion", "water_entry", "world_surface",
 }
 # These scenes need their own process but can advance one physics tick per frame.
 FIXED_STANDALONE = {
     "activity_journey", "actor_lod", "buoyancy", "chapel",
-    "depths_encounters", "floater_sleep",
+    "colony_control", "colony_crowd", "depths_encounters", "floater_sleep",
     "head_contact", "head_play", "island_cycle", "islet",
     "kingdom_ember_block", "kingdom_ember_capture",
     "phase_one_camera", "phase_one_lake", "phase_one_mobility", "phase_one_resources", "phase_one_rock",

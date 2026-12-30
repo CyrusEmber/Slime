@@ -82,6 +82,9 @@ changes = [
      "\t\t_delete_stream_playback_list_node(playback);\n"
      "\t}\n"
      "\tplayback_list.maybe_cleanup();\n\n"),
+    (space.with_suffix(".h"), "class JoltArea3D;", include("cage_template.h", space.parent) + "\n\n"),
+    (space.with_suffix(".h"), "\tMutex pending_objects_mutex;",
+     "\tfriend class JoltSoftBody3D;\n\tSlimeCageTemplate slime_cage_template;\n"),
     (space.with_suffix(".h"), "float last_step = 0.0f;", "uint64_t slime_update_ns = 0;\n\t"),
     (space.with_suffix(".h"), "float get_last_step() const",
      "uint64_t get_slime_update_ns() const { return slime_update_ns; }\n\t"),

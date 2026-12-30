@@ -37,6 +37,7 @@ var brain: BTPlayer
 var lod := preload("res://scripts/ai/actor_lod.gd").new()
 var ai: Selector
 var locomotion := Motion.new()
+var motor: RefCounted
 var _grounded_step := false
 var ground_y := -INF
 var encounter := Encounter.new()
@@ -52,7 +53,8 @@ var _greeting_hop := 0.0
 
 
 func setup(center: Vector3, initial: float, index: int, grown: float) -> void:
-	lod.attach(self, ["companion", index])
+	preload("res://scripts/activity/runtime.gd").attach_actor(
+			self, lod, ["companion", index], &"companion")
 	encounter.attach(self, Encounter.Kind.SLIME, 0.0)
 	add_to_group(&"surface_walkers")
 	_newborn = initial
@@ -120,6 +122,18 @@ func surface_contacts(field: Node) -> void:
 	var planted := absf(bottom.y - ground_y) <= CONTACT_SLOP
 	# Keep tracking a lifted foot so landing is a single new contact.
 	field.stamp(bottom, _body.global_basis.x.length() * 1.55, 1.0 if planted else 0.0, field.Shape.SLIME)
+
+
+## Advance before diner selection, independent of decision and pose rates.
+func advance_hunger(delta: float) -> void:
+	chewing = maxf(0.0, chewing - delta)
+	satiety = maxf(0.0, satiety - delta)
+
+
+func finish_bite(more: bool) -> void:
+	chewing = 0.18 if more else 0.72
+	if not more:
+		satiety = 10.0
 
 
 func grow(amount: float) -> void:

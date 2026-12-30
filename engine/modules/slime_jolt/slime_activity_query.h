@@ -22,12 +22,14 @@ protected:
 	static void _bind_methods();
 
 public:
+	bool overlaps_clearance(Vector3 at, Vector3 current, bool allow_exit, const Dictionary &locations, const Dictionary &clearance) const;
 	Vector4i actor_step(Node3D *actor, Object *view, Vector3 player, bool urgent, int mode,
 			double near_sq, double far_sq, const Dictionary &profile, int64_t added_draw, int64_t last_tick,
 			int64_t last_decision, int phase, int previous, int previous_visual) const;
-	int nearby_pickup(PhysicsDirectSpaceState3D *space, const Array &loose, const Array &items,
-			const PackedInt32Array &indices, const PackedFloat64Array &distances, const Array &kinds,
+	Vector2i ordered_pickup(PhysicsDirectSpaceState3D *space, const Dictionary &loose_order, const Array &items,
+			const PackedInt32Array &indices, const PackedFloat64Array &distances,
 			Vector3 center, double limit, uint32_t mask, RID exclude) const;
+	Vector3i ordered_food(Node3D *owner, Object *index, Vector3 center, double radius, bool local, Array output) const;
 	void pickup_step(const Array &items, const PackedInt32Array &indices, Object *view,
 			double delta, const Callable &special) const;
 	Transform3D gait_step(Object *owner, double delta, Vector3 previous, Vector3 at, double facing, double turn,
@@ -37,6 +39,7 @@ public:
 	Array weather_active(const Array &receivers, Object *exposure, double water_level, int goal, bool contact) const;
 	PackedFloat64Array weather_deposit(const Dictionary &air, double dt, bool exposed, double wet, double snow, double liquid_only, double absorbed, double retention, double dry_rate, double capacity, bool slides_off) const;
 	PackedFloat64Array animal_steer(Vector3 offset, double heading, double speed, double turn_speed, double pace, double acceleration, double turn_rate, double delta, double ramp) const;
+	bool pickup_hulls(RigidBody3D *body, Transform3D pose, Vector3 size, const Array &inputs, int base, const Dictionary &requests, Dictionary hulls) const;
 	Array pickup_probes(RigidBody3D *body, Transform3D pose, Vector3 dims, const PackedVector3Array &offsets, const PackedFloat64Array &shares, const Dictionary &requests, const Dictionary &samples, const Dictionary &settings, double level, double gravity, double mass_scale, double area_scale) const;
 	Dictionary first_hit(PhysicsDirectSpaceState3D *p_space, const PackedVector3Array &p_segments, uint32_t p_mask, const TypedArray<RID> &p_exclude);
 	PackedFloat64Array arm_limits(PhysicsDirectSpaceState3D *p_space, const Ref<PhysicsRayQueryParameters3D> &p_ray, const Ref<PhysicsShapeQueryParameters3D> &p_probe, const PackedVector3Array &p_arms, double p_margin);

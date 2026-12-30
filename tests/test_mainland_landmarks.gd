@@ -31,15 +31,86 @@ func _run() -> void:
 		_check_opening(world, layer)
 		_check_roofs(plan)
 		_check(not island.valley_region.has_node("ForkGuide"), "no sign at the cave exit")
-		await _response(world, layer)
-		for site in land.lots:
-			if site.kind != "cave":
-				await _threshold(site)
+		if "--highlands" in OS.get_cmdline_user_args():
+			await _highlands(world)
+		else:
+			await _response(world, layer)
+			for site in land.lots:
+				if site.kind != "cave":
+					await _threshold(site)
 	unload_current_scene()
 	for tick in 5:
 		await process_frame
 	print("PASS_MAINLAND_LANDMARKS=", passed)
 	quit(0 if passed else 1)
+
+
+func _highlands(world: Rules.Valley) -> void:
+	var regions = island.valley_region.biomes
+	if not regions.snow or not regions.volcano:
+		_check(false, "missing mainland highlands %s" % regions.highland_omissions)
+		return
+	var routes: Dictionary = world.field.alpine.routes
+	var plan: Dictionary = regions.volcano.plan
+	var space := island.get_world_3d().direct_space_state
+	_check(regions.snow.actors.has("snowball_spirit"), "snow chute has a safe runout")
+	var roost := false
+	for site in plan.sites:
+		if site.species == "cave_bat":
+			var top: Vector3 = site.transform.origin
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+					top + Vector3.DOWN, top + Vector3.UP, PhysicsLayers.WORLD))
+			roost = not hit.is_empty() and hit.position.distance_to(top) < 0.03
+	_check(roost, "physical ceiling at bat anchor")
+	for points in [routes.ascent, routes.bypass, routes.chute, plan.route]:
+		for sample in points:
+			var p: Vector3 = sample.at if sample is Dictionary else sample
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+					p + Vector3.UP, p + Vector3.DOWN, PhysicsLayers.WORLD))
+			if hit.is_empty() or hit.position.distance_to(p) > 0.04:
+				_check(false, "terrain contact mismatch at %s, got %s" % [p, hit.get("position")])
+				return
+	print("GROUND_HIGHLANDS ", world.terrain_seed, " snow=", routes.ascent.size(), " volcano=", plan.route.size())
+	var climb: Array = routes.ascent.map(func(s): return s.at)
+	var descent: Array = routes.bypass.map(func(s): return s.at)
+	descent.reverse()
+	await _walk_highland(climb, descent, "snow")
+	await _walk_highland(plan.route, plan.return_route, "volcano")
+
+
+func _walk_highland(outward: Array, back: Array, label: String) -> void:
+	frame = Transform3D.IDENTITY
+	var start: Vector3 = outward.front()
+	var foot := start + Vector3.FORWARD * 74
+	foot.y = island.height_at(foot.x, foot.z)
+	island.course.player_state.spawn("primitive", foot + Vector3.UP * 0.84)
+	body = island.course.player_state.body
+	island.camera.arrive(foot, start)
+	for tick in 32:
+		await physics_frame
+	var waypoints := [start]
+	for lane in [outward, back]:
+		for i in range(1, lane.size() - 1):
+			var step: Vector3 = lane[i] - lane[i - 1]
+			var next: Vector3 = lane[i + 1] - lane[i]
+			if step.x != next.x or step.z != next.z:
+				waypoints.append(lane[i])
+		waypoints.append(lane.back())
+	waypoints.append(foot)
+	var previous := foot
+	for p: Vector3 in waypoints:
+		# Keep each goal within the existing walking helper's step budget.
+		# Only the initial spawn sets a position. All later motion uses input.
+		var count := ceili(previous.distance_to(p) / 10.0)
+		for i in range(1, count + 1):
+			var goal := previous.lerp(p, float(i) / count)
+			if not await _walk(Vector2(goal.x, goal.z)):
+				_check(false, label + " interrupted before " + str(goal))
+				return
+		_check(absf(body.body_center().y - p.y) < 1.5, label + " follows the terrain")
+		previous = p
+		print("WALK_STEP ", label, " ", _local())
+	print("WALK_HIGHLANDS ", label, " returned to ", _local())
 
 
 func _check_opening(world: RefCounted, layer: Node3D) -> void:
