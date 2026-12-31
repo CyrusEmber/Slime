@@ -13,8 +13,11 @@ signal spawned(center: Vector3)
 const Objects := preload("res://scripts/world/world_object.gd")
 const Runtime := preload("res://scripts/activity/runtime.gd")
 const Profiles := preload("res://scripts/slime_forms/profile.gd")
+const EditorDraft := preload("res://scripts/slime_forms/slime_editor_draft.gd")
 ## Keep a finite physics body at the end of the health bar.
 const MIN_BODY_RATIO := 0.05
+const EYE_MIN := Vector2(-0.12, -0.09)
+const EYE_MAX := Vector2(0.15, 0.24)
 const GRASS_SAMPLES := [&"grass_contact", &"grass_trail_1", &"grass_trail_2", &"grass_trail_3"]
 const BodyScripts := {
 	"soft": "res://scripts/slime_forms/water.gd",
@@ -68,7 +71,28 @@ var water_learned: bool:
 var water_pulse := 0.0
 var _bag: Node3D
 var station: Node3D
+var eye_offset := Vector2.ZERO
 var _committing := false
+
+
+## Commit only confirmed station edits. The editor never writes appearance directly.
+func commit_editor_draft(body_candidate: Node3D, draft: RefCounted) -> String:
+	if not draft is EditorDraft:
+		return "Invalid editor draft"
+	if _committing or get_tree().paused or not station or not station.can_confirm():
+		return "Return to the form station"
+	if form_id != "primitive" or body_candidate != body or not is_instance_valid(body):
+		return "Body changed. Reopen the editor."
+	if draft.body_instance_id != body.get_instance_id() or draft.body_generation != action_epoch:
+		return "Body changed. Reopen the editor."
+	if draft.entity != entity or entity == 0 or _entities == null or not _entities.alive(entity):
+		return "Body identity changed. Reopen the editor."
+	var value: Vector2 = draft.eye_offset
+	if value.x < EYE_MIN.x or value.y < EYE_MIN.y or value.x > EYE_MAX.x or value.y > EYE_MAX.y:
+		return "Eye placement is outside the editing range"
+	eye_offset = value
+	body.body_surface_material().set_shader_parameter("eye_offset", eye_offset)
+	return ""
 
 
 func accepts_actions() -> bool:
@@ -380,6 +404,8 @@ func _commit(id: String, center: Vector3, velocity: Vector3, ratio: float,
 	volume_ratio = ratio
 	_bind_body()
 	add_child(body)
+	if id == "primitive":
+		body.body_surface_material().set_shader_parameter("eye_offset", eye_offset)
 	if id == "fire":
 		body.get_node("Flames").intensity = burn_intensity
 	body.set_cargo_load(_cargo_mass_kg)

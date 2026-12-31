@@ -4,8 +4,7 @@ signal landed(impact_speed_mps: float)
 
 const Preset := preload("res://scripts/gen/preset.gd")
 const Sounds := preload("res://data/GameAudio.tres")
-static var _rest_points := PackedVector3Array()
-static var _cells := PackedInt32Array()
+const PlayerVolume := preload("res://scripts/slime_forms/player_volume.gd")
 
 var _slime: SoftBody3D
 var _jump_audio: RefCounted
@@ -286,12 +285,5 @@ static func _radius(profile: Dictionary, volume_ratio: float) -> float:
 
 
 static func _set_volume(cage: SoftBody3D, radius: float) -> bool:
-	if _cells.is_empty():
-		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/player_tets.json"))
-		_rest_points = PackedFloat32Array(data.points).to_byte_array().to_vector3_array()
-		_cells = PackedInt32Array(data.cells)
-	var scale_factor := radius * 2.0
-	var points := _rest_points
-	if not is_equal_approx(scale_factor, 1.0):
-		points = Transform3D(Basis.from_scale(Vector3.ONE * scale_factor), Vector3.ZERO) * points
-	return cage.set_tetrahedra(points, _cells)
+	var volume := PlayerVolume.new(radius)
+	return cage.set_tetrahedra(volume.points, volume.cells)

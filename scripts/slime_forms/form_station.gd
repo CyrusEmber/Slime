@@ -10,6 +10,7 @@ var menu := Menu.new()
 var _family: Node3D
 var _player: Node3D
 var _ring: MeshInstance3D
+var _core: MeshInstance3D
 var _marker := preload("res://scripts/ui/overhead_text.gd").new()
 
 
@@ -38,7 +39,7 @@ func setup(family: Node3D) -> void:
 	var core := SphereMesh.new()
 	core.radius = 0.17
 	core.height = 0.34
-	_part(core, 0.69, Color(palette.fire_inner))
+	_core = _part(core, 0.69, Color(palette.fire_inner))
 	_marker.text = "Form station"
 	_marker.position.y = 1.39
 	_marker.pixel_size = 0.003
@@ -60,6 +61,14 @@ func _part(mesh: PrimitiveMesh, height: float, tint: Color) -> MeshInstance3D:
 	return part
 
 
+func show_editor(radius: float, chamber := false) -> void:
+	var active := radius > 0.0
+	_core.visible = not active
+	_ring.visible = not chamber
+	_ring.scale = Vector3.ONE * (radius * 1.30 / 0.45 if active else 1.0)
+	_marker.visible = not active
+
+
 func nearby() -> bool:
 	return not _family.preview and _player.body.body_center().distance_to(
 			global_position + REACH_POINT) <= rules.reach_m
@@ -71,6 +80,8 @@ func can_confirm() -> bool:
 
 func interact() -> bool:
 	if menu.visible:
+		if menu.editor.visible:
+			return true
 		if menu.selected.is_empty():
 			menu.close_game_menu()
 			Sounds.play_ui(self, "ui_close")

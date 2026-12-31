@@ -73,6 +73,7 @@ func capture() -> Dictionary:
 		"form": player.form_id, "volume": player.volume_ratio, "at": _point(player.body.body_center()),
 		"world": world.capture(),
 		"learned": player.learned_forms.duplicate(),
+		"eyes": [player.eye_offset.x, player.eye_offset.y],
 		"water": player.water_learned, "amount": player.water_amount, "gel": player.gel_time_left,
 		"minute": floori(course.get_parent().weather.hour() * 60.0) % 1440,
 		"carried": _items(bag.carried), "space": _items(bag.space_bag), "layout": layout,
@@ -137,6 +138,15 @@ func _valid_facility(row: Variant, sac: bool, dish: bool, bed: bool) -> bool:
 
 
 func valid(data: Dictionary) -> bool:
+	if data.has("eyes"):
+		var eyes: Variant = data.eyes
+		if not eyes is Array or eyes.size() != 2:
+			return false
+		for axis in 2:
+			var value: Variant = eyes[axis]
+			if not (value is float or value is int) or not is_finite(value) \
+					or value < player.EYE_MIN[axis] or value > player.EYE_MAX[axis]:
+				return false
 	if data.has("first_fire"):
 		if not data.first_fire is Dictionary:
 			return false
@@ -277,6 +287,8 @@ func restore(data: Dictionary) -> void:
 	player.learned_forms.assign(data.get("learned", []))
 	player.water_learned = data.water
 	player.volume_ratio = data.volume
+	var eyes: Array = data.get("eyes", [0, 0])
+	player.eye_offset = Vector2(eyes[0], eyes[1])
 	player.spawn(data.form, course._vector(data.at))
 	player.water_amount = data.amount
 	player.gel_time_left = data.gel

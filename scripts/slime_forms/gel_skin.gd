@@ -1,6 +1,7 @@
 extends MeshInstance3D
 ## GPU boundary attachment from engine/gpu_skin.gd. The player's visual OBJ
 ## shares the rest surface, so each UV copy has one exact particle support.
+const Experiment := preload("res://scripts/slime_forms/chamber_tentacle.gd")
 const SKIN := preload("res://assets/models/slime_soft.obj")
 const BODY := preload("res://assets/shaders/slime_jelly_body.gdshader")
 const REFLECTIVE := preload("res://assets/shaders/slime_jelly_water.gdshader")
@@ -26,6 +27,13 @@ class Binding:
 
 
 static var _recent: WeakRef
+var station_center := Vector3.INF
+var chamber: RefCounted:
+	set(value):
+		if chamber is Experiment or value is Experiment:
+			_bind_preview(value)
+		chamber = value
+		material_override.set_shader_parameter("chamber_view", chamber != null)
 var _binding: Binding
 var _body: SoftBody3D
 var _positions: Image
@@ -141,12 +149,50 @@ static func _adjacency(count: int, indices: PackedInt32Array) -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 
+func rest_surface() -> Array:
+	# The live mesh may already contain world positions by the time the station opens.
+	var surface := []
+	surface.resize(Mesh.ARRAY_MAX)
+	surface[Mesh.ARRAY_VERTEX] = _binding.directions
+	surface[Mesh.ARRAY_INDEX] = _binding.indices
+	return surface
+
+
+func _bind_preview(value: RefCounted) -> void:
+	var count := _binding.directions.size()
+	var faces := _binding.adjacency
+	mesh = _binding.mesh
+	if value is Experiment:
+		var visual := []
+		visual.resize(Mesh.ARRAY_MAX)
+		visual[Mesh.ARRAY_VERTEX] = value._rest
+		visual[Mesh.ARRAY_INDEX] = value._triangles
+		count = value.points.size()
+		faces = _adjacency(count, value._triangles)
+		var colors := PackedColorArray()
+		for p: Vector3 in value._rest:
+			var tissue: bool = p.y > 1 and p.x * value.side >= value.cut and value.dna.fraction > 0
+			colors.append(Color(1 if tissue else 0, 0, 0))
+		visual[Mesh.ARRAY_COLOR] = colors
+		mesh = _bound_mesh(visual, PackedFloat32Array(range(count)))
+	_positions = Image.create(count, 1, false, Image.FORMAT_RGBF)
+	if value:
+		value.write_positions(_positions)
+	else:
+		_body.write_skin_positions(_positions)
+	_stream = ImageTexture.create_from_image(_positions)
+	material_override.set_shader_parameter("cage_positions", _stream)
+	material_override.set_shader_parameter("cage_faces", faces)
+
+
 func _process(_delta: float) -> void:
 	if not _body or not _body._initialized:
 		return
 	# Read the completed Jolt step, after physics_frame and before drawing.
 	var bounds: AABB
-	if _batch_surface:
+	if chamber:
+		bounds = chamber.write_positions(_positions)
+	elif _batch_surface:
 		bounds = _body.write_skin_positions(_positions)
 	else:
 		bounds = AABB(_body.get_point_transform(0), Vector3.ZERO)
@@ -154,7 +200,17 @@ func _process(_delta: float) -> void:
 			var p := _body.get_point_transform(i)
 			bounds = bounds.expand(p)
 			_positions.set_pixel(i, 0, Color(p.x, p.y, p.z))
+	# Only the streamed copy moves into the station. Keep the Jolt points in world space.
+	if station_center.is_finite() and not chamber:
+		var offset := station_center - bounds.get_center()
+		bounds.position += offset
+		for i in _positions.get_width():
+			var pixel := _positions.get_pixel(i, 0)
+			_positions.set_pixel(i, 0, Color(pixel.r + offset.x, pixel.g + offset.y, pixel.b + offset.z))
 	_set_bounds(bounds, material_override as ShaderMaterial)
+	if chamber is Experiment:
+		material_override.set_shader_parameter("face_center", chamber.origin + chamber.offset * chamber.radius)
+		material_override.set_shader_parameter("face_extent", Vector3.ONE * chamber.radius)
 	_stream.update(_positions)
 
 
@@ -162,4 +218,5 @@ func _set_bounds(bounds: AABB, material: ShaderMaterial) -> void:
 	custom_aabb = bounds.grow(0.02)
 	material.set_shader_parameter("face_center", bounds.get_center())
 	material.set_shader_parameter("face_extent", bounds.size * 0.5)
-	material.set_shader_parameter("face_forward", Vector2(sin(_body.face_yaw), cos(_body.face_yaw)))
+	var yaw: float = 0.0 if station_center.is_finite() else _body.face_yaw
+	material.set_shader_parameter("face_forward", Vector2(sin(yaw), cos(yaw)))

@@ -23,6 +23,9 @@ var _leave: Label
 var _view := Preview.new()
 var _error := ""
 var _error_time := 0.0
+var editor := preload("res://scripts/slime_forms/face_editor.gd").new()
+var _edit := Button.new()
+var _forms := Control.new()
 
 
 func setup(player: Node3D, bag: Node3D) -> void:
@@ -32,19 +35,29 @@ func setup(player: Node3D, bag: Node3D) -> void:
 	_player.form_changed.connect(_body_changed)
 	layer = 8
 	hide()
+	add_child(_forms)
+	add_child(editor)
+	editor.setup(player)
 	var shade := ColorRect.new()
 	shade.color = UI.SHADE
 	shade.size = DESIGN * 4
 	shade.position = -DESIGN * 1.5
-	add_child(shade)
+	_forms.add_child(shade)
 	var panel := Panel.new()
 	panel.add_theme_stylebox_override("panel", UI.frame(0, 0))
 	panel.position = Vector2(246, 140)
 	panel.size = Vector2(788, 440)
-	add_child(panel)
+	_forms.add_child(panel)
 	var heading := _label(panel, Rect2(32, 15, 510, 46), 26, PAPER)
 	heading.text = "Form station"
 	UI.title(heading, 28)
+	_edit.text = "Edit slime"
+	_edit.theme = UI.build(18)
+	_edit.position = Vector2(404, 15)
+	_edit.size = Vector2(198, 44)
+	_edit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_edit.pressed.connect(_edit_face)
+	panel.add_child(_edit)
 	_leave = _label(panel, Rect2(620, 15, 136, 44), 18, MUTED)
 	_leave.text = "Leave"
 	_hover(_leave, "")
@@ -74,6 +87,7 @@ func _layout() -> void:
 	var size := get_viewport().get_visible_rect().size
 	scale = Vector2.ONE * minf(size.x / DESIGN.x, size.y / DESIGN.y)
 	offset = (size - DESIGN * scale) * 0.5
+	editor.fit_camera()
 
 
 func _label(parent: Control, bounds: Rect2, font_size: int, color: Color) -> Label:
@@ -94,7 +108,15 @@ func _hover(label: Label, id: String) -> void:
 	label.mouse_entered.connect(_select.bind(id))
 
 
+func _edit_face() -> void:
+	if editor.open():
+		_forms.hide()
+		_view.clear()
+
+
 func open() -> void:
+	_edit.visible = _player.form_id == "primitive"
+	_forms.show()
 	_previous = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	add_to_group(&"open_game_menu")
@@ -119,6 +141,7 @@ func open() -> void:
 func close_game_menu() -> void:
 	if not visible:
 		return
+	editor.finish()
 	hide()
 	_view.clear()
 	quote = {}
@@ -160,7 +183,10 @@ func _inventory_changed(_summary: Dictionary) -> void:
 
 
 func _body_changed(_id: String, _body: Node3D) -> void:
-	if visible:
+	if editor.visible:
+		close_game_menu()
+	elif visible:
+		_edit.visible = _id == "primitive"
 		_refresh()
 
 

@@ -22,7 +22,10 @@ static void SweepPlayerFEM(Motion::PlayerMotion &player, float alpha, SlimeTimin
 	constexpr float poisson = 0.36f;
 	constexpr float mu = 0.5f / (1.0f + poisson);
 	const Vec4 twice_mu = Vec4::sReplicate(2.0f * mu);
-	const Vec4 lame = Vec4::sReplicate(2.0f * mu * poisson / (1.0f - 2.0f * poisson));
+	// For chamber DNA hold K = lambda + 2 mu / 3 fixed at the default modulus.
+	constexpr float lambda0 = 2.0f * mu * poisson / (1.0f - 2.0f * poisson);
+	const Vec4 lame = Vec4::sReplicate(player.chamber ?
+			(lambda0 + 2 * mu / 3) * 1200.0f / player.young - 2 * mu / 3 : lambda0);
 	const Vec4 one = Vec4::sReplicate(1.0f);
 	const Vec4 zero = Vec4::sZero();
 	auto *particles = player.particles.data();

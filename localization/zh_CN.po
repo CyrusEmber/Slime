@@ -1222,6 +1222,24 @@ msgstr "回放"
 msgid "Reserved for mushroom bed"
 msgstr "菌床预留位置"
 
+msgid "Edit slime"
+msgstr "编辑史莱姆"
+
+msgid "Left: poke    Right: turn    Middle: orbit    Wheel: zoom"
+msgstr "左键戳一戳　右键翻转　中键环绕　滚轮缩放"
+
+msgid "Adjust eyes"
+msgstr "调整双眼"
+
+msgid "Reset view"
+msgstr "视角复位"
+
+msgid "Drag either eye to move the pair"
+msgstr "拖动任意一只眼睛，双眼会对称移动"
+
+msgid "Apply changes"
+msgstr "应用修改"
+
 msgid "Reset"
 msgstr "重置"
 
@@ -3252,3 +3270,69 @@ msgstr "鼠标侧键 5"
 
 msgid "Unbound"
 msgstr "未绑定"
+
+msgid "Diameter"
+msgstr "直径"
+
+msgid "Gel hardness"
+msgstr "凝胶硬度"
+
+msgid "Tissue fraction"
+msgstr "收缩组织占比"
+
+msgid "Fiber angle"
+msgstr "纤维角度"
+
+msgid "Contraction"
+msgstr "收缩强度"
+
+msgid "Show tissue"
+msgstr "显示收缩组织"
+
+msgid "Contract"
+msgstr "收缩"
+
+msgid "Regrow"
+msgstr "重新培育"
+
+msgid "Restore DNA"
+msgstr "恢复初始 DNA"
+
+msgid "Body only"
+msgstr "仅观察身体"
+
+msgid "Original preview"
+msgstr "原版预览"
+
+msgid "Move tissue left"
+msgstr "将组织移到左侧"
+
+msgid "Move tissue right"
+msgstr "将组织移到右侧"
+
+msgid "Growth failed. Check DNA and engine."
+msgstr "培育失败，请检查 DNA 和引擎版本。"
+
+msgid "Poke with left click\nTurn with right click\nOrbit with middle click\nZoom with wheel"
+msgstr "左键轻按\n右键翻转\n中键环绕\n滚轮缩放"
+
+msgid "Ventral paddles"
+msgstr "腹侧划水蹼"
+
+msgid "Paired stroke"
+msgstr "双蹼同步"
+
+msgid "Alternate strokes"
+msgstr "左右交替"
+
+msgid "Left paddle"
+msgstr "只划左蹼"
+
+msgid "Right paddle"
+msgstr "只划右蹼"
+
+msgid "Paddle down"
+msgstr "向下拍水"
+
+msgid "Stop paddling"
+msgstr "停止划水"

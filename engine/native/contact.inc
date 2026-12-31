@@ -275,7 +275,7 @@ public:
 						m.ProcessGroup(*c, g);
 				}
 				uint64 drive_start = probing ? SlimeTiming::now() : 0;
-				if (!m.mSlimePlayer.targets.empty())
+				if (!m.mSlimePlayer.targets.empty() && !m.mSlimePlayer.free_body)
 					DrivePlayer(m, *c, steps);
 				else
 					BalanceActuation(m, c->mSubStepDeltaTime);

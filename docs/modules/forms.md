@@ -13,6 +13,11 @@ owner_files:
   - scripts/slime_forms/colony_motion.gd
   - scripts/slime_forms/form_station.gd
   - scripts/slime_forms/form_station_menu.gd
+  - scripts/slime_forms/face_editor.gd
+  - scripts/slime_forms/culture_chamber.gd
+  - scripts/slime_forms/chamber_gel.gd
+  - scripts/slime_forms/slime_editor_draft.gd
+  - scripts/slime_forms/slime_organ_preview.gd
   - scripts/slime_forms/form_preview.gd
   - scripts/slime_forms/space_slime.gd
   - assets/shaders/space_slime.gdshader
@@ -68,6 +73,54 @@ The survival course creates one [space slime](../design/inventory/space-slime.md
 - 原巢换形机读取 [den.tres](../../data/gameplay/den.tres) 的 `form_station.recipes[form_id]`。首次同化检查前置、物品和体积，立即换形。重建只扣 `rebuild` 体积，原始形态免费。物理步复查身体、材料、净空及扣费后体积高于死亡阈值才提交。复活和读档保留学习记录。共鸣由任务解锁，重建共用换形机。离开即关面板，背包核心只读，F3 预览不解锁。
 - `water_evolution` 管奇亚胶暂时保水和部分挤压。水形态支持下潜、鞭击、水弹和湿加工，空包也能补水。水击首次无遮挡命中可洗去同伴油膜并在下次伤害前灭火，干燥同伴不挡攻击。两种攻击都能润湿沿途植物。火形态接触干燥[植被](islet-environment.md#vegetation-contact)即点燃，水形态空包也能扑灭。
 - 复测 `./verify.ps1 form_station chia_gel water_evolution survival_journal water_combat vegetation_contact`，定义隔离、格数与[负载密度](../design/slime/volume.md#形态总表与负重)用 `./verify.ps1 form_data form_inventory`。
+Island survival starts at the den in **Primitive**, a neutral translucent soft body.
+Primitive, Water and Fire create a fresh [XPBD player](slime.md) on each form change or resize. Rigid forms keep their rigid controllers. The soft mesh and the cage are scaled together before registration.
+The original den starts with a form station. Move close and press E, point to a form
+or Leave, then press E again. Walking away closes the panel. The backpack core is
+read-only. F3 remains a developer preview and grants no permanent learning.
+
+In Primitive, click **Edit slime** at the station. Left-click to poke or hold to
+press. Drag with the right button to tumble the body or the middle button to
+orbit the camera, and scroll to zoom. **Reset view** restores the front view.
+The chamber drives the player's gel skin from its rest directions using damped
+radial springs with shared volume correction. A second spring models suspension
+and drag. This response stays local to the chamber and never changes the world
+collider. See [the editing design](../design/slime/life-design.md#在哪里编辑身体).
+
+**Adjust eyes** stabilizes the face. Drag either eye to adjust spacing
+and height. Reset previews the original face. Apply changes keeps the new eyes
+without spending items or volume. Cancel, Escape, a body replacement or leaving
+reach discards the draft. The journal stores only the confirmed offset in
+`eyes` and defaults to the original placement for older saves. The close camera
+frames the live gel skin on the device while the physics body stays in place.
+Check with `./verify.ps1 form_station home_berry_care language survival_journal`.
+
+Read the live recipes from the Station subresource in [den.tres](../../data/gameplay/den.tres).
+Under `form_station`, `recipes[form_id]` supplies the item, volume cost and optional
+`requires` prerequisite. Each recipe consumes one item and enters that form immediately.
+Rebuilding uses the station's `rebuild` volume cost without another item.
+Primitive is free. The final volume must
+exceed the death threshold. The physics step rechecks the body, material and placement
+before spending. The player keeps learned forms through respawn and journal restore.
+The resonance quest still grants its own form. Its rebuild uses the same station.
+
+Hold Ctrl while moving through the gap as Water. Digestion of chia gel separately
+provides temporary water retention and partial squeeze in Primitive. Water enables
+diving, whip, marble and wet processing. Refill in water even with an empty bag.
+Tune costs and station reach in `data/gameplay/den.tres#form_station` and retention in
+`water_evolution`. Run `./verify.ps1 form_station chia_gel water_evolution survival_journal`.
+
+In Water, aim the whip or marble
+at a home companion with exposed oil or flames. The first unobstructed hit
+rinses the film and stops the burn before the next damage tick. A dry companion
+lets shots pass through. Check both attacks with `./verify.ps1 water_combat`.
+
+Fire ignites dry [vegetation](islet-environment.md#vegetation-contact) on body contact at any flame setting. Water wets it and puts out fires even with empty storage. Both water attacks also wet plants along their unobstructed paths. Run `./verify.ps1 vegetation_contact`.
+
+Fire shares water's movement preset. Ice still uses the solid rock preset and
+is only loaded by tests. Phase 1 keeps its three-form rotation.
+Run `./verify.ps1 form_data form_inventory` for definitions, preset isolation,
+inventory limits and [loaded density](../design/slime/volume.md#形态总表与负重).
 
 ## Rendering and preview
 

@@ -20,6 +20,8 @@
 ## Changes
 
 - Explore ideas before planning. For core gameplay discuss choices and tradeoffs first. Record key decisions. For game feel change one thing, verify and wait for playtest feedback.
+- When uncertain, establish a baseline and run the smallest experiment that distinguishes competing hypotheses. After repeated failures, test the shared assumption.
+- Distinguish observations, inferences and unverified assumptions.
 - State feature goal and verification. For standalone systems write a brief design and OpenSpec scenarios first. Use OpenSpec for complex coordination, define split ownership and interfaces, validate changed specs with `openspec validate <name> --strict`, archive after acceptance.
 - Fix bugs directly with a regression test. Verify affected behavior, including integration when shared behavior changes. Report results and risks, update only affected contracts. Keep user acceptance separate.
 - Wrap scratch work in `./tools/with-temp.ps1 { param($scratch) ... }`. Pass paths under `$scratch` explicitly. Wait for children inside the block. Preserve other files, permanent evidence and `temp/.gdignore`.

@@ -1222,6 +1222,24 @@ msgstr "Replay"
 msgid "Reserved for mushroom bed"
 msgstr "Reserved for mushroom bed"
 
+msgid "Edit slime"
+msgstr "Edit slime"
+
+msgid "Left: poke    Right: turn    Middle: orbit    Wheel: zoom"
+msgstr "Left: poke    Right: turn    Middle: orbit    Wheel: zoom"
+
+msgid "Adjust eyes"
+msgstr "Adjust eyes"
+
+msgid "Reset view"
+msgstr "Reset view"
+
+msgid "Drag either eye to move the pair"
+msgstr "Drag either eye to move the pair"
+
+msgid "Apply changes"
+msgstr "Apply changes"
+
 msgid "Reset"
 msgstr "Reset"
 
@@ -3252,3 +3270,69 @@ msgstr "Mouse 5"
 
 msgid "Unbound"
 msgstr "Unbound"
+
+msgid "Diameter"
+msgstr "Diameter"
+
+msgid "Gel hardness"
+msgstr "Gel hardness"
+
+msgid "Tissue fraction"
+msgstr "Tissue fraction"
+
+msgid "Fiber angle"
+msgstr "Fiber angle"
+
+msgid "Contraction"
+msgstr "Contraction"
+
+msgid "Show tissue"
+msgstr "Show tissue"
+
+msgid "Contract"
+msgstr "Contract"
+
+msgid "Regrow"
+msgstr "Regrow"
+
+msgid "Restore DNA"
+msgstr "Restore DNA"
+
+msgid "Body only"
+msgstr "Body only"
+
+msgid "Original preview"
+msgstr "Original preview"
+
+msgid "Move tissue left"
+msgstr "Move tissue left"
+
+msgid "Move tissue right"
+msgstr "Move tissue right"
+
+msgid "Growth failed. Check DNA and engine."
+msgstr "Growth failed. Check DNA and engine."
+
+msgid "Poke with left click\nTurn with right click\nOrbit with middle click\nZoom with wheel"
+msgstr "Poke with left click\nTurn with right click\nOrbit with middle click\nZoom with wheel"
+
+msgid "Ventral paddles"
+msgstr "Ventral paddles"
+
+msgid "Paired stroke"
+msgstr "Paired stroke"
+
+msgid "Alternate strokes"
+msgstr "Alternate strokes"
+
+msgid "Left paddle"
+msgstr "Left paddle"
+
+msgid "Right paddle"
+msgstr "Right paddle"
+
+msgid "Paddle down"
+msgstr "Paddle down"
+
+msgid "Stop paddling"
+msgstr "Stop paddling"

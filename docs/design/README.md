@@ -51,7 +51,8 @@
 | 设计问题 | 文档 |
 |---|---|
 | 玩家操控谁，为什么换形？ | [形态与切换规则](slime/README.md) · [操控与相机](slime/3c.md) · [移动](slime/movement.md) · [物理](slime/physics.md) |
-| 身体怎样主动形变，求解器如何处理约束？ | [主动形变与 XPBD](slime/xpbd.md) |
+| 身体怎样主动形变，求解器如何处理约束？ | [现行物理规则](slime/physics.md) · [FEM XPBD 实现](../modules/slime.md#body-geometry-pressure-and-contact) · [水形态早期对照方案](slime/xpbd.md) |
+| 组织怎样发力，器官怎样带动身体？ | [凝胶组织与器官的形变](slime/evolution.md#凝胶组织与器官的形变) · [培养舱试点](slime/life-design.md#培养舱里的三种凝胶器官) |
 | 原始史莱姆怎样吃下奇亚籽凝胶，第一次掌握储水和穿缝？ | [水史莱姆的第一次演化](slime/forms/water.md) |
 | 玩家怎样从自己或同伴身上的油光发现着火风险？ | [火堆旁的晚餐与第一次演化发现](slime/campfire.md) |
 | 吞入、消化、解析和分裂分别改变什么？ | [生命过程](slime/evolution.md#吞入消化解析同化与重构) · [生命核心与体积](slime/volume.md) · [族群分工](civilization.md#第一次分裂与同伴分工) |

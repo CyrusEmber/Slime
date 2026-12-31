@@ -42,6 +42,13 @@ struct SlimeSnapshot {
 };
 
 struct SlimeDrive {
+	bool chamber = false;
+	bool free_body = false;
+	Vector3 paddle_axis[2];
+	Vector3 contraction[2];
+	Vector3 patch, load, fiber;
+	float cut = 0;
+	float shortening = 0;
 	bool verify_fem = false;
 	Vector3 side;
 	Vector3 shear_direction;

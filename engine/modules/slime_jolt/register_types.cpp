@@ -182,7 +182,38 @@ SlimeCage3D::~SlimeCage3D() {
 	registered_cages.erase(get_instance_id());
 }
 
+// Unit-radius material coordinates. The chamber supplies commands only.
+void SlimeCage3D::set_chamber(Vector3 patch, Vector3 load, Vector3 fiber, float cut, float shortening) {
+	ERR_FAIL_COND(!patch.is_finite() || !load.is_finite() || !fiber.is_normalized() ||
+			!Math::is_finite(cut) || !Math::is_finite(shortening) || shortening < 0 || shortening > 0.5f);
+	MutexLock lock(registry_mutex);
+	auto &d = registered_cages[get_instance_id()].drive;
+	d.chamber = true;
+	d.patch = patch;
+	d.load = load;
+	d.fiber = fiber;
+	d.cut = cut;
+	d.shortening = shortening;
+}
+
+// A transverse vector selects a half-section. Its length is fractional shortening.
+void SlimeCage3D::set_paddle_muscles(Vector3 left_axis, Vector3 right_axis, Vector3 left, Vector3 right, bool free_body) {
+	ERR_FAIL_COND(!left_axis.is_normalized() || !right_axis.is_normalized() ||
+			!left.is_finite() || !right.is_finite() || left.length() > 0.5f || right.length() > 0.5f);
+	MutexLock lock(registry_mutex);
+	auto &d = registered_cages[get_instance_id()].drive;
+	ERR_FAIL_COND(!d.chamber);
+	d.paddle_axis[0] = left_axis;
+	d.paddle_axis[1] = right_axis;
+	d.contraction[0] = left;
+	d.contraction[1] = right;
+	d.free_body = free_body;
+}
+
 void SlimeCage3D::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_paddle_muscles", "left_axis", "right_axis", "left", "right", "free_body"),
+			&SlimeCage3D::set_paddle_muscles);
+	ClassDB::bind_method(D_METHOD("set_chamber", "patch", "load", "fiber", "cut", "shortening"), &SlimeCage3D::set_chamber);
 	ClassDB::bind_method(D_METHOD("set_tetrahedra", "points", "cells"), &SlimeCage3D::set_tetrahedra);
 	ClassDB::bind_method(D_METHOD("use_project_point_radius"), &SlimeCage3D::use_project_point_radius);
 	ClassDB::bind_method(D_METHOD("get_rest_surface"), &SlimeCage3D::get_rest_surface);

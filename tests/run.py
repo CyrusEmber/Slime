@@ -57,6 +57,7 @@ PHYSICS_CASES = {
 }
 # These scenes need their own process but can advance one physics tick per frame.
 FIXED_STANDALONE = {
+    "chamber_tentacle", "chamber_paddles",
     "activity_journey", "actor_lod", "buoyancy", "chapel",
     "colony_control", "colony_crowd", "depths_encounters", "floater_sleep",
     "head_contact", "head_play", "island_cycle", "islet",

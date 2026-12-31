@@ -45,6 +45,9 @@ uniform sampler2D cage_faces : filter_nearest, repeat_disable;
 uniform vec3 face_center;
 uniform vec3 face_extent = vec3(1.0);
 uniform vec2 face_forward = vec2(0.0, 1.0);
+uniform vec2 eye_offset = vec2(0.0);
+uniform bool inspect_tissue = false;
+uniform bool chamber_view = false;
 
 varying vec3 rest_position;
 
@@ -215,8 +218,8 @@ float ellipse(vec2 point, vec2 center, vec2 radii) {
 vec4 expression(vec3 position) {
 	vec2 point = vec2(abs(position.x), position.y - 0.17);
 	float blush = ellipse(point, vec2(0.48, -0.12), vec2(0.127, 0.074)) * 0.72;
-	float eye = ellipse(point, vec2(0.285, 0.065), vec2(0.064, 0.103));
-	float catchlight = eye * ellipse(point, vec2(0.27, 0.11), vec2(0.018, 0.023));
+	float eye = ellipse(point - eye_offset, vec2(0.285, 0.065), vec2(0.064, 0.103));
+	float catchlight = eye * ellipse(point - eye_offset, vec2(0.27, 0.11), vec2(0.018, 0.023));
 	vec3 eye_color = mix(vec3(0.014, 0.021, 0.075), vec3(0.87, 0.95, 1.0), catchlight);
 
 	float mouth = ellipse(point, vec2(0.0, -0.105), vec2(0.107, 0.102));
@@ -410,7 +413,7 @@ void fragment() {
 	shell_light *= 1.0 - contact;
 	// Keep the expression upright as the gel rolls. Bubbles stay attached to the skin.
 	vec3 face_position = rest_position;
-	if (use_cage_skin) {
+	if (use_cage_skin && !chamber_view) {
 		vec3 anchor = impact_band.z > 0.0 ? expression_point : world_point;
 		vec3 p = (anchor - face_center) / max(face_extent, vec3(0.001));
 		face_position = vec3(dot(p.xz, vec2(face_forward.y, -face_forward.x)), p.y, dot(p.xz, face_forward));
@@ -648,5 +651,8 @@ void fragment() {
 		float shade = 1.0 - 0.35 * amount * shadow;
 		ALBEDO *= shade;
 		EMISSION = EMISSION * shade + amount * shine;
+	}
+	if (chamber_view && inspect_tissue) {
+		EMISSION += COLOR.r * vec3(0.86, 0.46, 0.08);
 	}
 }

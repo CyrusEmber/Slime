@@ -83,12 +83,28 @@ if (rest->mSlimeCage) {
 		// The belly target moves opposite to shear. Increasing shear pushes
 		// backwards against the floor, decreasing shear recovers forwards.
 		player.uphill_grip = drive.shear > player.shear ? 1.50f : (drive.shear < player.shear ? 1.00f : 1.25f);
-		if (player.side != side || player.shear_direction != shear_direction || player.belly_up != belly_up ||
+		bool muscle_changed = false;
+		if (drive.chamber) {
+			player.free_body = drive.free_body;
+			player.paddles = !drive.paddle_axis[0].is_zero_approx();
+			for (int k = 0; k < 2; ++k) {
+				auto signal = to_jolt(drive.contraction[k]);
+				auto axis = to_jolt(drive.paddle_axis[k]);
+				muscle_changed |= player.contraction[k] != signal || player.paddle_axis[k] != axis;
+				player.contraction[k] = signal;
+				player.paddle_axis[k] = axis;
+			}
+			player.chamber = true;
+			player.patch = to_jolt(drive.patch);
+			player.load = to_jolt(drive.load);
+		}
+		if (muscle_changed || (drive.chamber && player.shortening != drive.shortening) || player.side != side || player.shear_direction != shear_direction || player.belly_up != belly_up ||
 				player.width != drive.width || player.height != drive.height || player.rest_height != drive.rest_height ||
 				player.shear != drive.shear || player.belly != drive.belly || player.rear != drive.rear ||
 				player.belly_start != drive.belly_start) {
 			auto &timing = motion.mSlimeTiming;
 			const uint64_t start = SlimeTiming::now();
+			player.shortening = drive.shortening;
 			player.side = side;
 			player.shear_direction = shear_direction;
 			player.belly_up = belly_up;
@@ -173,7 +189,7 @@ if (rest->mSlimeCage) {
 			// Optimize has already placed the cells in their final solver order.
 			if (!rest->mSlimeBoundary.empty()) {
 				if (player.batches.empty()) {
-					player.verify_fem = drive.verify_fem;
+					player.verify_fem = drive.verify_fem && !drive.chamber;
 					// Prioritize long dependency chains so the last few packets
 					// don't end up serving only one lane. Every shared particle
 					// gives a strict depth difference in original Jolt order.
@@ -263,6 +279,38 @@ if (rest->mSlimeCage) {
 					for (auto &row : rows)
 						for (auto &value : row)
 							value *= inv_det;
+					// Dm_active = A Dm. Apply A^-1 to each rest gradient.
+					// The two transverse stretches keep det(A) = 1.
+					if (drive.chamber && (drive.shortening > 0 || player.paddles)) {
+						for (int lane = 0; lane < 4; ++lane) {
+							auto centroid = JPH::Vec3::sZero();
+							for (auto &ids : packet.id)
+								centroid += JPH::Vec3(rest->mVertices[ids[lane]].mPosition) * 0.25f;
+							auto axis = to_jolt(drive.fiber);
+							float shortening = drive.shortening;
+							if (player.paddles) {
+								if (centroid.LengthSq() <= 1.0f)
+									continue;
+								const int k = centroid.GetX() > 0 ? 1 : 0;
+								axis = player.paddle_axis[k];
+								const auto signal = player.contraction[k];
+								const auto radial = centroid - axis * centroid.Dot(axis);
+								if (radial.Dot(signal) <= 0.012f * signal.Length())
+									continue;
+								shortening = signal.Length();
+							} else if (centroid.GetY() <= 1 || centroid.GetX() * side.GetX() < drive.cut) {
+								continue;
+							}
+							const float along = 1.0f / (1.0f - shortening);
+							const float across = Math::sqrt(1.0f - shortening);
+							for (auto &row : rows) {
+								JPH::Vec3 g(row[0][lane], row[1][lane], row[2][lane]);
+								g = g * across + axis * ((along - across) * g.Dot(axis));
+								for (int j = 0; j < 3; ++j)
+									row[j][lane] = g[j];
+							}
+						}
+					}
 				}
 			}
 			const uint64_t edge_start = SlimeTiming::now();
