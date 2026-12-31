@@ -154,11 +154,13 @@ func _run() -> void:
 	var trial_center := trial + Vector2(2.5, -3.75)
 	ui._view(trial_center, 79.0)
 	var game := plan.draft()
+	print("VALLEY trial")
 	ui._trial()
 	await scene_changed
 	_check(_world().playable and _world().trial_region == 9, "trial starts at pottery")
 	var point: Vector3 = _world().course.player_state.checkpoint
 	_check(Vector2(point.x, point.z).distance_to(trial) < 0.01, "trial starts on the dry entrance")
+	print("VALLEY restart")
 	_world()._restart()
 	await scene_changed
 	_check(_world().trial_region == 9 and _world().course.player_state.checkpoint == point,
@@ -178,6 +180,7 @@ func _run() -> void:
 	menu._input(gm_key)
 	await process_frame
 	_check(regions.is_visible_in_tree(), "region editor visible in GM")
+	print("VALLEY return to editor")
 	regions.pressed.emit()
 	_check(not regions.is_visible_in_tree() and not paused, "GM closes before returning to editor")
 	await scene_changed
@@ -188,6 +191,7 @@ func _run() -> void:
 	editor._select(10)
 	var port_center := Vector2(-278, 322)
 	editor._view(port_center, 185)
+	print("VALLEY gate play")
 	_world()._unhandled_input(key)
 	await scene_changed
 	_check(_world().playable and _world().trial_region == -1
@@ -200,6 +204,7 @@ func _run() -> void:
 			and editor._map.span == 185.0 and editor._map.visible and editor.plan.draft() == game,
 			"restore atlas, zoom and selection after ordinary F7 play without changing the draft")
 	var reload_bed := _world().has_node("Water/Sea")
+	print("VALLEY reload legacy and default")
 	editor._load_plan("res://tests/poi_regions.json", "")
 	if reload_bed:
 		_check(editor.plan == plan and plan.draft() == game, "keep outgoing rolls until the scene switch")
@@ -218,7 +223,9 @@ func _run() -> void:
 		_check(_world().get_node("Water/Sea").valley_bed.side == Plan.Field.SIDE, "restore the valley bed")
 	_check(_world().has_node("Valley") and editor._map.visible and _world().valley_region.places.size() == 6,
 			"restore default without duplicate nodes")
+	print("VALLEY terrain")
 	await _terrain(editor)
+	print("VALLEY lock")
 	await _lock_trial(_world()._poi_editor)
 	unload_current_scene()
 	for tick in 6:

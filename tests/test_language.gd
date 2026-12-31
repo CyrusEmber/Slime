@@ -54,11 +54,45 @@ func _check_bindings(language: Node) -> void:
 	language.set_language("zh_CN", false)
 
 
+func _click_switch(button: Button) -> void:
+	await process_frame
+	await process_frame
+	var point := button.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	root.push_input(motion, true)
+	print("Language pointer ", point, " viewport ", root.get_visible_rect(), " hovered ", root.gui_get_hovered_control())
+	_check("pointer_hit", root.gui_get_hovered_control() == button)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		root.push_input(event, true)
+	await _ticks(3)
+
+
 func _run() -> void:
 	var language := root.get_node("Language")
 	var original: String = language.settings_path
 	var locale := TranslationServer.get_locale()
-	language.settings_path = "user://test_language_%d.cfg" % OS.get_process_id()
+	var args := OS.get_cmdline_user_args()
+	if args.size() != 2 or args[0] != "language-settings":
+		push_error("Run via verify.ps1 language for private settings")
+		quit(1)
+		return
+	language.settings_path = args[1].path_join("language.cfg")
+	var probe_path := args[1].path_join("probe.cfg")
+	var writable := ConfigFile.new()
+	writable.set_value("display", "language", "en")
+	var readback := ConfigFile.new()
+	var ready: bool = writable.save(probe_path) == OK and readback.load(probe_path) == OK \
+			and readback.get_value("display", "language", "") == "en"
+	_check("settings_roundtrip", ready)
+	if not ready:
+		language.settings_path = original
+		quit(1)
+		return
 	language.load_language()
 	_check("default_chinese", tr("Build") == "建造")
 	_check_bindings(language)
@@ -119,6 +153,7 @@ func _run() -> void:
 	var menu: CanvasLayer = family.garden.sites.menu
 	_check("chinese_panel", menu._buttons[2].text.contains("储物囊") and menu._requirements.text.contains("奇亚凝胶"))
 	var button := menu.find_child("LanguageSwitch", true, false) as Button
+	_check("selection_ready", menu.visible and menu.selected == "storage_sac" and button != null)
 	button.pressed.emit()
 	await _ticks(3)
 	_check("english_panel", menu._buttons[2].text.contains("Storage sac") and menu._requirements.text.contains("Chia gel"))
@@ -134,6 +169,16 @@ func _run() -> void:
 	_check("remember_english", tr("Build") == "Build")
 	await _key(KEY_F10)
 	_check("restore_chinese", tr("Build") == "建造" and menu._buttons[2].text.contains("储物囊"))
+	_check("f10_selection", menu.visible and menu.selected == "storage_sac")
+	var previous_size := root.size
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(1280, 720)
+	await _click_switch(button)
+	_check("pointer_language", TranslationServer.get_locale() == "en" and menu.visible
+			and menu.selected == "storage_sac" and menu._buttons[2].text.contains("Storage sac"))
+	await _click_switch(button)
+	_check("pointer_restore", TranslationServer.get_locale() == "zh_CN" and menu.selected == "storage_sac")
+	root.size = previous_size
 	_check("unbound", label.text == "123" and label.get_child_count() == 0)
 	label.queue_free()
 	await _key(KEY_TAB)

@@ -1,0 +1,324 @@
+{
+  "version": 2,
+  "scopes": {
+    "Quick": "./verify.ps1 -Quick",
+    "full": "./verify.ps1",
+    "visual": "Follow docs/playbook.md#visual-rounds with a matched baseline and new label",
+    "performance": "python -B tools/performance.py all --check"
+  },
+  "manual": {
+    "jump_feel": "Playtest tap and release timing separately from the movement measurements.",
+    "visual_acceptance": "Review matched images from the visual round."
+  },
+  "journeys": {
+    "movement": {
+      "question": "Does a charged jump rise higher than a tap?",
+      "driver": "test_movement",
+      "fixture_setup": "Builds the test_room preset and respawns the jump body in the fixture.",
+      "simulated_inputs": [
+        "move_right",
+        "tap jump for 3 frames",
+        "hold jump for 60 physics frames"
+      ],
+      "required_observations": [
+        "move",
+        "cruise",
+        "charge_squeezes",
+        "hold_stays_down",
+        "charge_stays_above_floor",
+        "tap_jump",
+        "charged_jump"
+      ],
+      "untested_paths": [
+        "physical keyboard bindings",
+        "perceived jump feel"
+      ],
+      "related": [
+        "bounce"
+      ],
+      "measurements": [
+        "tap_rise",
+        "charged_rise"
+      ],
+      "preset": "test_room"
+    },
+    "build_menu": {
+      "question": "Can I place a building and cancel preview?",
+      "driver": "test_build_menu",
+      "fixture_setup": "Starts the den fixture, grants recipe resources and chooses a valid preview position.",
+      "simulated_inputs": [
+        "B and recipe shortcuts",
+        "Enter",
+        "left click",
+        "right click"
+      ],
+      "required_observations": [
+        "menu",
+        "valid_preview",
+        "enter_does_not_place",
+        "left_click_places",
+        "cancel_hides_hint"
+      ],
+      "untested_paths": [
+        "arbitrary pointer placement outside the fixture",
+        "Later placements call sites.place directly."
+      ]
+    },
+    "language": {
+      "question": "Does switching language preserve the active selection?",
+      "driver": "test_language",
+      "fixture_setup": "Private configuration, direct gel grant and nest construction. B and 3 select storage_sac.",
+      "simulated_inputs": [
+        "B, 3",
+        "LanguageSwitch.pressed signal -> English panel and same_preview",
+        "F10 -> Chinese and f10_selection",
+        "pointer press/release twice -> English then Chinese",
+        "F10 twice in audio panel -> audio_selection"
+      ],
+      "required_observations": [
+        "english_panel",
+        "same_preview",
+        "restore_chinese",
+        "audio_selection",
+        "bag_switch",
+        "chinese_panel",
+        "persist_current",
+        "remember_english",
+        "invalid_fixture",
+        "settings_roundtrip",
+        "selection_ready",
+        "f10_selection",
+        "pointer_hit",
+        "pointer_language",
+        "pointer_restore"
+      ],
+      "untested_paths": [
+        "Physical device and other window sizes"
+      ]
+    },
+    "placement": {
+      "question": "Does the first preview accept only a left click and dismiss on right click?",
+      "driver": "test_build_menu",
+      "fixture_setup": "Starts the den fixture, grants recipe resources and chooses a valid preview position.",
+      "simulated_inputs": [
+        "B and recipe shortcuts",
+        "Enter",
+        "left click",
+        "right click"
+      ],
+      "required_observations": [
+        "preview_menu",
+        "valid_preview",
+        "enter_does_not_place",
+        "left_click_places",
+        "cancel_hides_hint"
+      ],
+      "untested_paths": [
+        "arbitrary pointer placement outside the fixture",
+        "Later placements call sites.place directly."
+      ],
+      "mode": "placement"
+    },
+    "storage": {
+      "question": "Can a stored item be taken back?",
+      "driver": "test_build_menu",
+      "fixture_setup": "Full build route supplies buildings and cargo and spawns player by storage.",
+      "simulated_inputs": [
+        "collect at sac",
+        "click store and take",
+        "right click"
+      ],
+      "required_observations": [
+        "open_storage",
+        "separate_storage",
+        "take_back",
+        "close_storage"
+      ],
+      "untested_paths": [
+        "arbitrary pointer placement outside the fixture",
+        "Later placements call sites.place directly."
+      ]
+    },
+    "bounce": {
+      "driver": "test_bounce",
+      "question": "Does rebound remain stable?",
+      "fixture_setup": "test_room and 12 scripted impulses",
+      "simulated_inputs": [
+        "direct upward impulse"
+      ],
+      "required_observations": [
+        "10plus_collisions",
+        "no_error_accumulation",
+        "no_energy_decay",
+        "no_explosion"
+      ],
+      "untested_paths": [
+        "Player jump timing"
+      ]
+    },
+    "fire_form": {
+      "driver": "test_fire_form",
+      "question": "Does the fire body heat the ground?",
+      "fixture_setup": "Play entry and GM form switch",
+      "simulated_inputs": [
+        "GM button signal and slider"
+      ],
+      "required_observations": [
+        "fire_shader",
+        "burn_control",
+        "heat",
+        "warm_ground"
+      ],
+      "untested_paths": [
+        "Natural evolution"
+      ]
+    },
+    "survival_transactions": {
+      "driver": "test_survival_transactions",
+      "question": "Does reserving a berry update pickup eligibility?",
+      "fixture_setup": "Den spawn and two frozen berries",
+      "simulated_inputs": [
+        "Direct query, tie and reservation"
+      ],
+      "required_observations": [
+        "indexed_nearest",
+        "indexed_tie",
+        "indexed_storage",
+        "indexed_filter"
+      ],
+      "untested_paths": [
+        "Pointer pickup"
+      ]
+    },
+    "food_index": {
+      "driver": "test_food_index",
+      "question": "Do animals retain only eligible targets?",
+      "fixture_setup": "Land fixture and competing diners",
+      "simulated_inputs": [
+        "Direct selection and target invalidation"
+      ],
+      "required_observations": [
+        "food_index"
+      ],
+      "untested_paths": [
+        "Free roaming"
+      ]
+    },
+    "pcg_generation": {
+      "driver": "test_pcg_generation",
+      "question": "Can a prepared mainland be reused?",
+      "fixture_setup": "Generated entries and private cold/warm cache",
+      "simulated_inputs": [
+        "Direct survey generation"
+      ],
+      "required_observations": [
+        "PCG_GENERATION"
+      ],
+      "untested_paths": [
+        "Manual editor shortcut"
+      ]
+    },
+    "native_ecs": {
+      "driver": "test_native_ecs",
+      "question": "Do handles and snapshots preserve entity boundaries?",
+      "fixture_setup": "Synthetic SlimeECS stores",
+      "simulated_inputs": [
+        "Direct mutation and restore"
+      ],
+      "required_observations": [
+        "NATIVE_ECS"
+      ],
+      "untested_paths": [
+        "Full world save"
+      ]
+    }
+  },
+  "areas": {
+    "body": {
+      "title": "身体 移动 跳跃 弹跳",
+      "guide": "docs/modules/slime.md",
+      "checks": [ "test_action_motion", "test_bounce", "test_box_interaction", "test_buoyancy", "test_chia_gel",
+        "test_collision_bounds", "test_floater_batch", "test_floater_sleep", "test_grass_contacts", "test_ground_motion",
+        "test_head_contact", "test_head_play", "test_landing", "test_movement", "test_phase_one_mobility",
+        "test_playground_folding", "test_puddle_contacts", "test_push", "test_shore_rest", "test_slime_forces",
+        "test_slime_physics_lod", "test_slot_crease", "test_volume_jump", "test_volume_motion", "test_water_entry",
+        "test_water_folds", "test_xpbd_player" ]
+    },
+    "life": {
+      "title": "生命 形态 进化",
+      "guide": "docs/modules/forms.md",
+      "local_checks": ["test_chamber_paddles", "test_chamber_tentacle"],
+      "checks": [ "test_fire_damage", "test_fire_form", "test_form_data",
+        "test_form_inventory", "test_form_station", "test_heat_snapshot", "test_oil_digestion", "test_phase_one_stone_core",
+        "test_phase_one_stone", "test_phase_one_water", "test_water_evolution" ]
+    },
+    "survival": {
+      "title": "生存 拾取 背包 战斗",
+      "guide": "docs/modules/inventory.md",
+      "checks": [ "test_campfire_dinner", "test_companion_outing", "test_driftwood", "test_foraging", "test_harvest_lod",
+        "test_phase_one_resources", "test_phase_one_slot", "test_phase_two_inventory", "test_pickup_ownership", "test_slime_cargo",
+        "test_slime_claims", "test_slime_interactions", "test_space_bag", "test_survival_catalog", "test_survival_journal",
+        "test_survival_transactions", "test_tree_impact", "test_water_combat" ]
+    },
+    "construction": {
+      "title": "建造 放置 仓储 配方 生产",
+      "guide": "docs/modules/inventory.md",
+      "checks": [ "test_build_menu", "test_building_hlod", "test_colony_control", "test_colony_crowd", "test_furniture",
+        "test_growth_dispatch", "test_home_berry_care", "test_homestead", "test_house_glass", "test_house_parts",
+        "test_mill_croft", "test_mill_foraging", "test_mill_neighbors", "test_nursery_mat", "test_nursery",
+        "test_phase_three_loop", "test_phase_three", "test_phase_two_kiln", "test_region_jobs", "test_resident_life",
+        "test_room_openings", "test_settlement_life", "test_settlement_routes", "test_settlement_world", "test_valley_crafts",
+        "test_valley_settlements" ]
+    },
+    "animals": {
+      "title": "动物 觅食 生态",
+      "guide": "docs/modules/island-ai.md",
+      "checks": [ "test_actor_lod", "test_ai_delivery", "test_background_simulation", "test_depths_encounters", "test_food_index",
+        "test_forest_selection", "test_guard_contact", "test_mainland_dragon", "test_meadow_animals", "test_meadow_hunt",
+        "test_meadow_motion", "test_nursery_ride", "test_nursery_wake", "test_patrol_routes", "test_pounce",
+        "test_primitive_guard", "test_quadruped", "test_shared_perception", "test_slime_crowd", "test_species_board",
+        "test_wildlife", "test_wildlife_encounters", "test_wildlife_plan" ]
+    },
+    "presentation": {
+      "title": "表现 语言 切换 镜头 音频",
+      "guide": "docs/design/localization.md",
+      "checks": [ "test_action_audio", "test_adaptive_music", "test_audio_mixer", "test_audio", "test_body_audio",
+        "test_bridge_camera", "test_camera_shake", "test_camera", "test_crown_impostor", "test_event_audio",
+        "test_frame_quality", "test_game_graphics", "test_hero1_embers", "test_hero1_prebuilt", "test_hero1_sunset",
+        "test_hit_feedback", "test_impact_audio", "test_island_lighting", "test_language", "test_living_title",
+        "test_localization", "test_mainland_editor", "test_mainland_view", "test_material_wetness", "test_measure_islet",
+        "test_mtree_crown", "test_music_lab", "test_music_production", "test_optical_layers", "test_particle_budget",
+        "test_phase_one_camera", "test_phase_one_stone_visual", "test_primitive_jump_audio", "test_resident_poses", "test_round",
+        "test_screen_lod", "test_snow_tracks", "test_tunnel_camera", "test_tunnel_side", "test_valley_editor",
+        "test_virtual_voices", "test_water_menu", "test_weather_atmosphere", "test_weather_surfaces", "test_world_audio",
+        "test_world_occlusion" ]
+    },
+    "technical": {
+      "title": "技术 架构 资源 实体",
+      "guide": "docs/ai/ecs.md",
+      "checks": [ "test_activity_backends", "test_activity_journey", "test_activity_runtime", "test_activity_services", "test_activity_sharing",
+        "test_activity_stream", "test_activity_reports", "test_ai_context", "test_bake_cuirass", "test_bake_vespers",
+        "test_crest_import", "test_crest_data", "test_cuirass_finish", "test_dense_activity", "test_hero1_runtime",
+        "test_model_board", "test_model_evidence", "test_model_production", "test_model_review", "test_model_slices",
+        "test_model_spatial", "test_model_stream", "test_model_sync", "test_model_views", "test_native_ecs",
+        "test_performance", "test_physics_batch", "test_physics_layers", "test_resource_guard", "test_simplify_glb",
+        "test_slime_drivers", "test_verification", "test_water_load_job", "test_world_activity", "test_world_boundaries",
+        "test_world_catalog", "test_world_object" ]
+    },
+    "world": {
+      "title": "世界 地形 存档",
+      "guide": "docs/modules/scenes.md",
+      "checks": [ "test_abbey", "test_beach_props", "test_biome_entry", "test_biome_forest", "test_biome_lake",
+        "test_biome_meadow", "test_biome_snow", "test_biome_volcano", "test_biome_wetland", "test_capital_island",
+        "test_chapel", "test_highland_entry", "test_island_cycle", "test_island_playground", "test_islet",
+        "test_kingdom_depths", "test_kingdom_ember_block", "test_kingdom_ember_capture", "test_kingdom_ember_crest", "test_kingdom_ember_rings",
+        "test_kingdom_ember", "test_kingdom_stairs", "test_kingdom", "test_lab_stone", "test_lake_fields",
+        "test_mainland_landmarks", "test_mainland_play", "test_mainland", "test_meadow_clearance", "test_outpost",
+        "test_pcg_gate_surface", "test_pcg_generation", "test_pcg_vegetation", "test_phase_one_lake", "test_phase_one_rock",
+        "test_phase_one_route", "test_poi_regions", "test_presets", "test_procedural_props", "test_rock_facets",
+        "test_space_slime", "test_spawn_surface", "test_valley_geography", "test_valley_plan", "test_valley_play",
+        "test_valley_travel", "test_vegetation_contact", "test_water_surface", "test_weather_timeline", "test_weather_wind",
+        "test_weather", "test_wildflower", "test_world_load", "test_world_surface_play", "test_world_surface" ]
+    }
+  }
+}

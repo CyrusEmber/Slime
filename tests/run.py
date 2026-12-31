@@ -85,22 +85,32 @@ def timing_args(stem):
 
 
 def run_one(godot: str, name: str, args=()) -> tuple[bool, str, str]:
+    result, _ = run_one_output(godot, name, args)
+    return result
+
+
+def run_one_output(godot: str, name: str, args=()) -> tuple[tuple[bool, str, str], bytes]:
+    """Run one isolated driver and retain its output for evidence-producing callers."""
     stem = name if name.startswith("test_") else f"test_{name}"
+    if stem == "test_language" and not args:
+        with tempfile.TemporaryDirectory(dir=ROOT / "temp") as folder:
+            return run_one_output(godot, name, ("--", "language-settings", folder))
     if stem in ("test_world_load", "test_pcg_generation", "test_activity_journey") and not args:
         # Never read a player's slot or cached world during save / reload tests.
         with tempfile.TemporaryDirectory(dir=ROOT / "temp") as folder:
-            return run_one(godot, name, ("--", "cache", folder))
+            return run_one_output(godot, name, ("--", "cache", folder))
     script = f"res://tests/{stem}.gd"
     try:
         proc = godot_process.run(
             [godot, "--headless", *timing_args(stem), "--path", str(ROOT), "--script", script, *args],
             ROOT, TIMEOUT_S)
     except subprocess.TimeoutExpired as error:
-        return False, "", "timeout " + (error.output or b"").decode(errors="replace")
+        output = error.output or b""
+        return (False, "", "timeout " + output.decode(errors="replace")), output
     except FileNotFoundError:
         sys.exit(f"cannot execute {godot}")
 
-    return assess(proc.stdout, proc.returncode)
+    return assess(proc.stdout, proc.returncode), proc.stdout
 
 
 def assess(output, code):
@@ -120,6 +130,11 @@ def assess(output, code):
         if stripped and stripped[0].isalnum() and "=" in stripped and " " not in stripped.split("=")[0]:
             metric = stripped
     detail = " ".join(failed_checks)
+    if not ok and failed_checks:
+        context = [line.strip() for line in text.splitlines() if line.lstrip().startswith("ERROR:")
+                   and line.strip() not in failed_checks]
+        if context:
+            detail += " " + " ".join(context)[-2048:]
     if not ok and not detail:
         detail = text.strip()[-4096:] or f"Godot exit {code}"
     return ok, metric, detail

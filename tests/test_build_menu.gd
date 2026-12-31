@@ -33,6 +33,27 @@ func _mouse_click(point: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
 	await process_frame
 
 
+func _place_first(at: Vector3, hint: Label) -> void:
+	_check("site_found", at.is_finite())
+	if not at.is_finite():
+		return
+	await _key(KEY_B)
+	await _key(KEY_1)
+	_check("preview_menu", sites.menu.visible and sites.menu.selected == "campfire")
+	var point := root.get_camera_3d().unproject_position(at)
+	sites.menu._cursor = point
+	_check("valid_preview", sites.menu._update_preview())
+	_check("placement_hint", hint.is_visible_in_tree() and hint.mouse_filter == Control.MOUSE_FILTER_IGNORE
+			and root.get_visible_rect().encloses(hint.get_global_rect())
+			and not hint.get_global_rect().intersects(sites.menu._panel.get_global_rect()))
+	await _key(KEY_ENTER)
+	_check("enter_does_not_place", sites.placed.is_empty())
+	await _mouse_click(point)
+	_check("left_click_places", sites.placed.size() == 1)
+	await _mouse_click(point, MOUSE_BUTTON_RIGHT)
+	_check("cancel_hides_hint", not hint.is_visible_in_tree())
+
+
 func _run() -> void:
 	var previous_size := root.size
 	if DisplayServer.get_name() == "headless":
@@ -55,6 +76,13 @@ func _run() -> void:
 	var cues := []
 	sites.child_entered_tree.connect(func(node): cues.append(node.get_meta(&"cue", "")))
 	bag = family.resources
+	if OS.get_cmdline_user_args() == PackedStringArray(["placement"]):
+		for kind in sites.costs("campfire"):
+			_give(kind)
+		await _place_first(_find("campfire"), sites.menu._placement_hint)
+		root.size = previous_size
+		_case_done(0 if _passed else 1)
+		return
 	family.campfire.toggle()
 	await _key(KEY_B)
 	var phase: float = family.campfire._phase
@@ -102,20 +130,7 @@ func _run() -> void:
 		var at := _find(id)
 		print(id, " ",at - family._den)
 		if sites.placed.is_empty():
-			await _key(KEY_B)
-			await _key(KEY_1)
-			var point := root.get_camera_3d().unproject_position(at)
-			sites.menu._cursor = point
-			_check("valid_preview", sites.menu._update_preview())
-			_check("placement_hint", hint.is_visible_in_tree() and hint.mouse_filter == Control.MOUSE_FILTER_IGNORE
-					and root.get_visible_rect().encloses(hint.get_global_rect())
-					and not hint.get_global_rect().intersects(sites.menu._panel.get_global_rect()))
-			await _key(KEY_ENTER)
-			_check("enter_does_not_place", sites.placed.is_empty())
-			await _mouse_click(point)
-			_check("left_click_places", sites.placed.size() == 1)
-			await _mouse_click(point, MOUSE_BUTTON_RIGHT)
-			_check("cancel_hides_hint", not hint.is_visible_in_tree())
+			await _place_first(at, hint)
 			if sites.placed.is_empty():
 				root.size = previous_size
 				_case_done(1)
